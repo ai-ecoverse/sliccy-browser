@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "vault-store-keychain-key",
+      "category": "internal",
+      "message": "Seal and open a web vault's values with a key Crest keeps for each Space and origin in the device-only Keychain and never hands out, and write several vault entries at once",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "vault-store-lock-window",
+      "category": "internal",
+      "message": "Let a vault's own lock window, when an allowed page of the same Space opened it, use that Space's vault store",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

@@ -2,8 +2,10 @@ import Foundation
 import WebKit
 
 /// Who may reach a page's vault store: a frame of a vault origin, in a page of
-/// an origin the person allowed. The page itself is no way in, since an agent
-/// runs there and the vault exists to keep values from it.
+/// an origin the person allowed, or a vault origin's own window that such a page
+/// opened in the same Space, as the vault's lock popup is. The page itself is no
+/// way in, since an agent runs there and the vault exists to keep values from
+/// it, and neither is a vault page the person opened any other way.
 struct BrowserVaultAccess: Equatable, Sendable {
     // MARK: - Static Variables
 
@@ -36,27 +38,58 @@ struct BrowserVaultAccess: Equatable, Sendable {
     func allows(frame frameOrigin: String, inPage pageOrigin: String?) -> Bool {
         offers(toPage: pageOrigin) && vaults.contains(frameOrigin)
     }
+
+    /// Whether `caller` may use the store of the Space whose profile is
+    /// `profileID`: as a vault frame in an allowed page, or as a vault origin's
+    /// own page, which an allowed page of that Space opened.
+    func allows(_ caller: BrowserVaultCaller, inProfile profileID: UUID) -> Bool {
+        if allows(frame: caller.origin, inPage: caller.pageOrigin) { return true }
+        guard caller.isMainFrame, caller.pageOrigin == caller.origin, vaults.contains(caller.origin),
+            let opener = caller.opener
+        else { return false }
+        return opener.profileID == profileID && offers(toPage: opener.origin)
+    }
 }
 
-/// `webkit.messageHandlers.crestVaultStore`, in the pages of an allowed origin.
-/// What a message claims says nothing about who sent it, so every call is
-/// judged by the origin WebKit reports for the sending frame.
+/// What WebKit reports about the document behind a call.
+struct BrowserVaultCaller: Equatable, Sendable {
+    /// The origin of the frame that posted.
+    let origin: String
+    let isMainFrame: Bool
+    /// The origin of the page the frame is in.
+    let pageOrigin: String?
+    /// The page that opened the frame's page, for a window another page opened.
+    let opener: BrowserVaultOpener?
+}
+
+/// How a call fails: the name the page's promise rejects with.
+enum BrowserVaultRefusal: String, Error, Sendable {
+    case denied = "EACCES"
+    case invalid = "EINVAL"
+    case unavailable = "EIO"
+    case tooBig = "E2BIG"
+}
+
+/// `webkit.messageHandlers.crestVaultStore`, in the pages of an allowed origin
+/// and the windows they open. What a message claims says nothing about who sent
+/// it, so every call is judged by the origin WebKit reports for the sending
+/// frame, and by the page that opened its window.
 @MainActor
 final class BrowserVaultStoreBridge: NSObject, WKScriptMessageHandlerWithReply {
     // MARK: - Types
 
-    private struct Call: Decodable {
+    private struct Operation: Decodable {
         let op: String
-        let key: String?
-        let value: String?
     }
 
     // MARK: - Static Variables
 
     static let name = "crestVaultStore"
-    private static let denied = "EACCES"
-    private static let invalid = "EINVAL"
-    private static let unavailable = "EIO"
+    private static let calls: [String: any BrowserVaultCall.Type] = [
+        "get": BrowserVaultGet.self, "put": BrowserVaultPut.self, "delete": BrowserVaultDelete.self,
+        "list": BrowserVaultList.self, "update": BrowserVaultUpdate.self, "keyEnsure": BrowserVaultKeyEnsure.self,
+        "seal": BrowserVaultSeal.self, "open": BrowserVaultOpen.self,
+    ]
 
     // MARK: - Variables
 
@@ -78,34 +111,37 @@ final class BrowserVaultStoreBridge: NSObject, WKScriptMessageHandlerWithReply {
         let sender = message.frameInfo.securityOrigin
         let scheme = sender.protocol
         let origin = sender.port == 0 ? "\(scheme)://\(sender.host)" : "\(scheme)://\(sender.host):\(sender.port)"
-        guard message.world === WKContentWorld.page,
-            BrowserVaultAccess.current.allows(frame: origin, inPage: message.webView?.url?.devToolsOrigin)
-        else { return (nil, Self.denied) }
-        guard let body = message.body as? [String: Any],
-            let data = try? JSONSerialization.data(withJSONObject: body),
-            let call = try? JSONDecoder().decode(Call.self, from: data)
-        else { return (nil, Self.invalid) }
-        return answer(call, origin: origin)
+        let caller = BrowserVaultCaller(
+            origin: origin, isMainFrame: message.frameInfo.isMainFrame,
+            pageOrigin: message.webView?.url?.devToolsOrigin,
+            opener: message.webView.flatMap(BrowserVaultOpeners.shared.opener(of:)))
+        guard message.world === WKContentWorld.page, BrowserVaultAccess.current.allows(caller, inProfile: profileID)
+        else { return (nil, BrowserVaultRefusal.denied.rawValue) }
+        guard let body = message.body as? [String: Any], let data = try? JSONSerialization.data(withJSONObject: body),
+            let call = Self.call(in: data)
+        else { return (nil, BrowserVaultRefusal.invalid.rawValue) }
+        switch await answer(call, origin: origin) {
+        case .success(let value): return (value ?? NSNull(), nil)
+        case .failure(let refusal): return (nil, refusal.rawValue)
+        }
     }
 
-    private func answer(_ call: Call, origin: String) -> (Any?, String?) {
-        do {
-            switch (call.op, call.key, call.value) {
-            case ("get", let key?, nil):
-                return (try store.value(for: key, profileID: profileID, origin: origin) ?? NSNull(), nil)
-            case ("put", let key?, let value?):
-                try store.set(value, for: key, profileID: profileID, origin: origin)
-                return (true, nil)
-            case ("delete", let key?, nil):
-                try store.remove(key, profileID: profileID, origin: origin)
-                return (true, nil)
-            case ("list", nil, nil):
-                return (try store.keys(profileID: profileID, origin: origin), nil)
-            default:
-                return (nil, Self.invalid)
+    /// Answers `call` off the main actor: it reads and writes files and seals.
+    func answer(_ call: any BrowserVaultCall, origin: String) async -> Result<(any Sendable)?, BrowserVaultRefusal> {
+        let store = store
+        let profileID = profileID
+        return await Task.detached {
+            Result { () throws(BrowserVaultRefusal) in
+                try call.answer(from: store, profileID: profileID, origin: origin)
             }
-        } catch {
-            return (nil, Self.unavailable)
+        }.value
+    }
+
+    /// The call `data` makes, or nil for one this bridge doesn't answer.
+    static func call(in data: Data) -> (any BrowserVaultCall)? {
+        guard let op = try? JSONDecoder().decode(Operation.self, from: data).op, let kind = calls[op] else {
+            return nil
         }
+        return try? kind.decoded(from: data)
     }
 }
