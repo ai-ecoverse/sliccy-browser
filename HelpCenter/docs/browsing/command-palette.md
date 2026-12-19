@@ -29,7 +29,7 @@ Type a provider's shortcut, such as **g** for Google, **ddg** for DuckDuckGo, **
 
 Press **Return** with the provider selected and the field empty to open its home page. For example, press **g**, **Tab**, then **Return** to open Google.
 
-Crest offers search engines such as Google, DuckDuckGo, Bing, Brave Search and Startpage; AI assistants such as ChatGPT, Claude and Perplexity; and websites such as YouTube, Wikipedia, GitHub, Reddit and Amazon. Turn providers on or off, change their shortcuts, set their options, choose your default search and the one private windows use, and add your own in **Settings → Search**. Search providers stay on this device.
+Crest offers search engines such as Google, DuckDuckGo, Bing, Brave Search, Startpage and Kagi; AI assistants such as ChatGPT, Claude and Perplexity; and websites such as YouTube, Wikipedia, GitHub, Reddit and Amazon. Turn providers on or off, change their shortcuts, set their options, choose your default search and the one private windows use, and add your own in **Settings → Search**. Search providers stay on this device.
 
 ## Narrow to one kind of result
 

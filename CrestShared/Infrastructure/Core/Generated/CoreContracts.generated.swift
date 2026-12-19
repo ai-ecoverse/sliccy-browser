@@ -17359,8 +17359,8 @@ struct BuiltInSearchProvider: Hashable, Sendable {
         kind: SearchProviderKind.engine,
         shortcuts: ["kagi"],
         color: BrandColor(red: 1, green: 0.7019607843137254, blue: 0.09803921568627451, alpha: 1),
-        logo: nil,
-        isEnabledByDefault: false,
+        logo: "SearchProviderKagi",
+        isEnabledByDefault: true,
         options: [SearchProviderOption.kagiExactWords]
     )
     static let yahoo = BuiltInSearchProvider(
