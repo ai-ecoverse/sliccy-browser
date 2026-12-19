@@ -10,7 +10,8 @@ import Synchronization
 /// suits a key, not the data a vault keeps, and the file means nothing without
 /// it. One Space never reads another's, as with everything else it stores.
 /// Calls may come from several documents at once, and each change reads and
-/// rewrites the whole file, so they take turns.
+/// rewrites the whole file, so they take turns. Deleting a Space waits for its
+/// calls still running and refuses the rest, so none brings its data back.
 struct BrowserVaultStore: Sendable {
     // MARK: - Types
 
@@ -20,12 +21,19 @@ struct BrowserVaultStore: Sendable {
         case unreadable
     }
 
+    /// The Spaces being deleted, and how many calls each has running.
+    private struct Spaces {
+        var erased: Set<UUID> = []
+        var running: [UUID: Int] = [:]
+    }
+
     // MARK: - Static Variables
 
     /// The most an origin keeps in a Space, across all its entries.
     static let maximumBytes = 16 * 1024 * 1024
     private static let service = "com.pauldavis.crest.vault-store"
     private static let files = Mutex(())
+    private static let spaces = Mutex(Spaces())
 
     // MARK: - Variables
 
@@ -75,8 +83,28 @@ struct BrowserVaultStore: Sendable {
         }
     }
 
-    /// Forgets everything a Space kept, with the keys that sealed it.
-    func removeAll(profileID: UUID) {
+    // MARK: - Actions - Calls
+
+    /// Runs one of a Space's vault calls, refused once the Space is being
+    /// deleted.
+    func perform<Value>(
+        for profileID: UUID, _ work: () throws(BrowserVaultRefusal) -> Value
+    ) throws(BrowserVaultRefusal) -> Value {
+        try Self.spaces.withLock { spaces throws(BrowserVaultRefusal) in
+            guard !spaces.erased.contains(profileID) else { throw .denied }
+            spaces.running[profileID, default: 0] += 1
+        }
+        defer { Self.spaces.withLock { $0.running[profileID, default: 1] -= 1 } }
+        return try work()
+    }
+
+    /// Forgets everything a Space kept, with the keys that sealed it, once the
+    /// calls it has running are done. Its later calls are refused.
+    func removeAll(profileID: UUID) async {
+        Self.spaces.withLock { _ = $0.erased.insert(profileID) }
+        while Self.spaces.withLock({ $0.running[profileID, default: 0] > 0 }) {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
         Self.files.withLock { _ in
             try? FileManager.default.removeItem(at: directory.appendingPathComponent(profileID.uuidString))
         }

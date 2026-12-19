@@ -205,8 +205,9 @@ which answers with a promise. Bytes cross as base64:
 Failures reject with `EACCES`, `EINVAL` or `EIO`. An origin keeps at most 16 MiB
 in a Space, and `EIO` is also what a call over that limit gets. One seal or open
 takes at most 1 MiB and answers `E2BIG` above it; a ciphertext that doesn't open
-answers `EINVAL`. Calls run off the main actor, and the changes to a file take
-turns.
+answers `EINVAL`. Calls run off the main actor, a page's calls in the order it
+posts them. Deleting a Space waits for the calls it has running and refuses
+the rest with `EACCES`.
 
 Two lists decide who gets through. `devTools.allowedOrigins` names the pages that
 are offered the handler at all, so an ordinary site doesn't see it.

@@ -12,7 +12,20 @@ final class BrowserVaultStoreTests: XCTestCase {
     /// Keeps items by the attributes a query names, as the Keychain matches
     /// them.
     private final class MemoryKeychain: SecurityCredentialKeychainClient, @unchecked Sendable {
-        var items: [[CFString: Any]] = []
+        private let lock = NSLock()
+        private var stored: [[CFString: Any]] = []
+        /// Holds up the next read until the test lets it go, which keeps a
+        /// call running.
+        private var held: (entered: DispatchSemaphore, proceed: DispatchSemaphore)?
+
+        var items: [[CFString: Any]] { lock.withLock { stored } }
+
+        /// Holds up the next read; `entered` signals once it is held.
+        func holdNextRead() -> (entered: DispatchSemaphore, proceed: DispatchSemaphore) {
+            let hold = (entered: DispatchSemaphore(value: 0), proceed: DispatchSemaphore(value: 0))
+            lock.withLock { held = hold }
+            return hold
+        }
 
         private func matches(_ item: [CFString: Any], _ query: [CFString: Any]) -> Bool {
             [kSecAttrService, kSecAttrAccount, kSecAttrGeneric].allSatisfy { attribute in
@@ -22,6 +35,13 @@ final class BrowserVaultStoreTests: XCTestCase {
         }
 
         func copyMatching(_ query: [CFString: Any]) -> (status: OSStatus, result: CFTypeRef?) {
+            if let hold = lock.withLock({ () -> (entered: DispatchSemaphore, proceed: DispatchSemaphore)? in
+                defer { held = nil }
+                return held
+            }) {
+                hold.entered.signal()
+                hold.proceed.wait()
+            }
             guard let item = items.first(where: { matches($0, query) }) else { return (errSecItemNotFound, nil) }
             return (errSecSuccess, item[kSecValueData] as CFTypeRef?)
         }
@@ -29,13 +49,15 @@ final class BrowserVaultStoreTests: XCTestCase {
         func update(_: [CFString: Any], attributes _: [CFString: Any]) -> OSStatus { errSecSuccess }
 
         func add(_ attributes: [CFString: Any]) -> OSStatus {
-            guard !items.contains(where: { matches($0, attributes) }) else { return errSecDuplicateItem }
-            items.append(attributes)
-            return errSecSuccess
+            lock.withLock {
+                guard !stored.contains(where: { matches($0, attributes) }) else { return errSecDuplicateItem }
+                stored.append(attributes)
+                return errSecSuccess
+            }
         }
 
         func delete(_ query: [CFString: Any]) -> OSStatus {
-            items.removeAll { matches($0, query) }
+            lock.withLock { stored.removeAll { matches($0, query) } }
             return errSecSuccess
         }
 
@@ -44,6 +66,12 @@ final class BrowserVaultStoreTests: XCTestCase {
             items.filter { $0[kSecAttrService] as? String == "com.pauldavis.crest.vault-key" }
                 .compactMap { ($0[kSecValueData] as? Data)?.prefix(32) }
         }
+    }
+
+    /// Blocks the calling thread, which must not be the test's, until
+    /// `semaphore` is signalled.
+    private nonisolated static func wait(for semaphore: DispatchSemaphore) {
+        semaphore.wait()
     }
 
     private var directory: URL!
@@ -70,7 +98,7 @@ final class BrowserVaultStoreTests: XCTestCase {
     ) async throws -> Result<(any Sendable)?, BrowserVaultRefusal> {
         let data = try JSONSerialization.data(withJSONObject: body)
         let call = try XCTUnwrap(BrowserVaultStoreBridge.call(in: data))
-        return await bridge.answer(call, origin: origin ?? vault)
+        return await bridge.enqueue(call, origin: origin ?? vault).value
     }
 
     private func text(_ result: Result<(any Sendable)?, BrowserVaultRefusal>) throws -> String {
@@ -231,15 +259,72 @@ final class BrowserVaultStoreTests: XCTestCase {
         let sealed = try text(try await post(["op": "seal", "value": base64("a"), "ad": ""], to: bridge(profile)))
         XCTAssertEqual(keychain.vaultKeys.count, 3)
 
-        store.removeAll(profileID: profile)
+        await store.removeAll(profileID: profile)
         XCTAssertNil(try store.value(for: "records", profileID: profile, origin: vault))
         XCTAssertEqual(keychain.vaultKeys.count, 1)
+        XCTAssertNotNil(id)
         let unopened = try await post(["op": "open", "value": sealed, "ad": ""], to: bridge(profile))
-        XCTAssertEqual(refusal(unopened), .invalid)
-        let remade = try text(try await post(["op": "keyEnsure"], to: bridge(profile)))
-        XCTAssertNotEqual(remade, id)
+        XCTAssertEqual(refusal(unopened), .denied)
+        let refused = try await post(["op": "keyEnsure"], to: bridge(profile))
+        XCTAssertEqual(refusal(refused), .denied)
+        XCTAssertEqual(keychain.vaultKeys.count, 1)
+        let stays = try await post(["op": "keyEnsure"], to: bridge(kept)).get()
+        XCTAssertNotNil(stays)
         XCTAssertEqual(
             keychain.items.filter { $0[kSecAttrService] as? String == "com.pauldavis.crest.vault-store" }.count, 0)
+    }
+
+    func testACallStillRunningWhenASpaceIsDeletedLeavesNothingBehind() async throws {
+        let profile = UUID()
+        let running = bridge(profile)
+        let hold = keychain.holdNextRead()
+        let put = running.enqueue(
+            try XCTUnwrap(BrowserVaultStoreBridge.call(in: Data(#"{"op":"put","key":"k","value":"v"}"#.utf8))),
+            origin: vault)
+        let seal = running.enqueue(
+            try XCTUnwrap(BrowserVaultStoreBridge.call(in: Data(#"{"op":"seal","value":"YQ==","ad":""}"#.utf8))),
+            origin: vault)
+        await Task.detached { Self.wait(for: hold.entered) }.value
+
+        let store = store
+        let removal = Task.detached { await store.removeAll(profileID: profile) }
+        let other = bridge(profile)
+        var probe = try await post(["op": "open", "value": "!", "ad": ""], to: other)
+        for _ in 0..<200 where refusal(probe) != .denied {
+            try await Task.sleep(for: .milliseconds(5))
+            probe = try await post(["op": "open", "value": "!", "ad": ""], to: other)
+        }
+        XCTAssertEqual(refusal(probe), .denied)
+        let late = try await post(["op": "put", "key": "late", "value": "v"], to: other)
+        XCTAssertEqual(refusal(late), .denied)
+        hold.proceed.signal()
+        await removal.value
+        _ = await put.value
+        let sealed = await seal.value
+        XCTAssertEqual(refusal(sealed), .denied)
+
+        XCTAssertTrue(try files().isEmpty)
+        XCTAssertTrue(keychain.items.isEmpty)
+    }
+
+    func testABridgeAnswersItsCallsInTheOrderTheyCame() async throws {
+        let profile = UUID()
+        let bridge = bridge(profile)
+        let hold = keychain.holdNextRead()
+        let calls = [
+            #"{"op":"keyEnsure"}"#, #"{"op":"put","key":"k","value":"a"}"#, #"{"op":"put","key":"k","value":"b"}"#,
+            #"{"op":"get","key":"k"}"#,
+        ]
+        let answers = try calls.map { json in
+            bridge.enqueue(try XCTUnwrap(BrowserVaultStoreBridge.call(in: Data(json.utf8))), origin: vault)
+        }
+        await Task.detached { Self.wait(for: hold.entered) }.value
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertNil(try store.value(for: "k", profileID: profile, origin: vault))
+        hold.proceed.signal()
+        let got = await answers[3].value
+        XCTAssertEqual(try got.get() as? String, "b")
+        XCTAssertEqual(try store.value(for: "k", profileID: profile, origin: vault), "b")
     }
 
     func testASealOrOpenAboveOneMebibyteIsRefused() async throws {

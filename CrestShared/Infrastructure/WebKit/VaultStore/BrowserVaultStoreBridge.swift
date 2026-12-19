@@ -95,6 +95,8 @@ final class BrowserVaultStoreBridge: NSObject, WKScriptMessageHandlerWithReply {
 
     private let store: BrowserVaultStore
     private let profileID: UUID
+    /// The call that came last, which the next one waits for.
+    private var last: Task<Void, Never>?
 
     // MARK: - Initializers
 
@@ -120,21 +122,31 @@ final class BrowserVaultStoreBridge: NSObject, WKScriptMessageHandlerWithReply {
         guard let body = message.body as? [String: Any], let data = try? JSONSerialization.data(withJSONObject: body),
             let call = Self.call(in: data)
         else { return (nil, BrowserVaultRefusal.invalid.rawValue) }
-        switch await answer(call, origin: origin) {
+        switch await enqueue(call, origin: origin).value {
         case .success(let value): return (value ?? NSNull(), nil)
         case .failure(let refusal): return (nil, refusal.rawValue)
         }
     }
 
-    /// Answers `call` off the main actor: it reads and writes files and seals.
-    func answer(_ call: any BrowserVaultCall, origin: String) async -> Result<(any Sendable)?, BrowserVaultRefusal> {
+    /// Answers `call` off the main actor, since it reads and writes files and
+    /// seals, once the calls that came before it are answered: a page's calls
+    /// run in the order it posts them.
+    func enqueue(_ call: any BrowserVaultCall, origin: String) -> Task<
+        Result<(any Sendable)?, BrowserVaultRefusal>, Never
+    > {
         let store = store
         let profileID = profileID
-        return await Task.detached {
-            Result { () throws(BrowserVaultRefusal) in
-                try call.answer(from: store, profileID: profileID, origin: origin)
+        let previous = last
+        let answering = Task.detached { () -> Result<(any Sendable)?, BrowserVaultRefusal> in
+            await previous?.value
+            return Result { () throws(BrowserVaultRefusal) in
+                try store.perform(for: profileID) { () throws(BrowserVaultRefusal) in
+                    try call.answer(from: store, profileID: profileID, origin: origin)
+                }
             }
-        }.value
+        }
+        last = Task.detached { _ = await answering.value }
+        return answering
     }
 
     /// The call `data` makes, or nil for one this bridge doesn't answer.
