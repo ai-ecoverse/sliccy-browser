@@ -49,9 +49,8 @@ final class MobileBrowserPageStoreRegistry: BrowserSpaceDataDeleting {
         defer { spacesDeletingData.remove(deletion.spaceID) }
 
         let vaultStore = BrowserVaultStore()
-        for profileID in Set([deletion.profileID] + (deletion.erasedProfileIDs ?? [])) {
-            vaultStore.removeAll(profileID: profileID)
-        }
+        await vaultStore.removeAll(for: deletion)
+        defer { vaultStore.endRemoval(for: deletion) }
         stores = stores.filter { $0.value.value != nil }
         let liveStores = stores.values.compactMap(\.value)
         for store in liveStores where store !== primary {

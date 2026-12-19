@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import Security
+import Synchronization
 
 /// Durable storage for a web vault that WebKit won't keep. WebKit holds a
 /// cross-origin frame's storage in memory, so a vault embedded by another
@@ -8,6 +9,10 @@ import Security
 /// stay in a file sealed with a key in the device-only Keychain: a Keychain item
 /// suits a key, not the data a vault keeps, and the file means nothing without
 /// it. One Space never reads another's, as with everything else it stores.
+/// Calls may come from several documents at once, and each change reads and
+/// rewrites the whole file, so they take turns. Deleting a Space waits for the
+/// calls its erased profiles posted and refuses the rest until it is done, so
+/// none brings their data back.
 struct BrowserVaultStore: Sendable {
     // MARK: - Types
 
@@ -17,14 +22,25 @@ struct BrowserVaultStore: Sendable {
         case unreadable
     }
 
+    /// The profiles being erased, and how many calls each has posted that
+    /// aren't answered yet.
+    private struct Spaces {
+        var erased: Set<UUID> = []
+        var running: [UUID: Int] = [:]
+    }
+
     // MARK: - Static Variables
 
     /// The most an origin keeps in a Space, across all its entries.
     static let maximumBytes = 16 * 1024 * 1024
     private static let service = "com.pauldavis.crest.vault-store"
+    private static let files = Mutex(())
+    private static let spaces = Mutex(Spaces())
 
     // MARK: - Variables
 
+    /// The key each of a Space's vault origins seals its values with.
+    let vaultKey: BrowserVaultKey
     private let directory: URL
     private let keychain: any SecurityCredentialKeychainClient
 
@@ -36,34 +52,83 @@ struct BrowserVaultStore: Sendable {
     ) {
         self.directory = directory
         self.keychain = keychain
+        vaultKey = BrowserVaultKey(keychain: keychain)
     }
 
     // MARK: - Actions - Entries
 
     func value(for key: String, profileID: UUID, origin: String) throws(Failure) -> String? {
-        try entries(profileID: profileID, origin: origin)[key]
+        try Self.files.withLock { _ throws(Failure) in try entries(profileID: profileID, origin: origin)[key] }
     }
 
     func keys(profileID: UUID, origin: String) throws(Failure) -> [String] {
-        try entries(profileID: profileID, origin: origin).keys.sorted()
+        try Self.files.withLock { _ throws(Failure) in try entries(profileID: profileID, origin: origin).keys.sorted() }
     }
 
     func set(_ value: String, for key: String, profileID: UUID, origin: String) throws(Failure) {
-        var entries = try entries(profileID: profileID, origin: origin)
-        entries[key] = value
-        try write(entries, profileID: profileID, origin: origin)
+        try update([key: value], profileID: profileID, origin: origin)
     }
 
     func remove(_ key: String, profileID: UUID, origin: String) throws(Failure) {
-        var entries = try entries(profileID: profileID, origin: origin)
-        guard entries.removeValue(forKey: key) != nil else { return }
-        try write(entries, profileID: profileID, origin: origin)
+        try update([key: nil], profileID: profileID, origin: origin)
     }
 
-    /// Forgets everything a Space kept, with the key that sealed it.
-    func removeAll(profileID: UUID) {
-        try? FileManager.default.removeItem(at: directory.appendingPathComponent(profileID.uuidString))
+    /// Sets each entry to its value and removes each one whose value is nil,
+    /// all in one write: either every change is kept or none is.
+    func update(_ changes: [String: String?], profileID: UUID, origin: String) throws(Failure) {
+        try Self.files.withLock { _ throws(Failure) in
+            var entries = try entries(profileID: profileID, origin: origin)
+            let before = entries
+            for (key, value) in changes { entries[key] = value }
+            guard entries != before else { return }
+            try write(entries, profileID: profileID, origin: origin)
+        }
+    }
+
+    // MARK: - Actions - Calls
+
+    /// Takes a call a page of `profileID` posted, refused while the profile is
+    /// being erased. `finish(profileID:)` follows once it is answered.
+    func admit(profileID: UUID) throws(BrowserVaultRefusal) {
+        try Self.spaces.withLock { spaces throws(BrowserVaultRefusal) in
+            guard !spaces.erased.contains(profileID) else { throw .denied }
+            spaces.running[profileID, default: 0] += 1
+        }
+    }
+
+    /// A call `admit(profileID:)` took is answered.
+    func finish(profileID: UUID) {
+        Self.spaces.withLock { $0.running[profileID, default: 1] -= 1 }
+    }
+
+    /// Forgets what each profile `deletion` erases kept, with its keys. A
+    /// profile the deletion keeps, as a primary Space's successor keeps its
+    /// Sub-Spaces' profile, keeps its store. The erased profiles' calls are
+    /// refused until `endRemoval(for:)`.
+    func removeAll(for deletion: SpaceDeletionState) async {
+        for profileID in Set(deletion.erasing) { await removeAll(profileID: profileID) }
+    }
+
+    /// Lets the profiles `deletion` erased reach the store again, once the
+    /// pages that browsed in them are gone.
+    func endRemoval(for deletion: SpaceDeletionState) {
+        Self.spaces.withLock { spaces in
+            for profileID in deletion.erasing { spaces.erased.remove(profileID) }
+        }
+    }
+
+    /// Forgets everything a profile kept, with the keys that sealed it, once
+    /// the calls it posted are answered. Its later calls are refused.
+    func removeAll(profileID: UUID) async {
+        Self.spaces.withLock { _ = $0.erased.insert(profileID) }
+        while Self.spaces.withLock({ $0.running[profileID, default: 0] > 0 }) {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        Self.files.withLock { _ in
+            try? FileManager.default.removeItem(at: directory.appendingPathComponent(profileID.uuidString))
+        }
         _ = keychain.delete(keyQuery(profileID: profileID))
+        vaultKey.removeAll(profileID: profileID)
     }
 
     // MARK: - Actions - Files
