@@ -16,7 +16,7 @@ and a build phase to the app and its share extension.
 
 | | Crest | Sliccy Browser |
 | --- | --- | --- |
-| Name | Crest | Sliccy Browser |
+| Name | Crest | Sliccy Browser, labeled Sliccy on the Home Screen and in the share sheet |
 | Bundle identifier | `com.pauldavis.crest` | `ai.sliccy.browser` (share extension `ai.sliccy.browser.share`) |
 | Team | Paul Davis | `S8LB56P782` |
 | iCloud container | `iCloud.com.pauldavis.crest` | `iCloud.ai.sliccy.browser` |

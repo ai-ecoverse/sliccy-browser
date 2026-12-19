@@ -24,6 +24,9 @@ import sys
 from pathlib import Path
 
 NAME = "Sliccy Browser"
+# The label under the icon on the Home Screen and in the share sheet, which
+# truncates "Sliccy Browser". Everywhere else the app keeps its full name.
+SHORT_NAME = "Sliccy"
 CONTAINER = "iCloud.ai.sliccy.browser"
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
@@ -89,6 +92,7 @@ def app_info():
     for key, value in list(info.items()):
         if key in READABLE_KEYS or key.endswith("UsageDescription"):
             info[key] = renamed(value)
+    info["CFBundleDisplayName"] = SHORT_NAME
     info["CFBundleURLTypes"] = renamed(info["CFBundleURLTypes"])
     info["CrestCloudKitContainerIdentifier"] = CONTAINER
     return info
@@ -96,7 +100,7 @@ def app_info():
 
 def extension_info():
     info = plistlib.loads((ROOT / "CrestShareExtension/Info.plist").read_bytes())
-    info["CFBundleDisplayName"] = NAME
+    info["CFBundleDisplayName"] = SHORT_NAME
     return info
 
 
