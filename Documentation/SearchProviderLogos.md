@@ -7,5 +7,6 @@ Crest uses these marks only to identify the corresponding search-provider choice
 - Bing: [SVGL](https://svgl.app/library/bing.svg)
 - Brave: [SVGL](https://svgl.app/library/brave.svg)
 - Ecosia: [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Ecosia-like_logo.svg), dedicated to the public domain under CC0 by Mannivu
+- Kagi: the Search icon from [Kagi's assets](https://kagi.com/assets), with its square's corners rounded
 
-Google, DuckDuckGo, Bing, Brave, Ecosia, and their logos are trademarks of their respective owners.
+Google, DuckDuckGo, Bing, Brave, Ecosia, Kagi, and their logos are trademarks of their respective owners.
