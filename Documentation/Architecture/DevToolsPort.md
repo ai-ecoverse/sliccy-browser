@@ -176,11 +176,20 @@ the port, and works with the port off.
 
 `BrowserVaultStore` keeps each Space's entries for an origin in a file sealed
 with AES-GCM, excluded from backup, with a key per Space in the device-only
-Keychain. Deleting a Space deletes both. The sealed data is bound to its Space and
-origin, so a file can't be moved to stand in for another.
+Keychain. The sealed data is bound to its Space and origin, so a file can't be
+moved to stand in for another.
+
+`BrowserVaultKey` keeps a second key for each Space and vault origin, the one the
+vault seals its values with: 256 random bits that Crest makes, in a
+generic-password Keychain item readable only while the device is unlocked, never
+synchronized and never exported. No call answers it; a vault learns only its id,
+and asks Crest to seal and open. What Crest seals is bound to its Space and
+origin as well as to the vault's own additional data, so a ciphertext from one
+origin or Space never opens in another. Deleting a Space deletes its files and
+both kinds of key.
 
 A page reaches it through `webkit.messageHandlers.crestVaultStore.postMessage`,
-which answers with a promise:
+which answers with a promise. Bytes cross as base64:
 
 | Call | Answer |
 | --- | --- |
@@ -188,15 +197,28 @@ which answers with a promise:
 | `{op: "put", key, value}` | true |
 | `{op: "delete", key}` | true |
 | `{op: "list"}` | The keys, sorted |
+| `{op: "update", entries}` | true, once every entry with a string is put and every one with null deleted, all in one write |
+| `{op: "keyEnsure"}` | The id of the origin's key, made now if there is none |
+| `{op: "seal", value, ad}` | `value` sealed with AES-GCM and a fresh nonce under the origin's key, bound to `ad`: nonce, ciphertext and tag |
+| `{op: "open", value, ad}` | What `seal` sealed with the same `ad`, in the same Space and origin |
 
 Failures reject with `EACCES`, `EINVAL` or `EIO`. An origin keeps at most 16 MiB
-in a Space, and `EIO` is also what a call over that limit gets.
+in a Space, and `EIO` is also what a call over that limit gets. One seal or open
+takes at most 1 MiB and answers `E2BIG` above it; a ciphertext that doesn't open
+answers `EINVAL`. Calls run off the main actor, a page's calls in the order it
+posts them. Deleting a Space waits for the calls it has running and refuses
+the rest with `EACCES`.
 
 Two lists decide who gets through. `devTools.allowedOrigins` names the pages that
 are offered the handler at all, so an ordinary site doesn't see it.
 `devTools.vaultOrigins`, `https://vault.sliccy.ai` by default, names the frames it
 answers, judged by the origin WebKit reports for the sender. SEVEN's own page is
-refused: an agent runs there, and the vault exists to keep values from it.
+refused: an agent runs there, and the vault exists to keep values from it. A
+window a page opens shares that page's handler, and one more caller gets
+through: the main frame of a vault origin's own window, such as the vault's lock
+popup, when a page of an allowed origin in the same Space opened it. Crest
+remembers who opened each window when it creates it. A vault page the person
+opened any other way gets nothing.
 
 Private windows and ephemeral sessions get no handler, since their storage is
 meant to end with them. This is iOS only: SEVEN on a Mac has Chrome.
