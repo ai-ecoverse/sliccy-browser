@@ -10,8 +10,9 @@ import Synchronization
 /// suits a key, not the data a vault keeps, and the file means nothing without
 /// it. One Space never reads another's, as with everything else it stores.
 /// Calls may come from several documents at once, and each change reads and
-/// rewrites the whole file, so they take turns. Deleting a Space waits for its
-/// calls still running and refuses the rest, so none brings its data back.
+/// rewrites the whole file, so they take turns. Deleting a Space waits for the
+/// calls its erased profiles posted and refuses the rest until it is done, so
+/// none brings their data back.
 struct BrowserVaultStore: Sendable {
     // MARK: - Types
 
@@ -21,7 +22,8 @@ struct BrowserVaultStore: Sendable {
         case unreadable
     }
 
-    /// The Spaces being deleted, and how many calls each has running.
+    /// The profiles being erased, and how many calls each has posted that
+    /// aren't answered yet.
     private struct Spaces {
         var erased: Set<UUID> = []
         var running: [UUID: Int] = [:]
@@ -85,21 +87,38 @@ struct BrowserVaultStore: Sendable {
 
     // MARK: - Actions - Calls
 
-    /// Runs one of a Space's vault calls, refused once the Space is being
-    /// deleted.
-    func perform<Value>(
-        for profileID: UUID, _ work: () throws(BrowserVaultRefusal) -> Value
-    ) throws(BrowserVaultRefusal) -> Value {
+    /// Takes a call a page of `profileID` posted, refused while the profile is
+    /// being erased. `finish(profileID:)` follows once it is answered.
+    func admit(profileID: UUID) throws(BrowserVaultRefusal) {
         try Self.spaces.withLock { spaces throws(BrowserVaultRefusal) in
             guard !spaces.erased.contains(profileID) else { throw .denied }
             spaces.running[profileID, default: 0] += 1
         }
-        defer { Self.spaces.withLock { $0.running[profileID, default: 1] -= 1 } }
-        return try work()
     }
 
-    /// Forgets everything a Space kept, with the keys that sealed it, once the
-    /// calls it has running are done. Its later calls are refused.
+    /// A call `admit(profileID:)` took is answered.
+    func finish(profileID: UUID) {
+        Self.spaces.withLock { $0.running[profileID, default: 1] -= 1 }
+    }
+
+    /// Forgets what each profile `deletion` erases kept, with its keys. A
+    /// profile the deletion keeps, as a primary Space's successor keeps its
+    /// Sub-Spaces' profile, keeps its store. The erased profiles' calls are
+    /// refused until `endRemoval(for:)`.
+    func removeAll(for deletion: SpaceDeletionState) async {
+        for profileID in Set(deletion.erasing) { await removeAll(profileID: profileID) }
+    }
+
+    /// Lets the profiles `deletion` erased reach the store again, once the
+    /// pages that browsed in them are gone.
+    func endRemoval(for deletion: SpaceDeletionState) {
+        Self.spaces.withLock { spaces in
+            for profileID in deletion.erasing { spaces.erased.remove(profileID) }
+        }
+    }
+
+    /// Forgets everything a profile kept, with the keys that sealed it, once
+    /// the calls it posted are answered. Its later calls are refused.
     func removeAll(profileID: UUID) async {
         Self.spaces.withLock { _ = $0.erased.insert(profileID) }
         while Self.spaces.withLock({ $0.running[profileID, default: 0] > 0 }) {

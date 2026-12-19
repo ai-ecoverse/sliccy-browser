@@ -136,13 +136,17 @@ final class BrowserVaultStoreBridge: NSObject, WKScriptMessageHandlerWithReply {
     > {
         let store = store
         let profileID = profileID
+        do throws(BrowserVaultRefusal) {
+            try store.admit(profileID: profileID)
+        } catch {
+            return Task { .failure(error) }
+        }
         let previous = last
         let answering = Task.detached { () -> Result<(any Sendable)?, BrowserVaultRefusal> in
             await previous?.value
+            defer { store.finish(profileID: profileID) }
             return Result { () throws(BrowserVaultRefusal) in
-                try store.perform(for: profileID) { () throws(BrowserVaultRefusal) in
-                    try call.answer(from: store, profileID: profileID, origin: origin)
-                }
+                try call.answer(from: store, profileID: profileID, origin: origin)
             }
         }
         last = Task.detached { _ = await answering.value }

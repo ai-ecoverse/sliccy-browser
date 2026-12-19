@@ -300,11 +300,42 @@ final class BrowserVaultStoreTests: XCTestCase {
         hold.proceed.signal()
         await removal.value
         _ = await put.value
-        let sealed = await seal.value
-        XCTAssertEqual(refusal(sealed), .denied)
+        _ = await seal.value
 
         XCTAssertTrue(try files().isEmpty)
         XCTAssertTrue(keychain.items.isEmpty)
+    }
+
+    func testDeletingAPrimarySpaceKeepsTheStoreItsSubSpacesShare() async throws {
+        let group = UUID()
+        let sealed = try text(try await post(["op": "seal", "value": base64("a"), "ad": ""], to: bridge(group)))
+        try store.set("kept", for: "records", profileID: group, origin: vault)
+        let deletion = SpaceDeletionState(
+            id: UUID(), spaceID: UUID(), profileID: group, erasedProfileIDs: nil, successorID: UUID(), erasing: [])
+
+        await store.removeAll(for: deletion)
+        let opened = try text(try await post(["op": "open", "value": sealed, "ad": ""], to: bridge(group)))
+        XCTAssertEqual(Data(base64Encoded: opened), Data("a".utf8))
+        XCTAssertEqual(try store.value(for: "records", profileID: group, origin: vault), "kept")
+        store.endRemoval(for: deletion)
+        let listed = try await post(["op": "list"], to: bridge(group)).get()
+        XCTAssertEqual(listed as? [String], ["records"])
+    }
+
+    func testAnErasedProfileIsRefusedOnlyWhileItsDeletionLasts() async throws {
+        let profile = UUID()
+        let id = try text(try await post(["op": "keyEnsure"], to: bridge(profile)))
+        let deletion = SpaceDeletionState(
+            id: UUID(), spaceID: UUID(), profileID: profile, erasedProfileIDs: [profile], successorID: nil,
+            erasing: [profile])
+
+        await store.removeAll(for: deletion)
+        let refused = try await post(["op": "keyEnsure"], to: bridge(profile))
+        XCTAssertEqual(refusal(refused), .denied)
+        XCTAssertTrue(keychain.vaultKeys.isEmpty)
+        store.endRemoval(for: deletion)
+        let remade = try text(try await post(["op": "keyEnsure"], to: bridge(profile)))
+        XCTAssertNotEqual(remade, id)
     }
 
     func testABridgeAnswersItsCallsInTheOrderTheyCame() async throws {
