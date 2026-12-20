@@ -181,6 +181,7 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
             networkBridge = BrowserNetworkBridge(controller: controller) { [weak page] in
                 page?.mayReachAnySite ?? false
             }
+            BrowserWebMCP.install(in: controller)
         }
         let dialogPresenter = page.dialogPresenter
         geolocationCoordinator = BrowserGeolocationCoordinator(
