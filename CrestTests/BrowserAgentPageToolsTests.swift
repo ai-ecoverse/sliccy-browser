@@ -8,7 +8,7 @@ import XCTest
 /// page's own code, and gone once the page takes them back. A call names
 /// one registration, so a page that replaced a tool never runs the new one
 /// with arguments meant for the old, and a run its caller aborted never
-/// starts.
+/// starts, whichever frame of the page's origin the caller's signal is from.
 @MainActor
 final class BrowserAgentPageToolsTests: XCTestCase {
     // MARK: - Static Variables
@@ -98,6 +98,59 @@ final class BrowserAgentPageToolsTests: XCTestCase {
             return [rejection, ran, toolManager, abandoned].join("|");
             """, arguments: [:], in: nil, contentWorld: .page)
         XCTAssertEqual(answer as? String, "AbortError|0|the page's own|true")
+    }
+
+    /// A same-origin parent's signal works in its frame's WebMCP, though each
+    /// frame has its own `AbortSignal`: aborting it cancels the frame's tool
+    /// run and takes back the frame's tool, while a value that isn't a
+    /// signal stays refused.
+    func testAParentsSignalAbortsItsFramesToolAndANonSignalStaysRefused() async throws {
+        let configuration = WKWebViewConfiguration()
+        BrowserWebMCP.install(in: configuration.userContentController)
+        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 400, height: 300), configuration: configuration)
+        let address = try XCTUnwrap(URL(string: "https://tools.crest.test/"))
+        webView.loadSimulatedRequest(
+            URLRequest(url: address), responseHTML: "<!doctype html><script>window.loaded = true;</script>")
+        try await waitUntil("the page") {
+            (try? await webView.evaluateJavaScript("window.loaded === true")) as? Bool == true
+        }
+        let answer = try await webView.callAsyncJavaScript(
+            """
+            const frame = document.body.appendChild(document.createElement("iframe"));
+            const tools = frame.contentWindow.toolManager;
+            const settle = (promise) => promise.then(() => "resolved", (error) => error.name);
+            const pause = () => new Promise((resolve) => setTimeout(resolve, 100));
+            const found = async (name) => (await frame.contentDocument.modelContext.getTools())
+              .filter((tool) => tool.name === name);
+
+            // The parent's signal takes back the frame's tool it registered.
+            const registration = new AbortController();
+            const registering = await settle(
+              tools.registerTool({ name: "held", execute() {} }, { signal: registration.signal }));
+            const held = (await found("held")).length;
+            registration.abort();
+            await pause();
+            const left = (await found("held")).length;
+
+            // The parent's signal cancels the run of the frame's tool it started.
+            let seen = "running";
+            await tools.registerTool({
+              name: "wait",
+              execute(input, { signal }) {
+                return new Promise(() => signal.addEventListener("abort", () => { seen = "aborted"; }));
+              },
+            });
+            const [tool] = await found("wait");
+            const run = new AbortController();
+            const running = settle(tool.execute({}, { signal: run.signal }));
+            await pause();
+            run.abort();
+            const ran = await running;
+
+            const refused = await settle(tools.registerTool({ name: "other", execute() {} }, { signal: { aborted: false } }));
+            return [registering, held, left, ran, seen, refused].join("|");
+            """, arguments: [:], in: nil, contentWorld: .page)
+        XCTAssertEqual(answer as? String, "resolved|1|0|AbortError|aborted|TypeError")
     }
 
     // MARK: - Actions - Agents

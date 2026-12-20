@@ -200,10 +200,15 @@ enum BrowserWebMCP {
           return parsed;
         };
 
+        // An AbortSignal from any frame of the page: each frame has its own AbortSignal, so a
+        // same-origin parent's signal is known by what it has rather than by this frame's
+        // constructor. A value without a signal's members is refused, as the IDL refuses it.
         const signalOf = (options, member) => {
           const signal = options?.[member];
           if (signal === undefined) return undefined;
-          if (!(signal instanceof AbortSignal)) throw new TypeError(`${member} must be an AbortSignal.`);
+          const signalLike = isObject(signal) && typeof signal.aborted === "boolean" && "reason" in signal &&
+            typeof signal.addEventListener === "function" && typeof signal.removeEventListener === "function";
+          if (!signalLike) throw new TypeError(`${member} must be an AbortSignal.`);
           return signal;
         };
 
