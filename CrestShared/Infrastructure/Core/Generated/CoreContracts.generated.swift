@@ -17360,7 +17360,7 @@ struct BuiltInSearchProvider: Hashable, Sendable {
         shortcuts: ["kagi"],
         color: BrandColor(red: 1, green: 0.7019607843137254, blue: 0.09803921568627451, alpha: 1),
         logo: "SearchProviderKagi",
-        isEnabledByDefault: true,
+        isEnabledByDefault: false,
         options: [SearchProviderOption.kagiExactWords]
     )
     static let yahoo = BuiltInSearchProvider(

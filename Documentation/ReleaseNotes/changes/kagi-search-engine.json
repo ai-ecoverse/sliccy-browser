@@ -1,14 +1,9 @@
 {
   "entries": [
     {
-      "id": "kagi-search-engine-offered",
-      "category": "new",
-      "message": "Kagi is on as a search engine from the start, so you can choose it during setup or as your default search without turning it on first."
-    },
-    {
       "id": "kagi-search-engine-logo",
       "category": "improved",
-      "message": "Kagi shows its own logo in search menus and Settings.",
+      "message": "Kagi shows its own logo in search menus, setup and Settings once you turn it on.",
       "platforms": ["mac", "ios"]
     }
   ]
