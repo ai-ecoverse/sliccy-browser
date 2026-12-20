@@ -10,9 +10,12 @@
 # Signing uses the team's named profiles (see README.md), installed in
 # ~/Library/Developer/Xcode/UserData/Provisioning Profiles. The upload uses
 # the App Store Connect API key ASC_KEY_ID of issuer ASC_ISSUER_ID, read from
-# ~/.appstoreconnect/private_keys/AuthKey_<id>.p8. BUILD_NUMBER sets CFBundleVersion (default:
+# ASC_KEY_PATH, by default ~/.appstoreconnect/private_keys/AuthKey_<id>.p8.
+# BUILD_NUMBER sets CFBundleVersion (default:
 # the UTC time, so each upload is newer than the last). SLICCY_WEB_BROWSER=1
 # keeps the Default Web Browser entitlement, once Apple has granted it.
+# testflight checks the exported package's identity, build number and
+# entitlements before it uploads it.
 # CONFIGURATION=Debug builds a device build whose pages Web Inspector can
 # attach to (default: Release). The build products are deleted afterwards.
 set -euo pipefail
@@ -57,7 +60,31 @@ case "$command" in
       -archivePath "$work/Sliccy.xcarchive" archive
     "$xcodebuild" -exportArchive -archivePath "$work/Sliccy.xcarchive" \
       -exportOptionsPlist Fork/Sliccy/ExportOptions.plist -exportPath "$work/export"
-    xcrun altool --upload-app --type "$upload_type" --file "$(print -r -- "$work"/export/*.ipa(N[1]))" --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+    package="$(print -r -- "$work"/export/*.ipa(N[1]))"
+    [[ -n "$package" ]] || { print -u2 "The export made no package."; exit 1; }
+    # The package must be the one App Store Connect expects: the app's
+    # identity and build number, signed for distribution, and with the Default
+    # Web Browser entitlement when it was asked for.
+    unzip -q "$package" -d "$work/package"
+    app="$(print -r -- "$work"/package/Payload/*.app(N[1]))"
+    codesign --verify --deep --strict "$app"
+    for bundle in "$app" "$app"/PlugIns/*.appex(N); do
+      [[ "$(plutil -extract CFBundleVersion raw "$bundle/Info.plist")" == "$build_number" ]] \
+        || { print -u2 "${bundle:t} is not build $build_number."; exit 1; }
+    done
+    [[ "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" == ai.sliccy.browser ]] \
+      || { print -u2 "The package is not ai.sliccy.browser."; exit 1; }
+    codesign -d --entitlements :- "$app" > "$work/entitlements.plist" 2>/dev/null
+    entitlement() { /usr/libexec/PlistBuddy -c "Print :$1" "$work/entitlements.plist" 2>/dev/null; }
+    [[ "$(entitlement beta-reports-active)" == true && "$(entitlement get-task-allow)" == false ]] \
+      || { print -u2 "The package is not signed for App Store distribution."; exit 1; }
+    if [[ -n "${SLICCY_WEB_BROWSER:-}" && "$(entitlement com.apple.developer.web-browser)" != true ]]; then
+      print -u2 "The package lacks the Default Web Browser entitlement."
+      exit 1
+    fi
+    key=(--apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID")
+    [[ -z "${ASC_KEY_PATH:-}" ]] || key+=(--p8-file-path "$ASC_KEY_PATH")
+    xcrun altool --upload-app --type "$upload_type" --file "$package" "${key[@]}"
     print "Uploaded $platform build $build_number to App Store Connect."
     ;;
   *)

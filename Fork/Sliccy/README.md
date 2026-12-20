@@ -116,13 +116,58 @@ xcodebuild -project Crest.xcodeproj -scheme CrestMobile -xcconfig Fork/Sliccy/Sl
   -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
-`testflight` archives, exports with `ExportOptions.plist` and uploads with
-`altool`, authenticated by the App Store Connect API key in
+`testflight` archives, exports with `ExportOptions.plist`, checks the
+package's identity, build number and entitlements, and uploads it with
+`altool`, authenticated by the App Store Connect API key `ASC_KEY_ID` in
+`ASC_KEY_PATH`, by default
 `~/.appstoreconnect/private_keys/AuthKey_<ASC_KEY_ID>.p8`. `BUILD_NUMBER` sets
 the build number; by default it's the UTC time, so each upload is newer than
 the last. Set `SLICCY_WEB_BROWSER=1` once Apple has granted the team the
 Default Web Browser entitlement for `ai.sliccy.browser`: without it WKWebView
 gives pages no service workers, which SLICC needs.
+
+## TestFlight from main
+
+Every push to `main` runs `.github/workflows/fork-testflight.yml`, which can
+also be started by hand on `main`. Runs queue, so each push gets its own build
+and no two uploads overlap.
+
+1. On GitHub's Xcode 27 runner, `.github/fork/signing.sh` imports the Apple
+   Distribution identity into a keychain of its own and installs the two App
+   Store profiles, after checking each is the App Store profile of its
+   bundle. `build-ios.sh testflight` builds, checks and uploads with
+   `SLICCY_WEB_BROWSER=1`, numbered with the UTC time, or one more than the
+   newest build in App Store Connect when that is higher. The keychain,
+   profiles and key are deleted afterwards.
+2. On Linux, `.github/fork/testflight.py distribute` waits until App Store
+   Connect has processed the build, sets What to Test to the iPhone and iPad
+   release notes added since the workflow's last successful run (or the
+   merged pull request's title when there are none), adds the build to the
+   external group Public and submits it for Beta App Review. Apple reviews one
+   build of a version at a time: while another waits for review, the build
+   stays in Public as Ready to Submit and the run still succeeds. Submit it in
+   App Store Connect once that review ends.
+
+`testflight.py builds` lists the newest builds and their states, and
+`distribute --dry-run` reads everything and says what it would change. Both
+take the key as `build-ios.sh` does.
+
+The secrets live in the `testflight` environment, which only `main` deploys
+to:
+
+| Secret | Holds |
+| --- | --- |
+| `ASC_KEY_ID` | The App Store Connect API key's ID; the key needs the App Manager role |
+| `ASC_ISSUER_ID` | The key's issuer ID |
+| `ASC_KEY_P8_BASE64` | The key's `AuthKey_<id>.p8`, base64-encoded |
+| `SLICCY_DISTRIBUTION_P12_BASE64` | The team's Apple Distribution certificate and private key as a `.p12`, base64-encoded |
+| `SLICCY_DISTRIBUTION_P12_PASSWORD` | The `.p12`'s password |
+| `SLICCY_APP_STORE_PROFILE_BASE64` | Sliccy Browser App Store, base64-encoded |
+| `SLICCY_SHARE_APP_STORE_PROFILE_BASE64` | Sliccy Browser Share App Store, base64-encoded |
+
+The run warns 30 days before the certificate or a profile expires and fails
+once one has: renew it and replace its secret. The workflow uploads only the
+iPhone and iPad app; the Vision Pro build is still uploaded by hand.
 
 ## Apple Vision Pro
 
