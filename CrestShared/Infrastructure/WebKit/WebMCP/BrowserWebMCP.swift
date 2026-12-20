@@ -501,6 +501,8 @@ enum BrowserWebMCP {
                 data.entry.cancel(id);
               }, { once: true });
               setTimeout(() => {
+                // A caller that aborted before the run began never starts it.
+                if (done) return;
                 data.entry.run(data.toolId, input, id).then((outcome) => {
                   if (done) return;
                   done = true;
@@ -610,7 +612,16 @@ enum BrowserWebMCP {
           }),
         });
 
-        defineProperty(ownWindow, "toolManager", { configurable: true, enumerable: true, get: () => manager });
+        // Replaceable, as [Replaceable] attributes are, so a page's own toolManager, such as a
+        // sloppy-mode `var toolManager = ...`, replaces Crest's rather than being dropped.
+        defineProperty(ownWindow, "toolManager", {
+          configurable: true,
+          enumerable: true,
+          get: () => manager,
+          set(value) {
+            defineProperty(ownWindow, "toolManager", { configurable: true, enumerable: true, writable: true, value });
+          },
+        });
         const contexts = new WeakMap();
         defineProperty(Document.prototype, "modelContext", {
           configurable: true,

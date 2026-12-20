@@ -23,9 +23,29 @@ extension BrowserMacAgents {
     /// What a tool answered when it answered as an MCP tool result, which
     /// the agent reads as its parts.
     private struct ToolResultShape: Decodable {
+        /// One part of the answer: text and images as the agent's result
+        /// carries them, and any other part as its JSON, so nothing the page
+        /// said is lost.
         struct Part: Decodable {
-            let type: String
-            let text: String?
+            let content: AgentToolResult.Content
+
+            init(from decoder: any Decoder) throws {
+                let part = try AgentJSON(from: decoder)
+                let kind = part["type"]?.string.flatMap(AgentToolResult.Content.Kind.init(rawValue:))
+                let text = part["text"]?.string
+                let data = part["data"]?.string.flatMap { Data(base64Encoded: $0) != nil ? $0 : nil }
+                let mimeType = part["mimeType"]?.string
+                switch kind {
+                case .text? where text != nil:
+                    content = .text(text ?? "")
+                case .image? where data != nil && mimeType != nil:
+                    content = AgentToolResult.Content(type: .image, text: nil, data: data, mimeType: mimeType)
+                default:
+                    let encoder = JSONEncoder()
+                    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+                    content = .text(String(decoding: try encoder.encode(part), as: UTF8.self))
+                }
+            }
         }
 
         let content: [Part]
@@ -105,7 +125,7 @@ extension BrowserMacAgents {
             if let shaped = try? JSONDecoder().decode(ToolResultShape.self, from: Data(output.utf8)),
                 !shaped.content.isEmpty
             {
-                let parts = shaped.content.map { AgentToolResult.Content.text($0.text ?? "") }
+                let parts = shaped.content.map(\.content)
                 return AgentToolResult(content: parts, isError: shaped.isError ?? false)
             }
             return .message(output)

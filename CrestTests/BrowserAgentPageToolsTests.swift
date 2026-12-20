@@ -7,7 +7,8 @@ import XCTest
 /// what the page says of them, called with the agent's arguments in the
 /// page's own code, and gone once the page takes them back. A call names
 /// one registration, so a page that replaced a tool never runs the new one
-/// with arguments meant for the old.
+/// with arguments meant for the old, and a run its caller aborted never
+/// starts.
 @MainActor
 final class BrowserAgentPageToolsTests: XCTestCase {
     // MARK: - Static Variables
@@ -30,9 +31,54 @@ final class BrowserAgentPageToolsTests: XCTestCase {
             return { content: [{ type: "text", text: `Added ${text}.` }] };
           },
         }, { signal: registration.signal });
+        toolManager.registerTool({
+          name: "draw-badge",
+          naturalLanguageProperties: { description: "Draws the list's badge.", inputSchema: {}, outputSchema: {} },
+          execute() {
+            return { content: [
+              { type: "image", data: "iVBORw0KGgo=", mimeType: "image/png" },
+              { type: "resource", resource: { uri: "https://todo.crest.test/badge" } },
+            ] };
+          },
+        });
         toolManager.registerTool({ name: "internal", execute() { return "never for agents"; } });
         </script>
         """
+
+    // MARK: - Actions - Pages
+
+    /// A caller that aborts a run before it begins never runs the tool, and
+    /// a page's own `toolManager` replaces WebMCP's rather than being lost.
+    func testAnAbortedRunNeverStartsAndAPagesOwnToolManagerStays() async throws {
+        let configuration = WKWebViewConfiguration()
+        BrowserWebMCP.install(in: configuration.userContentController)
+        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 400, height: 300), configuration: configuration)
+        let address = try XCTUnwrap(URL(string: "https://tools.crest.test/"))
+        webView.loadSimulatedRequest(
+            URLRequest(url: address),
+            responseHTML: """
+                <!doctype html>
+                <script>
+                window.ran = 0;
+                toolManager.registerTool({ name: "send", execute() { ran += 1; } });
+                </script>
+                <script>var toolManager = "the page's own";</script>
+                """)
+        try await waitUntil("the page") {
+            (try? await webView.evaluateJavaScript("typeof window.ran")) as? String == "number"
+        }
+        let answer = try await webView.callAsyncJavaScript(
+            """
+            const [tool] = await document.modelContext.getTools();
+            const controller = new AbortController();
+            const run = tool.execute({}, { signal: controller.signal });
+            controller.abort();
+            const rejection = await run.then(() => "resolved", (error) => error.name);
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            return [rejection, ran, toolManager].join("|");
+            """, arguments: [:], in: nil, contentWorld: .page)
+        XCTAssertEqual(answer as? String, "AbortError|0|the page's own")
+    }
 
     // MARK: - Actions - Agents
 
@@ -53,7 +99,7 @@ final class BrowserAgentPageToolsTests: XCTestCase {
         // Only a tool the page described for agents is listed.
         let listed = try await fixture.invoke("list_page_tools", tab)
         guard case .array(let tools)? = listed["tools"] else { return XCTFail("No tools in \(listed).") }
-        XCTAssertEqual(tools.compactMap { $0["name"]?.string }, ["add-todo"])
+        XCTAssertEqual(tools.compactMap { $0["name"]?.string }, ["add-todo", "draw-badge"])
         let tool = try XCTUnwrap(tools.first)
         XCTAssertEqual(tool["description"]?.string, "Adds an item to the todo list.")
         XCTAssertEqual(tool["annotations"]?["consequentialHint"], .bool(true))
@@ -69,6 +115,17 @@ final class BrowserAgentPageToolsTests: XCTestCase {
         let added = try await page.webView.evaluateJavaScript("added.join(',')") as? String
         XCTAssertEqual(added, "milk")
         await fixture.assertRefused("call_page_tool", tab.merging(["name": .string("internal")]) { $1 })
+
+        // An image reaches the agent as an image, and a part it can't carry as its JSON.
+        let drawing = try await BrowserAgentTool.callPageTool.perform(
+            BrowserAgentCall(
+                agents: fixture.agents, link: fixture.link, sessionID: fixture.sessionID,
+                arguments: .object(tab.merging(["name": .string("draw-badge")]) { $1 })))
+        XCTAssertEqual(drawing.content.map(\.type), [.image, .text])
+        XCTAssertEqual(drawing.content.first?.data, "iVBORw0KGgo=")
+        XCTAssertEqual(drawing.content.first?.mimeType, "image/png")
+        XCTAssertEqual(
+            drawing.content.last?.text, #"{"resource":{"uri":"https://todo.crest.test/badge"},"type":"resource"}"#)
 
         // Replaced under the same name, the tool the agent was shown is gone.
         _ = try await page.webView.callAsyncJavaScript(
