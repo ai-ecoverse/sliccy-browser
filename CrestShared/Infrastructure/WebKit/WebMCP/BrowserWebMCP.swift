@@ -257,6 +257,8 @@ enum BrowserWebMCP {
         const tools = new Map();
         const runs = new Map();
         const settled = new Map();
+        // The runs this document asked of others, by invocation, which end with it.
+        const outgoing = new Map();
         const watchers = new Set();
         let nextTool = 1;
         let nextRun = 1;
@@ -357,6 +359,11 @@ enum BrowserWebMCP {
           for (const [id, running] of [...runs]) {
             runs.delete(id);
             running.settle({ status: "Error", errorName: "AbortError", errorText: "The tool's document was unloaded." });
+          }
+          // A caller that goes cancels what it asked other documents to run.
+          for (const [id, entry] of [...outgoing]) {
+            outgoing.delete(id);
+            entry.cancel(id);
           }
         });
 
@@ -497,13 +504,16 @@ enum BrowserWebMCP {
               signal?.addEventListener("abort", () => {
                 if (done) return;
                 done = true;
+                outgoing.delete(id);
                 reject(signal.reason);
                 data.entry.cancel(id);
               }, { once: true });
               setTimeout(() => {
-                // A caller that aborted before the run began never starts it.
-                if (done) return;
+                // A caller that aborted, or went, before the run began never starts it.
+                if (done || !active) return;
+                outgoing.set(id, data.entry);
                 data.entry.run(data.toolId, input, id).then((outcome) => {
+                  outgoing.delete(id);
                   if (done) return;
                   done = true;
                   if (outcome.status === "Completed") resolve(outcome.output);

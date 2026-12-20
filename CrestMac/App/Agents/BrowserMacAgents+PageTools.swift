@@ -122,11 +122,11 @@ extension BrowserMacAgents {
         switch outcome.status {
         case .completed:
             let output = outcome.output ?? ""
-            if let shaped = try? JSONDecoder().decode(ToolResultShape.self, from: Data(output.utf8)),
-                !shaped.content.isEmpty
-            {
+            // A tool's error stays one, even when it says nothing more.
+            if let shaped = try? JSONDecoder().decode(ToolResultShape.self, from: Data(output.utf8)) {
                 let parts = shaped.content.map(\.content)
-                return AgentToolResult(content: parts, isError: shaped.isError ?? false)
+                return AgentToolResult(
+                    content: parts.isEmpty ? [.text(output)] : parts, isError: shaped.isError ?? false)
             }
             return .message(output)
         case .canceled:

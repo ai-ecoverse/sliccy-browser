@@ -41,14 +41,20 @@ final class BrowserAgentPageToolsTests: XCTestCase {
             ] };
           },
         });
+        toolManager.registerTool({
+          name: "fail-quietly",
+          naturalLanguageProperties: { description: "Fails without a word.", inputSchema: {}, outputSchema: {} },
+          execute() { return { content: [], isError: true }; },
+        });
         toolManager.registerTool({ name: "internal", execute() { return "never for agents"; } });
         </script>
         """
 
     // MARK: - Actions - Pages
 
-    /// A caller that aborts a run before it begins never runs the tool, and
-    /// a page's own `toolManager` replaces WebMCP's rather than being lost.
+    /// A caller that aborts a run before it begins never runs the tool, a
+    /// frame that goes cancels the runs it asked for, and a page's own
+    /// `toolManager` replaces WebMCP's rather than being lost.
     func testAnAbortedRunNeverStartsAndAPagesOwnToolManagerStays() async throws {
         let configuration = WKWebViewConfiguration()
         BrowserWebMCP.install(in: configuration.userContentController)
@@ -60,7 +66,14 @@ final class BrowserAgentPageToolsTests: XCTestCase {
                 <!doctype html>
                 <script>
                 window.ran = 0;
+                window.abandoned = false;
                 toolManager.registerTool({ name: "send", execute() { ran += 1; } });
+                toolManager.registerTool({
+                  name: "wait",
+                  execute(input, { signal }) {
+                    return new Promise(() => signal.addEventListener("abort", () => { abandoned = true; }));
+                  },
+                });
                 </script>
                 <script>var toolManager = "the page's own";</script>
                 """)
@@ -69,15 +82,22 @@ final class BrowserAgentPageToolsTests: XCTestCase {
         }
         let answer = try await webView.callAsyncJavaScript(
             """
-            const [tool] = await document.modelContext.getTools();
+            const [tool] = (await document.modelContext.getTools()).filter((found) => found.name === "send");
             const controller = new AbortController();
             const run = tool.execute({}, { signal: controller.signal });
             controller.abort();
             const rejection = await run.then(() => "resolved", (error) => error.name);
             await new Promise((resolve) => setTimeout(resolve, 100));
-            return [rejection, ran, toolManager].join("|");
+            // A frame that asked for a run and went takes the run with it.
+            const frame = document.body.appendChild(document.createElement("iframe"));
+            const [waiting] = (await frame.contentDocument.modelContext.getTools()).filter((found) => found.name === "wait");
+            waiting.execute();
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            frame.remove();
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            return [rejection, ran, toolManager, abandoned].join("|");
             """, arguments: [:], in: nil, contentWorld: .page)
-        XCTAssertEqual(answer as? String, "AbortError|0|the page's own")
+        XCTAssertEqual(answer as? String, "AbortError|0|the page's own|true")
     }
 
     // MARK: - Actions - Agents
@@ -99,7 +119,7 @@ final class BrowserAgentPageToolsTests: XCTestCase {
         // Only a tool the page described for agents is listed.
         let listed = try await fixture.invoke("list_page_tools", tab)
         guard case .array(let tools)? = listed["tools"] else { return XCTFail("No tools in \(listed).") }
-        XCTAssertEqual(tools.compactMap { $0["name"]?.string }, ["add-todo", "draw-badge"])
+        XCTAssertEqual(tools.compactMap { $0["name"]?.string }, ["add-todo", "draw-badge", "fail-quietly"])
         let tool = try XCTUnwrap(tools.first)
         XCTAssertEqual(tool["description"]?.string, "Adds an item to the todo list.")
         XCTAssertEqual(tool["annotations"]?["consequentialHint"], .bool(true))
@@ -126,6 +146,7 @@ final class BrowserAgentPageToolsTests: XCTestCase {
         XCTAssertEqual(drawing.content.first?.mimeType, "image/png")
         XCTAssertEqual(
             drawing.content.last?.text, #"{"resource":{"uri":"https://todo.crest.test/badge"},"type":"resource"}"#)
+        await fixture.assertRefused("call_page_tool", tab.merging(["name": .string("fail-quietly")]) { $1 })
 
         // Replaced under the same name, the tool the agent was shown is gone.
         _ = try await page.webView.callAsyncJavaScript(
