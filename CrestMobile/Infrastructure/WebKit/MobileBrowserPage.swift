@@ -411,6 +411,7 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
             networkBridge = BrowserNetworkBridge(controller: webView.configuration.userContentController) {
                 [weak self] in self?.mayReachAnySite ?? false
             }
+            BrowserWebMCP.install(in: webView.configuration.userContentController)
         }
         pullToRefreshControl.addTarget(
             self,

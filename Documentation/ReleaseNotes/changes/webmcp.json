@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "webmcp-page-tools",
+      "category": "new",
+      "message": "Websites can offer agents their own tools through WebMCP, and agents connected to Crest or its DevTools port can list and call them",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    }
+  ]
+}
