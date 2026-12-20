@@ -39,7 +39,7 @@ public sealed class BuiltInSearchProvider {
         color: 0x6573FF, logo: null, isEnabledByDefault: true, options: [SearchProviderOption.StartpageSafeSearch]);
     public static readonly BuiltInSearchProvider Kagi = new(name: "kagi", title: "Kagi", SearchProviderKind.Engine, ["kagi"],
         "https://kagi.com/search?q=%s", suggestions: "https://kagisuggest.com/api/autosuggest?q=%s", color: 0xFFB319,
-        logo: "SearchProviderKagi", isEnabledByDefault: true, options: [SearchProviderOption.KagiExactWords]);
+        logo: "SearchProviderKagi", isEnabledByDefault: false, options: [SearchProviderOption.KagiExactWords]);
     public static readonly BuiltInSearchProvider Yahoo = new(name: "yahoo", title: "Yahoo", SearchProviderKind.Engine, ["y", "yahoo"],
         "https://search.yahoo.com/search?p=%s", suggestions: "https://search.yahoo.com/sugg/os?command=%s&output=fxjson", color: 0x6001D2,
         logo: null, isEnabledByDefault: false, options: [SearchProviderOption.YahooStrictSafeSearch]);

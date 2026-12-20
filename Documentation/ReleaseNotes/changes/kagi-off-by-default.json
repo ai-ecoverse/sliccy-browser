@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "kagi-search-engine-opt-in",
+      "category": "fixed",
+      "message": "Kagi stays off until you turn it on in Settings → Search, since it needs a Kagi account, so nobody lands on its sign-in page by accident."
+    }
+  ]
+}
