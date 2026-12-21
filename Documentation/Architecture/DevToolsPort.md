@@ -20,6 +20,7 @@ defaults on each device.
 | `EngineDevToolsPage` | Messages passed through to an engine's own agent, which is Chromium's |
 | `DevToolsCertificate`, `DevToolsPin` | The port's certificate, and which pages trust it |
 | `MobileBrowserDevTools`, `BrowserMacDevTools` | What each platform exposes, through its own stores |
+| `DevToolsLauncherLink`, `DevToolsLauncherSocket` | The Mac's link to Sliccy, the launcher, which serves the browser to programs on the Mac |
 
 Clients use one browser socket and flat sessions: attach with `flatten: true`
 and send a top-level `sessionId`. There is no `/devtools/page/<id>` socket.
@@ -158,6 +159,48 @@ Child frames have ids that stand for an address, since `WKWebView` names no fram
 Two frames at one address share an id on `Fetch.requestPaused` and `Page.frameNavigated`.
 `Page.frameAttached` and `Page.frameNavigated` come when a child frame is let through,
 since no delegate call follows its commit, so one that then fails was still reported.
+
+## The link to Sliccy
+
+On the Mac, Sliccy Browser serves the same browser to Sliccy, its launcher
+(`ai.sliccy.mac`), which serves the DevTools protocol to programs on the Mac,
+such as `playwright-cli`, and decides which of them get in. The browser opens
+no port for it: Sliccy listens on a Unix domain socket in the app group the two
+apps share, `S8LB56P782.ai.sliccy`, at `cdp.sock` in the group's container, and
+`DevToolsLauncherLink` dials it. Only a build entitled to that group offers the
+link, so Crest's own builds never do. It is on until the person turns it off
+under Settings › Agents, which Crest remembers as `devTools.launcherLink`, and
+it is apart from the port: either can be on without the other.
+
+The browser talks only to a launcher macOS vouches for. Before it writes
+anything, `DevToolsLauncherSocket` reads the listening program's audit token
+from the connection and checks that it runs as this user and meets
+`anchor apple generic and certificate leaf[subject.OU] = "S8LB56P782" and identifier "ai.sliccy.mac"`.
+Sliccy checks the browser the same way, against `ai.sliccy.browser`. While
+nothing answers, the browser tries again, waiting from one second up to 30;
+Sliccy posts the distributed notification
+`ai.sliccy.mac.devtools-link.listening` when it starts listening, and the
+browser dials at once.
+
+Each side sends one JSON object per line, at most twice the port's 64 MiB
+message limit plus 64 KiB long, as Swift encodes an enum with associated
+values:
+
+| From | Line | Means |
+| --- | --- | --- |
+| Browser | `{"hello":{"version":1,"product":"Crest (WebKit)","userAgent":"Crest","protocolVersion":"1.3"}}` | Its first line: the link's revision and what `/json/version` names. A launcher that doesn't speak the revision hangs up |
+| Sliccy | `{"open":{"channel":7}}` | A client connected; Sliccy numbers it |
+| Sliccy | `{"message":{"channel":7,"text":"{\"id\":1,\"method\":\"Target.getTargets\"}"}}` | One DevTools message from the client, as text |
+| Browser | `{"message":{"channel":7,"text":"…"}}` | One reply or event for the client |
+| Sliccy | `{"close":{"channel":7}}` | The client went |
+| Browser | `{"closed":{"channel":7}}` | The browser ended the channel, or refused it: it takes 32 at once |
+
+A channel is a client of the browser socket, as `/devtools/browser/<token>`
+is: it attaches with flat sessions and sees what the port's clients see, the
+tabs of unlocked Spaces without a private window or a page of an allowed
+origin. Sliccy answers `/json/version` and `/json/list` itself, from the hello
+and from `Target.getTargets`. A line that doesn't decode ends the link, and
+its end, or turning the link off, ends every channel's sessions.
 
 ## iOS lifetime
 

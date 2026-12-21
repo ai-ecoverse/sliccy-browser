@@ -1,30 +1,36 @@
 import Foundation
 
-/// Whether the DevTools port opens as Crest launches. It does until the person
-/// turns it off, and Crest remembers each time they turn it off or on.
+/// Whether a way into the DevTools protocol opens as Crest launches: the port,
+/// or on the Mac the link to Sliccy. Each does until the person turns it off,
+/// and Crest remembers each time they turn it off or on.
 struct DevToolsLaunchChoice {
     // MARK: - Static Variables
 
-    private static let key = "devTools.isOn"
+    /// What the port's choice is kept as.
+    static let portKey = "devTools.isOn"
+    /// What the Sliccy link's choice is kept as.
+    static let launcherLinkKey = "devTools.launcherLink"
 
     // MARK: - Variables
 
+    private let key: String
     private let defaults: UserDefaults
 
-    /// Whether the port opens at launch: it does unless the person last
-    /// turned it off.
-    var opensAtLaunch: Bool { defaults.object(forKey: Self.key) as? Bool ?? true }
+    /// Whether it opens at launch: it does unless the person last turned it
+    /// off.
+    var opensAtLaunch: Bool { defaults.object(forKey: key) as? Bool ?? true }
 
     // MARK: - Initializers
 
-    init(defaults: UserDefaults = .standard) {
+    init(key: String = Self.portKey, defaults: UserDefaults = .standard) {
+        self.key = key
         self.defaults = defaults
     }
 
     // MARK: - Mutators
 
-    /// Remembers that the person turned the port on or off.
+    /// Remembers that the person turned it on or off.
     func remember(_ isOn: Bool) {
-        defaults.set(isOn, forKey: Self.key)
+        defaults.set(isOn, forKey: key)
     }
 }
