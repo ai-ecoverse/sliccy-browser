@@ -13,8 +13,11 @@
         closes the pull requests of older releases. It waits while another
         open pull request moves upstream.json, such as an upgrade made by
         hand, and doesn't open again a release whose pull request a
-        maintainer closed. --dry-run commits and merges in the checkout and
-        prints the pull request, but pushes, opens and closes nothing
+        maintainer closed while its branch stays. The pull request lists the
+        inputs of the Chromium engine's and the content filter's keys the
+        release changes, as the release's own key scripts name them.
+        --dry-run commits and merges in the checkout and prints the pull
+        request, but pushes, opens and closes nothing
     upstream.py merge --pull-request N --branch B
         merges the release upstream.json names into B, the checked-out branch
         of pull request N, and pushes it, or says on the pull request why it
@@ -55,9 +58,46 @@ REPOSITORY_NAME = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 # may not: the workflow token never may, and a token needs the workflows
 # permission or the workflow scope.
 WORKFLOW_PUSH_REFUSED = "to create or update workflow"
-# The paths a Chromium engine or the content filter is built from, as
-# AGENTS.md describes them.
-ENGINE_INPUTS = ("CrestEngines/Chromium", "Scripts/control-plane", "CrestCore/native/ContentFilter")
+# The scripts that say what a Chromium engine's and the content filter's keys
+# hash, by file name, wherever a release keeps them.
+KEY_SCRIPTS = {"chromium_engine.py": "Chromium engine", "content_filter.py": "content filter"}
+# The engine's host profiles, which chromium_engine.py reads to find each
+# host's layers.
+HOST_PROFILES = "CrestEngines/Chromium/Hosts"
+# Where the inputs lie when a release's script can't say: every engine input,
+# and more, is under one of these.
+BROAD_INPUTS = (
+    "CrestEngines/Chromium",
+    "CrestContracts/include",
+    "CrestCore/native/ContentFilter",
+    "Scripts/control-plane",
+    ".config/mise",
+)
+# Run in a release's extracted script folder: imports the key script and
+# prints, as JSON, the paths its key hashes for every host it knows, and the
+# modules of the release it loaded to compute them, which are inputs too.
+READ_INPUTS = """
+import importlib.util, json, pathlib, sys
+root, script = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(sys.argv[2])
+sys.path.insert(0, str((root / script).parent))
+spec = importlib.util.spec_from_file_location("key_script", root / script)
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+paths = [str(script), *getattr(module, "INPUTS", ())]
+hosts = getattr(module, "HOST_INPUTS", {})
+if callable(getattr(module, "inputs", None)):
+    for host in hosts:
+        paths += list(module.inputs(host, root))
+else:
+    paths += list(getattr(module, "COMMON_INPUTS", ()))
+    for host_paths in hosts.values():
+        paths += list(host_paths)
+for loaded in list(sys.modules.values()):
+    location = getattr(loaded, "__file__", None)
+    if location and pathlib.Path(location).resolve().is_relative_to(root):
+        paths.append(str(pathlib.Path(location).resolve().relative_to(root)))
+print(json.dumps(sorted({str(path) for path in paths})))
+"""
 BOT_NAME = "github-actions[bot]"
 BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
 
@@ -146,17 +186,29 @@ class PullRequest:
         """The release a pull request this script opened follows; None for any other."""
         return Release.of_branch(self.branch)
 
-    def moves(self, current: Upstream) -> bool:
-        """Whether the pull request's head names another release in upstream.json than main does."""
+    def moves(self) -> bool:
+        """Whether the pull request changes upstream.json: its head names another release than its merge base.
+
+        A pull request opened before main moved to a newer release still holds the older one, and
+        that is no move. HEAD is main when this runs.
+        """
         ref = f"refs/fork-upstream/pull/{self.number}"
         git("fetch", "--no-tags", "origin", f"+refs/pull/{self.number}/head:{ref}")
-        shown = git("show", f"{ref}:{UPSTREAM_FILE}", check=False)
-        if shown.returncode != 0:
+        base = git("merge-base", "HEAD", ref, check=False).stdout.strip()
+        if not base:
             return False
-        try:
-            return Upstream.parse(shown.stdout) != current
-        except UpstreamError:
-            return True
+        return upstream_at(ref) != upstream_at(base)
+
+
+def upstream_at(treeish: str) -> Optional[str]:
+    """upstream.json's release as a tree names it, its raw text when it doesn't parse, or None without it."""
+    shown = git("show", f"{treeish}:{UPSTREAM_FILE}", check=False)
+    if shown.returncode != 0:
+        return None
+    try:
+        return Upstream.parse(shown.stdout).release.tag
+    except UpstreamError:
+        return shown.stdout
 
 
 # MARK: - Merge outcomes
@@ -260,6 +312,10 @@ def open_pull_requests() -> list[PullRequest]:
     return [PullRequest(item["number"], item["headRefName"]) for item in listing]
 
 
+def remote_branch_exists(branch: str) -> bool:
+    return git("ls-remote", "--exit-code", "--heads", "origin", branch, check=False).returncode == 0
+
+
 def configure_identity() -> None:
     git("config", "user.name", BOT_NAME)
     git("config", "user.email", BOT_EMAIL)
@@ -315,11 +371,59 @@ def push_merge(branch: str, outcome: MergeOutcome, pushes_base: bool) -> MergeOu
     return refused
 
 
-def engine_inputs_changed(upstream: Upstream, old: Release, new: Release) -> list[str]:
+@dataclass(frozen=True)
+class KeyInputs:
+    """The paths a prebuilt artifact's key hashes in one release, as the release's own script computes them."""
+
+    artifact: str
+    paths: tuple[str, ...]
+
+    @classmethod
+    def at(cls, treeish: str) -> list["KeyInputs"]:
+        """Each key script a release holds, run in a copy of its folder; the broad inputs where one fails."""
+        files = git("ls-tree", "-r", "--name-only", treeish).stdout.split()
+        found = []
+        for name, artifact in KEY_SCRIPTS.items():
+            for script in (path for path in files if pathlib.PurePosixPath(path).name == name):
+                found.append(cls(artifact, cls.computed(treeish, script, files) or BROAD_INPUTS))
+        return found
+
+    @staticmethod
+    def computed(treeish: str, script: str, files: list[str]) -> tuple[str, ...]:
+        folder = str(pathlib.PurePosixPath(script).parent)
+        wanted = [folder] + ([HOST_PROFILES] if any(path.startswith(HOST_PROFILES + "/") for path in files) else [])
+        with tempfile.TemporaryDirectory() as root:
+            archive = subprocess.run(
+                ["git", "archive", "--format=tar", treeish, *wanted], cwd=REPOSITORY_ROOT, capture_output=True
+            )
+            if archive.returncode != 0:
+                return ()
+            if subprocess.run(["tar", "-x", "-C", root], input=archive.stdout, capture_output=True).returncode != 0:
+                return ()
+            result = subprocess.run(
+                [sys.executable, "-c", READ_INPUTS, root, script], cwd=root, capture_output=True, text=True
+            )
+        if result.returncode != 0:
+            print(f"::notice::{treeish}:{script} couldn't list its inputs: {result.stderr.strip()[-300:]}")
+            return ()
+        return tuple(json.loads(result.stdout))
+
+    def changed(self, names: list[str]) -> list[str]:
+        return [path for path in self.paths if any(name == path or name.startswith(path + "/") for name in names)]
+
+
+def key_inputs_changed(upstream: Upstream, old: Release, new: Release) -> dict[str, list[str]]:
+    """The inputs of each prebuilt artifact's key that changed between two releases, by artifact."""
     old_ref = fetch_release(upstream, old)
     new_ref = fetch_release(upstream, new)
-    changed = git("diff", "--name-only", old_ref, new_ref, "--", *ENGINE_INPUTS).stdout.split()
-    return [root for root in ENGINE_INPUTS if any(name.startswith(root + "/") for name in changed)]
+    names = git("diff", "--name-only", old_ref, new_ref).stdout.split()
+    changed: dict[str, list[str]] = {}
+    for inputs in (*KeyInputs.at(old_ref), *KeyInputs.at(new_ref)):
+        for path in inputs.changed(names):
+            changed.setdefault(inputs.artifact, [])
+            if path not in changed[inputs.artifact]:
+                changed[inputs.artifact].append(path)
+    return changed
 
 
 # MARK: - Follow
@@ -344,7 +448,7 @@ class Follow:
             followed = f"`main` already follows `{current.release.tag}`."
             self.close(pulls, lambda release: release <= current.release, followed)
             return 0
-        others = [pull for pull in pulls if pull.release is None and pull.moves(current)]
+        others = [pull for pull in pulls if pull.release is None and pull.moves()]
         if others:
             numbers = ", ".join(f"#{pull.number}" for pull in others)
             print(f"::notice::{numbers} already moves {UPSTREAM_FILE}; leaving {newest.tag} to it.")
@@ -364,13 +468,16 @@ class Follow:
         return 0
 
     def declined(self, release: Release) -> bool:
+        """Whether a maintainer closed the release's pull request and kept its branch, as a no."""
+        if not remote_branch_exists(release.branch):
+            return False
         listing = json.loads(gh("pr", "list", "--state", "closed", "--head", release.branch, "--json", "number,state"))
         return any(item["state"] == "CLOSED" for item in listing)
 
     def follow(self, current: Upstream, release: Release, mine: Optional[PullRequest]) -> tuple[MergeOutcome, str]:
         configure_identity()
         branch = release.branch
-        existing = git("ls-remote", "--exit-code", "--heads", "origin", branch, check=False).returncode == 0
+        existing = remote_branch_exists(branch)
         if existing:
             git("fetch", "--no-tags", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
             git("switch", "--force-create", branch, f"origin/{branch}")
@@ -413,14 +520,16 @@ class Follow:
             print(f"Closed #{pull.number}")
 
     def body(self, current: Upstream, release: Release, outcome: MergeOutcome, branch: str) -> str:
-        engines = engine_inputs_changed(current, current.release, release)
+        changed = key_inputs_changed(current, current.release, release)
         engine_line = (
-            "Upstream changed engine inputs under "
-            + ", ".join(f"`{root}`" for root in engines)
-            + " in this release: before merging, publish the engine or content filter of each host whose "
-            "key moves, as AGENTS.md describes."
-            if engines
-            else "Upstream changed no Chromium engine or content filter inputs in this release."
+            "Upstream changed inputs of the prebuilt artifacts in this release: "
+            + "; ".join(
+                f"the {artifact}'s " + ", ".join(f"`{path}`" for path in paths) for artifact, paths in changed.items()
+            )
+            + ". Before merging, publish each one whose key moves, for each host it moves on, as AGENTS.md "
+            "describes."
+            if changed
+            else "Upstream changed no input of the Chromium engine's or the content filter's key in this release."
         )
         trigger = (
             "Fork CI and the reviews run on this pull request as usual."
