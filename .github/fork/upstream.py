@@ -342,8 +342,10 @@ def remote_branch_exists(branch: str) -> bool:
 
 
 def configure_identity() -> None:
-    git("config", "user.name", BOT_NAME)
-    git("config", "user.email", BOT_EMAIL)
+    """Commit as the workflow's bot, for this process's git commands only, leaving the checkout's config alone."""
+    for role in ("AUTHOR", "COMMITTER"):
+        os.environ[f"GIT_{role}_NAME"] = BOT_NAME
+        os.environ[f"GIT_{role}_EMAIL"] = BOT_EMAIL
 
 
 def fetch_release(upstream: Upstream, release: Release) -> str:
