@@ -584,6 +584,9 @@ extension WorkspaceAllowsProtectedExport {
 /// The members of `Intent` that derive from the core's `AgentIntent`.
 protocol AgentIntent: Intent {}
 
+/// The members of `Intent` that derive from the core's `AutomationIntent`.
+protocol AutomationIntent: Intent {}
+
 /// The members of `Intent` that derive from the core's `CloseIntent`.
 protocol CloseIntent: Intent {}
 
@@ -1201,6 +1204,7 @@ enum Rejection: Equatable, Error, Sendable {
     case archiveTooLarge(ArchiveTooLarge)
     case authenticationBusy(AuthenticationBusy)
     case automationTabUnavailable(AutomationTabUnavailable)
+    case automationsUnavailable(AutomationsUnavailable)
     case bookmarksHaveNoLinks(BookmarksHaveNoLinks)
     case bookmarksOverLimits(BookmarksOverLimits)
     case bookmarksTooLarge(BookmarksTooLarge)
@@ -1460,6 +1464,11 @@ enum Rejection: Equatable, Error, Sendable {
     /// The `AutomationTabUnavailable` this rejection carries, or nil for another member.
     var automationTabUnavailable: AutomationTabUnavailable? {
         if case .automationTabUnavailable(let value) = self { value } else { nil }
+    }
+
+    /// The `AutomationsUnavailable` this rejection carries, or nil for another member.
+    var automationsUnavailable: AutomationsUnavailable? {
+        if case .automationsUnavailable(let value) = self { value } else { nil }
     }
 
     /// The `BookmarksHaveNoLinks` this rejection carries, or nil for another member.
@@ -2425,6 +2434,7 @@ enum Rejection: Equatable, Error, Sendable {
         case .archiveInvalid(let value): value.message
         case .archiveTooLarge(let value): value.message
         case .automationTabUnavailable(let value): value.message
+        case .automationsUnavailable(let value): value.message
         case .bookmarksHaveNoLinks(let value): value.message
         case .bookmarksOverLimits(let value): value.message
         case .bookmarksTooLarge(let value): value.message
@@ -4053,7 +4063,7 @@ struct AllowAgentWindows: Intent, AgentIntent, Equatable, Sendable {
     let sessionID: UUID
 }
 
-struct AllowAutomationTool: Intent, AgentIntent, Equatable, Sendable {
+struct AllowAutomationTool: Intent, AutomationIntent, Equatable, Sendable {
     let tool: AutomationTool
 }
 
@@ -4537,6 +4547,12 @@ struct AutomationToolConsent: Query, Equatable, Sendable {
     let address: String
     let toolName: String
     let isReadOnly: Bool
+}
+
+struct AutomationsUnavailable: Equatable, Sendable {
+    var message: LocalizedStringResource {
+        LocalizedStringResource("Shortcuts can’t use Crest on this device.")
+    }
 }
 
 struct BannerPatternEdit: Equatable, Sendable {
@@ -7767,7 +7783,7 @@ struct ForgetAgent: Intent, AgentIntent, Equatable, Sendable {
     let identity: AgentIdentity
 }
 
-struct ForgetAutomationTool: Intent, AgentIntent, Equatable, Sendable {
+struct ForgetAutomationTool: Intent, AutomationIntent, Equatable, Sendable {
     let tool: AutomationTool
 }
 

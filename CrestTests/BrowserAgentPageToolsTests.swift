@@ -250,14 +250,16 @@ final class BrowserAgentPageToolsTests: XCTestCase {
             let shown = try? await page.webView.evaluateJavaScript("Array.isArray(window.added)")
             return shown as? Bool == true && !page.live.isLoading
         }
-        XCTAssertTrue(try fixture.agents.automationTabs().contains { $0.tabID == tabID })
+        let automation = BrowserAutomation()
+        automation.run(fixture.agents)
+        let reached = try await automation.tabs()
+        XCTAssertTrue(reached.contains { $0.tabID == tabID })
         var asked: [String] = []
-        func run(_ name: String, allowing: Bool) async throws(BrowserAgentFailure) -> String? {
-            try await fixture.agents.runAutomationTool(named: name, in: tabID, arguments: #"{"text":"milk"}"#) {
-                tool, origin in
+        func run(_ name: String, allowing: Bool) async throws -> String {
+            try await automation.runTool(named: name, in: tabID, arguments: #"{"text":"milk"}"#) { tool, origin in
                 asked.append("\(tool.name)@\(origin.host)")
                 return allowing
-            }.content.first?.text
+            }
         }
 
         let counted = try await run("count-todos", allowing: false)

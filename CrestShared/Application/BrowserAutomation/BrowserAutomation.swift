@@ -1,0 +1,229 @@
+import Foundation
+
+/// Where Crest's App Intents, which shortcuts and Siri run, reach the running
+/// app, and what they may do there with the tools a tab's page offers
+/// through WebMCP: list them, and run one. They reach the tabs the core's
+/// `AutomationTabs` answers, and run a tool unasked only when
+/// `AutomationToolConsent` says so; otherwise the person is asked once for
+/// that tool on that site, and the core keeps their yes.
+///
+/// An intent that arrives while Crest still launches, as when it launched
+/// for that intent, waits for the platform's pages a while.
+@MainActor
+final class BrowserAutomation {
+    // MARK: - Types
+
+    /// A tool an automation is about to run, and whether the person must be
+    /// asked first.
+    private struct Plan: Sendable {
+        let tool: BrowserPageTool
+        let access: AutomationToolAccess
+    }
+
+    /// What a tool answered when it answered as an MCP tool result.
+    private struct ToolResult: Decodable {
+        let content: [DevToolsValue]
+        let isError: Bool?
+    }
+
+    // MARK: - Static Variables
+
+    private static let launchTimeout = Duration.seconds(30)
+    /// How long a page takes to say which tools it offers at most, which
+    /// covers a page's `waitForToolsUntil()`.
+    private static let listingTimeout = BrowserWebMCP.readinessTimeout + .seconds(5)
+    /// How long a tool runs at most before Crest cancels the run.
+    private static let toolTimeout = Duration.seconds(60)
+
+    // MARK: - Variables
+
+    private var running: (any BrowserAutomationPages)?
+    private var isStopped = false
+    private var waiting: [UUID: CheckedContinuation<(any BrowserAutomationPages)?, Never>] = [:]
+
+    // MARK: - Actions - Lifecycle
+
+    /// Hands intents `pages` from now on, and to every intent waiting.
+    func run(_ pages: any BrowserAutomationPages) {
+        guard !isStopped else { return }
+        running = pages
+        resumeWaiting(with: pages)
+    }
+
+    /// Hands intents nothing more, as Crest quits.
+    func stop() {
+        isStopped = true
+        running = nil
+        resumeWaiting(with: nil)
+    }
+
+    // MARK: - Actions - Tabs
+
+    /// The core, once Crest has launched.
+    func core() async throws -> CrestCore {
+        try await pages().core
+    }
+
+    /// The tabs automations may use now, in the session's order.
+    func tabs() async throws -> [AutomationTab] {
+        let core = try await core()
+        do {
+            return try core.query(AutomationTabs()).tabs
+        } catch {
+            throw BrowserAutomationFailure.rejected(error)
+        }
+    }
+
+    // MARK: - Actions - Tools
+
+    /// The tools the page of tab `tabID` offers, which loads when it isn't
+    /// loaded.
+    func tools(in tabID: UUID) async throws -> [BrowserPageTool] {
+        try await pages().withPage(tabID) { page in try await Self.tools(on: page) }
+    }
+
+    /// Runs the tool `name` the page of tab `tabID` offers with `arguments`,
+    /// a JSON object, and answers what it returned as text. When the core
+    /// says the person must be asked first, `consent` asks them, and their yes
+    /// is kept for that tool on that site; meanwhile the tab's other work goes
+    /// on, and the tool runs only if the page still offers it on that site.
+    func runTool(
+        named name: String, in tabID: UUID, arguments: String,
+        consent: @MainActor (BrowserPageTool, SiteOrigin) async -> Bool
+    ) async throws -> String {
+        let input = try Self.input(arguments)
+        let pages = try await pages()
+        let core = pages.core
+        let plan = try await pages.withPage(tabID) { page in try await Self.plan(name, in: tabID, on: page, core: core)
+        }
+        if plan.access.asksFirst {
+            guard await consent(plan.tool, plan.access.tool.origin) else {
+                throw BrowserAutomationFailure.declined(name)
+            }
+            do {
+                _ = try core.send(AllowAutomationTool(tool: plan.access.tool))
+            } catch {
+                throw BrowserAutomationFailure.rejected(error)
+            }
+        }
+        return try await pages.withPage(tabID) { page in
+            let current = try await Self.plan(name, in: tabID, on: page, core: core)
+            guard !current.access.asksFirst else { throw BrowserAutomationFailure.changed(name) }
+            return try await Self.run(current.tool, input: input, on: page)
+        }
+    }
+
+    // MARK: - Actions - Pages
+
+    /// The tool `name` of `page`, the page of tab `tabID`, and whether the
+    /// person must be asked before an automation runs it there.
+    private static func plan(_ name: String, in tabID: UUID, on page: any BrowserAutomationPage, core: CrestCore)
+        async throws -> Plan
+    {
+        guard let tool = try await tools(on: page).first(where: { $0.name == name }) else {
+            throw BrowserAutomationFailure.missing(name)
+        }
+        guard let address = page.address else { throw BrowserAutomationFailure.notWebPage }
+        do {
+            let access = try core.query(
+                AutomationToolConsent(tabID: tabID, address: address, toolName: name, isReadOnly: tool.isReadOnly))
+            return Plan(tool: tool, access: access)
+        } catch {
+            throw BrowserAutomationFailure.rejected(error)
+        }
+    }
+
+    private static func tools(on page: any BrowserAutomationPage) async throws -> [BrowserPageTool] {
+        let listed = try await page.evaluate(BrowserWebMCP.listing, timeout: listingTimeout)
+        guard case .array(let tools) = try? JSONDecoder().decode(DevToolsValue.self, from: listed) else { return [] }
+        return tools.compactMap { try? $0.decoded(as: BrowserPageTool.self) }
+    }
+
+    /// Runs `tool` on `page` with `input`, and answers what it returned,
+    /// cancelling the run when it takes longer than `toolTimeout`.
+    private static func run(_ tool: BrowserPageTool, input: String, on page: any BrowserAutomationPage)
+        async throws -> String
+    {
+        let invocationID = UUID().uuidString
+        let answer: Data
+        do {
+            answer = try await page.evaluate(
+                BrowserWebMCP.running(
+                    BrowserWebMCP.ToolReference(toolId: tool.toolID, toolName: tool.name), input: input,
+                    invocationID: invocationID),
+                timeout: toolTimeout)
+        } catch {
+            _ = try? await page.evaluate(BrowserWebMCP.cancelling(invocationID), timeout: .seconds(5))
+            throw error
+        }
+        guard let outcome = try? JSONDecoder().decode(BrowserWebMCP.Outcome.self, from: answer) else {
+            throw BrowserAutomationFailure.unreadable
+        }
+        switch outcome.status {
+        case .completed:
+            return try text(of: outcome.output ?? "", named: tool.name)
+        case .canceled:
+            throw BrowserAutomationFailure.canceled(tool.name)
+        case .started, .error:
+            if outcome.errorName == "NotFoundError" { throw BrowserAutomationFailure.missing(tool.name) }
+            throw BrowserAutomationFailure.failed(
+                tool.name, outcome.errorText ?? outcome.errorName ?? String(localized: "unknown"))
+        }
+    }
+
+    /// What a tool answered as text: an MCP tool result's text parts, each
+    /// other part as its JSON, and anything else as the page said it. A tool
+    /// result that is an error stays one.
+    private static func text(of output: String, named name: String) throws -> String {
+        guard let result = try? JSONDecoder().decode(ToolResult.self, from: Data(output.utf8)) else { return output }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let parts = result.content.map { part in
+            if case .string(let text)? = part["text"], part["type"] == .string("text") { return text }
+            return (try? encoder.encode(part)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        }
+        let text = parts.isEmpty ? output : parts.joined(separator: "\n")
+        if result.isError == true { throw BrowserAutomationFailure.failed(name, text) }
+        return text
+    }
+
+    // MARK: - Actions - Arguments
+
+    /// `arguments` as the JSON object a tool takes: none is an empty one.
+    private static func input(_ arguments: String) throws -> String {
+        let trimmed = arguments.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "{}" }
+        guard case .object? = try? JSONDecoder().decode(DevToolsValue.self, from: Data(trimmed.utf8)) else {
+            throw BrowserAutomationFailure.invalidArguments
+        }
+        return trimmed
+    }
+
+    // MARK: - Actions - Launch
+
+    /// The platform's pages, once Crest has launched.
+    private func pages() async throws -> any BrowserAutomationPages {
+        if let running { return running }
+        let reached: (any BrowserAutomationPages)? =
+            isStopped
+            ? nil
+            : await withCheckedContinuation { continuation in
+                let id = UUID()
+                waiting[id] = continuation
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: Self.launchTimeout)
+                    self?.waiting.removeValue(forKey: id)?.resume(returning: nil)
+                }
+            }
+        guard let reached else { throw BrowserAutomationFailure.notOpen }
+        return reached
+    }
+
+    // MARK: - Mutators
+
+    private func resumeWaiting(with pages: (any BrowserAutomationPages)?) {
+        let resumed = waiting
+        waiting = [:]
+        for continuation in resumed.values { continuation.resume(returning: pages) }
+    }
+}

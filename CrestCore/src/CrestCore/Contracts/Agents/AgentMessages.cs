@@ -206,6 +206,17 @@ public sealed record AgentsFull(int Maximum) : Rejection {
     #endregion
 }
 
+/// This device offers no automations: only the Mac, iPhone and iPad do.
+public sealed record AutomationsUnavailable : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "Shortcuts can’t use Crest on this device.";
+
+    #endregion
+}
+
 /// The tab is not one automations may use: it is in no Space of the person's
 /// own session, sits in a locked Space, or shows one of Crest's own views.
 public sealed record AutomationTabUnavailable(Guid TabId) : Rejection {

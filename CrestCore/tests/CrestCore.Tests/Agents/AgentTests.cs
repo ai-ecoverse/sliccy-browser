@@ -79,7 +79,7 @@ public sealed partial class BrowserContractsTests {
     }
 
     /// Automations, such as shortcuts, reach the person's own Spaces whatever
-    /// agents reach. A tool its page says only reads, and any tool of a pinned
+    /// agents reach, on the Mac, iPhone and iPad. A tool its page says only reads, and any tool of a pinned
     /// tab while it shows its own site, runs unasked; any other tool asks once
     /// for its site, which the device keeps until the person forgets it.
     [Fact]
@@ -135,6 +135,17 @@ public sealed partial class BrowserContractsTests {
         using var relaunchedDisposal = relaunched;
         Assert.Equal([allowed], relaunched.Query(new GetAgentPreferences()).AutomationTools);
         Assert.Empty(AgentPreferencesIn(relaunched.Send(new ForgetAutomationTool(allowed))).AutomationTools);
+
+        // iPhone and iPad offer automations though no agent uses them; Windows offers neither.
+        using var phoneDirectory = new StorageDirectory();
+        var (phone, _, _) = DeviceApp(phoneDirectory, platform: DevicePlatform.Mobile);
+        using (phone) Assert.Equal([allowed], AgentPreferencesIn(phone.Send(new AllowAutomationTool(allowed))).AutomationTools);
+        using var computerDirectory = new StorageDirectory();
+        var (computer, _, _) = DeviceApp(computerDirectory, platform: DevicePlatform.Windows);
+        using (computer) {
+            Assert.IsType<AutomationsUnavailable>(Assert.Throws<Rejected>(() => computer.Query(new AutomationTabs())).Rejection);
+            Assert.IsType<AutomationsUnavailable>(Assert.Throws<Rejected>(() => computer.Send(new AllowAutomationTool(allowed))).Rejection);
+        }
     }
 
     [Fact]

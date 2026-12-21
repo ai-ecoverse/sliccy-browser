@@ -1,8 +1,8 @@
 import Foundation
 
-/// Why Crest did not do what an agent or a shortcut asked, in words the
-/// agent's model, or the person running the shortcut, reads and can act on.
-struct BrowserAgentFailure: LocalizedError, Sendable {
+/// Why Crest did not do what an agent asked, in words the agent's model reads
+/// and can act on.
+struct BrowserAgentFailure: Error, Sendable {
     // MARK: - Static Variables
 
     static let notAttached = Self("The helper has not introduced the agent yet.")
@@ -28,8 +28,6 @@ struct BrowserAgentFailure: LocalizedError, Sendable {
     // MARK: - Variables
 
     let message: String
-
-    var errorDescription: String? { message }
 
     // MARK: - Initializers
 

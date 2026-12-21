@@ -12,7 +12,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
-        0x55, 0x44, 0x4c, 0x5e, 0xf8, 0x08, 0x73, 0x2a, 0x80, 0x0c, 0x0f, 0x4d, 0x68, 0x32, 0xd8, 0xe5, 0x4c, 0x75, 0x43, 0xae, 0x01, 0xa0, 0x16, 0x68, 0x54, 0x3b, 0xb4, 0x7e, 0xc6, 0xcc, 0xc5, 0x52
+        0xc1, 0x1a, 0xf6, 0x5e, 0xff, 0x55, 0x88, 0x14, 0xbf, 0x8d, 0xb6, 0x3f, 0xf1, 0x6a, 0xae, 0x3f, 0xde, 0x38, 0x45, 0x77, 0xb2, 0x84, 0x61, 0x0b, 0x36, 0x49, 0x19, 0x5b, 0xe4, 0x18, 0x7a, 0x1b
     ];
 
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
@@ -2357,196 +2357,197 @@ public static class ContractCodec {
             case 11: return ReadArchiveTooLarge(reader);
             case 12: return ReadAuthenticationBusy(reader);
             case 13: return ReadAutomationTabUnavailable(reader);
-            case 14: return ReadBookmarksHaveNoLinks(reader);
-            case 15: return ReadBookmarksOverLimits(reader);
-            case 16: return ReadBookmarksTooLarge(reader);
-            case 17: return ReadBookmarksUnrecognized(reader);
-            case 18: return ReadBorrowedProfileRequiresOwner(reader);
-            case 19: return ReadBorrowedWorkspaceRequiresSpace(reader);
-            case 20: return ReadCannotBecomeGroup(reader);
-            case 21: return ReadCannotDeleteLastSpace(reader);
-            case 22: return ReadCannotMoveSplitAcrossSpaces(reader);
-            case 23: return ReadCannotPinSplit(reader);
-            case 24: return ReadClearedTabsGone(reader);
-            case 25: return ReadClosePreparationUnderway(reader);
-            case 26: return ReadContentRuleListUnavailable(reader);
-            case 27: return ReadCredentialRecordLimitReached(reader);
-            case 28: return ReadCurrentTabsOnly(reader);
-            case 29: return ReadCustomFilterListLimitReached(reader);
-            case 30: return ReadCustomFiltersTooLarge(reader);
-            case 31: return ReadDefaultEngineAlreadyRegistered(reader);
-            case 32: return ReadDownloadLimitReached(reader);
-            case 33: return ReadDuplicateCredential(reader);
-            case 34: return ReadDuplicateDownload(reader);
-            case 35: return ReadDuplicateMediaSession(reader);
-            case 36: return ReadDuplicatePage(reader);
-            case 37: return ReadDuplicateSearchEngineName(reader);
-            case 38: return ReadDuplicateSearchShortcut(reader);
-            case 39: return ReadElementSelectorInvalid(reader);
-            case 40: return ReadEngineAlreadyRegistered(reader);
-            case 41: return ReadEngineLacksCapability(reader);
-            case 42: return ReadEngineNotRegistered(reader);
-            case 43: return ReadExtensionInstallNeedsReview(reader);
-            case 44: return ReadExtensionNotChangeable(reader);
-            case 45: return ReadExtensionReviewNotInWindow(reader);
-            case 46: return ReadExtensionReviewPageMismatch(reader);
-            case 47: return ReadFileUnreadable(reader);
-            case 48: return ReadFilterListAddressInvalid(reader);
-            case 49: return ReadFolderAlreadyExists(reader);
-            case 50: return ReadFolderCycle(reader);
-            case 51: return ReadFolderDepthLimitReached(reader);
-            case 52: return ReadFolderLimitReached(reader);
-            case 53: return ReadGroupHoldsOnlyTabs(reader);
-            case 54: return ReadGuideSpaceLocked(reader);
-            case 55: return ReadIncompleteSplit(reader);
-            case 56: return ReadInvalidAgent(reader);
-            case 57: return ReadInvalidAutofillRecord(reader);
-            case 58: return ReadInvalidAutomationTool(reader);
-            case 59: return ReadInvalidBlockedPopup(reader);
-            case 60: return ReadInvalidCodeSetup(reader);
-            case 61: return ReadInvalidCodeTime(reader);
-            case 62: return ReadInvalidCredentialDate(reader);
-            case 63: return ReadInvalidCredentialFile(reader);
-            case 64: return ReadInvalidCredentialOrigin(reader);
-            case 65: return ReadInvalidCredentialRecord(reader);
-            case 66: return ReadInvalidCredentialUsername(reader);
-            case 67: return ReadInvalidDownloadDestination(reader);
-            case 68: return ReadInvalidDownloadIdentity(reader);
-            case 69: return ReadInvalidDownloadProgress(reader);
-            case 70: return ReadInvalidDownloadSample(reader);
-            case 71: return ReadInvalidDownloadText(reader);
-            case 72: return ReadInvalidFolderPlacement(reader);
-            case 73: return ReadInvalidFolderSymbol(reader);
-            case 74: return ReadInvalidImport(reader);
-            case 75: return ReadInvalidLinkRouteEdit(reader);
-            case 76: return ReadInvalidMediaSessionCount(reader);
-            case 77: return ReadInvalidName(reader);
-            case 78: return ReadInvalidNewPrimary(reader);
-            case 79: return ReadInvalidPasswordLength(reader);
-            case 80: return ReadInvalidRetentionLifetime(reader);
-            case 81: return ReadInvalidSearchEngine(reader);
-            case 82: return ReadInvalidSearchShortcut(reader);
-            case 83: return ReadInvalidSession(reader);
-            case 84: return ReadInvalidShortcut(reader);
-            case 85: return ReadInvalidSiteHost(reader);
-            case 86: return ReadInvalidSiteOrigin(reader);
-            case 87: return ReadInvalidSitePermissionDetail(reader);
-            case 88: return ReadInvalidSitePermissionGrant(reader);
-            case 89: return ReadInvalidSiteZoom(reader);
-            case 90: return ReadInvalidSiteZoomAddress(reader);
-            case 91: return ReadInvalidSpaceOrder(reader);
-            case 92: return ReadInvalidSplitColumnShares(reader);
-            case 93: return ReadInvalidSplitIcon(reader);
-            case 94: return ReadInvalidSyncRecords(reader);
-            case 95: return ReadInvalidTabContent(reader);
-            case 96: return ReadInvalidTabIcon(reader);
-            case 97: return ReadLanguageTooLong(reader);
-            case 98: return ReadLastStartPage(reader);
-            case 99: return ReadLegacyCloudStateUnreadable(reader);
-            case 100: return ReadLinkPatternTooLong(reader);
-            case 101: return ReadLinkRouteExists(reader);
-            case 102: return ReadLinkRouteUnavailable(reader);
-            case 103: return ReadLinkRoutesFull(reader);
-            case 104: return ReadMediaSessionLimitReached(reader);
-            case 105: return ReadMismatchedCodeLength(reader);
-            case 106: return ReadNoArchivedTabs(reader);
-            case 107: return ReadNoBrowsingDataCategory(reader);
-            case 108: return ReadNoCurrentTabs(reader);
-            case 109: return ReadNoIncludedSpaces(reader);
-            case 110: return ReadNoManualSetup(reader);
-            case 111: return ReadNoSavedAddress(reader);
-            case 112: return ReadNoSetup(reader);
-            case 113: return ReadNoSplitStep(reader);
-            case 114: return ReadNoStoredSession(reader);
-            case 115: return ReadNotAnArchive(reader);
-            case 116: return ReadNotPrivateWorkspace(reader);
-            case 117: return ReadPageNotLoadable(reader);
-            case 118: return ReadPageProfileMismatch(reader);
-            case 119: return ReadPaletteHistoryUnavailable(reader);
-            case 120: return ReadPaletteOpeningUnavailable(reader);
-            case 121: return ReadPaletteProviderUnavailable(reader);
-            case 122: return ReadPaletteSourceChanged(reader);
-            case 123: return ReadPersistentWorkspaceRequired(reader);
-            case 124: return ReadPinnedTabsDragAlone(reader);
-            case 125: return ReadPinnedTabsFull(reader);
-            case 126: return ReadPinnedTabsStayPut(reader);
-            case 127: return ReadPinsOneTabAtATime(reader);
-            case 128: return ReadPrimaryCannotJoin(reader);
-            case 129: return ReadPrimaryCannotSeparate(reader);
-            case 130: return ReadPrivateSpaceCannotLock(reader);
-            case 131: return ReadPrivateSpaceCannotShare(reader);
-            case 132: return ReadPrivateWorkspaceBoundary(reader);
-            case 133: return ReadProfileInUse(reader);
-            case 134: return ReadPromptAnswerMismatch(reader);
-            case 135: return ReadPromptAnswerNeedsWindow(reader);
-            case 136: return ReadPromptNotInWindow(reader);
-            case 137: return ReadProtectedSpaceExportUnavailable(reader);
-            case 138: return ReadRecoveryCheckpointUnusable(reader);
-            case 139: return ReadSaveFailed(reader);
-            case 140: return ReadSearchEngineLimitReached(reader);
-            case 141: return ReadSelectionChanged(reader);
-            case 142: return ReadSelectionHoldsFolders(reader);
-            case 143: return ReadSessionEncrypted(reader);
-            case 144: return ReadSessionHasNoTabs(reader);
-            case 145: return ReadSessionOverLimits(reader);
-            case 146: return ReadSessionTooLarge(reader);
-            case 147: return ReadSessionUnrecognized(reader);
-            case 148: return ReadSetupBusy(reader);
-            case 149: return ReadShortcutInUse(reader);
-            case 150: return ReadSitePermissionLimitReached(reader);
-            case 151: return ReadSpaceAlreadyExists(reader);
-            case 152: return ReadSpaceBeingDeleted(reader);
-            case 153: return ReadSpaceDataNotErased(reader);
-            case 154: return ReadSpaceDeletionUnderway(reader);
-            case 155: return ReadSpaceIsPrivate(reader);
-            case 156: return ReadSpaceLimitReached(reader);
-            case 157: return ReadSpaceLocked(reader);
-            case 158: return ReadSpaceProfileChanged(reader);
-            case 159: return ReadSplitBoundary(reader);
-            case 160: return ReadSplitLimitReached(reader);
-            case 161: return ReadSplitNeedsTwoTabs(reader);
-            case 162: return ReadStagedLinkElsewhere(reader);
-            case 163: return ReadStaleCredentialComparison(reader);
-            case 164: return ReadStaleUnlockRequest(reader);
-            case 165: return ReadStartPageNotCopied(reader);
-            case 166: return ReadStorageFromNewerApp(reader);
-            case 167: return ReadStorageRestoreInterrupted(reader);
-            case 168: return ReadStorageUnreadable(reader);
-            case 169: return ReadStoredSessionClosed(reader);
-            case 170: return ReadSyncStagingRefused(reader);
-            case 171: return ReadTabAlreadyExists(reader);
-            case 172: return ReadTabAlreadyHasPage(reader);
-            case 173: return ReadTabCannotBeTidied(reader);
-            case 174: return ReadTabLimitReached(reader);
-            case 175: return ReadTabWindowDropUnavailable(reader);
-            case 176: return ReadTidyTopicNeedsTwoTabs(reader);
-            case 177: return ReadTransientAlreadyCompleted(reader);
-            case 178: return ReadTranslationRuleLimitReached(reader);
-            case 179: return ReadUnknownAgentSession(reader);
-            case 180: return ReadUnknownArchivedTab(reader);
-            case 181: return ReadUnknownCloudMerge(reader);
-            case 182: return ReadUnknownExtension(reader);
-            case 183: return ReadUnknownFolder(reader);
-            case 184: return ReadUnknownLinkRoute(reader);
-            case 185: return ReadUnknownPage(reader);
-            case 186: return ReadUnknownPrompt(reader);
-            case 187: return ReadUnknownSearchEngine(reader);
-            case 188: return ReadUnknownSearchOption(reader);
-            case 189: return ReadUnknownSpace(reader);
-            case 190: return ReadUnknownSplitGroup(reader);
-            case 191: return ReadUnknownTab(reader);
-            case 192: return ReadUnknownWorkspace(reader);
-            case 193: return ReadUnpreparedImport(reader);
-            case 194: return ReadUnregisteredEngine(reader);
-            case 195: return ReadUnrelatedWorkspaces(reader);
-            case 196: return ReadUnsavedWorkspace(reader);
-            case 197: return ReadUnsuitableDefaultSearch(reader);
-            case 198: return ReadUnsupportedAddress(reader);
-            case 199: return ReadUnsupportedArchiveVersion(reader);
-            case 200: return ReadWebPagesOnly(reader);
-            case 201: return ReadWindowNotOpen(reader);
-            case 202: return ReadWorkspaceBusy(reader);
-            case 203: return ReadWrongDeletionOperation(reader);
+            case 14: return ReadAutomationsUnavailable(reader);
+            case 15: return ReadBookmarksHaveNoLinks(reader);
+            case 16: return ReadBookmarksOverLimits(reader);
+            case 17: return ReadBookmarksTooLarge(reader);
+            case 18: return ReadBookmarksUnrecognized(reader);
+            case 19: return ReadBorrowedProfileRequiresOwner(reader);
+            case 20: return ReadBorrowedWorkspaceRequiresSpace(reader);
+            case 21: return ReadCannotBecomeGroup(reader);
+            case 22: return ReadCannotDeleteLastSpace(reader);
+            case 23: return ReadCannotMoveSplitAcrossSpaces(reader);
+            case 24: return ReadCannotPinSplit(reader);
+            case 25: return ReadClearedTabsGone(reader);
+            case 26: return ReadClosePreparationUnderway(reader);
+            case 27: return ReadContentRuleListUnavailable(reader);
+            case 28: return ReadCredentialRecordLimitReached(reader);
+            case 29: return ReadCurrentTabsOnly(reader);
+            case 30: return ReadCustomFilterListLimitReached(reader);
+            case 31: return ReadCustomFiltersTooLarge(reader);
+            case 32: return ReadDefaultEngineAlreadyRegistered(reader);
+            case 33: return ReadDownloadLimitReached(reader);
+            case 34: return ReadDuplicateCredential(reader);
+            case 35: return ReadDuplicateDownload(reader);
+            case 36: return ReadDuplicateMediaSession(reader);
+            case 37: return ReadDuplicatePage(reader);
+            case 38: return ReadDuplicateSearchEngineName(reader);
+            case 39: return ReadDuplicateSearchShortcut(reader);
+            case 40: return ReadElementSelectorInvalid(reader);
+            case 41: return ReadEngineAlreadyRegistered(reader);
+            case 42: return ReadEngineLacksCapability(reader);
+            case 43: return ReadEngineNotRegistered(reader);
+            case 44: return ReadExtensionInstallNeedsReview(reader);
+            case 45: return ReadExtensionNotChangeable(reader);
+            case 46: return ReadExtensionReviewNotInWindow(reader);
+            case 47: return ReadExtensionReviewPageMismatch(reader);
+            case 48: return ReadFileUnreadable(reader);
+            case 49: return ReadFilterListAddressInvalid(reader);
+            case 50: return ReadFolderAlreadyExists(reader);
+            case 51: return ReadFolderCycle(reader);
+            case 52: return ReadFolderDepthLimitReached(reader);
+            case 53: return ReadFolderLimitReached(reader);
+            case 54: return ReadGroupHoldsOnlyTabs(reader);
+            case 55: return ReadGuideSpaceLocked(reader);
+            case 56: return ReadIncompleteSplit(reader);
+            case 57: return ReadInvalidAgent(reader);
+            case 58: return ReadInvalidAutofillRecord(reader);
+            case 59: return ReadInvalidAutomationTool(reader);
+            case 60: return ReadInvalidBlockedPopup(reader);
+            case 61: return ReadInvalidCodeSetup(reader);
+            case 62: return ReadInvalidCodeTime(reader);
+            case 63: return ReadInvalidCredentialDate(reader);
+            case 64: return ReadInvalidCredentialFile(reader);
+            case 65: return ReadInvalidCredentialOrigin(reader);
+            case 66: return ReadInvalidCredentialRecord(reader);
+            case 67: return ReadInvalidCredentialUsername(reader);
+            case 68: return ReadInvalidDownloadDestination(reader);
+            case 69: return ReadInvalidDownloadIdentity(reader);
+            case 70: return ReadInvalidDownloadProgress(reader);
+            case 71: return ReadInvalidDownloadSample(reader);
+            case 72: return ReadInvalidDownloadText(reader);
+            case 73: return ReadInvalidFolderPlacement(reader);
+            case 74: return ReadInvalidFolderSymbol(reader);
+            case 75: return ReadInvalidImport(reader);
+            case 76: return ReadInvalidLinkRouteEdit(reader);
+            case 77: return ReadInvalidMediaSessionCount(reader);
+            case 78: return ReadInvalidName(reader);
+            case 79: return ReadInvalidNewPrimary(reader);
+            case 80: return ReadInvalidPasswordLength(reader);
+            case 81: return ReadInvalidRetentionLifetime(reader);
+            case 82: return ReadInvalidSearchEngine(reader);
+            case 83: return ReadInvalidSearchShortcut(reader);
+            case 84: return ReadInvalidSession(reader);
+            case 85: return ReadInvalidShortcut(reader);
+            case 86: return ReadInvalidSiteHost(reader);
+            case 87: return ReadInvalidSiteOrigin(reader);
+            case 88: return ReadInvalidSitePermissionDetail(reader);
+            case 89: return ReadInvalidSitePermissionGrant(reader);
+            case 90: return ReadInvalidSiteZoom(reader);
+            case 91: return ReadInvalidSiteZoomAddress(reader);
+            case 92: return ReadInvalidSpaceOrder(reader);
+            case 93: return ReadInvalidSplitColumnShares(reader);
+            case 94: return ReadInvalidSplitIcon(reader);
+            case 95: return ReadInvalidSyncRecords(reader);
+            case 96: return ReadInvalidTabContent(reader);
+            case 97: return ReadInvalidTabIcon(reader);
+            case 98: return ReadLanguageTooLong(reader);
+            case 99: return ReadLastStartPage(reader);
+            case 100: return ReadLegacyCloudStateUnreadable(reader);
+            case 101: return ReadLinkPatternTooLong(reader);
+            case 102: return ReadLinkRouteExists(reader);
+            case 103: return ReadLinkRouteUnavailable(reader);
+            case 104: return ReadLinkRoutesFull(reader);
+            case 105: return ReadMediaSessionLimitReached(reader);
+            case 106: return ReadMismatchedCodeLength(reader);
+            case 107: return ReadNoArchivedTabs(reader);
+            case 108: return ReadNoBrowsingDataCategory(reader);
+            case 109: return ReadNoCurrentTabs(reader);
+            case 110: return ReadNoIncludedSpaces(reader);
+            case 111: return ReadNoManualSetup(reader);
+            case 112: return ReadNoSavedAddress(reader);
+            case 113: return ReadNoSetup(reader);
+            case 114: return ReadNoSplitStep(reader);
+            case 115: return ReadNoStoredSession(reader);
+            case 116: return ReadNotAnArchive(reader);
+            case 117: return ReadNotPrivateWorkspace(reader);
+            case 118: return ReadPageNotLoadable(reader);
+            case 119: return ReadPageProfileMismatch(reader);
+            case 120: return ReadPaletteHistoryUnavailable(reader);
+            case 121: return ReadPaletteOpeningUnavailable(reader);
+            case 122: return ReadPaletteProviderUnavailable(reader);
+            case 123: return ReadPaletteSourceChanged(reader);
+            case 124: return ReadPersistentWorkspaceRequired(reader);
+            case 125: return ReadPinnedTabsDragAlone(reader);
+            case 126: return ReadPinnedTabsFull(reader);
+            case 127: return ReadPinnedTabsStayPut(reader);
+            case 128: return ReadPinsOneTabAtATime(reader);
+            case 129: return ReadPrimaryCannotJoin(reader);
+            case 130: return ReadPrimaryCannotSeparate(reader);
+            case 131: return ReadPrivateSpaceCannotLock(reader);
+            case 132: return ReadPrivateSpaceCannotShare(reader);
+            case 133: return ReadPrivateWorkspaceBoundary(reader);
+            case 134: return ReadProfileInUse(reader);
+            case 135: return ReadPromptAnswerMismatch(reader);
+            case 136: return ReadPromptAnswerNeedsWindow(reader);
+            case 137: return ReadPromptNotInWindow(reader);
+            case 138: return ReadProtectedSpaceExportUnavailable(reader);
+            case 139: return ReadRecoveryCheckpointUnusable(reader);
+            case 140: return ReadSaveFailed(reader);
+            case 141: return ReadSearchEngineLimitReached(reader);
+            case 142: return ReadSelectionChanged(reader);
+            case 143: return ReadSelectionHoldsFolders(reader);
+            case 144: return ReadSessionEncrypted(reader);
+            case 145: return ReadSessionHasNoTabs(reader);
+            case 146: return ReadSessionOverLimits(reader);
+            case 147: return ReadSessionTooLarge(reader);
+            case 148: return ReadSessionUnrecognized(reader);
+            case 149: return ReadSetupBusy(reader);
+            case 150: return ReadShortcutInUse(reader);
+            case 151: return ReadSitePermissionLimitReached(reader);
+            case 152: return ReadSpaceAlreadyExists(reader);
+            case 153: return ReadSpaceBeingDeleted(reader);
+            case 154: return ReadSpaceDataNotErased(reader);
+            case 155: return ReadSpaceDeletionUnderway(reader);
+            case 156: return ReadSpaceIsPrivate(reader);
+            case 157: return ReadSpaceLimitReached(reader);
+            case 158: return ReadSpaceLocked(reader);
+            case 159: return ReadSpaceProfileChanged(reader);
+            case 160: return ReadSplitBoundary(reader);
+            case 161: return ReadSplitLimitReached(reader);
+            case 162: return ReadSplitNeedsTwoTabs(reader);
+            case 163: return ReadStagedLinkElsewhere(reader);
+            case 164: return ReadStaleCredentialComparison(reader);
+            case 165: return ReadStaleUnlockRequest(reader);
+            case 166: return ReadStartPageNotCopied(reader);
+            case 167: return ReadStorageFromNewerApp(reader);
+            case 168: return ReadStorageRestoreInterrupted(reader);
+            case 169: return ReadStorageUnreadable(reader);
+            case 170: return ReadStoredSessionClosed(reader);
+            case 171: return ReadSyncStagingRefused(reader);
+            case 172: return ReadTabAlreadyExists(reader);
+            case 173: return ReadTabAlreadyHasPage(reader);
+            case 174: return ReadTabCannotBeTidied(reader);
+            case 175: return ReadTabLimitReached(reader);
+            case 176: return ReadTabWindowDropUnavailable(reader);
+            case 177: return ReadTidyTopicNeedsTwoTabs(reader);
+            case 178: return ReadTransientAlreadyCompleted(reader);
+            case 179: return ReadTranslationRuleLimitReached(reader);
+            case 180: return ReadUnknownAgentSession(reader);
+            case 181: return ReadUnknownArchivedTab(reader);
+            case 182: return ReadUnknownCloudMerge(reader);
+            case 183: return ReadUnknownExtension(reader);
+            case 184: return ReadUnknownFolder(reader);
+            case 185: return ReadUnknownLinkRoute(reader);
+            case 186: return ReadUnknownPage(reader);
+            case 187: return ReadUnknownPrompt(reader);
+            case 188: return ReadUnknownSearchEngine(reader);
+            case 189: return ReadUnknownSearchOption(reader);
+            case 190: return ReadUnknownSpace(reader);
+            case 191: return ReadUnknownSplitGroup(reader);
+            case 192: return ReadUnknownTab(reader);
+            case 193: return ReadUnknownWorkspace(reader);
+            case 194: return ReadUnpreparedImport(reader);
+            case 195: return ReadUnregisteredEngine(reader);
+            case 196: return ReadUnrelatedWorkspaces(reader);
+            case 197: return ReadUnsavedWorkspace(reader);
+            case 198: return ReadUnsuitableDefaultSearch(reader);
+            case 199: return ReadUnsupportedAddress(reader);
+            case 200: return ReadUnsupportedArchiveVersion(reader);
+            case 201: return ReadWebPagesOnly(reader);
+            case 202: return ReadWindowNotOpen(reader);
+            case 203: return ReadWorkspaceBusy(reader);
+            case 204: return ReadWrongDeletionOperation(reader);
             default: throw new WireFormatException($"Unknown Rejection tag {tag}.");
         }
     }
@@ -2611,764 +2612,768 @@ public static class ContractCodec {
                 writer.WriteTag(13);
                 WriteAutomationTabUnavailable(writer, member);
                 break;
-            case BookmarksHaveNoLinks member:
+            case AutomationsUnavailable member:
                 writer.WriteTag(14);
+                WriteAutomationsUnavailable(writer, member);
+                break;
+            case BookmarksHaveNoLinks member:
+                writer.WriteTag(15);
                 WriteBookmarksHaveNoLinks(writer, member);
                 break;
             case BookmarksOverLimits member:
-                writer.WriteTag(15);
+                writer.WriteTag(16);
                 WriteBookmarksOverLimits(writer, member);
                 break;
             case BookmarksTooLarge member:
-                writer.WriteTag(16);
+                writer.WriteTag(17);
                 WriteBookmarksTooLarge(writer, member);
                 break;
             case BookmarksUnrecognized member:
-                writer.WriteTag(17);
+                writer.WriteTag(18);
                 WriteBookmarksUnrecognized(writer, member);
                 break;
             case BorrowedProfileRequiresOwner member:
-                writer.WriteTag(18);
+                writer.WriteTag(19);
                 WriteBorrowedProfileRequiresOwner(writer, member);
                 break;
             case BorrowedWorkspaceRequiresSpace member:
-                writer.WriteTag(19);
+                writer.WriteTag(20);
                 WriteBorrowedWorkspaceRequiresSpace(writer, member);
                 break;
             case CannotBecomeGroup member:
-                writer.WriteTag(20);
+                writer.WriteTag(21);
                 WriteCannotBecomeGroup(writer, member);
                 break;
             case CannotDeleteLastSpace member:
-                writer.WriteTag(21);
+                writer.WriteTag(22);
                 WriteCannotDeleteLastSpace(writer, member);
                 break;
             case CannotMoveSplitAcrossSpaces member:
-                writer.WriteTag(22);
+                writer.WriteTag(23);
                 WriteCannotMoveSplitAcrossSpaces(writer, member);
                 break;
             case CannotPinSplit member:
-                writer.WriteTag(23);
+                writer.WriteTag(24);
                 WriteCannotPinSplit(writer, member);
                 break;
             case ClearedTabsGone member:
-                writer.WriteTag(24);
+                writer.WriteTag(25);
                 WriteClearedTabsGone(writer, member);
                 break;
             case ClosePreparationUnderway member:
-                writer.WriteTag(25);
+                writer.WriteTag(26);
                 WriteClosePreparationUnderway(writer, member);
                 break;
             case ContentRuleListUnavailable member:
-                writer.WriteTag(26);
+                writer.WriteTag(27);
                 WriteContentRuleListUnavailable(writer, member);
                 break;
             case CredentialRecordLimitReached member:
-                writer.WriteTag(27);
+                writer.WriteTag(28);
                 WriteCredentialRecordLimitReached(writer, member);
                 break;
             case CurrentTabsOnly member:
-                writer.WriteTag(28);
+                writer.WriteTag(29);
                 WriteCurrentTabsOnly(writer, member);
                 break;
             case CustomFilterListLimitReached member:
-                writer.WriteTag(29);
+                writer.WriteTag(30);
                 WriteCustomFilterListLimitReached(writer, member);
                 break;
             case CustomFiltersTooLarge member:
-                writer.WriteTag(30);
+                writer.WriteTag(31);
                 WriteCustomFiltersTooLarge(writer, member);
                 break;
             case DefaultEngineAlreadyRegistered member:
-                writer.WriteTag(31);
+                writer.WriteTag(32);
                 WriteDefaultEngineAlreadyRegistered(writer, member);
                 break;
             case DownloadLimitReached member:
-                writer.WriteTag(32);
+                writer.WriteTag(33);
                 WriteDownloadLimitReached(writer, member);
                 break;
             case DuplicateCredential member:
-                writer.WriteTag(33);
+                writer.WriteTag(34);
                 WriteDuplicateCredential(writer, member);
                 break;
             case DuplicateDownload member:
-                writer.WriteTag(34);
+                writer.WriteTag(35);
                 WriteDuplicateDownload(writer, member);
                 break;
             case DuplicateMediaSession member:
-                writer.WriteTag(35);
+                writer.WriteTag(36);
                 WriteDuplicateMediaSession(writer, member);
                 break;
             case DuplicatePage member:
-                writer.WriteTag(36);
+                writer.WriteTag(37);
                 WriteDuplicatePage(writer, member);
                 break;
             case DuplicateSearchEngineName member:
-                writer.WriteTag(37);
+                writer.WriteTag(38);
                 WriteDuplicateSearchEngineName(writer, member);
                 break;
             case DuplicateSearchShortcut member:
-                writer.WriteTag(38);
+                writer.WriteTag(39);
                 WriteDuplicateSearchShortcut(writer, member);
                 break;
             case ElementSelectorInvalid member:
-                writer.WriteTag(39);
+                writer.WriteTag(40);
                 WriteElementSelectorInvalid(writer, member);
                 break;
             case EngineAlreadyRegistered member:
-                writer.WriteTag(40);
+                writer.WriteTag(41);
                 WriteEngineAlreadyRegistered(writer, member);
                 break;
             case EngineLacksCapability member:
-                writer.WriteTag(41);
+                writer.WriteTag(42);
                 WriteEngineLacksCapability(writer, member);
                 break;
             case EngineNotRegistered member:
-                writer.WriteTag(42);
+                writer.WriteTag(43);
                 WriteEngineNotRegistered(writer, member);
                 break;
             case ExtensionInstallNeedsReview member:
-                writer.WriteTag(43);
+                writer.WriteTag(44);
                 WriteExtensionInstallNeedsReview(writer, member);
                 break;
             case ExtensionNotChangeable member:
-                writer.WriteTag(44);
+                writer.WriteTag(45);
                 WriteExtensionNotChangeable(writer, member);
                 break;
             case ExtensionReviewNotInWindow member:
-                writer.WriteTag(45);
+                writer.WriteTag(46);
                 WriteExtensionReviewNotInWindow(writer, member);
                 break;
             case ExtensionReviewPageMismatch member:
-                writer.WriteTag(46);
+                writer.WriteTag(47);
                 WriteExtensionReviewPageMismatch(writer, member);
                 break;
             case FileUnreadable member:
-                writer.WriteTag(47);
+                writer.WriteTag(48);
                 WriteFileUnreadable(writer, member);
                 break;
             case FilterListAddressInvalid member:
-                writer.WriteTag(48);
+                writer.WriteTag(49);
                 WriteFilterListAddressInvalid(writer, member);
                 break;
             case FolderAlreadyExists member:
-                writer.WriteTag(49);
+                writer.WriteTag(50);
                 WriteFolderAlreadyExists(writer, member);
                 break;
             case FolderCycle member:
-                writer.WriteTag(50);
+                writer.WriteTag(51);
                 WriteFolderCycle(writer, member);
                 break;
             case FolderDepthLimitReached member:
-                writer.WriteTag(51);
+                writer.WriteTag(52);
                 WriteFolderDepthLimitReached(writer, member);
                 break;
             case FolderLimitReached member:
-                writer.WriteTag(52);
+                writer.WriteTag(53);
                 WriteFolderLimitReached(writer, member);
                 break;
             case GroupHoldsOnlyTabs member:
-                writer.WriteTag(53);
+                writer.WriteTag(54);
                 WriteGroupHoldsOnlyTabs(writer, member);
                 break;
             case GuideSpaceLocked member:
-                writer.WriteTag(54);
+                writer.WriteTag(55);
                 WriteGuideSpaceLocked(writer, member);
                 break;
             case IncompleteSplit member:
-                writer.WriteTag(55);
+                writer.WriteTag(56);
                 WriteIncompleteSplit(writer, member);
                 break;
             case InvalidAgent member:
-                writer.WriteTag(56);
+                writer.WriteTag(57);
                 WriteInvalidAgent(writer, member);
                 break;
             case InvalidAutofillRecord member:
-                writer.WriteTag(57);
+                writer.WriteTag(58);
                 WriteInvalidAutofillRecord(writer, member);
                 break;
             case InvalidAutomationTool member:
-                writer.WriteTag(58);
+                writer.WriteTag(59);
                 WriteInvalidAutomationTool(writer, member);
                 break;
             case InvalidBlockedPopup member:
-                writer.WriteTag(59);
+                writer.WriteTag(60);
                 WriteInvalidBlockedPopup(writer, member);
                 break;
             case InvalidCodeSetup member:
-                writer.WriteTag(60);
+                writer.WriteTag(61);
                 WriteInvalidCodeSetup(writer, member);
                 break;
             case InvalidCodeTime member:
-                writer.WriteTag(61);
+                writer.WriteTag(62);
                 WriteInvalidCodeTime(writer, member);
                 break;
             case InvalidCredentialDate member:
-                writer.WriteTag(62);
+                writer.WriteTag(63);
                 WriteInvalidCredentialDate(writer, member);
                 break;
             case InvalidCredentialFile member:
-                writer.WriteTag(63);
+                writer.WriteTag(64);
                 WriteInvalidCredentialFile(writer, member);
                 break;
             case InvalidCredentialOrigin member:
-                writer.WriteTag(64);
+                writer.WriteTag(65);
                 WriteInvalidCredentialOrigin(writer, member);
                 break;
             case InvalidCredentialRecord member:
-                writer.WriteTag(65);
+                writer.WriteTag(66);
                 WriteInvalidCredentialRecord(writer, member);
                 break;
             case InvalidCredentialUsername member:
-                writer.WriteTag(66);
+                writer.WriteTag(67);
                 WriteInvalidCredentialUsername(writer, member);
                 break;
             case InvalidDownloadDestination member:
-                writer.WriteTag(67);
+                writer.WriteTag(68);
                 WriteInvalidDownloadDestination(writer, member);
                 break;
             case InvalidDownloadIdentity member:
-                writer.WriteTag(68);
+                writer.WriteTag(69);
                 WriteInvalidDownloadIdentity(writer, member);
                 break;
             case InvalidDownloadProgress member:
-                writer.WriteTag(69);
+                writer.WriteTag(70);
                 WriteInvalidDownloadProgress(writer, member);
                 break;
             case InvalidDownloadSample member:
-                writer.WriteTag(70);
+                writer.WriteTag(71);
                 WriteInvalidDownloadSample(writer, member);
                 break;
             case InvalidDownloadText member:
-                writer.WriteTag(71);
+                writer.WriteTag(72);
                 WriteInvalidDownloadText(writer, member);
                 break;
             case InvalidFolderPlacement member:
-                writer.WriteTag(72);
+                writer.WriteTag(73);
                 WriteInvalidFolderPlacement(writer, member);
                 break;
             case InvalidFolderSymbol member:
-                writer.WriteTag(73);
+                writer.WriteTag(74);
                 WriteInvalidFolderSymbol(writer, member);
                 break;
             case InvalidImport member:
-                writer.WriteTag(74);
+                writer.WriteTag(75);
                 WriteInvalidImport(writer, member);
                 break;
             case InvalidLinkRouteEdit member:
-                writer.WriteTag(75);
+                writer.WriteTag(76);
                 WriteInvalidLinkRouteEdit(writer, member);
                 break;
             case InvalidMediaSessionCount member:
-                writer.WriteTag(76);
+                writer.WriteTag(77);
                 WriteInvalidMediaSessionCount(writer, member);
                 break;
             case InvalidName member:
-                writer.WriteTag(77);
+                writer.WriteTag(78);
                 WriteInvalidName(writer, member);
                 break;
             case InvalidNewPrimary member:
-                writer.WriteTag(78);
+                writer.WriteTag(79);
                 WriteInvalidNewPrimary(writer, member);
                 break;
             case InvalidPasswordLength member:
-                writer.WriteTag(79);
+                writer.WriteTag(80);
                 WriteInvalidPasswordLength(writer, member);
                 break;
             case InvalidRetentionLifetime member:
-                writer.WriteTag(80);
+                writer.WriteTag(81);
                 WriteInvalidRetentionLifetime(writer, member);
                 break;
             case InvalidSearchEngine member:
-                writer.WriteTag(81);
+                writer.WriteTag(82);
                 WriteInvalidSearchEngine(writer, member);
                 break;
             case InvalidSearchShortcut member:
-                writer.WriteTag(82);
+                writer.WriteTag(83);
                 WriteInvalidSearchShortcut(writer, member);
                 break;
             case InvalidSession member:
-                writer.WriteTag(83);
+                writer.WriteTag(84);
                 WriteInvalidSession(writer, member);
                 break;
             case InvalidShortcut member:
-                writer.WriteTag(84);
+                writer.WriteTag(85);
                 WriteInvalidShortcut(writer, member);
                 break;
             case InvalidSiteHost member:
-                writer.WriteTag(85);
+                writer.WriteTag(86);
                 WriteInvalidSiteHost(writer, member);
                 break;
             case InvalidSiteOrigin member:
-                writer.WriteTag(86);
+                writer.WriteTag(87);
                 WriteInvalidSiteOrigin(writer, member);
                 break;
             case InvalidSitePermissionDetail member:
-                writer.WriteTag(87);
+                writer.WriteTag(88);
                 WriteInvalidSitePermissionDetail(writer, member);
                 break;
             case InvalidSitePermissionGrant member:
-                writer.WriteTag(88);
+                writer.WriteTag(89);
                 WriteInvalidSitePermissionGrant(writer, member);
                 break;
             case InvalidSiteZoom member:
-                writer.WriteTag(89);
+                writer.WriteTag(90);
                 WriteInvalidSiteZoom(writer, member);
                 break;
             case InvalidSiteZoomAddress member:
-                writer.WriteTag(90);
+                writer.WriteTag(91);
                 WriteInvalidSiteZoomAddress(writer, member);
                 break;
             case InvalidSpaceOrder member:
-                writer.WriteTag(91);
+                writer.WriteTag(92);
                 WriteInvalidSpaceOrder(writer, member);
                 break;
             case InvalidSplitColumnShares member:
-                writer.WriteTag(92);
+                writer.WriteTag(93);
                 WriteInvalidSplitColumnShares(writer, member);
                 break;
             case InvalidSplitIcon member:
-                writer.WriteTag(93);
+                writer.WriteTag(94);
                 WriteInvalidSplitIcon(writer, member);
                 break;
             case InvalidSyncRecords member:
-                writer.WriteTag(94);
+                writer.WriteTag(95);
                 WriteInvalidSyncRecords(writer, member);
                 break;
             case InvalidTabContent member:
-                writer.WriteTag(95);
+                writer.WriteTag(96);
                 WriteInvalidTabContent(writer, member);
                 break;
             case InvalidTabIcon member:
-                writer.WriteTag(96);
+                writer.WriteTag(97);
                 WriteInvalidTabIcon(writer, member);
                 break;
             case LanguageTooLong member:
-                writer.WriteTag(97);
+                writer.WriteTag(98);
                 WriteLanguageTooLong(writer, member);
                 break;
             case LastStartPage member:
-                writer.WriteTag(98);
+                writer.WriteTag(99);
                 WriteLastStartPage(writer, member);
                 break;
             case LegacyCloudStateUnreadable member:
-                writer.WriteTag(99);
+                writer.WriteTag(100);
                 WriteLegacyCloudStateUnreadable(writer, member);
                 break;
             case LinkPatternTooLong member:
-                writer.WriteTag(100);
+                writer.WriteTag(101);
                 WriteLinkPatternTooLong(writer, member);
                 break;
             case LinkRouteExists member:
-                writer.WriteTag(101);
+                writer.WriteTag(102);
                 WriteLinkRouteExists(writer, member);
                 break;
             case LinkRouteUnavailable member:
-                writer.WriteTag(102);
+                writer.WriteTag(103);
                 WriteLinkRouteUnavailable(writer, member);
                 break;
             case LinkRoutesFull member:
-                writer.WriteTag(103);
+                writer.WriteTag(104);
                 WriteLinkRoutesFull(writer, member);
                 break;
             case MediaSessionLimitReached member:
-                writer.WriteTag(104);
+                writer.WriteTag(105);
                 WriteMediaSessionLimitReached(writer, member);
                 break;
             case MismatchedCodeLength member:
-                writer.WriteTag(105);
+                writer.WriteTag(106);
                 WriteMismatchedCodeLength(writer, member);
                 break;
             case NoArchivedTabs member:
-                writer.WriteTag(106);
+                writer.WriteTag(107);
                 WriteNoArchivedTabs(writer, member);
                 break;
             case NoBrowsingDataCategory member:
-                writer.WriteTag(107);
+                writer.WriteTag(108);
                 WriteNoBrowsingDataCategory(writer, member);
                 break;
             case NoCurrentTabs member:
-                writer.WriteTag(108);
+                writer.WriteTag(109);
                 WriteNoCurrentTabs(writer, member);
                 break;
             case NoIncludedSpaces member:
-                writer.WriteTag(109);
+                writer.WriteTag(110);
                 WriteNoIncludedSpaces(writer, member);
                 break;
             case NoManualSetup member:
-                writer.WriteTag(110);
+                writer.WriteTag(111);
                 WriteNoManualSetup(writer, member);
                 break;
             case NoSavedAddress member:
-                writer.WriteTag(111);
+                writer.WriteTag(112);
                 WriteNoSavedAddress(writer, member);
                 break;
             case NoSetup member:
-                writer.WriteTag(112);
+                writer.WriteTag(113);
                 WriteNoSetup(writer, member);
                 break;
             case NoSplitStep member:
-                writer.WriteTag(113);
+                writer.WriteTag(114);
                 WriteNoSplitStep(writer, member);
                 break;
             case NoStoredSession member:
-                writer.WriteTag(114);
+                writer.WriteTag(115);
                 WriteNoStoredSession(writer, member);
                 break;
             case NotAnArchive member:
-                writer.WriteTag(115);
+                writer.WriteTag(116);
                 WriteNotAnArchive(writer, member);
                 break;
             case NotPrivateWorkspace member:
-                writer.WriteTag(116);
+                writer.WriteTag(117);
                 WriteNotPrivateWorkspace(writer, member);
                 break;
             case PageNotLoadable member:
-                writer.WriteTag(117);
+                writer.WriteTag(118);
                 WritePageNotLoadable(writer, member);
                 break;
             case PageProfileMismatch member:
-                writer.WriteTag(118);
+                writer.WriteTag(119);
                 WritePageProfileMismatch(writer, member);
                 break;
             case PaletteHistoryUnavailable member:
-                writer.WriteTag(119);
+                writer.WriteTag(120);
                 WritePaletteHistoryUnavailable(writer, member);
                 break;
             case PaletteOpeningUnavailable member:
-                writer.WriteTag(120);
+                writer.WriteTag(121);
                 WritePaletteOpeningUnavailable(writer, member);
                 break;
             case PaletteProviderUnavailable member:
-                writer.WriteTag(121);
+                writer.WriteTag(122);
                 WritePaletteProviderUnavailable(writer, member);
                 break;
             case PaletteSourceChanged member:
-                writer.WriteTag(122);
+                writer.WriteTag(123);
                 WritePaletteSourceChanged(writer, member);
                 break;
             case PersistentWorkspaceRequired member:
-                writer.WriteTag(123);
+                writer.WriteTag(124);
                 WritePersistentWorkspaceRequired(writer, member);
                 break;
             case PinnedTabsDragAlone member:
-                writer.WriteTag(124);
+                writer.WriteTag(125);
                 WritePinnedTabsDragAlone(writer, member);
                 break;
             case PinnedTabsFull member:
-                writer.WriteTag(125);
+                writer.WriteTag(126);
                 WritePinnedTabsFull(writer, member);
                 break;
             case PinnedTabsStayPut member:
-                writer.WriteTag(126);
+                writer.WriteTag(127);
                 WritePinnedTabsStayPut(writer, member);
                 break;
             case PinsOneTabAtATime member:
-                writer.WriteTag(127);
+                writer.WriteTag(128);
                 WritePinsOneTabAtATime(writer, member);
                 break;
             case PrimaryCannotJoin member:
-                writer.WriteTag(128);
+                writer.WriteTag(129);
                 WritePrimaryCannotJoin(writer, member);
                 break;
             case PrimaryCannotSeparate member:
-                writer.WriteTag(129);
+                writer.WriteTag(130);
                 WritePrimaryCannotSeparate(writer, member);
                 break;
             case PrivateSpaceCannotLock member:
-                writer.WriteTag(130);
+                writer.WriteTag(131);
                 WritePrivateSpaceCannotLock(writer, member);
                 break;
             case PrivateSpaceCannotShare member:
-                writer.WriteTag(131);
+                writer.WriteTag(132);
                 WritePrivateSpaceCannotShare(writer, member);
                 break;
             case PrivateWorkspaceBoundary member:
-                writer.WriteTag(132);
+                writer.WriteTag(133);
                 WritePrivateWorkspaceBoundary(writer, member);
                 break;
             case ProfileInUse member:
-                writer.WriteTag(133);
+                writer.WriteTag(134);
                 WriteProfileInUse(writer, member);
                 break;
             case PromptAnswerMismatch member:
-                writer.WriteTag(134);
+                writer.WriteTag(135);
                 WritePromptAnswerMismatch(writer, member);
                 break;
             case PromptAnswerNeedsWindow member:
-                writer.WriteTag(135);
+                writer.WriteTag(136);
                 WritePromptAnswerNeedsWindow(writer, member);
                 break;
             case PromptNotInWindow member:
-                writer.WriteTag(136);
+                writer.WriteTag(137);
                 WritePromptNotInWindow(writer, member);
                 break;
             case ProtectedSpaceExportUnavailable member:
-                writer.WriteTag(137);
+                writer.WriteTag(138);
                 WriteProtectedSpaceExportUnavailable(writer, member);
                 break;
             case RecoveryCheckpointUnusable member:
-                writer.WriteTag(138);
+                writer.WriteTag(139);
                 WriteRecoveryCheckpointUnusable(writer, member);
                 break;
             case SaveFailed member:
-                writer.WriteTag(139);
+                writer.WriteTag(140);
                 WriteSaveFailed(writer, member);
                 break;
             case SearchEngineLimitReached member:
-                writer.WriteTag(140);
+                writer.WriteTag(141);
                 WriteSearchEngineLimitReached(writer, member);
                 break;
             case SelectionChanged member:
-                writer.WriteTag(141);
+                writer.WriteTag(142);
                 WriteSelectionChanged(writer, member);
                 break;
             case SelectionHoldsFolders member:
-                writer.WriteTag(142);
+                writer.WriteTag(143);
                 WriteSelectionHoldsFolders(writer, member);
                 break;
             case SessionEncrypted member:
-                writer.WriteTag(143);
+                writer.WriteTag(144);
                 WriteSessionEncrypted(writer, member);
                 break;
             case SessionHasNoTabs member:
-                writer.WriteTag(144);
+                writer.WriteTag(145);
                 WriteSessionHasNoTabs(writer, member);
                 break;
             case SessionOverLimits member:
-                writer.WriteTag(145);
+                writer.WriteTag(146);
                 WriteSessionOverLimits(writer, member);
                 break;
             case SessionTooLarge member:
-                writer.WriteTag(146);
+                writer.WriteTag(147);
                 WriteSessionTooLarge(writer, member);
                 break;
             case SessionUnrecognized member:
-                writer.WriteTag(147);
+                writer.WriteTag(148);
                 WriteSessionUnrecognized(writer, member);
                 break;
             case SetupBusy member:
-                writer.WriteTag(148);
+                writer.WriteTag(149);
                 WriteSetupBusy(writer, member);
                 break;
             case ShortcutInUse member:
-                writer.WriteTag(149);
+                writer.WriteTag(150);
                 WriteShortcutInUse(writer, member);
                 break;
             case SitePermissionLimitReached member:
-                writer.WriteTag(150);
+                writer.WriteTag(151);
                 WriteSitePermissionLimitReached(writer, member);
                 break;
             case SpaceAlreadyExists member:
-                writer.WriteTag(151);
+                writer.WriteTag(152);
                 WriteSpaceAlreadyExists(writer, member);
                 break;
             case SpaceBeingDeleted member:
-                writer.WriteTag(152);
+                writer.WriteTag(153);
                 WriteSpaceBeingDeleted(writer, member);
                 break;
             case SpaceDataNotErased member:
-                writer.WriteTag(153);
+                writer.WriteTag(154);
                 WriteSpaceDataNotErased(writer, member);
                 break;
             case SpaceDeletionUnderway member:
-                writer.WriteTag(154);
+                writer.WriteTag(155);
                 WriteSpaceDeletionUnderway(writer, member);
                 break;
             case SpaceIsPrivate member:
-                writer.WriteTag(155);
+                writer.WriteTag(156);
                 WriteSpaceIsPrivate(writer, member);
                 break;
             case SpaceLimitReached member:
-                writer.WriteTag(156);
+                writer.WriteTag(157);
                 WriteSpaceLimitReached(writer, member);
                 break;
             case SpaceLocked member:
-                writer.WriteTag(157);
+                writer.WriteTag(158);
                 WriteSpaceLocked(writer, member);
                 break;
             case SpaceProfileChanged member:
-                writer.WriteTag(158);
+                writer.WriteTag(159);
                 WriteSpaceProfileChanged(writer, member);
                 break;
             case SplitBoundary member:
-                writer.WriteTag(159);
+                writer.WriteTag(160);
                 WriteSplitBoundary(writer, member);
                 break;
             case SplitLimitReached member:
-                writer.WriteTag(160);
+                writer.WriteTag(161);
                 WriteSplitLimitReached(writer, member);
                 break;
             case SplitNeedsTwoTabs member:
-                writer.WriteTag(161);
+                writer.WriteTag(162);
                 WriteSplitNeedsTwoTabs(writer, member);
                 break;
             case StagedLinkElsewhere member:
-                writer.WriteTag(162);
+                writer.WriteTag(163);
                 WriteStagedLinkElsewhere(writer, member);
                 break;
             case StaleCredentialComparison member:
-                writer.WriteTag(163);
+                writer.WriteTag(164);
                 WriteStaleCredentialComparison(writer, member);
                 break;
             case StaleUnlockRequest member:
-                writer.WriteTag(164);
+                writer.WriteTag(165);
                 WriteStaleUnlockRequest(writer, member);
                 break;
             case StartPageNotCopied member:
-                writer.WriteTag(165);
+                writer.WriteTag(166);
                 WriteStartPageNotCopied(writer, member);
                 break;
             case StorageFromNewerApp member:
-                writer.WriteTag(166);
+                writer.WriteTag(167);
                 WriteStorageFromNewerApp(writer, member);
                 break;
             case StorageRestoreInterrupted member:
-                writer.WriteTag(167);
+                writer.WriteTag(168);
                 WriteStorageRestoreInterrupted(writer, member);
                 break;
             case StorageUnreadable member:
-                writer.WriteTag(168);
+                writer.WriteTag(169);
                 WriteStorageUnreadable(writer, member);
                 break;
             case StoredSessionClosed member:
-                writer.WriteTag(169);
+                writer.WriteTag(170);
                 WriteStoredSessionClosed(writer, member);
                 break;
             case SyncStagingRefused member:
-                writer.WriteTag(170);
+                writer.WriteTag(171);
                 WriteSyncStagingRefused(writer, member);
                 break;
             case TabAlreadyExists member:
-                writer.WriteTag(171);
+                writer.WriteTag(172);
                 WriteTabAlreadyExists(writer, member);
                 break;
             case TabAlreadyHasPage member:
-                writer.WriteTag(172);
+                writer.WriteTag(173);
                 WriteTabAlreadyHasPage(writer, member);
                 break;
             case TabCannotBeTidied member:
-                writer.WriteTag(173);
+                writer.WriteTag(174);
                 WriteTabCannotBeTidied(writer, member);
                 break;
             case TabLimitReached member:
-                writer.WriteTag(174);
+                writer.WriteTag(175);
                 WriteTabLimitReached(writer, member);
                 break;
             case TabWindowDropUnavailable member:
-                writer.WriteTag(175);
+                writer.WriteTag(176);
                 WriteTabWindowDropUnavailable(writer, member);
                 break;
             case TidyTopicNeedsTwoTabs member:
-                writer.WriteTag(176);
+                writer.WriteTag(177);
                 WriteTidyTopicNeedsTwoTabs(writer, member);
                 break;
             case TransientAlreadyCompleted member:
-                writer.WriteTag(177);
+                writer.WriteTag(178);
                 WriteTransientAlreadyCompleted(writer, member);
                 break;
             case TranslationRuleLimitReached member:
-                writer.WriteTag(178);
+                writer.WriteTag(179);
                 WriteTranslationRuleLimitReached(writer, member);
                 break;
             case UnknownAgentSession member:
-                writer.WriteTag(179);
+                writer.WriteTag(180);
                 WriteUnknownAgentSession(writer, member);
                 break;
             case UnknownArchivedTab member:
-                writer.WriteTag(180);
+                writer.WriteTag(181);
                 WriteUnknownArchivedTab(writer, member);
                 break;
             case UnknownCloudMerge member:
-                writer.WriteTag(181);
+                writer.WriteTag(182);
                 WriteUnknownCloudMerge(writer, member);
                 break;
             case UnknownExtension member:
-                writer.WriteTag(182);
+                writer.WriteTag(183);
                 WriteUnknownExtension(writer, member);
                 break;
             case UnknownFolder member:
-                writer.WriteTag(183);
+                writer.WriteTag(184);
                 WriteUnknownFolder(writer, member);
                 break;
             case UnknownLinkRoute member:
-                writer.WriteTag(184);
+                writer.WriteTag(185);
                 WriteUnknownLinkRoute(writer, member);
                 break;
             case UnknownPage member:
-                writer.WriteTag(185);
+                writer.WriteTag(186);
                 WriteUnknownPage(writer, member);
                 break;
             case UnknownPrompt member:
-                writer.WriteTag(186);
+                writer.WriteTag(187);
                 WriteUnknownPrompt(writer, member);
                 break;
             case UnknownSearchEngine member:
-                writer.WriteTag(187);
+                writer.WriteTag(188);
                 WriteUnknownSearchEngine(writer, member);
                 break;
             case UnknownSearchOption member:
-                writer.WriteTag(188);
+                writer.WriteTag(189);
                 WriteUnknownSearchOption(writer, member);
                 break;
             case UnknownSpace member:
-                writer.WriteTag(189);
+                writer.WriteTag(190);
                 WriteUnknownSpace(writer, member);
                 break;
             case UnknownSplitGroup member:
-                writer.WriteTag(190);
+                writer.WriteTag(191);
                 WriteUnknownSplitGroup(writer, member);
                 break;
             case UnknownTab member:
-                writer.WriteTag(191);
+                writer.WriteTag(192);
                 WriteUnknownTab(writer, member);
                 break;
             case UnknownWorkspace member:
-                writer.WriteTag(192);
+                writer.WriteTag(193);
                 WriteUnknownWorkspace(writer, member);
                 break;
             case UnpreparedImport member:
-                writer.WriteTag(193);
+                writer.WriteTag(194);
                 WriteUnpreparedImport(writer, member);
                 break;
             case UnregisteredEngine member:
-                writer.WriteTag(194);
+                writer.WriteTag(195);
                 WriteUnregisteredEngine(writer, member);
                 break;
             case UnrelatedWorkspaces member:
-                writer.WriteTag(195);
+                writer.WriteTag(196);
                 WriteUnrelatedWorkspaces(writer, member);
                 break;
             case UnsavedWorkspace member:
-                writer.WriteTag(196);
+                writer.WriteTag(197);
                 WriteUnsavedWorkspace(writer, member);
                 break;
             case UnsuitableDefaultSearch member:
-                writer.WriteTag(197);
+                writer.WriteTag(198);
                 WriteUnsuitableDefaultSearch(writer, member);
                 break;
             case UnsupportedAddress member:
-                writer.WriteTag(198);
+                writer.WriteTag(199);
                 WriteUnsupportedAddress(writer, member);
                 break;
             case UnsupportedArchiveVersion member:
-                writer.WriteTag(199);
+                writer.WriteTag(200);
                 WriteUnsupportedArchiveVersion(writer, member);
                 break;
             case WebPagesOnly member:
-                writer.WriteTag(200);
+                writer.WriteTag(201);
                 WriteWebPagesOnly(writer, member);
                 break;
             case WindowNotOpen member:
-                writer.WriteTag(201);
+                writer.WriteTag(202);
                 WriteWindowNotOpen(writer, member);
                 break;
             case WorkspaceBusy member:
-                writer.WriteTag(202);
+                writer.WriteTag(203);
                 WriteWorkspaceBusy(writer, member);
                 break;
             case WrongDeletionOperation member:
-                writer.WriteTag(203);
+                writer.WriteTag(204);
                 WriteWrongDeletionOperation(writer, member);
                 break;
             default: throw new ArgumentOutOfRangeException(nameof(value), value.GetType().Name, "Not a contract Rejection.");
@@ -9985,6 +9990,16 @@ public static class ContractCodec {
         writer.WriteString(value.Address);
         writer.WriteString(value.ToolName);
         writer.WriteBool(value.IsReadOnly);
+    }
+
+    public static AutomationsUnavailable ReadAutomationsUnavailable(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new AutomationsUnavailable();
+    }
+
+    public static void WriteAutomationsUnavailable(WireWriter writer, AutomationsUnavailable value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
     }
 
     public static BannerPatternEdit ReadBannerPatternEdit(WireReader reader) {

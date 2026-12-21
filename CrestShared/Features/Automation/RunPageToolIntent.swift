@@ -11,6 +11,10 @@ struct RunPageToolIntent: AppIntent {
     static let title: LocalizedStringResource = "Run Page Tool"
     static let description = IntentDescription(
         "Runs a tool the page in a Crest tab offers, and returns what it answered.", categoryName: "Page Tools")
+    #if os(iOS) || os(visionOS)
+        /// iOS keeps a page's scripts running only while Crest is in front.
+        static let supportedModes: IntentModes = .foreground
+    #endif
 
     static var parameterSummary: some ParameterSummary {
         Summary("Run \(\.$tool) in \(\.$tab)") {
@@ -29,20 +33,16 @@ struct RunPageToolIntent: AppIntent {
             smartQuotes: false, smartDashes: false))
     var arguments: String?
 
-    @Dependency private var automation: BrowserMacAutomation
+    @Dependency private var automation: BrowserAutomation
 
     // MARK: - Actions - Performing
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> {
-        let result = try await automation.agents().runAutomationTool(
-            named: tool.id, in: tab.id, arguments: arguments ?? ""
-        ) { tool, origin in
-            await allows(tool.title.flatMap { $0.isEmpty ? nil : $0 } ?? tool.name, on: origin)
+        let answer = try await automation.runTool(named: tool.id, in: tab.id, arguments: arguments ?? "") {
+            tool, origin in await allows(tool.shownName, on: origin)
         }
-        let text = result.content.compactMap(\.text).joined(separator: "\n")
-        if result.isError { throw BrowserAgentFailure(text) }
-        return .result(value: text)
+        return .result(value: answer)
     }
 
     /// Asks the person whether shortcuts may run the tool `name` on `origin`

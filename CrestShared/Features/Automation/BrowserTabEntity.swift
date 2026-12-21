@@ -41,7 +41,7 @@ struct BrowserTabEntity: AppEntity {
 struct BrowserTabQuery: EntityStringQuery {
     // MARK: - Variables
 
-    @Dependency private var automation: BrowserMacAutomation
+    @Dependency private var automation: BrowserAutomation
 
     // MARK: - Actions - Queries
 
@@ -66,7 +66,7 @@ struct BrowserTabQuery: EntityStringQuery {
 
     @MainActor
     private func tabs() async throws -> [BrowserTabEntity] {
-        let agents = try await automation.agents()
-        return try agents.automationTabs().map { BrowserTabEntity($0, core: agents.core) }
+        let core = try await automation.core()
+        return try await automation.tabs().map { BrowserTabEntity($0, core: core) }
     }
 }

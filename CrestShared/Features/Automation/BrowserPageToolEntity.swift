@@ -24,9 +24,9 @@ struct BrowserPageToolEntity: AppEntity {
 
     // MARK: - Initializers
 
-    init(_ tool: BrowserMacAgents.AutomationPageTool) {
+    init(_ tool: BrowserPageTool) {
         id = tool.name
-        title = tool.title.flatMap { $0.isEmpty ? nil : $0 } ?? tool.name
+        title = tool.shownName
         summary = tool.description
         inputSchema = tool.inputSchema ?? "{}"
         isReadOnly = tool.isReadOnly
@@ -47,7 +47,7 @@ struct BrowserPageToolEntity: AppEntity {
 struct BrowserPageToolQuery: EntityQuery {
     // MARK: - Variables
 
-    @Dependency private var automation: BrowserMacAutomation
+    @Dependency private var automation: BrowserAutomation
     @IntentParameterDependency<RunPageToolIntent>(\.$tab) private var running
 
     // MARK: - Actions - Queries
@@ -66,6 +66,6 @@ struct BrowserPageToolQuery: EntityQuery {
     @MainActor
     private func tools() async throws -> [BrowserPageToolEntity] {
         guard let tab = running?.tab else { return [] }
-        return try await automation.agents().automationTools(in: tab.id).map(BrowserPageToolEntity.init)
+        return try await automation.tools(in: tab.id).map(BrowserPageToolEntity.init)
     }
 }

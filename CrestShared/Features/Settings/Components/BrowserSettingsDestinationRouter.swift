@@ -127,7 +127,7 @@ struct BrowserSettingsDestinationRouter: View {
             #if os(macOS)
                 BrowserAgentsSettingsPane(core: browser.core)
             #else
-                MobileDevToolsSettingsPane()
+                MobileDevToolsSettingsPane(core: browser.core)
             #endif
         default:
             EmptyView()

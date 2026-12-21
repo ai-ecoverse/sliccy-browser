@@ -4,7 +4,9 @@ namespace CrestCore.Application;
 
 /// This device's agent preferences, which the device store keeps and never
 /// syncs; the agents connected now, which the core keeps in memory only; and
-/// what agents may reach. Only a platform that offers agents runs any of it.
+/// what agents and automations, such as shortcuts, may reach. Only a platform
+/// that offers agents runs what agents ask, and only one that offers
+/// automations what automations ask.
 internal sealed partial class Device {
     #region Variables
 
@@ -39,6 +41,12 @@ internal sealed partial class Device {
     /// Runs one agent intent, publishing what it changed.
     public void Handle(AgentIntent intent, DeviceTurn turn) {
         if (!platform.OffersAgents) throw new Rejected(new AgentsUnavailable());
+        intent.Apply(this, turn);
+    }
+
+    /// Runs one automation intent, publishing what it changed.
+    public void Handle(AutomationIntent intent, DeviceTurn turn) {
+        if (!platform.OffersAutomations) throw new Rejected(new AutomationsUnavailable());
         intent.Apply(this, turn);
     }
 
@@ -171,7 +179,7 @@ internal sealed partial class Device {
     /// reach changes them. A pinned tab a group shares is listed once, with
     /// the primary that keeps it. Called without the device lock.
     internal AutomationTabList AutomationTabs() {
-        if (!platform.OffersAgents) throw new Rejected(new AgentsUnavailable());
+        if (!platform.OffersAutomations) throw new Rejected(new AutomationsUnavailable());
         return new([.. AutomationSpaces().SelectMany(space => space.Tabs.Where(OffersToAgents)
             .Select(tab => new AutomationTab(tab.Id, space.Id, space.Settings.Name, tab.DisplayTitle, tab.Url, tab.Placement)))]);
     }
@@ -184,7 +192,7 @@ internal sealed partial class Device {
     /// automations may not use, and with `InvalidAutomationTool` for a tool
     /// no page could offer. Called without the device lock.
     internal AutomationToolAccess AutomationToolAccess(Guid tabId, string address, string toolName, bool isReadOnly) {
-        if (!platform.OffersAgents) throw new Rejected(new AgentsUnavailable());
+        if (!platform.OffersAutomations) throw new Rejected(new AutomationsUnavailable());
         var tab = AutomationSpaces().SelectMany(space => space.Tabs).FirstOrDefault(candidate => candidate.Id == tabId);
         if (tab is null || !OffersToAgents(tab)) throw new Rejected(new AutomationTabUnavailable(tabId));
         if (new WebAddress(address).Origin is not { } origin || new AutomationTool(origin, toolName) is not { IsValid: true } tool)

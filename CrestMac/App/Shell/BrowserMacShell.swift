@@ -68,7 +68,7 @@ final class BrowserMacShell {
     /// The last press of a Use Both shortcut a focused page saw first.
     let pageKeptShortcut = BrowserMacPageKeptShortcut()
     /// Where the App Intents shortcuts run reach Crest once it runs.
-    private let automation = BrowserMacAutomation()
+    private let automation = BrowserAutomation()
 
     /// The application, once the launch built it.
     var application: BrowserMacApplication? { running?.application }

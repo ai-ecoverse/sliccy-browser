@@ -1,8 +1,10 @@
 import SwiftUI
 
 /// Turns the DevTools port on or off, says which websites may use it, and
-/// whether they may fetch from any site.
+/// whether they may fetch from any site; and lists the page tools the
+/// person let shortcuts use.
 struct MobileDevToolsSettingsPane: View {
+    let core: CrestCore
     @Environment(MobileBrowserDevTools.self) private var devTools
     @State private var newOrigin = ""
 
@@ -60,6 +62,7 @@ struct MobileDevToolsSettingsPane: View {
                         .disabled(newOrigin.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
+            BrowserAutomationToolsSection(core: core)
         }
     }
 

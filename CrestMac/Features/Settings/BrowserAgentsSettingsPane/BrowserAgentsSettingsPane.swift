@@ -127,22 +127,7 @@ struct BrowserAgentsSettingsPane: View {
             } footer: {
                 CrestFormFootnote("Forgetting an agent disconnects it. Crest asks again the next time it connects.")
             }
-            Section {
-                if preferences.automationTools.isEmpty {
-                    Text("No page tools yet").foregroundStyle(.secondary)
-                }
-                ForEach(Array(preferences.automationTools.enumerated()), id: \.offset) { _, tool in
-                    BrowserAgentRow(name: tool.name, detail: tool.origin.displayName, color: nil) {
-                        Button("Forget") { send(ForgetAutomationTool(tool: tool)) }
-                    }
-                }
-            } header: {
-                Text("Page Tools for Shortcuts")
-            } footer: {
-                CrestFormFootnote(
-                    "Shortcuts can use a page’s read-only tools, and any tool of a pinned tab’s own site. Crest asks once before a shortcut uses another tool on a site."
-                )
-            }
+            BrowserAutomationToolsSection(core: core)
             if let failure { Text(failure).foregroundStyle(CrestColor.danger) }
         }
     }

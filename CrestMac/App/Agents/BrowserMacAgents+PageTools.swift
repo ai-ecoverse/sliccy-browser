@@ -3,8 +3,7 @@ import Foundation
 /// What an agent may do with the tools a tab's page offers through WebMCP:
 /// list them, and call one, which runs the page's own code in the page's
 /// world. Only WebKit's pages offer them; another engine's page offers none.
-/// Calls on one tab run one at a time, a tool's run among them. Automations
-/// list and run tools through the same `pageTools(on:)` and `runPageTool`.
+/// Calls on one tab run one at a time, a tool's run among them.
 extension BrowserMacAgents {
     // MARK: - Types
 
@@ -109,15 +108,7 @@ extension BrowserMacAgents {
         _ reference: BrowserWebMCP.ToolReference, input: String, on page: BrowserPage, timeout: Duration
     ) async throws(BrowserAgentFailure) -> AgentToolResult {
         let invocationID = UUID().uuidString
-        let script = """
-            const started = await (async () => {
-            \(BrowserWebMCP.starting(reference, input: input, invocationID: invocationID))
-            })();
-            if (started.status !== "Started") return started;
-            return await (async () => {
-            \(BrowserWebMCP.settling(invocationID))
-            })();
-            """
+        let script = BrowserWebMCP.running(reference, input: input, invocationID: invocationID)
         let answer: AgentJSON
         do throws(BrowserAgentFailure) {
             answer = try await evaluateTools(script, on: page, timeout: timeout)

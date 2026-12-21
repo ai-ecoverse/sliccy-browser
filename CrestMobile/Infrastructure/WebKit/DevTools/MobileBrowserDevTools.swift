@@ -39,7 +39,7 @@ final class MobileBrowserDevTools: DevToolsBrowsing {
     @ObservationIgnored private let spaceAccess: BrowserSpaceAccessController
     @ObservationIgnored private var server: DevToolsServer?
     @ObservationIgnored private var parking: Task<Void, Never>?
-    @ObservationIgnored private let parkingLot = MobileDevToolsParkingLot()
+    @ObservationIgnored private let parkingLot = MobileWebViewParkingLot()
     @ObservationIgnored private var activation: (any NSObjectProtocol)?
     /// Whether the port speaks TLS, as it does unless a validation run asked for plain.
     @ObservationIgnored private var usesTLS = true
@@ -332,45 +332,5 @@ final class MobileBrowserDevTools: DevToolsBrowsing {
 
     func releaseSessions() {
         WebKitDevToolsDocument.releaseAll()
-    }
-}
-
-// MARK: - Parking lot
-
-/// Holds web views behind the browser, in a window, where iOS keeps them
-/// running and rendering. A page's own card takes its web view back by adding
-/// it to itself.
-@MainActor
-private final class MobileDevToolsParkingLot {
-    private var view: UIView?
-
-    func park(_ webViews: [WKWebView]) {
-        guard let lot = lot() else { return }
-        for webView in webViews where webView.window == nil {
-            webView.frame = lot.bounds
-            lot.addSubview(webView)
-        }
-    }
-
-    func empty() {
-        for parked in view?.subviews ?? [] { parked.removeFromSuperview() }
-        view?.removeFromSuperview()
-        view = nil
-    }
-
-    private func lot() -> UIView? {
-        if let view, view.window != nil { return view }
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        guard let window = scenes.flatMap(\.windows).first(where: \.isKeyWindow) ?? scenes.first?.windows.first else {
-            return nil
-        }
-        let lot = UIView(frame: window.bounds)
-        lot.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        lot.isUserInteractionEnabled = false
-        lot.alpha = 0.01
-        lot.accessibilityElementsHidden = true
-        window.insertSubview(lot, at: 0)
-        view = lot
-        return lot
     }
 }
