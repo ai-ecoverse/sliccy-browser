@@ -128,8 +128,15 @@ public sealed partial class BrowserContractsTests {
         app.Drain();
 
         var space = Guid.NewGuid();
-        var created = Assert.Single(app.Send(new CreateSpace(workspace, window, space)).OfType<WindowChanged>()).Window;
+        var creation = app.Send(new CreateSpace(workspace, window, space));
+        var created = Assert.Single(creation.OfType<WindowChanged>()).Window;
         var initial = Assert.NotNull(ShownTab(created, space));
+        // Sliccy Browser pins SLICC in every new Space; deleting it leaves the
+        // Space holding only the pages this case saves.
+        var template = creation.OfType<SpacesChanged>().SelectMany(change => change.Added).Single(added => added.Id == space);
+        foreach (var pinned in template.Tabs.Where(tab => tab.IsPinned)) {
+            app.Send(new DeleteTab(workspace, window, space, pinned.Id));
+        }
         var placement = pins ? TabPlacement.Pinned : TabPlacement.Saved;
         var saved = Guid.NewGuid();
         app.Send(new OpenTab(workspace, window, space, saved, new TabContent("https://saved.test/", null, null),
