@@ -68,6 +68,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
         WebKitDevToolsDocument.documentCommitted(in: webView)
         updateVaultStore()
         updateNetworkBridge()
+        updateFolderBridge()
         if let script = DevToolsPin.shared.clientScript(for: webView.url) {
             webView.evaluateJavaScript(script, completionHandler: nil)
         }
@@ -163,6 +164,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
         if navigationResponse.isForMainFrame {
             webKitPage.engine.noteRestoredResponse(navigationResponse.response)
             prepareNetworkBridge(for: navigationResponse.response.url)
+            prepareFolderBridge(for: navigationResponse.response.url)
         }
         // Only a link the person tapped downloads its file: a reload, a
         // history step or a tab restoring what it showed keeps showing it.

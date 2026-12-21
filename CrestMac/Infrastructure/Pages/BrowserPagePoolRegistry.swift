@@ -88,6 +88,7 @@ final class BrowserPagePoolRegistry: BrowserSpaceDataDeleting {
         guard spacesDeletingData.insert(deletion.spaceID).inserted else { return }
         defer { spacesDeletingData.remove(deletion.spaceID) }
 
+        BrowserFolderGrants.shared.forgetAll(for: deletion)
         for pool in livePools where pool !== primary {
             await pool.releaseWindowRuntime(for: deletion)
         }

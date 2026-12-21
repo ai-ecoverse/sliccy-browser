@@ -50,6 +50,7 @@ final class MobileBrowserPageStoreRegistry: BrowserSpaceDataDeleting {
 
         let vaultStore = BrowserVaultStore()
         await vaultStore.removeAll(for: deletion)
+        BrowserFolderGrants.shared.forgetAll(for: deletion)
         defer { vaultStore.endRemoval(for: deletion) }
         stores = stores.filter { $0.value.value != nil }
         let liveStores = stores.values.compactMap(\.value)

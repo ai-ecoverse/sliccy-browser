@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "allowed-websites-mount-picked-folders",
+      "category": "new",
+      "message": "Allowed websites can mount a folder you pick in Files or Finder, so SEVEN can work with your local files in Crest.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}
