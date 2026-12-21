@@ -69,8 +69,16 @@ final class BrowserFolderAccessTests: XCTestCase {
                 path: "escape", write: nil, create: nil, truncate: nil, exclusive: nil, mode: nil, owner: nil),
             with: "ELOOP")
         await assertRefused(connection, BrowserFolderRemoveDirectory(path: ""), with: "EBUSY")
-        await assertRefused(
-            connection, BrowserFolderSetAttr(path: "", size: nil, mode: nil, mtime: 1e20, atime: nil), with: "EINVAL")
+        for mtime in [1e16, 1e20, -1e16, Double.infinity] {
+            await assertRefused(
+                connection, BrowserFolderSetAttr(path: "", size: nil, mode: nil, mtime: mtime, atime: nil),
+                with: "EINVAL")
+        }
+        for mtime in [1e13, -1500.25] {
+            let answer = try await connection.perform(
+                BrowserFolderSetAttr(path: "", size: nil, mode: nil, mtime: mtime, atime: nil))
+            XCTAssertNotNil(answer)
+        }
         await assertRefused(connection, BrowserFolderMakeDirectory(path: "made", mode: -1), with: "EINVAL")
         XCTAssertFalse(FileManager.default.fileExists(atPath: outside.appendingPathComponent("new.txt").path))
     }

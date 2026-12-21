@@ -219,9 +219,9 @@ struct BrowserFolderReadLink: BrowserFolderOperation {
 /// `size` on a folder is `EISDIR`, and `size` or `mode` on a link `EINVAL`.
 /// A value no file can hold is `EINVAL` too.
 struct BrowserFolderSetAttr: BrowserFolderOperation {
-    /// The furthest from 1970 a time may lie, in milliseconds: about the
-    /// year 33,000, well inside what nanoseconds in 64 bits can hold.
-    private static let mostMilliseconds = 1e15
+    /// The furthest from 1970 a time may lie, in seconds: 10,000 years
+    /// either way, far inside what `time_t` holds.
+    private static let mostSeconds = 315_576_000_000.0
 
     let path: String
     let size: Int64?
@@ -255,12 +255,10 @@ struct BrowserFolderSetAttr: BrowserFolderOperation {
 
     private static func time(_ milliseconds: Double?) throws(BrowserFolderFailure) -> timespec {
         guard let milliseconds else { return timespec(tv_sec: 0, tv_nsec: Int(UTIME_OMIT)) }
-        guard milliseconds.isFinite, abs(milliseconds) < mostMilliseconds else { throw .invalid }
-        let nanoseconds = Int64((milliseconds * 1_000_000).rounded())
-        let (seconds, remainder) = nanoseconds.quotientAndRemainder(dividingBy: 1_000_000_000)
-        return remainder < 0
-            ? timespec(tv_sec: Int(seconds - 1), tv_nsec: Int(remainder + 1_000_000_000))
-            : timespec(tv_sec: Int(seconds), tv_nsec: Int(remainder))
+        let seconds = (milliseconds / 1000).rounded(.down)
+        guard seconds.isFinite, abs(seconds) <= mostSeconds else { throw .invalid }
+        let nanoseconds = min(((milliseconds - seconds * 1000) * 1_000_000).rounded(), 999_999_999)
+        return timespec(tv_sec: Int(seconds), tv_nsec: Int(max(nanoseconds, 0)))
     }
 }
 
