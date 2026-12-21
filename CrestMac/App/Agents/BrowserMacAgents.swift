@@ -68,9 +68,10 @@ final class BrowserMacAgents {
     /// for, so calls on one tab never interleave, an automation's runs among
     /// them.
     private var tabWork: [UUID: Task<Void, Never>] = [:]
-    /// The tabs whose pages render for an automation's run now, which an
-    /// agent letting go of them leaves rendering.
-    var automationRenders: Set<UUID> = []
+    /// The engine page of each tab an automation's run uses now, by tab,
+    /// which an agent letting go of the tab leaves rendering, whether the run
+    /// or the agent first held it.
+    var automationRenders: [UUID: UUID] = [:]
     private var stopped = false
 
     var core: CrestCore { application.browser.core }
@@ -255,7 +256,7 @@ final class BrowserMacAgents {
         let page = agentPage(tabID)?.enginePage
         let others = links.values.filter { $0 !== link }
         if let held = link.heldPages.removeValue(forKey: tabID), page?.id == held,
-            !others.contains(where: { $0.heldPages[tabID] == held }), !automationRenders.contains(tabID)
+            !others.contains(where: { $0.heldPages[tabID] == held }), automationRenders[tabID] != held
         {
             page?.holdRendering(false, size: .zero)
         }

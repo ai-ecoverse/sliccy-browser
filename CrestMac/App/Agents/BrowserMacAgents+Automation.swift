@@ -68,23 +68,26 @@ extension BrowserMacAgents: BrowserAutomationPages {
         await settle(page)
         guard Self.showsWebPage(page.live.url) else { throw .notWebPage }
         let pageID = page.enginePage.id
-        let size =
-            frontWindow(over: space)?.pages.presentationWindow?.contentLayoutRect.size
-            ?? CGSize(width: 1280, height: 800)
-        let renders =
-            !automationRenders.contains(tabID) && !agentsRender(tabID, page: pageID)
-            && page.enginePage.holdRendering(true, size: size)
-        if renders {
-            automationRenders.insert(tabID)
-            // A page that took a size lays out again before it is read.
-            try? await Task.sleep(for: .milliseconds(150))
+        // The run owns the page's rendering while it lasts, even when an
+        // agent held it first, so the agent letting go leaves it rendering.
+        // Runs on one tab come one at a time, so one owns it at most.
+        let isHeld = agentsRender(tabID, page: pageID)
+        automationRenders[tabID] = pageID
+        if !isHeld {
+            let size =
+                frontWindow(over: space)?.pages.presentationWindow?.contentLayoutRect.size
+                ?? CGSize(width: 1280, height: 800)
+            if page.enginePage.holdRendering(true, size: size) {
+                // A page that took a size lays out again before it is read.
+                try? await Task.sleep(for: .milliseconds(150))
+            }
         }
         defer {
-            if renders {
-                automationRenders.remove(tabID)
-                if !agentsRender(tabID, page: pageID), page.enginePage.id == pageID {
-                    page.enginePage.holdRendering(false, size: .zero)
-                }
+            automationRenders[tabID] = nil
+            // The page rests once neither the run nor an agent uses it,
+            // including when the agent that held it let go during the run.
+            if !agentsRender(tabID, page: pageID), page.enginePage.id == pageID {
+                page.enginePage.holdRendering(false, size: .zero)
             }
         }
         return try await work(page)

@@ -383,7 +383,7 @@ public sealed unsafe class ContractCodecTests {
         Assert.Equal(CoreStatus.InvalidMessage, app.Dispatch([0xff, 0x7f]).Status);
         Assert.Equal(CoreStatus.InvalidMessage, app.Dispatch(acknowledge[..^1]).Status);
         Assert.Equal(CoreStatus.InvalidMessage, app.Dispatch([.. acknowledge, 0]).Status);
-        Assert.Equal(CoreStatus.InvalidMessage, app.Ask([0x7f]).Status);
+        Assert.Equal(CoreStatus.InvalidMessage, app.Ask([0xff, 0x7f]).Status);
         Assert.Equal(CoreStatus.Ok, app.Destroy());
         Assert.Equal(CoreStatus.InvalidHandle, app.Dispatch(acknowledge).Status);
         Assert.Equal(CoreStatus.InvalidHandle, app.Destroy());
