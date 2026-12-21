@@ -60,7 +60,18 @@ struct BrowserAgentsSettingsPane: View {
 
     // MARK: - Actions - Presentation
 
+    /// A build without the helper, as Sliccy Browser's, leaves agents to
+    /// Sliccy, which reaches it through the DevTools link, so only the
+    /// DevTools settings show.
     var body: some View {
+        if FileManager.default.isExecutableFile(atPath: helper) {
+            agents
+        } else {
+            BrowserSettingsPane(.agents) { BrowserDevToolsPortSection() }
+        }
+    }
+
+    private var agents: some View {
         BrowserSettingsPane(.agents) {
             Section {
                 Toggle("Allow agents to use Crest", isOn: isOn)
