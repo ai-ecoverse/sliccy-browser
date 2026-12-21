@@ -26,6 +26,8 @@ GitHub refuses a push with the workflow token when the commits change a file
 under .github/workflows, and almost every upstream release does: the pull
 request then holds only the upstream.json change and says how to merge the
 release by hand, unless the token the workflow passes may update workflows.
+Whoever acts on such a pull request is the coordinator, who looks after the
+fork's upstream releases; the pull request says so.
 """
 
 from __future__ import annotations
@@ -163,7 +165,7 @@ class PullRequest:
 class MergeOutcome:
     """What merging a release into a branch came to. Each outcome says it in the pull request."""
 
-    needs_maintainer = False
+    needs_coordinator = False
 
     def status(self, upstream: Upstream, release: Release, branch: str) -> str:
         raise NotImplementedError
@@ -186,7 +188,7 @@ class AlreadyHeld(MergeOutcome):
 @dataclass(frozen=True)
 class Conflicted(MergeOutcome):
     files: tuple[str, ...]
-    needs_maintainer = True
+    needs_coordinator = True
 
     def status(self, upstream: Upstream, release: Release, branch: str) -> str:
         listing = "\n".join(f"- `{name}`" for name in self.files)
@@ -199,7 +201,7 @@ class Conflicted(MergeOutcome):
 @dataclass(frozen=True)
 class WorkflowsRefused(MergeOutcome):
     files: tuple[str, ...]
-    needs_maintainer = True
+    needs_coordinator = True
 
     def status(self, upstream: Upstream, release: Release, branch: str) -> str:
         listing = "\n".join(f"- `{name}`" for name in self.files)
@@ -212,7 +214,7 @@ class WorkflowsRefused(MergeOutcome):
 
 def hand_merge(upstream: Upstream, release: Release, branch: str, resolve: str) -> str:
     return (
-        "Merge it on this branch by hand, "
+        "The coordinator, who looks after the fork's upstream releases, merges it on this branch by hand, "
         + resolve
         + "and push:\n\n```sh\n"
         + f"git fetch --no-tags {upstream.url}.git refs/tags/{release.tag}:refs/upstream/{release.tag}\n"
@@ -357,8 +359,8 @@ class Follow:
         outcome, number = self.follow(current, newest, mine)
         superseded = f"Superseded by #{number}, which follows `{newest.tag}`."
         self.close(pulls, lambda release: release < newest, superseded)
-        if outcome.needs_maintainer:
-            print(f"::warning::{newest.tag} needs a maintainer to merge it; see #{number}")
+        if outcome.needs_coordinator:
+            print(f"::warning::{newest.tag} needs the coordinator to merge it; see #{number}")
         return 0
 
     def declined(self, release: Release) -> bool:
@@ -424,7 +426,7 @@ class Follow:
             "Fork CI and the reviews run on this pull request as usual."
             if self.token_starts_workflows
             else "The Fork upstream workflow opened and pushed this pull request with the workflow token, "
-            "which starts no workflows: a maintainer must close and reopen it to run Fork CI and the reviews."
+            "which starts no workflows: the coordinator closes and reopens it to run Fork CI and the reviews."
         )
         return "\n\n".join(
             (
@@ -454,14 +456,14 @@ def merge_pull_request(number: str, branch: str) -> int:
     if isinstance(outcome, AlreadyHeld):
         print(message)
         return 0
-    if not outcome.needs_maintainer:
+    if not outcome.needs_coordinator:
         message += (
-            "\n\nClose and reopen this pull request to run Fork CI and the reviews on the merge, "
-            "and merge it with a merge commit, not a squash."
+            "\n\nThe coordinator closes and reopens this pull request to run Fork CI and the reviews on the "
+            "merge, and merges it with a merge commit, not a squash."
         )
     gh("pr", "comment", number, "--body", message)
     print(message)
-    return 1 if outcome.needs_maintainer else 0
+    return 1 if outcome.needs_coordinator else 0
 
 
 # MARK: - Command line

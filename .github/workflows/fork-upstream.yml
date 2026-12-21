@@ -8,13 +8,14 @@ name: Fork upstream
 # upstream's history and later releases merge without replaying it. Merge the
 # pull request with a merge commit, never a squash, for the same reason.
 #
-# With the workflow token, a push or pull request starts no workflow, so a
-# maintainer closes and reopens the pull request to run Fork CI and the
-# reviews on it. GitHub also refuses that token a push that changes a
-# workflow, which almost every upstream release does: the pull request then
-# says how to merge the release by hand. A FORK_UPSTREAM_TOKEN secret, a token
+# With the workflow token, a push or pull request starts no workflow, so the
+# coordinator, who looks after the fork's upstream releases, closes and
+# reopens the pull request to run Fork CI and the reviews on it. GitHub also
+# refuses that token a push that changes a workflow, which almost every
+# upstream release does: the pull request then tells the coordinator how to
+# merge the release by hand. An optional FORK_UPSTREAM_TOKEN secret, a token
 # with contents, pull requests and workflows write access to this repository,
-# lifts both limits.
+# would lift both limits; without it the workflow uses the workflow token.
 #
 # A pull request made by hand that moves upstream.json gets the release merged
 # into its branch the same way; .github/fork/upstream.py does both.
