@@ -159,8 +159,7 @@ extension BrowserStore {
 
     /// Sets a Space's browsing preferences through the core: when it cleans up
     /// current tabs, how it blocks content and how long it keeps what it
-    /// browses, only when they differ from what the read model holds. What the
-    /// Space searches with is `setSearch`'s.
+    /// browses, only when they differ from what the read model holds.
     func updateBrowsingPreferences(
         _ preferences: BrowsingPreferences,
         in spaceID: UUID
@@ -177,17 +176,6 @@ extension BrowserStore {
                 workspaceID: owner.family.workspaceID, spaceID: spaceID,
                 currentTabCleanup: preferences.currentTabCleanup,
                 contentBlocking: preferences.contentBlocking, dataRetention: preferences.dataRetention))
-    }
-
-    /// Makes a Space search with `provider`, or the device's default search for
-    /// nil, and suggest searches as `suggestions` says, or as the default does
-    /// for nil.
-    func setSearch(_ provider: SearchProvider?, suggestions: Bool?, in spaceID: UUID) {
-        let owner = profileSettingsBrowser
-        sendSpaceSettings(
-            SetSpaceSearch(
-                workspaceID: owner.family.workspaceID, spaceID: spaceID, provider: provider?.seed,
-                suggestionsEnabled: suggestions))
     }
 }
 
@@ -457,26 +445,6 @@ extension BrowserStore {
         return moveFolder(
             folderID,
             in: assignment.spaceID,
-            into: parentID,
-            before: siblingID
-        )
-    }
-
-    @discardableResult
-    func moveFolder(
-        _ item: BrowserFolderDragItem,
-        matching destinationAssignment: BrowserSpaceRuntimeAssignment,
-        into parentID: UUID?,
-        before siblingID: UUID? = nil
-    ) -> Bool {
-        let sourceAssignment = BrowserSpaceRuntimeAssignment(
-            spaceID: item.spaceID,
-            profileID: item.profileID
-        )
-        guard sourceAssignment == destinationAssignment else { return false }
-        return moveFolder(
-            item.folderID,
-            matching: destinationAssignment,
             into: parentID,
             before: siblingID
         )

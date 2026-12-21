@@ -59,7 +59,6 @@ struct BrowserSidebarSplitGroupRow: View {
                 cancel: clearDeferredActions
             )
         )
-        .keepsSidebarFolderDrawn(hasPendingActions)
     }
 
     /// Whether a rename, an icon choice or a colour choice is under way,
@@ -83,7 +82,6 @@ struct BrowserSidebarSplitGroupRow: View {
             isRenaming: isRenaming,
             draftTitle: $draftTitle,
             isChoosingIcon: iconPresentation,
-            isChoosingTint: tintPresentation,
             tint: tintBinding,
             toggleCollapse: toggleCollapse,
             closeSplit: closeSplit,

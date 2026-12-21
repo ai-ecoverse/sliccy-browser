@@ -49,8 +49,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/crest-release-policy"
-          git archive "$GITHUB_WORKFLOW_SHA" Scripts/crest_version.py Scripts/next-release-build-number.py \
-            Scripts/release_appcasts.py Scripts/resolve-published-release.py \
+          git archive "$GITHUB_WORKFLOW_SHA" .config/mise/lib/crest_version.py .config/mise/tasks/release/build-number.py \
+            .config/mise/lib/release_appcasts.py .config/mise/tasks/release/resolve-published.py \
             | tar -x -C "$RUNNER_TEMP/crest-release-policy"
 
       - name: Resolve release identity and previous experimental publication
@@ -112,8 +112,8 @@ jobs:
 
           # The release job resolves Crest's entitlements with the branch's own
           # resolver, so stop before building if the branch predates it.
-          if [[ ! -f Scripts/resolve-release-entitlements.py ]]; then
-            echo 'This branch predates Scripts/resolve-release-entitlements.py; merge main into it before publishing.' >&2
+          if [[ ! -f .config/mise/tasks/release/resolve-release-entitlements.py ]]; then
+            echo 'This branch predates .config/mise/tasks/release/resolve-release-entitlements.py; merge main into it before publishing.' >&2
             exit 1
           fi
 
@@ -122,12 +122,12 @@ jobs:
           retry_github git fetch --force origin \
             "refs/heads/updates:refs/remotes/origin/updates"
           updates_ref="$(git rev-parse refs/remotes/origin/updates)"
-          policy="$RUNNER_TEMP/crest-release-policy/Scripts"
+          policy="$RUNNER_TEMP/crest-release-policy/.config/mise/tasks/release"
 
           # A branch carries the version of its merge base with main, so the
           # Development build it moves people to is always newer.
           marketing_version="$(
-            python3 Scripts/crest_version.py --main "refs/remotes/origin/${default_branch}"
+            python3 .config/mise/tasks/version/_default.py --main "refs/remotes/origin/${default_branch}"
           )"
           build_epoch=1000
           build_number="$((build_epoch + GITHUB_RUN_NUMBER))"
@@ -153,11 +153,11 @@ jobs:
           for feed in appcast-experimental.xml appcast-experimental-webkit.xml; do
             if git cat-file -e "${updates_ref}:${feed}" 2>/dev/null; then
               git show "${updates_ref}:${feed}" > "$RUNNER_TEMP/$feed"
-              python3 "$policy/resolve-published-release.py" --appcast "$RUNNER_TEMP/$feed" \
+              python3 "$policy/resolve-published.py" --appcast "$RUNNER_TEMP/$feed" \
                 --channel experimental --require-newer "$marketing_version" \
                 --source-sha "$source_sha" --branch-slug "$branch_slug" >> "$GITHUB_STEP_SUMMARY"
               if [[ -z "$previous_commit" ]]; then
-                prefix="$(python3 "$policy/resolve-published-release.py" \
+                prefix="$(python3 "$policy/resolve-published.py" \
                   --appcast "$RUNNER_TEMP/$feed" --channel experimental)"
                 if [[ -n "$prefix" ]]; then
                   previous_commit="$(git rev-parse --verify "${prefix}^{commit}" 2>/dev/null || true)"
@@ -179,7 +179,7 @@ jobs:
           tag_template="experimental-${marketing_version}-${branch_slug}-${release_date}-{build}-r${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
           releases_file="$RUNNER_TEMP/crest-public-releases.json"
           retry_github gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases?per_page=100" > "$releases_file"
-          build_number="$(python3 "$policy/next-release-build-number.py" --git-ref "$updates_ref" \
+          build_number="$(python3 "$policy/build-number.py" --git-ref "$updates_ref" \
             --minimum "$build_number" --reserve-for "$tag_template" --releases "$releases_file")"
           release_tag="${tag_template/\{build\}/$build_number}"
           release_title="Crest Experimental ${marketing_version} · ${branch_name} · ${release_date} · Build ${build_number}"
@@ -228,6 +228,7 @@ jobs:
     outputs:
       products_digest: ${{ steps.build.outputs.products_digest }}
     env:
+      CREST_CONTENT_FILTER_ATTESTATION: require
       SOURCE_SHA: ${{ needs.preflight.outputs.source_sha }}
       RELEASE_BUILD_NUMBER: ${{ needs.preflight.outputs.build_number }}
       RELEASE_MARKETING_VERSION: ${{ needs.preflight.outputs.marketing_version }}
@@ -243,6 +244,9 @@ jobs:
       - name: Build Crest's interface and core
         id: build
         shell: zsh {0}
+        env:
+          # The content filter's download checks its attestation.
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
@@ -254,7 +258,7 @@ jobs:
 
           # The native core ships beside the framework, which links against
           # that same library instead of building its own.
-          CREST_DOTNET="$HOME/.dotnet/dotnet" python3 Scripts/control-plane/mac_core.py --output "$products/core"
+          mise run --skip-tools package:mac-core --output "$products/core"
           for arch in arm64 x86_64; do lipo "$products/core/CrestCore.Native.dylib" -verify_arch "$arch"; done
           xcodebuild build \
             -project Crest.xcodeproj \
@@ -330,12 +334,13 @@ jobs:
           set -euo pipefail
           policy="$RUNNER_TEMP/crest-release-policy"
           mkdir -p "$policy"
-          git archive "$GITHUB_WORKFLOW_SHA" Scripts/crest_version.py Scripts/release_appcasts.py \
-            Scripts/recover-macos-installer.py Scripts/release_attestation.py Config/DeveloperIDExportOptions.plist \
+          git archive "$GITHUB_WORKFLOW_SHA" .config/mise/lib/crest_version.py .config/mise/lib/release_appcasts.py \
+            .config/mise/tasks/release/appcasts.py .config/mise/tasks/release/recover-macos-installer.py \
+            .config/mise/lib/release_attestation.py Config/DeveloperIDExportOptions.plist \
             | tar -x -C "$policy"
           git fetch origin updates
           expected_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/Installer-${RELEASE_ASSET_BASE}.dmg"
-          pending="$(python3 "$policy/Scripts/release_appcasts.py" --updates-ref FETCH_HEAD \
+          pending="$(python3 "$policy/.config/mise/tasks/release/appcasts.py" --updates-ref FETCH_HEAD \
             --channel experimental --version "$RELEASE_MARKETING_VERSION" \
             --source-sha "$SOURCE_SHA" --build "$RELEASE_BUILD_NUMBER" --url "$expected_url")"
           if [[ -n "$pending" ]]; then
@@ -357,7 +362,7 @@ jobs:
           REPAIR: ${{ steps.feed.outputs.repair }}
         run: |
           set -euo pipefail
-          recovered="$(python3 "$RUNNER_TEMP/crest-release-policy/Scripts/recover-macos-installer.py" --repository "$GITHUB_REPOSITORY" \
+          recovered="$(python3 "$RUNNER_TEMP/crest-release-policy/.config/mise/tasks/release/recover-macos-installer.py" --repository "$GITHUB_REPOSITORY" \
             --tag "$RELEASE_TAG" --source-sha "$SOURCE_SHA" --channel experimental \
             --version "$RELEASE_MARKETING_VERSION" --asset-base "$RELEASE_ASSET_BASE" \
             --output "$RUNNER_TEMP/crest-experimental-release/publish")"
@@ -499,7 +504,7 @@ jobs:
           # Xcode resolves them for a Developer ID export, against the profile
           # and certificate that sign the app. ---
           product_entitlements="$release_root/product-entitlements.plist"
-          python3 Scripts/resolve-release-entitlements.py \
+          python3 .config/mise/tasks/release/resolve-release-entitlements.py \
             --build-settings "$products/crest-build-settings.json" \
             --provisioning-profile "$profile_path" \
             --signing-identity "$identity_hash" \
@@ -517,12 +522,9 @@ jobs:
             exit 1
           fi
 
-          # --- Crest: Chromium's engine with Crest's interface and WebKit. The
-          # engine is prebuilt and published once per engine revision; see
-          # Scripts/control-plane/publish-chromium-engine.py. ---
           engine_root="$release_root/engine"
-          engine_tag="$(python3 Scripts/control-plane/chromium_engine.py tag)"
-          engine_asset="$(python3 Scripts/control-plane/chromium_engine.py asset)"
+          engine_tag="$(python3 .config/mise/tasks/engine/key.py tag)"
+          engine_asset="$(python3 .config/mise/tasks/engine/key.py asset)"
           mkdir -p "$engine_root"
           if ! gh release download "$engine_tag" \
               --repo "$GITHUB_REPOSITORY" \
@@ -530,8 +532,8 @@ jobs:
               --pattern "${engine_asset}.sha256" \
               --dir "$engine_root"; then
             print -u2 "No Chromium engine is published for this branch's engine sources ($engine_tag)."
-            print -u2 "On the build Mac: apply the host, run build-chromium-baseline.py, then"
-            print -u2 "Scripts/control-plane/publish-chromium-engine.py --source <chromium src> --ninja <ninja>."
+            print -u2 "On the build Mac: apply the host, run engine:build, then"
+            print -u2 "mise run publish:engine --source <chromium src> --ninja <ninja>."
             exit 1
           fi
           (cd "$engine_root" && shasum -a 256 -c "${engine_asset}.sha256")
@@ -546,7 +548,7 @@ jobs:
 
           mkdir -p "$release_root/chromium"
           chromium_app="$release_root/chromium/Crest.app"
-          CREST_DEFAULT_UPDATE_CHANNEL=development python3 Scripts/control-plane/package-chromium-host.py \
+          CREST_DEFAULT_UPDATE_CHANNEL=development python3 .config/mise/tasks/package/chromium-host.py \
             --browser "$engine_root/Chromium.app" \
             --product \
             --distribution \
@@ -618,7 +620,7 @@ jobs:
           import pathlib
           import sys
           
-          script = pathlib.Path("Scripts/generate-release-notes.py")
+          script = pathlib.Path(".config/mise/tasks/release/notes.py")
           sys.path.insert(0, str(script.parent.resolve()))
           spec = importlib.util.spec_from_file_location("crest_generate_release_notes", script)
           module = importlib.util.module_from_spec(spec)
@@ -647,7 +649,7 @@ jobs:
 
           if [[ "$RECOVERED" == true ]]; then exit 0; fi
 
-          python3 "$RUNNER_TEMP/crest-release-policy/Scripts/recover-macos-installer.py" --repository "$GITHUB_REPOSITORY" \
+          python3 "$RUNNER_TEMP/crest-release-policy/.config/mise/tasks/release/recover-macos-installer.py" --repository "$GITHUB_REPOSITORY" \
             --tag "$RELEASE_TAG" --source-sha "$SOURCE_SHA" --channel experimental \
             --version "$RELEASE_MARKETING_VERSION" --asset-base "$RELEASE_ASSET_BASE" \
             --output "$publish_path" --publish-notes "$release_notes" --title "$RELEASE_TITLE"
@@ -693,7 +695,7 @@ jobs:
           appcast_filename=appcast-experimental.xml
           webkit_appcast_filename=appcast-experimental-webkit.xml
           maximum_versions=1
-          policy="$RUNNER_TEMP/crest-release-policy/Scripts"
+          policy="$RUNNER_TEMP/crest-release-policy/.config/mise/tasks/release"
           mkdir -p "$sparkle_root" "$feed_source" "$updates_checkout"
 
           retry_github gh release download "$sparkle_version" \
@@ -706,7 +708,7 @@ jobs:
 
           expected_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/${installer_name}"
           check_feeds() {
-            GIT_DIR="$updates_checkout/.git" python3 "$policy/release_appcasts.py" --updates-ref "$revision" --channel "$RELEASE_CHANNEL" \
+            GIT_DIR="$updates_checkout/.git" python3 "$policy/appcasts.py" --updates-ref "$revision" --channel "$RELEASE_CHANNEL" \
               --version "$RELEASE_MARKETING_VERSION" --source-sha "$SOURCE_SHA" \
               --url "$expected_url" --build "$RELEASE_BUILD_NUMBER" "$@"
           }

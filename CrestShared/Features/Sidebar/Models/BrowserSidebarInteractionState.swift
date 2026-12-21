@@ -13,9 +13,7 @@ final class BrowserSidebarInteractionState: BrowserStoreInteractionObserving {
     /// The folder whose title the window's sidebar is editing, such as one it
     /// just made. The folder's row starts editing when it appears.
     var editingFolderRequest: BrowserFolderRuntimeAssignment?
-    /// The tab the window last opened, until the list of its Space takes it;
-    /// only the windowed shell asks. A newer one replaces it, so a burst of
-    /// opened tabs reveals the last.
+    /// The last tab the window opened or stepped to, until its list takes it.
     var revealRequest: BrowserSidebarRevealRequest?
     @ObservationIgnored weak var sidebarSpaceAccess: BrowserSpaceAccessController?
     @ObservationIgnored private var collapsedFolders: [BrowserFolderRuntimeAssignment: BrowserSidebarFolderVisibility] =

@@ -48,16 +48,6 @@ struct BrowserSidebarFloatingLift: Equatable, Sendable {
         item.spaceAssignment.profileID
     }
 
-    /// The lifted tab, when a tab is what was lifted.
-    var tabID: UUID? {
-        item.id.tabID
-    }
-
-    /// Top-left of the preview, in the same global space as `pointer`.
-    var origin: CGPoint {
-        CGPoint(x: presentationPointer.x - anchorOffset.width, y: presentationPointer.y - anchorOffset.height)
-    }
-
     var anchorFraction: CGPoint {
         let size = sourceSize == .zero ? BrowserTabDragPreviewLayout.rowSize : sourceSize
         return CGPoint(

@@ -160,7 +160,8 @@ struct BrowserFolderOrganizationMenuContent: View {
         guard isCurrentAndUnlocked else { return nil }
         let tabs = context.space.tabIDs(inFolder: folder.id)
         guard !tabs.isEmpty,
-            let request = BrowserSidebarSelection.capture(tabs.map { .tab($0) }, in: browser)
+            let request = BrowserSidebarSelection.capture(
+                tabs.map { .tab($0) }, in: context.space, of: browser)
         else { return nil }
         return (request, browser.closing(request))
     }

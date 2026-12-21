@@ -8,24 +8,25 @@ namespace CrestCore.Contracts;
 /// its saved address when the app's preferences say so for its section.
 /// Either way a window that showed the tab never loads another to show next.
 /// It shows `ReturnTabId`, as a tab going back past its first page returns
-/// to the tab that opened it; else the nearest tab it opened behind the
-/// closed one and has not shown yet, and those then count as opened behind
-/// the tab it showed before; else, for a tab it opened behind the tab it
-/// showed before it, the nearest tab opened behind that one too that it has
-/// not shown yet; else the visible tabs it showed before, newest first,
-/// also allowing Start Pages, which have no sidebar row. Each tab it
-/// shows must be one its Space holds and it shows without loading a page,
-/// and the window passes over any other; with none left it shows no tab,
-/// but for a closed card of a split, which turns to another card. Putting a
-/// page away passes over the tab's split, whose other members would present
-/// it again. Refused with `LastStartPage` for the Start Page when it is its
-/// Space's only tab, which leaves only the window to close.
+/// to the tab that opened it. Otherwise it shows another card of the split
+/// when it closed one, or walks unvisited tabs opened behind an ordinary
+/// tab or its opener. It then falls back through the visible tabs it showed
+/// before, newest first, also allowing Start Pages, which have no sidebar
+/// row. Each candidate must belong to the same Space and show without
+/// loading a page. With none left it shows no tab. Putting a page away
+/// passes over the tab's split, whose other members would present it again.
+/// Refused with `LastStartPage` for the Start Page when it is its Space's
+/// only tab, which leaves only the window to close.
 public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId, Guid? ReturnTabId = null)
     : SessionIntent(WorkspaceId) {
     #region Actions - Routing
 
     internal override void Commit(CrestApp app, ChangeFeed changes) =>
-        CommitDismissing(app, changes, WindowId, _ => [TabId]);
+        CommitDismissing(app, changes, WindowId, _ => [TabId],
+            affectedPages: (workspace, tabs) => workspace.Editable(workspace.Current, SpaceId).Tabs
+                .Any(tab => tab.Id == TabId && tab.Placement.IsDurable)
+                ? app.Pages.PagesPutAway(WorkspaceId, WindowId, SpaceId, TabId)
+                : app.Pages.PagesOfTabs(WorkspaceId, tabs));
 
     #endregion
 
@@ -73,26 +74,24 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
 
     /// The tab a window that showed the closed tab shows next among `ready`,
     /// the tabs it shows without loading a page: `ReturnTabId` when it is
-    /// one; else, when `walksOpened`, the nearest tab in the sidebar the
-    /// window opened behind the closed one and has not shown yet, handing the
-    /// tabs opened behind it to the tab it showed before, or to none, so
-    /// closing them walks the rest before going back; else, when
-    /// `walksOpened` and the tab it showed before is the one it opened the
-    /// closed one behind, loaded or not, the nearest tab it opened behind
-    /// that tab too and has not shown yet; else the latest visible tab or
-    /// Start Page it showed before among `ready`; else the nearest of
-    /// `cards`, the other cards of the closed card's split. None otherwise,
-    /// and for a window that did not show it.
+    /// one; else the nearest of `cards`, the other cards of the closed card's
+    /// split. When `walksOpened`, it next tries the nearest tab the window
+    /// opened behind the closed one and has not shown yet, handing those tabs
+    /// to the tab it showed before, or to none. It then tries an unvisited
+    /// sibling if the prior tab was their opener. Lastly it tries the latest
+    /// visible tab or Start Page it showed before among `ready`. None
+    /// otherwise, and for a window that did not show the closed tab.
     private Guid? Fallback(WindowFollowUp followUp, SpaceState space, IReadOnlySet<Guid> ready, IReadOnlySet<Guid> cards,
         bool walksOpened) {
         var history = followUp.ShownBeforeDismissing(space.Id, TabId);
         if (followUp.Window?.Tab(space.Id) != TabId) return null;
         if (ReturnTabId is { } returning && ready.Contains(returning)) return returning;
+        if (cards.Count > 0 && space.Neighbor(TabId, cards) is { } card) return card;
 
         var visible = space.Stops().SelectMany(row => row.Members).ToHashSet();
         visible.UnionWith(space.Tabs.Where(tab => tab.IsStartPage).Select(tab => tab.Id));
         var before = history.Where(id => ready.Contains(id) && visible.Contains(id)).Cast<Guid?>().FirstOrDefault();
-        if (!walksOpened) return before ?? space.Neighbor(TabId, cards);
+        if (!walksOpened) return before;
 
         var held = space.Tabs.Select(tab => tab.Id).ToHashSet();
         var previous = history.Where(held.Contains).Cast<Guid?>().FirstOrDefault();

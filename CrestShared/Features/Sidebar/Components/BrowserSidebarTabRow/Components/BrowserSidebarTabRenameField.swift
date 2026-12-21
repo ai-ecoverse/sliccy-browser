@@ -6,7 +6,8 @@ import SwiftUI
 /// favicon and its shape and only the text becomes editable. Return commits,
 /// Escape abandons the edit, and an empty commit hands the tab back to its
 /// page title. The field takes the keyboard's focus as it appears, and
-/// leaving it commits the edit too.
+/// leaving it commits the edit too. The field tells a list that moves the
+/// selection while it shows, so the selection never hides it.
 struct BrowserSidebarTabRenameField: View {
     let tab: TabStateModel
     let favicons: FaviconAssets
@@ -16,6 +17,8 @@ struct BrowserSidebarTabRenameField: View {
     @Binding var draftTitle: String
     let commitTitle: () -> Void
     let cancelTitleEditing: () -> Void
+
+    @Environment(\.browserSidebarSelectionStage) private var selectionStage
 
     var body: some View {
         Label {
@@ -43,5 +46,7 @@ struct BrowserSidebarTabRenameField: View {
             maxHeight: metrics.fillsRowHeight ? .infinity : nil,
             alignment: .leading
         )
+        .onAppear { selectionStage?.beginRenaming(tab.id) }
+        .onDisappear { selectionStage?.endRenaming(tab.id) }
     }
 }

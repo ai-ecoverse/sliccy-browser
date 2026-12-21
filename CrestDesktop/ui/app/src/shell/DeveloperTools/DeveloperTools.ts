@@ -83,6 +83,11 @@ export class DeveloperTools extends EnginePresentationResponder {
         return !!this.shown.get(pageId)?.state.viewport;
     }
 
+    public visiblePage(pageId: string): DeveloperPageModel | null {
+        const page = this.shown.get(pageId);
+        return page?.visible ? page : null;
+    }
+
     public facts(pageId: string | null): DeveloperPageFacts {
         const page = pageId ? this.shown.get(pageId) : null;
         return {

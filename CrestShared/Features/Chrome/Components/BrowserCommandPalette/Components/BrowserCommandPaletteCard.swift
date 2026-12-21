@@ -2,16 +2,29 @@ import SwiftUI
 
 /// The palette's query field and results on the palette's surface.
 ///
-/// An overlay card given a namespace and a resting width grows out of its
-/// Space's sidebar address field and shrinks back into it. Its surface takes
-/// the field's frame and corner radius and animates to its own, while the
-/// contents keep their resting layout and show through the growing frame from
-/// the top, so no text is squeezed on the way. The field hands over the shared
-/// identity as the card arrives (``BrowserCommandPaletteHandoff``); where no
-/// field holds it, the card simply appears where it rests.
+/// A card given a namespace and a resting width arrives by fading in as it
+/// drops the last few points into place, or rises into place where its
+/// results list upward, and leaves the way it came, as the address field it
+/// stands over fades out and back (``BrowserCommandPaletteHandoff``). It
+/// moves on the phase of its overlay transition; where a window's own stage
+/// moves it instead, as on Mac, it rests in place.
 struct BrowserCommandPaletteCard: View {
+    // MARK: - Types
+
+    /// Where a window's stage hears where the card lies, so it takes presses
+    /// there alone.
+    struct FrameReport {
+        /// The space the card's frame is told in: the stage's own, top-left.
+        static let coordinateSpaceName = "crest-command-palette-stage"
+
+        let receive: @MainActor (CGRect) -> Void
+    }
+
+    // MARK: - Variables
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.browserCommandPaletteTransitionPhase) private var transitionPhase
+    @Environment(\.browserCommandPaletteCardFrameReport) private var reportFrame
 
     let model: BrowserCommandPaletteModel
     let presentation: BrowserCommandPalettePresentation
@@ -36,6 +49,7 @@ struct BrowserCommandPaletteCard: View {
         surface
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("command-palette")
+            .modifier(BrowserCommandPaletteCardFrameReporting(report: reportFrame))
     }
 
     @ViewBuilder
@@ -143,4 +157,29 @@ struct BrowserCommandPaletteCard: View {
     private var restingShape: RoundedRectangle {
         RoundedRectangle(cornerRadius: presentation.cornerRadius, style: .continuous)
     }
+}
+
+/// Tells the window's stage where the card lies, in the stage's own space.
+/// Nothing measures the card where no stage asks.
+private struct BrowserCommandPaletteCardFrameReporting: ViewModifier {
+    let report: BrowserCommandPaletteCard.FrameReport?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let report {
+            content.onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .named(BrowserCommandPaletteCard.FrameReport.coordinateSpaceName))
+            } action: {
+                report.receive($0)
+            }
+        } else {
+            content
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// Where the palette's card tells its frame, for a window's stage that
+    /// lets presses through around it.
+    @Entry var browserCommandPaletteCardFrameReport: BrowserCommandPaletteCard.FrameReport? = nil
 }

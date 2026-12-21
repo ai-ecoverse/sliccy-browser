@@ -4,6 +4,38 @@ import XCTest
 
 @MainActor
 final class BrowserDurableTabCloseTests: XCTestCase {
+    func testBatchUnloadClearsOnlyTheSelectionThatApproved() throws {
+        let context = try makeContext(placement: .saved)
+        let browser = context.browser
+        let gate = DeferredDismissal()
+        browser.family.pageDismissalAuthorizer = gate
+        let access = BrowserSpaceAccessController()
+        let pages = BrowserSidebarPageAccess(
+            pages: BrowserPagePool(browser: browser), browser: browser, spaceAccess: access)
+        let actions = BrowserTabBatchActions(browser: browser, spaceAccess: access)
+        let selection = browser.tabMultiSelection
+        let units = [[context.tab.id], [context.copy.id]]
+        selection.selectAll(units: units)
+        let request = try XCTUnwrap(BrowserSidebarSelection.capture(for: .tab(context.tab.id), in: browser))
+        let original = selection.selectedItems
+
+        actions.unload(request, using: pages)
+        XCTAssertNotNil(gate.pending)
+        XCTAssertEqual(selection.selectedItems, original)
+        XCTAssertFalse(gate.resolve(false))
+        XCTAssertEqual(selection.selectedItems, original)
+
+        actions.unload(request, using: pages)
+        selection.selectForKeyboard(context.copy.id, units: units)
+        XCTAssertTrue(gate.resolve(true))
+        XCTAssertEqual(selection.selectedItems, [.tab(context.copy.id)])
+
+        selection.selectAll(units: units)
+        actions.unload(request, using: pages)
+        XCTAssertTrue(gate.resolve(true))
+        XCTAssertTrue(selection.selectedItems.isEmpty)
+    }
+
     func testDeferredCloseOnlyArchivesAfterApproval() throws {
         let context = try makeContext(placement: .current)
         let gate = DeferredDismissal()
@@ -92,7 +124,8 @@ final class BrowserDurableTabCloseTests: XCTestCase {
         // MARK: - Actions - Dismissal
 
         func performDismissal(
-            of assignments: [BrowserTabRuntimeAssignment], in browser: BrowserStore,
+            of assignments: [BrowserTabRuntimeAssignment], unloading: [BrowserTabRuntimeAssignment],
+            in browser: BrowserStore,
             completion: @escaping @MainActor (Bool) -> Void,
             operation: @escaping @MainActor () -> Bool
         ) -> Bool {
@@ -125,8 +158,8 @@ final class BrowserDurableTabCloseTests: XCTestCase {
             name: "Test", symbol: "circle", accent: .indigo,
             folders: [], tabs: [tab, copy], archivedTabs: archived
         )
-        let browser = BrowserStore(
-            seed: SessionState.Seed(spaces: [space]),
+        let browser = BrowserStore.hostingPages(
+            SessionState.Seed(spaces: [space]),
             showing: space.id, tabs: [space.id: tab.id]
         )
         return Context(

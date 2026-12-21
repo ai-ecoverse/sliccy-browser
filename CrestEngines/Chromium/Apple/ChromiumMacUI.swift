@@ -118,12 +118,49 @@
             ChromiumComposition.chromiumEngine?.page(pageID)?.beginLinkDrag(url, title: title) == true
         }
 
+        func requestExternalApplication(
+            _ destination: URL, origin: URL, page pageID: UUID, isCurrent: @escaping () -> Bool
+        ) {
+            guard let engine = ChromiumComposition.chromiumEngine, let page = engine.presentedPage(pageID),
+                let origin = SiteOrigin(url: origin), let core = ChromiumComposition.core
+            else { return }
+            let link = core.linkToCopy(destination)
+            guard link.url == destination else { return }
+            Task {
+                // A script's new window for the link asks in the page's place
+                // and closes once the link is settled. It can reach Crest just
+                // after the link, and its tab the screen a moment later, so the
+                // link waits briefly for one, and up to a second for its tab.
+                // One whose page never comes closes back to the page, which asks.
+                var standIn: UUID?
+                for wait in 0..<20 {
+                    standIn = (try? core.query(ExternalApplicationStandIn(pageID: pageID)))?.pageID
+                    if let standIn, engine.presentedPage(standIn)?.isOnScreen == true { break }
+                    if standIn == nil, wait >= 3 { break }
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+                guard let standIn else {
+                    await page.requestExternalApplication(
+                        link, origin: origin, core: core, closesAfter: false, isCurrent: isCurrent)
+                    return
+                }
+                guard let asker = engine.presentedPage(standIn) else {
+                    _ = try? core.send(CloseExternalApplicationStandIn(pageID: standIn))
+                    await page.requestExternalApplication(
+                        link, origin: origin, core: core, closesAfter: false, isCurrent: isCurrent)
+                    return
+                }
+                await asker.requestExternalApplication(
+                    link, origin: origin, core: core, closesAfter: true, isCurrent: isCurrent)
+            }
+        }
+
         func canUseBackSwipeFallback(page pageID: UUID) -> Bool {
-            ChromiumComposition.chromiumEngine?.page(pageID)?.menuHost?.canUseBackSwipeFallback == true
+            ChromiumComposition.chromiumEngine?.page(pageID)?.pageHost?.canUseBackSwipeFallback == true
         }
 
         func completeBackSwipeFallback(page pageID: UUID) {
-            ChromiumComposition.chromiumEngine?.page(pageID)?.menuHost?.completeBackSwipeFallback()
+            ChromiumComposition.chromiumEngine?.page(pageID)?.pageHost?.completeBackSwipeFallback()
         }
 
         // MARK: - Actions - Extensions

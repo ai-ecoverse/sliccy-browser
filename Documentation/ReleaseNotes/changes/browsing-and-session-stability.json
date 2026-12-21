@@ -1,0 +1,97 @@
+{
+  "entries": [
+    {
+      "id": "chromium-external-app-consent",
+      "category": "fixed",
+      "message": "Chromium pages now ask before opening another app and respect the choices you saved for each site in a Space.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "desktop-batch-unload-hidden-peek",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "Unloading selected tabs closes their Peeks even when another window already unloaded a tab, and asks before discarding unsaved changes."
+    },
+    {
+      "id": "fewer-disk-writes",
+      "category": "improved",
+      "message": "Crest writes much less to your disk while pages change their title or address, as feeds do when you open posts."
+    },
+    {
+      "id": "save-before-sleep",
+      "category": "improved",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Crest saves your tabs and history as your Mac goes to sleep."
+    },
+    {
+      "id": "icloud-upload-disk-writes",
+      "category": "improved",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "Crest writes less to disk when syncing changes to iCloud."
+    },
+    {
+      "id": "mac-shared-tab-unload",
+      "category": "fixed",
+      "message": "Unloading a saved or pinned tab keeps its page open in other windows still showing it and leaves Peeks in other Spaces alone.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "mac-keep-selection-on-cancelled-unload",
+      "category": "fixed",
+      "message": "Choosing Stay on Page when unloading several tabs keeps those tabs selected.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "mac-sidebar-space-replacement",
+      "category": "internal",
+      "message": "The Mac sidebar avoids a SwiftUI layout cycle when closing a private browsing session replaces its Space.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "reader-feed-responsiveness",
+      "category": "fixed",
+      "message": "Long feeds are less likely to pause while Crest checks whether Reader is available."
+    },
+    {
+      "id": "responsive-empty-ad-slots",
+      "category": "fixed",
+      "message": "Pages with thousands of empty ad slots stay responsive while Ad Blocking hides them."
+    },
+    {
+      "id": "restore-content-in-nested-ad-slots",
+      "category": "fixed",
+      "message": "Ad Blocking shows content that loads later inside nested ad slots."
+    },
+    {
+      "id": "sync-cleanup-before-space",
+      "category": "fixed",
+      "message": "Tabs archived by another device now reopen if your Space’s setting to keep them arrives later during sync."
+    },
+    {
+      "id": "sync-restored-archive-replay",
+      "category": "fixed",
+      "message": "Restored tabs stay open when another device syncs the same Archive entry again."
+    },
+    {
+      "id": "sync-recovered-tab-rename",
+      "category": "fixed",
+      "message": "A tab reopened after cleanup because you used it on another device keeps your custom name."
+    }
+  ]
+}

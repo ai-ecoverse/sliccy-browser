@@ -777,11 +777,12 @@ public sealed partial class BrowserContractsTests {
         using var disposal = app;
         var names = typeof(WindowPromptQueue).GetCustomAttribute<RefreshedByAttribute>()!.Changes.ToHashSet();
         var before = Printed(app.Query(new WindowPromptQueue(window)));
-        void Step(Type proving, IReadOnlyList<Change> changes) {
+        void Step(Type proving, IReadOnlyList<Change> changes, Type? alongside = null) {
             var after = Printed(app.Query(new WindowPromptQueue(window)));
             Assert.Contains(changes, change => change.GetType() == proving);
             Assert.NotEqual(before, after);
-            Assert.All(changes.Where(change => change.GetType() != proving), change => Assert.DoesNotContain(change.GetType(), names));
+            Assert.All(changes.Where(change => change.GetType() != proving && change.GetType() != alongside),
+                change => Assert.DoesNotContain(change.GetType(), names));
             before = after;
         }
         IReadOnlyList<Change> Reported(EngineEvent report) {
@@ -801,8 +802,10 @@ public sealed partial class BrowserContractsTests {
         Assert.NotEqual(before, Printed(app.Query(new WindowPromptQueue(window))));
         before = Printed(app.Query(new WindowPromptQueue(window)));
         Step(typeof(InstalledExtensionsChanged), Reported(new ExtensionsListed(secondProfile, [Installed("reader")])));
+        // A new Space also gives every window the cards it shows on entering
+        // it, so the window's own change comes with it.
         var added = Guid.NewGuid();
-        Step(typeof(SpacesChanged), app.Send(new CreateSpace(workspace, Guid.NewGuid(), added)));
+        Step(typeof(SpacesChanged), app.Send(new CreateSpace(workspace, Guid.NewGuid(), added)), alongside: typeof(WindowChanged));
         Step(typeof(WorkspaceChanged), app.Send(new BeginDeletingSpace(workspace, Guid.NewGuid(), added, Guid.NewGuid())));
     }
 
@@ -1342,9 +1345,11 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(SitePermissionDecision.DenyPersistently, desk.App.Query(new SiteDecision(desk.First, origin, SitePermission.Camera, null)).Decision);
     }
 
-    [Fact]
-    public void ExternalApplicationConsentBelongsToItsWindowSpaceOriginAndScheme() {
-        using var desk = Desk(DevicePlatform.Windows);
+    [Theory]
+    [InlineData("desktop")]
+    [InlineData("windows")]
+    public void ExternalApplicationConsentBelongsToItsWindowSpaceOriginAndScheme(string platform) {
+        using var desk = Desk(DevicePlatform.Named(platform), EngineKind.Chromium);
         var origin = new SiteOrigin("https", "example.com", 443);
         var request = new ExternalApplicationHandoff(desk.Window, desk.Shown, desk.First, origin, "mailto:test@example.com?subject=Sample",
             Choice: null);
@@ -1363,18 +1368,79 @@ public sealed partial class BrowserContractsTests {
 
         var remembered = desk.App.Query(request with { Choice = ExternalApplicationChoice.AlwaysAllow });
         Assert.True(remembered.Opens);
-        desk.App.Send(Assert.IsType<DecideSitePermission>(remembered.Remember));
+        // Always Allow keeps the choice for the app the link opens.
+        Assert.Equal("mailto", Assert.IsType<DecideSitePermission>(remembered.Remember).Detail);
+        desk.App.Send(remembered.Remember!);
         Assert.True(desk.App.Query(request).Opens);
-        Assert.NotNull(desk.App.Query(request with { Destination = "maps:somewhere" }).Prompt);
+        // An extension updating the tab asks as itself. Neither the tab's
+        // site nor another extension shares its grant.
+        var clipper = request with { Origin = new SiteOrigin("chrome-extension", new string('a', 32), 0) };
+        Assert.NotNull(desk.App.Query(clipper).Prompt);
+        var grant = desk.App.Query(clipper with { Choice = ExternalApplicationChoice.AlwaysAllow });
+        desk.App.Send(Assert.IsType<DecideSitePermission>(grant.Remember));
+        Assert.True(desk.App.Query(clipper).Opens);
+        Assert.NotNull(desk.App.Query(clipper with { Origin = new SiteOrigin("chrome-extension", new string('b', 32), 0) }).Prompt);
+        var meeting = request with { Destination = "zoommtg://zoom.us/join?confno=1" };
+        Assert.NotNull(desk.App.Query(meeting).Prompt);
+        // An app's link may carry a whole encoded web address where its host would be.
+        var model = request with { Destination = "bambustudioopen://https%3A%2F%2Fexample.com%2Fmodel.3mf%3Fname%3Da" };
+        Assert.NotNull(desk.App.Query(model).Prompt);
+        Assert.True(desk.App.Query(model with { Choice = ExternalApplicationChoice.Open }).Opens);
+        Assert.False(desk.App.Query(request with { Destination = @"C:\Windows\notepad.exe", Choice = ExternalApplicationChoice.Open }).Opens);
+        desk.App.Send(new DecideSitePermission(desk.First, origin, SitePermission.ExternalApplications, null,
+            SitePermissionDecision.DenyPersistently));
+        Assert.Null(desk.App.Query(meeting).Prompt);
+        Assert.False(desk.App.Query(meeting).Opens);
+        // The site's Block covers every app, the one allowed above included.
+        Assert.False(desk.App.Query(request).Opens);
         Assert.NotNull(desk.App.Query(request with { Origin = new SiteOrigin("https", "other.example", 443) }).Prompt);
         desk.App.Send(new ShowSpace(desk.Window, desk.Second));
+        Assert.False(desk.App.Query(request with { Choice = ExternalApplicationChoice.Open }).Opens);
         Assert.NotNull(desk.App.Query(request with { PageId = desk.Hidden, SpaceId = desk.Second }).Prompt);
 
         desk.App.Send(new DecideSitePermission(desk.Second, origin, SitePermission.ExternalApplications, "mailto",
             SitePermissionDecision.DenyPersistently));
-        var blocked = desk.App.Query(request with { PageId = desk.Hidden, SpaceId = desk.Second, Choice = ExternalApplicationChoice.AlwaysAllow });
+        var denied = request with { PageId = desk.Hidden, SpaceId = desk.Second };
+        Assert.Null(desk.App.Query(denied).Prompt);
+        Assert.False(desk.App.Query(denied).Opens);
+        var blocked = desk.App.Query(denied with { Choice = ExternalApplicationChoice.AlwaysAllow });
         Assert.False(blocked.Opens);
         Assert.Null(blocked.Remember);
+    }
+
+    /// A script's new window for an app link, which the engine leaves as a
+    /// tab that loads nothing, asks in its opener's place, then closes back
+    /// to the opener. A tab heading to a page is never one.
+    [Theory]
+    [InlineData("desktop")]
+    [InlineData("windows")]
+    public void AnAppLinksBlankTabAsksForItsOpenerThenClosesBackToIt(string platform) {
+        using var desk = Desk(DevicePlatform.Named(platform), EngineKind.Chromium);
+        var opener = desk.App.Pages.Known(desk.Shown);
+        var request = new ExternalApplicationHandoff(desk.Window, desk.Shown, desk.First, new SiteOrigin("https", "example.com", 443),
+            "zoommtg://zoom.us/join?confno=1", Choice: null);
+        desk.App.Report(desk.Engine, new PageOffered(Guid.NewGuid(), opener.ProfileId, desk.Shown, desk.Window, SpaceId: null,
+            "https://link.example/", Foreground: true));
+        var linked = Assert.Single(desk.App.Drain().OfType<OfferedPageAdopted>());
+        Assert.Null(desk.App.Query(new ExternalApplicationStandIn(desk.Shown)).PageId);
+        desk.App.Send(new CloseExternalApplicationStandIn(linked.PageId));
+        Assert.NotNull(desk.App.Pages.Hosted(linked.PageId));
+
+        desk.App.Report(desk.Engine, new PageOffered(Guid.NewGuid(), opener.ProfileId, desk.Shown, desk.Window, SpaceId: null,
+            "about:blank", Foreground: true));
+        var blank = Assert.Single(desk.App.Drain().OfType<OfferedPageAdopted>());
+        desk.App.Report(desk.Engine, new PageCreated(blank.PageId));
+        // The engine may still report the link as the tab's pending address.
+        desk.App.Report(desk.Engine, new PageStateChanged(blank.PageId, PageSnapshot.Blank with { PendingUrl = request.Destination, IsLoading = true }));
+        Assert.Null(desk.App.Query(request).Prompt);
+        Assert.Equal(blank.PageId, desk.App.Query(new ExternalApplicationStandIn(desk.Shown)).PageId);
+        Assert.NotNull(desk.App.Query(request with { PageId = blank.PageId }).Prompt);
+
+        desk.App.Send(new CloseExternalApplicationStandIn(blank.PageId));
+        Assert.DoesNotContain(desk.App.Workspace(desk.Workspace).Current.Spaces.Single(space => space.Id == desk.First).Tabs,
+            tab => tab.Id == blank.TabId);
+        Assert.Equal(opener.TabId, desk.App.Device.Snapshot(desk.Workspace, desk.Window)?.Tab(desk.First));
+        Assert.NotNull(desk.App.Query(request).Prompt);
     }
 
     /// A Settings review belongs to its Windows window through consent and acknowledgement across Spaces.

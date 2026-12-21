@@ -80,6 +80,7 @@ private struct CrestChromeButtonSurface: ViewModifier {
     let tint: Color?
 
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.guardsTitleBarInput) private var guardsTitleBarInput
 
     func body(content: Content) -> some View {
         content
@@ -104,5 +105,26 @@ private struct CrestChromeButtonSurface: ViewModifier {
             }
             .padding(hitOutset)
             .contentShape(.rect)
+            .background { titleBarInputGuard }
     }
+
+    /// Keeps an enabled button's presses from moving the window it heads.
+    @ViewBuilder
+    private var titleBarInputGuard: some View {
+        #if os(macOS)
+            if guardsTitleBarInput && isEnabled {
+                BrowserWindowTitleBarControlArea()
+                    .accessibilityHidden(true)
+            }
+        #endif
+    }
+}
+
+// MARK: - Environment
+
+extension EnvironmentValues {
+    /// Whether the controls here sit under a Mac window's title bar, where each
+    /// enabled button in the chrome style keeps its presses from moving the
+    /// window (`BrowserWindowTitleBarControlArea`).
+    @Entry var guardsTitleBarInput = false
 }

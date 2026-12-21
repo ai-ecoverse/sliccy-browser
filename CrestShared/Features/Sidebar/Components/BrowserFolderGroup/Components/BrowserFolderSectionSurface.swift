@@ -26,9 +26,7 @@ struct BrowserFolderSectionSurface: ViewModifier {
     private var isTargeted: Bool { folderID.map(reorder.isTargetedFolder) ?? false }
 
     @Environment(\.folderPreviewShowsHighlight) private var previewShowsHighlight
-    @Environment(\.browserSidebarVisibleBand) private var visibleBand
     @State private var isHovered = false
-    @State private var hoverOwner = UUID()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var appearance: BrowserDeviceAppearanceStore { BrowserDeviceAppearanceStore.shared }
     private var alwaysVisible: Bool { appearance[keyPath: kind.showsHighlights] }
@@ -55,16 +53,7 @@ struct BrowserFolderSectionSurface: ViewModifier {
                     emphasisOpacity: emphasisOpacity)
             )
             .onHover { hovering in
-                if let visibleBand {
-                    visibleBand.handleHover(hovering, owner: hoverOwner) {
-                        if isHovered != hovering { isHovered = hovering }
-                    }
-                } else if isHovered != hovering {
-                    isHovered = hovering
-                }
-            }
-            .onDisappear {
-                visibleBand?.cancelDeferredHover(owner: hoverOwner)
+                if isHovered != hovering { isHovered = hovering }
             }
             .animation(
                 CrestMotion.surface.unlessReducingMotion(reduceMotion),

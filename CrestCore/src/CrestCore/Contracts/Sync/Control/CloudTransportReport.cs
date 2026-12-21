@@ -97,6 +97,7 @@ public sealed class CloudTransportReport {
         control.Attempt++;
         control.Conflict = null;
         control.AccountRestartRequested = true;
+        control.FollowUpRequested = false;
         control.Phase = CloudSyncPhase.Checking;
         var steps = new List<CloudSyncStep> { control.Step(CloudSyncStepKind.StopTransport) };
         steps.AddRange(control.AccountRestartIfDue());

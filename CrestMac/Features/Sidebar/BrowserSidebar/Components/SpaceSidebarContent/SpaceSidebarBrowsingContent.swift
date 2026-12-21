@@ -29,6 +29,9 @@ struct SpaceSidebarBrowsingContent: View {
     /// over the list. Kept in an observable leaf box so pointer entry/exit
     /// updates only the seam rather than rebuilding the whole Space column.
     @State private var tabListHover = BrowserSidebarTabListHover()
+    /// What the pinned tiles and the list's rows draw of the selection the
+    /// list moves between them.
+    @State private var selectionStage = BrowserSidebarSelectionStage()
 
     var body: some View {
         if let listContext {
@@ -41,6 +44,7 @@ struct SpaceSidebarBrowsingContent: View {
         let hasPinnedTabs = !listContext.space.pinSource.sidebar.section(.pinned).isEmpty
         BrowserPinnedTabsDropSection(context: listContext)
             .equatable()
+            .environment(\.browserSidebarSelectionStage, selectionStage)
             .padding(.horizontal, BrowserSidebarMetrics.layerInset)
             // The selected pin's glow slides under the address field or the
             // extension strip above rather than holding space of its own.
@@ -57,6 +61,9 @@ struct SpaceSidebarBrowsingContent: View {
                 sidebarBands?.record($0, for: space.id)
             }
             .onDisappear { sidebarBands?.forget(space.id) }
+            // Icons stay above the moving selection and below the extension
+            // strip. The Space draws the tile backgrounds behind the list.
+            .zIndex(0.5)
 
         BrowserSpaceHeader(
             space: space,
@@ -77,7 +84,9 @@ struct SpaceSidebarBrowsingContent: View {
             )
         )
 
-        SpaceSidebarTabListScroll(browser: browser, space: space) {
+        SidebarListPane(
+            context: listContext, tabListHover: tabListHover, openNewTab: openNewTab, selectionStage: selectionStage
+        ) {
             BrowserSidebarBackgroundInteractionView(
                 editSpace: editSpace,
                 collapseAllFolders: { _ = tabActions.collapseAllFolders() },
@@ -100,15 +109,7 @@ struct SpaceSidebarBrowsingContent: View {
                     openNewTab: openNewTab
                 )
             )
-        } content: {
-            BrowserSidebarTabList(
-                context: listContext,
-                openNewTab: openNewTab
-            )
-            .equatable()
-            .environment(\.browserSidebarTabListHover, tabListHover)
         }
-        .onHover { tabListHover.isHovering = $0 }
         .background {
             BrowserSidebarSelectionReconciler(
                 context: listContext, interaction: sidebarInteraction)
@@ -117,7 +118,7 @@ struct SpaceSidebarBrowsingContent: View {
             BrowserTabSelectionMonitor(
                 browser: browser, spaceAccess: spaceAccess,
                 assignment: BrowserSpaceRuntimeAssignment(space: space), activate: activate,
-                auxiliaryClick: { dismissTabFromAuxiliaryClick($0, in: listContext) },
+                auxiliaryClick: { dismissTabFromAuxiliaryClick($0, in: listContext) }, actsAsShown: actsAsShown,
                 ownsFocus: browser.tabMultiSelection.isEngaged && browser.tabMultiSelection.ownsKeyboardFocus)
         }
         // What the core refused is information, not a decision: it shows in
@@ -158,21 +159,22 @@ struct SpaceSidebarBrowsingContent: View {
     /// Selection and presentation in the one order that works: the page a
     /// shell brings on screen is whichever one the session now points at.
     private func activate(_ tabID: UUID) {
-        // A page standing for a Space the window doesn't show brings that
-        // Space up with the tab.
-        if actsAsShown, browser.selectedSpaceID != space.id {
-            browser.selectSpace(space.id)
-            guard browser.selectedSpaceID == space.id else { return }
-            browser.selectTab(tabID)
-            pages.selectSpace(accessController: spaceAccess)
-            return
-        }
+        guard bringUpSpace() else { return }
         browser.tabMultiSelection.click(
             tabID,
             units: BrowserSidebarSelection.itemUnits(in: browser))
         // Select the tab before presenting its page.
         browser.selectTab(tabID)
         pages.select()
+    }
+
+    /// Brings the Space up before the window shows one of its tabs, on a page
+    /// that stands for a Space the window doesn't show. Answers whether the
+    /// tab may show.
+    private func bringUpSpace() -> Bool {
+        guard actsAsShown, browser.selectedSpaceID != space.id else { return true }
+        browser.selectSpace(space.id)
+        return browser.selectedSpaceID == space.id
     }
 
     /// Runs the sidebar tab row's auxiliary-button action (closing a current
@@ -193,7 +195,8 @@ struct SpaceSidebarBrowsingContent: View {
     private func restoreSavedLocation(_ tabID: UUID) {
         BrowserSavedLocationRestoreAction(
             browser: browser, pages: pages, spaceAccess: spaceAccess,
-            show: { [browser, pages] assignment in
+            show: { assignment in
+                guard bringUpSpace() else { return nil }
                 browser.selectTab(assignment.tabID)
                 pages.select()
                 return pages.activePage(matching: assignment)

@@ -101,13 +101,19 @@ public sealed record SiteControlNavigation(SiteControlSpace? Space, SiteControlP
             .Select(group => new SiteControlActionSection(group.Key, group.ToArray()))];
 
     private static string PermissionSummary(IReadOnlyList<PanelPermissionReading> permissions) {
-        var decided = permissions.Where(row => row.Selection is SiteControlDecisionTitle).ToArray();
-        var allowed = decided.Where(row => row.Selection is SiteControlDecisionTitle { Decision.Grants: true }).ToArray();
+        var decided = permissions.Where(row => SiteChoice(row) is not null).ToArray();
+        var allowed = decided.Where(row => SiteChoice(row) is { Grants: true }).ToArray();
         var counted = allowed.Length > 0 ? allowed : decided;
         if (counted.Length == 0) return SitePermissionDecision.Ask.Title;
         var label = allowed.Length > 0 ? SiteControlLabel.Allowed : SiteControlLabel.Blocked;
         return Format(label, counted.Length == 1 ? counted[0].Permission.Title : $"{counted.Length}");
     }
+
+    /// The site's own saved choice a permission row shows, ahead of the
+    /// details it names beside it; null while the site asks.
+    private static SitePermissionDecision? SiteChoice(PanelPermissionReading row) =>
+        (row.Selection is SettingsJoinedText { Parts: [var site, ..] } ? site : row.Selection) is SiteControlDecisionTitle title
+            ? title.Decision : null;
 
     /// Blocking on a site whose engine blocks: offered even where the Space
     /// blocks nothing, as the Mac's tile is, so its page still opens.

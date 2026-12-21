@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "tabs-kept-from-stale-cleanup",
+      "category": "fixed",
+      "message": "Opening Crest on a device you haven’t used for a while no longer closes tabs on your other devices that you pinned, saved or used recently, or that your Space is set to keep."
+    },
+    {
+      "id": "space-cleanup-choice-kept",
+      "category": "fixed",
+      "message": "Your choice of when a Space archives unused tabs is no longer undone when a device that hadn’t synced it yet changes that Space."
+    }
+  ]
+}

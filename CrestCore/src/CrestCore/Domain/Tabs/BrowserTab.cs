@@ -41,11 +41,13 @@ public sealed class BrowserTab {
 
     #region Actions - Persistence
 
-    /// A stored tab, with a blank rename read as no rename. A web page needs an
+    /// A stored tab, with a blank rename read as no rename. One whose rename
+    /// needs no repair keeps the `state` it was given. A web page needs an
     /// address and nothing else may have one, and a native view names its
     /// kind. Refused with `InvalidTabContent` otherwise.
     public static BrowserTab Restore(TabState state) {
-        var restored = state with { CustomTitle = string.IsNullOrWhiteSpace(state.CustomTitle) ? null : state.CustomTitle.Trim() };
+        var custom = string.IsNullOrWhiteSpace(state.CustomTitle) ? null : state.CustomTitle.Trim();
+        var restored = custom == state.CustomTitle ? state : state with { CustomTitle = custom };
         if (restored.NativeContent is { } native && (string.IsNullOrWhiteSpace(native.Kind) || restored.Url is not null))
             throw new Rejected(new InvalidTabContent(restored.Id));
         return new(restored);
@@ -164,7 +166,11 @@ public sealed class BrowserTab {
 
     public void SetResidency(bool keepLoaded) => State = State with { KeepsPageLoaded = keepLoaded };
 
-    internal void SetSplit(Guid? id) => State = State with { SplitGroupId = id };
+    /// Puts the tab in the split `id`, or in none. The split it already has
+    /// changes nothing.
+    internal void SetSplit(Guid? id) {
+        if (id != SplitGroupId) State = State with { SplitGroupId = id };
+    }
 
     internal void MarkPosition(DateTimeOffset now) => State = State with { PositionModifiedAt = BrowserEditTimestamp.Normalize(now) };
 

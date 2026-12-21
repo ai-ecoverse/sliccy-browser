@@ -76,6 +76,7 @@ export class DeveloperPageModel implements MenuCommandContext {
     public editingViewport = $state(false);
     public failureElement = $state<HTMLElement>();
     public siteAnchor = $state<HTMLButtonElement>();
+    public compactAnchor = $state<HTMLButtonElement>();
     public permissionsExpanded = $state(true);
     public availableWidth = $state(0);
     public availableHeight = $state(0);
@@ -195,6 +196,7 @@ export class DeveloperPageModel implements MenuCommandContext {
         $effect(() => {
             if (!this.canCaptureRegion) this.state.selectingRegion = false;
             if (this.fullscreen.active) {
+                this.closeCompactTools();
                 this.closeSiteSettings();
                 this.closeViewportEditor();
             }
@@ -278,6 +280,7 @@ export class DeveloperPageModel implements MenuCommandContext {
         this.state.override = visible;
         if (visible) return;
         this.clearViewport();
+        this.closeCompactTools();
         this.closeSiteSettings();
         this.closeViewportEditor();
     }
@@ -301,6 +304,7 @@ export class DeveloperPageModel implements MenuCommandContext {
     }
 
     public openTools(button: HTMLButtonElement): void {
+        this.closeCompactTools();
         this.menus.openBelow(
             button,
             DeveloperToolsMenu({ context: this.current(), offersImageClipboard: this.offersImageClipboard }),
@@ -310,6 +314,7 @@ export class DeveloperPageModel implements MenuCommandContext {
     }
 
     public openSiteSettings(button: HTMLButtonElement): void {
+        this.closeCompactTools();
         this.siteAnchor = this.siteAnchor ? undefined : button;
     }
 
@@ -317,11 +322,40 @@ export class DeveloperPageModel implements MenuCommandContext {
         this.siteAnchor = undefined;
     }
 
+    public toggleCompactTools(button: HTMLButtonElement): void {
+        this.compactAnchor = this.compactAnchor ? undefined : button;
+    }
+
+    public closeCompactTools(): void {
+        this.compactAnchor = undefined;
+    }
+
+    /** Releases popovers when their Top toolbar or its compact controls go away. */
+    public observeAddressBar(toolbar: HTMLElement): () => void {
+        const dismiss = (removed: boolean): void => {
+            const lost = (anchor: HTMLButtonElement | undefined): boolean =>
+                !!anchor && toolbar.contains(anchor) && (removed || !anchor.offsetWidth);
+            if (lost(this.compactAnchor)) this.closeCompactTools();
+            if (lost(this.siteAnchor)) this.closeSiteSettings();
+            if (lost(this.viewportAnchor)) {
+                this.closeViewportEditor();
+                this.viewportAnchor = undefined;
+            }
+        };
+        const observer = new ResizeObserver(() => dismiss(false));
+        observer.observe(toolbar);
+        return () => {
+            observer.disconnect();
+            dismiss(true);
+        };
+    }
+
     // #endregion
 
     // #region Actions - Viewport
 
     public openViewport(button: HTMLButtonElement): void {
+        this.closeCompactTools();
         this.viewportAnchor = button;
         this.menus.openBelow(
             button,

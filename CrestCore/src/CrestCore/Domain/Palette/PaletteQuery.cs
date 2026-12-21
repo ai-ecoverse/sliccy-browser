@@ -89,7 +89,12 @@ public sealed class PaletteQuery {
 
     /// Whether what was typed, as one text, starts `text`, ignoring case:
     /// "amazon" starts "amazon.de/" and "crest br" starts "Crest Browser".
-    public bool Prefixes(string text) {
+    public bool Prefixes(string text) => MatchesText(text, allowsSuffix: true);
+
+    /// Whether the whole text matches the query using the same folding as a prefix.
+    internal bool MatchesExactly(string text) => MatchesText(text, allowsSuffix: false);
+
+    private bool MatchesText(string text, bool allowsSuffix) {
         ArgumentNullException.ThrowIfNull(text);
         if (IsEmpty) return false;
         var enumerator = text.EnumerateRunes();
@@ -106,7 +111,7 @@ public sealed class PaletteQuery {
                 hasCurrent = enumerator.MoveNext();
             }
         }
-        return true;
+        return allowsSuffix || !hasCurrent;
     }
 
     /// Whether one word of at least three characters starts the name of the

@@ -140,8 +140,9 @@ final class BrowserStoredSessionHarness {
         try withConnection { try Self.read(part, in: $0) }
     }
 
-    /// The sync journal the file holds, which is the one the core accepted
-    /// last, since the core saves each journal before it accepts it.
+    /// The sync journal the file holds: every record the core accepted, since
+    /// the core saves each change of one before it accepts it. The cloud's word
+    /// that it saved uploads is there once the core flushed it.
     func storedJournal() throws -> StoredSyncJournal {
         try Self.storedJournal(in: directory)
     }

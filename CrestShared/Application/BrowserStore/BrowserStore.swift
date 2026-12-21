@@ -373,6 +373,9 @@ extension BrowserStore {
     /// being opened or a page's settling title, is saved and staged too.
     /// Callers bound the wait with `BrowserPersistenceFlush`.
     func flushPendingSyncPersistenceUntilSettled() async {
+        // Start saving before waiting for sync. Staging a large session can
+        // outlast the time we have before quitting or entering the background.
+        _ = try? core.query(PendingSave())
         var revision: BrowserSessionRevision
         repeat {
             revision = sessionRevision

@@ -103,6 +103,7 @@ struct MobileBrowserWindowScene: View {
                 guard scenePhase == .active else { return }
                 await model.sweepExpiredTabsWhileActive()
             }
+            .background(MobileOpeningKeyboard.Marker(keyboard: model.openingKeyboard))
             .onAppear(perform: activateWindow)
             .onDisappear(perform: closeWindowRuntime)
             .onOpenURL(perform: openExternalURL)
@@ -169,8 +170,12 @@ struct MobileBrowserWindowScene: View {
                     .allowsHitTesting(!onboardingCoordinator.isMobilePresented)
                     .accessibilityHidden(onboardingCoordinator.isMobilePresented)
                     // Under setup, the Start Page's search leaves the keyboard
-                    // to setup.
-                    .environment(\.commandPaletteFocusesOnShow, !onboardingCoordinator.isMobilePresented)
+                    // to setup, and while Crest opens it waits for the person.
+                    .environment(
+                        \.commandPaletteFocusesOnShow,
+                        !onboardingCoordinator.isMobilePresented && !model.openingKeyboard.holdsKeyboard
+                    )
+                    .environment(model.openingKeyboard)
             }
 
             if showsAutomaticLaunchGate || onboardingCoordinator.isMobilePresented {

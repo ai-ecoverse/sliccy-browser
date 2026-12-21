@@ -499,6 +499,9 @@ extension BrowserCredentialPageState: CredentialCapturePerformer {
         }
         fillTargets[request.id] = fillTarget
         fillFormID = formID
+        // A key held for the popup before this one, such as the press that
+        // closed it on the way to this field, isn't this one's.
+        keyPress = nil
         fillRequest = request
     }
 

@@ -357,6 +357,8 @@
 }
 
 .practice-saved-caption {
+    position: relative;
+    z-index: 1;
     margin: 0;
     padding: 0 6px;
     font-size: 12px;

@@ -17,6 +17,8 @@ struct PinnedTabSelectionButton: View {
     let iconCustomization: BrowserIconCustomizationPresentation
 
     @Environment(\.browserInteractionCapabilities) private var capabilities
+    @Environment(\.browserSidebarSelectionStage) private var selectionStage
+    @Environment(\.browserSidebarSelectionGlide) private var selectionGlide
     @Environment(\.tabFaviconIsReplaced) private var isIconReplaced
     @State private var isHovering = false
     /// The colors the pin's favicon is seen in, once read from its image.
@@ -24,9 +26,19 @@ struct PinnedTabSelectionButton: View {
     private var iconScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
     private var favicon: FaviconAssets.Image? { tab.iconMode.showsFavicon ? favicons.icon(of: tab.id) : nil }
 
+    /// What the tile draws of the selection: what the list that moves it
+    /// says, or the selection on its way to it, or all of it where the tile
+    /// is selected and neither says.
+    private var look: BrowserSidebarRowLook {
+        selectionStage?.tileLook(of: tab.id) ?? selectionGlide?.look(of: tab.id)
+            ?? (isSelected ? .selected : .resting)
+    }
+
     // MARK: - Body
 
     var body: some View {
+        let look = self.look
+        let isLed = isSelected && selectionStage != nil
         let contentScale = BrowserSidebarDensity(iconScale).contentScale
         let iconSize = 19 * contentScale
         let plateInset = CrestSpacing.extraSmall * contentScale
@@ -54,10 +66,11 @@ struct PinnedTabSelectionButton: View {
                 .contentShape(.rect)
                 .modifier(
                     PinnedTabInteractionSurface(
+                        tabID: tab.id,
                         palette: palette,
                         siteTheme: siteTheme,
-                        isSelected: isSelected,
-                        isHovering: isHovering || isMultiSelected,
+                        isSelected: look.drawsSurface,
+                        isHovering: isHovering && !isLed || isMultiSelected,
                         isMultiSelected: isMultiSelected,
                         branding: branding,
                         statusSource: statusSource

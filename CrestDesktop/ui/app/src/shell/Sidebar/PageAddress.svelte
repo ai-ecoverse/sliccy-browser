@@ -18,6 +18,7 @@
         page,
         tab,
         focused = true,
+        showsAddress = true,
         activate,
     }: {
         session: Session;
@@ -30,6 +31,7 @@
         page: PageState | null;
         tab: TabState | undefined;
         focused?: boolean;
+        showsAddress?: boolean;
         activate?: () => void;
     } = $props();
 
@@ -60,6 +62,7 @@
 
 <AddressField
     space={space.id}
+    {showsAddress}
     activate={() => model.activateAddress()}
     displayAddress={model.displayAddress}
     route={model.displayRoute}

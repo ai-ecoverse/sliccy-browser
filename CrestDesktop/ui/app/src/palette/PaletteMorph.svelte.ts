@@ -199,9 +199,11 @@ export class PaletteMorph {
     private pageAddressField(): HTMLElement | null {
         return (
             this.visibleField(
-                ".space-content-page:not([inert]) .page-column.focused .split-address-toolbar .address-field",
+                ".space-content-page:not([inert]) .page-column.focused .split-address-toolbar .address-field:not(.accessories-only)",
             ) ??
-            this.visibleField(".page-address-toolbar:not(.split-address-toolbar):not([inert]) .address-field") ??
+            this.visibleField(
+                ".page-address-toolbar:not(.split-address-toolbar):not([inert]) .address-field:not(.accessories-only)",
+            ) ??
             this.visibleField(".quick-address .address-field")
         );
     }

@@ -70,6 +70,7 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
                 mode => new SettingsAppearanceModeText(mode), mode => new ChooseAppearanceMode(mode),
                 offered: context => context.Platform.Appearance.OffersDesktopWindowChoices),
             Switch(SettingsItem.AnimatesSpacePages, AppearanceSwitch.AnimatesSpacePages),
+            Switch(SettingsItem.AnimatesTabSelection, AppearanceSwitch.AnimatesTabSelection),
             new NumberRowDescription(SettingsItem.SidebarRevealDelay, AppearanceNumber.SidebarRevealDelay, SettingsReadout.Milliseconds,
                 offered: context => context.Platform.Appearance.OffersDesktopWindowChoices),
             new NumberRowDescription(SettingsItem.SidebarSlideLength, AppearanceNumber.SidebarSlideLength,

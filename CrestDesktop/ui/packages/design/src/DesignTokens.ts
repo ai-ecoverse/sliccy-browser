@@ -202,11 +202,11 @@ export interface MotionTokens {
     readonly paletteOpening: Spring;
     /** `CrestMotion.reducedMotionFade`: what a motion becomes where the person asked for less. */
     readonly reducedMotionFade: EasedMotion;
-    /** `CrestMotion.spaceManagerCrossfade`: the window into the Space manager and back. */
+    /** `CrestMotion.spaceManagerCrossfadeSpring`: the window into the Space manager and back. */
     readonly spaceManagerCrossfade: Spring;
-    /** `CrestMotion.spaceManagerGather`: a Space's settings going from beside its card. */
+    /** `CrestMotion.spaceManagerGatherTransition`: a Space's settings going from beside its card. */
     readonly spaceManagerGather: EasedMotion;
-    /** `CrestMotion.spaceBoardDeal`: each card's slide onto the Space manager's board. */
+    /** `CrestMotion.spaceBoardDealSpring`: each card's slide onto the Space manager's board. */
     readonly spaceBoardDeal: Spring;
     /** `CrestMotion.spaceBoardDealStagger`: how long, in seconds, each card waits after the one before it. */
     readonly spaceBoardDealStagger: number;

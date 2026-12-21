@@ -32,13 +32,15 @@ public sealed partial class NativeSessionAuthority {
     /// The Space profile a request to unlock `spaceId` names, and whether its
     /// policy asks for authentication. Throws `Rejected` with `UnknownSpace`
     /// for a Space the session does not hold, and `SpaceBeingDeleted` for one
-    /// that is going away.
+    /// that is going away. One unlock opens the Space's whole group, which a
+    /// borrowed session reads from its owner.
     internal (IReadOnlyList<SpaceAccessAssignment> Assignments, bool RequiresAuthentication) Unlockable(Guid spaceId) {
         lock (Gate) {
             var space = session.KnownSpace(spaceId);
             if (session.PendingDeletion(spaceId) is not null || borrowedSource?.IsDeleting(spaceId) == true)
                 throw new Rejected(new SpaceBeingDeleted(spaceId));
-            var members = session.GroupOf(spaceId)?.Members.Where(member => session.PendingDeletion(member.Id) is null) ?? [space];
+            var grouped = borrowedSource?.session ?? session;
+            var members = grouped.GroupOf(spaceId)?.Members.Where(member => grouped.PendingDeletion(member.Id) is null) ?? [space];
             return ([.. members.Select(member => new SpaceAccessAssignment(member.Id, member.OwnProfileId))],
                 space.Settings.RequiresAuthentication);
         }

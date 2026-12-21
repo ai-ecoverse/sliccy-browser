@@ -337,7 +337,7 @@ button {
 
 .main-chrome
     :is(.address-field, .pinned-tile, .extension-strip, .widget-surface, .sidebar-more-tabs-bubble, .split-card:hover),
-.main-chrome:not(.paper-selection) .tab-row:is(.selected, :active),
+.main-chrome:not(.paper-selection) :is(.tab-row.selected, .sidebar-selector),
 .main-chrome
     :is(
         .folder-section:hover,
@@ -362,7 +362,9 @@ button {
     backdrop-filter: var(--window-material-filter);
 }
 
-.main-chrome:not(.paper-selection) :is(.tab-row:is(.selected, :active), .library-view-segment.selected) .row-selection {
+.main-chrome:not(.paper-selection)
+    :is(.tab-row.selected, .library-view-segment.selected, .sidebar-selector)
+    .row-selection {
     background: linear-gradient(var(--selected-tab-fill, var(--surface-selected)) 0 0), var(--window-material-fill);
 }
 
@@ -422,6 +424,9 @@ button {
     inset: 0;
     display: grid;
     padding: var(--page-seam) var(--window-inset) var(--window-inset);
+    /* An invisible prepared Space can overlap the live card. Keep its wrapper
+       out of the native drag region, even before it has a page card. */
+    -webkit-app-region: initial;
 }
 
 .browser-window:not(.with-title-bar) .space-content-page {
@@ -453,6 +458,10 @@ button {
     margin-inline-start: 4px;
 }
 
+.page-address-host.accessories-only {
+    flex: none;
+}
+
 .page-address-toolbar[inert] {
     filter: blur(6px);
 }
@@ -473,11 +482,27 @@ button {
     min-width: 0;
 }
 
+/* Reload sits directly in the navigation toolbar, outside the history buttons' no-drag wrappers. */
+.split-address-toolbar .navigation-toolbar > .navigation-button {
+    -webkit-app-region: no-drag;
+}
+
 .page-column:not(.focused) > .split-address-toolbar {
     opacity: 0.5;
 }
 @container (max-width: 310px) {
     .split-address-toolbar .page-bar-dock {
+        display: none;
+    }
+
+    .split-address-toolbar:has(> .developer-toolbar) {
+        gap: var(--crest-space-extraExtraSmall);
+        padding-inline: var(--crest-space-extraSmall);
+    }
+
+    /* In a narrow developer pane, Site Controls still provides the connection
+       details and the developer overflow still offers Copy Link. */
+    .split-address-toolbar .accessories-only .address-swap-slot:has(.address-security, .address-copy-url) {
         display: none;
     }
 }
@@ -1472,6 +1497,9 @@ button {
 
 .title-bar-drag {
     flex: 1;
+    /* The title bar supplies the drag region. This spacer follows the address
+       controls in document order and would otherwise cover their native hit areas. */
+    -webkit-app-region: initial;
 }
 
 /* Windows 11's caption buttons, in the system's own glyphs. */
@@ -1896,6 +1924,12 @@ button.settings-icon-button:hover {
     background: var(--field);
 }
 
+/* The moving selection passes between a tile's surface and its icon. */
+.pinned-tile > .tab-icon {
+    position: relative;
+    z-index: 1;
+}
+
 .pin-gap {
     --field: rgb(var(--primary-rgb) / var(--crest-opacity-drop-slot));
     pointer-events: none;
@@ -1921,7 +1955,7 @@ button.settings-icon-button:hover {
     pointer-events: none;
 }
 
-.pinned-tile.selected .pin-ring {
+.pinned-tile.selected:not([data-selection-arriving]) .pin-ring {
     opacity: 1;
 }
 
@@ -1935,6 +1969,7 @@ button.settings-icon-button:hover {
    row, its title the crest, name and lock, its hover the hover surface. */
 .space-header {
     flex: none;
+    z-index: 1;
     display: flex;
     align-items: center;
     height: 40px;
@@ -2088,6 +2123,7 @@ button.settings-icon-button:hover {
 .sidebar-scroll-affordance {
     position: absolute;
     inset: 0;
+    z-index: 1;
     overflow: hidden;
     pointer-events: none;
 }
@@ -2173,6 +2209,8 @@ button.settings-icon-button:hover {
    19 where nothing stands above it. Clear shows only while the pointer
    rests over the Space's page, and takes no room of its own. */
 .current-tabs-divider {
+    position: relative;
+    z-index: 1;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -2363,16 +2401,39 @@ button.settings-icon-button:hover {
     pointer-events: none;
 }
 
-.tab-row:is(.selected, :active) .row-selection {
+.tab-row.selected:not([data-selection-arriving]) .row-selection {
     opacity: 1;
 }
 
-.tab-row:not(.selected) .row-selection {
-    transition: opacity var(--crest-row-surface-duration) ease-in-out;
+/* The selection on its way from one tab to another (SidebarSelectionMotion.ts):
+   a row's and a pinned tile's at once, showing the one it is nearer. */
+.sidebar-selector {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 0;
+    contain: layout;
+    corner-shape: squircle;
+    pointer-events: none;
+}
+
+.sidebar-selector > .row-selection {
+    --pin-accent: initial;
+    opacity: var(--selector-row);
+}
+
+.sidebar-selector > .pin-ring {
+    --pin-accent: currentColor;
+    opacity: var(--selector-pin);
+}
+
+/* A folder's surface stacks with the page's, under the moving selection. */
+.tab-list .folder-section {
+    isolation: auto;
 }
 
 /* CrestPaperSheet lets the resting surface show through the selected paper. */
-.paper-selection :is(.tab-row:is(.selected, :active), .library-view-segment.selected) {
+.paper-selection :is(.tab-row.selected, .library-view-segment.selected) {
     --fg: var(--crest-ink);
     --fg-secondary: color-mix(in srgb, var(--crest-ink) calc(var(--crest-space-secondary-opacity) * 100%), transparent);
 }
@@ -2380,10 +2441,12 @@ button.settings-icon-button:hover {
     background: color-mix(in srgb, var(--crest-paper) calc(var(--selected-paper-opacity) * 100%), transparent);
     box-shadow: var(--crest-elevation-control);
 }
-.paper-selection .pinned-tile.selected .pin-ring {
+.paper-selection :is(.pinned-tile.selected:not([data-selection-arriving]), .sidebar-selector) .pin-ring {
     background: color-mix(in srgb, var(--crest-paper) calc(var(--selected-paper-opacity) * 100%), transparent);
 }
-.paper-selection.tint-selected-pins .pinned-tile.selected .pin-ring {
+.paper-selection.tint-selected-pins
+    :is(.pinned-tile.selected:not([data-selection-arriving]), .sidebar-selector)
+    .pin-ring {
     background:
         linear-gradient(
             color-mix(
@@ -2397,9 +2460,6 @@ button.settings-icon-button:hover {
             color-mix(in srgb, var(--crest-paper) calc(var(--selected-paper-opacity) * 100%), transparent) 0 0
         ),
         var(--pin-accent, var(--default-favicon));
-}
-.pinned-tile > .tab-icon {
-    position: relative;
 }
 @media (prefers-reduced-transparency: reduce) {
     .paper-selection {
@@ -5744,7 +5804,7 @@ embed.page-frame {
         var(--crest-elevation-control);
 }
 
-.borders-pins .pin-ring {
+.borders-pins .pinned-tile > .pin-ring {
     opacity: 1;
 }
 
@@ -5761,7 +5821,7 @@ embed.page-frame {
 }
 
 .glows-selection .row-selection::after,
-.glows-selection .pinned-tile.selected .pin-ring::after {
+.glows-selection :is(.pinned-tile.selected:not([data-selection-arriving]), .sidebar-selector) .pin-ring::after {
     content: "";
     position: absolute;
     inset: 0;
@@ -5812,7 +5872,6 @@ embed.page-frame {
 
 @media (prefers-reduced-motion: reduce) {
     :is(.sidebar-row, .pinned-tile, .split-card, .folder-count, .row-close, .pin-ring),
-    .tab-row:not(.selected) .row-selection,
     :is(.sidebar-row, .pinned-tile, .folder-section)::after,
     :is(.sidebar-row, .split-card)::before,
     .tab-section::after,

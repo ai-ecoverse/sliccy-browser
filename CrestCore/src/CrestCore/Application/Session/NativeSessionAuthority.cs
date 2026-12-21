@@ -61,7 +61,7 @@ public sealed partial class NativeSessionAuthority {
         session = stored;
         Index(session);
         this.storage = storage;
-        storage.Enqueue(session, Revision);
+        storage.Enqueue(session, Revision, Durability.WriteBehind);
     }
 
     #endregion
@@ -92,13 +92,14 @@ public sealed partial class NativeSessionAuthority {
 
     #region Actions - Session revisions
 
-    /// Makes `next` the accepted state, saved behind as a new revision, and
-    /// answers the state it replaced. The caller holds the gate.
-    private SessionState Accept(SessionState next) {
+    /// Makes `next` the accepted state, saved behind as a new revision within
+    /// the time `durability` leaves it, and answers the state it replaced. The
+    /// caller holds the gate.
+    private SessionState Accept(SessionState next, Durability durability) {
         var previous = session;
         session = next;
         Revision = checked(Revision + 1);
-        storage?.Enqueue(session, Revision);
+        storage?.Enqueue(session, Revision, durability);
         identities.Accepted(previous, next);
         return previous;
     }

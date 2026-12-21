@@ -7,6 +7,12 @@ import SwiftUI
 /// frames let one pointer location be compared against all of them without
 /// every branch having to sit inside a shared container view.
 enum BrowserSidebarReorderSpace {
+    // MARK: - Static Variables
+
+    /// The coordinate space of a sidebar list's scrolled content, which rows
+    /// and zones measure themselves in.
+    static var scrollContent: NamedCoordinateSpace { .named("browser-sidebar-scroll-content") }
+
     static var coordinateSpace: CoordinateSpace { .global }
 
     static var globalSpace: GlobalCoordinateSpace { .global }

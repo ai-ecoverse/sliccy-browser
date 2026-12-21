@@ -104,6 +104,10 @@ final class BrowserCloudSyncController {
     @ObservationIgnored private var accountObservation: (any NSObjectProtocol)?
     /// Whether the core opened the transport's state in this process.
     @ObservationIgnored private var isTransportStateOpen = false
+    /// How many runs of steps are under way, and the requests waiting for
+    /// them all to end.
+    @ObservationIgnored private var runningSteps = 0
+    @ObservationIgnored private var waitingForSteps: [CheckedContinuation<Void, Never>] = []
 
     // MARK: - Initializers
 
@@ -137,8 +141,18 @@ final class BrowserCloudSyncController {
         await run(StartCloudSync())
     }
 
+    /// Syncs now, and returns once the sync ends. While a start, sync, pull
+    /// or choice is under way, the core syncs again once it ends if records
+    /// still wait to upload then, and this returns once that sync ends too:
+    /// a window going to the background waits for it inside its background
+    /// task.
     func syncNow() async {
-        await run(RequestCloudSync())
+        let steps = advance(RequestCloudSync())
+        if steps.isEmpty {
+            await stepsEnd()
+        } else {
+            await take(steps)
+        }
     }
 
     func localChangesDidStage() async {
@@ -191,11 +205,27 @@ final class BrowserCloudSyncController {
     /// Takes `steps` in order; the steps a step's report leads to come
     /// before the ones after it.
     private func take(_ steps: [CloudSyncStep]) async {
+        guard !steps.isEmpty else { return }
+        runningSteps += 1
+        defer {
+            runningSteps -= 1
+            if runningSteps == 0 {
+                let waiting = waitingForSteps
+                waitingForSteps = []
+                for request in waiting { request.resume() }
+            }
+        }
         var pending = steps
         while !pending.isEmpty {
             let step = pending.removeFirst()
             pending.insert(contentsOf: await step.kind.take(step, on: self), at: 0)
         }
+    }
+
+    /// Returns once no steps are under way.
+    private func stepsEnd() async {
+        guard runningSteps > 0 else { return }
+        await withCheckedContinuation { waitingForSteps.append($0) }
     }
 
     /// Runs a step's work and reports what it came to, or the failure with

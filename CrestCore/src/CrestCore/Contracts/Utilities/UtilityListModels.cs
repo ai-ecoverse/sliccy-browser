@@ -9,6 +9,9 @@ namespace CrestCore.Contracts;
 [ContractUnion(HasVisitor = true)]
 public abstract record UtilityListRow(Guid Id, DateTimeOffset Date);
 
+/// What an Archive row can restore together, before searching or filtering.
+public sealed record SyncedTabRestore(Guid EventId, Guid TabId, int Count);
+
 /// An archived tab in the Archive list or the Library, which restores the
 /// tab: its title, why it was archived and from where, in the reason's symbol
 /// and tone. As a Library tile it says why and at what time
@@ -23,7 +26,10 @@ public sealed record ArchiveUtilityRow(
     UtilityText AccessibilityLabel,
     string TrailingSymbol,
     ArchivedTabState ArchivedTab,
-    UtilityText TileSubtitle) : UtilityListRow(Id, Date);
+    SyncedTabRestore? RestoreGroup,
+    UtilityText TileSubtitle,
+    IReadOnlyList<LibraryRecord> Visits,
+    HistoryEntryState? History = null) : UtilityListRow(Id, Date);
 
 /// A visit in the History list or the Library, which opens its page in a new
 /// tab: its title, and its host with how often it was visited. As a Library
@@ -75,7 +81,9 @@ public sealed record UtilityListSections(
     UtilitySurface Surface,
     UtilityFilter Filter,
     DateTimeOffset? RefreshesAt,
-    IReadOnlyList<UtilityListSection> Sections) : UtilityListAnswer(Surface, Filter, RefreshesAt);
+    IReadOnlyList<UtilityListSection> Sections,
+    LibrarySelection Selection,
+    IReadOnlyList<string> Websites) : UtilityListAnswer(Surface, Filter, RefreshesAt);
 
 /// What a utility list shows when nothing matches: the symbol, title and
 /// description for a search that matches nothing, a filter that leaves
@@ -87,6 +95,7 @@ public sealed record UtilityListEmpty(
     DateTimeOffset? RefreshesAt,
     string Symbol,
     UtilityText Title,
-    UtilityText Description) : UtilityListAnswer(Surface, Filter, RefreshesAt);
+    UtilityText Description,
+    IReadOnlyList<string> Websites) : UtilityListAnswer(Surface, Filter, RefreshesAt);
 
 #endregion

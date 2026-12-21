@@ -18,22 +18,27 @@ struct BrowserUtilityGridTile: View {
 
     var body: some View {
         switch item {
-        case .archive(let archived):
+        case .archive(let archived, _, let visit, _):
             Button {
                 actions.restoreArchivedTab(archived.tab.id, assignment)
             } label: {
                 BrowserUtilityGridTileLabel(
                     title: archived.tab.shownTitle,
-                    subtitle: subtitle(Text(archived.reason.title), at: archived.archivedAt)
+                    subtitle: subtitle(
+                        Text(archived.reason.title),
+                        at: max(archived.archivedAt, visit?.lastVisitedAt ?? archived.archivedAt))
                 ) {
                     favicon(of: archived.tab, size: Self.pageIconSize)
+                        .browserLibraryBadge(item, size: BrowserLibraryBadge.tileSize)
                 } badge: {
                     favicon(of: archived.tab, size: TabFaviconMetrics.defaultSize)
                 }
             }
             .buttonStyle(Self.tileStyle)
             .accessibilityLabel("Restore \(archived.tab.shownTitle)")
+            .accessibilityValue(visit == nil ? Text("") : Text(BrowserUtilitySurface.history.title))
             .accessibilityIdentifier(BrowserTabAccessibilityID.archivedRow(archived.tab.id))
+            .modifier(BrowserArchiveRestoreMenu(item: item, assignment: assignment, actions: actions))
 
         case .history(let entry):
             Button {
@@ -45,7 +50,9 @@ struct BrowserUtilityGridTile: View {
                 ) {
                     TabFaviconView(
                         subject: BrowserTabFaviconSubject(visit: entry), profileID: assignment.profileID,
-                        size: Self.pageIconSize)
+                        size: Self.pageIconSize
+                    )
+                    .browserLibraryBadge(item, size: BrowserLibraryBadge.tileSize)
                 } badge: {
                     TabFaviconView(subject: BrowserTabFaviconSubject(visit: entry), profileID: assignment.profileID)
                 }
@@ -53,9 +60,11 @@ struct BrowserUtilityGridTile: View {
             .buttonStyle(Self.tileStyle)
             .accessibilityLabel("Open \(entry.title)")
             .accessibilityIdentifier(BrowserUtilityAccessibilityID.historyRow(entry.id))
+            .modifier(BrowserArchiveRestoreMenu(item: item, assignment: assignment, actions: actions))
 
         case .download(let download):
             BrowserUtilityDownloadTile(download: download, assignment: assignment, actions: actions)
+                .modifier(BrowserArchiveRestoreMenu(item: item, assignment: assignment, actions: actions))
         }
     }
 
@@ -127,6 +136,7 @@ private struct BrowserUtilityDownloadTile: View {
     private var label: some View {
         BrowserUtilityGridTileLabel(title: download.filename, subtitle: subtitle) {
             BrowserDownloadThumbnail(download: download, style: .tile)
+                .browserLibraryBadge(.download(download), size: BrowserLibraryBadge.tileSize, staysInside: true)
                 .browserDownloadPickUpPicture()
         } badge: {
             EmptyView()

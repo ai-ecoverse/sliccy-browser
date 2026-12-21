@@ -22,10 +22,9 @@ public sealed class UtilitySurface {
         emptyDescription: "Closed and automatically cleaned tabs from this Space appear here.",
         noResultsFormat: "No archived tabs in this Space match “%@”.",
         filterLabel: "Filter Archive",
+        fields: [LibraryField.Website, LibraryField.Date, LibraryField.Title, LibraryField.Address, LibraryField.Reason],
         filters: [UtilityFilter.Everything, .. UtilityFilter.Archive],
-        collect: context => [.. context.Space.ArchivedTabs
-            .Where(archived => archived.Tab.Surface != TabSurface.StartPage)
-            .Select(UtilityEntry.FromArchive)]);
+        collect: context => UtilityEntry.FromArchive(context.Space));
 
     public static readonly UtilitySurface History = new(
         name: "history",
@@ -39,6 +38,7 @@ public sealed class UtilitySurface {
         emptyDescription: "Completed visits from this Space appear here and remain separate from every other Space.",
         noResultsFormat: "No history entries in this Space match “%@”.",
         filterLabel: "Filter History",
+        fields: [LibraryField.Website, LibraryField.Date, LibraryField.Title, LibraryField.Address, LibraryField.Visits],
         filters: [UtilityFilter.Everything, .. UtilityFilter.Recent],
         collect: context => [.. context.Session.GroupHistory(context.Space).Select(UtilityEntry.FromHistory)],
         clearActionTitle: "Clear History",
@@ -56,6 +56,7 @@ public sealed class UtilitySurface {
         emptyDescription: "Downloads from this Space appear here.",
         noResultsFormat: "No downloads in this Space match “%@”.",
         filterLabel: "Filter Downloads",
+        fields: [LibraryField.Website, LibraryField.Date, LibraryField.Title, LibraryField.Status, LibraryField.FileType],
         filters: [UtilityFilter.Everything, .. UtilityFilter.Downloads],
         collect: context => [.. context.Downloads
             .Where(download => download.ProfileId == context.Space.ProfileId)
@@ -78,20 +79,9 @@ public sealed class UtilitySurface {
         emptyDescription: "Pages you visit, tabs you close and files you download in this Space appear here.",
         noResultsFormat: "Nothing in this Space matches “%@”.",
         filterLabel: "Filter Library",
+        fields: LibraryField.All,
         filters: [UtilityFilter.Everything, .. UtilityFilter.Recent],
-        collect: context => {
-            var archivedAddresses = context.Space.ArchivedTabs
-                .Select(archived => archived.Tab.Url)
-                .OfType<string>()
-                .ToHashSet(StringComparer.Ordinal);
-            return [
-                .. Archive.Collect(context),
-                .. context.Session.GroupHistory(context.Space)
-                    .Where(entry => !archivedAddresses.Contains(entry.Url))
-                    .Select(UtilityEntry.FromHistory),
-                .. Downloads.Collect(context)
-            ];
-        },
+        collect: context => [.. Archive.Collect(context), .. History.Collect(context), .. Downloads.Collect(context)],
         clearActionTitle: "Clear History",
         clearActionSymbol: "trash",
         gathersLists: true);
@@ -165,6 +155,8 @@ public sealed class UtilitySurface {
     /// button's menu opens on its own.
     public bool GathersLists { get; }
 
+    public IReadOnlyList<LibraryField> Fields { get; }
+
     #endregion
 
     #region Constructors
@@ -172,7 +164,7 @@ public sealed class UtilitySurface {
     private UtilitySurface(string name, string title, string symbol, string searchPrompt,
         string spaceSearchPromptFormat, string libraryViewTitle, int libraryViewRank, string emptyTitle,
         string emptyDescription, string noResultsFormat, string filterLabel, IReadOnlyList<UtilityFilter> filters,
-        Func<UtilityListContext, IReadOnlyList<UtilityEntry>> collect, string? clearActionTitle = null,
+        IReadOnlyList<LibraryField> fields, Func<UtilityListContext, IReadOnlyList<UtilityEntry>> collect, string? clearActionTitle = null,
         string? clearActionSymbol = null, bool gathersLists = false) {
         Name = name;
         Title = title;
@@ -186,6 +178,7 @@ public sealed class UtilitySurface {
         NoResultsFormat = noResultsFormat;
         FilterLabel = filterLabel;
         Filters = filters;
+        Fields = fields;
         ClearActionTitle = clearActionTitle;
         ClearActionSymbol = clearActionSymbol;
         GathersLists = gathersLists;
@@ -205,6 +198,8 @@ public sealed class UtilitySurface {
     /// `filter` when this surface offers it, and otherwise `UtilityFilter.Everything`.
     public UtilityFilter NormalizeFilter(UtilityFilter? filter) =>
         filter is not null && Filters.Contains(filter) ? filter : UtilityFilter.Everything;
+
+    internal bool Includes(UtilitySurface source) => GathersLists || this == source;
 
     /// The entries this surface lists from `context`, before search and filters.
     internal IReadOnlyList<UtilityEntry> Collect(UtilityListContext context) => collect(context);

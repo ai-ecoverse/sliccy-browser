@@ -36,7 +36,7 @@ struct BrowserSidebarTabList: View {
 /// current run holds anything to clear, with and without the shown tab, and
 /// whether the saved run keeps a band of its own, each observed apart from the
 /// rows.
-private struct BrowserCurrentTabsSeam: View {
+struct BrowserCurrentTabsSeam: View {
     let context: BrowserSidebarListContext
     let isSavedTabsExpanded: Bool
     let showsClearAction: Bool

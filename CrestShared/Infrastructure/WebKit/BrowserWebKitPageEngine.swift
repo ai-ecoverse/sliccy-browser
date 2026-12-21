@@ -134,6 +134,7 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
 
     func load(_ request: URLRequest) {
         reloadsAfterRestore = false
+        enginePage?.host?.navigationRequested(to: request.url)
         if let staged = stagedRequest {
             stagedRequest = nil
             if staged.url == request.url {
@@ -156,9 +157,10 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
     func goToHistoryEntry(_ entryID: UUID) -> Bool {
         reloadsAfterRestore = false
         history.synchronize(with: webView.backForwardList)
-        guard let item = history.item(entryID) else { return false }
         // WebKit starts nothing for an item it no longer keeps.
-        return webView.go(to: item) != nil
+        guard let item = history.item(entryID), webView.go(to: item) != nil else { return false }
+        enginePage?.host?.navigationRequested(to: item.url)
+        return true
     }
     func reload(bypassingCache: Bool) {
         if bypassingCache { webView.reloadFromOrigin() } else { webView.reload() }

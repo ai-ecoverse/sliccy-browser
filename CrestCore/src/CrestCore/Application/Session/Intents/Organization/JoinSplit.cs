@@ -7,7 +7,8 @@ namespace CrestCore.Contracts;
 /// member `Index` or after the others. A saved or pinned tab stays where it is
 /// and an open copy joins in its place, with an identity the core gives it,
 /// showing what its source's page shows now; each copy is published as
-/// `TabCopied`. The window that asked shows the joined tab in its Space.
+/// `TabCopied`. The window that asked shows the joined tab in its Space,
+/// unless it shows the Space manager.
 public sealed record JoinSplit(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId, Guid TargetTabId, int? Index)
     : SessionIntent(WorkspaceId) {
     #region Actions - Session

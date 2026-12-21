@@ -17,6 +17,7 @@ import {
     type PaletteNarrowing,
     type PaletteNativeOpenMove,
     type PaletteNextMove,
+    type PaletteOpenExternalMove,
     type PaletteOrigin,
     type PaletteProviderChip,
     PaletteProviderFilter,
@@ -29,6 +30,7 @@ import {
     type PaletteScopeMove,
     type PaletteSettingsMove,
     type PaletteSpaceMove,
+    PaletteSurface,
     PaletteUnfiltered,
     performPaletteMove,
     type RememberPalettePick,
@@ -393,6 +395,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
             pasteboard: this.offersPasteboard ? this.pasteboard : null,
             remote,
             pageFacts: this.host.pageFacts ?? null,
+            externalApplicationName: null,
         });
     }
 
@@ -476,9 +479,19 @@ export class PaletteInteraction implements PaletteMovePerformer {
     /** Publishes the rank and consumes the key for that edit's first answer. */
     private install(frame: PaletteFrame, revision: number): void {
         const selected = this.hasCurrentFrame ? this.chosen : null;
+        const keepsPosition =
+            selected !== null &&
+            this.text.length === 0 &&
+            !this.provider &&
+            !this.scope &&
+            (this.origin.surface === PaletteSurface.newTab || this.origin.surface === PaletteSurface.location);
+        // Keep the nearest selectable position on a resting refresh, as BrowserCommandPaletteModel does.
+        const position = keepsPosition ? this.ranked.findIndex((row) => row.id === selected) : 0;
+        const rows = frame.groups.flatMap((group) => group.rows);
+        const fallback = rows[Math.max(0, Math.min(position, rows.length - 1))];
         this.frame = frame;
-        this.ranked = frame.groups.flatMap((group) => group.rows);
-        this.chosen = this.ranked.some((row) => row.id === selected) ? selected : (this.ranked[0]?.id ?? null);
+        this.ranked = rows;
+        this.chosen = rows.find((row) => row.id === selected)?.id ?? fallback?.id ?? null;
         this.shownRevision = this.editRevision;
         this.fieldText = frame.field;
         this.editor.offer(frame.continuation);
@@ -627,6 +640,9 @@ export class PaletteInteraction implements PaletteMovePerformer {
     public paletteNativeOpenMove(move: PaletteNativeOpenMove): void {
         void this.openNatively(move);
     }
+
+    /** External-application handoff is not yet wired on the desktop shell. */
+    public paletteOpenExternalMove(_move: PaletteOpenExternalMove): void {}
 
     private async openNatively(move: PaletteNativeOpenMove): Promise<void> {
         this.committing = true;

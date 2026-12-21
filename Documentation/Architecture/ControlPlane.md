@@ -17,7 +17,7 @@ and the wire in detail.
 
 | Target | UI | Engines | Launch |
 | --- | --- | --- | --- |
-| `CrestChromiumUIProduct`, packaged by `package-chromium-host.py --product` | `CrestShared` and `CrestMac` inside the Chromium host | Chromium (default), WebKit | Installed; the default desktop download |
+| `CrestChromiumUIProduct`, packaged by `package:chromium-host --product` | `CrestShared` and `CrestMac` inside the Chromium host | Chromium (default), WebKit | Installed; the default desktop download |
 | `Crest` | `CrestShared` and `CrestMac` | WebKit | Not published. Its entitlements, resolved against the Developer ID profile, sign release and local release packages |
 | `CrestMobile` | `CrestShared` and `CrestMobile` | WebKit | Installed |
 | `CrestChromiumUI`, `CrestNativeCore`, `CrestMobileNativeCore` | The same UI | As their product | Review: `CREST_REVIEW_BUILD` names an isolated launch |
@@ -115,9 +115,10 @@ page shows, matches them with `if case`.
 namespace, and writes the core's codec, the Swift
 models and codec, the C header with each type's tag and the schema
 fingerprint, and the C++ engine codec. No source spells a wire tag, and no
-model is written twice by hand. Run `Scripts/control-plane/generate-contracts.sh`
-after changing a contract; the lint script and the Apple core build fail while
-the generated files are stale.
+model is written twice by hand. The generated files are not tracked, except the
+engine codec the published Chromium engine is keyed on: every core build, and
+`mise run bootstrap`, writes them, and `mise run lint:dotnet` fails while the
+engine codec is stale.
 
 - A fixed set is a sealed class whose static instances carry their data, their
   `[Localized]` titles and any rule that differs by member. Swift receives a
@@ -303,12 +304,23 @@ own additive `device_*` tables beside it, which older builds ignore.
 
 Every accepted revision is saved behind on the core's storage worker, newest
 first, skipping parts whose bytes did not change, so editing continues while
-an older revision is written. Commits whose effects outside the core depend on
+an older revision is written. A part is written whole however little of it
+changed, so how long a revision may wait for a later one depends on what it
+holds (`Durability`): half a second for what a person does and for a page that
+loads, and ten for what a page reports about the document it already shows,
+such as a new title or a move within it. The first revision that waits less
+takes the others along. Commits whose effects outside the core depend on
 the file save before they return: sync commits with their journal, Space
-deletion, imports, batches, cross-Space moves and workspace transfers. The core
+deletion, imports, batches, cross-Space moves and workspace transfers. One sync
+commit doesn't: the cloud's word that it saved uploads waits up to five minutes
+for the next journal saved, since the journal is the largest part and a crash
+that loses it only uploads the same versions once more. The core
 publishes `Saved(revision)` and `StorageFailed(reason)`; the `PendingSave`
-query names the newest revision not yet on disk, and quitting and backgrounding
-wait for it. Private, temporary and borrowed workspaces stay in memory.
+query names the newest revision not yet on disk and has it written at once.
+Quitting and backgrounding wait for it, and the Mac asks as it goes to sleep.
+What pages report and the cloud confirms in the ten seconds after is saved within
+half a second, since the app may stop at any moment.
+Private, temporary and borrowed workspaces stay in memory.
 
 An unreadable file opens native recovery UI before browser services or sync
 start. `crest_app_restore`, while no app has the directory open, validates the
@@ -335,6 +347,31 @@ records, merging, ordering, scheduling and the payload codec.
   `Merge`, `Replace`, `Overwrite` and `Acknowledge`. The rules that differ by
   kind of record belong to that kind's `SyncPayloadType`. A failed update
   leaves the records, clock and pending uploads intact.
+- Any device can clean up current tabs, including one that was away and
+  doesn't know which tabs were used or which cleanup the Space now has.
+  `SyncTabCleanups` therefore weighs an arriving cleanup by the merged Space:
+  it takes an open tab only if the Space would have archived it by then, and
+  never one that is pinned or saved. A tab it can't take is written past the
+  deletion, so it opens again on every device. Only the tab's archive record
+  says whether a deletion was a cleanup or a close by the person, which isn't
+  weighed this way. A deletion that arrives first keeps the tab's record
+  beside it for 30 days, on this device only, and is weighed again once the
+  archive record arrives. Closing a tab on a page that never syncs sends no
+  archive record, so a tab this device took back out of the archive outlives
+  three such deletions and then closes. Both a device's own cleanup and one
+  confirmed by a synced archive keep the tab's record the same way, with
+  what other devices do to the tab meanwhile. When the Space arrives and
+  had already chosen to keep the tab before the cleanup ran, the device
+  opens the tab again by itself. The person's close of that
+  tab on another device stands over the cleanup, whenever it arrives. A
+  Space's record dates its cleanup choice, so an edit of the Space by a device
+  that missed the choice doesn't undo it, and a tab cleaned up before the
+  choice stays archived. An earlier build's undated choice wins only over an
+  undated starting cleanup of twelve hours, and takes back only the cleanups
+  of the last day. When a person restores a tab, the local archive tombstone
+  keeps the original archive date for the same 30 days. A repeat of that
+  entry at a higher version cannot close the tab again. A journal that
+  outgrows its size limit gives up these recovery records first.
 - `SyncRecordBody` reads and writes each payload or tombstone in the journal's
   form and in the CloudKit form, keeps the members this build does not know,
   and computes the schema a record needs. Swift's `BrowserCloudRecordCodec` only maps
@@ -859,27 +896,25 @@ URL.
 
 ## Build workflow
 
-Install the .NET SDK pinned by `CrestCore/global.json`, Xcode and XcodeGen.
-Regenerate `Crest.xcodeproj` with `xcodegen generate` after changing
-`project.yml`.
+Install Xcode and mise, then run `mise install` for the .NET SDK pinned by
+`global.json`, XcodeGen and the other tools. Regenerate `Crest.xcodeproj` with
+`mise run bootstrap` after changing `project.yml`.
 
 The `Crest` and `CrestMobile` targets build and embed their core from source.
-`Scripts/control-plane/build-apple-core.py` selects the runtime for the
+`build:apple-core` selects the runtime for the
 destination, uses Release NativeAOT for Debug and Release apps, and caches it
 under the build's products directory. No managed runtime is required on the
 user's device. `CREST_CORE_LIBRARY_DIR` or `CREST_CORE_FRAMEWORK_DIR` overrides
 use a previously published library, which must match the checked-out
-contracts. CI installs the pinned SDK through
-`Scripts/control-plane/install-dotnet.sh`; local builds find `dotnet` in
-`PATH`, `~/.dotnet` or the standard macOS location, or through `CREST_DOTNET`.
+contracts. Xcode's build phases run through `Config/mise-run.sh`, so they use
+mise's pinned `dotnet`.
 
-For core-only development, run `dotnet test tests/CrestCore.Tests` from
-`CrestCore`, and `Scripts/control-plane/lint-dotnet.sh`. The C and C++ ABI
+For core-only development, run `mise run test:core` and `mise run lint:dotnet`. The C and C++ ABI
 checks, `CrestContracts/tests/native_abi.c` and `engine_abi.cc`, run against
-the published library. `Scripts/control-plane/build-experiment.sh
+the published library. `mise run build:experiment
 /absolute/new/path/CrestNativeCore.app` runs the managed and native checks and
-builds an isolated macOS app; `build-ios-experiment.sh` builds the iOS UI for
-Simulator the same way.
+builds an isolated macOS app; `mise run build:ios-experiment` builds the iOS UI
+for Simulator the same way.
 
 To review the normal Mac target without registering the installed app's
 identity, set `CREST_MAC_BUNDLE_IDENTIFIER` to a separate identifier and
@@ -888,7 +923,7 @@ identity, set `CREST_MAC_BUNDLE_IDENTIFIER` to a separate identifier and
 
 For iOS, publish `CrestCore.Native` for `ios-arm64` or `iossimulator-arm64`
 with `-p:PublishAotUsingRuntimePack=true`, package the dylib with
-`Scripts/control-plane/package-apple-core.py`, then build
+`mise run package:apple-core`, then build
 `CrestMobileNativeCore` with `CREST_CORE_FRAMEWORK_DIR` set to its directory.
 
 Limits are data the core reports through the `EnforcedLimits` query

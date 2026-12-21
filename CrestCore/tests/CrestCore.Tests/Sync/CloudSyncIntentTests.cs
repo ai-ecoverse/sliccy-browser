@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -185,10 +184,11 @@ public sealed partial class BrowserContractsTests {
         var tab = Guid.NewGuid();
         Task merging;
         using (var holding = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite)) {
-            // The file stays locked, so the merge waits to save once it published what it accepted.
+            // The file stays locked, so the merge waits to save once it published what it accepted, for as long as
+            // storage's busy timeout.
             holding.Execute("BEGIN IMMEDIATE");
             merging = Task.Run(() => stored.App.Send(new MergeSyncRecords([CloudTab(tab, fixture.Space, clock: 5)])));
-            Assert.True(await HoldsSoon(() => stored.Session.Current.Spaces.Single().Tabs.Any(held => held.Id == tab)),
+            Assert.True(HoldsSoon(() => stored.Session.Current.Spaces.Single().Tabs.Any(held => held.Id == tab)),
                 "The merge never published what it accepted.");
             stored.App.Send(new RenameTab(stored.Workspace, fixture.Space, fixture.Tab, "Renamed"));
             RefuseWrites(holding, "core");
@@ -214,13 +214,15 @@ public sealed partial class BrowserContractsTests {
         var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
         Task merging, following;
         using (var holding = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite)) {
-            // The file stays locked, so the first merge waits to save once it published what it accepted.
+            // The file stays locked, so the first merge waits to save once it published what it accepted, for as long
+            // as storage's busy timeout.
             holding.Execute("BEGIN IMMEDIATE");
             merging = Task.Run(() => stored.App.Send(new MergeSyncRecords([CloudTab(first, fixture.Space, clock: 5)])));
-            Assert.True(await HoldsSoon(() => stored.Session.Current.Spaces.Single().Tabs.Any(held => held.Id == first)),
+            Assert.True(HoldsSoon(() => stored.Session.Current.Spaces.Single().Tabs.Any(held => held.Id == first)),
                 "The first merge never published what it accepted.");
             following = Task.Run(() => stored.App.Send(new MergeSyncRecords([CloudTab(second, fixture.Space, clock: 6)])));
-            Assert.NotSame(following, await Task.WhenAny(following, Task.Delay(200)));
+            Assert.False(SpinWait.SpinUntil(() => following.IsCompleted, TimeSpan.FromMilliseconds(200)),
+                "The second merge committed while the first saved.");
             holding.Execute("COMMIT");
         }
 
@@ -247,12 +249,15 @@ public sealed partial class BrowserContractsTests {
         var borrower = stored.App.Workspace(TestWorkspaces.Opened(stored.App.Send(new BorrowSpace(stored.Workspace, Fixed(200), Fixed(201)))));
         Task Deleting() => Task.Run(() => stored.App.Send(new MergeSyncRecords([Tombstone(SyncRecordKind.Space, Fixed(200), Fixed(200), clock: 5)])));
         bool Deleted() => stored.Session.Current is var current && (current.Space(Fixed(200)) is null || current.PendingDeletion(Fixed(200)) is not null);
+        bool PublishesDeletion(IReadOnlyList<Change> changes) => changes.OfType<WorkspaceChanged>()
+            .Any(changed => changed.WorkspaceId == stored.Workspace && changed.SpaceDeletions.Any(deletion => deletion.SpaceId == Fixed(200)));
         Task merging;
         using (var holding = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite)) {
-            // The file stays locked, so the merge waits to save once it published the deletion.
+            // The file stays locked, so the merge publishes the deletion, then waits to save. The feed keeps what it
+            // published even once its save gives up on the locked file and takes the deletion back.
             holding.Execute("BEGIN IMMEDIATE");
             merging = Deleting();
-            Assert.True(await HoldsSoon(Deleted), "The merge never published the deletion.");
+            Assert.True(PublishesDeletion(DrainUntil(stored.App, PublishesDeletion)), "The merge never published the deletion.");
             Assert.False(borrower.IsReleased, "The borrower closed before the merge was saved.");
             RefuseWrites(holding, "core");
             holding.Execute("COMMIT");
@@ -572,13 +577,10 @@ public sealed partial class BrowserContractsTests {
         return new(app, workspace, app.Workspace(workspace), sync);
     }
 
-    /// Whether `condition` holds within ten seconds.
-    private static async Task<bool> HoldsSoon(Func<bool> condition) {
-        for (var waited = Stopwatch.StartNew(); !condition(); await Task.Delay(1)) {
-            if (waited.Elapsed > TimeSpan.FromSeconds(10)) return false;
-        }
-        return true;
-    }
+    /// Whether `condition` holds within ten seconds, watched on the test's own thread. A merge's save waits for a
+    /// file the test holds only as long as storage's busy timeout, then takes the merge back, and a test that awaited
+    /// here would go on only once the runner had a thread free, which a busy runner may not have for that long.
+    private static bool HoldsSoon(Func<bool> condition) => SpinWait.SpinUntil(condition, TimeSpan.FromSeconds(10));
 
     /// Whether `journal` holds a record of the item `id` names.
     private static bool Recorded(JsonNode journal, Guid id) => journal["records"]!.AsArray()

@@ -7,16 +7,16 @@ the expanded Chromium tree: make changes in the overlay or patch set first.
 
 ## Build workspace
 
-Install Python 3.11 or newer, Go, Xcode and its Metal toolchain. Retain the macOS
+Install mise's Python (`mise install`), Go, Xcode and its Metal toolchain. Retain the macOS
 SDK named by `performanceInputs.macSDKVersion` in `source.lock.json`. Use one
 tools environment and one source/output directory per pinned upstream recipe:
 
 ```sh
-python3 -m venv ~/Dev/CrestChromium/tools
+mise x -- python -m venv ~/Dev/CrestChromium/tools
 ~/Dev/CrestChromium/tools/bin/python -m pip install ninja==1.13.0
 export PATH="$HOME/Dev/CrestChromium/tools/bin:/opt/homebrew/bin:$PATH"
-python Scripts/control-plane/chromium-fork.py status
-python Scripts/control-plane/chromium-fork.py build \
+mise run engine:fork status
+mise run engine:fork build \
   --sdk /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
 ```
 
@@ -42,7 +42,7 @@ engine is published.
 To adopt an existing prepared source/build directory on the same volume:
 
 ```sh
-python Scripts/control-plane/chromium-fork.py adopt --source /path/to/chromium/src
+mise run engine:fork adopt --source /path/to/chromium/src
 ```
 
 Adoption verifies the source version, Crest's build patches and the installed
@@ -93,8 +93,8 @@ the notes can't be read, only fixes on the pinned milestone are eligible.
 Every update starts with a plan that changes nothing:
 
 ```sh
-python Scripts/control-plane/chromium-fork.py check-upstream
-python Scripts/control-plane/chromium-fork.py plan --version 157.0.8103.80
+mise run engine:fork check-upstream
+mise run engine:fork plan --version 157.0.8103.80
 ```
 
 `check-upstream` names the newest release on the pinned milestone, the newest full
@@ -140,7 +140,7 @@ would carry over, and any conflicts. It decides:
 Then build it from a clean Crest checkout:
 
 ```sh
-python Scripts/control-plane/chromium-fork.py update --version 157.0.8103.80 \
+mise run engine:fork update --version 157.0.8103.80 \
   --sdk /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk
 ```
 
@@ -159,7 +159,7 @@ profile rolled and how long each step took. Only a source that a build installed
 Crest's host in is advanced; any other prepares fresh. An advance that stops
 partway leaves `advancing.json` in its source, and builds and updates refuse
 that source until it has been inspected. A build failure leaves the candidate in
-place: fix it and run `chromium-fork.py build`.
+place: fix it and run `engine:fork build`.
 
 Advancing moves the shared tree to the update, so other engine builds wait until
 the update merges. If the update is abandoned instead, the next build for the
@@ -200,10 +200,10 @@ a scheduled draft:
 - **Entry point.** The browser executable must carry Crest's entry point and
   link only `libSystem`.
 
-The engine smoke of `chromium-fork.py build` and `update` runs them as each
-architecture, the others under Rosetta. `package-chromium-host.py
+The engine smoke of `engine:fork build` and `update` runs them as each
+architecture, the others under Rosetta. `package:chromium-host
 --distribution` runs them natively on the signed package, and
-`publish-chromium-engine.py` checks the entry point again. The upgrade check
+`publish:engine` checks the entry point again. The upgrade check
 downloads the stable engine, so both need `gh`.
 
 Spaces, open tabs and Chrome Web Store installs need Crest's interface, so
@@ -237,13 +237,13 @@ this part stays manual. It is required before publishing any engine:
 
 | Release | Steps | Ships |
 | --- | --- | --- |
-| A fix on the pinned milestone | `plan`, `update`, open the PR while the `--distribution` package is tested | Development once a maintainer publishes the engine and merges, then stable with the next release |
+| A fix on the pinned milestone | `plan`, `update`, open the PR while the `--distribution` package is tested | Development once a maintainer merges, which publishes the candidate engine, then stable with the next release |
 | A fix for a vulnerability exploited in the wild | The same, at once: other engine work in the workspace waits | Stable the same day, once Development is checked |
 | A toolchain change on the pinned milestone | `update` prepares a fresh source | As a fix |
 | A new milestone | The schedule checks Crest's patches against its early stable release and opens a draft listing what a session must rebase and which requests to review. Once it is full stable, the schedule builds it, or opens a rebase draft when its patches still stop the build. By hand: `plan --allow-major`, then `update --allow-major` | When its PR is reviewed and merged |
 
 A milestone prepares its source beside the pinned one. Once its engine is
-published and its PR merged, run `chromium-fork.py prune` from the merged
+published and its PR merged, run `engine:fork prune` from the merged
 checkout: it removes every source except the one that checkout builds from, and
 the cached archives and PGO profiles that source doesn't use. Pruning refuses to
 run while any Chromium build is running, including one started without the
@@ -278,7 +278,7 @@ and `Windows` layers'. Every patch states its reason in its header.
 | `navigation-keeps-last-frame.patch` | A navigation that swaps renderer views keeps the old page on screen until the new one draws. Crest hosts each page's view without a parent `ui::Layer`, so every view draws with its own compositor; the hidden view now hands its compositor, still showing the old page, to the view that replaces it, instead of leaving a blank frame between the two. |
 | `history-swipe-to-opener.patch` | On macOS, Chromium checks overscroll and draws its usual arrow when Crest offers Back at the first page of a tab opened by another tab. A completed swipe calls the same core action as the Back button. |
 | `picture-in-picture-fallback.patch` | The renderer reports when it refuses a video chosen by Crest's automatic fallback, so Crest can try the next video that was playing when the tab left the screen. |
-| `desktop-host.patch` | Hosts Crest where Chromium draws Crest's interface, on Windows: the desktop host compiles there, Crest's interface (`chrome://crest-desktop`) may embed each page's own surface, as Chromium's WebUI browser does, and the `native-host.patch` gates that exist because a Crest Browser has no BrowserView take Windows too. Gates whose hooks need interface Windows does not draw yet stay on the Mac; the patch's header lists them. On Windows, Crest's startup gate (`chrome/browser/ui/startup/startup_browser_creator_impl.cc`) first gives the host the links and documents on the command line, its own or one ProcessSingleton forwarded from a later launch, so they open in the running Crest where the core places them; the host's default-browser check and signed updates link `install_static`, `installer/util` and `crypto`. A surface embed whose `<embed>` loses focus to another element of the interface gives the interface the keyboard back (`components/surface_embed`, `content/browser/surface_embed`), which upstream leaves open (crbug.com/508638062); drop that part once upstream does it. A surface embed that only moves within its document, or whose clip changes as it moves, keeps its `viz::LocalSurfaceId` (`components/surface_embed/renderer`), as `SurfaceEmbedConnectorImpl` already allows, and a moving embed whose pixel-snapped size flickers by a pixel keeps its size: upstream makes a new id, and resizes the page, so the parent waits on the embedded page for a frame each time Crest's Space pager slides a page; drop that part once upstream stops. A surface embed merges a page's own `viz::LocalSurfaceId` only when it belongs to the embed's current embedding (`components/surface_embed/renderer`): upstream also merges the one a page coming back on screen allocates under its previous embedding as it reconnects, after which the embed's ids run a child sequence number ahead of the page's, the parent names surfaces the page never draws, and no copy of the page's surface is served; drop that part once upstream checks the embed token. An embed marked `data-live-resize` takes each new size without the parent waiting for the embedded page's frame at it (`components/surface_embed/renderer`): Crest marks its page embeds while the sidebar morph resizes them every frame, where waiting held each frame of the motion until the deadline for a page that lays out slower than a frame; upstream has no such mode. A surface-embedded page whose embedder's frame left performance_manager's graph first, as when the interface's renderer dies, reports no viewport intersection there and detaches without an embedder (`components/performance_manager`), as upstream does after 158, where the report was a bad message outside any message dispatch that ended the browser; drop that part once the Chromium update has it. On Windows, Crest's feature overrides (`chrome/browser/chrome_browser_field_trials.cc`) also turn on overlay scrollbars (`features::kOverlayScrollbar`) in their default mode, which follows Windows' "Always show scrollbars" setting, so pages and the interface scroll as the Mac's do, where Chromium on Windows keeps classic scrollbars. See `CrestDesktop/README.md`. |
+| `desktop-host.patch` | Hosts Crest where Chromium draws Crest's interface, on Windows: the desktop host compiles there, Crest's interface (`chrome://crest-desktop`) may embed each page's own surface, as Chromium's WebUI browser does, and the `native-host.patch` gates that exist because a Crest Browser has no BrowserView take Windows too. Gates whose hooks need interface Windows does not draw yet stay on the Mac; the patch's header lists them. On Windows, Crest's startup gate (`chrome/browser/ui/startup/startup_browser_creator_impl.cc`) first gives the host the links and documents on the command line, its own or one ProcessSingleton forwarded from a later launch, so they open in the running Crest where the core places them; the host's default-browser check and signed updates link `install_static`, `installer/util` and `crypto`. A surface embed whose `<embed>` loses focus to another element of the interface gives the interface the keyboard back (`components/surface_embed`, `content/browser/surface_embed`), which upstream leaves open (crbug.com/508638062); drop that part once upstream does it. A surface embed that only moves within its document, or whose clip changes as it moves, keeps its `viz::LocalSurfaceId` (`components/surface_embed/renderer`), as `SurfaceEmbedConnectorImpl` already allows, and a moving embed whose pixel-snapped size flickers by a pixel keeps its size: upstream makes a new id, and resizes the page, so the parent waits on the embedded page for a frame each time Crest's Space pager slides a page; drop that part once upstream stops. An embed marked `data-live-resize` takes each new size without the parent waiting for the embedded page's frame at it (`components/surface_embed/renderer`): Crest marks its page embeds while the sidebar morph resizes them every frame, where waiting held each frame of the motion until the deadline for a page that lays out slower than a frame; upstream has no such mode. A surface-embedded page whose embedder's frame left performance_manager's graph first, as when the interface's renderer dies, reports no viewport intersection there (`components/performance_manager`), where the report would be a bad message outside any message dispatch that ends the browser; Chromium already lets such a page detach without an embedder, so drop that part once upstream skips the report too. On Windows, Crest's feature overrides (`chrome/browser/chrome_browser_field_trials.cc`) also turn on overlay scrollbars (`features::kOverlayScrollbar`) in their default mode, which follows Windows' "Always show scrollbars" setting, so pages and the interface scroll as the Mac's do, where Chromium on Windows keeps classic scrollbars. See `CrestDesktop/README.md`. |
 | `windows-branding.patch` | Gives the Windows build Crest's identity where Windows shows the app: Crest's mark as the application icon of `chrome.exe` and `chrome.dll` (the overlay's `chrome/app/theme/crest/win/crest.ico`, rendered from the mark the interface draws in `CrestDesktop/ui/app/src/shell/CrestMark.tsx` at 16 to 256 pixels, flat and keylined at 32 and under), Crest by The Crest Authors in the binaries' version resources (the overlay's `chrome/app/theme/crest/BRANDING`, read after Chromium's, which stays as it is because the Mac's framework and helper names come from it), and Crest's Windows install mode: its app name and app user model ID, its product folder, ProgIDs and direct-launch scheme. The install mode keeps Chromium's CLSIDs and GUIDs; a Windows installer that registers them needs Crest's own. The registry's external extensions are read from `Software\Crest\Extensions` (`chrome/browser/extensions/external_registry_loader_win.cc`) rather than the key under `SoftwareGoogle`, which every Chromium build reads, so extensions other software registers there don't reach Crest, as the Mac's engine reads only its own External Extensions folders. |
 
 `network-time-off`, `intranet-redirect-detector-off`, most of
@@ -370,7 +370,7 @@ Install the runner on the build Mac:
 
 ```sh
 gh auth refresh -h github.com -s admin:org
-python Scripts/control-plane/install-chromium-runner.py
+mise run engine:install-runner
 ```
 
 This verifies GitHub's runner archive checksum and installs a user LaunchAgent
@@ -408,9 +408,9 @@ An update PR contains the new pins, host hashes, a release-note fragment, and
 the plan's summary; it takes its version from git when it merges. Its engine
 is built in the workspace and not published. It waits in a draft release,
 `chromium-engine-candidate-<key>`, which no release workflow or install script
-reads, since they ask only for `chromium-engine-<key>`. A maintainer tests it, publishes it with
-`publish-chromium-engine.py`, which removes the candidate, and then merges. A release run that finds no engine
-for its commit builds one on the Mac, so publish before merging. App release jobs
+reads, since they ask only for `chromium-engine-<key>`. A maintainer tests it and merges; the merge publishes
+the candidate as `chromium-engine-<key>` (`publish:engine --promote`, run on the push to main and
+before a release looks for its engine), so the release finds it instead of building one on the Mac. App release jobs
 consume only the artifact whose engine key matches their own source. No signing
 job reads a mutable local build directory.
 

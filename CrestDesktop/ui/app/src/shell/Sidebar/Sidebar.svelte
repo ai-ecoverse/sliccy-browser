@@ -184,7 +184,7 @@
              keep their place while they slide, as the Mac's sidebar chrome swaps them. -->
             {#if model.utilities?.surface}
                 <div class="address-layer" transition:Presence.transition={model.addressSwap}>
-                    <LibrarySearch {session} presentation={model.utilities} menus={model.menus.presenter} {space} />
+                    <LibrarySearch presentation={model.utilities} {space} />
                 </div>
             {:else}
                 <div class="address-layer" transition:Presence.transition={model.addressSwap}>

@@ -12,6 +12,24 @@ import SwiftUI
 /// and along its release curve as it settles.
 @MainActor
 final class SpaceContentPagerView<Content: View & Equatable>: NSView {
+    /// Glides the pager's pages on its layer as the top of the page moves.
+    /// Every page's root holds it, so it holds the pager weakly.
+    @MainActor
+    private final class TopGlide: BrowserPageTopGlide {
+        weak var pager: NSView?
+
+        init(pager: NSView) {
+            self.pager = pager
+        }
+
+        func glide(from offset: CGFloat, along spring: Spring) {
+            guard let pager else { return }
+            pager.layer?.glideSublayers(
+                from: CGSize(width: 0, height: offset), along: spring,
+                step: BrowserStagePiece.frameStep(on: pager.window?.screen))
+        }
+    }
+
     /// The order the strip runs along: the pager's, which is every Space in
     /// its order except while a slide jumps to a Space further away.
     private var spaces: [SpaceModel] = []
@@ -29,6 +47,7 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
     private var transition: SpacePagerSettlement?
     private var hosts: [BrowserSpaceRuntimeAssignment: SpacePageHost<Content>] = [:]
     private var makeRoot: ((SpaceModel, Bool) -> SpacePageRoot<Content>)?
+    private lazy var topGlide = TopGlide(pager: self)
     private var lastSize = CGSize.zero
     private var preparedDestination: UUID?
     /// Whether the pages slide with the pager, or keep their place and fade.
@@ -72,7 +91,12 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
         self.selectedSpaceID = selectedSpaceID
         self.lockedSpaceIDs = lockedSpaceIDs
         self.layoutDirection = layoutDirection
-        self.makeRoot = makeRoot
+        // Each page glides on the pager's layer as the top of the page moves.
+        self.makeRoot = { [topGlide] space, isSelected in
+            var root = makeRoot(space, isSelected)
+            root.topGlide = topGlide
+            return root
+        }
         if self.slides != slides {
             stopAnimations()
             self.slides = slides
@@ -313,7 +337,7 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
                     {
                         window?.makeFirstResponder(nil)
                     }
-                    host.hostingView.rootView = root
+                    host.root = root
                     if previous == .inactive, contentPresentation != .inactive {
                         // Admit the destination before moving its first frame
                         // into view, without refreshing roots on progress ticks.

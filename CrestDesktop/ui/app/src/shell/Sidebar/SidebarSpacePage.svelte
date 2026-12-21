@@ -348,6 +348,14 @@
             <SidebarScrollAffordance dragging={!!view.lift} />
         {/if}
     </div>
+
+    {#if live}
+        <!-- The selection on its way between the rows and tiles above, over their surfaces and under what they show. -->
+        <div class="sidebar-selector" hidden aria-hidden="true">
+            <span class="row-selection"></span>
+            <span class="pin-ring"></span>
+        </div>
+    {/if}
 {/snippet}
 {#if view.showsLocked}
     <!-- A locked Space's page shows blurred and redacted, and takes nothing, as the Mac's. -->

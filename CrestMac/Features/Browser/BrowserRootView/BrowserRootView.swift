@@ -99,6 +99,10 @@ private struct BrowserRootWindowCommands: ViewModifier {
 
 /// Page titles update the window without rebuilding its browser shell. A
 /// view shown inside another window leaves that window's title alone.
+///
+/// The title bar never draws the title, which the Window menu and Mission
+/// Control show. SwiftUI sets whether it does with each new title, as the
+/// window had it when SwiftUI took the window over, so it is told here too.
 private struct BrowserRootWindowTitle: ViewModifier {
     let model: BrowserRootModel
     @Environment(\.browserRootStylesWindow) private var stylesWindow
@@ -106,7 +110,9 @@ private struct BrowserRootWindowTitle: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if stylesWindow {
-            content.navigationTitle(Text(verbatim: model.windowTitle))
+            content
+                .navigationTitle(Text(verbatim: model.windowTitle))
+                .toolbar(removing: .title)
         } else {
             content
         }

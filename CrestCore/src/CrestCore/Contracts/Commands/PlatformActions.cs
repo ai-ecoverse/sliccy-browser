@@ -43,7 +43,7 @@ public sealed record ToggleUtility(UtilitySurface Surface) : PlatformAction;
 public sealed record PresentUtility(UtilitySurface Surface) : PlatformAction;
 
 /// Applies `Filter` to the `Surface` utility list.
-public sealed record ChooseUtilityFilter(UtilitySurface Surface, UtilityFilter Filter) : PlatformAction;
+public sealed record ChooseUtilityFilter(UtilitySurface Surface, UtilityFilter Filter, LibraryChip? Website = null, Guid? SpaceId = null) : PlatformAction;
 
 /// Opens the application's Settings surface.
 public sealed record OpenSettings() : PlatformAction;
@@ -311,8 +311,9 @@ public sealed record BeginSpaceLockRemoval(
 
 #region Sidebar Selection
 
-/// Selects every selectable sidebar item in `SpaceId`.
-public sealed record SelectAllSidebarItems(Guid SpaceId) : PlatformAction;
+/// Selects the visible tabs in the named sections of `SpaceId`, or all
+/// visible sidebar items, including folders, when `Sections` is null.
+public sealed record SelectAllSidebarItems(Guid SpaceId, IReadOnlyList<TabPlacement>? Sections) : PlatformAction;
 
 /// Clears the sidebar selection in `SpaceId` when the selection revision
 /// matches `ExpectedRevision`, or unconditionally when null.

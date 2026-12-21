@@ -32,7 +32,8 @@ public sealed partial class NativeSessionAuthority {
             && edited.Tab(joined.SelectedTab).SplitGroupId is { } copy)
             edited.CopySplitMetadata(copied, copy, now);
         edited.PruneSplitMetadata();
-        var followUp = new WindowFollowUp(IssuingWindow(windowId)).ShowTab(space.Id, joined.SelectedTab).ShowSpace(space.Id);
+        var followUp = new WindowFollowUp(IssuingWindow(windowId));
+        if (followUp.Follows) followUp.ShowTab(space.Id, joined.SelectedTab).ShowSpace(space.Id);
         return new(basis.Replacing(edited.Capture(space)), SyncStaging.Edit, followUp,
             new([.. joined.Copies.Select(pair => new SessionTabCopy(pair.Source, pair.Copy))], null));
     }

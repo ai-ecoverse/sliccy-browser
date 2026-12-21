@@ -5,7 +5,7 @@ name: Fork CI
 # runners. The shared pipeline runs the Linux checks (npm run lint and
 # npm test) and the Claude and Codex reviews on the org's cloud-run-job
 # runners; the Apple jobs build the apps on GitHub's Xcode 27 runners and run
-# the checks that need Crest's zsh scripts.
+# the checks that need Crest's mise tasks.
 
 on:
   pull_request:
@@ -40,7 +40,7 @@ jobs:
 
         This repository is ai-ecoverse's fork of Crest (upstream: crest-browser/Crest), a browser with a C# core (CrestCore), Swift apps for macOS (CrestMac) and iPhone and iPad (CrestMobile) with shared code in CrestShared, and a patched Chromium engine (CrestEngines/Chromium). AGENTS.md and .agents/skills/crest-contribution/SKILL.md are the contract every change follows; CONTRIBUTING.md and Documentation/RepositoryGuardrails.md are the base rules. `git diff origin/main...HEAD`, or `$RUNNER_TEMP/review/context/pr.diff`, is the change.
 
-        You run on Linux, so you can't build the Apple apps: this workflow's Apple jobs build the Mac app, the iOS app and the Chromium host on macOS in parallel with you, and the pull request's Validation section says what else ran. `npm run lint` runs the public-source, license, architecture and release-note checks, and `npm test` the core's tests; run them, or the parts a change touches. The .NET analyzers, the generated-contract check, swift-format and the script contracts need Crest's zsh scripts, so they run in the macOS job. The four browsers are unused for this repository.
+        You run on Linux, so you can't build the Apple apps: this workflow's Apple jobs build the Mac app, the iOS app and the Chromium host on macOS in parallel with you, and the pull request's Validation section says what else ran. `npm run lint` runs the public-source, license, architecture and release-note checks, and `npm test` the core's tests; run them, or the parts a change touches. The .NET analyzers, the generated-contract check, swift-format and the script contracts run through Crest's mise tasks, so they run in the macOS job. The four browsers are unused for this repository.
 
         Look for real defects, in this order:
         1. Security and privacy: Space and browsing-profile isolation, private windows, locked Spaces, Keychain access, the agent endpoint and DevTools port (who may connect, which pages they reach), download and update trust, and secrets that must never reach a log.
@@ -67,7 +67,7 @@ jobs:
       - uses: ./.github/actions/check-sources
 
       - name: Check core analyzers, code style and generated contracts
-        run: Scripts/control-plane/lint-dotnet.sh
+        run: mise run lint:dotnet
 
       - name: Build Chromium product host
         run: |

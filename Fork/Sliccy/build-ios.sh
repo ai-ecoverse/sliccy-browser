@@ -26,6 +26,9 @@ command=${1:-}
 usage="usage: $0 device <udid> | testflight [visionos]"
 [[ -n "$command" ]] || { print -u2 "$usage"; exit 2; }
 
+# Crest.xcodeproj is generated rather than tracked; `mise run bootstrap` writes it.
+[[ -f Crest.xcodeproj/project.pbxproj ]] \
+  || { print -u2 "Run \`mise run bootstrap\` first: it generates Crest.xcodeproj."; exit 1; }
 python3 Fork/Sliccy/brand.py ${SLICCY_WEB_BROWSER:+--web-browser}
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/sliccy-build.XXXXXX")"

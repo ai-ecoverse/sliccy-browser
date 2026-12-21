@@ -110,7 +110,7 @@ public sealed partial class FolderMenuAction {
         offers: subject => subject.Scope.Platform.SupportsMenuSelectionActions);
 
     public static readonly FolderMenuAction SelectAllItems = Requesting(name: "selectAllItems", MenuLabel.SelectAllItems,
-        symbol: "checkmark.circle", subject => new SelectAllSidebarItems(subject.SpaceId),
+        symbol: "checkmark.circle", subject => new SelectAllSidebarItems(subject.SpaceId, Sections: null),
         offers: subject => subject.Scope.Platform.SupportsMenuSelectionActions);
 
     #endregion

@@ -2,12 +2,23 @@ import Foundation
 import Observation
 import SwiftUI
 
+// MARK: - Types
+
+/// A question the palette asks the core off the main thread, the edit it
+/// answers, and whether its answer keeps the selected row selected.
+private struct PaletteRank {
+    let question: LocalizedPaletteMatches
+    let revision: Int
+    let keepsSelection: Bool
+}
+
 /// The shared palette's rows, keyboard selection and the search provider or
 /// scope a person narrowed it to. The core ranks what the palette offers for each
-/// query, off the main thread; an answer that arrives after a newer keystroke
-/// is dropped, so the latest query always wins, and a key pressed before the
-/// first answer for its text waits for it. The query text, the selection, the
-/// completion editing and the modifier keys held stay here.
+/// query, off the main thread and one query at a time; an answer that arrives
+/// after a newer keystroke is dropped, so the latest query always wins, and a
+/// key pressed before the first answer for its text waits for it. The query
+/// text, the selection, the completion editing and the modifier keys held stay
+/// here.
 @MainActor
 @Observable
 final class BrowserCommandPaletteModel {
@@ -69,7 +80,16 @@ final class BrowserCommandPaletteModel {
     /// Replaces the field's text, as entering or leaving a scope does.
     @ObservationIgnored var replaceText: ((String) -> Void)?
 
-    @ObservationIgnored private var answerTask: Task<Void, Never>?
+    /// The question the core is ranking off the main thread. Canceling it drops
+    /// its answer, but the core still finishes it, so it stays here until then
+    /// and the next question waits.
+    @ObservationIgnored private var rankTask: Task<Void, Never>?
+    /// The latest question asked while the core ranks another. A newer one
+    /// replaces it, so the ones between are never ranked.
+    @ObservationIgnored private var pendingRank: PaletteRank?
+    /// The fetch of the search provider's suggestions for the rows shown, which
+    /// never holds up a ranking.
+    @ObservationIgnored private var suggestionTask: Task<Void, Never>?
     /// A key pressed before the answer to what was typed arrived, and the
     /// wait after which the palette asks for that answer on the main thread.
     @ObservationIgnored private var waitingKey: (() -> Void)?
@@ -576,7 +596,7 @@ final class BrowserCommandPaletteModel {
     func close() {
         isClosed = true
         isClosedForSource = false
-        answerTask?.cancel()
+        dropAnswers()
         dropWaitingKey()
         invalidateURLCompletion()
     }
@@ -586,8 +606,9 @@ final class BrowserCommandPaletteModel {
         dismissAction()
     }
 
+    /// Returns once nothing is being ranked or fetched.
     func waitForPendingResults() async {
-        await answerTask?.value
+        while let task = rankTask ?? suggestionTask { await task.value }
     }
 
     // MARK: - Actions - Refusals
@@ -677,7 +698,8 @@ final class BrowserCommandPaletteModel {
             origin: origin, text: query, narrowing: narrowing,
             allowsCompletion: isUnscoped && completionEditing.canPropose(for: query),
             pasteboard: query.isEmpty || query.utf16.elementsEqual(openedWith.utf16) ? pasteboard : nil,
-            remote: remote, pageFacts: nil)
+            remote: remote, pageFacts: nil,
+            externalApplicationName: isUnscoped ? commands?.externalApplicationName(query) : nil)
         return LocalizedPaletteMatches(
             match: match, aliases: BrowserCommandPaletteCommandRegistry.aliases(for: .current))
     }
@@ -696,7 +718,7 @@ final class BrowserCommandPaletteModel {
             failWaitingKey("sourceUnavailable")
             return
         }
-        answerTask?.cancel()
+        dropAnswers()
         let asked = sequence
         do {
             let answer = try browser.core.query(question)
@@ -711,27 +733,58 @@ final class BrowserCommandPaletteModel {
     /// fresh answer to the same text keeps the selected row selected.
     private func requestAnswer(keepingSelection: Bool = false) {
         sequence &+= 1
-        answerTask?.cancel()
+        dropAnswers()
         guard !isClosed, let question = question() else { return }
-        let asked = sequence
+        rank(PaletteRank(question: question, revision: sequence, keepsSelection: keepingSelection))
+    }
+
+    /// Drops the answers on their way, and the question waiting its turn.
+    private func dropAnswers() {
+        pendingRank = nil
+        rankTask?.cancel()
+        suggestionTask?.cancel()
+        suggestionTask = nil
+    }
+
+    private func rank(_ rank: PaletteRank) {
+        pendingRank = rank
+        rankNext()
+    }
+
+    /// Ranks the waiting question once the core is done with the one before.
+    private func rankNext() {
+        guard rankTask == nil, let rank = pendingRank else { return }
+        pendingRank = nil
         let core = browser.core
-        answerTask = Task { [weak self] in
-            let result = await Self.answer(question, from: core)
-            guard !Task.isCancelled, let self, asked == sequence else { return }
-            switch result {
-            case .success(let answer):
-                show(answer, for: asked, keeping: keepingSelection ? selectedItemID : nil)
-                await mergeSuggestions(for: answer, revision: asked)
-            case .failure(let rejection):
-                answerRefused(rejection)
-            }
+        rankTask = Task { [weak self] in
+            var result: Result<PaletteFrame, Rejection>?
+            if !Task.isCancelled { result = await Self.answer(rank.question, from: core) }
+            guard let self else { return }
+            rankTask = nil
+            if let result, !Task.isCancelled { install(result, of: rank) }
+            rankNext()
+        }
+    }
+
+    private func install(_ result: Result<PaletteFrame, Rejection>, of rank: PaletteRank) {
+        let mergesSuggestions = rank.question.match.remote != nil
+        guard rank.revision == sequence, !mergesSuggestions || isCurrent else { return }
+        switch result {
+        case .success(let answer):
+            show(answer, for: rank.revision, keeping: rank.keepsSelection ? selectedItemID : nil)
+            if !mergesSuggestions { scheduleSuggestions(for: answer, revision: rank.revision) }
+        case .failure(let rejection):
+            answerRefused(rejection)
         }
     }
 
     private func scheduleSuggestions(for answer: PaletteFrame, revision: Int) {
         guard sequence == revision, answer.suggestionAddress != nil, isCurrent else { return }
-        answerTask = Task { [weak self] in
+        suggestionTask?.cancel()
+        suggestionTask = Task { [weak self] in
             await self?.mergeSuggestions(for: answer, revision: revision)
+            // A canceled fetch no longer holds the place a newer one may have.
+            if !Task.isCancelled { self?.suggestionTask = nil }
         }
     }
 
@@ -758,14 +811,7 @@ final class BrowserCommandPaletteModel {
             case .success(let reply) = parsed, !reply.suggestions.isEmpty,
             let question = question(remote: PaletteRemoteReply(address: address, suggestions: reply.suggestions))
         else { return }
-        let result = await Self.answer(question, from: core)
-        guard !Task.isCancelled, revision == sequence, isCurrent else { return }
-        switch result {
-        case .success(let merged):
-            show(merged, for: revision, keeping: selectedItemID)
-        case .failure(let rejection):
-            answerRefused(rejection)
-        }
+        rank(PaletteRank(question: question, revision: revision, keepsSelection: true))
     }
 
     private func show(_ answer: PaletteFrame, for asked: Int, keeping selected: String? = nil) {
@@ -871,6 +917,26 @@ extension BrowserCommandPaletteModel: PaletteMovePerformer {
         }
         guard opened else { return refuse("quickWindowUnavailable") }
         finish(value.remember)
+    }
+
+    func paletteOpenExternalMove(_ value: PaletteOpenExternalMove) {
+        guard let commands, value.origin == origin, isCurrent, isUnscoped,
+            let url = URL(string: value.address, encodingInvalidCharacters: false)
+        else { return refuse("stalePick") }
+        let link = browser.core.linkToCopy(url)
+        guard link.url == url else { return refuse("externalApplicationUnavailable") }
+        let revision = sequence
+        Task { [weak self] in
+            do {
+                let opened = try await commands.openExternalApplication(link) { [weak self] in
+                    guard let self else { return false }
+                    return isCurrent && sequence == revision && origin == value.origin
+                }
+                if opened, self?.sequence == revision { self?.dismiss() }
+            } catch {
+                self?.refuse("externalApplicationUnavailable")
+            }
+        }
     }
 
     func paletteSpaceMove(_ value: PaletteSpaceMove) {

@@ -66,23 +66,41 @@ public static class NativeSyncEvaluator {
         // precision, so only a timestamp compares as a double.
         if (kind == SyncWireField.Kinds.Timestamp && first is JsonValue ad && second is JsonValue bd
             && SyncJson.TryDouble(ad, out var aDate) && SyncJson.TryDouble(bd, out var bDate)) return aDate == bDate;
+        if (kind == SyncWireField.Kinds.AddedFlag) return JsonNode.DeepEquals(first ?? false, second ?? false);
         return JsonNode.DeepEquals(first, second);
     }
 
     internal static TabPlacement Placement(JsonNode payload)
         => TabPlacement.Named(Text(payload, StoredSessionCodec.Key.Placement)) ?? throw new BrowserRuleException(BrowserRule.InvalidSyncPlacement);
 
+    /// Why the tab `archive`, an archived tab's value, holds was archived. A
+    /// reason this build does not know counts as a close.
+    internal static ArchiveReason ArchivedFor(JsonObject archive) =>
+        ArchiveReason.Named(Text(archive, StoredSessionCodec.Key.Reason)) ?? ArchiveReason.Closed;
+
     /// The record `first` and `second`, two versions of one record, resolve
-    /// to: the winner's, with the fields each side last changed. Versions in
+    /// to: the winner's, with the fields each side last changed, and each
+    /// field a later build added that only the other holds, since a copy an
+    /// earlier build wrote lacks it without having cleared it. Versions in
     /// different Spaces resolve to the winner's whole, since a field the
     /// other changed, such as a folder, belongs to the Space it left.
     public static JsonObject Resolve(JsonObject first, JsonObject second) {
         var aStamp = Stamp(new(first)); var bStamp = Stamp(new(second));
         int winner = SyncRecordStamp.Winner(aStamp, bStamp);
-        var result = (winner == 0 ? first : second).DeepClone().AsObject();
-        var a = PayloadValue(new(first)); var b = PayloadValue(new(second));
-        if (a is null || b is null || aStamp.Space != bStamp.Space) return result;
-        SyncPayloadType.Of(new SyncJournalRecord(first).Payload!).MergeFields(PayloadValue(new(result))!, a, b, winner);
+        return MergeFields(new(first), new(second), winner);
+    }
+
+    /// Merges dated fields into the winning record. When another device's
+    /// browsing reverses a cleanup, its page wins and the tab as it stood
+    /// before cleanup still contributes its dated edits.
+    internal static JsonObject MergeFields(SyncJournalRecord first, SyncJournalRecord second, int winner) {
+        var result = (winner == 0 ? first : second).Json.DeepClone().AsObject();
+        var a = PayloadValue(first); var b = PayloadValue(second);
+        if (a is null || b is null || first.SpaceId != second.SpaceId) return result;
+        var type = SyncPayloadType.Of(first.Payload!);
+        var merged = PayloadValue(new(result))!;
+        type.MergeFields(merged, a, b, winner);
+        type.KeepAdded(merged, a, b, winner);
         return result;
     }
 
@@ -93,23 +111,26 @@ public static class NativeSyncEvaluator {
 
     /// `records` reconciled without cloning, for read-only materialization.
     internal static IReadOnlyList<JsonObject> ReconcileRecords(IEnumerable<JsonObject> records) {
-        var byId = new Dictionary<string, SyncJournalRecord>(StringComparer.Ordinal);
+        var byId = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
         foreach (var node in records) {
             var record = new SyncJournalRecord(node);
             _ = Stamp(record);
-            byId[record.Name] = record;
+            byId[record.Name] = node;
         }
         var tabs = SyncPayloadType.Tab;
-        foreach (var tab in byId.Values.Where(r => r.KindName == tabs.Kind.Name && PayloadValue(r) is not null).ToArray()) {
+        var cleanups = new SyncTabCleanups(byId);
+        foreach (var tab in byId.Values.Select(node => new SyncJournalRecord(node))
+            .Where(r => r.KindName == tabs.Kind.Name && PayloadValue(r) is not null).ToArray()) {
             string archiveName = tabs.Counterpart!.Kind.RecordName(tab.Id);
-            if (!byId.TryGetValue(archiveName, out var archiveRecord) || PayloadValue(archiveRecord) is not { } archive) continue;
-            var payload = PayloadValue(tab)!;
-            bool active = Placement(payload).KeepsTabOverArchive(Date(payload, StoredSessionCodec.Key.LastActivatedAt)!.Value,
-                tab.Version, ArchiveReason.Named(Text(archive, StoredSessionCodec.Key.Reason)) ?? ArchiveReason.Closed,
-                Date(archive, StoredSessionCodec.Key.ArchivedAt)!.Value, archiveRecord.Version);
+            if (!byId.TryGetValue(archiveName, out var archived) || PayloadValue(new(archived)) is not { } archive) continue;
+            // A tab written past a deletion that came first was last edited
+            // before it.
+            bool active = SyncTabCleanups.Section(PayloadValue(tab)!, archive).KeepsTabOverArchive(cleanups.KeptUntil(tab, archive),
+                (tab.BeforeDeletion ?? tab).Version, ArchivedFor(archive), Date(archive, StoredSessionCodec.Key.ArchivedAt)!.Value,
+                new SyncJournalRecord(archived).Version);
             byId.Remove(active ? archiveName : tab.Name);
         }
-        return [.. byId.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Value.Json)];
+        return [.. byId.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Value)];
     }
 
     #endregion

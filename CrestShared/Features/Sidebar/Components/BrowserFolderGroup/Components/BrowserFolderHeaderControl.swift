@@ -95,7 +95,7 @@ struct BrowserFolderHeaderControl: View {
                         }
                     }
                     .modifier(
-                        BrowserFolderHeaderMenuClearance(
+                        BrowserSidebarTrailingControlClearance(
                             width: trailingControlsWidth, isActive: titleMeetsTrailingControls)
                     )
                     .browserSavedFolderHeaderLayout(configuration: configuration)
@@ -186,7 +186,7 @@ struct BrowserFolderHeaderControl: View {
     private var menuMetrics: BrowserTabTrailingControlMetrics { capabilities.trailingControlMetrics }
 
     /// Whether the `…` button shows now.
-    private var isMenuRevealed: Bool { menuMetrics.isRevealed(isHovering: isHovering, isSelected: false) }
+    private var isMenuRevealed: Bool { menuMetrics.isRevealed(isHovering: isHovering) }
 
     /// Whether the tab count stands where the `…` button appears on hover,
     /// rather than beside a button that is always there.
@@ -250,44 +250,6 @@ private struct BrowserFolderCloseAllButton: View {
     private var accessibilityLabel: Text {
         let name = configuration.folder.shownTitle
         return unloads ? Text("Unload All Tabs in \(name)") : Text("Archive All Tabs in \(name)")
-    }
-}
-
-/// Fades a folder header's title out under its `…` button while the button
-/// shows, so a name that reaches the button never runs under it. Only the
-/// trailing edge fades: a symbol wider than the icon column reaches past the
-/// header's leading edge, and stays whole there.
-private struct BrowserFolderHeaderMenuClearance: ViewModifier {
-    /// How far the title fades before it reaches the button.
-    private static let fadeWidth: CGFloat = 12
-    /// How far past the header's edges the mask reaches, so it clips nothing
-    /// that overhangs them.
-    private static let overflow: CGFloat = 12
-
-    /// The button's width at the header's trailing edge.
-    let width: CGFloat
-    let isActive: Bool
-
-    func body(content: Content) -> some View {
-        content.mask {
-            Group {
-                if isActive {
-                    HStack(spacing: 0) {
-                        Rectangle()
-                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
-                            .frame(width: Self.fadeWidth)
-                            .flipsForRightToLeftLayoutDirection(true)
-                        Color.clear.frame(width: width)
-                    }
-                    // Back to the header's own trailing edge, where the
-                    // button stands.
-                    .padding(.trailing, Self.overflow)
-                } else {
-                    Rectangle()
-                }
-            }
-            .padding(-Self.overflow)
-        }
     }
 }
 

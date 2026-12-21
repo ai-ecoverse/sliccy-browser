@@ -5,7 +5,11 @@ slug: /engines
 keywords: [engine, Chromium, WebKit, privacy, default engine, website rules, protected video, DRM, Widevine, FairPlay, third-party cookies]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Chromium and WebKit on Mac
+
+<HelpVideo id="0OeC1F92dkk" title="Walkthrough: Chromium and WebKit on Mac" />
 
 Crest for Mac includes two web engines. New pages open in Chromium unless you choose otherwise, and any website or page can use WebKit, Apple's web engine. Crest on iPhone and iPad uses WebKit.
 

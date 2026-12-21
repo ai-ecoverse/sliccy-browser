@@ -1,10 +1,18 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    /// The main window's Top bar carries the toolbar for a lone page.
+    @Entry var windowBarHostsDeveloperToolbar = false
+}
+
 struct BrowserDeveloperToolbar: View {
+    // MARK: - Variables
+
     let page: BrowserPage
     let browser: BrowserStore
     let pages: BrowserPagePool
     let permissionCenter: BrowserSitePermissionCenter
+    var isInWindowBar = false
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var address = ""
@@ -14,13 +22,33 @@ struct BrowserDeveloperToolbar: View {
         BrowserSitePermissionDisclosure.defaultIsExpanded
 
     var body: some View {
-        BrowserPageToolbarSurface(label: "Developer Toolbar", identifier: "developer-toolbar") {
+        toolbar
+            .onAppear(perform: synchronizeAddress)
+            .onChange(of: page.live.displayURL) { _, _ in synchronizeAddress() }
+    }
+
+    // MARK: - Actions - Drawing
+
+    @ViewBuilder
+    private var toolbar: some View {
+        if isInWindowBar {
             controls
-        } background: {
-            BrowserDeveloperToolbarBackground(isOpaque: reduceTransparency)
+                .browserAddressFieldSurface(
+                    progress: 0,
+                    progressProvider: { [page] in page.estimatedProgress },
+                    isLoading: page.live.isLoading,
+                    isEditing: false
+                )
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Developer Toolbar")
+                .accessibilityIdentifier("developer-toolbar")
+        } else {
+            BrowserPageToolbarSurface(label: "Developer Toolbar", identifier: "developer-toolbar") {
+                controls
+            } background: {
+                BrowserDeveloperToolbarBackground(isOpaque: reduceTransparency)
+            }
         }
-        .onAppear(perform: synchronizeAddress)
-        .onChange(of: page.live.displayURL) { _, _ in synchronizeAddress() }
     }
 
     private var controls: some View {
@@ -33,10 +61,7 @@ struct BrowserDeveloperToolbar: View {
                 isPresented: $showsSiteSettings,
                 permissionsExpansion: $isSiteSettingsPermissionsExpanded
             )
-            BrowserDeveloperAddressField(
-                address: $address,
-                navigate: navigate
-            )
+            BrowserDeveloperAddressField(address: $address, navigate: navigate)
             ViewThatFits(in: .horizontal) {
                 actionControls.fixedSize(horizontal: true, vertical: false)
                 overflowMenu
@@ -97,6 +122,8 @@ struct BrowserDeveloperToolbar: View {
         .accessibilityIdentifier("developer-tools-overflow")
         .help("Developer Tools")
     }
+
+    // MARK: - Actions - Address
 
     private func synchronizeAddress() {
         address = page.live.displayURL?.absoluteString ?? ""

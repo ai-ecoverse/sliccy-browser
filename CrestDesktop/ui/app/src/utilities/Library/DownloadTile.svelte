@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { DownloadUtilityRow } from "@crest/contracts";
+    import { UtilitySurface } from "@crest/contracts";
 
     import type { Downloads } from "../../Downloads.svelte";
     import { ChromeButtonPress } from "../../shell/ChromeButtonPress";
@@ -9,6 +10,7 @@
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { DownloadPickUp } from "./DownloadPickUp.svelte";
     import DownloadThumbnail from "./DownloadThumbnail.svelte";
+    import LibraryBadge from "./LibraryBadge.svelte";
     import LibraryTileLabel from "./LibraryTileLabel.svelte";
 
     /**
@@ -40,14 +42,15 @@
 
 {#snippet label()}
     <LibraryTileLabel title={model.download.filename} subtitle={row.tileSubtitle}>
-        {#snippet picture()}
-            <DownloadThumbnail
-                presentation={row.presentation}
-                {downloads}
-                carried={pickUp.isCarried}
-                bind:element={lifted}
-            />
-        {/snippet}
+        {#snippet picture()}<span class="library-mark">
+                <DownloadThumbnail
+                    presentation={row.presentation}
+                    {downloads}
+                    carried={pickUp.isCarried}
+                    bind:element={lifted}
+                />
+                <LibraryBadge surface={UtilitySurface.downloads} />
+            </span>{/snippet}
     </LibraryTileLabel>
 {/snippet}
 

@@ -79,8 +79,8 @@
                scheme) &&
 --- a/chrome/browser/ui/autofill/chrome_autofill_client.cc
 +++ b/chrome/browser/ui/autofill/chrome_autofill_client.cc
-@@ -104,6 +104,10 @@
- #include "chrome/common/channel_info.h"
+@@ -109,6 +109,10 @@
+ #include "chrome/common/chrome_features.h"
  #include "chrome/common/url_constants.h"
  #include "chrome/common/webui_url_constants.h"
 +
@@ -90,10 +90,10 @@
  #include "components/account_settings/account_setting_service.h"
  #include "components/application_locale_storage/application_locale_storage.h"
  #include "components/autofill/content/browser/content_autofill_driver.h"
-@@ -256,6 +260,32 @@
-
+@@ -266,6 +270,32 @@
+ 
  namespace autofill {
-
+ 
 +#if BUILDFLAG(IS_WIN)
 +namespace {
 +
@@ -121,12 +121,12 @@
 +#endif
 +
  namespace {
-
- AutoselectFirstSuggestion ShouldAutofillPopupAutoselectFirstSuggestion(
-@@ -936,9 +966,21 @@
+ 
+ ChromeAutofillClient::DeviceAuthAvailabilityCheckerFactoryForTesting&
+@@ -956,9 +986,21 @@
      return;
    }
-
+ 
 +  std::vector<Suggestion> shown_suggestions = suggestions;
 +#if BUILDFLAG(IS_WIN)
 +  if (crest::IsEnabled()) {
@@ -146,9 +146,9 @@
        ShouldAutofillPopupAutoselectFirstSuggestion(trigger_source),
        ignore_focus_loss, /*search_bar_initial_value=*/{});
  }
-@@ -1099,7 +1141,11 @@
+@@ -1128,7 +1170,11 @@
  }
-
+ 
  bool ChromeAutofillClient::IsAutofillProfileEnabled() const {
 -#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 +#if BUILDFLAG(IS_WIN)
@@ -159,10 +159,10 @@
    // Crest fills, imports and offers to save no addresses, whatever the
    // setting: the save and update prompts need a Views browser window, which
    // Crest's pages don't have.
-@@ -1513,6 +1559,17 @@
+@@ -1578,6 +1624,17 @@
      return;
    }
-
+ 
 +  std::vector<Suggestion> shown_suggestions = open_args.suggestions;
 +#if BUILDFLAG(IS_WIN)
 +  if (crest::IsEnabled()) {
@@ -177,9 +177,9 @@
    // Convert element_bounds to be in screen space.
    const gfx::Rect client_area = web_contents()->GetContainerBounds();
    const gfx::RectF element_bounds_in_screen_space =
-@@ -1529,7 +1586,7 @@
+@@ -1594,7 +1651,7 @@
        open_args.form_control_ax_id, open_args.trigger_source);
-
+ 
    suggestion_controller_->Show(
 -      session_id, open_args.suggestions, open_args.trigger_source,
 +      session_id, shown_suggestions, open_args.trigger_source,

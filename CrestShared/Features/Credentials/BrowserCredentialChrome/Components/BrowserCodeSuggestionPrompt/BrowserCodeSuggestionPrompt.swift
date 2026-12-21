@@ -47,9 +47,8 @@ struct BrowserCodeSuggestionPrompt: View {
                         if let errorMessage {
                             BrowserCredentialPromptError(verbatim: errorMessage)
                         }
-                        if let openPasswords = port.openPasswords {
-                            BrowserCredentialPopupFooter(title: "Passwords…", metrics: metrics, open: openPasswords)
-                        }
+                        BrowserCredentialPopupFooter(
+                            title: "Passwords…", metrics: metrics, open: port.openPasswords, dismiss: port.dismiss)
                     }
                 }
             }
@@ -118,7 +117,7 @@ struct BrowserCodeSuggestionPrompt: View {
         suggestions = found
         selectedID = found.first?.id
         if found.isEmpty {
-            port.dismiss()
+            port.withdraw()
         } else {
             port.holdKeys(true, request.id)
         }

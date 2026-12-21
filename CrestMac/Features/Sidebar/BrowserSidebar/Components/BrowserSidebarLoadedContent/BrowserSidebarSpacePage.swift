@@ -18,10 +18,8 @@ struct BrowserSidebarSpacePage: View {
     private let utilityPresentation: BrowserUtilityPresentationState
     private let utilityActions: BrowserUtilityListActions
     private let utilitySearchText: Binding<String>
-    private let utilityFilter: Binding<UtilityFilter>
     private let downloadCenter: BrowserDownloadCenter
     private let dismissUtilityOnBlankSpace: () -> Void
-    private let confirmClearHistory: (SpaceModel) -> Void
     private let reorder: BrowserSidebarReorderState
 
     init(
@@ -46,10 +44,8 @@ struct BrowserSidebarSpacePage: View {
         utilityPresentation = context.utilityPresentation
         utilityActions = context.utilityActions
         utilitySearchText = context.utilitySearchText
-        utilityFilter = context.utilityFilter
         downloadCenter = context.pageAccess.downloadCenter
         dismissUtilityOnBlankSpace = context.dismissUtilityOnBlankSpace
-        confirmClearHistory = context.confirmClearHistory
         reorder = context.sidebarInteraction.sidebarReorderState
     }
 
@@ -83,7 +79,6 @@ struct BrowserSidebarSpacePage: View {
         // of the selected role that changes on the surrounding native host.
         let pageSpace = space
         let actions = chromeActions
-        let confirmClear = confirmClearHistory
         return SpaceSidebarContent(
             space: space,
             browser: browser,
@@ -91,18 +86,16 @@ struct BrowserSidebarSpacePage: View {
             spaceAccess: spaceAccess,
             capabilities: capabilities,
             openNewTab: openNewTab,
-            showHistory: chromeActions.presentHistory,
+            showHistory: { actions.presentHistory(BrowserSpaceRuntimeAssignment(space: pageSpace)) },
             commandSurfaceNamespace: commandSurfaceNamespace,
             tabPromotionNamespace: tabPromotionNamespace,
             editSpace: { actions.presentSpaceSettings(BrowserSpaceRuntimeAssignment(space: pageSpace)) },
             createSpace: actions.createSpace,
             utilitySurface: utilityPresentation.surface,
             utilitySearchText: utilitySearchText,
-            utilityFilter: utilityFilter,
             downloadCenter: downloadCenter,
             utilityActions: utilityActions,
             dismissUtilityOnBlankSpace: dismissUtilityOnBlankSpace,
-            clearHistory: { confirmClear(pageSpace) },
             chooseUtilitySurface: utilityPresentation.present,
             openLibraryPage: openLibraryPage,
             utilitySearchFocusRequest: utilityPresentation.searchFocusRequest,

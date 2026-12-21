@@ -79,9 +79,8 @@ public sealed record PaletteRow(PaletteRowKind Kind, string Title, string Subtit
     /// unless it names its own.
     internal static PaletteRow Of(PaletteRowKind kind, string title, string subtitle, string? symbol = null, Guid? subject = null,
         Guid? tab = null, string? address = null, ShortcutCommand? command = null, SearchProvider? provider = null, string? page = null,
-        PaletteScope? scope = null, PaletteReason? reason = null, IReadOnlyList<Guid>? iconTabs = null, string? httpFallback = null) =>
-        new(kind, title, subtitle, symbol ?? kind.Symbol, subject, tab, address, command, provider, page, scope, reason, iconTabs ?? [],
-            httpFallback);
+        PaletteScope? scope = null, PaletteReason? reason = null, string? httpFallback = null) =>
+        new(kind, title, subtitle, symbol ?? kind.Symbol, subject, tab, address, command, provider, page, scope, reason, [], httpFallback);
 
     #endregion
 }

@@ -17,6 +17,7 @@ import { type Landing, SidebarLift } from "./SidebarLift.svelte";
 import { SidebarLiftReach } from "./SidebarLiftReach";
 import type { SidebarMenus } from "./SidebarMenus";
 import { SidebarRowMotion } from "./SidebarRowMotion.svelte";
+import { SidebarSelectionMotion } from "./SidebarSelectionMotion";
 import type { WindowSidebar } from "./WindowSidebar.svelte";
 
 /** The mounted sidebar's input, as in the Mac's BrowserTabSelectionMonitor. */
@@ -85,7 +86,12 @@ export class SidebarInput {
         this.liftRevision = null;
         this.shaken = $state.raw<ReadonlySet<string>>(new Set());
         this.drag = new SidebarLift(session, sidebar, this, reach);
-        this.motion = new SidebarRowMotion(session, sidebar, this.drag);
+        this.motion = new SidebarRowMotion(
+            session,
+            sidebar,
+            this.drag,
+            reach.selects ? new SidebarSelectionMotion() : null,
+        );
         if (reach.selects) {
             $effect(() => this.listen());
             $effect(() => {

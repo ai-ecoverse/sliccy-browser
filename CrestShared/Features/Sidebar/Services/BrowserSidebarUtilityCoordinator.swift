@@ -24,6 +24,7 @@ struct BrowserSidebarUtilityCoordinator {
     var actions: BrowserUtilityListActions {
         BrowserUtilityListActions(
             restoreArchivedTab: restoreArchivedTab,
+            restoreSyncedTabs: restoreSyncedTabs,
             openHistoryEntry: openHistoryEntry,
             downloadDestinations: platformActions.downloadDestinations,
             performDownloadAction: performDownloadAction
@@ -46,6 +47,17 @@ struct BrowserSidebarUtilityCoordinator {
             browser.restoreArchivedTab(tabID, matching: assignment)
         else { return }
         platformActions.selectRestoredTab(tabID)
+    }
+
+    private func restoreSyncedTabs(
+        _ restore: SyncedTabRestore,
+        matching assignment: BrowserSpaceRuntimeAssignment
+    ) {
+        guard
+            browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil,
+            browser.restoreSyncedTabs(restore, matching: assignment)
+        else { return }
+        platformActions.selectRestoredTab(restore.tabID)
     }
 
     private func openHistoryEntry(

@@ -18,6 +18,7 @@ public sealed record ObserveCloudAccountAvailability : CloudSyncControlIntent {
         }
         control.Conflict = null;
         control.AccountRestartRequested = control.IsRunning;
+        control.FollowUpRequested = false;
         if (!control.IsEnabled) return steps;
         control.Phase = CloudSyncPhase.Checking;
         steps.AddRange(control.Start());

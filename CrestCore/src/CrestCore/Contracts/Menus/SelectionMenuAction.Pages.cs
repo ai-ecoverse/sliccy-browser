@@ -11,7 +11,7 @@ public sealed partial class SelectionMenuAction {
         MenuLabel.CombineInSplitView, symbol: "rectangle.split.2x1",
         subject => new SplitTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, subject.Selection, TargetTabId: null,
             Index: null),
-        SidebarReselection.Items, offers: subject => HoldsTabsAlone(subject) && subject.Scope.Platform.SupportsSplitView);
+        SidebarReselection.Cleared, offers: subject => HoldsTabsAlone(subject) && subject.Scope.Platform.SupportsSplitView);
 
     /// Dissolves the splits the picked tabs belong to, offered while one does.
     public static readonly SelectionMenuAction SeparateSplits = Committing(name: "separateSplits",
@@ -40,18 +40,18 @@ public sealed partial class SelectionMenuAction {
     public static readonly SelectionMenuAction Unload = new(name: "unload", MenuLabel.UnloadPages, symbol: "minus",
         offers: HoldsTabsAlone, allows: subject => subject.Scope.Allows(Releasing(subject)),
         perform: (subject, turn) => {
-            if (subject.Scope.Refusal(Releasing(subject)) is { } refusal) {
+            var releasing = Releasing(subject);
+            if (subject.Scope.Refusal(releasing) is { } refusal) {
                 turn.Announce(refusal);
                 return;
             }
-            var loaded = turn.App.Pages.LoadedTabs(subject.WorkspaceId, subject.WindowId);
-            var durable = subject.Selected.Members.Where(member => member.Placement.IsDurable && loaded.Contains(member.Id))
+            var toPutAway = turn.App.Pages.TabsToPutAway(subject.WorkspaceId, subject.WindowId, subject.SpaceId);
+            var durable = subject.Selected.Members.Where(member => member.Placement.IsDurable && toPutAway.Contains(member.Id))
                 .Select(member => member.Id).ToArray();
-            if (durable.Length > 0)
-                turn.TryCommit(new PutAwayTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, durable), announces: false);
+            var putAway = durable.Length > 0 ? new PutAwayTabs(subject.WorkspaceId, subject.WindowId, subject.SpaceId, durable) : null;
             var current = subject.Selected.Members.Where(member => !member.Placement.IsDurable).Select(member => member.Id).ToArray();
-            if (current.Length > 0) turn.UnloadTabs(subject.Scope, current);
-            turn.Request(new ClearSidebarSelection(subject.SpaceId, turn.Context.SelectionRevision));
+            turn.UnloadTabs(subject.Scope, current, putAway, releasing,
+                new ClearSidebarSelection(subject.SpaceId, turn.Context.SelectionRevision));
         });
 
     /// Archives the picked open tabs after preparing their pages for dismissal.
@@ -66,10 +66,12 @@ public sealed partial class SelectionMenuAction {
         isDestructive: true);
 
     public static readonly SelectionMenuAction SelectAllTabs = Requesting(name: "selectAllTabs", MenuLabel.SelectAllTabs,
-        symbol: "checkmark.circle", (subject, _) => new SelectAllSidebarItems(subject.SpaceId), offers: HoldsTabsAlone);
+        symbol: "checkmark.circle", (subject, _) => new SelectAllSidebarItems(subject.SpaceId,
+            [.. subject.Selected.Members.Select(member => member.Placement).Distinct()]),
+        offers: HoldsTabsAlone);
 
     public static readonly SelectionMenuAction SelectAllItems = Requesting(name: "selectAllItems", MenuLabel.SelectAllItems,
-        symbol: "checkmark.circle", (subject, _) => new SelectAllSidebarItems(subject.SpaceId),
+        symbol: "checkmark.circle", (subject, _) => new SelectAllSidebarItems(subject.SpaceId, Sections: null),
         offers: subject => subject.HoldsFolders);
 
     public static readonly SelectionMenuAction DeselectAll = Requesting(name: "deselectAll", MenuLabel.DeselectAll,

@@ -13,7 +13,7 @@ Crest shows each extension's basic state in its own settings. Chromium's extensi
 
 ## In Crest Settings
 
-Open **Crest Settings**, select the Space in the sidebar, then select **Extensions**. Each installed extension has a row with:
+Open **Crest Settings → Spaces**, click the gear on the Space's card, then select **Extensions**. For the Space you're in, you can also open Site Controls, choose **Extensions**, then **Manage Extensions…**. Each installed extension has a row with:
 
 - its name, version and description;
 - **From Chrome Web Store** for store installations;

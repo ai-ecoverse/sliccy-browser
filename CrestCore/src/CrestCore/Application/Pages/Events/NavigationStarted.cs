@@ -20,6 +20,7 @@ public sealed record NavigationStarted(Guid PageId, string Url, bool SameDocumen
     /// start: a page that starts loading anything else first leaves the Start
     /// Page up.
     internal override void Apply(Pages pages, Page page, PageTurn turn) {
+        if (!SameDocument) pages.Update(page, turn.Changes, () => page.Begin(Url));
         if (!SameDocument && page.StartPageAddress is not null) {
             var picked = page.IsStartPageAddress(Url);
             page.StartPageAddress = null;

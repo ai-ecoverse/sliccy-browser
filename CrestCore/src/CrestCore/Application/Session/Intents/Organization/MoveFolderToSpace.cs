@@ -9,14 +9,14 @@ namespace CrestCore.Contracts;
 /// disclosure and tree under identities the core gives them there, and its
 /// tabs keep their identities, state and splits. The window then shows the
 /// tab it showed before in the Space they left, when the one it showed moved.
-/// When this device's link preferences follow moved tabs and a tab moved, it
-/// moves to the destination and shows the tab it showed when that moved, or
-/// else the first moved tab. Saved with the sync journal before the intent
-/// returns. Refused with `AlreadyInSpace` for the Space the folder is in,
-/// `UnknownFolder` for a folder that is not there, `TabAlreadyExists` when the
-/// destination holds one of its tabs, open or in its archive, and
-/// `TabLimitReached`, `PinnedTabsFull` or `FolderLimitReached` when the
-/// destination has no room.
+/// When this device's link preferences follow moved tabs, a tab moved and it
+/// does not show the Space manager, it moves to the destination and shows the
+/// tab it showed when that moved, or else the first moved tab. Saved with the
+/// sync journal before the intent returns. Refused with `AlreadyInSpace` for
+/// the Space the folder is in, `UnknownFolder` for a folder that is not there,
+/// `TabAlreadyExists` when the destination holds one of its tabs, open or in
+/// its archive, and `TabLimitReached`, `PinnedTabsFull` or `FolderLimitReached`
+/// when the destination has no room.
 public sealed record MoveFolderToSpace(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid FolderId, Guid DestinationSpaceId)
     : SessionIntent(WorkspaceId) {
     #region Actions - Session
@@ -45,7 +45,7 @@ public sealed record MoveFolderToSpace(Guid WorkspaceId, Guid WindowId, Guid Spa
         edited.PruneSplitMetadata();
         receiving.PruneSplitMetadata();
         followUp.ShowTab(space.Id, next);
-        if (workspace.FollowsMovedTabs && moved.Count > 0) {
+        if (workspace.FollowsMovedTabs && followUp.Follows && moved.Count > 0) {
             var followed = shown is { } showed && moving.Contains(showed) ? showed : moved[0];
             receiving.Tab(followed).Activate(turn.Now);
             followUp.ShowTab(destination.Id, followed).ShowSpace(destination.Id);

@@ -41,8 +41,18 @@ public enum SpaceAccessPolicy { Open, DeviceOwnerAuthentication }
 
 #region Models - Tabs
 
+/// The incoming merge that closed a tab here and its place among this Space's
+/// tabs before the merge. Only this device's stored session keeps it.
+internal sealed record SyncedClosure(Guid EventId, int Index);
+
 /// A tab in its Space's archive, when it arrived there and why.
-public sealed record ArchivedTabState(TabState Tab, DateTimeOffset ArchivedAt, ArchiveReason Reason);
+public sealed record ArchivedTabState(TabState Tab, DateTimeOffset ArchivedAt, ArchiveReason Reason) {
+    #region Variables
+
+    internal SyncedClosure? Closure { get; init; }
+
+    #endregion
+}
 
 /// A native view a tab shows instead of a web page. <see cref="Kind"/> stays
 /// open so a view another build added survives here; <see cref="ResourceId"/> names a

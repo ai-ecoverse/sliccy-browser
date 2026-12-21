@@ -16,6 +16,10 @@ struct BrowserCommandSurfaceMorph: Hashable, Sendable {
     /// the sidebar makes between its docked and floating placements.
     static let animation = CrestMotion.sidebarMorph
 
+    /// The spring of ``animation``, for a window's stage that plays the
+    /// palette's arrival and departure itself.
+    static let spring = Spring.smooth(duration: CrestMotion.sidebarMorphTransition)
+
     /// A fade that runs as the frame starts to move: the field letting go and
     /// the palette's surface taking over on open, the palette's contents
     /// clearing on close.
@@ -70,5 +74,12 @@ struct BrowserCommandSurfaceMorph: Hashable, Sendable {
     @MainActor
     static func commandPaletteAnimation(reduceMotion: Bool) -> Animation? {
         animatesCommandPalette(reduceMotion: reduceMotion) ? animation : nil
+    }
+
+    /// The spring of the palette's arrival and departure on a window's stage,
+    /// or nil when it opens and closes at once.
+    @MainActor
+    static func commandPaletteSpring(reduceMotion: Bool) -> Spring? {
+        animatesCommandPalette(reduceMotion: reduceMotion) ? spring : nil
     }
 }

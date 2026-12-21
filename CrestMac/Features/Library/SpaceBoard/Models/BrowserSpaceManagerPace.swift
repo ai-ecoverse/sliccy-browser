@@ -1,4 +1,4 @@
-import SwiftUI
+import Foundation
 
 /// How fast the Space manager comes and goes: the share of its full length
 /// the person chose, or the system's fade where motion is reduced. The
@@ -20,20 +20,5 @@ struct BrowserSpaceManagerPace: Equatable {
     static func chosen(reducesMotion: Bool) -> BrowserSpaceManagerPace {
         BrowserSpaceManagerPace(
             length: BrowserDeviceAppearanceStore.shared.spaceManagerOpenLength, reducesMotion: reducesMotion)
-    }
-
-    /// The crossfade between the window and the Space manager at this pace,
-    /// or none where the cards lie in place from the start, so the Space
-    /// manager comes and goes at once.
-    var crossfade: Animation? { animation(CrestMotion.spaceManagerCrossfade) }
-
-    // MARK: - Actions - Timing
-
-    /// `animation` at this pace, its delay too: the fade where motion is
-    /// reduced, and none where the cards lie in place from the start.
-    func animation(_ animation: Animation) -> Animation? {
-        if reducesMotion { return CrestMotion.reducedMotionFade }
-        guard length > 0 else { return nil }
-        return length >= 1 ? animation : animation.speed(1 / length)
     }
 }

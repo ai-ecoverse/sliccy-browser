@@ -20,6 +20,9 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
     @Environment(\.accessibilityReduceTransparency) var reduceTransparency
     @Environment(\.layoutDirection) var layoutDirection
     @Environment(\.mobileOpenInPrivateBrowsing) var openInPrivateBrowsing
+    /// Whether the window's palettes leave the keyboard down while Crest
+    /// opens; absent in setup's copy of the browser.
+    @Environment(MobileOpeningKeyboard.self) var openingKeyboard: MobileOpeningKeyboard?
     @State private var spacePagerPresentation = SpacePagerPresentation()
     /// The tab preview of the sidebar that floats over a phone's page.
     @State private var floatingSidebarPreview = BrowserTabPreviewState()
@@ -406,12 +409,15 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
             MobileBrowserRootLifecycleModifier(
                 model: model,
                 presentation: presentation,
-                openNewTab: beginNewTab,
+                openNewTab: openLaunchNewTab,
                 holdsStartup: holdsStartup,
                 isAddressEditing: $isAddressEditing,
                 storedSidebarWidth: $storedRegularSidebarWidth
             )
         )
+        .onChange(of: showsStartPage, initial: true) { _, showsStartPage in
+            openingKeyboard?.windowShows(page: !showsStartPage)
+        }
         .onChange(of: allowsFloatingSidebar, initial: true) { _, allows in
             navigation.allowsCompactFloatingSidebar = allows
         }

@@ -1,0 +1,32 @@
+name: Set up mise
+description: Installs mise and the tools .config/mise/config.toml and global.json pin, and puts them on PATH for later steps.
+
+inputs:
+  tools:
+    description: The tools to install, space-separated, or empty for every pinned tool
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    # ADR 0001: CI installs only the downloads mise.lock pins by checksum
+    - name: Trust the repository's mise configuration and require its lock
+      shell: bash
+      run: printf 'MISE_TRUSTED_CONFIG_PATHS=%s\nMISE_LOCKED=1\n' "$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+
+    - name: Put Git Bash first on PATH
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: Add-Content -Path $env:GITHUB_PATH -Value "$env:ProgramFiles\Git\bin"
+
+    - name: Install only the requested tools
+      if: inputs.tools != ''
+      shell: bash
+      run: printf 'MISE_NO_HOOKS=1\nMISE_TASK_RUN_AUTO_INSTALL=false\n' >> "$GITHUB_ENV"
+
+    - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      with:
+        version: 2026.12.1
+        install_args: ${{ inputs.tools }}
+        # ADR 0001: mise-action's default cache key ignores global.json
+        cache_key_prefix: mise-v1-${{ hashFiles('global.json') }}
