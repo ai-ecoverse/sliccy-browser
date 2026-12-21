@@ -194,7 +194,7 @@ class Conflicted(MergeOutcome):
         listing = "\n".join(f"- `{name}`" for name in self.files)
         return (
             f"Merging {upstream.repository} `{release.tag}` conflicts in:\n\n{listing}\n\n"
-            + hand_merge(upstream, release, branch, "resolve the conflicts keeping both sides, ")
+            + hand_merge(upstream, release, branch, "resolving the conflicts and keeping both sides, ")
         )
 
 
@@ -216,7 +216,7 @@ def hand_merge(upstream: Upstream, release: Release, branch: str, resolve: str) 
     return (
         "The coordinator, who looks after the fork's upstream releases, merges it on this branch by hand, "
         + resolve
-        + "and push:\n\n```sh\n"
+        + "and pushes it:\n\n```sh\n"
         + f"git fetch --no-tags {upstream.url}.git refs/tags/{release.tag}:refs/upstream/{release.tag}\n"
         + f"git switch {branch} && git pull --ff-only\n"
         + f'git merge --no-ff --signoff -m "Merge upstream Crest {release.tag}" refs/upstream/{release.tag}\n'
