@@ -340,7 +340,7 @@ the same errno names as `code`. Paths are relative to the folder, and a path
 that climbs out is `EACCES`. Crest opens a path one folder at a time from a
 descriptor of the picked folder and never follows a link, so a link on the way
 is `ELOOP`, and nothing a page swaps in meanwhile leads outside. The kernel
-follows links itself. A mode outside `0o7777`, or a time more than 10,000 years from 1970, is `EINVAL`. Reads and
+follows links itself. A mode outside `0o7777`, or a time more than about 285 years from 1970, is `EINVAL`. Reads and
 writes move at most 1 MiB, as base64. A read-only transport refuses every
 change with `EROFS`.
 

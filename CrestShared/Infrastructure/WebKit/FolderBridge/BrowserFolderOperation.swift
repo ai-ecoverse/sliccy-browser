@@ -219,9 +219,10 @@ struct BrowserFolderReadLink: BrowserFolderOperation {
 /// `size` on a folder is `EISDIR`, and `size` or `mode` on a link `EINVAL`.
 /// A value no file can hold is `EINVAL` too.
 struct BrowserFolderSetAttr: BrowserFolderOperation {
-    /// The furthest from 1970 a time may lie, in seconds: 10,000 years
-    /// either way, far inside what `time_t` holds.
-    private static let mostSeconds = 315_576_000_000.0
+    /// The furthest from 1970 a time may lie, in seconds: about 285 years
+    /// either way, inside the 64-bit nanoseconds APFS keeps, so a time that
+    /// is set reads back as it was.
+    private static let mostSeconds = 9_000_000_000.0
 
     let path: String
     let size: Int64?

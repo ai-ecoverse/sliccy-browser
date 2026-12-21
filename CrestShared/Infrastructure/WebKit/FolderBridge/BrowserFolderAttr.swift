@@ -27,11 +27,14 @@ struct BrowserFolderAttr: Encodable, Equatable, Sendable {
         default: kind = "file"
         }
         size = Int64(status.st_size)
-        let nanoseconds = Int64(status.st_mtimespec.tv_sec) * 1_000_000_000 + Int64(status.st_mtimespec.tv_nsec)
-        mtime = Double(nanoseconds) / 1_000_000
+        // Seconds and nanoseconds stay apart: a file stamped past 2262, by
+        // a page or another app, holds more nanoseconds than 64 bits do.
+        let seconds = status.st_mtimespec.tv_sec
+        let nanoseconds = status.st_mtimespec.tv_nsec
+        mtime = Double(seconds) * 1000 + Double(nanoseconds) / 1_000_000
         mode = Int(status.st_mode & 0o7777)
         ino = UInt64(status.st_ino)
-        etag = "\(size)-\(nanoseconds)-\(ino)"
+        etag = "\(size)-\(seconds).\(nanoseconds)-\(ino)"
     }
 
     /// What `fstatat` says about `name` in the folder `directory`: a link
