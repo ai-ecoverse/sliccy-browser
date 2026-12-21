@@ -159,6 +159,15 @@ final class BrowserMacDevTools: DevToolsBrowsing {
         }
     }
 
+    /// The size of the frontmost normal window over `space`, or of a usual
+    /// window when none is open yet.
+    private func renderingSize(over space: SpaceModel) -> CGSize {
+        let window = application.stackedWindowIDs.lazy
+            .compactMap { self.application.windowCoordinator.existingModel(for: $0) }
+            .first { !$0.isTemporary && $0.browser.spaceModel(space.id) != nil }
+        return window?.pages.presentationWindow?.contentLayoutRect.size ?? CGSize(width: 1280, height: 800)
+    }
+
     private func reachable(_ id: String) -> (tab: TabStateModel, space: SpaceModel)? {
         guard let tabID = UUID(uuidString: id) else { return nil }
         return reachableTabs().first { $0.tab.id == tabID }
@@ -180,6 +189,15 @@ final class BrowserMacDevTools: DevToolsBrowsing {
         guard let webView = page.webKitView else {
             let isProtected: @MainActor (URL) -> Bool = { [weak self] url in self?.isProtected(url) ?? true }
             return EngineDevToolsPage(page: page.enginePage, isProtected: isProtected, events: events)
+        }
+        // A tab no window has shown has no size, so its page lays out to
+        // nothing and pictures nothing. It takes the size of the window over
+        // its Space, as it does for Crest's own agents, and lays out again
+        // before the client reads it.
+        if webView.window == nil, webView.frame.isEmpty,
+            page.enginePage.holdRendering(true, size: renderingSize(over: reached.space))
+        {
+            try? await Task.sleep(for: .milliseconds(150))
         }
         let document = WebKitDevToolsDocument.shared(
             for: webView, targetID: id, observesPage: true,
