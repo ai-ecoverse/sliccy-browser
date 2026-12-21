@@ -52,7 +52,9 @@ import sys
 import tempfile
 from typing import Callable, Optional
 
-REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
+# The checkout to work in: the script's own, unless FORK_UPSTREAM_CHECKOUT names
+# another, as when the workflow runs main's copy on a pull request's branch.
+REPOSITORY_ROOT = pathlib.Path(os.environ.get("FORK_UPSTREAM_CHECKOUT") or pathlib.Path(__file__).resolve().parents[2])
 UPSTREAM_FILE = ".github/fork/upstream.json"
 BRANCH_PREFIX = "upstream/crest-"
 BASE_BRANCH = "main"
@@ -80,11 +82,12 @@ BROAD_INPUTS = (
     ".config/mise",
 )
 # Run in a release's extracted script folder: imports the key script and
-# prints, as JSON, the paths its key hashes for every host it knows, and the
-# modules of the release it loaded to compute them, which are inputs too.
+# writes, as JSON to the file it is given, the paths its key hashes for every
+# host it knows, and the modules of the release it loaded to compute them,
+# which are inputs too. A file, because the script may print what it likes.
 READ_INPUTS = """
 import importlib.util, json, pathlib, sys
-root, script = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(sys.argv[2])
+root, script, answer = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
 sys.path.insert(0, str((root / script).parent))
 spec = importlib.util.spec_from_file_location("key_script", root / script)
 module = importlib.util.module_from_spec(spec)
@@ -102,8 +105,12 @@ for loaded in list(sys.modules.values()):
     location = getattr(loaded, "__file__", None)
     if location and pathlib.Path(location).resolve().is_relative_to(root):
         paths.append(str(pathlib.Path(location).resolve().relative_to(root)))
-print(json.dumps(sorted({str(path) for path in paths})))
+answer.write_text(json.dumps(sorted({str(path) for path in paths})))
 """
+# What the workflow writes into an upstream pull request's body lies between
+# these, so a later run replaces it and keeps what people add around it.
+BODY_START = "<!-- fork-upstream:start -->"
+BODY_END = "<!-- fork-upstream:end -->"
 BOT_NAME = "github-actions[bot]"
 BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
 
@@ -318,6 +325,18 @@ def open_pull_requests() -> list[PullRequest]:
     return [PullRequest(item["number"], item["headRefName"]) for item in listing]
 
 
+def pull_request_body(number: int) -> str:
+    return json.loads(gh("pr", "view", str(number), "--json", "body"))["body"] or ""
+
+
+def kept_around(body: str, generated: str) -> str:
+    """The body with the workflow's text between its markers replaced, and everything else kept."""
+    start, end = body.find(BODY_START), body.find(BODY_END)
+    if start < 0 or end < start:
+        return generated + ("\n\n" + body if body.strip() else "")
+    return body[:start] + generated + body[end + len(BODY_END) :]
+
+
 def remote_branch_exists(branch: str) -> bool:
     return git("ls-remote", "--exit-code", "--heads", "origin", branch, check=False).returncode == 0
 
@@ -398,7 +417,8 @@ class KeyInputs:
     def computed(treeish: str, script: str, files: list[str]) -> tuple[str, ...]:
         folder = str(pathlib.PurePosixPath(script).parent)
         wanted = [folder] + ([HOST_PROFILES] if any(path.startswith(HOST_PROFILES + "/") for path in files) else [])
-        with tempfile.TemporaryDirectory() as root:
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as answers:
+            answer = pathlib.Path(answers) / "inputs.json"
             archive = subprocess.run(
                 ["git", "archive", "--format=tar", treeish, *wanted], cwd=REPOSITORY_ROOT, capture_output=True
             )
@@ -407,16 +427,20 @@ class KeyInputs:
             if subprocess.run(["tar", "-x", "-C", root], input=archive.stdout, capture_output=True).returncode != 0:
                 return ()
             result = subprocess.run(
-                [sys.executable, "-c", READ_INPUTS, root, script],
+                [sys.executable, "-c", READ_INPUTS, root, script, str(answer)],
                 cwd=root,
                 capture_output=True,
                 text=True,
                 env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": root, "LANG": "C.UTF-8"},
             )
-        if result.returncode != 0:
+            try:
+                listed = json.loads(answer.read_text(encoding="utf-8")) if result.returncode == 0 else None
+            except (OSError, ValueError):
+                listed = None
+        if not isinstance(listed, list) or not all(isinstance(path, str) for path in listed):
             print(f"::notice::{treeish}:{script} couldn't list its inputs: {result.stderr.strip()[-300:]}")
             return ()
-        return tuple(json.loads(result.stdout))
+        return tuple(listed)
 
     def changed(self, names: list[str]) -> list[str]:
         return [path for path in self.paths if any(name == path or name.startswith(path + "/") for name in names)]
@@ -506,8 +530,10 @@ class Follow:
             print(self.body(current, release, outcome, branch))
             return outcome, "(dry run)"
         outcome = push_merge(branch, outcome, pushes_base=not existing)
+        generated = self.body(current, release, outcome, branch)
+        text = generated if mine is None else kept_around(pull_request_body(mine.number), generated)
         with tempfile.NamedTemporaryFile("w", suffix=".md", dir=os.environ.get("RUNNER_TEMP"), delete=False) as body:
-            body.write(self.body(current, release, outcome, branch))
+            body.write(text)
         if mine is None:
             url = gh(
                 "pr", "create", "--base", BASE_BRANCH, "--head", branch,
@@ -563,7 +589,7 @@ class Follow:
             else "The Fork upstream workflow opened and pushed this pull request with the workflow token, "
             "which starts no workflows: the coordinator closes and reopens it to run Fork CI and the reviews."
         )
-        return "\n\n".join(
+        return BODY_START + "\n\n" + "\n\n".join(
             (
                 f"Upstream Crest released {current.release_link(release)}. This moves `{UPSTREAM_FILE}` "
                 f"from `{current.release.tag}` to `{release.tag}` and merges the release into this branch.",
@@ -574,9 +600,10 @@ class Follow:
                 "later releases merge without replaying it.",
                 f"The Fork upstream workflow owns `{UPSTREAM_FILE}`; Renovate doesn't track it. The workflow "
                 "checks upstream's stable releases every day, keeps this one pull request on the newest, and "
-                "closes those of older releases.",
+                "closes those of older releases. It rewrites only the text between its markers, so what the "
+                "coordinator adds above or below them stays.",
             )
-        )
+        ) + "\n\n" + BODY_END
 
 
 # MARK: - Key inputs

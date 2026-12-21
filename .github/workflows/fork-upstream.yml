@@ -102,9 +102,15 @@ jobs:
           ref: ${{ github.event.pull_request.head.ref }}
           fetch-depth: 0
 
+      # The helper comes from the base branch, which reviewed it; a pull
+      # request's branch may predate it or change it.
       - name: Merge the release the pull request names
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           BRANCH: ${{ github.event.pull_request.head.ref }}
-        run: python3 .github/fork/upstream.py merge --pull-request "$PR" --branch "$BRANCH"
+          BASE: ${{ github.event.pull_request.base.sha }}
+          FORK_UPSTREAM_CHECKOUT: ${{ github.workspace }}
+        run: |
+          git show "$BASE:.github/fork/upstream.py" > "$RUNNER_TEMP/upstream.py"
+          python3 "$RUNNER_TEMP/upstream.py" merge --pull-request "$PR" --branch "$BRANCH"
