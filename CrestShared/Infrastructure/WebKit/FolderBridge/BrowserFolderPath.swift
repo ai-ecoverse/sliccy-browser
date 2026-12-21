@@ -3,9 +3,11 @@ import Foundation
 
 /// A path a page names inside a folder: relative, `/`-separated, with `""`
 /// for the folder itself. It never climbs out, so `..`, a leading `/` and NUL
-/// are refused. Its parent is resolved through every link and must still lie
-/// inside the folder, while its last component is taken as it is, so an
-/// operation on a link acts on the link and the kernel follows links itself.
+/// are refused. It is opened one folder at a time from a descriptor of the
+/// folder, never following a link, and the call acts on its last component
+/// relative to the folder it is in. So nothing a page swaps in meanwhile, on
+/// this connection or another, leads anywhere else, and the kernel follows
+/// links itself.
 struct BrowserFolderPath: Sendable {
     // MARK: - Variables
 
@@ -33,16 +35,25 @@ struct BrowserFolderPath: Sendable {
 
     // MARK: - Actions - Resolving
 
-    /// The full path of this one under `root`, a folder's real path, with its
-    /// parent's links resolved. A parent that leads out of `root` is
-    /// refused.
-    func resolved(in root: String) throws(BrowserFolderFailure) -> String {
-        guard let last = components.last else { return root }
-        let parentPath = ([root] + components.dropLast()).joined(separator: "/")
-        guard let real = realpath(parentPath, nil) else { throw .last }
-        defer { free(real) }
-        let parent = String(cString: real)
-        guard parent == root || parent.hasPrefix(root + "/") else { throw .outside }
-        return parent + "/" + last
+    /// Runs `body` with a descriptor of the folder this path is in, opened
+    /// from `root` without following a link, and the path's last component,
+    /// `.` for the folder itself. A link or a file on the way is refused.
+    func withParent<T>(
+        in root: Int32, _ body: (Int32, String) throws(BrowserFolderFailure) -> T
+    ) throws(BrowserFolderFailure) -> T {
+        guard let last = components.last else { return try body(root, ".") }
+        var directory = root
+        defer { if directory != root { Darwin.close(directory) } }
+        for component in components.dropLast() {
+            let next = openat(directory, component, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+            guard next >= 0 else {
+                let failure = BrowserFolderFailure.last
+                let isLink = (try? BrowserFolderAttr(at: directory, name: component))?.isSymlink == true
+                throw isLink ? BrowserFolderFailure(errno: ELOOP) : failure
+            }
+            if directory != root { Darwin.close(directory) }
+            directory = next
+        }
+        return try body(directory, last)
     }
 }

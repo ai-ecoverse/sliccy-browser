@@ -38,8 +38,8 @@ actor BrowserFolderConnection {
 
     nonisolated let capabilities: Capabilities
     nonisolated let changes: BrowserFolderChanges
-    /// The folder's real path, which every path resolves under.
-    let root: String
+    /// A descriptor of the folder, which every path is opened from.
+    let root: Int32
     let isReadOnly: Bool
     private let url: URL
     private let isScoped: Bool
@@ -58,12 +58,13 @@ actor BrowserFolderConnection {
             if isScoped { url.stopAccessingSecurityScopedResource() }
             throw failure
         }
-        let root = String(cString: real)
+        let rootPath = String(cString: real)
         free(real)
-        var status = stat()
-        guard stat(root, &status) == 0, status.st_mode & S_IFMT == S_IFDIR else {
+        let root = Darwin.open(rootPath, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        guard root >= 0 else {
+            let failure = BrowserFolderFailure.last
             if isScoped { url.stopAccessingSecurityScopedResource() }
-            throw BrowserFolderFailure(errno: ENOTDIR)
+            throw failure
         }
         let caseSensitive = (try? url.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]))?
             .volumeSupportsCaseSensitiveNames
@@ -72,7 +73,7 @@ actor BrowserFolderConnection {
         self.root = root
         isReadOnly = readonly
         capabilities = Capabilities(maxIo: Self.maxIo, caseInsensitive: caseSensitive == false, readonly: readonly)
-        changes = BrowserFolderChanges(url: url, root: root)
+        changes = BrowserFolderChanges(url: url, root: rootPath)
     }
 
     // MARK: - Actions - Calls
@@ -94,8 +95,11 @@ actor BrowserFolderConnection {
         guard offset >= 0, size >= 0, size <= Self.maxIo else { throw .invalid }
         let handle = try handle(fh)
         if let descriptor = handle.descriptor { return try Self.read(descriptor, offset: offset, size: size) }
-        let descriptor = Darwin.open(try full(handle.path), O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
-        guard descriptor >= 0 else { throw .last }
+        let descriptor = try at(handle.path) { (directory, name) throws(BrowserFolderFailure) in
+            let descriptor = openat(directory, name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC)
+            guard descriptor >= 0 else { throw .last }
+            return descriptor
+        }
         defer { Darwin.close(descriptor) }
         if let ifMatch, try BrowserFolderAttr(descriptor: descriptor).etag != ifMatch { throw .stale }
         return try Self.read(descriptor, offset: offset, size: size)
@@ -130,6 +134,7 @@ actor BrowserFolderConnection {
         }
         handles.removeAll()
         changes.close()
+        Darwin.close(root)
         if isScoped { url.stopAccessingSecurityScopedResource() }
     }
 
@@ -153,9 +158,12 @@ actor BrowserFolderConnection {
 
     // MARK: - Actions - Paths
 
-    /// Where `path` lies on this device.
-    func full(_ path: BrowserFolderPath) throws(BrowserFolderFailure) -> String {
-        try path.resolved(in: root)
+    /// Runs `body` with a descriptor of the folder `path` is in and its last
+    /// component, opened from the folder without following a link.
+    func at<T>(
+        _ path: BrowserFolderPath, _ body: (Int32, String) throws(BrowserFolderFailure) -> T
+    ) throws(BrowserFolderFailure) -> T {
+        try path.withParent(in: root, body)
     }
 
     private func handle(_ fh: Int) throws(BrowserFolderFailure) -> Handle {

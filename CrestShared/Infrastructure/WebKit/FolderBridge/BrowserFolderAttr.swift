@@ -34,10 +34,11 @@ struct BrowserFolderAttr: Encodable, Equatable, Sendable {
         etag = "\(size)-\(nanoseconds)-\(ino)"
     }
 
-    /// What `lstat` says about `path`: the link itself, never what it names.
-    init(linkAt path: String) throws(BrowserFolderFailure) {
+    /// What `fstatat` says about `name` in the folder `directory`: a link
+    /// itself, never what it names.
+    init(at directory: Int32, name: String) throws(BrowserFolderFailure) {
         var status = stat()
-        guard lstat(path, &status) == 0 else { throw .last }
+        guard fstatat(directory, name, &status, AT_SYMLINK_NOFOLLOW) == 0 else { throw .last }
         self.init(status)
     }
 

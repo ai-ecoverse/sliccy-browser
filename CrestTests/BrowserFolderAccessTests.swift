@@ -5,6 +5,7 @@ import XCTest
 /// A folder a person hands a page reaches only that page's origin in that
 /// Space, and a page never reaches past the folder: not by climbing out, not
 /// through a link inside it, and not by writing through a read-only grant.
+/// A value no file can hold is refused, not trapped on.
 @MainActor
 final class BrowserFolderAccessTests: XCTestCase {
     private var root: URL!
@@ -56,18 +57,21 @@ final class BrowserFolderAccessTests: XCTestCase {
 
         await assertRefused(connection, BrowserFolderStat(path: "../outside/secret.txt"), with: "EACCES")
         await assertRefused(connection, BrowserFolderStat(path: "/etc/hosts"), with: "EACCES")
-        await assertRefused(connection, BrowserFolderStat(path: "escape/secret.txt"), with: "EACCES")
+        await assertRefused(connection, BrowserFolderStat(path: "escape/secret.txt"), with: "ELOOP")
         await assertRefused(
             connection,
             BrowserFolderOpen(
                 path: "escape/new.txt", write: true, create: true, truncate: nil, exclusive: nil, mode: nil, owner: nil),
-            with: "EACCES")
+            with: "ELOOP")
         await assertRefused(
             connection,
             BrowserFolderOpen(
                 path: "escape", write: nil, create: nil, truncate: nil, exclusive: nil, mode: nil, owner: nil),
             with: "ELOOP")
         await assertRefused(connection, BrowserFolderRemoveDirectory(path: ""), with: "EBUSY")
+        await assertRefused(
+            connection, BrowserFolderSetAttr(path: "", size: nil, mode: nil, mtime: 1e20, atime: nil), with: "EINVAL")
+        await assertRefused(connection, BrowserFolderMakeDirectory(path: "made", mode: -1), with: "EINVAL")
         XCTAssertFalse(FileManager.default.fileExists(atPath: outside.appendingPathComponent("new.txt").path))
     }
 

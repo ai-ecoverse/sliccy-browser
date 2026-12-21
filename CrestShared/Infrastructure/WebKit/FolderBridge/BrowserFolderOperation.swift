@@ -50,6 +50,20 @@ enum BrowserFolderAnswer {
     }
 }
 
+/// Permission bits a page asks for, which must be ones a file can have.
+struct BrowserFolderMode: Sendable {
+    // MARK: - Variables
+
+    let value: mode_t
+
+    // MARK: - Initializers
+
+    init(_ bits: Int) throws(BrowserFolderFailure) {
+        guard (0...0o7777).contains(bits) else { throw .invalid }
+        value = mode_t(bits)
+    }
+}
+
 /// `{op: "stat", path}`: the attr of the path itself, a link included.
 struct BrowserFolderStat: BrowserFolderOperation {
     let path: String
@@ -57,7 +71,9 @@ struct BrowserFolderStat: BrowserFolderOperation {
     var writes: Bool { false }
 
     func perform(on folder: isolated BrowserFolderConnection) throws(BrowserFolderFailure) -> any Encodable & Sendable {
-        try BrowserFolderAttr(linkAt: folder.full(BrowserFolderPath(path)))
+        try folder.at(BrowserFolderPath(path)) { (directory, name) throws(BrowserFolderFailure) in
+            try BrowserFolderAttr(at: directory, name: name)
+        }
     }
 }
 
@@ -69,16 +85,23 @@ struct BrowserFolderList: BrowserFolderOperation {
     var writes: Bool { false }
 
     func perform(on folder: isolated BrowserFolderConnection) throws(BrowserFolderFailure) -> any Encodable & Sendable {
-        let full = try folder.full(BrowserFolderPath(path))
-        guard try BrowserFolderAttr(linkAt: full).isDirectory else { throw BrowserFolderFailure(errno: ENOTDIR) }
-        guard let directory = opendir(full) else { throw .last }
-        defer { closedir(directory) }
+        let listed = try folder.at(BrowserFolderPath(path)) { (directory, name) throws(BrowserFolderFailure) in
+            let opened = openat(directory, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+            guard opened >= 0 else { throw .last }
+            return opened
+        }
+        guard let stream = fdopendir(listed) else {
+            let failure = BrowserFolderFailure.last
+            Darwin.close(listed)
+            throw failure
+        }
+        defer { closedir(stream) }
         var entries: [BrowserFolderAnswer.Entry] = []
-        while let entry = readdir(directory) {
+        while let entry = readdir(stream) {
             let name = withUnsafeBytes(of: entry.pointee.d_name) { bytes in
                 String(decoding: bytes.prefix(Int(entry.pointee.d_namlen)), as: UTF8.self)
             }
-            guard name != ".", name != "..", let attr = try? BrowserFolderAttr(linkAt: full + "/" + name) else {
+            guard name != ".", name != "..", let attr = try? BrowserFolderAttr(at: listed, name: name) else {
                 continue
             }
             entries.append(BrowserFolderAnswer.Entry(name: name, attr: attr))
@@ -95,7 +118,10 @@ struct BrowserFolderMakeDirectory: BrowserFolderOperation {
     func perform(on folder: isolated BrowserFolderConnection) throws(BrowserFolderFailure) -> any Encodable & Sendable {
         let path = try BrowserFolderPath(path)
         guard !path.isRoot else { throw BrowserFolderFailure(errno: EEXIST) }
-        guard mkdir(try folder.full(path), mode_t(mode ?? 0o777)) == 0 else { throw .last }
+        let mode = try BrowserFolderMode(mode ?? 0o777)
+        try folder.at(path) { (directory, name) throws(BrowserFolderFailure) in
+            guard mkdirat(directory, name, mode.value) == 0 else { throw .last }
+        }
         folder.changes.changed([path])
         return BrowserFolderAnswer.Empty()
     }
@@ -108,7 +134,9 @@ struct BrowserFolderRemoveDirectory: BrowserFolderOperation {
     func perform(on folder: isolated BrowserFolderConnection) throws(BrowserFolderFailure) -> any Encodable & Sendable {
         let path = try BrowserFolderPath(path)
         guard !path.isRoot else { throw .root }
-        guard rmdir(try folder.full(path)) == 0 else { throw .last }
+        try folder.at(path) { (directory, name) throws(BrowserFolderFailure) in
+            guard unlinkat(directory, name, AT_REMOVEDIR) == 0 else { throw .last }
+        }
         folder.changes.changed([path])
         return BrowserFolderAnswer.Empty()
     }
@@ -121,9 +149,12 @@ struct BrowserFolderUnlink: BrowserFolderOperation {
     func perform(on folder: isolated BrowserFolderConnection) throws(BrowserFolderFailure) -> any Encodable & Sendable {
         let path = try BrowserFolderPath(path)
         guard !path.isRoot else { throw .root }
-        let full = try folder.full(path)
-        guard try !BrowserFolderAttr(linkAt: full).isDirectory else { throw BrowserFolderFailure(errno: EISDIR) }
-        guard unlink(full) == 0 else { throw .last }
+        try folder.at(path) { (directory, name) throws(BrowserFolderFailure) in
+            guard try !BrowserFolderAttr(at: directory, name: name).isDirectory else {
+                throw BrowserFolderFailure(errno: EISDIR)
+            }
+            guard unlinkat(directory, name, 0) == 0 else { throw .last }
+        }
         folder.changes.changed([path])
         return BrowserFolderAnswer.Empty()
     }
@@ -138,7 +169,13 @@ struct BrowserFolderRename: BrowserFolderOperation {
         let source = try BrowserFolderPath(from)
         let destination = try BrowserFolderPath(to)
         guard !source.isRoot, !destination.isRoot else { throw .root }
-        guard rename(try folder.full(source), try folder.full(destination)) == 0 else { throw .last }
+        try folder.at(source) { (sourceDirectory, sourceName) throws(BrowserFolderFailure) in
+            try folder.at(destination) { (destinationDirectory, destinationName) throws(BrowserFolderFailure) in
+                guard renameat(sourceDirectory, sourceName, destinationDirectory, destinationName) == 0 else {
+                    throw .last
+                }
+            }
+        }
         folder.changes.changed([source, destination])
         return BrowserFolderAnswer.Empty()
     }
@@ -153,7 +190,9 @@ struct BrowserFolderSymlink: BrowserFolderOperation {
         let path = try BrowserFolderPath(path)
         guard !target.contains("\0") else { throw .invalid }
         guard !path.isRoot else { throw BrowserFolderFailure(errno: EEXIST) }
-        guard symlink(target, try folder.full(path)) == 0 else { throw .last }
+        try folder.at(path) { (directory, name) throws(BrowserFolderFailure) in
+            guard symlinkat(target, directory, name) == 0 else { throw .last }
+        }
         folder.changes.changed([path])
         return BrowserFolderAnswer.Empty()
     }
@@ -166,18 +205,24 @@ struct BrowserFolderReadLink: BrowserFolderOperation {
     var writes: Bool { false }
 
     func perform(on folder: isolated BrowserFolderConnection) throws(BrowserFolderFailure) -> any Encodable & Sendable {
-        let full = try folder.full(BrowserFolderPath(path))
-        var buffer = [UInt8](repeating: 0, count: Int(PATH_MAX) + 1)
-        let count = buffer.withUnsafeMutableBufferPointer { readlink(full, $0.baseAddress!, $0.count) }
-        guard count >= 0 else { throw .last }
-        return BrowserFolderAnswer.Link(target: String(decoding: buffer.prefix(count), as: UTF8.self))
+        try folder.at(BrowserFolderPath(path)) { (directory, name) throws(BrowserFolderFailure) in
+            var buffer = [UInt8](repeating: 0, count: Int(PATH_MAX) + 1)
+            let count = buffer.withUnsafeMutableBufferPointer { readlinkat(directory, name, $0.baseAddress!, $0.count) }
+            guard count >= 0 else { throw .last }
+            return BrowserFolderAnswer.Link(target: String(decoding: buffer.prefix(count), as: UTF8.self))
+        }
     }
 }
 
 /// `{op: "setattr", path, size?, mode?, mtime?, atime?}`: `size` truncates or
 /// extends with zeros, then `mode` and the times, in milliseconds, apply.
 /// `size` on a folder is `EISDIR`, and `size` or `mode` on a link `EINVAL`.
+/// A value no file can hold is `EINVAL` too.
 struct BrowserFolderSetAttr: BrowserFolderOperation {
+    /// The furthest from 1970 a time may lie, in milliseconds: about the
+    /// year 33,000, well inside what nanoseconds in 64 bits can hold.
+    private static let mostMilliseconds = 1e15
+
     let path: String
     let size: Int64?
     let mode: Int?
@@ -186,27 +231,36 @@ struct BrowserFolderSetAttr: BrowserFolderOperation {
 
     func perform(on folder: isolated BrowserFolderConnection) throws(BrowserFolderFailure) -> any Encodable & Sendable {
         let path = try BrowserFolderPath(path)
-        let full = try folder.full(path)
-        let attr = try BrowserFolderAttr(linkAt: full)
-        if size != nil || mode != nil, attr.isSymlink { throw BrowserFolderFailure(errno: EINVAL) }
-        if let size {
-            guard !attr.isDirectory else { throw BrowserFolderFailure(errno: EISDIR) }
-            guard size >= 0 else { throw BrowserFolderFailure.invalid }
-            guard truncate(full, off_t(size)) == 0 else { throw BrowserFolderFailure.last }
-        }
-        if let mode, chmod(full, mode_t(mode & 0o7777)) != 0 { throw .last }
-        if mtime != nil || atime != nil {
-            let times = [Self.time(atime), Self.time(mtime)]
-            guard utimensat(AT_FDCWD, full, times, AT_SYMLINK_NOFOLLOW) == 0 else { throw .last }
+        let mode = try mode.map { (mode) throws(BrowserFolderFailure) in try BrowserFolderMode(mode) }
+        let times = try [atime, mtime].map { (time) throws(BrowserFolderFailure) in try Self.time(time) }
+        if let size, size < 0 { throw .invalid }
+        try folder.at(path) { (directory, name) throws(BrowserFolderFailure) in
+            let attr = try BrowserFolderAttr(at: directory, name: name)
+            if size != nil || mode != nil, attr.isSymlink { throw BrowserFolderFailure(errno: EINVAL) }
+            if let size {
+                guard !attr.isDirectory else { throw BrowserFolderFailure(errno: EISDIR) }
+                let file = openat(directory, name, O_WRONLY | O_NOFOLLOW | O_CLOEXEC)
+                guard file >= 0 else { throw .last }
+                defer { Darwin.close(file) }
+                guard ftruncate(file, off_t(size)) == 0 else { throw .last }
+            }
+            if let mode, fchmodat(directory, name, mode.value, AT_SYMLINK_NOFOLLOW) != 0 { throw .last }
+            if mtime != nil || atime != nil {
+                guard utimensat(directory, name, times, AT_SYMLINK_NOFOLLOW) == 0 else { throw .last }
+            }
         }
         folder.changes.changed([path])
         return BrowserFolderAnswer.Empty()
     }
 
-    private static func time(_ milliseconds: Double?) -> timespec {
+    private static func time(_ milliseconds: Double?) throws(BrowserFolderFailure) -> timespec {
         guard let milliseconds else { return timespec(tv_sec: 0, tv_nsec: Int(UTIME_OMIT)) }
+        guard milliseconds.isFinite, abs(milliseconds) < mostMilliseconds else { throw .invalid }
         let nanoseconds = Int64((milliseconds * 1_000_000).rounded())
-        return timespec(tv_sec: Int(nanoseconds / 1_000_000_000), tv_nsec: Int(nanoseconds % 1_000_000_000))
+        let (seconds, remainder) = nanoseconds.quotientAndRemainder(dividingBy: 1_000_000_000)
+        return remainder < 0
+            ? timespec(tv_sec: Int(seconds - 1), tv_nsec: Int(remainder + 1_000_000_000))
+            : timespec(tv_sec: Int(seconds), tv_nsec: Int(remainder))
     }
 }
 
@@ -216,7 +270,7 @@ struct BrowserFolderStatfs: BrowserFolderOperation {
 
     func perform(on folder: isolated BrowserFolderConnection) throws(BrowserFolderFailure) -> any Encodable & Sendable {
         var space = statfs()
-        guard statfs(folder.root, &space) == 0 else { throw .last }
+        guard fstatfs(folder.root, &space) == 0 else { throw .last }
         return BrowserFolderAnswer.Space(
             bsize: UInt64(space.f_bsize), blocks: UInt64(space.f_blocks), bfree: UInt64(space.f_bfree),
             bavail: UInt64(space.f_bavail))
@@ -245,19 +299,24 @@ struct BrowserFolderOpen: BrowserFolderOperation {
 
     func perform(on folder: isolated BrowserFolderConnection) throws(BrowserFolderFailure) -> any Encodable & Sendable {
         let path = try BrowserFolderPath(path)
-        let full = try folder.full(path)
         guard writes else {
-            let attr = try BrowserFolderAttr(linkAt: full)
+            let attr = try folder.at(path) { (directory, name) throws(BrowserFolderFailure) in
+                try BrowserFolderAttr(at: directory, name: name)
+            }
             guard !attr.isSymlink else { throw BrowserFolderFailure(errno: ELOOP) }
             guard !attr.isDirectory else { throw BrowserFolderFailure(errno: EISDIR) }
             return BrowserFolderAnswer.Opened(fh: try folder.keep(path, descriptor: nil), attr: attr)
         }
+        let mode = try BrowserFolderMode(mode ?? owner?.mode ?? 0o666)
         var flags = O_NOFOLLOW | O_CLOEXEC | (write == true ? O_RDWR : O_RDONLY)
         if create == true { flags |= O_CREAT }
         if exclusive == true { flags |= O_EXCL }
         if truncate == true { flags |= O_TRUNC }
-        let descriptor = Darwin.open(full, flags, mode_t((mode ?? owner?.mode ?? 0o666) & 0o7777))
-        guard descriptor >= 0 else { throw .last }
+        let descriptor = try folder.at(path) { (directory, name) throws(BrowserFolderFailure) in
+            let descriptor = openat(directory, name, flags, mode.value)
+            guard descriptor >= 0 else { throw .last }
+            return descriptor
+        }
         let attr: BrowserFolderAttr
         do {
             attr = try BrowserFolderAttr(descriptor: descriptor)

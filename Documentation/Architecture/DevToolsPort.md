@@ -336,9 +336,11 @@ again without asking.
 A transport's calls are the hostfs operations, as slicc-node answers them
 (`stat`, `list`, `mkdir`, `rmdir`, `unlink`, `rename`, `symlink`, `readlink`,
 `setattr`, `statfs`, `open`, `read`, `write` and `release`), and fail with
-the same errno names as `code`. Paths are relative to the folder. A path that
-climbs out, or whose parent leads out through a link, is `EACCES`, and the last
-component is never followed, so the kernel follows links itself. Reads and
+the same errno names as `code`. Paths are relative to the folder, and a path
+that climbs out is `EACCES`. Crest opens a path one folder at a time from a
+descriptor of the picked folder and never follows a link, so a link on the way
+is `ELOOP`, and nothing a page swaps in meanwhile leads outside. The kernel
+follows links itself. A mode or time no file can hold is `EINVAL`. Reads and
 writes move at most 1 MiB, as base64. A read-only transport refuses every
 change with `EROFS`.
 
