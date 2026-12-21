@@ -1,16 +1,28 @@
 name: Fork upstream
 
-# Renovate opens a pull request that moves .github/fork/upstream.json to a new
-# stable upstream release. This merges that release into the pull request's
-# branch, as a real merge, so the fork keeps upstream's history and later
-# releases merge without replaying it. Merge the pull request itself with a
-# merge commit, never a squash, for the same reason.
+# The fork follows upstream Crest's stable vX.Y.Z releases, and this workflow
+# owns .github/fork/upstream.json, the release it follows; Renovate doesn't
+# track it. Every day, and on demand, it moves upstream.json to upstream's
+# newest stable release in one pull request from upstream/crest-vX.Y.Z, and
+# merges the release into that branch as a real merge, so the fork keeps
+# upstream's history and later releases merge without replaying it. Merge the
+# pull request with a merge commit, never a squash, for the same reason.
 #
-# A push with the workflow token starts no workflow, so once the merge is on
-# the branch, close and reopen the pull request to run Fork CI and the reviews
-# on it.
+# With the workflow token, a push or pull request starts no workflow, so a
+# maintainer closes and reopens the pull request to run Fork CI and the
+# reviews on it. GitHub also refuses that token a push that changes a
+# workflow, which almost every upstream release does: the pull request then
+# says how to merge the release by hand. A FORK_UPSTREAM_TOKEN secret, a token
+# with contents, pull requests and workflows write access to this repository,
+# lifts both limits.
+#
+# A pull request made by hand that moves upstream.json gets the release merged
+# into its branch the same way; .github/fork/upstream.py does both.
 
 on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
   pull_request:
     types: [opened, synchronize, reopened]
     paths: [.github/fork/upstream.json]
@@ -19,16 +31,40 @@ permissions:
   contents: write
   pull-requests: write
 
-concurrency:
-  group: fork-upstream-${{ github.event.pull_request.number }}
-  cancel-in-progress: false
-
 jobs:
+  follow:
+    name: Follow upstream's newest stable release
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: fork-upstream-follow
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.FORK_UPSTREAM_TOKEN || github.token }}
+
+      - name: Open or update the upstream release's pull request
+        env:
+          GH_TOKEN: ${{ secrets.FORK_UPSTREAM_TOKEN || github.token }}
+          TOKEN_STARTS_WORKFLOWS: ${{ secrets.FORK_UPSTREAM_TOKEN != '' }}
+        run: python3 .github/fork/upstream.py follow
+
   merge:
     name: Merge the upstream release
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # The follow job merges into its own upstream/crest-* branches.
+    if: >-
+      github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && !startsWith(github.event.pull_request.head.ref, 'upstream/crest-')
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:
+      group: fork-upstream-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,37 +76,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           BRANCH: ${{ github.event.pull_request.head.ref }}
-        run: |
-          set -euo pipefail
-          read -r repository release < <(python3 -c 'import json; d = json.load(open(".github/fork/upstream.json")); print(d["repository"], d["release"])')
-          [[ "$release" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$release is not a vX.Y.Z release"; exit 1; }
-          [[ "$repository" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "::error::$repository is not owner/name"; exit 1; }
-          git fetch --no-tags "https://github.com/$repository.git" "refs/tags/$release:refs/upstream/$release"
-          if git merge-base --is-ancestor "refs/upstream/$release" HEAD; then
-            echo "The branch already holds $repository $release."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git merge --no-ff --no-edit -m "Merge upstream Crest $release" "refs/upstream/$release"; then
-            mapfile -t conflicts < <(git diff --name-only --diff-filter=U)
-            git merge --abort
-            {
-              echo "Merging $repository \`$release\` into this branch conflicts in:"
-              echo
-              # shellcheck disable=SC2016
-              printf -- '- `%s`\n' "${conflicts[@]}"
-              echo
-              echo "Merge it here by hand (\`git merge $release\` from upstream), keeping both sides, then push. A push to this branch also stops Renovate from rewriting it."
-            } > "$RUNNER_TEMP/comment.md"
-            gh pr comment "$PR" --body-file "$RUNNER_TEMP/comment.md"
-            echo "::error::$release conflicts with the fork; see the pull request comment"
-            exit 1
-          fi
-          git push origin "HEAD:$BRANCH"
-          {
-            echo "Merged $repository \`$release\` into this branch as \`$(git rev-parse --short HEAD)\`."
-            echo
-            echo "Close and reopen this pull request to run Fork CI and the reviews on the merge, and merge it with a merge commit, not a squash."
-          } > "$RUNNER_TEMP/comment.md"
-          gh pr comment "$PR" --body-file "$RUNNER_TEMP/comment.md"
+        run: python3 .github/fork/upstream.py merge --pull-request "$PR" --branch "$BRANCH"
