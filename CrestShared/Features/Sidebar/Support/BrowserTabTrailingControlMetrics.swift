@@ -11,7 +11,7 @@ struct BrowserTabTrailingControlMetrics: Equatable, Sendable {
     let glyphSize: CGFloat
     let glyphWeight: Font.Weight
 
-    /// Whether the control stays on screen regardless of hover and selection.
+    /// Whether the control stays on screen regardless of hover.
     let isAlwaysVisible: Bool
 
     /// The opacity a visible close control rests at on a row that is not
@@ -32,7 +32,7 @@ struct BrowserTabTrailingControlMetrics: Equatable, Sendable {
     let usesChromeControlStyle: Bool
 
     /// A pointer shell: the chrome control size, a light glyph, and a control
-    /// that waits for hover or selection before it appears.
+    /// that waits for hover before it appears.
     ///
     /// The target stays tied to `CrestLayout.minimumHitTarget` rather than to a
     /// number, because every other pointer control in the chrome is sized from
@@ -60,14 +60,8 @@ struct BrowserTabTrailingControlMetrics: Equatable, Sendable {
         usesChromeControlStyle: false
     )
 
-    /// Whether the control is drawn at all, given what the row can tell the
-    /// reader about itself right now.
-    ///
-    /// Selection counts alongside hover because the selected row is the one a
-    /// reader is most likely to want to close, and it is the one row a pointer
-    /// shell can reveal the control on without a pointer being there.
-    func isRevealed(isHovering: Bool, isSelected: Bool) -> Bool {
-        isAlwaysVisible || isHovering || isSelected
+    func isRevealed(isHovering: Bool) -> Bool {
+        isAlwaysVisible || isHovering
     }
 
     /// The opacity a revealed close control draws at.

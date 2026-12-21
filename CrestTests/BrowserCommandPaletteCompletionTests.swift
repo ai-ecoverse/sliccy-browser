@@ -7,9 +7,10 @@ import XCTest
 final class BrowserCommandPaletteCompletionTests: XCTestCase {
     func testLiveLockSelectionSpaceAndProfileChangesHideAndRejectCompletion() async {
         let tab = TabState.Seed(title: "Example", url: URL(string: "https://example.com/path"), placement: .current)
-        let original = makeSpace(tab)
-        let other = makeSpace(
-            TabState.Seed(title: "Private", url: URL(string: "https://secret.example/path"), placement: .current))
+        let original = makeSpace([tab])
+        let other = makeSpace([
+            TabState.Seed(title: "Private", url: URL(string: "https://secret.example/path"), placement: .current)
+        ])
         let browser = BrowserStore(
             seed: SessionState.Seed(spaces: [original, other]),
             showing: original.id, tabs: [original.id: tab.id])
@@ -42,9 +43,32 @@ final class BrowserCommandPaletteCompletionTests: XCTestCase {
         XCTAssertFalse(model.acceptURLCompletion())
     }
 
+    func testTabAfterABurstOfEditsAcceptsTheLastEditsCompletion() async {
+        let tabs = ["alpha", "bravo", "delta"].map {
+            TabState.Seed(title: $0, url: URL(string: "https://\($0).example/"), placement: .current)
+        }
+        let space = makeSpace(tabs)
+        let browser = BrowserStore(
+            seed: SessionState.Seed(spaces: [space]), showing: space.id, tabs: [space.id: tabs[0].id])
+        let model = BrowserCommandPaletteModel(
+            browser: browser, space: browser.spaceModel(space.id), selectedTabID: tabs[0].id, initialQuery: "",
+            commands: nil, isSourceAvailable: { _ in true }, dismiss: {})
+        var accepted: [String] = []
+        model.applyCompletion = { text, _ in accepted.append(text) }
+
+        for text in ["alp", "bra", "del"] {
+            model.updateCompletionEditing(
+                text: text, selection: NSRange(location: text.utf16.count, length: 0), isComposing: false)
+        }
+        model.pressTab()
+        await model.waitForPendingResults()
+
+        XCTAssertEqual(accepted, ["ta.example"])
+    }
+
     func testOversizedClipboardDoesNotPreventPaletteFromOpening() {
         let tab = TabState.Seed(title: "Example", url: URL(string: "https://example.com/path"), placement: .current)
-        let space = makeSpace(tab)
+        let space = makeSpace([tab])
         let browser = BrowserStore(
             seed: SessionState.Seed(spaces: [space]), showing: space.id, tabs: [space.id: tab.id])
         let preferenceStore = BrowserAppPreferenceStore.shared
@@ -77,10 +101,10 @@ final class BrowserCommandPaletteCompletionTests: XCTestCase {
         XCTAssertEqual(paletteWithoutPaste.items, openPalette(clipboard: "").items)
     }
 
-    private func makeSpace(_ tab: TabState.Seed) -> SpaceState.Seed {
+    private func makeSpace(_ tabs: [TabState.Seed]) -> SpaceState.Seed {
         SpaceState.Seed(
             name: "Current", symbol: "globe", accent: .indigo, folders: [],
-            tabs: [tab])
+            tabs: tabs)
     }
 
 }

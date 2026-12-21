@@ -3,20 +3,25 @@ import SwiftUI
 /// What a sidebar tab row draws inside its surface: the tab, and the one
 /// control that puts it away.
 struct BrowserSidebarTabRowContent: View {
+    // MARK: - Variables
+
     let configuration: BrowserSidebarTabRowConfiguration
     let interaction: BrowserSidebarTabRowInteractionContext
 
     @Environment(\.sidebarRowContentIndent) private var folderIndent
 
+    // MARK: - Actions - Drawing
+
     var body: some View {
-        HStack(spacing: configuration.metrics.contentSpacing) {
-            leadingContent
-            BrowserSidebarTabTrailingControl(
-                configuration: configuration,
-                isHovering: interaction.isHovering
+        leadingContent
+            .modifier(
+                BrowserSidebarTabTrailingControl(
+                    configuration: configuration,
+                    isHovering: interaction.isHovering,
+                    isRenaming: interaction.isRenaming
+                )
             )
             .padding(.trailing, configuration.metrics.contentTrailingInset)
-        }
     }
 
     @ViewBuilder

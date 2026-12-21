@@ -127,11 +127,10 @@ struct BrowserSidebarTabActions {
         syncPagesAfterMutation()
     }
 
-    /// Whether the Space is the one shown, unlocked, and has a folder open to
+    /// Whether the actions may act on the Space and it has a folder open to
     /// collapse.
     var canCollapseAllFolders: Bool {
-        actingSpace != nil
-            && browser.allows(.collapseAllFolders)
+        actingSpace?.folders.models.contains(where: \.collapsesWithAll) == true
     }
 
     /// Collapses every open folder of the Space, however deep, leaving its

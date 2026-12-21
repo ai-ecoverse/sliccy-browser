@@ -41,6 +41,15 @@ internal sealed partial class Device {
                 question.Detail, locked));
     }
 
+    /// The details of `permission` whose own Allow (`grants`) or Block a
+    /// Space keeps at `origin` and that decide their requests, as Site
+    /// Controls shows them.
+    internal IReadOnlyList<string> DecidingDetails(Guid spaceId, SiteOrigin origin, SitePermission permission, bool grants) {
+        var (keeps, locked) = ChoiceScope(spaceId);
+        var group = PermissionGroups()(spaceId);
+        lock (gate) return (keeps ? keptPermissions : passingPermissions).DecidingDetails(group, origin, permission, grants, locked);
+    }
+
     public SitePermissionAnswer Answer(CaptureDecision question) {
         ArgumentNullException.ThrowIfNull(question);
         var (keeps, locked) = ChoiceScope(question.SpaceId);

@@ -154,6 +154,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public chooseUtilityFilter(action: Actions.ChooseUtilityFilter): void {
+        if (action.website) return this.parts.utilities.filterWebsite(action.surface, action.spaceId, action.website);
         this.parts.utilities.chooseFilter(action.surface, action.filter);
     }
 
@@ -465,7 +466,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     // #region Actions - Sidebar Selection
 
     public selectAllSidebarItems(action: Actions.SelectAllSidebarItems): void {
-        this.parts.sidebar.selectAll(action.spaceId);
+        this.parts.sidebar.selectAll(action.spaceId, action.sections);
     }
 
     public clearSidebarSelection(action: Actions.ClearSidebarSelection): void {

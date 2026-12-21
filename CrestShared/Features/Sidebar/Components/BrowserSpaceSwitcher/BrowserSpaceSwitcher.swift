@@ -7,9 +7,9 @@ import SwiftUI
 /// arrangement follows from what the shell's reader can aim at. So there is
 /// one switcher whose layout the shell's `BrowserInteractionCapabilities`
 /// choose, and two shared arrangements underneath
-/// it. Accessories, and the control the shell puts in the strip's outer
-/// corner, are inputs the scrolling arrangement simply ignores.
-struct BrowserSpaceSwitcher<OuterCorner: View>: View {
+/// it. Accessories, and the controls the shell puts in the strip's corners,
+/// are inputs the scrolling arrangement simply ignores.
+struct BrowserSpaceSwitcher<OuterCorner: View, InnerCorner: View>: View {
     // MARK: - Variables
 
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
@@ -28,13 +28,16 @@ struct BrowserSpaceSwitcher<OuterCorner: View>: View {
     /// The control the strip holds in its outer corner, at the window's edge,
     /// such as the Mac's Library button, or nil for none.
     var outerCorner: OuterCorner?
+    /// The control the strip holds in the corner across from it, at the page's
+    /// edge, such as the Mac's Space manager button, or nil for none.
+    var innerCorner: InnerCorner?
 
     // MARK: - Initializers
 
     init(
         browser: BrowserStore, downloadCenter: BrowserDownloadCenter, capabilities: BrowserInteractionCapabilities,
         selectSpace: @escaping (UUID) -> Void, accessories: BrowserSpaceSwitcherAccessories = .init(),
-        outerCorner: OuterCorner?
+        outerCorner: OuterCorner?, innerCorner: InnerCorner?
     ) {
         self.browser = browser
         self.downloadCenter = downloadCenter
@@ -42,6 +45,7 @@ struct BrowserSpaceSwitcher<OuterCorner: View>: View {
         self.selectSpace = selectSpace
         self.accessories = accessories
         self.outerCorner = outerCorner
+        self.innerCorner = innerCorner
     }
 
     // MARK: - Actions - Drawing
@@ -65,6 +69,7 @@ struct BrowserSpaceSwitcher<OuterCorner: View>: View {
                 selectSpace: selectSpace,
                 accessories: accessories,
                 outerCorner: outerCorner,
+                innerCorner: innerCorner,
                 downloads: downloads
             )
         case .scrollingSegments:
@@ -106,14 +111,14 @@ struct BrowserSpaceSwitcher<OuterCorner: View>: View {
     }
 }
 
-extension BrowserSpaceSwitcher where OuterCorner == Never {
-    /// A switcher with nothing in its outer corner.
+extension BrowserSpaceSwitcher where OuterCorner == Never, InnerCorner == Never {
+    /// A switcher with nothing in its corners.
     init(
         browser: BrowserStore, downloadCenter: BrowserDownloadCenter, capabilities: BrowserInteractionCapabilities,
         selectSpace: @escaping (UUID) -> Void, accessories: BrowserSpaceSwitcherAccessories = .init()
     ) {
         self.init(
             browser: browser, downloadCenter: downloadCenter, capabilities: capabilities, selectSpace: selectSpace,
-            accessories: accessories, outerCorner: nil)
+            accessories: accessories, outerCorner: nil, innerCorner: nil)
     }
 }

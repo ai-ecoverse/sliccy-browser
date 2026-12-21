@@ -51,10 +51,11 @@ public sealed partial class BrowserContractsTests {
         public static SiteOrigin Origin { get; } = new("https", "example.com", 443);
 
         /// The fixture on `platform`, the Mac unless named.
-        public static MenuFixture Build(DevicePlatform? platform = null, RecordingEngine? binding = null) {
+        public static MenuFixture Build(DevicePlatform? platform = null, RecordingEngine? binding = null,
+            params EngineCapability[] capabilities) {
             var session = TwoSpaceSession();
             var device = new TestDevice(session, platform: platform);
-            if (binding is not null) device.Register(binding, EngineCapability.BeforeUnload, EngineCapability.ContentBlocking);
+            if (binding is not null) device.Register(binding, [EngineCapability.BeforeUnload, EngineCapability.ContentBlocking, .. capabilities]);
             var space = SpaceId(session["spaces"]![0]!);
             var saved = TabId(session["spaces"]![0]!, 0);
             var window = device.Open(space, (space, saved));
@@ -128,6 +129,15 @@ public sealed partial class BrowserContractsTests {
 
         public IReadOnlyList<Change> Choose(MenuChoice choice, int? revision = null) =>
             Device.Send(new ChooseMenuEntry(choice, Context(revision)));
+
+        public Guid OpenPeek(Guid opener, Guid? window = null) {
+            var page = Guid.NewGuid();
+            Device.Send(new OpenPage(page, Workspace, Space, TabId: null, window ?? Window, TransientPresentation.Peek, opener));
+            Device.Report(new PageCreated(page));
+            Device.Report(new NavigationCommitted(page, "https://peek.example/", SameDocument: false));
+            Device.Report(new PageStateChanged(page, PageSnapshot.Blank with { Url = "https://peek.example/" }));
+            return page;
+        }
 
         public void Dispose() => Device.Dispose();
     }
@@ -227,6 +237,204 @@ public sealed partial class BrowserContractsTests {
         fixture.Choose(Choice(fixture.Second, SidebarTabAction.Close));
         Assert.DoesNotContain(device.Authority.Current.Space(space)!.Tabs, tab => tab.Id == fixture.Second);
         Assert.Contains(device.Authority.Current.Space(space)!.Tabs, tab => tab.Id == fixture.Third);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void UnloadingATabWaitsForItsPeeksAnswer(bool usesSidebarControl, bool leaves) {
+        var binding = new RecordingEngine();
+        using var fixture = MenuFixture.Build(DevicePlatform.Windows, binding);
+        var (device, workspace, window, space) = (fixture.Device, fixture.Workspace, fixture.Window, fixture.Space);
+        var otherSpace = device.Authority.Current.Space(fixture.OtherSpace);
+        var sourceTab = usesSidebarControl ? fixture.Saved : fixture.Shown;
+        var opener = usesSidebarControl
+            ? device.ShowPage(window, space, sourceTab, PageSnapshot.Blank with { Url = "https://saved.example/" })
+            : fixture.Page;
+        var other = device.ShowPage(window, space, fixture.Pinned, PageSnapshot.Blank with { Url = "https://pinned.example/" });
+        var peek = fixture.OpenPeek(opener);
+        fixture.OpenPeek(other);
+        var quickWindow = Guid.NewGuid();
+        device.Send(new OpenPage(quickWindow, workspace, space, TabId: null, window, TransientPresentation.QuickWindow, opener));
+        device.Report(new PageCreated(quickWindow));
+
+        device.Send(new ShowTab(window, space, sourceTab));
+        device.Send(new ShowTab(window, space, fixture.Pinned));
+        device.Send(new ShowTab(window, space, sourceTab));
+        Assert.DoesNotContain(binding.Commands, command => command is ClosePage);
+
+        var changes = fixture.Choose(usesSidebarControl
+            ? new SidebarTabActionChoice(workspace, space, sourceTab, SidebarTabAction.Unload, MiddleClick: false,
+                IsNativeResident: false)
+            : new TabMenuChoice(workspace, space, sourceTab, TabMenuAction.Unload));
+        if (usesSidebarControl) {
+            Assert.Equal(new CheckBeforeUnload(opener), binding.Commands[^1]);
+            changes = device.Report(new BeforeUnloadAnswered(opener, Proceeds: true));
+        }
+        Assert.Equal(new CheckBeforeUnload(peek), binding.Commands[^1]);
+        Assert.Empty(changes.OfType<PageRemoved>());
+        Assert.DoesNotContain(binding.Commands, command => command is ClosePage);
+        changes = device.Report(new BeforeUnloadAnswered(peek, Proceeds: leaves));
+        Guid[] expected = leaves ? [opener, peek] : [];
+        Assert.Equal(expected.Order(), changes.OfType<PageRemoved>().Select(change => change.PageId).Order());
+        Assert.Equal(leaves, binding.Commands.Contains(new ClosePage(peek, KeepsState: false)));
+        if (!leaves) Assert.Empty(changes.OfType<WindowChanged>());
+        Assert.Contains(device.Authority.Current.Space(space)!.Tabs, tab => tab.Id == sourceTab);
+        Assert.Equal(otherSpace, device.Authority.Current.Space(fixture.OtherSpace));
+    }
+
+    [Fact]
+    public void PuttingAwayATabAsksOnlyThePeekItWouldCloseWhenAnotherWindowShowsTheOpener() {
+        var binding = new RecordingEngine();
+        using var fixture = MenuFixture.Build(DevicePlatform.Windows, binding);
+        var (device, workspace, window, space, tab) = (fixture.Device, fixture.Workspace, fixture.Window, fixture.Space, fixture.Saved);
+        var opener = device.ShowPage(window, space, tab, PageSnapshot.Blank with { Url = "https://saved.example/" });
+        var otherWindow = device.Open(space, (space, tab));
+        var peek = fixture.OpenPeek(opener);
+        fixture.OpenPeek(opener, otherWindow);
+
+        fixture.Choose(new SidebarTabActionChoice(workspace, space, tab, SidebarTabAction.Unload, MiddleClick: false,
+            IsNativeResident: false));
+        Assert.Equal([new CheckBeforeUnload(peek)], binding.Commands.OfType<CheckBeforeUnload>());
+        var changes = device.Report(new BeforeUnloadAnswered(peek, Proceeds: true));
+
+        Assert.Equal([new PageRemoved(peek)], changes.OfType<PageRemoved>());
+        Assert.Equal(tab, device.Tab(otherWindow, space));
+    }
+
+    [Fact]
+    public void AnEngineRequestToCloseASavedTabStillAsksItsPeek() {
+        var binding = new RecordingEngine();
+        using var fixture = MenuFixture.Build(DevicePlatform.Windows, binding);
+        var (device, workspace, window, space, tab) = (fixture.Device, fixture.Workspace, fixture.Window, fixture.Space, fixture.Saved);
+        var source = Guid.NewGuid();
+        device.Send(new OpenPage(source, workspace, space, tab, window, OpenerPageId: fixture.Page));
+        device.Report(new PageCreated(source));
+        var peek = fixture.OpenPeek(source);
+
+        Assert.Empty(device.Report(new PageCloseRequested(source)).OfType<PageRemoved>());
+        Assert.Equal([new CheckBeforeUnload(peek)], binding.Commands.OfType<CheckBeforeUnload>());
+        Assert.Empty(device.Report(new BeforeUnloadAnswered(peek, Proceeds: false)).OfType<PageRemoved>());
+    }
+
+    [Fact]
+    public void APeekThatStaysCancelsTheWholeMixedSelectionUnload() {
+        var binding = new RecordingEngine();
+        using var fixture = MenuFixture.Build(DevicePlatform.Windows, binding);
+        var (device, workspace, window, space) = (fixture.Device, fixture.Workspace, fixture.Window, fixture.Space);
+        var savedPage = device.ShowPage(window, space, fixture.Saved, PageSnapshot.Blank with { Url = "https://saved.example/" });
+        var savedPeek = fixture.OpenPeek(savedPage);
+        var currentPeek = fixture.OpenPeek(fixture.Page);
+        Guid[] tabs = [fixture.Saved, fixture.Shown];
+        var unload = new SelectionMenuChoice(workspace, space, new TabSelection(tabs, [], tabs), SelectionMenuAction.Unload);
+
+        Assert.Empty(fixture.Choose(unload).OfType<WindowChanged>());
+        foreach (var page in new[] { savedPage, savedPeek }) {
+            Assert.Equal(new CheckBeforeUnload(page), binding.Commands[^1]);
+            Assert.Empty(device.Report(new BeforeUnloadAnswered(page, Proceeds: true)).OfType<PageRemoved>());
+        }
+        Assert.Equal(new CheckBeforeUnload(currentPeek), binding.Commands[^1]);
+        var stayed = device.Report(new BeforeUnloadAnswered(currentPeek, Proceeds: false));
+        Assert.Empty(stayed.OfType<WindowChanged>());
+        Assert.Empty(stayed.OfType<PlatformActionRequested>());
+        Assert.Empty(binding.Commands.OfType<ClosePage>());
+
+        fixture.Choose(unload);
+        foreach (var page in new[] { savedPage, savedPeek }) device.Report(new BeforeUnloadAnswered(page, Proceeds: true));
+        var left = device.Report(new BeforeUnloadAnswered(currentPeek, Proceeds: true));
+        Assert.Equal(new[] { savedPage, savedPeek, fixture.Page, currentPeek }.Order(),
+            left.OfType<PageRemoved>().Select(change => change.PageId).Order());
+        Assert.Contains(left.OfType<PlatformActionRequested>(), change => change.Action is ClearSidebarSelection);
+    }
+
+    [Fact]
+    public void BatchUnloadAsksTheIssuingWindowsPeekWhenItsSavedSourceIsGone() {
+        var binding = new RecordingEngine();
+        using var fixture = MenuFixture.Build(DevicePlatform.Windows, binding);
+        var (device, workspace, window, space, source) =
+            (fixture.Device, fixture.Workspace, fixture.Window, fixture.Space, fixture.Saved);
+        var opener = device.ShowPage(window, space, source, PageSnapshot.Blank with { Url = "https://saved.example/" });
+        device.Send(new ShowTab(window, space, source));
+        var issuingWindow = device.Open(space, (space, source));
+        var otherWindow = device.Open(space, (space, source));
+        var peek = fixture.OpenPeek(opener, issuingWindow);
+        var otherPeek = fixture.OpenPeek(opener, otherWindow);
+        device.Send(new ShowTab(issuingWindow, space, fixture.Second));
+        device.Send(new ShowTab(otherWindow, space, fixture.Third));
+        fixture.Choose(new SidebarTabActionChoice(workspace, space, source, SidebarTabAction.Unload, MiddleClick: false,
+            IsNativeResident: false));
+        Assert.Equal(new CheckBeforeUnload(opener), binding.Commands[^1]);
+        var unloaded = device.Report(new BeforeUnloadAnswered(opener, Proceeds: true));
+        Assert.Equal([new PageRemoved(opener)], unloaded.OfType<PageRemoved>());
+        binding.Commands.Clear();
+
+        Guid[] tabs = [source, fixture.Shown, fixture.Pinned];
+        var unload = new SelectionMenuChoice(workspace, space, new TabSelection(tabs, [], tabs), SelectionMenuAction.Unload);
+        var context = fixture.Context(revision: 7) with { WindowId = issuingWindow };
+        var preparation = device.Send(new ChooseMenuEntry(unload, context));
+        Assert.Empty(preparation.OfType<PageRemoved>());
+        Assert.Equal([new CheckBeforeUnload(peek)], binding.Commands.OfType<CheckBeforeUnload>());
+        var stayed = device.Report(new BeforeUnloadAnswered(peek, Proceeds: false));
+        Assert.Empty(stayed.OfType<PlatformActionRequested>());
+        Assert.Empty(stayed.OfType<TabPagePutAway>());
+        Assert.Empty(binding.Commands.OfType<ClosePage>());
+
+        device.Send(new ChooseMenuEntry(unload, context));
+        var left = device.Report(new BeforeUnloadAnswered(peek, Proceeds: true));
+        Assert.Equal(new[] { peek, fixture.Page }.Order(), left.OfType<PageRemoved>().Select(change => change.PageId).Order());
+        Assert.Equal(source, Assert.Single(left.OfType<TabPagePutAway>()).TabId);
+        Assert.Contains(new PlatformActionRequested(issuingWindow, new ClearSidebarSelection(space, 7)), left);
+        Assert.DoesNotContain(binding.Commands, command => command is ClosePage close && close.PageId == otherPeek);
+    }
+
+    [Fact]
+    public void AReplacementPeekNeedsItsOwnApprovalBeforeItsOpenerCanBePutAway() {
+        var binding = new RecordingEngine();
+        using var fixture = MenuFixture.Build(DevicePlatform.Windows, binding);
+        var (device, workspace, window, space, tab) = (fixture.Device, fixture.Workspace, fixture.Window, fixture.Space, fixture.Saved);
+        var opener = device.ShowPage(window, space, tab, PageSnapshot.Blank with { Url = "https://saved.example/" });
+        var peek = fixture.OpenPeek(opener);
+        var unload = new SidebarTabActionChoice(workspace, space, tab, SidebarTabAction.Unload, MiddleClick: false,
+            IsNativeResident: false);
+
+        fixture.Choose(unload);
+        Assert.Equal(new CheckBeforeUnload(opener), binding.Commands[^1]);
+        device.Send(new ReleasePage(peek, KeepsState: false));
+        var replacement = fixture.OpenPeek(opener);
+        var stale = device.Report(new BeforeUnloadAnswered(opener, Proceeds: true));
+        Assert.Empty(stale.OfType<PageRemoved>());
+
+        fixture.Choose(unload);
+        device.Report(new BeforeUnloadAnswered(opener, Proceeds: true));
+        Assert.Equal(new CheckBeforeUnload(replacement), binding.Commands[^1]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnOutstandingPeekApprovalCannotUnloadAfterNavigationOrPromotion(bool navigates) {
+        var binding = new RecordingEngine();
+        using var fixture = MenuFixture.Build(DevicePlatform.Windows, binding, EngineCapability.WorkspaceTransfer);
+        var (device, workspace, window, space, opener) = (fixture.Device, fixture.Workspace, fixture.Window, fixture.Space, fixture.Page);
+        var peek = fixture.OpenPeek(opener);
+        var unload = new TabMenuChoice(workspace, space, fixture.Shown, TabMenuAction.Unload);
+
+        fixture.Choose(unload);
+        Assert.Equal(new CheckBeforeUnload(peek), binding.Commands[^1]);
+        if (navigates) {
+            device.Report(new NavigationCommitted(peek, "https://peek.example/next", SameDocument: false));
+        } else {
+            var promotion = Assert.Single(device.Send(new PromoteTransientPage(workspace, window, peek, space, TabPlacement.Current))
+                .OfType<TransientPagePromoted>());
+            Assert.True(promotion.AdoptsPage);
+        }
+
+        var stale = device.Report(new BeforeUnloadAnswered(peek, Proceeds: true));
+        Assert.Empty(stale.OfType<PageRemoved>());
+        Assert.Empty(stale.OfType<WindowChanged>());
+        Assert.Empty(binding.Commands.OfType<ClosePage>());
     }
 
     [Fact]
@@ -367,6 +575,33 @@ public sealed partial class BrowserContractsTests {
             InterfaceLayoutDirection.LeftToRight)).Rows).Where(row => !row.IsEnabled).ToList();
         Assert.NotEmpty(dimmed);
         foreach (var row in dimmed) Assert.Empty(fixture.Choose(row.Choice));
+    }
+
+    [Fact]
+    public void SelectAllUsesTheScopeNamedByTheTabAndFolderMenus() {
+        using var fixture = MenuFixture.Build(DevicePlatform.Windows);
+        SelectAllSidebarItems Run(MenuChoice choice) {
+            var action = Assert.IsType<SelectAllSidebarItems>(Assert.Single(PlatformActionsIn(fixture.Choose(choice))));
+            Assert.Equal(fixture.Space, action.SpaceId);
+            return action;
+        }
+        MenuChoice TabRow(Guid tabId) => Choosable(fixture.Answer(new TabContextMenu(fixture.Workspace, fixture.Window,
+            fixture.Space, tabId, InterfaceLayoutDirection.LeftToRight)).Rows).Single(row =>
+                row.Choice is TabMenuChoice choice && choice.Action == TabMenuAction.SelectAllTabs).Choice;
+
+        var folderMenu = fixture.Answer(new FolderContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Folder));
+        var folderRow = Choosable(folderMenu.Rows).Single(row => row.Choice is FolderMenuChoice choice &&
+            choice.Action == FolderMenuAction.SelectAllItems);
+        var tabs = SelectionRow(fixture, [fixture.Shown], [], SelectionMenuAction.SelectAllTabs);
+        var acrossSections = SelectionRow(fixture, [fixture.Shown, fixture.Pinned], [], SelectionMenuAction.SelectAllTabs);
+        var items = SelectionRow(fixture, [fixture.Shown], [fixture.Folder], SelectionMenuAction.SelectAllItems);
+
+        Assert.Equal([TabPlacement.Current], Run(TabRow(fixture.Shown)).Sections);
+        Assert.Equal([TabPlacement.Pinned], Run(TabRow(fixture.Pinned)).Sections);
+        Assert.Equal([TabPlacement.Current], Run(tabs).Sections);
+        Assert.True(Run(acrossSections).Sections!.ToHashSet().SetEquals([TabPlacement.Current, TabPlacement.Pinned]));
+        Assert.Null(Run(folderRow.Choice).Sections);
+        Assert.Null(Run(items).Sections);
     }
 
     [Fact]

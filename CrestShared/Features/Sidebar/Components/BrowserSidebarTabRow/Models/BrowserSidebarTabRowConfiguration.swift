@@ -31,7 +31,6 @@ struct BrowserSidebarTabRowConfiguration {
     var spaceAccess: BrowserSpaceAccessController { context.spaceAccess }
     var capabilities: BrowserInteractionCapabilities { context.capabilities }
     var favicons: FaviconAssets { context.favicons }
-    var placement: TabPlacement { tab.placement }
 
     /// A tab the session keeps closes; one it outlives only unloads.
     var canClose: Bool { !tab.placement.isDurable }
@@ -40,24 +39,11 @@ struct BrowserSidebarTabRowConfiguration {
         context.promotionNamespace(for: tab.placement)
     }
 
-    var unload: ((UUID) -> Void)? {
-        let context = context
-        return { context.unload($0) }
-    }
-
-    var pullNewIcon: (() -> Void)? {
-        let context = context
-        let tabID = tab.id
-        return { context.pullNewIcon(tabID) }
-    }
-
     var restoreSavedLocation: (() -> Void)? {
         guard let restore = context.restoreSavedLocation else { return nil }
         let tabID = tab.id
         return { restore(tabID) }
     }
-
-    var select: (UUID) -> Void { context.select }
 
     var metrics: BrowserSidebarTabRowMetrics {
         capabilities.tabRowMetrics

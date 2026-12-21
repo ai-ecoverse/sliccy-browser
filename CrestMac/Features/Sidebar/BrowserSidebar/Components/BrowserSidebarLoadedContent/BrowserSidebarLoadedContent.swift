@@ -2,8 +2,9 @@ import AppKit
 import SwiftUI
 
 /// The windowed shell's sidebar layout: a clipped Space pager tucked under the
-/// address chrome, with the Space switcher resting under it and the Library
-/// button in the switcher's corner at the window's edge.
+/// address chrome, with the Space switcher resting under it, the Library
+/// button in the switcher's corner at the window's edge and the Space
+/// manager's in the corner across from it.
 ///
 /// Everything about *what* the sidebar does comes down from `BrowserSidebar`
 /// through the context. What this view owns is the arrangement and the page
@@ -13,6 +14,9 @@ struct BrowserSidebarLoadedContent: View {
     let pages: BrowserPagePool
     let address: Binding<String>
     let isAddressEditing: Binding<Bool>
+    /// The Space whose address `address` holds, read only where the field
+    /// draws.
+    var addressSpaceID: () -> UUID? = { nil }
     let addressFocusRequest: Int
     let activateAddress: () -> Void
     let submitAddress: () -> Void
@@ -31,7 +35,6 @@ struct BrowserSidebarLoadedContent: View {
     @Environment(\.spacePagerPresentation) private var inheritedPagerPresentation
     @State private var standalonePagerPresentation = SpacePagerPresentation()
     @State private var sidebarBands = SpaceSidebarBands()
-    @State private var pagerSlideOffset: CGFloat = 0
     @State private var libraryFlyout = BrowserSidebarLibraryFlyoutPresentation()
 
     private var spacePagerPresentation: SpacePagerPresentation {
@@ -49,6 +52,7 @@ struct BrowserSidebarLoadedContent: View {
                 pages: pages,
                 address: address,
                 isAddressEditing: isAddressEditing,
+                addressSpaceID: addressSpaceID,
                 addressFocusRequest: addressFocusRequest,
                 activateAddress: activateAddress,
                 submitAddress: submitAddress,
@@ -85,30 +89,18 @@ struct BrowserSidebarLoadedContent: View {
                 .coordinateSpace(.named(SpaceSidebarBands.page))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            // Keep the native AppKit pager out of per-frame layout resizes when
-            // the address bar moves; glide it on the GPU via `pagerSlideOffset`.
+            // The pager takes its new place at once as the address bar moves,
+            // and glides its pages there itself on Core Animation, so SwiftUI
+            // lays nothing out while they move.
             .transaction(value: addressBarPlacement) { transaction in
                 transaction.animation = nil
             }
-            .offset(y: pagerSlideOffset)
-            .onChange(of: addressBarPlacement) { oldPlacement, newPlacement in
-                guard oldPlacement != newPlacement, !reduceMotion else {
-                    pagerSlideOffset = 0
-                    return
-                }
-                // Slide from the previous chrome bottom to the new one on the GPU.
-                let delta: CGFloat =
-                    newPlacement.showsBarInPageCards
-                    ? BrowserChromeLayout.addressHeight : -BrowserChromeLayout.addressHeight
-                var instant = Transaction()
-                instant.disablesAnimations = true
-                withTransaction(instant) {
-                    pagerSlideOffset = delta
-                }
-                withAnimation(CrestMotion.chrome) {
-                    pagerSlideOffset = 0
-                }
-            }
+            .environment(
+                \.spacePagerAddressBand,
+                SpacePagerAddressBand(
+                    height: addressBarPlacement.showsBarInPageCards ? 0 : BrowserChromeLayout.addressHeight,
+                    spring: reduceMotion ? nil : CrestMotion.chromeSpring)
+            )
             .clipped()
             // The native Space pages clip at their own bounds, so the pager
             // reaches the glow's outset up under the chrome and each page
@@ -138,7 +130,8 @@ struct BrowserSidebarLoadedContent: View {
                 downloadCenter: context.pageAccess.downloadCenter,
                 capabilities: context.capabilities,
                 selectSpace: chooseSpace,
-                outerCorner: libraryButton
+                outerCorner: libraryButton,
+                innerCorner: spaceManagerButton
             )
             .modifier(SpacePagerColorScheme(spaces: context.availableSpaces, shown: context.browser.shownSpace))
             .modifier(
@@ -176,7 +169,19 @@ struct BrowserSidebarLoadedContent: View {
     private var libraryButton: some View {
         BrowserSidebarLibraryButton(context: context, flyout: libraryFlyout)
             .labelStyle(.iconOnly)
-            .buttonStyle(CrestChromeButtonStyle(controlSize: context.capabilities.navigationControlMetrics.controlSize))
+            .buttonStyle(cornerButtonStyle)
+    }
+
+    /// The Space manager's button, in the switcher's corner at the page's
+    /// edge.
+    private var spaceManagerButton: some View {
+        BrowserSidebarSpaceManagerButton()
+            .labelStyle(.iconOnly)
+            .buttonStyle(cornerButtonStyle)
+    }
+
+    private var cornerButtonStyle: CrestChromeButtonStyle {
+        CrestChromeButtonStyle(controlSize: context.capabilities.navigationControlMetrics.controlSize)
     }
 
     /// A Space chosen in the switcher slides in before the window selects

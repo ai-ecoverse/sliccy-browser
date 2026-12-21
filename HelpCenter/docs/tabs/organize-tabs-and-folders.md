@@ -5,7 +5,11 @@ slug: /organize-tabs-and-folders
 keywords: [tabs, pinned, saved, favorites, folders, Archive, Keep Loaded]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Organize tabs, saved pages, and folders
+
+<HelpVideo id="x9Qc7UJy7LQ" title="Walkthrough: Organize tabs, saved pages, and folders" />
 
 Crest uses a few distinct kinds of tab so temporary work and lasting structure do not become the same pile.
 

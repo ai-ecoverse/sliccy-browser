@@ -16,51 +16,52 @@ struct BrowserRootCommandPaletteLayer: View {
     @Environment(\.layoutDirection) private var layoutDirection
 
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let isShown = model.isCommandPaletteShown
-        ZStack {
-            if let mode = model.chrome.commandPaletteMode, isShown {
-                BrowserCommandPalette(
-                    browser: model.browser,
-                    space: paletteSpace,
-                    selectedTabID: model.browser.shownTab?.id,
-                    initialQuery: mode.initialQuery,
-                    commands: model.paletteRegistry(
-                        windows: windows, layoutDirection: layoutDirection, shortcuts: shortcuts,
-                        settings: spaceSettingsPresentation),
-                    surface: mode.surface,
-                    didCommit: model.paletteDidCommit,
-                    isSourceAvailable: model.isPaletteSourceAvailable,
-                    openQuickWindow: { source, url, fallbackInput in
-                        model.openPaletteQuickWindow(url, from: source, fallbackInput: fallbackInput, windows: windows)
-                    },
-                    dismiss: model.chrome.dismissCommandPalette,
-                    presentation: fieldFrame == nil ? .overlay : .dropping,
-                    morphNamespace: commandSurfaceNamespace,
-                    overlayContentInsets: contentInsets,
-                    fieldFrame: fieldFrame,
-                    destination: model.emptySelectionPaletteActions,
-                    readPasteboard: BrowserPasteboardStringCache.currentString
-                )
-                .id(
-                    BrowserCommandPalettePresentationIdentity(
-                        mode: mode,
-                        space: paletteSpace,
-                        source: model.selectedTabAssignment
-                    )
-                )
-                // The same scheme as the address field it grows out of.
-                .environment(\.colorScheme, paletteColorScheme)
-                .transition(.browserCommandPaletteOverlay)
-                .zIndex(BrowserRootMetrics.commandPaletteZIndex)
-            }
-        }
-        .animation(
-            BrowserCommandSurfaceMorph.commandPaletteAnimation(reduceMotion: reduceMotion),
-            value: isShown
+        // On the window's stage, which plays the palette's arrival and
+        // departure in Core Animation.
+        BrowserCommandPaletteStageLayer(
+            mode: model.isCommandPaletteShown ? model.chrome.commandPaletteMode : nil,
+            dimsWindow: fieldFrame == nil,
+            dismiss: model.chrome.dismissCommandPalette,
+            palette: palette(for:dismiss:)
         )
+    }
+
+    /// The palette `mode` opens, over the Space the window shows, which
+    /// `dismiss` closes.
+    private func palette(for mode: BrowserCommandPaletteMode, dismiss: @escaping () -> Void) -> some View {
+        BrowserCommandPalette(
+            browser: model.browser,
+            space: paletteSpace,
+            selectedTabID: model.browser.shownTab?.id,
+            initialQuery: mode.initialQuery,
+            commands: model.paletteRegistry(
+                windows: windows, layoutDirection: layoutDirection, shortcuts: shortcuts,
+                settings: spaceSettingsPresentation),
+            surface: mode.surface,
+            didCommit: model.paletteDidCommit,
+            isSourceAvailable: model.isPaletteSourceAvailable,
+            openQuickWindow: { source, url, fallbackInput in
+                model.openPaletteQuickWindow(url, from: source, fallbackInput: fallbackInput, windows: windows)
+            },
+            dismiss: dismiss,
+            presentation: fieldFrame == nil ? .overlay : .dropping,
+            morphNamespace: commandSurfaceNamespace,
+            overlayContentInsets: contentInsets,
+            fieldFrame: fieldFrame,
+            destination: model.emptySelectionPaletteActions,
+            readPasteboard: BrowserPasteboardStringCache.currentString
+        )
+        .id(
+            BrowserCommandPalettePresentationIdentity(
+                mode: mode,
+                space: paletteSpace,
+                source: model.selectedTabAssignment
+            )
+        )
+        // The same scheme as the address field it grows out of.
+        .environment(\.colorScheme, paletteColorScheme)
     }
 
     /// The field the palette drops out of while the address bar is on top, in

@@ -23,6 +23,12 @@ struct BrowserUtilityListPresentation: View {
     #endif
 
     var body: some View {
+        presentedBody
+            .environment(\.libraryMarksRecords, presentationRequest?.surface.mixesRecords == true)
+    }
+
+    @ViewBuilder
+    private var presentedBody: some View {
         #if os(macOS)
             if layout == .list {
                 macListBody

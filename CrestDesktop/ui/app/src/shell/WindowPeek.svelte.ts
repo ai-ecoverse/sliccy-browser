@@ -355,7 +355,7 @@ export class WindowPeek implements PeekExit {
         if (releases) this.release(peek.pageId);
     }
 
-    /** A Peek whose page closed itself, or whose link's tab left, goes at once even offscreen. */
+    /** A Peek whose page was released or whose source tab left goes at once, even offscreen. */
     private closeWhenGone(): void {
         const state = this.session.state;
         const promoting = this.promoting;
@@ -363,7 +363,11 @@ export class WindowPeek implements PeekExit {
             if (peek === promoting) continue;
             const closed = state.closedTransientPages.has(peek.pageId) || !state.pages.has(peek.pageId);
             const orphaned = !this.sourceAvailable(peek.spaceId, peek.sourceTabId);
-            if (closed || orphaned) untrack(() => this.remove(peek, !closed));
+            if (!closed && !orphaned) continue;
+            untrack(() => {
+                this.remove(peek, !closed);
+                if (closed) this.forgetReadiness(peek.pageId);
+            });
         }
     }
 

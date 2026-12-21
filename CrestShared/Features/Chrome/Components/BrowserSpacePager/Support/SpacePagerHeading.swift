@@ -18,6 +18,9 @@ final class SpacePagerHeading {
     /// swipe holds it; nil while it rests, where the selected Space stands.
     private(set) var spaceID: UUID?
     @ObservationIgnored private var presentation: SpacePagerPresentation?
+    /// Lets go of the Space the pager came to rest on once the window shows
+    /// it.
+    @ObservationIgnored private var release: Task<Void, Never>?
 
     // MARK: - Actions - Presentation
 
@@ -31,11 +34,27 @@ final class SpacePagerHeading {
     func disconnect() {
         presentation?.removeObserver(owner: self)
         presentation = nil
+        release?.cancel()
+        release = nil
         spaceID = nil
     }
 
     private func receive(_ snapshot: SpacePagerPresentation.Snapshot) {
-        let heading = Self.heading(of: snapshot)
+        guard let heading = Self.heading(of: snapshot) else {
+            // The pager comes to rest on a Space just before the window shows
+            // it, in the same turn. Let go only after that turn, so chrome
+            // drawn for the window's Space never turns back to the one the
+            // pager left in between.
+            guard spaceID != nil, release == nil else { return }
+            release = Task { @MainActor [weak self] in
+                guard !Task.isCancelled, let self else { return }
+                release = nil
+                withAnimation(SpacePagerSettlement.standardAnimation) { spaceID = nil }
+            }
+            return
+        }
+        release?.cancel()
+        release = nil
         guard heading != spaceID else { return }
         // Turning with the slide's own curve, the chrome's colors arrive with
         // the page they belong to.

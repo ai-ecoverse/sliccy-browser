@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "staging-test-readings",
+      "category": "internal",
+      "platforms": ["mac", "ios"],
+      "message": "The sync staging test waits for the sync worker's own readings of the test clock instead of fixed sleeps, so a busy machine no longer fails it."
+    }
+  ]
+}

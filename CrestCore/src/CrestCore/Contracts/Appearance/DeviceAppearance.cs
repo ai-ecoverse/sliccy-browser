@@ -15,11 +15,12 @@ namespace CrestCore.Contracts;
 public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial SurfaceMaterial, SurfaceTone SurfaceTone,
     double DarkSpaceDimming, double WindowBorderWidth, bool SidebarOnRight, AddressBarPlacement AddressBarPlacement,
     double SidebarRevealWidth, double SidebarRevealDelay, double SidebarSlideLength, bool RevealsSidebarInFullScreen,
-    bool RevealsSidebarOnSpaceShortcut, bool AnimatesSpacePages, double CornerRadius, double TabSize, SidebarSpacing SidebarSpacing,
-    PinLayout PinLayout, bool PinsFillRow, SpaceIconDisplay? SpaceIcons, SpaceIconSizing SpaceIconSizing, double SpaceIconScale,
-    double PeekSize, double PeekOpenLength, bool ShowsPictureInPictureBorder, bool UsesSquarePictureInPictureCorners,
-    bool AllowsFloatingSidebar, bool PreviewsTabsOnHover, bool PreviewsFoldersOnHover, TabAppearance Tabs, AddressAppearance Address,
-    FolderAppearance Folders, GroupAppearance Groups, double SpaceManagerOpenLength, LibraryLayout LibraryLayout) {
+    bool RevealsSidebarOnSpaceShortcut, bool AnimatesSpacePages, bool AnimatesTabSelection, double CornerRadius, double TabSize,
+    SidebarSpacing SidebarSpacing, PinLayout PinLayout, bool PinsFillRow, SpaceIconDisplay? SpaceIcons, SpaceIconSizing SpaceIconSizing,
+    double SpaceIconScale, double PeekSize, double PeekOpenLength, bool ShowsPictureInPictureBorder,
+    bool UsesSquarePictureInPictureCorners, bool AllowsFloatingSidebar, bool PreviewsTabsOnHover, bool PreviewsFoldersOnHover,
+    TabAppearance Tabs, AddressAppearance Address, FolderAppearance Folders, GroupAppearance Groups, double SpaceManagerOpenLength,
+    LibraryLayout LibraryLayout) {
     #region Static Variables
 
     private const double ContentScaleResponse = 0.5;
@@ -32,11 +33,12 @@ public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial Surfa
         AddressBarPlacement.Sidebar, AppearanceNumber.SidebarRevealWidth.Standard, AppearanceNumber.SidebarRevealDelay.Standard,
         AppearanceNumber.SidebarSlideLength.Standard, AppearanceSwitch.RevealsSidebarInFullScreen.Standard,
         AppearanceSwitch.RevealsSidebarOnSpaceShortcut.Standard, AppearanceSwitch.AnimatesSpacePages.Standard,
-        AppearanceNumber.CornerRadius.Standard, AppearanceNumber.TabSize.Standard, SidebarSpacing.Standard, PinLayout.Balanced,
-        AppearanceSwitch.PinsFillRow.Standard, SpaceIcons: null, SpaceIconSizing.Automatic, AppearanceNumber.SpaceIconScale.Standard,
-        AppearanceNumber.PeekSize.Standard, AppearanceNumber.PeekOpenLength.Standard, AppearanceSwitch.ShowsPictureInPictureBorder.Standard,
-        AppearanceSwitch.UsesSquarePictureInPictureCorners.Standard, AppearanceSwitch.AllowsFloatingSidebar.Standard,
-        AppearanceSwitch.PreviewsTabsOnHover.Standard, AppearanceSwitch.PreviewsFoldersOnHover.Standard,
+        AppearanceSwitch.AnimatesTabSelection.Standard, AppearanceNumber.CornerRadius.Standard, AppearanceNumber.TabSize.Standard,
+        SidebarSpacing.Standard, PinLayout.Balanced, AppearanceSwitch.PinsFillRow.Standard, SpaceIcons: null, SpaceIconSizing.Automatic,
+        AppearanceNumber.SpaceIconScale.Standard, AppearanceNumber.PeekSize.Standard, AppearanceNumber.PeekOpenLength.Standard,
+        AppearanceSwitch.ShowsPictureInPictureBorder.Standard, AppearanceSwitch.UsesSquarePictureInPictureCorners.Standard,
+        AppearanceSwitch.AllowsFloatingSidebar.Standard, AppearanceSwitch.PreviewsTabsOnHover.Standard,
+        AppearanceSwitch.PreviewsFoldersOnHover.Standard,
         new TabAppearance(TabBorderScope.Selected, AppearanceSwitch.OutlinesSelectedTabs.Standard, SelectedTabStyle.White,
             AppearanceNumber.SelectedTabOpacity.Standard, AppearanceSwitch.TintsSelectedPins.Standard,
             AppearanceSwitch.UsesWebsitePinColor.Standard, AppearanceSwitch.DimsUnloadedTabs.Standard, AppearanceNumber.PinFill.Standard,

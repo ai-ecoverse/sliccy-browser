@@ -3,7 +3,7 @@
       const selectedRoot = document.querySelector(selector);
       const root = selectedRoot?.shadowRoot || selectedRoot;
       if (!root) return null;
-      const reading = read(root);
+      const reading = read(root, root instanceof HTMLFormElement ? focusRootFor : rootFor);
       return { formID: reading.formID, readingID: reading.readingID, fields: reading.fields };
     },
     captureForTesting(selector) {

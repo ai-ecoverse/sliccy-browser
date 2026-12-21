@@ -57,6 +57,8 @@ final class BrowserMacShell {
     /// does, so this is where Crest's shortcuts go ahead of a page when their
     /// preference says so, and ahead of Crest's own views always.
     private var keyMonitor: Any?
+    /// Hears that the Mac is about to sleep.
+    private var sleepObserver: (any NSObjectProtocol)?
     /// The New Quick Window keys, which reach Crest from other apps.
     private var quickWindowShortcut: BrowserMacGlobalShortcut?
     /// Takes a mouse's Back and Forward clicks whole in every window, ahead of
@@ -116,6 +118,7 @@ final class BrowserMacShell {
         BrowserMacDockTile.shared.start(following: application.browser.core)
         let background = application.launchesInBackground
         windows.openLaunchWindows(activation: background ? .background : .key)
+        running?.dockMenu.prepareSpaceIcons()
         menuBar.install()
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let window = NSApp.keyWindow
@@ -130,6 +133,11 @@ final class BrowserMacShell {
                 browserWindow.undoLeadsPage = false
             }
             return handled ? nil : event
+        }
+        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { application.savePendingEditsBeforeSleep() }
         }
         quickWindowShortcut = BrowserMacGlobalShortcut(
             binding: { application.shortcuts.shortcut(for: .newQuickWindow) },

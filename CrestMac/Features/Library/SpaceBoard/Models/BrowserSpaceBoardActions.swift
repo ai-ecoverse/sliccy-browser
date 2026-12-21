@@ -15,23 +15,12 @@ struct BrowserSpaceBoardActions {
 
     // MARK: - Actions - Showing
 
-    /// Shows the tab in its Space, closing the Space manager onto it.
-    func showTab(_ tabID: UUID, in spaceID: UUID) {
-        browser.presentSpaceManager(false)
-        let changesSpace = show(spaceID)
-        guard browser.selectedSpaceID == spaceID else { return }
-        browser.selectTab(tabID)
-        if changesSpace {
-            model.pages.selectSpace(accessController: model.spaceAccess)
-        } else {
-            model.pages.select()
-        }
-    }
-
     /// Shows the Space, as it last stood, closing the Space manager onto it.
     func showSpace(_ spaceID: UUID) {
         browser.presentSpaceManager(false)
-        guard show(spaceID) else { return }
+        guard spaceID != browser.selectedSpaceID else { return }
+        browser.selectSpace(spaceID)
+        guard browser.selectedSpaceID == spaceID else { return }
         model.pages.selectSpace(accessController: model.spaceAccess)
     }
 
@@ -42,16 +31,11 @@ struct BrowserSpaceBoardActions {
         model.openNewTab()
     }
 
-    /// Selects the Space, answering whether the window now shows another.
-    private func show(_ spaceID: UUID) -> Bool {
-        guard spaceID != browser.selectedSpaceID else { return false }
-        browser.selectSpace(spaceID)
-        return browser.selectedSpaceID == spaceID
-    }
-
-    /// Shows the Library's history, closing the Space manager onto it.
-    func showHistory() {
-        browser.presentSpaceManager(false)
+    /// Shows the Space with the Library's history of it, closing the Space
+    /// manager onto them.
+    func showHistory(of spaceID: UUID) {
+        showSpace(spaceID)
+        guard browser.selectedSpaceID == spaceID else { return }
         model.chrome.presentUtility(.history)
     }
 

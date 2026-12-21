@@ -77,7 +77,7 @@
             native.profileID = page.profileID
             native.observer = { [weak page] event in page?.receive(event) }
             native.promptPresenter = page
-            native.menuHost = page
+            native.pageHost = page
             native.linkDrag = linkDrag
             linkDrag?.observeNativeMouseDown()
         }

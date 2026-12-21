@@ -70,6 +70,7 @@ struct BrowserSpaceBoardCard: View {
 
     @State private var press = Press.idle
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
         let isLocked = context.spaceAccess.isLocked(space)
@@ -224,7 +225,7 @@ struct BrowserSpaceBoardCard: View {
     private func beginCarrying(at location: CGPoint) {
         context.drag.carry(
             space.id, at: location, groups: context.groups, stride: context.stride,
-            joinsGroups: context.browser.canJoinGroup(space))
+            isRightToLeft: layoutDirection == .rightToLeft, joinsGroups: context.browser.canJoinGroup(space))
         press = context.drag.carry == nil ? .yielding : .carrying
     }
 

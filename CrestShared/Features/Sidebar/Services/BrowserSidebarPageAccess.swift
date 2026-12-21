@@ -34,10 +34,11 @@ struct BrowserSidebarPageAccess {
     /// a Space returning to its locked state needs.
     let deactivatePagePresentation: @MainActor () -> Void
 
-    /// Releases the tabs' resident pages, if the Space and profile still own
-    /// them. Saved and pinned tabs close together, their pages asked once
-    /// whether they may go.
-    let unloadPages: @MainActor ([UUID], BrowserSpaceRuntimeAssignment) -> Void
+    /// Releases the tabs' resident pages and the window's Peeks over them, if
+    /// the Space and profile still own them. Saved and pinned tabs' pages and
+    /// every Peek are asked once whether they may go, and one that stays keeps
+    /// all of them. The last closure runs only after a successful unload.
+    let unloadPages: @MainActor ([UUID], BrowserSpaceRuntimeAssignment, @escaping @MainActor () -> Void) -> Void
 
     /// Asks a resident page for a fresh favicon. Returns `nil` when the tab has
     /// no page, has moved, or the page cannot produce one.
@@ -104,20 +105,31 @@ extension BrowserSidebarPageAccess {
             residencyRevision: { pages.residencyRevision &+ pages.nativeTabs.residencyRevision },
             selectPages: selectPages ?? { pages.select(at: .now) },
             deactivatePagePresentation: { pages.deactivatePagePresentation() },
-            unloadPages: { tabIDs, assignment in
+            unloadPages: { tabIDs, assignment, didUnload in
                 guard let space = browser.spaceModel(matching: assignment) else { return }
                 let tabs = tabIDs.compactMap { space.shownTab($0) }
-                for tab in tabs where !tab.placement.isDurable {
-                    pages.unloadPage(for: tab.id, matching: assignment)
+                let open = tabs.filter { !$0.placement.isDurable }
+                    .map { BrowserTabRuntimeAssignment(tabID: $0.id, in: assignment) }
+                let durable = tabs.filter(\.placement.isDurable)
+                    .map { BrowserTabRuntimeAssignment(tabID: $0.id, in: assignment) }
+                let unloadOpen: @MainActor () -> Void = {
+                    for tab in open { pages.unloadPage(for: tab.tabID, matching: assignment) }
+                    didUnload()
                 }
-                let durable = tabs.filter(\.placement.isDurable).map {
-                    BrowserTabRuntimeAssignment(
-                        tabID: $0.id, spaceID: assignment.spaceID, profileID: assignment.profileID)
-                }
-                if !durable.isEmpty,
-                    BrowserDurableTabCloseAction(browser: browser, spaceAccess: spaceAccess).perform(durable)
-                {
-                    pages.select(at: .now)
+                if durable.isEmpty {
+                    browser.performPageDismissal(of: [], unloading: open) {
+                        unloadOpen()
+                        return true
+                    }
+                } else {
+                    BrowserDurableTabCloseAction(browser: browser, spaceAccess: spaceAccess)
+                        .perform(durable, unloading: open) { closed in
+                            guard closed else { return }
+                            // Selecting loads the tab the window shows, so the
+                            // open tabs unload after it.
+                            pages.select(at: .now)
+                            unloadOpen()
+                        }
                 }
             },
             pullFavicon: { tabID, assignment in

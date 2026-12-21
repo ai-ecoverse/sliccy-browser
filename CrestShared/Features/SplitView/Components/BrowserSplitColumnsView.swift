@@ -92,6 +92,8 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
     @State private var panelWidthTransaction = BrowserSplitPanelWidthTransaction()
     @State private var cardIdentities = BrowserSplitCardIdentities()
     @State private var topSectionSlideOffset: CGFloat = 0
+    /// What glides the page instead, where its host moves it outside SwiftUI.
+    @Environment(\.browserPageTopGlide) private var topGlide
 
     private var appearance: BrowserChromeAppearance { .device(windowCornerRadius: windowCornerRadius) }
 
@@ -117,6 +119,10 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
             let delta = oldTop - newTop
             guard abs(delta) > 0.5, !reduceMotion else {
                 topSectionSlideOffset = 0
+                return
+            }
+            if let topGlide {
+                topGlide.glide(from: delta, along: CrestMotion.chromeSpring)
                 return
             }
             var instant = Transaction()

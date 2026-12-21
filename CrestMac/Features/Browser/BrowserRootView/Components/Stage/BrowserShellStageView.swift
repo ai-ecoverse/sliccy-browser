@@ -119,6 +119,11 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View>: NSV
         if window == nil { stopClock() }
     }
 
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        needsLayout = true
+    }
+
     // MARK: - Actions - Content
 
     /// Gives the page's, the sidebar's and the page bar's hosting views their
@@ -221,8 +226,10 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View>: NSV
     private func arrange(at time: TimeInterval) {
         let size = bounds.size
         let left = leftReserve.value(at: time)
-        let pageFrame = NSRect(
+        let area = NSRect(
             x: left, y: 0, width: max(0, size.width - left - rightReserve.value(at: time)), height: size.height)
+        // A fractional sidebar width can leave the page and its bar between backing pixels.
+        let pageFrame = backingAlignedRect(area, options: .alignAllEdgesNearest)
         if pageHost.frame != pageFrame { pageHost.frame = pageFrame }
         if pageBarHost.frame != pageFrame { pageBarHost.frame = pageFrame }
         let barHeight = min(pageBarHeight, pageFrame.height)

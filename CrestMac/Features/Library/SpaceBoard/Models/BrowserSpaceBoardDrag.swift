@@ -37,6 +37,9 @@ final class BrowserSpaceBoardDrag {
         let startScroll: CGFloat
         /// How far apart one card's place is from the next's.
         let stride: CGFloat
+        /// Which way across the window the board runs toward its end: 1
+        /// where it runs left to right, -1 where right to left.
+        let direction: CGFloat
         /// The Spaces' order without the carried cards, grouped.
         let others: [[UUID]]
         /// Whether the carried Space may join another group: a Space on its
@@ -82,7 +85,8 @@ final class BrowserSpaceBoardDrag {
     /// person to confirm.
     var pendingGroupChange: BrowserSpaceGroupChange?
 
-    /// How far the board has scrolled, as it last reported.
+    /// How far the board's content has scrolled to the left, as it last
+    /// reported.
     @ObservationIgnored private(set) var scroll: CGFloat = 0
     /// Where the board shows its cards in the window.
     @ObservationIgnored var viewport = CGRect.zero
@@ -97,9 +101,13 @@ final class BrowserSpaceBoardDrag {
 
     /// Picks up the card of `spaceID` with the pointer at `location`, where
     /// `groups` are the Spaces' groups in order and `stride` how far apart
-    /// the cards stand. A group's primary takes its group along. A Space that
-    /// `joinsGroups` may be let go into another group.
-    func carry(_ spaceID: UUID, at location: CGPoint, groups: [[UUID]], stride: CGFloat, joinsGroups: Bool) {
+    /// the cards stand, on a board that runs right to left or not. A group's
+    /// primary takes its group along. A Space that `joinsGroups` may be let
+    /// go into another group.
+    func carry(
+        _ spaceID: UUID, at location: CGPoint, groups: [[UUID]], stride: CGFloat, isRightToLeft: Bool,
+        joinsGroups: Bool
+    ) {
         guard let group = groups.first(where: { $0.contains(spaceID) }) else { return }
         let isSubSpace = group.first != spaceID
         let ids = isSubSpace ? [spaceID] : group
@@ -109,7 +117,8 @@ final class BrowserSpaceBoardDrag {
         self.location = location
         carry = Carry(
             ids: ids, liftedID: spaceID, group: isSubSpace ? group : nil, startIndex: startIndex, startX: location.x,
-            startScroll: scroll, stride: stride, others: others, joinsGroups: joinsGroups && ids.count == 1)
+            startScroll: scroll, stride: stride, direction: isRightToLeft ? -1 : 1, others: others,
+            joinsGroups: joinsGroups && ids.count == 1)
         carriedTravel = 0
         groupStrain = 0
         spaceOrder = order
@@ -173,7 +182,9 @@ final class BrowserSpaceBoardDrag {
     /// they come out of it, and puts them at the nearest place they may take.
     private func follow() {
         guard var carry else { return }
-        let travel = location.x - carry.startX + scroll - carry.startScroll
+        // How far the card has travelled toward the board's end, the board's
+        // own scrolling included.
+        let travel = carry.direction * (location.x - carry.startX + scroll - carry.startScroll)
         let wanted = CGFloat(carry.startIndex) + travel / carry.stride
         var shown = wanted
         let own = Self.places(for: carry)

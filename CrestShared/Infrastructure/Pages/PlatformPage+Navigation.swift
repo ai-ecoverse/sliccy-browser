@@ -78,15 +78,21 @@ extension BrowserPlatformPage {
         corePage.load(url)
     }
 
-    var canProceedAfterCertificateFailure: Bool {
-        live.failure?.error == .secureConnectionFailed
-            && pendingServerTrustIdentity != nil
+    /// The certificate the person may trust to go on to the address that
+    /// failed: the last one WebKit refused, when that address's own server
+    /// sent it. A page's resources have certificates refused too, and those
+    /// say nothing about the address.
+    private var failedServerTrustIdentity: BrowserServerTrustIdentity? {
+        guard let failure = live.failure, failure.error == .secureConnectionFailed, let url = failure.failingURL,
+            let identity = pendingServerTrustIdentity, identity.wasSent(by: url)
+        else { return nil }
+        return identity
     }
 
+    var canProceedAfterCertificateFailure: Bool { failedServerTrustIdentity != nil }
+
     func proceedAfterCertificateFailure() {
-        guard canProceedAfterCertificateFailure,
-            let identity = pendingServerTrustIdentity
-        else { return }
+        guard let identity = failedServerTrustIdentity else { return }
         serverTrustOverrides.approve(identity, for: profileID)
         retryAfterNavigationFailure()
     }

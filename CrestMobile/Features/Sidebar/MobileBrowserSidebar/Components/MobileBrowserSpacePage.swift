@@ -25,6 +25,8 @@ struct MobileBrowserSpacePage: View {
 
     @Environment(\.openWindow) private var openWindow
     @Environment(\.layoutDirection) private var layoutDirection
+    /// Moves the Space's selection between its rows and its pinned tabs.
+    @State private var selectionGlide = BrowserSidebarSelectionGlide()
 
     var body: some View {
         if let listContext {
@@ -83,6 +85,7 @@ struct MobileBrowserSpacePage: View {
 
             MobileBrowserSpaceTabListScroll(
                 context: listContext,
+                selectionGlide: selectionGlide,
                 compactPageIsFullyPresented: compactPageIsFullyPresented,
                 openNewTab: openNewTab
             ) {
@@ -90,6 +93,13 @@ struct MobileBrowserSpacePage: View {
                     .equatable()
             }
         }
+        // Behind the whole page, so the selection crosses the header without
+        // the list's clip or any icon or title over it moving.
+        .background {
+            MobileSidebarSelectionGlideLayer(
+                context: listContext, glide: selectionGlide, isCovered: compactPageIsFullyPresented)
+        }
+        .environment(\.browserSidebarSelectionGlide, selectionGlide)
         .modifier(
             MobileBrowserReorderDropFeed(
                 browser: browser,

@@ -16,7 +16,16 @@ public sealed record PutAwayTabs(Guid WorkspaceId, Guid WindowId, Guid SpaceId, 
     #region Actions - Routing
 
     internal override void Commit(CrestApp app, ChangeFeed changes) =>
-        CommitDismissing(app, changes, WindowId, workspace => Closing(workspace.Editable(workspace.Current, SpaceId)).Select(tab => tab.Id));
+        CommitDismissing(app, changes, WindowId, workspace => Closing(workspace.Editable(workspace.Current, SpaceId)).Select(tab => tab.Id),
+            affectedPages: (workspace, _) => AffectedPages(workspace, app.Pages));
+
+    /// Shares the saved-tab part of a selection unload with its close preparation.
+    internal IEnumerable<Page> AffectedPages(NativeSessionAuthority workspace, Pages pages) =>
+        Closing(workspace.Editable(workspace.Current, SpaceId))
+            .SelectMany(tab => pages.PagesPutAway(WorkspaceId, WindowId, SpaceId, tab.Id));
+
+    /// Runs after the selection's one close preparation finished for every affected page.
+    internal void CommitPrepared(CrestApp app, ChangeFeed changes) => base.Commit(app, changes);
 
     #endregion
 

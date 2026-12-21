@@ -131,6 +131,13 @@ extension BrowserMacApplication {
         }
     }
 
+    /// Starts saving every edit the app accepted as the Mac goes to sleep,
+    /// since its battery may run out before it wakes. Asking the core what is
+    /// unsaved has it write that at once, on a thread of its own.
+    func savePendingEditsBeforeSleep() {
+        _ = try? browser.core.query(PendingSave())
+    }
+
     // MARK: - Mutators
 
     private func hostWindow(_ id: UUID) -> HostWindow? {

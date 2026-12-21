@@ -21,8 +21,7 @@ struct MobileLibrarySheet: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
     @State private var surface: BrowserUtilitySurface
-    @State private var searchText = ""
-    @State private var confirmsClear = false
+    @State private var searches: [BrowserUtilitySurface: String] = [:]
     /// Whether the sheet opens Settings as it goes.
     @State private var opensSettings = false
 
@@ -53,22 +52,16 @@ struct MobileLibrarySheet: View {
                 }
                 MobileUtilityList(
                     surface: surface, space: space, browser: browser, downloads: downloads,
-                    searchText: searchText, actions: actions, favicons: browser.core.state.favicons,
+                    searchText: searches[surface, default: ""], actions: actions, favicons: browser.core.state.favicons,
                     layout: appearance.libraryLayout)
             }
             .navigationTitle("\(spaceName) Library")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $searchText, prompt: Text(surface.searchPrompt(in: spaceName)))
+            .searchable(
+                text: Binding(get: { searches[surface, default: ""] }, set: { searches[surface] = $0 }),
+                prompt: Text(surface.searchPrompt(in: spaceName))
+            )
             .toolbar { toolbar }
-            .confirmationDialog(
-                "Clear history for \(spaceName)?",
-                isPresented: $confirmsClear,
-                titleVisibility: .visible
-            ) {
-                Button("Clear History", role: .destructive, action: clearHistory)
-            } message: {
-                Text(clearingMessage)
-            }
         }
         .presentationDetents([.medium, .large])
         .onChange(of: surface, initial: true) {
@@ -83,26 +76,10 @@ struct MobileLibrarySheet: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
-            if surface.clearsHistory, space?.groupHistory.isEmpty == false {
-                Button("Clear", role: .destructive) { confirmsClear = true }
-            }
-        }
         ToolbarItem(placement: .confirmationAction) {
             Button("Done", action: dismiss.callAsFunction)
         }
-        // The search ends with the switch between rows and tiles, as a
-        // Space's search does on the Mac, and the two keep together at the
-        // bar's end where the search shrinks to a button.
-        #if !os(visionOS)
-            ToolbarSpacer(.flexible, placement: .bottomBar)
-        #endif
         DefaultToolbarItem(kind: .search, placement: .bottomBar)
-        ToolbarItem(placement: .bottomBar) {
-            if space != nil {
-                BrowserUtilityListLayoutSwitch(layout: $appearance.libraryLayout, height: CrestLayout.touchHitTarget)
-            }
-        }
     }
 
     /// The Space the sheet is about, while it is still the selected,
@@ -120,18 +97,10 @@ struct MobileLibrarySheet: View {
         return pages.downloadCenter.items(for: space.profileID)
     }
 
-    /// What clearing reaches: the history the Space's whole group shares, or
-    /// the Space's alone.
-    private var clearingMessage: String {
-        guard let members = space?.groupMembers, members.count > 1, let primary = members.first else {
-            return String(localized: "History in other Spaces is not affected.")
-        }
-        return String(localized: "This clears the history \(primary.settings.name) and its Sub-Spaces share.")
-    }
-
     private var actions: BrowserUtilityListActions {
         BrowserUtilityListActions(
             restoreArchivedTab: { tabID, _ in restoreArchivedTab(tabID) },
+            restoreSyncedTabs: restoreSyncedTabs,
             openHistoryEntry: { entry, _ in openHistoryEntry(entry) },
             downloadDestinations: MobileBrowserFilePresenter.downloadDestinations,
             performDownloadAction: performDownloadAction
@@ -157,14 +126,17 @@ struct MobileLibrarySheet: View {
         _ = pages.downloadCenter.acknowledgeItems(for: request.assignment.profileID)
     }
 
-    private func clearHistory() {
-        guard space != nil else { return }
-        browser.clearHistory(matching: request.assignment)
-    }
-
     private func restoreArchivedTab(_ tabID: UUID) {
         guard space != nil, browser.restoreArchivedTab(tabID, matching: request.assignment) else { return }
         selectTab(tabID)
+        dismiss()
+    }
+
+    private func restoreSyncedTabs(_ restore: SyncedTabRestore, matching assignment: BrowserSpaceRuntimeAssignment) {
+        guard assignment == request.assignment, space != nil,
+            browser.restoreSyncedTabs(restore, matching: assignment)
+        else { return }
+        selectTab(restore.tabID)
         dismiss()
     }
 

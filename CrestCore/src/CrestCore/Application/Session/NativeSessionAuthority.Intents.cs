@@ -62,7 +62,7 @@ public sealed partial class NativeSessionAuthority {
             } else {
                 if (edit.Completes is { } completed) completedTransients.Add(completed);
                 if (edit.Clears is { } clear) Remember(clear);
-                _ = Accept(edit.Next);
+                _ = Accept(edit.Next, Durability.WriteBehind);
             }
         }
         if (reserved is not null) {

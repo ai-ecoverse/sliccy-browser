@@ -15,11 +15,9 @@ struct SpaceSidebarContent: View {
     let createSpace: (() -> Void)?
     let utilitySurface: BrowserUtilitySurface?
     @Binding var utilitySearchText: String
-    @Binding var utilityFilter: UtilityFilter
     let downloadCenter: BrowserDownloadCenter
     let utilityActions: BrowserUtilityListActions
     let dismissUtilityOnBlankSpace: () -> Void
-    let clearHistory: () -> Void
     let chooseUtilitySurface: (BrowserUtilitySurface) -> Void
     let openLibraryPage: (BrowserLibraryPage) -> Void
     var utilitySearchFocusRequest = 0
@@ -27,6 +25,9 @@ struct SpaceSidebarContent: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.sidebarSpaceActsAsShown) private var actsAsShown
+    @Environment(\.layoutDirection) private var layoutDirection
+    /// What slides the page the strip lies on, where the Space pager hosts it.
+    @Environment(\.spacePageSlide) private var pageSlide
     /// How far the strip has moved from the tabs to the Library: 0 shows the
     /// tabs, 1 the Library.
     @State private var libraryProgress: CGFloat = 0
@@ -42,6 +43,9 @@ struct SpaceSidebarContent: View {
     /// holds only the pane the Space shows, so a page built while the
     /// Library is open, as a Space slides in, builds no tabs it would hide.
     @State private var isStripSettled = false
+    /// How many slides the strip has begun, so one that ends lets go of the
+    /// pane it left only if no other has begun since.
+    @State private var slideCount = 0
 
     private var stripProgress: CGFloat {
         isStripSettled ? libraryProgress : utilitySurface == nil ? 0 : 1
@@ -124,6 +128,9 @@ struct SpaceSidebarContent: View {
                 createSpace: createSpace
             )
         }
+        .backgroundPreferenceValue(BrowserSidebarTileUnderlay.self) { tiles in
+            BrowserSidebarTileUnderlay.backgrounds(tiles, reduceMotion: reduceMotion)
+        }
         .allowsHitTesting(utilitySurface == nil)
     }
 
@@ -134,12 +141,10 @@ struct SpaceSidebarContent: View {
             browser: browser,
             favicons: browser.core.state.favicons,
             searchText: $utilitySearchText,
-            filter: $utilityFilter,
             commandSurfaceNamespace: commandSurfaceNamespace,
             downloads: downloadCenter.items(for: space.profileID),
             actions: utilityActions,
             dismissOnBlankSpace: dismissUtilityOnBlankSpace,
-            clearHistory: clearHistory,
             chooseSurface: chooseUtilitySurface,
             openPage: openLibraryPage,
             showsSearch: addressBarPlacement.showsBarInPageCards,
@@ -171,16 +176,39 @@ struct SpaceSidebarContent: View {
     private func slideStrip(toLibrary: Bool) {
         let destination: CGFloat = toLibrary ? 1 : 0
         holdsBrowsing = true
-        withAnimation(CrestMotion.spaceSwipe.unlessReducingMotion(reduceMotion)) {
-            libraryProgress = destination
-        } completion: {
-            // A slide the other way may have begun since.
-            guard libraryProgress == destination else { return }
-            if toLibrary {
-                holdsBrowsing = false
-            } else {
-                shownSurface = nil
+        guard let pageSlide, !reduceMotion else {
+            withAnimation(CrestMotion.spaceSwipe.unlessReducingMotion(reduceMotion)) {
+                libraryProgress = destination
+            } completion: {
+                finishSlide(toLibrary: toLibrary)
             }
+            return
+        }
+        // The strip takes its new place at once, and the page slides there on
+        // its host's layer, so SwiftUI lays nothing out while it moves.
+        let travel = destination - libraryProgress
+        withTransaction(\.animation, nil) {
+            libraryProgress = destination
+        }
+        let spring = CrestMotion.spaceSwipeSpring
+        pageSlide.slide(from: layoutDirection == .rightToLeft ? -travel : travel, along: spring)
+        slideCount += 1
+        let slide = slideCount
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(spring.settlingDuration))
+            guard slideCount == slide else { return }
+            finishSlide(toLibrary: toLibrary)
+        }
+    }
+
+    /// Lets go of the pane the strip left once it is still there.
+    private func finishSlide(toLibrary: Bool) {
+        // A slide the other way may have begun since.
+        guard libraryProgress == (toLibrary ? 1 : 0) else { return }
+        if toLibrary {
+            holdsBrowsing = false
+        } else {
+            shownSurface = nil
         }
     }
 

@@ -19,6 +19,7 @@ struct BrowserUtilityListRow: View {
                     assignment: assignment,
                     actions: actions
                 )
+                .modifier(BrowserArchiveRestoreMenu(item: item, assignment: assignment, actions: actions))
             } else if let page = PageRowItem(item) {
                 pageRow(for: page)
             }
@@ -34,7 +35,7 @@ struct BrowserUtilityListRow: View {
 
         init?(_ item: BrowserUtilityListItem) {
             switch item {
-            case .archive(let archived): self = .archive(archived)
+            case .archive(let archived, _, _, _): self = .archive(archived)
             case .history(let entry): self = .history(entry)
             case .download: return nil
             }
@@ -52,14 +53,22 @@ struct BrowserUtilityListRow: View {
         switch page {
         case .archive(let archived):
             title = archived.tab.shownTitle
-            subtitle = archiveSubtitle(archived)
+            if case .archive(_, _, let history?, _) = item {
+                subtitle = Text("\(Text(archived.reason.title)) · \(historySubtitle(history))")
+            } else {
+                subtitle = archiveSubtitle(archived)
+            }
             favicon = BrowserTabFaviconSubject(
                 tab: archived.tab,
                 image: favicons?.icon(of: archived.tab.id)
             )
             trailingSymbol = "arrow.uturn.backward"
             trailingStyle = AnyShapeStyle(.secondary)
-            accessibilityLabel = String(localized: "Restore \(archived.tab.shownTitle)")
+            if case .archive(_, _, .some, _) = item {
+                accessibilityLabel = String(localized: "Restore \(archived.tab.shownTitle), also in History")
+            } else {
+                accessibilityLabel = String(localized: "Restore \(archived.tab.shownTitle)")
+            }
             accessibilityID = BrowserTabAccessibilityID.archivedRow(archived.tab.id)
         case .history(let entry):
             title = entry.title
@@ -86,6 +95,7 @@ struct BrowserUtilityListRow: View {
                     subject: favicon,
                     profileID: assignment.profileID
                 )
+                .browserLibraryBadge(item)
             } trailing: {
                 Image(systemName: trailingSymbol)
                     .foregroundStyle(trailingStyle)
@@ -94,6 +104,7 @@ struct BrowserUtilityListRow: View {
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityIdentifier(accessibilityID)
+        .modifier(BrowserArchiveRestoreMenu(item: item, assignment: assignment, actions: actions))
     }
 
     /// Why the tab was archived, in the row's own ink so it reads on every
@@ -212,7 +223,11 @@ private struct BrowserUtilityDownloadRow: View {
     private var label: some View {
         BrowserDownloadRowLabel(
             download: download,
-            picture: BrowserDownloadThumbnail(download: download, style: .row).browserDownloadPickUpPicture())
+            picture: BrowserDownloadThumbnail(download: download, style: .row).browserDownloadPickUpPicture()
+                .browserLibraryBadge(.download(download))
+                // A little larger than a page's icon, the picture stands
+                // centred in the same column, so every row's title lines up.
+                .frame(width: BrowserUtilityListMetrics.iconSize, height: BrowserUtilityListMetrics.iconSize))
     }
 
     private var primaryDestination: BrowserUtilityDownloadDestination? {

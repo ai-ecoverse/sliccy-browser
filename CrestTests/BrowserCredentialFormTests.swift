@@ -143,11 +143,81 @@ final class BrowserCredentialFormTests: XCTestCase {
         XCTAssertFalse(staleReading)
     }
 
+    func testIsolatedBridgeFillsComponentsThatStillShareAnHTMLForm() async throws {
+        let webView = try await credentialBridgeWebView(
+            html: """
+                <!doctype html>
+                <form id="login">
+                  <login-field id="account"></login-field>
+                  <login-field id="password"></login-field>
+                </form>
+                <form id="other"><login-field id="other-password"></login-field></form>
+                <script>
+                  document.querySelector('#account').attachShadow({mode: 'open'}).innerHTML =
+                    '<input autocomplete="username">';
+                  for (const id of ['password', 'other-password']) {
+                    document.getElementById(id).attachShadow({mode: 'open'}).innerHTML =
+                      '<input type="password" autocomplete="current-password">';
+                  }
+                </script>
+                """)
+
+        let inspectionResult = try await inspect("#login", in: webView)
+        let inspection = try XCTUnwrap(inspectionResult)
+        let fields = try XCTUnwrap(inspection["fields"] as? [[String: Any]])
+        XCTAssertEqual(fields.compactMap { $0["autocomplete"] as? String }, ["username", "current-password"])
+        let formID = try XCTUnwrap(inspection["formID"] as? String)
+        let readingID = try XCTUnwrap(inspection["readingID"] as? Int)
+        let entries: [[String: Any]] = [
+            ["index": 0, "value": "fixture-user"],
+            ["index": 1, "value": "fixture-password"],
+        ]
+
+        let didFill = try await fill(formID: formID, readingID: readingID, entries: entries, in: webView)
+        XCTAssertTrue(didFill)
+        let matched = try await pageJSON(
+            """
+            const field = id => document.getElementById(id).shadowRoot.querySelector('input');
+            const matched = field('account').value === 'fixture-user' && field('password').value === 'fixture-password'
+              && !field('other-password').value;
+            field('account').value = field('password').value = '';
+            document.querySelector('#other').append(document.querySelector('#password'));
+            return JSON.stringify({ matched });
+            """,
+            in: webView
+        )
+        XCTAssertEqual(matched["matched"] as? Bool, true)
+
+        let staleFill = try await fill(formID: formID, readingID: readingID, entries: entries, in: webView)
+        XCTAssertFalse(staleFill)
+        let afterMove = try await pageJSON(
+            """
+            return JSON.stringify({ empty: ['account', 'password', 'other-password'].every(
+              id => !document.getElementById(id).shadowRoot.querySelector('input').value) });
+            """,
+            in: webView
+        )
+        XCTAssertEqual(afterMove["empty"] as? Bool, true)
+    }
+
+    func testEachDocumentNamesItsFormsApart() async throws {
+        let html = "<form id='login'><input name='user'><input type='password'></form>"
+        let first = try await inspect("#login", in: credentialBridgeWebView(html: html))
+        let second = try await inspect("#login", in: credentialBridgeWebView(html: html))
+
+        let firstName = try XCTUnwrap(first?["formID"] as? String)
+        let secondName = try XCTUnwrap(second?["formID"] as? String)
+        XCTAssertNotEqual(firstName, secondName)
+        // The longest name the core takes a fill's form by.
+        XCTAssertLessThanOrEqual(firstName.utf8.count, 64)
+    }
+
     private func credentialBridgeWebView(
         html: String,
         receive: @escaping @MainActor (WKScriptMessage) -> Void = { _ in }
     ) async throws -> WKWebView {
         let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
         _ = BrowserCredentialContentBridge.install(
             in: configuration.userContentController,
             receive: receive

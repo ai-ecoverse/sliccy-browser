@@ -78,9 +78,10 @@ public sealed partial class BrowserContractsTests {
             Journal = Journal.Stage(Canonical(session), reason ?? SyncDeletionReason.ExplicitDelete, At(at),
                 emptied: emptied.Select(SyncRecordKind.Folder.RecordName).ToHashSet(StringComparer.Ordinal));
 
-        /// Merges `records`, in the journal's form, as they arrived from the cloud.
-        public void Merge(IEnumerable<JsonObject> records) =>
-            Journal = Journal.Merge(new JsonArray([.. records.Select(record => (JsonNode?)record.DeepClone())]));
+        /// Merges `records`, in the journal's form, as they arrived from the
+        /// cloud `at` seconds after 1970.
+        public void Merge(IEnumerable<JsonObject> records, double at = 100) =>
+            Journal = Journal.Merge(new JsonArray([.. records.Select(record => (JsonNode?)record.DeepClone())]), At(at));
 
         public void Merge(params JsonObject[] records) => Merge(records.AsEnumerable());
 

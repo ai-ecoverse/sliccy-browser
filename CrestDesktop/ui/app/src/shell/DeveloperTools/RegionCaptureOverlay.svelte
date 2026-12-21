@@ -72,7 +72,7 @@
         max-width: 100%;
         margin-inline: auto;
         padding: var(--crest-space-small) var(--crest-space-medium);
-        border-radius: var(--crest-radius-pill);
+        border-radius: 999px;
         color: var(--crest-display-ink);
         background: var(--crest-flyout);
         font: var(--crest-type-metadata);

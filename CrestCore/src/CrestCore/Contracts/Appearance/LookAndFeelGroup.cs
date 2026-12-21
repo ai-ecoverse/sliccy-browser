@@ -18,8 +18,8 @@ public sealed class LookAndFeelGroup {
             AppearanceNumber.SidebarRevealDelay, AppearanceNumber.SidebarSlideLength
         ],
         switches: [
-            AppearanceSwitch.SidebarOnRight, AppearanceSwitch.AnimatesSpacePages, AppearanceSwitch.RevealsSidebarInFullScreen,
-            AppearanceSwitch.RevealsSidebarOnSpaceShortcut
+            AppearanceSwitch.SidebarOnRight, AppearanceSwitch.AnimatesSpacePages, AppearanceSwitch.AnimatesTabSelection,
+            AppearanceSwitch.RevealsSidebarInFullScreen, AppearanceSwitch.RevealsSidebarOnSpaceShortcut
         ],
         choices: (appearance, standard) => AppearanceColor.All.Aggregate(
             appearance with { Mode = standard.Mode, SurfaceMaterial = standard.SurfaceMaterial, SurfaceTone = standard.SurfaceTone },

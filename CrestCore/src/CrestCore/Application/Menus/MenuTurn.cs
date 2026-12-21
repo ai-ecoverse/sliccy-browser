@@ -127,16 +127,37 @@ internal sealed class MenuTurn {
 
     #region Actions - Platform
 
-    /// Unloads the tabs' pages, leaving their shown cards selected. On a
-    /// platform that owns tab dismissal its page host handles the unload.
-    internal void UnloadTabs(MenuSpace scope, IReadOnlyList<Guid> tabIds) {
+    /// Keeps the current tabs' cards selected on unload. A mixed selection
+    /// puts away its saved tabs in the same preparation, so a refusal leaves
+    /// the whole selection alone.
+    internal void UnloadTabs(MenuSpace scope, IReadOnlyList<Guid> tabIds, PutAwayTabs? putAway = null,
+        SessionIntent? guard = null, PlatformAction? afterUnload = null) {
         if (!scope.Platform.Tabs.ManagesTabPageResidency) {
-            Request(new UnloadHostTabs(tabIds));
+            if (putAway is not null) TryCommit(putAway, announces: false);
+            if (tabIds.Count > 0) Request(new UnloadHostTabs(tabIds));
+            if (afterUnload is not null) Request(afterUnload);
             return;
         }
+        if (scope.WindowId is not { } windowId || putAway is not null && scope.Refusal(putAway) is not null) return;
         var tabs = tabIds.ToHashSet();
-        App.Device.HoldUnloaded(scope.WorkspaceId, scope.Space, tabs, Changes);
-        App.Pages.UnloadTabs(scope.WorkspaceId, scope.Space.Id, tabs, new PageTurn(Changes, App.Issue, App.ClosePreparations));
+        var workspace = scope.Workspace;
+        var spaceId = scope.Space.Id;
+        var pages = App.Pages;
+        IEnumerable<Page> AffectedPages() =>
+            (putAway?.AffectedPages(workspace, pages) ?? [])
+                .Concat(pages.PagesUnloaded(scope.WorkspaceId, spaceId, tabs).Where(page => page.UnloadsWithTab is not null));
+        App.ClosePreparations.PrepareTabPages(workspace, windowId, AffectedPages, Changes, App.Issue, answer => {
+            if (MenuSpace.Unlocked(App, scope.WorkspaceId, windowId, spaceId) is not { } current
+                || tabs.Any(id => !current.Space.Tabs.Any(tab => tab.Id == id && !tab.Placement.IsDurable))
+                || putAway?.TabIds.Any(id => !current.Space.Tabs.Any(tab => tab.Id == id && tab.Placement.IsDurable)) == true
+                || guard is not null && current.Refusal(guard) is not null) return;
+            putAway?.CommitPrepared(App, answer);
+            if (tabs.Count > 0 && workspace.Current.ViewedSpace(spaceId) is { } space) {
+                App.Device.HoldUnloaded(scope.WorkspaceId, space, tabs, answer);
+                pages.UnloadTabs(scope.WorkspaceId, spaceId, tabs, new PageTurn(answer, App.Issue, App.ClosePreparations));
+            }
+            if (afterUnload is not null) answer.Publish(new PlatformActionRequested(windowId, afterUnload));
+        });
     }
 
     /// Asks the window that chose the row, or the application when no window

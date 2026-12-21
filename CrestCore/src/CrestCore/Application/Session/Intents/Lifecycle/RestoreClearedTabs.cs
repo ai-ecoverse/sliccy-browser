@@ -7,9 +7,10 @@ namespace CrestCore.Contracts;
 /// each tab it archived that is still in the archive, and each Start Page it
 /// let go, opens again where it stood, in its folder and split, which come
 /// back as they were when the clear took them. Tabs opened since keep their
-/// places. The window that asked shows the Space, on the tab it showed when
-/// it cleared. Refused with `ClearedTabsGone` when the workspace no longer
-/// remembers the clear, or none of its tabs is left to bring back.
+/// places. The window that asked shows the Space, unless it shows the Space
+/// manager, on the tab it showed there when it cleared. Refused with
+/// `ClearedTabsGone` when the workspace no longer remembers the clear, or none
+/// of its tabs is left to bring back.
 public sealed record RestoreClearedTabs(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid ClearId) : SessionIntent(WorkspaceId) {
     #region Actions - Session
 
@@ -29,7 +30,7 @@ public sealed record RestoreClearedTabs(Guid WorkspaceId, Guid WindowId, Guid Sp
         edited.RestoreCleared(mark.Before, returning, turn.Now);
         var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId));
         if (mark.Shown is { } shown && edited.Tabs.Any(tab => tab.Id == shown)) followUp.ShowTab(space.Id, shown);
-        followUp.ShowSpace(space.Id);
+        if (followUp.Follows) followUp.ShowSpace(space.Id);
         return new(turn.Basis.Replacing(edited.Capture(remaining)), SyncStaging.Creation, followUp,
             SessionTabEvents.None.Opening(WindowId, space.Id, [.. returning.Select(tab => tab.Id)]));
     }

@@ -74,11 +74,4 @@ extension BrowserRootModel {
         guard presentsSplitBars else { return pageBarFieldFrames.windowFrame }
         return browser.shownTab.flatMap { pageBarFieldFrames.frame(for: $0.id) }
     }
-
-    /// Whether the field the palette drops out of is a split card's, which
-    /// lives in its card's own hosting view, out of reach of the palette's
-    /// namespace.
-    var paletteFieldIsCard: Bool {
-        showsPageCardBars && presentsSplitBars
-    }
 }

@@ -32,8 +32,8 @@
   "cipd": {
     "src/buildtools/win": {
       "package": "gn/gn/windows-amd64",
-      "version": "git_revision:938087829fcbcc8fd87835ee301dd522c7637685",
-      "sha256": "819f01138f8c4530b71f9316c7d16dd9e1f8cc5d72aa08a6e19980f05c857879"
+      "version": "git_revision:4df39f484f1f49f5c7f6264adc88d27811cb7b00",
+      "sha256": "409ed71a6d9e8fd196a2b5bd3571992bd76cb705287a497b38753d6c55a12436"
     },
     "src/third_party/cpython3/host": {
       "package": "infra/3pp/tools/cpython3/windows-amd64",
@@ -42,8 +42,8 @@
     },
     "src/third_party/dawn/third_party/agility-sdk/src": {
       "package": "chromium/third_party/agility-sdk",
-      "version": "version:2@1.721.0-preview",
-      "sha256": "7a1ee0b84dd994c5536c1c5308bafce122854e24196c8b46e26a8b383339e054"
+      "version": "version:2@1.722.0-preview",
+      "sha256": "a4b8817f171b41011b1eb8be9ff0753b311d72efc5fd5c35c0f65ba332a7f55a"
     },
     "src/third_party/dawn/tools/golang/windows-amd64": {
       "package": "infra/3pp/tools/go/windows-amd64",

@@ -2,12 +2,13 @@ import SwiftUI
 
 /// A part of the address field, its address or a site control, that pops out
 /// when the field shows another Space, with the new Space's popping in once
-/// it is out. The field itself stays put.
+/// it is out. The field itself stays put. The Library's search pops its
+/// prompt the same way as it shows another view.
 ///
 /// A container rather than a modifier: the part popping out keeps the
 /// contents it had, where a modifier's content would show the new Space's in
 /// both.
-struct BrowserAddressSwap<Content: View>: View {
+struct BrowserAddressSwap<SwapID: Hashable, Content: View>: View {
     // MARK: - Static Variables
 
     /// How small a part shrinks to as it pops out, and grows from as it pops
@@ -16,9 +17,10 @@ struct BrowserAddressSwap<Content: View>: View {
 
     // MARK: - Variables
 
-    /// The Space whose contents the part shows, or nil for a Space showing
-    /// only the prompt. Another value swaps the part.
-    let swapID: UUID?
+    /// What the part shows: in the address field, the Space whose contents
+    /// it shows, or nil for a Space showing only the prompt. Another value
+    /// swaps the part.
+    let swapID: SwapID
     @ViewBuilder let content: Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

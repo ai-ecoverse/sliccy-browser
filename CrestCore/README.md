@@ -7,27 +7,29 @@ the area that receives it:
 
 | Folder or project | Responsibility |
 | --- | --- |
-| `src/CrestCore/Contracts` | The typed contract records (intents, changes, rejections, queries, engine commands and events, and the read models they carry), plus the JSON protocol validation policy requests use. Namespace `CrestCore.Contracts`. |
-| `src/CrestCore/Domain` | Tab and Space behavior, durable state, navigation, and sync policy. No JSON or native dependencies. Namespace `CrestCore.Domain`. |
+| `src/CrestCore/Contracts` | The typed contract records (intents, changes, rejections, queries, engine commands and events, and the read models they carry). Namespace `CrestCore.Contracts`. |
+| `src/CrestCore/Domain` | Tab and Space behavior, navigation, search, and sync policy. No JSON or native dependencies. Namespace `CrestCore.Domain`. |
 | `src/CrestCore/Application` | Session commands, the session file, imports, and sync transitions. It owns the JSON-backed native and persistence formats and the SQLite file they are stored in, and calls typed domain rules. Namespace `CrestCore.Application`. |
 | `src/CrestCore.Native` | C exports that adapt native callers to the application layer, and the generated wire codec. |
 | `native/ContentFilter` | The content filter: Brave's adblock engine behind a C interface the core links statically. Builds download it prebuilt; see its README. |
-| `tools/CrestCore.Generator` | Generates the codec, the Swift models and the C tag header from the contract records: the types the core exports in the `CrestCore.Contracts` namespace, wherever their files sit. It reads each record's data and ignores its methods. |
-| `CrestCore.Tests` | Behavioral contracts for the corresponding source areas. |
+| `tools/CrestCore.Generator` | Generates the core's codec, the Swift and TypeScript models and codecs, the C tag header and the C++ engine codec from the contract records, which are the types the core exports in the `CrestCore.Contracts` namespace, wherever their files sit. It reads each record's data and ignores its methods. |
+| `tests/CrestCore.Tests` | Behavioral contracts for the corresponding source areas. |
 
-The folders keep the layering the separate projects had: domain code uses
-only the contracts, and the contracts use neither the domain nor the
-application. The one exception is a message that carries its own behavior,
-such as a page intent: its record keeps the `CrestCore.Contracts` namespace,
-has its own file beside the area that receives it (`Application/Pages/Intents`
-and `Events` beside `Pages`), and overrides the method its family declares
-with its own logic.
+Within the core, domain code directly references only its own types and the
+contracts. Application code uses both. Contract types can carry behavior, and their methods may call
+the domain and the application. A message that an application area receives,
+such as a page intent, keeps the `CrestCore.Contracts` namespace, has its own
+file beside that area (`Application/Pages/Intents` and `Events` beside
+`Pages`), and overrides the method its family declares with its own logic.
+
+After changing a contract type, regenerate the files the generator owns, as
+"Validation" in [`CONTRIBUTING.md`](../CONTRIBUTING.md) describes.
 
 Source folders follow the browser concepts they own. In the domain, `Tabs`
 contains tab state and its batch, lifecycle, and organization rules; `Spaces`
-contains Space ownership and preferences; `State` contains durable snapshots;
-`Sync` contains portable record policy; `Navigation` contains URL, link, and
-history rules; and `Identity` contains shared time and ID sources. Domain
+contains Space access, groups, and templates. `Sync` contains portable record
+policy, `Navigation` typed-address rules, `Links` link and tracking rules, and
+`Identity` shared time and ID sources. Domain
 objects use named `Guid` properties for identities without adding one-field wrappers.
 The application groups session operations, sync operations, and status
 separately, and gives each other browser area it serves, such as downloads,
@@ -45,6 +47,7 @@ source files. File-scoped namespaces remain stable across folders so native
 callers do not need new type names.
 
 The repository `.editorconfig` controls C# layout, including same-line opening
-braces. Run `Scripts/control-plane/lint-dotnet.sh` and the .NET tests before
-committing changes. App-code commits also need a patch version and a release
-note entry as described in the repository instructions.
+braces. Run `mise run lint:dotnet` and `mise run test:core` before
+committing changes. A pull request that changes app code adds a release note
+fragment, and its version comes from git when it merges, as
+[`CONTRIBUTING.md`](../CONTRIBUTING.md) describes.

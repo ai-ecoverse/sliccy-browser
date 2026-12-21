@@ -410,13 +410,15 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
         guard let page else { return nil }
         let overrides = page.serverTrustOverrides
         let profileID = page.profileID
+        let shownURL = reporter?.shownURL(
+            engineURL: webView.url, loadsNothingBegun: webView.isLoading && activeNavigation == nil)
         return PageSnapshot(
-            url: webView.url?.absoluteString,
+            url: shownURL?.absoluteString,
             pendingURL: pendingURL,
             title: webView.title ?? "",
             isLoading: webView.isLoading,
             security: PageSecurityFacts(
-                webKitURL: webView.url,
+                webKitURL: shownURL,
                 hasOnlySecureContent: webView.hasOnlySecureContent,
                 serverTrust: webView.serverTrust,
                 isApprovedOverride: { overrides.isApproved($0, for: profileID) }),

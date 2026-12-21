@@ -1,0 +1,18 @@
+# ADR 0001: task locks and tags need this mise version
+min_version = "2026.11.10"
+
+[settings]
+# ADR 0001: mise reads global.json only from the directory it starts in
+idiomatic_version_file_enable_tools = ["dotnet"]
+task.source_freshness_hash_contents = true
+
+[hooks]
+postinstall = "mise run generate"
+
+[tools]
+node = "24.23.0"
+python = "3.14.10"
+ripgrep = "16.0.0"
+# ADR 0005: keep the version the crate's rust-toolchain.toml pins
+rust = { version = "1.99.1", profile = "minimal" }
+"aqua:yonaskolb/XcodeGen" = { version = "2.46.0", os = ["macos"] }

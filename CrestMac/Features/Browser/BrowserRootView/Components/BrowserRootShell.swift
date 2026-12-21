@@ -166,8 +166,9 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                 .modifier(BrowserSpaceManagerRecede(state: model.spaceManager, guardsContent: false))
 
             // Over the whole window, the sidebar and the page with its bars.
+            // Its stage keeps out of the way under the command palette
+            // itself.
             BrowserSpaceManager(model: model)
-                .modifier(BrowserCommandPaletteBackgroundGuard(chrome: model.chrome))
 
             BrowserMacDownloadFeedbackLayer(model: model, feedback: downloadFeedback)
                 .zIndex(BrowserRootMetrics.utilityFanZIndex + 1)

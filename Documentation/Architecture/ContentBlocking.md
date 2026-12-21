@@ -42,7 +42,7 @@ not ask at once; a failed download is retried later each time.
 
 The resources that scriptlets and redirect filters name are downloaded the same
 way, from uBlock Origin's own release, which
-`Scripts/control-plane/ublock-resources` converts into the engine's format and
+`mise run catalog:ublock-resources` converts into the engine's format and
 publishes as a release asset. They are data the engine loads, not part of
 Crest's binary.
 
@@ -175,13 +175,27 @@ the document lives:
 - **When it starts:** it watches what appears only once the first answer
   says the page blocks. The first ask goes again if no answer comes, a couple
   of times at most.
-- **The observer only queues:** the elements it queues are looked at while
-  the page is idle, a few milliseconds at a time. Each subtree's elements are
-  listed once and looked at a slice at a time, and an element the page removed
-  meanwhile is passed over.
+- **While the page loads,** and for a second after, the observer only says that
+  something changed, then goes quiet until the next look. Each look takes in the
+  whole document, a slice at a time, so ads the page adds meanwhile are hidden
+  without a record of every change.
+  - **Cost:** the next look waits at least 50 times as long as the last one
+    took, so looking stays a small share of a busy page's load. The empty-slot
+    sweep is spaced the same way for as long as the document lives.
+  - **A collapsed slot** keeps the observer watching, so content that fills it
+    shows at once.
+- **When the page settles, and when it moves within itself,** the bridge looks
+  at the whole document once more. The observer has no record of an image given
+  its source by a source set, or of a hidden element whose own style the page
+  reset.
+- **Once the page has settled, the observer only queues:** the elements it
+  queues are looked at while the page is idle, a few milliseconds at a time.
+  Each subtree's elements are listed once and looked at a slice at a time, and
+  an element the page removed meanwhile is passed over.
 - **What can't wait:** two things are done in the observer callback itself:
   - a collapsed slot that content fills shows again;
-  - on WebKit, the bridge's sheet goes back if the page took it away.
+  - on WebKit, the bridge's sheet goes back if the page took it away. While the
+    observer is quiet, the next look does this.
 - **No idle callbacks:** where an engine has none, the work runs just after
   the next frame, never in a frame callback. A frame's document runs its frame
   callbacks after the top document's, in the middle of that frame. A hidden

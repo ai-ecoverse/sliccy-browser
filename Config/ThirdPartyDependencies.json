@@ -144,6 +144,7 @@
     "zmij 1.0.23": "MIT"
   },
   "developmentTools": {
+    "mise": "MIT",
     "Periphery": "MIT",
     "XcodeGen": "MIT",
     "Rust toolchain": "MIT OR Apache-2.0"
@@ -155,12 +156,12 @@
     "actions/create-github-app-token": "MIT",
     "actions/deploy-pages": "MIT",
     "actions/download-artifact": "MIT",
-    "actions/setup-dotnet": "MIT",
     "actions/setup-node": "MIT",
     "actions/upload-artifact": "MIT",
     "actions/upload-pages-artifact": "MIT",
     "ai-ecoverse/slicc-shared-web": "Apache-2.0",
     "github/codeql-action": "MIT source; CodeQL CLI terms",
+    "jdx/mise-action": "MIT",
     "useblacksmith/checkout": "MIT"
   },
   "helpCenterDirectDependencies": {

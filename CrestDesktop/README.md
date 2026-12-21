@@ -52,9 +52,10 @@ Open `http://127.0.0.1:5173`. A frame shows only sites that allow being
 framed; the engine contract, page lifecycle and every core rule are the real
 ones.
 
-After changing a contract record, run `Scripts/control-plane/generate-contracts.sh`
-(or `dotnet run --project CrestCore/tools/CrestCore.Generator`), which writes the
-TypeScript models beside the Swift and C++ ones.
+`npm ci` and every core build run the contract generator, which writes the
+untracked TypeScript models beside the Swift and C++ ones. After changing a
+contract record, run `mise run generate`, or `mise run generate --check` to
+verify that they are current without writing anything.
 
 ## Style gates
 
@@ -73,7 +74,7 @@ adds a suppression.
 From a bootstrapped checkout, run:
 
 ```sh
-Scripts/compare-desktop.py
+mise run desktop:compare
 ```
 
 The launcher builds this checkout’s native Mac app, Svelte development interface,
@@ -91,7 +92,7 @@ field. Editing the address focuses that card before opening the palette.
 This uses the Mac development tools in `CONTRIBUTING.md`, Node 24 with npm, and
 a Chromium browser in Applications; pass `--browser "/path/to/Chromium.app"` to
 choose which. Use `--no-build` for a repeat run after changing only
-UI source. For animation measurements, run `Scripts/compare-desktop.py --optimized`.
+UI source. For animation measurements, run `mise run desktop:compare --optimized`.
 This pairs an isolated Xcode Release build with a compiled Svelte bundle.
 The default native target uses WebKit. To compare the native Chromium composition,
 pass a previously built Crest-overlaid Chromium engine. The launcher compiles this
@@ -99,7 +100,7 @@ checkout’s SwiftUI framework and signs an isolated review app in a temporary
 directory with the local Apple Development identity.
 
 ```sh
-Scripts/compare-desktop.py --optimized --chromium-engine "/path/to/Chromium.app"
+mise run desktop:compare --optimized --chromium-engine "/path/to/Chromium.app"
 ```
 
 Use `--signing-identity` to select another local identity. `--optimized --no-build`
@@ -115,9 +116,9 @@ Apply the comparison controller to that tree, then build its browser target.
 The dedicated tree keeps the published engine's inputs and artifacts independent.
 
 ```sh
-Scripts/prepare-comparison-guest.py /path/to/comparison/src
+mise run desktop:prepare-guest /path/to/comparison/src
 ninja -C /path/to/comparison/src/out/CrestBaseline chrome
-Scripts/compare-desktop.py --chromium-engine /path/to/native/Chromium.app \
+mise run desktop:compare --chromium-engine /path/to/native/Chromium.app \
   --guest-engine /path/to/comparison/src/out/CrestBaseline/Chromium.app
 ```
 
@@ -136,7 +137,7 @@ folder outside the checkout. Start both windows in the same state and leave
 them idle while the recorder sends the shortcut to each one in turn.
 
 ```sh
-swift Scripts/desktop-parity.swift capture NATIVE_PID SVELTE_PID sidebar "$HOME/Movies/Crest Sidebar"
+mise run desktop:parity capture NATIVE_PID SVELTE_PID sidebar "$HOME/Movies/Crest Sidebar"
 open "$HOME/Movies/Crest Sidebar/index.html"
 ```
 
@@ -156,7 +157,7 @@ in both windows, use the position of each **Test Peek** button. The optional
 last argument specifies how many milliseconds to capture after the input.
 
 ```sh
-swift Scripts/desktop-parity.swift capture-click NATIVE_PID SVELTE_PID NATIVE_X,NATIVE_Y SVELTE_X,SVELTE_Y "$HOME/Movies/Crest Peek" 1200
+mise run desktop:parity capture-click NATIVE_PID SVELTE_PID NATIVE_X,NATIVE_Y SVELTE_X,SVELTE_Y "$HOME/Movies/Crest Peek" 1200
 ```
 
 To compare pointer-driven motion, provide a start and destination for each window.
@@ -164,7 +165,7 @@ The recorder rests the pointer at the start before recording the move. For examp
 with both sidebars collapsed on the left, this records their edge reveal.
 
 ```sh
-swift Scripts/desktop-parity.swift capture-hover NATIVE_PID SVELTE_PID 700,500 2,500 700,500 2,500 "$HOME/Movies/Crest Edge Reveal" 1000
+mise run desktop:parity capture-hover NATIVE_PID SVELTE_PID 700,500 2,500 700,500 2,500 "$HOME/Movies/Crest Edge Reveal" 1000
 ```
 
 Use this mode to compare shared controls, layout and motion. Web pages in the
@@ -176,9 +177,9 @@ Windows build for verification.
 
 - Visual Studio 2026 with Desktop development with C++, MFC/ATL and the
   Windows 11 SDK 10.0.28000 with its Debugging Tools (Chromium pins that SDK).
-- .NET SDK pinned by `CrestCore/global.json`, Rust through rustup (the content
-  filter), Python 3.11 or newer, Node.js and Git for Windows (which carries GNU
-  patch).
+- [mise](https://mise.jdx.dev) for the .NET SDK pinned by `global.json`,
+  Python, Node.js and Rust (`mise install`; Rust builds the content
+  filter), and Git for Windows (which carries GNU patch).
 - Keep the Chromium tree at a short path such as `C:\CrestBuild\cr\src`:
   Windows limits paths to 260 characters unless long paths are enabled.
 
@@ -190,14 +191,14 @@ publishing the core.
 
 The Windows host's toolchains, the Git dependencies a Linux-exported source
 archive lacks, and its build arguments are in
-`CrestEngines/Chromium/Hosts/win-x64.json`. The scripts pick the host from the
+`CrestEngines/Chromium/Hosts/win-x64.json`. The tasks pick the host from the
 machine they run on:
 
 ```sh
-py -3 Scripts/control-plane/prepare-chromium.py --source C:\CrestBuild\cr\src --downloads C:\CrestBuild\downloads
-py -3 Scripts/control-plane/apply-chromium-host.py --source C:\CrestBuild\cr\src --apply
-py -3 Scripts/control-plane/configure-chromium.py --source C:\CrestBuild\cr\src --configuration development
-py -3 Scripts/control-plane/build-chromium-baseline.py --source C:\CrestBuild\cr\src --jobs 16
+mise run engine:prepare --source C:\CrestBuild\cr\src --downloads C:\CrestBuild\downloads
+mise run engine:apply --source C:\CrestBuild\cr\src --apply
+mise run engine:configure --source C:\CrestBuild\cr\src --configuration development
+mise run engine:build --source C:\CrestBuild\cr\src --jobs 16
 ```
 
 ## Run Crest in its Windows engine
@@ -242,7 +243,7 @@ Package Setup with Inno Setup's `ISCC.exe` from the engine's build output, a
 published core and a built interface:
 
 ```sh
-py -3 Scripts/package-windows.py --engine C:\CrestBuild\cr\src\out\CrestBaseline --core <core output>\CrestCore.Native.dll --interface CrestDesktop\ui\app\dist --build <number> --output <folder>
+mise run package:windows --engine C:\CrestBuild\cr\src\out\CrestBaseline --core <core output>\CrestCore.Native.dll --interface CrestDesktop\ui\app\dist --build <number> --output <folder>
 ```
 
 Only the person can make Crest the default browser, in Windows' Settings.
@@ -295,7 +296,7 @@ test.
    `appcast-development-windows.xml` using `SPARKLE_EDDSA_PRIVATE_KEY`. A
    Development release publishes for Windows only when something Windows
    ships changed since the build that feed offers, as
-   `Scripts/ci-changed-areas.py --windows-release` decides; a change only the
+   `ci:changed-areas --windows-release` decides; a change only the
    Apple apps read publishes for the Mac alone, and a manual release always
    publishes both. Authenticode uses the optional `WINDOWS_SIGNING_CERTIFICATE_BASE64` PFX
    and `WINDOWS_SIGNING_CERTIFICATE_PASSWORD` in the release environment.
@@ -758,6 +759,6 @@ Settings page lists its extensions, to turn on or off, remove, or copy to other
 Spaces (`ListExtensions`, `ChangeExtension`). Side panels wait for that
 feature here.
 
-`chromium_engine.py key --host win-x64` names the Windows engine; its key
+`mise run engine:key --host win-x64` names the Windows engine; its key
 covers the inputs every engine shares and the Windows profile, so a change to
 one host's inputs leaves the other's published engine valid.

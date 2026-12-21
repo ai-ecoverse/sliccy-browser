@@ -9,10 +9,11 @@ import SwiftUI
 /// the active Space can always be revealed.
 ///
 /// The sidebar toggle, or else the shell's outer-corner control, keeps to the
-/// window's edge and the lists to the page side, where they fan out,
-/// whichever side the sidebar is docked on. The picker keeps as much room
-/// clear on either side as the wider side takes, so it stays centred.
-struct BrowserSpaceSwitcherCompactStrip<OuterCorner: View>: View {
+/// window's edge and the lists, which fan out there, or else the shell's
+/// inner-corner control, to the page side, whichever side the sidebar is
+/// docked on. The picker keeps as much room clear on either side as the wider
+/// side takes, so it stays centred.
+struct BrowserSpaceSwitcherCompactStrip<OuterCorner: View, InnerCorner: View>: View {
     // MARK: - Variables
 
     let spaces: [BrowserSpaceIdentity]
@@ -24,6 +25,7 @@ struct BrowserSpaceSwitcherCompactStrip<OuterCorner: View>: View {
     let selectSpace: (UUID) -> Void
     let accessories: BrowserSpaceSwitcherAccessories
     let outerCorner: OuterCorner?
+    let innerCorner: InnerCorner?
     let downloads: BrowserSpaceSwitcherDownloads
 
     @Environment(\.layoutDirection) private var layoutDirection
@@ -108,29 +110,37 @@ struct BrowserSpaceSwitcherCompactStrip<OuterCorner: View>: View {
     // MARK: - Actions - Accessories
 
     /// The sidebar toggle, or else the outer corner's control, on the
-    /// sidebar's own edge, the lists on the other.
+    /// sidebar's own edge, the lists, or else the inner corner's control, on
+    /// the other.
     @ViewBuilder
     private func accessory(at edge: HorizontalEdge) -> some View {
         if edge == sidebarEdge {
             if let sidebarToggle = accessories.sidebarToggle {
                 toggleButton(sidebarToggle)
             } else if let outerCorner {
-                outerCorner
-                    .frame(
-                        width: BrowserSpaceSwitcherLayout.utilityButtonSize,
-                        height: BrowserSpaceSwitcherLayout.utilityButtonSize
-                    )
+                cornerControl(outerCorner)
             }
         } else if let commonLists = accessories.commonLists {
             commonListsButton(commonLists)
+        } else if let innerCorner {
+            cornerControl(innerCorner)
         }
+    }
+
+    /// A shell's control in the square every corner of the strip keeps.
+    private func cornerControl(_ control: some View) -> some View {
+        control
+            .frame(
+                width: BrowserSpaceSwitcherLayout.utilityButtonSize,
+                height: BrowserSpaceSwitcherLayout.utilityButtonSize
+            )
     }
 
     private func utilityWidth(at edge: HorizontalEdge) -> CGFloat {
         let isOccupied =
             edge == sidebarEdge
             ? accessories.sidebarToggle != nil || outerCorner != nil
-            : accessories.commonLists != nil
+            : accessories.commonLists != nil || innerCorner != nil
         return isOccupied ? BrowserSpaceSwitcherLayout.utilityButtonSize : 0
     }
 

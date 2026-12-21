@@ -1,5 +1,10 @@
 import SwiftUI
 
+extension EnvironmentValues {
+    /// The pin's background supplies the page zoom. Its icon stays in the grid.
+    @Entry var browserPinnedTileZoom: (id: String, namespace: Namespace.ID)? = nil
+}
+
 extension View {
     /// Applies the promotion anchor a pinned tile claims, and only that one.
     ///
@@ -17,7 +22,7 @@ extension View {
         if let namespace {
             switch anchor {
             case .navigationZoomSource:
-                matchedTransitionSource(id: id, in: namespace)
+                environment(\.browserPinnedTileZoom, (id, namespace))
             case .matchedGeometryDestination:
                 matchedGeometryEffect(
                     id: id,

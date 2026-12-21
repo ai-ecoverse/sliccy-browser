@@ -24,17 +24,6 @@ enum BrowserCommandPaletteLayout {
         return min(BrowserCommandPaletteMetrics.resultOuterPadding + groupsHeight + spacing, max(0, maximumHeight))
     }
 
-    static func resultAreaHeight(
-        tabCount: Int,
-        includesPrimaryAction: Bool,
-        maximumHeight: CGFloat = maximumResultAreaHeight
-    ) -> CGFloat {
-        resultAreaHeight(
-            groups: [(false, includesPrimaryAction ? 1 : 0), (true, max(0, tabCount))],
-            maximumHeight: maximumHeight
-        )
-    }
-
     /// The overlay card's width in the space its layer leaves it: as wide as
     /// the palette allows, less the padding around the card.
     static func overlayCardWidth(availableWidth: CGFloat) -> CGFloat {

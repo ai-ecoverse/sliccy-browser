@@ -138,6 +138,11 @@ final class BrowserWebCompatibilityTests: XCTestCase {
 
             XCTAssertEqual(openResults, "null,null,null")
             XCTAssertEqual(store.shownSpace?.tabs.models.map(\.id), [openerTab.id])
+            // Reading the fixture's results does not wait for WebKit to
+            // deliver its separate script message to the native page.
+            try await waitUntil("the blocked popup report from WebKit") {
+                opener.blockedPopupState.notice != nil
+            }
             XCTAssertEqual(
                 opener.blockedPopupState.notice,
                 BrowserBlockedPopupNotice(

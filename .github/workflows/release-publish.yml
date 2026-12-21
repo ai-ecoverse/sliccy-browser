@@ -1,9 +1,5 @@
 name: Publish platform releases
 
-# Publish macOS release calls this inside the crest-macos-release queue once
-# its event may publish: a Stable tag, the Nightly schedule, a manual dispatch,
-# or a push to main that merged a pull request. It publishes the commit that
-# event names.
 on:
   workflow_call:
     inputs:
@@ -99,12 +95,12 @@ jobs:
           fi
 
           # The version comes from git: the anchor in Config/Version.xcconfig
-          # plus the commits on main since it (Scripts/crest_version.py). A
-          # Stable tag must name a commit on main's own history.
+          # plus the commits on main since it (.config/mise/lib/crest_version.py).
+          # A Stable tag must name a commit on main's own history.
           if [[ "$channel" == "stable" ]]; then
-            marketing_version="$(python3 Scripts/crest_version.py --on-main)"
+            marketing_version="$(python3 .config/mise/tasks/version/_default.py --on-main)"
           else
-            marketing_version="$(python3 Scripts/crest_version.py)"
+            marketing_version="$(python3 .config/mise/tasks/version/_default.py)"
           fi
 
           if [[ "$channel" == "stable" ]]; then
@@ -142,7 +138,7 @@ jobs:
           published_commit() {
             local platform="$1" feed="$2" prefix
             if [[ -f "$RUNNER_TEMP/$feed" ]]; then
-              prefix="$(python3 Scripts/resolve-published-release.py --appcast "$RUNNER_TEMP/$feed" \
+              prefix="$(python3 .config/mise/tasks/release/resolve-published.py --appcast "$RUNNER_TEMP/$feed" \
                 --channel "$channel" --platform "$platform")" || return 1
               if [[ -n "$prefix" ]]; then
                 git rev-parse --verify "${prefix}^{commit}" 2>/dev/null || true
@@ -157,14 +153,14 @@ jobs:
               # A rerun or a delayed run must not replace a shipped descendant.
               echo false
             else
-              areas="$(python3 Scripts/ci-changed-areas.py --release --base "$previous")" || return 1
+              areas="$(python3 .config/mise/tasks/ci/changed-areas.py --release --base "$previous")" || return 1
               if grep -qx "${impact}=true" <<< "$areas"; then echo true; else echo false; fi
             fi
           }
           require_newer() {
             local platform="$1" feed="$2"
             if [[ -f "$RUNNER_TEMP/$feed" ]]; then
-              python3 Scripts/resolve-published-release.py --appcast "$RUNNER_TEMP/$feed" \
+              python3 .config/mise/tasks/release/resolve-published.py --appcast "$RUNNER_TEMP/$feed" \
                 --channel "$channel" --platform "$platform" --require-newer "$marketing_version" \
                 --source-sha "$source_sha" >> "$GITHUB_STEP_SUMMARY"
             fi
@@ -186,12 +182,12 @@ jobs:
             if [[ "$channel" != stable ]]; then require_newer mac "$mac_feed"; fi
             release_note_state_filename="release-note-publication.json"
             read_feed "$release_note_state_filename"
-            release_note_marker="$(python3 Scripts/release_note_publication.py marker \
+            release_note_marker="$(python3 .config/mise/tasks/release/publication.py marker \
               --channel "$channel" --state "$RUNNER_TEMP/$release_note_state_filename")"
             if [[ "$channel" == "stable" ]]; then
               previous_tag=""
               if [[ -f "$RUNNER_TEMP/$mac_feed" ]]; then
-                previous_tag="$(python3 Scripts/resolve-published-release.py --appcast "$RUNNER_TEMP/$mac_feed" \
+                previous_tag="$(python3 .config/mise/tasks/release/resolve-published.py --appcast "$RUNNER_TEMP/$mac_feed" \
                   --channel stable --published-tag)"
               fi
               if [[ -z "$previous_tag" ]]; then
@@ -234,10 +230,10 @@ jobs:
             should_publish=true
             releases_file="$RUNNER_TEMP/crest-public-releases.json"
             retry_github gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases?per_page=100" > "$releases_file"
-            build_number="$(python3 Scripts/next-release-build-number.py --git-ref "$updates_ref" \
+            build_number="$(python3 .config/mise/tasks/release/build-number.py --git-ref "$updates_ref" \
               --minimum "$build_number" --reserve-for "$release_tag" --releases "$releases_file")"
           else
-            build_number="$(python3 Scripts/next-release-build-number.py --git-ref "$updates_ref" --minimum "$build_number")"
+            build_number="$(python3 .config/mise/tasks/release/build-number.py --git-ref "$updates_ref" --minimum "$build_number")"
           fi
           release_tag="${release_tag/\{build\}/$build_number}"
           case "$channel" in
@@ -294,7 +290,7 @@ jobs:
             expected_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/Installer-${RELEASE_ASSET_BASE}.dmg"
             pending=unknown
             if git fetch origin updates; then
-              pending="$(python3 Scripts/release_appcasts.py --updates-ref FETCH_HEAD --channel "$RELEASE_CHANNEL" \
+              pending="$(python3 .config/mise/tasks/release/appcasts.py --updates-ref FETCH_HEAD --channel "$RELEASE_CHANNEL" \
                 --version "$RELEASE_MARKETING_VERSION" --source-sha "$SOURCE_SHA" --url "$expected_url" \
                 --build "$RELEASE_BUILD_NUMBER")" || pending=unknown
             fi
@@ -346,6 +342,7 @@ jobs:
     outputs:
       products_digest: ${{ steps.build.outputs.products_digest }}
     env:
+      CREST_CONTENT_FILTER_ATTESTATION: require
       SOURCE_SHA: ${{ needs.preflight.outputs.source_sha }}
       RELEASE_BUILD_NUMBER: ${{ needs.preflight.outputs.build_number }}
       RELEASE_MARKETING_VERSION: ${{ needs.preflight.outputs.marketing_version }}
@@ -364,6 +361,9 @@ jobs:
         id: build
         if: needs.preflight.outputs.mac_build == 'true'
         shell: zsh {0}
+        env:
+          # The content filter's download checks its attestation.
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
@@ -375,7 +375,7 @@ jobs:
 
           # The native core ships beside the framework, which links against
           # that same library instead of building its own.
-          CREST_DOTNET="$HOME/.dotnet/dotnet" python3 Scripts/control-plane/mac_core.py --output "$products/core"
+          mise run --skip-tools package:mac-core --output "$products/core"
           for arch in arm64 x86_64; do lipo "$products/core/CrestCore.Native.dylib" -verify_arch "$arch"; done
           xcodebuild build \
             -project Crest.xcodeproj \
@@ -455,7 +455,7 @@ jobs:
           git fetch origin updates
           expected_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/Installer-${RELEASE_ASSET_BASE}.dmg"
           pending_feeds() {
-            python3 Scripts/release_appcasts.py --updates-ref FETCH_HEAD --channel "$RELEASE_CHANNEL" \
+            python3 .config/mise/tasks/release/appcasts.py --updates-ref FETCH_HEAD --channel "$RELEASE_CHANNEL" \
               --version "$RELEASE_MARKETING_VERSION" --source-sha "$SOURCE_SHA" --url "$expected_url" --build "$1"
           }
           if [[ "$RELEASE_BUILD_NUMBER" != 0 ]]; then
@@ -465,7 +465,7 @@ jobs:
               exit 0
             fi
           fi
-          recovered="$(python3 Scripts/recover-macos-installer.py --repository "$GITHUB_REPOSITORY" \
+          recovered="$(python3 .config/mise/tasks/release/recover-macos-installer.py --repository "$GITHUB_REPOSITORY" \
             --tag "$RELEASE_TAG" --source-sha "$SOURCE_SHA" --channel "$RELEASE_CHANNEL" \
             --version "$RELEASE_MARKETING_VERSION" --asset-base "$RELEASE_ASSET_BASE" \
             --output "$RUNNER_TEMP/crest-release/publish")"
@@ -473,7 +473,7 @@ jobs:
             if [[ "$RELEASE_BUILD_NUMBER" == 0 ]]; then
               releases_file="$RUNNER_TEMP/crest-public-releases.json"
               gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases?per_page=100" > "$releases_file"
-              python3 Scripts/next-release-build-number.py --git-ref FETCH_HEAD --minimum 1 \
+              python3 .config/mise/tasks/release/build-number.py --git-ref FETCH_HEAD --minimum 1 \
                 --reserve-for "$RELEASE_TAG" --releases "$releases_file" --adopt "$recovered" >/dev/null
               git fetch origin updates
             else
@@ -624,7 +624,7 @@ jobs:
           # Xcode resolves them for a Developer ID export, against the profile
           # and certificate that sign the app. ---
           product_entitlements="$release_root/product-entitlements.plist"
-          python3 Scripts/resolve-release-entitlements.py \
+          python3 .config/mise/tasks/release/resolve-release-entitlements.py \
             --build-settings "$products/crest-build-settings.json" \
             --provisioning-profile "$profile_path" \
             --signing-identity "$identity_hash" \
@@ -642,12 +642,9 @@ jobs:
             exit 1
           fi
 
-          # --- Crest: Chromium's engine with Crest's interface and WebKit. The
-          # engine is prebuilt and published once per engine revision; see
-          # Scripts/control-plane/publish-chromium-engine.py. ---
           engine_root="$release_root/engine"
-          engine_tag="$(python3 Scripts/control-plane/chromium_engine.py tag)"
-          engine_asset="$(python3 Scripts/control-plane/chromium_engine.py asset)"
+          engine_tag="$(python3 .config/mise/tasks/engine/key.py tag)"
+          engine_asset="$(python3 .config/mise/tasks/engine/key.py asset)"
           mkdir -p "$engine_root"
           if ! gh release download "$engine_tag" \
               --repo "$GITHUB_REPOSITORY" \
@@ -655,8 +652,8 @@ jobs:
               --pattern "${engine_asset}.sha256" \
               --dir "$engine_root"; then
             print -u2 "No Chromium engine is published for this branch's engine sources ($engine_tag)."
-            print -u2 "On the build Mac: apply the host, run build-chromium-baseline.py, then"
-            print -u2 "Scripts/control-plane/publish-chromium-engine.py --source <chromium src> --ninja <ninja>."
+            print -u2 "On the build Mac: apply the host, run engine:build, then"
+            print -u2 "mise run publish:engine --source <chromium src> --ninja <ninja>."
             exit 1
           fi
           (cd "$engine_root" && shasum -a 256 -c "${engine_asset}.sha256")
@@ -671,7 +668,7 @@ jobs:
 
           mkdir -p "$release_root/chromium"
           chromium_app="$release_root/chromium/Crest.app"
-          CREST_DEFAULT_UPDATE_CHANNEL="$RELEASE_CHANNEL" python3 Scripts/control-plane/package-chromium-host.py \
+          CREST_DEFAULT_UPDATE_CHANNEL="$RELEASE_CHANNEL" python3 .config/mise/tasks/package/chromium-host.py \
             --browser "$engine_root/Chromium.app" \
             --product \
             --distribution \
@@ -741,13 +738,13 @@ jobs:
           if [[ -n "$PREVIOUS_COMMIT" ]]; then
             release_note_arguments+=(--previous-ref "$PREVIOUS_COMMIT")
           fi
-          python3 Scripts/generate-release-notes.py \
+          python3 .config/mise/tasks/release/notes.py \
             "${release_note_arguments[@]}" \
             > "$release_notes"
 
           if [[ "$RECOVERED" == true ]]; then exit 0; fi
 
-          python3 Scripts/recover-macos-installer.py --repository "$GITHUB_REPOSITORY" \
+          python3 .config/mise/tasks/release/recover-macos-installer.py --repository "$GITHUB_REPOSITORY" \
             --tag "$RELEASE_TAG" --source-sha "$SOURCE_SHA" --channel "$RELEASE_CHANNEL" \
             --version "$RELEASE_MARKETING_VERSION" --asset-base "$RELEASE_ASSET_BASE" \
             --output "$publish_path" --publish-notes "$release_notes" --title "$RELEASE_TITLE"
@@ -817,7 +814,7 @@ jobs:
 
           expected_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/${installer_name}"
           check_feeds() {
-            GIT_DIR="$updates_checkout/.git" python3 Scripts/release_appcasts.py --updates-ref "$revision" --channel "$RELEASE_CHANNEL" \
+            GIT_DIR="$updates_checkout/.git" python3 .config/mise/tasks/release/appcasts.py --updates-ref "$revision" --channel "$RELEASE_CHANNEL" \
               --version "$RELEASE_MARKETING_VERSION" --source-sha "$SOURCE_SHA" \
               --url "$expected_url" --build "$RELEASE_BUILD_NUMBER" "$@"
           }
@@ -880,7 +877,7 @@ jobs:
               '' \
               'The production release workflow writes the signed Mac and Windows appcasts on this branch. Their installers are published in GitHub Releases.' \
               > "$updates_checkout/README.md" || return 1
-            python3 Scripts/release_note_publication.py advance \
+            python3 .config/mise/tasks/release/publication.py advance \
               --state "$updates_checkout/$release_note_state_filename" \
               --channel "$RELEASE_CHANNEL" \
               --output "$updates_checkout/$release_note_state_filename" || return 1
@@ -907,9 +904,19 @@ jobs:
             "$RUNNER_TEMP/Sparkle-2.9.6" \
             -depth -delete 2>/dev/null || true
 
+  windows-engine:
+    name: Prepare Windows Chromium engine
+    needs: preflight
+    if: needs.preflight.outputs.windows == 'true'
+    uses: ./.github/workflows/windows-engine.yml
+    permissions:
+      contents: write
+    with:
+      source_sha: ${{ needs.preflight.outputs.source_sha }}
+
   windows:
     name: Publish for Windows
-    needs: [preflight, validate]
+    needs: [preflight, validate, windows-engine]
     if: needs.preflight.outputs.windows == 'true'
     uses: ./.github/workflows/windows-release.yml
     secrets: inherit

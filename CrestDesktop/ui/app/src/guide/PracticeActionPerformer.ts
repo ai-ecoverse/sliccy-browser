@@ -91,7 +91,7 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
     }
 
     public selectAllSidebarItems(action: Actions.SelectAllSidebarItems): void {
-        this.sidebar.selectAll(action.spaceId);
+        this.sidebar.selectAll(action.spaceId, action.sections);
     }
 
     // #endregion

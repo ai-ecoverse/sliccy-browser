@@ -52,7 +52,7 @@ Rules every engine keeps:
 
 The core owns the session, the device and the pages on every shipping target.
 On macOS the Chromium composition (`CrestChromiumUIProduct`, packaged by
-`package-chromium-host.py --product`) is the only desktop product, with
+`package:chromium-host --product`) is the only desktop product, with
 WebKit registered beside it. The WebKit-only `Crest` target is not published;
 its entitlements, resolved against the Developer ID profile, sign the product.
 `CrestMobile` runs WebKit on iPhone and iPad.
@@ -245,11 +245,11 @@ tear-off placement geometry, drag geometry and default-browser prompt cadence.
 ## Builds and packaging
 
 - The builds are `Crest`, `CrestChromiumUI`, `CrestChromiumUIProduct` and
-  `CrestMobile`, with `dotnet test`, `lint-dotnet.sh` and the C and C++ ABI
+  `CrestMobile`, with `dotnet test`, `mise run lint:dotnet` and the C and C++ ABI
   checks.
 - Review packaging for runtime checks runs
-  `Scripts/control-plane/apply-chromium-host.py`, then
-  `build-chromium-baseline.py`, then `package-chromium-host.py` in review mode
+  `engine:apply`, then
+  `engine:build`, then `package:chromium-host` in review mode
   with a throwaway user-data directory. Never launch the unbranded Chromium
   build directly, because its keychain item prompts.
 - Product packaging: `.github/workflows/release-publish.yml` and

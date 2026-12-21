@@ -114,23 +114,34 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
     /// Asks about the exact tabs an intent would dismiss. An answer applies
     /// only while the issuing window and the dismissal's targets still match.
     internal void DismissTabs(CrestApp app, SessionIntent intent, Guid windowId,
-        Func<NativeSessionAuthority, IEnumerable<Guid>> targets, ChangeFeed changes, Action<ChangeFeed, IReadOnlySet<Guid>> commit) {
+        Func<NativeSessionAuthority, IEnumerable<Guid>> targets, ChangeFeed changes, Action<ChangeFeed, IReadOnlySet<Guid>> commit,
+        Func<NativeSessionAuthority, IReadOnlyList<Guid>, IEnumerable<Page>>? affectedPages) {
         var workspace = device.Workspace(intent.WorkspaceId);
         var tabs = targets(workspace).Distinct().ToArray();
         var tabIds = tabs.ToHashSet();
-        var live = pages.DismissiblePagesOfTabs(workspace.WorkspaceId, tabs);
+        PrepareTabPages(workspace, windowId, () => affectedPages?.Invoke(workspace, tabs) ?? pages.PagesOfTabs(workspace.WorkspaceId, tabs),
+            changes, app.Issue, answer => {
+                if (tabIds.SetEquals(targets(workspace))) commit(answer, tabIds);
+            }, validate: () => {
+                if (Device.Refusal(workspace, intent, app.Clock.Now, pages) is { } refusal) throw new Rejected(refusal);
+            });
+    }
+
+    /// Asks precisely the live pages the operation would discard. The same
+    /// pages must still require approval when the last answer comes back.
+    internal void PrepareTabPages(NativeSessionAuthority workspace, Guid windowId, Func<IEnumerable<Page>> affectedPages,
+        ChangeFeed changes, Action<Engine, EngineCommand> issue, Action<ChangeFeed> commit, Action? validate = null) {
+        var live = Dismissible(affectedPages()).ToArray();
         if (live.Length == 0) {
-            commit(changes, tabIds);
+            commit(changes);
             return;
         }
-        if (Device.Refusal(workspace, intent, app.Clock.Now, pages) is { } refusal) throw new Rejected(refusal);
-        var pageIds = live.ToHashSet();
-        Start(ids.Next(), quits: false, live, changes, app.Issue, (allowed, answer) => {
+        validate?.Invoke();
+        var asked = live.ToHashSet();
+        Start(ids.Next(), quits: false, live.Select(item => item.Page.Id), changes, issue, (allowed, answer) => {
             if (!allowed || workspace.IssuingWindow(windowId) is null) return;
             try {
-                if (!tabIds.SetEquals(targets(workspace)) || !pageIds.SetEquals(pages.DismissiblePagesOfTabs(workspace.WorkspaceId, tabs)))
-                    return;
-                commit(answer, tabIds);
+                if (asked.SetEquals(Dismissible(affectedPages()))) commit(answer);
             } catch (Rejected error) when (error.Rejection is SaveFailed) {
                 answer.Publish(new PlatformActionRequested(windowId, new ShowRejectionNotice(error.Rejection)));
             } catch (Rejected) {
@@ -138,6 +149,10 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
             }
         });
     }
+
+    private static IEnumerable<(Page Page, Engine Engine)> Dismissible(IEnumerable<Page> candidates) =>
+        candidates.Where(page => page.Phase == PagePhase.Live && page.Engine.Supports(EngineCapability.BeforeUnload))
+            .Select(page => (page, page.Engine));
 
     #endregion
 

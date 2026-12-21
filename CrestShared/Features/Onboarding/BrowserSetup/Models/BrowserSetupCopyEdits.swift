@@ -3,18 +3,24 @@ import Foundation
 /// What a person changed in setup's copy of the browser, as its tabs and
 /// folders stand against the session the copy opened on, Space by Space: the
 /// tabs they deleted, the folders they made, changed or deleted, and every
-/// list of tabs whose tabs or order they changed. `replay(into:)` makes the
-/// same changes to a browser that holds those Spaces, tabs and folders, as
+/// list of tabs they moved a tab to or within. A tab only the copy holds, such
+/// as the Start Page it shows a Space on, is no change. `replay(into:)` makes
+/// the same changes to a browser that holds those Spaces, tabs and folders, as
 /// the one setup finishes into, or a copy opened again, does: setup's import
 /// keeps the tabs and folders the copy showed under the same identities.
 /// Whatever that browser no longer holds, or refuses, is left out.
 struct BrowserSetupCopyEdits: Equatable {
     // MARK: - Types
 
-    /// The tabs of a section's top level or of a folder, in order.
-    struct TabList: Equatable {
+    /// Where a list of tabs sits: the top level of a section, or a folder.
+    struct ListPlace: Hashable {
         let placement: TabPlacement
         let folderID: UUID?
+    }
+
+    /// The tabs of a list, in order.
+    struct TabList: Equatable {
+        let place: ListPlace
         let tabIDs: [UUID]
     }
 
@@ -28,7 +34,7 @@ struct BrowserSetupCopyEdits: Equatable {
         /// Folders the copy kept but renamed, recolored, gave a new icon or
         /// moved.
         var changedFolders: [FolderState] = []
-        /// Each list of tabs whose tabs or order changed, as the copy left it.
+        /// Each list a tab moved to or within, as the copy left it.
         var rearrangedLists: [TabList] = []
 
         var isEmpty: Bool {
@@ -78,7 +84,7 @@ struct BrowserSetupCopyEdits: Equatable {
             }
             for folder in edits.madeFolders where !folderIDs.contains(folder.id) {
                 let inside =
-                    edits.rearrangedLists.first { $0.folderID == folder.id }?.tabIDs.filter(tabIDs.contains) ?? []
+                    edits.rearrangedLists.first { $0.place.folderID == folder.id }?.tabIDs.filter(tabIDs.contains) ?? []
                 _ = try? store.core.send(
                     CreateFolder(
                         workspaceID: workspaceID, spaceID: spaceID, folderID: folder.id, placement: folder.location,
@@ -93,16 +99,17 @@ struct BrowserSetupCopyEdits: Equatable {
                 for tabID in list.tabIDs.filter(tabIDs.contains).reversed() {
                     _ = try? store.core.send(
                         MoveTab(
-                            workspaceID: workspaceID, spaceID: spaceID, tabID: tabID, placement: list.placement,
-                            folderID: list.folderID, beforeTabID: after, leavesSplit: false))
+                            workspaceID: workspaceID, spaceID: spaceID, tabID: tabID, placement: list.place.placement,
+                            folderID: list.place.folderID, beforeTabID: after, leavesSplit: false))
                     after = tabID
                 }
             }
         }
     }
 
-    /// Gives the folder `folder` names in `spaceID` its title, color, icon
-    /// and place.
+    /// Gives the folder `folder` names in `spaceID` its title, color and icon,
+    /// and its place when it sits elsewhere: moving it where it already sits
+    /// would put it last.
     @MainActor
     private func change(_ folder: FolderState, of spaceID: UUID, in store: BrowserStore) {
         let workspaceID = store.family.workspaceID
@@ -116,6 +123,9 @@ struct BrowserSetupCopyEdits: Equatable {
             _ = try? store.core.send(
                 SetFolderSymbol(workspaceID: workspaceID, spaceID: spaceID, folderID: folder.id, symbol: symbol))
         }
+        guard let held = store.spaceModel(spaceID)?.folders.model(folder.id),
+            held.location != folder.location || held.parentID != folder.parentID
+        else { return }
         _ = try? store.core.send(
             MoveFolder(
                 workspaceID: workspaceID, spaceID: spaceID, folderID: folder.id, placement: folder.location,
@@ -137,27 +147,28 @@ struct BrowserSetupCopyEdits: Equatable {
             return before.title != folder.title || before.color != folder.color || before.symbol != folder.symbol
                 || before.parentID != folder.parentID || before.location != folder.location
         }
-        let wasLists = lists(was.tabs.map { ($0.id, $0.placement, $0.folderID) })
-        edits.rearrangedLists = lists(space.tabs.map { ($0.id, $0.placement, $0.folderID) }).filter { list in
-            wasLists.first { $0.placement == list.placement && $0.folderID == list.folderID }?.tabIDs != list.tabIDs
-        }
+        let opened = Set(was.tabs.map(\.id))
+        edits.rearrangedLists = rearrangedLists(
+            from: was.tabs.map { ($0.id, ListPlace(placement: $0.placement, folderID: $0.folderID)) },
+            to: space.tabs.filter { opened.contains($0.id) }
+                .map { ($0.id, ListPlace(placement: $0.placement, folderID: $0.folderID)) })
         return edits
     }
 
-    /// `tabs` as lists, each section's top level and each folder, in the
-    /// order their tabs first appear.
-    private static func lists(_ tabs: [(id: UUID, placement: TabPlacement, folderID: UUID?)]) -> [TabList] {
-        var lists: [TabList] = []
-        for tab in tabs {
-            if let index = lists.firstIndex(where: { $0.placement == tab.placement && $0.folderID == tab.folderID }) {
-                let list = lists[index]
-                lists[index] = TabList(
-                    placement: list.placement, folderID: list.folderID, tabIDs: list.tabIDs + [tab.id])
-            } else {
-                lists.append(TabList(placement: tab.placement, folderID: tab.folderID, tabIDs: [tab.id]))
-            }
+    /// The lists of `tabs` that gained a tab of `was` or hold theirs in
+    /// another order. One that only lost tabs is not among them: those were
+    /// deleted, or moved to another.
+    private static func rearrangedLists(
+        from was: [(id: UUID, place: ListPlace)], to tabs: [(id: UUID, place: ListPlace)]
+    ) -> [TabList] {
+        let places = Dictionary(tabs.map { ($0.id, $0.place) }, uniquingKeysWith: { first, _ in first })
+        let stayed = Dictionary(grouping: was.filter { places[$0.id] == $0.place }, by: \.place)
+        let lists = Dictionary(grouping: tabs, by: \.place)
+        var seen: Set<ListPlace> = []
+        return tabs.map(\.place).filter { seen.insert($0).inserted }.compactMap { place in
+            let tabIDs = lists[place, default: []].map(\.id)
+            return tabIDs == stayed[place]?.map(\.id) ? nil : TabList(place: place, tabIDs: tabIDs)
         }
-        return lists
     }
 
     /// `folders` with each after the folder among them it sits in.

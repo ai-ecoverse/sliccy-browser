@@ -53,7 +53,9 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
             shortcut: { shortcuts?.shortcut(for: $0) },
             perform: performFromPalette,
             openSettings: openSettings,
-            copy: copy
+            copy: copy,
+            externalApplicationName: externalApplicationName,
+            openExternalApplication: openExternalApplication
         )
     }
 
@@ -222,10 +224,11 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
 
     /// Opens a blank Quick Window in the Space this window shows, over the
     /// window, or with `source`, over the window the person is in in that
-    /// app.
-    func openQuickWindow(over source: BrowserQuickWindowSourceApp? = nil) {
-        guard let space = browser.shownSpace else { return }
-        windows?.openQuickWindow(
+    /// app, and answers its identity.
+    @discardableResult
+    func openQuickWindow(over source: BrowserQuickWindowSourceApp? = nil) -> UUID? {
+        guard let space = browser.shownSpace else { return nil }
+        return windows?.openQuickWindow(
             .empty(spaceAssignment: BrowserSpaceRuntimeAssignment(space: space), targetWindowID: targetWindowID),
             over: source)
     }
@@ -565,7 +568,10 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     }
 
     func selectAdjacentTab(_ direction: AdjacentDirection) {
-        guard browser.selectAdjacentTab(direction) != nil else { return }
+        guard let tabID = browser.selectAdjacentTab(direction) else { return }
+        let sidebar = browser.interactionObserver as? BrowserSidebarInteractionState
+        sidebar?.revealRequest = BrowserSidebarRevealRequest(
+            tabID: tabID, spaceID: browser.selectedSpaceID, followsSelection: true)
         pages.select()
     }
 

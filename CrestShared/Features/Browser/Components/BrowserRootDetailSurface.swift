@@ -38,6 +38,8 @@ struct BrowserRootDetailSurface<Content: View>: View {
     /// page card glides smoothly without resizing its full-window compositing
     /// group, shadow mask, and content subtree on every animation frame.
     @State private var topSectionSlideOffset: CGFloat = 0
+    /// What glides the page instead, where its host moves it outside SwiftUI.
+    @Environment(\.browserPageTopGlide) private var topGlide
 
     private var appearance: BrowserChromeAppearance { .device(windowCornerRadius: windowCornerRadius) }
 
@@ -77,6 +79,10 @@ struct BrowserRootDetailSurface<Content: View>: View {
             let delta = oldTop - newTop
             guard abs(delta) > 0.5, !reduceMotion else {
                 topSectionSlideOffset = 0
+                return
+            }
+            if let topGlide {
+                topGlide.glide(from: delta, along: CrestMotion.chromeSpring)
                 return
             }
             var instant = Transaction()

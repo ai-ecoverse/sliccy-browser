@@ -160,12 +160,15 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(new LoadPage(page, address), binding.Commands[^1]);
     }
 
-    [Fact]
-    public void WindowsDiscardsAnOfferedExternalApplicationTargetWithoutOpeningATab() {
+    [Theory]
+    [InlineData("desktop")]
+    [InlineData("windows")]
+    public void AnOfferedExternalApplicationTargetIsDiscardedWithoutOpeningATab(string platform) {
         var session = SavedSession().Document["session"]!;
         var spaceState = session["spaces"]![0]!;
         var space = SpaceId(spaceState);
-        var (app, engine, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
+        var (app, engine, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Named(platform),
+            engineKind: EngineKind.Chromium);
         using var disposal = app;
         var (tab, source) = LiveTab(app, engine, workspace, window, space);
         var tabs = CurrentTabs(app, workspace, space).Select(held => held.Id).ToArray();

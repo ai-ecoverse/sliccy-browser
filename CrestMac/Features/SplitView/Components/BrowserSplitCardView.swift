@@ -60,6 +60,8 @@ struct BrowserSplitCardView: View {
     var isFocused = false
     /// Whether this card comes first in reading order.
     var isLeadingCard = false
+    /// A lone card in Top placement uses the window's bar.
+    var usesWindowTopBar = false
 
     private var isSelectedSpace: Bool {
         browser.selectedSpaceID == space.id && !spaceAccess.isLocked(space)
@@ -87,6 +89,7 @@ struct BrowserSplitCardView: View {
                 chrome: chrome,
                 makeCommands: makeCommands
             )
+            .environment(\.windowBarHostsDeveloperToolbar, usesWindowTopBar)
         }
         .overlay {
             BrowserSplitCardHoverTracker { location in

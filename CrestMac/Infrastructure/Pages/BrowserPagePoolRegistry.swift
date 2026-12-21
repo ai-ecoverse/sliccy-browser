@@ -99,19 +99,30 @@ extension BrowserPagePoolRegistry: BrowserPageDismissalAuthorizing {
     // MARK: - Actions - Dismissal
 
     func performDismissal(
-        of assignments: [BrowserTabRuntimeAssignment], in browser: BrowserStore,
+        of assignments: [BrowserTabRuntimeAssignment], unloading: [BrowserTabRuntimeAssignment],
+        in browser: BrowserStore,
         completion: @escaping @MainActor (Bool) -> Void,
         operation: @escaping @MainActor () -> Bool
     ) -> Bool {
+        func isDurable(_ tab: BrowserTabRuntimeAssignment) -> Bool {
+            browser.spaceModel(matching: tab.spaceAssignment)?.shownTab(tab.tabID)?.placement.isDurable == true
+        }
         func ownedPages() -> [BrowserPage] {
             var seen = Set<ObjectIdentifier>()
-            return windowRuntimes.values.compactMap { runtime -> BrowserPagePool? in
+            let runtime = runtime(for: browser.windowID)
+            let pool = runtime?.browser === browser ? runtime?.pages : nil
+            // Deleting a tab closes its page everywhere. Putting it away
+            // releases only a page no other window still presents.
+            let putAway = unloading.filter { isDurable($0) && pool?.isPresentedElsewhere($0.tabID) != true }
+            let closing = assignments + putAway
+            let tabPages = windowRuntimes.values.compactMap { runtime -> BrowserPagePool? in
                 runtime.browser?.family === browser.family ? runtime.pages : nil
-            }.flatMap { pool in assignments.compactMap { pool.residentPage(matching: $0) } }
-                .filter { seen.insert(ObjectIdentifier($0)).inserted }
+            }.flatMap { pool in closing.compactMap { pool.residentPage(matching: $0) } }
+            let peeks = (assignments.filter { isDurable($0) } + unloading).flatMap { pool?.peekPages(over: $0) ?? [] }
+            return (tabPages + peeks).filter { seen.insert(ObjectIdentifier($0)).inserted }
         }
         func isAvailable() -> Bool {
-            assignments.allSatisfy { assignment in
+            (assignments + unloading).allSatisfy { assignment in
                 guard let space = browser.spaceModel(matching: assignment.spaceAssignment),
                     !spacesDeletingData.contains(space.id)
                 else { return false }
@@ -144,6 +155,12 @@ extension BrowserPagePoolRegistry: BrowserPageDismissalAuthorizing {
             committed = operation()
             guard committed else {
                 completion(false)
+                return
+            }
+            // An open tab unloaded by hand keeps its card, which selecting it
+            // again would load.
+            guard !assignments.isEmpty || unloading.contains(where: { isDurable($0) }) else {
+                completion(true)
                 return
             }
             for runtime in self.windowRuntimes.values where runtime.browser?.family === browser.family {

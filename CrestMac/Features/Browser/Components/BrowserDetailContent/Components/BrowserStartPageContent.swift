@@ -30,11 +30,12 @@ struct BrowserStartPageContent: View {
             let resolvedFocusRequest = chrome?.startPageFocusRequest ?? focusRequest
             let resolvedPalettePresented = chrome?.isCommandPalettePresented ?? isCommandPalettePresented
             let resolvedCommands = commands ?? makeCommands?()
+            let standIn = tab == nil ? standInTabID(in: space) : nil
             BrowserStartPage(
                 browser: browser,
                 space: space,
                 isPrivateBrowsing: browser.isPrivateBrowsing,
-                selectedTabID: tab?.id,
+                selectedTabID: tab?.id ?? standIn,
                 isSourceAvailable: isSourceAvailable,
                 selectTab: selectStartPageTab,
                 openURL: openStartPageURL,
@@ -52,6 +53,7 @@ struct BrowserStartPageContent: View {
                 // The page shows the Space's backdrop, so its title reads in
                 // the Space's scheme, as the sidebar's text does.
                 headerColorScheme: space.settings.look.shown.colorScheme(over: colorScheme),
+                paletteSurface: standIn == nil ? .embedded : .preview,
                 commands: resolvedCommands,
                 didCommitPalettePick: { pages.select() }
             )
@@ -86,6 +88,16 @@ struct BrowserStartPageContent: View {
         browser.selectTab(destination.tab.id)
         pages.select()
         return true
+    }
+
+    /// The tab whose place a Start Page drawn for no tab takes in `space`, a
+    /// Space the window doesn't show: the one the window shows on entering
+    /// it, where entering opens a Start Page in place of its unloaded page.
+    /// The page's palette lists the rows the Start Page the window lands on
+    /// does, and acts for nothing until then.
+    private func standInTabID(in space: SpaceModel) -> UUID? {
+        guard space.id != browser.shownSpace?.id else { return nil }
+        return browser.focusedCard(in: space)?.id
     }
 
     private func isSourceAvailable(

@@ -5,7 +5,11 @@ slug: /localhost-developer-tools
 keywords: [localhost, developer mode, viewport, responsive, Web Inspector, DevTools, Chromium, console, network, capture]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Localhost and developer tools
+
+<HelpVideo id="12obSFsVibg" title="Walkthrough: Localhost and developer tools" />
 
 On Mac, Crest automatically shows its developer toolbar for local development addresses. This includes `localhost`, loopback and private-network addresses, single-label hosts, common local suffixes such as `.local` and `.test`, and file URLs.
 

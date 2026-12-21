@@ -13,7 +13,7 @@ import SwiftUI
 /// layer is not growing. The growth starts from the card's own frame laid
 /// over the link, so the stack measures that frame inside the growth, where
 /// the growth never moves it.
-struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View>: View {
+struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage: BrowserTransientStage>: View {
     // MARK: - Static Variables
 
     /// The stack as laid out, before it grows.
@@ -29,6 +29,8 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View>: View {
     let availableSize: CGSize
     let safeAreaInsets: EdgeInsets
     let actions: BrowserTransientCardActions
+    /// What carries the card and its controls along their motion.
+    let stage: Stage
     @ViewBuilder let webContent: () -> WebContent
     /// The shell's control the link menu opens from, under the card.
     @ViewBuilder let linkMenuAnchor: (BrowserPeekLinkMenuPresentation) -> LinkMenuAnchor
@@ -48,27 +50,30 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View>: View {
             spacing: arrangement.controlSpacing
         ) {
             if arrangement.placesControlsAboveCard {
-                actionBar
-                pageCard
+                actionBar.modifier(BrowserTransientStagePartReport(part: .controls))
+                pageCard.modifier(BrowserTransientStagePartReport(part: .card))
             } else {
-                pageCard
-                actionBar
+                pageCard.modifier(BrowserTransientStagePartReport(part: .card))
+                actionBar.modifier(BrowserTransientStagePartReport(part: .controls))
             }
         }
+        // A card the person pulls carries its controls with it as it grows
+        // and springs into place.
+        .modifier(
+            stage.card(
+                BrowserTransientStageMotion(
+                    state: state.motionState, containerSize: availableSize, reduceMotion: state.reduceMotion,
+                    pace: .chosen)
+            )
+        )
         // Where the card and its controls stand once they settle, for a shell
-        // that keeps what lies under them from taking the pointer.
+        // that keeps what lies under them from taking the pointer. Their
+        // motion never moves their frame.
         .onGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)
         } action: {
             reportFrame($0)
         }
-        // A card the person pulls carries its controls with it as it grows
-        // and springs into place.
-        .modifier(
-            BrowserTransientMotionTransform(
-                state: state.motionState, containerSize: availableSize, reduceMotion: state.reduceMotion
-            )
-        )
         // The page's frame is the part of the overlay the scrim dims.
         .padding(arrangement.contentInsets(safeAreaInsets: safeAreaInsets, pageInsets: state.scrimInsets))
         .modifier(BrowserTransientContentRegion(region: contentRegion))

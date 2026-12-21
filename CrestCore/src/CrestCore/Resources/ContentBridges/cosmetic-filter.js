@@ -12,19 +12,26 @@
   // page brings things to hide.
   const sliceBudget = 2, timeoutSliceBudget = 1.5, maximumFruitless = 16, fruitlessAfter = 15000, maximumBatches = 4, stormCooldown = 500;
   const prompt = { look: 100, gather: 60 }, slowed = { look: 1000, gather: 500 };
+  // A page is settled this long after it loads. Until then each look takes
+  // in the whole document. The next look, and the next sweep, waits at
+  // least this many times as long as the last one took, so both stay a
+  // small share of the page's load.
+  const settleAfter = 1000, spacing = 50;
   // Elements that never carry anything the lists hide.
   const quiet = new Set(["SCRIPT", "STYLE", "LINK", "META", "NOSCRIPT", "TEMPLATE", "BR", "HEAD", "TITLE", "BASE"]);
   const kinds = { IFRAME: "frame", FRAME: "frame", IMG: "image", EMBED: "object", OBJECT: "object" };
   const loading = "iframe,frame,img,embed,object";
+  // Each class attribute read so far, with whether it may name an ad slot,
+  // so an element named like an earlier one costs one lookup.
+  const readClasses = new Map();
   const seenClasses = new Set(), seenIds = new Set(), seenResources = new Set(), collapsed = new Set();
   const pending = { classes: [], ids: [], resources: [] };
   const procedural = [];
   const isTop = globalThis.top === globalThis;
   const observerOptions = { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "id", "src", "data"] };
-  const observerSettle = 1000;
-  let stopped = false, first = true, blocking = false, surveying = false, hasHidden = false, rescanQueued = false, observerPaused = false;
-  let sendTimer = 0, proceduralTimer = 0, sweepTimer = 0, observerTimer = 0, sheet = null, observer = null, inserted = 0;
-  let wakeSince = 0, lastMutation = 0;
+  let stopped = false, first = true, blocking = false, surveying = false, settled = false, hasHidden = false, rescanQueued = false, observerPaused = false;
+  let sendTimer = 0, proceduralTimer = 0, sweepTimer = 0, settleTimer = 0, sheet = null, observer = null, inserted = 0;
+  let wakeSince = 0, lastMutation = 0, lookCost = 0, sweepCost = 0;
   // The first ask goes again if no answer comes, a couple of times at
   // most, so one lost answer never leaves the document unfiltered.
   let firstRetry = 0, firstAsks = 0;
@@ -70,8 +77,10 @@
     if (seenClasses.size + seenIds.size < maximumSeen) {
       // The attribute's text, which costs less to read than the class list.
       const names = attribute.call(element, "class");
-      if (names) {
-        if (slotToken.test(names)) slotCandidates.add(element);
+      let slot = names ? readClasses.get(names) : false;
+      if (slot === undefined) {
+        slot = slotToken.test(names);
+        if (readClasses.size < maximumSeen) readClasses.set(names, slot);
         if (names.indexOf(" ") < 0 && names.indexOf("\t") < 0 && names.indexOf("\n") < 0 && names.indexOf("\r") < 0) {
           if (!seenClasses.has(names)) { seenClasses.add(names); pending.classes.push(names); }
         } else {
@@ -80,6 +89,7 @@
           }
         }
       }
+      if (slot) slotCandidates.add(element);
       const id = attribute.call(element, "id");
       if (id) {
         if (slotToken.test(id)) slotCandidates.add(element);
@@ -123,7 +133,7 @@
     if (!wakeSince) wakeSince = performance.now();
     if (delay > 0) {
       turnKind = "timer";
-      turn = setTimeout(() => { turn = 0; begin(); }, delay);
+      turn = setTimeout(() => { turn = 0; if (idle) begin(); else survey(); }, delay);
     } else if (pace() === slowed) {
       turnKind = "timer";
       turn = setTimeout(() => { turn = 0; begin(); }, slowed.look);
@@ -137,8 +147,10 @@
     if (idle) {
       turnKind = "idle";
       // Allow real idle callbacks to run immediately on quiet frames while
-      // avoiding forced 100ms interruptions during sustained CPU bursts.
-      turn = idle(survey, { timeout: pace().look * 5 });
+      // avoiding forced 100ms interruptions during sustained CPU bursts. A
+      // page still loading can stay busy to the end, and its ads show
+      // meanwhile, so a look under way there doesn't wait as long.
+      turn = idle(survey, { timeout: settled ? pace().look * 5 : pace().look });
     } else if (document.visibilityState === "hidden") {
       turnKind = "timer";
       turn = setTimeout(survey, 200);
@@ -176,12 +188,11 @@
     }
     wakeSince = 0;
     lastMutation = 0;
-    if (rescanQueued) {
+    // A look under way finishes before the next one begins.
+    if (rescanQueued && !listed && !roots.length) {
       rescanQueued = false;
-      if (observerPaused && observer) {
-        observerPaused = false;
-        observer.observe(document, observerOptions);
-      }
+      lookCost = 0;
+      resumeObserver();
       if (document.documentElement) roots.push(document.documentElement);
     }
     const budget = deadline?.didTimeout ? timeoutSliceBudget : sliceBudget;
@@ -225,9 +236,11 @@
     if (pending.classes.length || pending.ids.length || pending.resources.length) schedule();
     if (procedural.length) rerunProcedural();
     const more = !!(listed || roots.length || batchHead < batches.length || changed.size);
-    if (!more && (slotCandidates.size > 0 || sweptCount > 0 || hasHidden)) scheduleSweep(500);
+    if (!more && (slotCandidates.size > 0 || sweptCount > 0 || hasHidden)) scheduleSweep(Math.max(500, sweepCost * spacing));
     adopt();
+    lookCost += performance.now() - now;
     if (more) wake();
+    else if (rescanQueued) wake(lookAgainAfter());
   }
 
   // One of the observer's records: an element that appeared is looked
@@ -261,12 +274,22 @@
   // its own for it, which the survey makes later. What can't wait is
   // done here: a collapsed slot that content fills shows again before
   // the page paints, and WebKit's sheet goes back if the page took it.
+  //
+  // Until the page has settled, its first change is all the observer is
+  // for: it goes quiet until the next look at the whole document, so a
+  // page that builds itself costs no records and no turns of this script
+  // while it does. A collapsed slot keeps it watching.
   function observed(records) {
-    lastMutation = performance.now();
     if (sweptCount) {
       for (const record of records) if (record.type === "childList") restoreIfFilled(record);
     }
     if (sheet) adopt();
+    if (!settled) {
+      if (!sweptCount) pauseObserver();
+      if (!rescanQueued) lookAgain();
+      return;
+    }
+    lastMutation = performance.now();
     if (rescanQueued) {
       if (!turn) wake();
       return;
@@ -282,9 +305,8 @@
       listed = null; listedHead = 0;
       changed.clear();
       rescanQueued = true;
-      if (!sweptCount && !sheet && observer && !observerPaused) {
-        observerPaused = true;
-        observer.disconnect();
+      if (!sweptCount && !sheet) {
+        pauseObserver();
         cancelWake();
         wake(stormCooldown);
         return;
@@ -295,21 +317,33 @@
     if (!turn) wake();
   }
 
-  function attachObserver() {
-    observerTimer = 0;
-    if (stopped || !surveying || observer) return;
-    observer = new MutationObserver(observed);
-    observer.observe(document, observerOptions);
-    if (document.documentElement) { roots.push(document.documentElement); wake(); }
+  function pauseObserver() {
+    if (observerPaused) return;
+    observerPaused = true;
+    observer.disconnect();
   }
 
-  function scheduleObserver() {
-    if (stopped || !surveying || observer || observerTimer) return;
-    if (sweptCount || sheet) {
-      attachObserver();
-      return;
-    }
-    observerTimer = setTimeout(() => whenIdle(attachObserver, observerSettle), observerSettle);
+  function resumeObserver() {
+    if (!observerPaused) return;
+    observerPaused = false;
+    observer.observe(document, observerOptions);
+  }
+
+  function lookAgainAfter() {
+    return settled ? 0 : Math.max(pace().look, lookCost * spacing);
+  }
+
+  // Queues one more look at the whole document.
+  function lookAgain() {
+    rescanQueued = true;
+    wake(lookAgainAfter());
+  }
+
+  // From here on the observer's records say what to look at, after one
+  // last look for what it has no record of: an image given its source by
+  // a source set, or a hidden element whose own style the page reset.
+  function settle() {
+    settleTimer = setTimeout(() => { settled = true; lookAgain(); }, settleAfter);
   }
 
   // The survey starts once the first answer says the page blocks, from
@@ -320,19 +354,15 @@
     surveying = true;
     const root = document.documentElement;
     if (root) { look(root); roots.push(root); }
-    // A page that moves within itself starts afresh.
-    const fresh = () => { sawHidden(); if (document.documentElement) roots.push(document.documentElement); wake(); };
+    observer = new MutationObserver(observed);
+    observer.observe(document, observerOptions);
+    // A page that moves within itself starts afresh, with a look at all
+    // of it for the same reason as when it settles.
+    const fresh = () => { sawHidden(); lookAgain(); };
     addEventListener("popstate", fresh);
     try { globalThis.navigation?.addEventListener("currententrychange", fresh); } catch (_) {}
-    if (document.readyState === "complete") {
-      scheduleObserver();
-    } else {
-      addEventListener("load", () => {
-        if (stopped || !surveying) return;
-        if (document.documentElement) { roots.push(document.documentElement); wake(); }
-        scheduleObserver();
-      }, { once: true });
-    }
+    if (document.readyState === "complete") settle();
+    else addEventListener("load", () => { if (!stopped) settle(); }, { once: true });
     wake();
   }
 
@@ -622,19 +652,38 @@
     return true;
   }
 
-  function collapseIfEmpty(element) {
-    if (!element || swept.has(element) || element === document.body || element === document.documentElement) return;
+  function measureSlot(element, emptySlots) {
+    if (emptySlots.has(element) || swept.has(element) || element === document.body || element === document.documentElement) return;
     if ((restores.get(element) ?? 0) >= maximumRestores) return;
     const box = element.getBoundingClientRect();
     if (box.height < 40 || box.width < 100 || !showsNothing(element)) return;
-    swept.set(element, [element.style.getPropertyValue("display"), element.style.getPropertyPriority("display")]);
-    sweptCount++;
-    hide(element);
-    attachObserver();
+    emptySlots.set(element, [element.style.getPropertyValue("display"), element.style.getPropertyPriority("display")]);
   }
 
-  // Shows a collapsed slot again once something it may show arrives
-  // inside it; the next sweep looks at it afresh, a few times at most.
+  function collapseSlots(emptySlots) {
+    // Only hide the outermost slots so new content inside a nested slot can show again.
+    // Remember the answer for shared ancestors so each ancestor is walked at most once.
+    const nested = new Map();
+    const ancestors = [];
+    for (const [element, display] of emptySlots) {
+      let parent = parentOf.call(element);
+      while (parent && !emptySlots.has(parent) && !nested.has(parent)) {
+        ancestors.push(parent);
+        parent = parentOf.call(parent);
+      }
+      const insideSlot = parent !== null && (emptySlots.has(parent) || nested.get(parent));
+      for (const ancestor of ancestors) nested.set(ancestor, insideSlot);
+      ancestors.length = 0;
+      if (insideSlot) continue;
+      swept.set(element, display);
+      sweptCount++;
+      hide(element);
+      resumeObserver();
+    }
+  }
+
+  // Separate passes can hide both a named slot and its labelled parent.
+  // Show every collapsed ancestor of new content before the page paints.
   function restoreIfFilled(record) {
     if (!sweptCount) return;
     const fills = [...record.addedNodes].some((node) => node.nodeType === 1
@@ -649,7 +698,7 @@
       restores.set(node, (restores.get(node) ?? 0) + 1);
       try { node.style.setProperty("display", kept[0], kept[1]); } catch (_) {}
       scheduleSweep(500);
-      return;
+      if (!sweptCount) return;
     }
   }
 
@@ -661,13 +710,18 @@
       scheduleSweep(500);
       return;
     }
+    const started = performance.now();
+    // Measure each group before changing display so the layout is shared by its reads.
+    const emptySlots = new Map();
     for (const element of slotCandidates) {
       try {
         if (!connected.call(element)) { slotCandidates.delete(element); continue; }
-        if (namedAsSlot(element)) collapseIfEmpty(element);
+        if (namedAsSlot(element)) measureSlot(element, emptySlots);
         else slotCandidates.delete(element);
       } catch (_) { slotCandidates.delete(element); }
     }
+    collapseSlots(emptySlots);
+    emptySlots.clear();
     const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (texts.nextNode()) {
       try {
@@ -677,10 +731,12 @@
         if (!text || !adLabel.test(text)) continue;
         let holder = parentOf.call(texts.currentNode);
         for (let level = 0; holder && level < 3; level++, holder = parentOf.call(holder)) {
-          if (holder.getBoundingClientRect().height >= 40) { collapseIfEmpty(holder); break; }
+          if (holder.getBoundingClientRect().height >= 40) { measureSlot(holder, emptySlots); break; }
         }
       } catch (_) {}
     }
+    collapseSlots(emptySlots);
+    sweepCost = performance.now() - started;
   }
 
   // The sweep reads layout, so it runs a while after the change that
@@ -718,8 +774,7 @@
     clearTimeout(firstRetry);
     clearTimeout(proceduralTimer);
     clearTimeout(sweepTimer);
-    clearTimeout(observerTimer);
-    observerTimer = 0;
+    clearTimeout(settleTimer);
   }
 
   function apply(answer) {
@@ -741,11 +796,7 @@
     if (hides) { hasHidden = true; sawHidden(); scheduleSweep(200); }
     if (firstAnswer) {
       clearTimeout(firstRetry);
-      if (document.readyState === "loading") {
-        addEventListener("DOMContentLoaded", startSurvey, { once: true });
-      } else {
-        startSurvey();
-      }
+      startSurvey();
       if (document.readyState !== "complete") {
         addEventListener("load", () => setTimeout(() => scheduleSweep(0), 2000), { once: true });
       } else {

@@ -62,6 +62,9 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
         let insertion: Insertion?
         let splitInsertion: SplitInsertion?
         let landingZone: BrowserSidebarReorderZone.Target?
+        /// The row in the list the lift lands on, such as a tab it makes a
+        /// folder with, or nil for a landing between rows or outside the list.
+        let landingRowID: BrowserSidebarReorderItemID?
 
         var targetedFolderID: UUID? {
             if case .intoFolder(let folderID, _) = identity { folderID } else { nil }
@@ -95,6 +98,7 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
                 insertion: insertion,
                 splitInsertion: nil,
                 landingZone: nil,
+                landingRowID: nil,
                 resolveVerdict: { plan, targets in
                     plan.verdict(onList: section.list(in: targets, spaceID: space.spaceID))
                 },
@@ -127,6 +131,7 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
                 insertion: nil,
                 splitInsertion: nil,
                 landingZone: .folder(folderID),
+                landingRowID: .folder(folderID),
                 resolveVerdict: { plan, targets in
                     plan.verdict(onList: targets.lists.first { $0.spaceID == space.spaceID && $0.folderID == folderID })
                 },
@@ -157,6 +162,7 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
                 insertion: nil,
                 splitInsertion: nil,
                 landingZone: nil,
+                landingRowID: .tab(tabID),
                 resolveVerdict: { _, targets in
                     targets.folderAroundTabIDs.contains(tabID) ? .allowed : .unavailable
                 },
@@ -179,6 +185,7 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
                 insertion: nil,
                 splitInsertion: nil,
                 landingZone: .space(assignment),
+                landingRowID: nil,
                 resolveVerdict: { plan, targets in
                     guard targets.spaceIDs.contains(assignment.spaceID) else { return .unavailable }
                     return plan.verdict(onSpace: assignment.spaceID)
@@ -209,6 +216,7 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
                 insertion: nil,
                 splitInsertion: split,
                 landingZone: nil,
+                landingRowID: nil,
                 resolveVerdict: { _, targets in
                     BrowserSidebarDropVerdict(targets.split.map { $0.refusal })
                 },
@@ -293,8 +301,4 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
     // MARK: - Variables
 
     let kind: Kind
-
-    var section: BrowserSidebarReorderSection? {
-        kind.insertion?.section
-    }
 }

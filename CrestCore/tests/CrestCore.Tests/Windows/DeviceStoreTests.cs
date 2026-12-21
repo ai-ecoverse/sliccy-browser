@@ -108,6 +108,109 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(new WindowNotOpen(Guid.Empty), Assert.Throws<Rejected>(() => app.Send(new ShowSpace(Guid.Empty, first))).Rejection);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReturningToAnEmptySpaceKeepsItsSavedPagesUnloaded(bool pins) {
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        var binding = new RecordingEngine();
+        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.All, IsDefault: true), binding.Run);
+        var workspace = TestWorkspaces.Opened(app.Send(new OpenWorkspace(WorkspaceKind.Persistent, app.Query(new FirstInstallSession()))));
+        var window = Guid.NewGuid();
+        var opened = Shown(app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true)));
+        var other = opened.ShownSpaceId;
+        var loaded = Guid.NewGuid();
+        app.Send(new OpenTab(workspace, window, other, loaded, new TabContent("https://other.test/", null, null),
+            TabPlacement.Current, AfterTabId: null, Shows: true, PlacesAsNewTab: false, SavesInSavedFolder: false));
+        var loadedPage = Guid.NewGuid();
+        app.Send(new RestoreTabPage(loadedPage, workspace, other, loaded, window));
+        app.Report(engine, new PageCreated(loadedPage));
+        app.Drain();
+
+        var space = Guid.NewGuid();
+        var created = Assert.Single(app.Send(new CreateSpace(workspace, window, space)).OfType<WindowChanged>()).Window;
+        var initial = Assert.NotNull(ShownTab(created, space));
+        var placement = pins ? TabPlacement.Pinned : TabPlacement.Saved;
+        var saved = Guid.NewGuid();
+        app.Send(new OpenTab(workspace, window, space, saved, new TabContent("https://saved.test/", null, null),
+            placement, AfterTabId: null, Shows: false, PlacesAsNewTab: false, SavesInSavedFolder: false));
+        var second = Guid.NewGuid();
+        app.Send(new OpenTab(workspace, window, space, second, new TabContent("https://second.test/", null, null),
+            placement, AfterTabId: saved, Shows: false, PlacesAsNewTab: false, SavesInSavedFolder: false));
+        app.Send(new CloseTab(workspace, window, space, initial));
+        var draft = Guid.NewGuid();
+        app.Send(new ShowStartPage(workspace, window, space, draft, OutsideSplits: false, PlacesAsNewTab: true));
+        app.Send(new OpenAddress(workspace, window, space, Guid.NewGuid(), "https://current.test/", PlacesAsNewTab: true));
+        var closed = Assert.Single(app.Send(new CloseTab(workspace, window, space, draft)).OfType<WindowChanged>()).Window;
+        Assert.Null(ShownTab(closed, space));
+
+        var leaving = Shown(app.Send(new ShowSpace(window, other)));
+        Assert.Equal(loaded, ShownTab(leaving, other));
+        Assert.Empty(leaving.Cards.Single(cards => cards.SpaceId == other).HeldUnloadedTabIds);
+        var returned = Shown(app.Send(new ShowSpace(window, space)));
+        Assert.Equal([saved], returned.Cards.Single(cards => cards.SpaceId == space).HeldUnloadedTabIds);
+
+        var start = Guid.NewGuid();
+        var presented = Shown(app.Send(new ShowStartPage(workspace, window, space, start, OutsideSplits: true)));
+        Assert.Equal(start, ShownTab(presented, space));
+        Assert.Equal(start, Assert.Single(app.Query(new RecentTabs(window)).Items).FocusedTabId);
+        var selected = Shown(app.Send(new ShowTab(window, space, saved)));
+        Assert.Empty(selected.Cards.Single(cards => cards.SpaceId == space).HeldUnloadedTabIds);
+        var restored = Guid.NewGuid();
+        Assert.Contains(app.Send(new RestoreTabPage(restored, workspace, space, saved, window)),
+            change => change is PageOpened { Page.TabId: var tab } && tab == saved);
+    }
+
+    /// The core refuses a locked Space's Start Page, so nothing would release
+    /// a tab held on entering it, and its card would stay empty once unlocked.
+    [Fact]
+    public void EnteringALockedSpaceLeavesItsUnloadedTabFreeToLoadOnceUnlocked() {
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.All, IsDefault: true), new RecordingEngine().Run);
+        var workspace = TestWorkspaces.Opened(app.Send(new OpenWorkspace(WorkspaceKind.Persistent, app.Query(new FirstInstallSession()))));
+        var window = Guid.NewGuid();
+        var other = Shown(app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true))).ShownSpaceId;
+        var space = Guid.NewGuid();
+        app.Send(new CreateSpace(workspace, window, space));
+        var unloaded = Guid.NewGuid();
+        app.Send(new OpenTab(workspace, window, space, unloaded, new TabContent("https://locked.test/", null, null),
+            TabPlacement.Current, AfterTabId: null, Shows: true, PlacesAsNewTab: false, SavesInSavedFolder: false));
+        app.Send(new SetSpaceAccess(workspace, space, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        app.Send(new ShowSpace(window, other));
+        app.Send(new LockSpace(space));
+
+        var entered = Shown(app.Send(new ShowSpace(window, space)));
+        Assert.Equal(unloaded, ShownTab(entered, space));
+        Assert.Empty(entered.Cards.Single(cards => cards.SpaceId == space).HeldUnloadedTabIds);
+        Assert.IsType<SpaceLocked>(Assert.Throws<Rejected>(() =>
+            app.Send(new ShowStartPage(workspace, window, space, Guid.NewGuid(), OutsideSplits: true))).Rejection);
+
+        TestGrants.Unlock(app.Send, workspace, space);
+        Assert.Contains(app.Send(new RestoreTabPage(Guid.NewGuid(), workspace, space, unloaded, window)),
+            change => change is PageOpened { Page.TabId: var tab } && tab == unloaded);
+    }
+
+    /// A window that forgot its tabs publishes, for each Space it doesn't
+    /// show, the cards it shows on entering it, so a Space that slides in
+    /// shows the page it lands on; the Space it shows keeps showing nothing.
+    [Fact]
+    public void AWindowPublishesTheCardsItShowsOnEnteringASpaceItDoesNotShow() {
+        using var directory = new StorageDirectory();
+        var (app, workspace, spaces) = DeviceApp(directory);
+        using var disposal = app;
+        var (first, second) = (SpaceId(spaces[0]!), SpaceId(spaces[1]!));
+        var window = Guid.NewGuid();
+        var opened = Shown(app.Send(new OpenWindow(window, workspace, Saved: false, null, first, [], RestoresTabs: false)));
+        var fallback = app.Workspace(workspace).Current.Spaces[1].FallbackTab();
+        Assert.NotNull(fallback);
+        Assert.Null(ShownTab(opened, second));
+        Assert.Equal([fallback.Value], opened.Cards.Single(cards => cards.SpaceId == second).TabIds);
+
+        var entered = Shown(app.Send(new ShowSpace(window, second)));
+        Assert.Equal(fallback, ShownTab(entered, second));
+        Assert.Equal([fallback.Value], entered.Cards.Single(cards => cards.SpaceId == second).TabIds);
+    }
+
     [Fact]
     public void OnlyWindowsOverThePersistentSessionAreSavedAndTheStoreKeepsTheSixteenUsedLast() {
         using var directory = new StorageDirectory();

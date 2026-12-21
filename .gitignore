@@ -1,10 +1,6 @@
 .DS_Store
 *.xcuserstate
 xcuserdata/
-*.xcworkspace/xcuserdata/
-*.xcodeproj/xcuserdata/
-*.xcodeproj/project.xcworkspace/xcuserdata/
-*.xcodeproj/xcshareddata/xcdebugger/
 *.moved-aside
 
 # Xcode products and diagnostics
@@ -30,6 +26,16 @@ CrestCore/**/bin/
 CrestCore/**/obj/
 CrestCore/artifacts/
 CrestCore/native/ContentFilter/target/
+
+/Crest.xcodeproj/**
+!/Crest.xcodeproj/**/
+!/Crest.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+
+# ADR 0002: engine contract header stays tracked; the engine is keyed on it
+/CrestCore/src/CrestCore.Native/Generated/ContractCodec.g.cs
+/CrestShared/Infrastructure/Core/Generated/*.generated.swift
+/CrestContracts/include/crest_contracts.h
+/CrestDesktop/ui/packages/contracts/src/contracts.generated.ts
 
 # Desktop interface and development bridge products
 CrestDesktop/ui/**/node_modules/

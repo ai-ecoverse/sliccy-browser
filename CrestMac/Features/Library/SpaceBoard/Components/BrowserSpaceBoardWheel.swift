@@ -1,66 +1,73 @@
 import AppKit
-import SwiftUI
 
-/// Scrolls the Space manager's board sideways for every sideways scroll over
-/// it: a trackpad's swipe and its momentum, a mouse's sideways wheel, or its
-/// wheel with Shift held. The board's own scroll view never sees most of
-/// them: a card's list takes a sideways scroll without passing it on, and
-/// the ground between the cards moves the window. An up or down scroll stays
-/// with the card's list under the pointer.
-struct BrowserSpaceBoardWheel: NSViewRepresentable {
+/// Hands the Space manager's board every sideways scroll over it: a
+/// trackpad's swipe and its momentum, a mouse's sideways wheel, or its wheel
+/// with Shift held. The board's scroll view would never see most of them: a
+/// card's list takes a sideways scroll without passing it on. A swipe goes to
+/// the board whole once it starts sideways, its momentum too, so the board
+/// glides and settles as a scroll view does. An up or down scroll stays with
+/// the card's list under the pointer.
+@MainActor
+final class BrowserSpaceBoardWheel {
     // MARK: - Variables
 
+    /// The board's scroll view, which takes the sideways scrolls.
+    private weak var scrollView: NSScrollView?
     /// Whether sideways scrolls move the board now.
-    let isEnabled: Bool
-    /// Moves the board by a distance in points, toward its end when positive.
-    let scroll: @MainActor (CGFloat) -> Void
+    var isEnabled: () -> Bool = { true }
+    private var monitor: Any?
+    /// Whether the swipe under way goes to the board, once its first step
+    /// that moves at all says which way it goes.
+    private var routesSwipe: Bool?
 
-    func makeNSView(context: Context) -> WheelView { WheelView() }
+    // MARK: - Initializers
 
-    func updateNSView(_ view: WheelView, context: Context) {
-        view.isEnabled = isEnabled
-        view.scroll = scroll
+    init(scrollView: NSScrollView) {
+        self.scrollView = scrollView
     }
 
-    static func dismantleNSView(_ view: WheelView, coordinator: ()) { view.stop() }
+    // MARK: - Actions - Watching
 
-    // MARK: - Types
+    /// Starts handing the board sideways scrolls in its window.
+    func start() {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            self?.handle(event) ?? event
+        }
+    }
 
-    final class WheelView: NSView {
-        /// How far one line of a mouse wheel moves the board.
-        private static let lineDistance: CGFloat = 16
+    func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        routesSwipe = nil
+    }
 
-        var isEnabled = true
-        var scroll: @MainActor (CGFloat) -> Void = { _ in }
-        private var monitor: Any?
-
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            stop()
-            guard window != nil else { return }
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-                self?.handle(event) ?? event
+    /// Hands a sideways scroll over the board to it, and lets every other one
+    /// go on.
+    private func handle(_ event: NSEvent) -> NSEvent? {
+        guard let scrollView, let window = scrollView.window, event.window === window else { return event }
+        let isSwipe = !event.phase.isEmpty || !event.momentumPhase.isEmpty
+        if isSwipe {
+            if event.phase.contains(.mayBegin) || event.phase.contains(.began) { routesSwipe = nil }
+            let moves = event.scrollingDeltaX != 0 || event.scrollingDeltaY != 0
+            if routesSwipe == nil, moves, event.momentumPhase.isEmpty {
+                routesSwipe = isEnabled() && isOver(scrollView, event) && isSideways(event)
             }
+            guard routesSwipe == true else { return event }
+        } else {
+            guard isEnabled(), isOver(scrollView, event), isSideways(event) else { return event }
         }
+        scrollView.scrollWheel(with: event)
+        return nil
+    }
 
-        func stop() {
-            if let monitor { NSEvent.removeMonitor(monitor) }
-            monitor = nil
-        }
+    /// Whether `event` is over the board.
+    private func isOver(_ scrollView: NSScrollView, _ event: NSEvent) -> Bool {
+        !scrollView.isHiddenOrHasHiddenAncestor
+            && scrollView.bounds.contains(scrollView.convert(event.locationInWindow, from: nil))
+    }
 
-        /// Takes a sideways scroll over the board, and lets every other one
-        /// go on.
-        private func handle(_ event: NSEvent) -> NSEvent? {
-            guard isEnabled, let window, event.window === window, !isHiddenOrHasHiddenAncestor,
-                bounds.contains(convert(event.locationInWindow, from: nil)),
-                abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY)
-            else { return event }
-            let distance =
-                event.hasPreciseScrollingDeltas ? event.scrollingDeltaX : event.scrollingDeltaX * Self.lineDistance
-            scroll(-distance)
-            return nil
-        }
+    private func isSideways(_ event: NSEvent) -> Bool {
+        abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY)
     }
 }

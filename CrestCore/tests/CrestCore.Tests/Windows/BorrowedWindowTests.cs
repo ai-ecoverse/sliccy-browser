@@ -7,6 +7,29 @@ namespace CrestCore.Tests;
 
 public sealed partial class BrowserContractsTests {
     [Fact]
+    public void GuidePracticeDoesNotCountAsAFullBrowsingWindowForQuit() {
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        var workspaceId = TestWorkspaces.Open(app, SavedSession().Document["session"]!);
+        var browser = Guid.NewGuid();
+        app.Send(new OpenWindow(browser, workspaceId, Saved: false, null, null, [], RestoresTabs: true));
+        var practiceWorkspaceId = TestWorkspaces.Opened(app.Send(new OpenWorkspace(WorkspaceKind.Practice, Seed: null)));
+        var practice = Guid.NewGuid();
+        app.Send(new OpenWindow(practice, practiceWorkspaceId, Saved: false, null, null, [], RestoresTabs: true));
+
+        Assert.True(app.Query(new WindowCloseQuits(browser)));
+        Assert.False(app.Query(new WindowCloseQuits(practice)));
+
+        var otherBrowser = Guid.NewGuid();
+        app.Send(new OpenWindow(otherBrowser, workspaceId, Saved: false, null, null, [], RestoresTabs: true));
+        Assert.False(app.Query(new WindowCloseQuits(browser)));
+        Assert.False(app.Query(new WindowCloseQuits(otherBrowser)));
+        app.Send(new CloseWindow(otherBrowser));
+        Assert.True(app.Query(new WindowCloseQuits(browser)));
+        app.Send(new CloseWindow(browser));
+        Assert.False(app.Query(new WindowCloseQuits(practice)));
+    }
+
+    [Fact]
     public void BlankWindowReloadsItsWorkspaceAndCountsAlongsidePrivateBrowsing() {
         using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
         var ownerId = TestWorkspaces.Open(app, SavedSession().Document["session"]!);

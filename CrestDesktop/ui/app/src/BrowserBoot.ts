@@ -57,7 +57,7 @@ import { LaunchSessionRejection } from "./LaunchSessionRejection";
 import { QuickWindowRequest } from "./quick-window/QuickWindowRequest";
 import { StandaloneQuickLaunch } from "./quick-window/StandaloneQuickLaunch";
 import { SessionStartupFailure } from "./recovery/SessionStartupFailure";
-import { type CoreConnection, type HeldLaunch, Session } from "./Session";
+import { type HeldLaunch, Session } from "./Session";
 import { SettingsDestinations } from "./settings/SettingsDestinations";
 import { QuitPreparation } from "./shell/QuitPreparation";
 import { FaviconColorReader } from "./shell/Sidebar/FaviconColorReader";

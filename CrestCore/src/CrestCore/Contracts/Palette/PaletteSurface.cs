@@ -29,7 +29,8 @@ public sealed class PaletteSurface {
         offersRestingCommands: true, offersSettings: true, offersAlternateOpenings: false, followsWindow: true, requiresStartPage: false,
         opensNatively: false, usesRememberedTabAsStandIn: false);
 
-    /// The passive Start Page that previews a Space during a swipe.
+    /// The passive Start Page that previews a Space during a swipe, standing
+    /// in for the tab the window shows on entering it.
     public static readonly PaletteSurface Preview = new(name: "preview", startsNewTab: false, offersCommands: true,
         offersRestingCommands: false, offersSettings: true, offersAlternateOpenings: false, followsWindow: false, requiresStartPage: false,
         opensNatively: false, usesRememberedTabAsStandIn: true);
@@ -68,7 +69,7 @@ public sealed class PaletteSurface {
     /// The host navigates a native destination in place.
     internal bool OpensNatively { get; }
 
-    /// The source is the window's remembered tab for a read-only Start Page preview.
+    /// The source is the tab the window shows on entering the Space, for a read-only Start Page preview.
     internal bool UsesRememberedTabAsStandIn { get; }
 
     #endregion
@@ -96,6 +97,15 @@ public sealed class PaletteSurface {
 
     /// Finds the surface by its stable name.
     public static PaletteSurface? Named(string? name) => All.FirstOrDefault(surface => surface.Name == name);
+
+    #endregion
+
+    #region Actions - Ranking
+
+    /// The tab the rows leave out for `source`: the tab the palette speaks
+    /// for, except a stand-in, whose place the previewed Start Page takes and
+    /// which it lists, as the Start Page the window lands on does.
+    internal Guid? ExcludedTab(Guid? source) => UsesRememberedTabAsStandIn ? null : source;
 
     #endregion
 }

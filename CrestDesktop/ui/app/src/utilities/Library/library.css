@@ -24,10 +24,10 @@
 }
 
 /* The search, in the address field's place and look: the crest in the lock's
-   28 slot, the prompt centred on the field, the clear button, then the
-   switch and the filter 2 apart. */
+   28 slot, the prompt centred on the field, and the clear button. */
 .library-search {
     flex: none;
+    container: library-search / inline-size;
 }
 
 .library-pane > .library-search {
@@ -53,14 +53,32 @@
     place-items: center;
 }
 
-.library-search-input {
+/* The field and its prompt in one place, the prompt over the field. */
+.library-search-entry {
     flex: 1;
     min-width: 0;
     height: 100%;
-    /* Centred on the field rather than between its controls: it gives back on
-       its leading side what the trailing controls take beyond the crest's slot. */
-    padding: 0;
-    padding-inline-start: calc(var(--crest-sidebar-pointer-target) + var(--crest-space-extraExtraSmall));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.library-search-entry > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+}
+
+.library-search-entry > .address-swap-slot {
+    grid-template-columns: minmax(0, 1fr);
+    pointer-events: none;
+}
+
+.library-search-entry .address-swap {
+    min-width: 0;
+}
+
+.library-search-input {
+    width: 100%;
+    height: 100%;
     border: 0;
     outline: none;
     background: none;
@@ -70,8 +88,31 @@
     text-overflow: ellipsis;
 }
 
-.library-search-input::placeholder {
+.library-search-prompt {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font: var(--crest-type-note);
     color: var(--fg-secondary);
+}
+
+/* At narrow sidebar widths, give the field the crest's space and the
+   centering inset so it remains usable with the clear button showing. */
+@container library-search (inline-size < 12rem) {
+    .library-search-crest {
+        display: none;
+    }
+
+    .library-search-input {
+        padding-inline-start: 0;
+        text-align: start;
+    }
+
+    .library-search-entry .address-swap-slot,
+    .library-search-entry .address-swap {
+        place-items: center start;
+    }
 }
 
 .library-search-clear {
@@ -85,19 +126,14 @@
     -webkit-app-region: no-drag;
 }
 
-.library-search-accessories {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: var(--crest-space-extraExtraSmall);
+.library-search-balance,
+.library-search-clear {
+    width: var(--crest-sidebar-pointer-target);
 }
-
-.library-search .chrome-button {
-    -webkit-app-region: no-drag;
-}
-
-.library-layout-switch.chrome-button {
-    color: var(--fg-secondary);
+@container library-search (inline-size < 12rem) {
+    .library-search-balance {
+        display: none;
+    }
 }
 
 /* SpaceSidebarLibraryPageTiles: chrome buttons at rest on their fill, as
@@ -162,13 +198,11 @@
     pointer-events: none;
 }
 
-.library-fits-probe .library-page-tile.chrome-button,
-.library-fits-probe .library-view-segment {
+.library-fits-probe .library-page-tile.chrome-button {
     flex: none;
 }
 
-/* SpaceSidebarLibraryViewPicker: segments in the Space picker's well, each
-   as wide as what it shows and an equal share of the room left. */
+/* BrowserLibraryViewPicker divides the well equally among the icons. */
 .library-view-picker {
     position: relative;
     flex: none;
@@ -180,15 +214,10 @@
     background: var(--library-well);
 }
 
-.library-view-picker.library-fits-probe {
-    position: absolute;
-    margin: 0;
-}
-
 .library-view-segment {
     position: relative;
     isolation: isolate;
-    flex: 1 1 auto;
+    flex: 1 1 0;
     min-width: 0;
     height: var(--library-segment-height);
     display: grid;
@@ -207,32 +236,50 @@
     font-weight: 600;
 }
 
-.library-view-segment > :not(.row-selection) {
+.library-view-segment > * {
     position: relative;
     z-index: 1;
     grid-area: 1 / 1;
 }
 
-.library-view-segment.selected > .row-selection {
+/* The chosen view's surface, one segment wide, moving to the segment chosen
+   next on the Space swipe's timing, as the Space picker's selection moves
+   with a Space's page, while the list slides beside it. */
+.library-view-glide {
+    position: absolute;
+    inset-block: var(--library-track-padding);
+    inset-inline-start: var(--library-track-padding);
+    width: calc((100% - 2 * var(--library-track-padding)) / var(--library-view-count));
+    border-radius: var(--library-segment-radius);
+    corner-shape: squircle;
+    transform: translateX(calc(var(--library-view-chosen) * 100%));
+    transition: transform var(--crest-space-swipe-motion);
+    pointer-events: none;
+}
+
+.library-view-glide:dir(rtl) {
+    transform: translateX(calc(var(--library-view-chosen) * -100%));
+}
+
+.library-view-glide > .row-selection {
     opacity: 1;
 }
 
-.library-view-segment:not(.selected) > .row-selection {
-    transition: opacity var(--crest-row-surface-duration) ease-in-out;
+@media (prefers-reduced-motion: reduce) {
+    .library-view-glide {
+        transition: none;
+    }
 }
 
-.library-view-title {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-/* The views come and go at once, the list below them filling the rest. */
+/* The views slide past each other, the list below their filters filling the rest. */
 .library-bodies {
     flex: 1;
     min-height: 0;
     display: grid;
     grid-template-rows: minmax(0, 1fr);
+    /* A view sliding in or out shows only within the page, past the list's gutter. */
+    overflow: clip;
+    overflow-clip-margin: var(--crest-space-small);
 }
 
 .library-body {
@@ -377,6 +424,12 @@
 
 .library-rows .download-label:dir(rtl) {
     padding: var(--crest-space-small) var(--library-row-inset) var(--crest-space-small) var(--crest-space-extraSmall);
+}
+
+/* A finished file's picture is centred in the icon column, so its title lines up with the other rows'. */
+.library-rows .download-label .library-mark {
+    flex: none;
+    width: var(--library-icon-size);
 }
 
 /* BrowserUtilityListSectionGrid: tiles at least 110 wide, 8 apart across
@@ -751,4 +804,130 @@ button.library-flyout-row:hover {
     z-index: 90;
     pointer-events: none;
     -webkit-app-region: initial;
+}
+
+/* BrowserLibraryBadge: marks 12 across on a row's icon and 15 on a tile's,
+   reaching past its corner by 30% of a mark, a second mark 75% of one before
+   the first, each cut 1.5 into what lies under it. A downloaded file's mark
+   stands 8 inside its picture, which fills its tile's card. */
+.library-mark {
+    --library-mark-size: 12px;
+    --library-mark-reach: 4px;
+    --library-mark-step: 9px;
+    --library-mark-cut: 1.5px;
+    --library-mark-hole: calc(var(--library-mark-size) / 2 + var(--library-mark-cut));
+    --library-mark-middle: calc(100% + var(--library-mark-reach) - var(--library-mark-size) / 2);
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+}
+
+.library-tile .library-mark,
+.library-tile-download .library-mark {
+    --library-mark-size: 15px;
+    --library-mark-reach: 5px;
+    --library-mark-step: 11px;
+}
+
+.library-tile-download .library-mark {
+    --library-mark-reach: calc(-1 * var(--crest-space-small));
+}
+
+.library-badges {
+    position: absolute;
+    inset-block-end: calc(-1 * var(--library-mark-reach));
+    inset-inline-end: calc(-1 * var(--library-mark-reach));
+    display: flex;
+    pointer-events: none;
+}
+
+.library-pane:not([data-gathers]) .library-badges {
+    display: none;
+}
+
+.library-badge {
+    display: grid;
+    place-items: center;
+    width: var(--library-mark-size);
+    height: var(--library-mark-size);
+    border-radius: 50%;
+    background: light-dark(rgb(var(--crest-accent-light)), rgb(var(--crest-accent-dark)));
+    color: var(--crest-canvas);
+}
+
+.library-badge[data-kind="archive"] {
+    background: light-dark(rgb(var(--crest-label-light)), rgb(var(--crest-label-dark)));
+}
+
+.library-badge[data-kind="downloads"] {
+    background: light-dark(rgb(var(--crest-success-light)), rgb(var(--crest-success-dark)));
+}
+
+.library-badge + .library-badge {
+    margin-inline-start: calc(var(--library-mark-step) - var(--library-mark-size));
+}
+
+/* The mark before another is cut where the next one lies over it. */
+.library-badge:has(+ .library-badge) {
+    mask: radial-gradient(
+        circle at calc(50% + var(--library-mark-step)) 50%,
+        transparent var(--library-mark-hole),
+        #000 calc(var(--library-mark-hole) + 0.5px)
+    );
+}
+
+.library-badge:has(+ .library-badge):dir(rtl) {
+    mask: radial-gradient(
+        circle at calc(50% - var(--library-mark-step)) 50%,
+        transparent var(--library-mark-hole),
+        #000 calc(var(--library-mark-hole) + 0.5px)
+    );
+}
+
+/* The icon is cut around its marks. */
+.library-pane[data-gathers] .library-mark > :not(.library-badges) {
+    mask: radial-gradient(
+        circle at var(--library-mark-middle) var(--library-mark-middle),
+        transparent var(--library-mark-hole),
+        #000 calc(var(--library-mark-hole) + 0.5px)
+    );
+}
+
+.library-pane[data-gathers] .library-mark:has(.library-badge + .library-badge) > :not(.library-badges) {
+    mask:
+        radial-gradient(
+            circle at var(--library-mark-middle) var(--library-mark-middle),
+            transparent var(--library-mark-hole),
+            #000 calc(var(--library-mark-hole) + 0.5px)
+        ),
+        radial-gradient(
+            circle at calc(var(--library-mark-middle) - var(--library-mark-step)) var(--library-mark-middle),
+            transparent var(--library-mark-hole),
+            #000 calc(var(--library-mark-hole) + 0.5px)
+        );
+    mask-composite: intersect;
+}
+
+.library-pane[data-gathers] .library-mark > :not(.library-badges):dir(rtl) {
+    --library-mark-start: calc(var(--library-mark-size) / 2 - var(--library-mark-reach));
+    mask: radial-gradient(
+        circle at var(--library-mark-start) var(--library-mark-middle),
+        transparent var(--library-mark-hole),
+        #000 calc(var(--library-mark-hole) + 0.5px)
+    );
+}
+
+.library-pane[data-gathers] .library-mark:has(.library-badge + .library-badge) > :not(.library-badges):dir(rtl) {
+    mask:
+        radial-gradient(
+            circle at var(--library-mark-start) var(--library-mark-middle),
+            transparent var(--library-mark-hole),
+            #000 calc(var(--library-mark-hole) + 0.5px)
+        ),
+        radial-gradient(
+            circle at calc(var(--library-mark-start) + var(--library-mark-step)) var(--library-mark-middle),
+            transparent var(--library-mark-hole),
+            #000 calc(var(--library-mark-hole) + 0.5px)
+        );
+    mask-composite: intersect;
 }

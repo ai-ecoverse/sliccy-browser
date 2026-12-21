@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-tab-highlight-motion-setting",
+      "category": "new",
+      "message": "You can stop the sidebar’s highlight from gliding as you switch tabs: turn off Animate the highlight when switching tabs in Appearance settings, and it moves at once."
+    },
+    {
+      "id": "sidebar-space-manager-button",
+      "category": "new",
+      "message": "The sidebar has a button that shows all your Spaces, in the bottom corner across from the Library button.",
+      "platforms": ["mac"]
+    }
+  ]
+}

@@ -141,6 +141,36 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void CombiningTwoTabsClearsThePicksAndClosingTheFocusedCardKeepsTheOtherOnScreen() {
+        var fixture = new BatchSpace();
+        using var device = new TestDevice(fixture.Session, platform: DevicePlatform.Windows);
+        var window = device.Open(fixture.Space, (fixture.Space, fixture.Open), (fixture.Other, fixture.Resident));
+        device.Send(new LeaveSplit(device.Workspace, fixture.Space, fixture.Right));
+        Load(device, window, fixture.Space, fixture.Open);
+        Load(device, window, fixture.Space, fixture.Left);
+        Load(device, window, fixture.Space, fixture.Right);
+
+        const int revision = 7;
+        var menu = device.Query(new SelectionContextMenu(device.Workspace, window, fixture.Space,
+            [fixture.Left, fixture.Right], []));
+        var combine = menu.Rows.OfType<MenuActionRow>().Single(row =>
+            row.Choice is SelectionMenuChoice choice && choice.Action == SelectionMenuAction.CombineInSplitView);
+        Assert.True(combine.IsEnabled);
+        var context = new CommandContext(window, PageId: null, InterfaceLayoutDirection.LeftToRight, SelectionRevision: revision);
+        var changes = device.Send(new ChooseMenuEntry(combine.Choice, context));
+        Assert.Equal(fixture.Right, device.Tab(window, fixture.Space));
+
+        device.Send(new CloseTab(device.Workspace, window, fixture.Space, fixture.Right));
+        Assert.Equal(fixture.Left, device.Tab(window, fixture.Space));
+        Assert.Null(device.Authority.Current.Spaces[0].Tabs.Single(tab => tab.Id == fixture.Left).SplitGroupId);
+        Assert.Contains(new PlatformActionRequested(window, new ClearSidebarSelection(fixture.Space, revision)), changes);
+
+        device.Send(new CloseTab(device.Workspace, window, fixture.Space, fixture.Left));
+        Assert.Equal(fixture.Open, device.Tab(window, fixture.Space));
+        Assert.Equal(fixture.Resident, device.Tab(window, fixture.Other));
+    }
+
+    [Fact]
     public void PuttingAPageAwayNeverShowsATabTheWindowWouldHaveToLoad() {
         var fixture = new BatchSpace();
         using var device = new TestDevice(fixture.Session);

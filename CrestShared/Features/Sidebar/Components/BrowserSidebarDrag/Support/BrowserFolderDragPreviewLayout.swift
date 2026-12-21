@@ -11,8 +11,4 @@ enum BrowserFolderDragPreviewLayout {
     static func width(for sourceWidth: CGFloat) -> CGFloat {
         BrowserTabDragPreviewLayout.resolvedRowWidth(sourceWidth)
     }
-
-    static func rowWidth(forSourceWidth sourceWidth: CGFloat) -> CGFloat {
-        BrowserTabDragPreviewLayout.rowWidth(forSourceWidth: sourceWidth)
-    }
 }

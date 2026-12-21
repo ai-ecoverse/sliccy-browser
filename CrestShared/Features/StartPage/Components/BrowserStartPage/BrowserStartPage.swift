@@ -38,6 +38,10 @@ struct BrowserStartPage: View {
     /// draws the header over Space branding. `nil` inherits the environment.
     var headerColorScheme: ColorScheme? = nil
     var emptySelectionActions: BrowserEmptySelectionPaletteActions? = nil
+    /// What the palette is: the page's own field, or the read-only preview of
+    /// a Start Page a Space opens on entering it, whose `selectedTabID` is
+    /// the tab it opens in place of.
+    var paletteSurface: PaletteSurface = .embedded
     /// The window's commands, the same the shell's overlay palette offers.
     /// The page's palette offers one only once what is typed matches it.
     var commands: BrowserCommandPaletteCommandRegistry? = nil

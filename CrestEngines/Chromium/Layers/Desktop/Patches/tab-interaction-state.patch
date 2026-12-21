@@ -23,14 +23,10 @@ diff --git a/content/browser/renderer_host/navigation_controller_impl.cc b/conte
 diff --git a/content/browser/renderer_host/navigation_request.cc b/content/browser/renderer_host/navigation_request.cc
 --- a/content/browser/renderer_host/navigation_request.cc
 +++ b/content/browser/renderer_host/navigation_request.cc
-@@ -2087,10 +2087,19 @@
+@@ -2153,6 +2153,15 @@
+                           from_begin_navigation_);
+     base::debug::DumpWithoutCrashing();
    }
-   commit_params_->is_browser_initiated = browser_initiated;
-
--  // Update the load flags with cache information.
--  UpdateLoadFlagsWithCacheFlags(&begin_params_->load_flags,
--                                common_params_->navigation_type,
--                                common_params_->method == "POST");
 +  // Crest's initial refresh of a restored entry needs reload cache
 +  // semantics and restore commit semantics. POST restores stay cache-only.
 +  if (common_params_->navigation_type == blink::mojom::NavigationType::RESTORE &&
@@ -38,16 +34,11 @@ diff --git a/content/browser/renderer_host/navigation_request.cc b/content/brows
 +      entry->reload_type() == ReloadType::NORMAL &&
 +      controller->IsInitialNavigation() &&
 +      base::CommandLine::ForCurrentProcess()->HasSwitch("crest-control-plane")) {
-+    begin_params_->load_flags |= net::LOAD_VALIDATE_CACHE;
-+  } else {
-+    UpdateLoadFlagsWithCacheFlags(&begin_params_->load_flags,
-+                                  common_params_->navigation_type,
-+                                  common_params_->method == "POST");
++    load_flags = net::LOAD_VALIDATE_CACHE;
 +  }
-
-   // Add necessary headers that may not be present in the
-   // blink::mojom::BeginNavigationParams.
-diff --git a/content/renderer/render_frame_impl.cc b/content/renderer/render_frame_impl.cc
+   begin_params_->load_flags =
+       load_flags | (begin_params_->load_flags & kAllowedBeginParamsLoadFlags);
+ 
 --- a/content/renderer/render_frame_impl.cc
 +++ b/content/renderer/render_frame_impl.cc
 @@ -4457,6 +4457,12 @@

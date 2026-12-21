@@ -10,11 +10,11 @@ on:
     paths:
       - "HelpCenter/**"
       - "Documentation/ReleaseNotes/**"
-      - "Scripts/crest_version.py"
-      - "Scripts/export-release-history.py"
-      - "Scripts/release_note_catalog.py"
-      - "Scripts/release_note_publication.py"
-      - "Scripts/windows_update_feed.py"
+      - ".config/mise/lib/crest_version.py"
+      - ".config/mise/tasks/version/_default.py"
+      - ".config/mise/tasks/release/history.py"
+      - ".config/mise/lib/release_note_catalog.py"
+      - ".config/mise/lib/windows_update_feed.py"
   # A published Mac or Windows release, or a recorded TestFlight upload, can
   # add a release page. A run can fail after one platform publishes, so every
   # finished run refreshes the site; a run that published nothing leaves it as

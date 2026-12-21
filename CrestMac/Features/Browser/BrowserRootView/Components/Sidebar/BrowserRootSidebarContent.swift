@@ -4,13 +4,19 @@ import SwiftUI
 /// binds the sidebar's ports to the window's card pool, and opens a Space's
 /// settings beside its card in the Space manager.
 struct BrowserRootSidebarContent: View {
+    // MARK: - Variables
+
     let model: BrowserRootModel
     let commandSurfaceNamespace: Namespace.ID
     let tabPromotionNamespace: Namespace.ID
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.browserSidebarStagedPresentation) private var stagedPresentation
+
+    // MARK: - Actions - Presentation
 
     var body: some View {
+        let presentation = stagedPresentation ?? model.sidebarPresentation
         BrowserSidebar(
             browser: model.browser,
             pageAccess: pageAccess,
@@ -25,19 +31,19 @@ struct BrowserRootSidebarContent: View {
                 pages: model.pages,
                 address: model.addressBinding,
                 isAddressEditing: model.isAddressEditingBinding,
+                addressSpaceID: { model.addressSpaceID },
                 addressFocusRequest: model.chrome.addressFocusRequest,
                 activateAddress: { model.chrome.openLocation(model.address) },
                 submitAddress: model.submitAddress,
                 openNewTab: model.openNewTab,
-                sidebarToggleAction:
-                    model.sidebarPresentation.sidebarToggleAction,
+                sidebarToggleAction: presentation.sidebarToggleAction,
                 toggleSidebar: {
                     model.toggleSidebar(reduceMotion: reduceMotion)
                 },
                 commandSurfaceNamespace: commandSurfaceNamespace,
                 commandPaletteHandoff: model.commandPaletteHandoff(reduceMotion: reduceMotion),
                 tabPromotionNamespace: tabPromotionNamespace,
-                isDocked: model.sidebarPresentation.reservesSidebarWidth
+                isDocked: presentation.reservesSidebarWidth
             )
         }
     }
@@ -64,7 +70,8 @@ struct BrowserRootSidebarContent: View {
         let create: (() -> Void)? = model.browser.isTemporaryWorkspace ? nil : { createSpace() }
         return BrowserSidebarChromeActions(
             presentSpaceSettings: { presentSpaceSettings(for: $0) },
-            presentHistory: { model.chrome.presentUtility(.history) },
+            // The window's sidebar offers the history of the Space it shows.
+            presentHistory: { _ in model.chrome.presentUtility(.history) },
             createSpace: create
         )
     }

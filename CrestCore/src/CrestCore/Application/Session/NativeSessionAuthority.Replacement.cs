@@ -45,7 +45,7 @@ public sealed partial class NativeSessionAuthority {
                 session = value.Session; Revision = value.Revision;
                 if (value.TransientCompletion is { } completed) completedTransients.Add(completed);
                 if (value.Clear is { } clear) Remember(clear);
-                storage?.Enqueue(session, Revision);
+                storage?.Enqueue(session, Revision, Durability.WriteBehind);
             }
             replacement = null;
             return previous;

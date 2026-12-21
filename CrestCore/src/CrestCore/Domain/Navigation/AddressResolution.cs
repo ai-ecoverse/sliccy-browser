@@ -99,12 +99,30 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
         return SchemelessAddress(input.Trim());
     }
 
+    /// A registered app may receive a typed address only when the scheme
+    /// belongs to another app and the text is a single complete URL.
+    internal static bool CanHandOff(string value) {
+        if (value.Length > MaximumTypedLength || value.Any(c => char.IsWhiteSpace(c) || char.IsControl(c))
+            || value.IndexOf(':') == value.Length - 1
+            || !Uri.TryCreate(value, UriKind.Absolute, out var url)) return false;
+        return url.Scheme is not (ChromeScheme or CrestScheme)
+            && UrlScheme.DispositionOf(url.Scheme, isAppInitiated: true) == ExternalSchemeDisposition.HandOff;
+    }
+
+    /// The colon in a leading scheme never names a local host's port.
+    /// A URL embedded in a path or query still belongs to that address.
+    internal static bool HasLeadingScheme(string value) {
+        int separator = value.IndexOf("://", StringComparison.Ordinal);
+        return separator > 0 && Uri.CheckSchemeName(value[..separator]);
+    }
+
     /// What `value`, typed without a scheme, loads when it names a host: one
     /// that only this network answers over http, and any other dotted host
     /// over https, falling back to http when https can't reach it. Null when
     /// it names no host.
     private static AddressResolution? SchemelessAddress(string value) {
-        if (value.Any(char.IsWhiteSpace) || !Uri.TryCreate(WebScheme.Http.Address(value), UriKind.Absolute, out var typed) || typed.Host.Length == 0)
+        if (value.Any(char.IsWhiteSpace) || HasLeadingScheme(value)
+            || !Uri.TryCreate(WebScheme.Http.Address(value), UriKind.Absolute, out var typed) || typed.Host.Length == 0)
             return null;
         if (IsLocal(typed, value)) return new(WebScheme.Http.Address(value), null);
         return value.Contains('.') ? new(WebScheme.Https.Address(value), null, HttpFallback: WebScheme.Http.Address(value)) : null;
