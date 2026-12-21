@@ -65,8 +65,12 @@ final class BrowserMacAgents {
     /// The person's answers to agents connecting and deleting history.
     let approvals: BrowserAgentApprovals
     /// The work running on each tab, which the next call on that tab waits
-    /// for, so calls on one tab never interleave.
+    /// for, so calls on one tab never interleave, an automation's runs among
+    /// them.
     private var tabWork: [UUID: Task<Void, Never>] = [:]
+    /// The tabs whose pages render for an automation's run now, which an
+    /// agent letting go of them leaves rendering.
+    var automationRenders: Set<UUID> = []
     private var stopped = false
 
     var core: CrestCore { application.browser.core }
@@ -251,7 +255,7 @@ final class BrowserMacAgents {
         let page = agentPage(tabID)?.enginePage
         let others = links.values.filter { $0 !== link }
         if let held = link.heldPages.removeValue(forKey: tabID), page?.id == held,
-            !others.contains(where: { $0.heldPages[tabID] == held })
+            !others.contains(where: { $0.heldPages[tabID] == held }), !automationRenders.contains(tabID)
         {
             page?.holdRendering(false, size: .zero)
         }
@@ -379,13 +383,14 @@ final class BrowserMacAgents {
 
     // MARK: - Actions - Tabs
 
-    /// Runs `work` on tab `tabID` once the work an agent started on it before
-    /// has finished, so calls on one tab never interleave.
-    func serially(
-        on tabID: UUID, _ work: @escaping @MainActor () async throws(BrowserAgentFailure) -> AgentToolResult
-    ) async throws(BrowserAgentFailure) -> AgentToolResult {
+    /// Runs `work` on tab `tabID` once the work an agent or automation
+    /// started on it before has finished, so calls on one tab never
+    /// interleave.
+    func serially<Value: Sendable>(
+        on tabID: UUID, _ work: @escaping @MainActor () async throws(BrowserAgentFailure) -> Value
+    ) async throws(BrowserAgentFailure) -> Value {
         let earlier = tabWork[tabID]
-        let result = Task { @MainActor () async -> Result<AgentToolResult, BrowserAgentFailure> in
+        let result = Task { @MainActor () async -> Result<Value, BrowserAgentFailure> in
             await earlier?.value
             do throws(BrowserAgentFailure) {
                 return .success(try await work())
@@ -400,5 +405,11 @@ final class BrowserMacAgents {
     /// The live page of tab `tabID` when it has one, which an agent holds.
     func agentPage(_ tabID: UUID) -> BrowserPage? {
         application.pages.residentPage(ofTab: tabID)
+    }
+
+    /// Whether an agent's connection keeps engine page `pageID` of tab
+    /// `tabID` rendering.
+    func agentsRender(_ tabID: UUID, page pageID: UUID) -> Bool {
+        links.values.contains { $0.heldPages[tabID] == pageID }
     }
 }

@@ -120,7 +120,9 @@ internal sealed class DevicePart {
                 + "runs_scripts INTEGER NOT NULL)",
             "CREATE TABLE IF NOT EXISTS device_agent_space (space TEXT PRIMARY KEY, position INTEGER NOT NULL)",
             "CREATE TABLE IF NOT EXISTS device_agent (position INTEGER PRIMARY KEY, team TEXT, signing TEXT, path TEXT, "
-                + "client TEXT, name TEXT NOT NULL)"
+                + "client TEXT, name TEXT NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS device_automation_tool (position INTEGER PRIMARY KEY, scheme TEXT NOT NULL, "
+                + "host TEXT NOT NULL, port INTEGER NOT NULL, name TEXT NOT NULL)"
         ],
         (records, other) => records.Agents.Equals(other.Agents),
         (store, records, _) => store.WriteAgents(records.Agents));

@@ -1200,6 +1200,7 @@ enum Rejection: Equatable, Error, Sendable {
     case archiveInvalid(ArchiveInvalid)
     case archiveTooLarge(ArchiveTooLarge)
     case authenticationBusy(AuthenticationBusy)
+    case automationTabUnavailable(AutomationTabUnavailable)
     case bookmarksHaveNoLinks(BookmarksHaveNoLinks)
     case bookmarksOverLimits(BookmarksOverLimits)
     case bookmarksTooLarge(BookmarksTooLarge)
@@ -1244,6 +1245,7 @@ enum Rejection: Equatable, Error, Sendable {
     case incompleteSplit(IncompleteSplit)
     case invalidAgent(InvalidAgent)
     case invalidAutofillRecord(InvalidAutofillRecord)
+    case invalidAutomationTool(InvalidAutomationTool)
     case invalidBlockedPopup(InvalidBlockedPopup)
     case invalidCodeSetup(InvalidCodeSetup)
     case invalidCodeTime(InvalidCodeTime)
@@ -1453,6 +1455,11 @@ enum Rejection: Equatable, Error, Sendable {
     /// The `AuthenticationBusy` this rejection carries, or nil for another member.
     var authenticationBusy: AuthenticationBusy? {
         if case .authenticationBusy(let value) = self { value } else { nil }
+    }
+
+    /// The `AutomationTabUnavailable` this rejection carries, or nil for another member.
+    var automationTabUnavailable: AutomationTabUnavailable? {
+        if case .automationTabUnavailable(let value) = self { value } else { nil }
     }
 
     /// The `BookmarksHaveNoLinks` this rejection carries, or nil for another member.
@@ -1673,6 +1680,11 @@ enum Rejection: Equatable, Error, Sendable {
     /// The `InvalidAutofillRecord` this rejection carries, or nil for another member.
     var invalidAutofillRecord: InvalidAutofillRecord? {
         if case .invalidAutofillRecord(let value) = self { value } else { nil }
+    }
+
+    /// The `InvalidAutomationTool` this rejection carries, or nil for another member.
+    var invalidAutomationTool: InvalidAutomationTool? {
+        if case .invalidAutomationTool(let value) = self { value } else { nil }
     }
 
     /// The `InvalidBlockedPopup` this rejection carries, or nil for another member.
@@ -2412,6 +2424,7 @@ enum Rejection: Equatable, Error, Sendable {
         case .agentsUnavailable(let value): value.message
         case .archiveInvalid(let value): value.message
         case .archiveTooLarge(let value): value.message
+        case .automationTabUnavailable(let value): value.message
         case .bookmarksHaveNoLinks(let value): value.message
         case .bookmarksOverLimits(let value): value.message
         case .bookmarksTooLarge(let value): value.message
@@ -2428,6 +2441,7 @@ enum Rejection: Equatable, Error, Sendable {
         case .guideSpaceLocked(let value): value.message
         case .incompleteSplit(let value): value.message
         case .invalidAgent(let value): value.message
+        case .invalidAutomationTool(let value): value.message
         case .invalidImport(let value): value.message
         case .invalidSearchShortcut(let value): value.message
         case .invalidSyncRecords(let value): value.message
@@ -3925,11 +3939,13 @@ struct AgentNotApproved: Equatable, Sendable {
 struct AgentPreferences: Equatable, Sendable {
     static let maximumAgents: Int = 32
     static let maximumName: Int = 64
+    static let maximumAutomationTools: Int = 256
 
     let isOn: Bool
     let runsScripts: Bool
     let spaceIDs: [UUID]
     let agents: [ApprovedAgent]
+    let automationTools: [AutomationTool]
 }
 
 struct AgentPreferencesChanged: CoreChange, Equatable, Sendable {
@@ -4035,6 +4051,10 @@ struct AllowAgentSpace: Intent, AgentIntent, Equatable, Sendable {
 
 struct AllowAgentWindows: Intent, AgentIntent, Equatable, Sendable {
     let sessionID: UUID
+}
+
+struct AllowAutomationTool: Intent, AgentIntent, Equatable, Sendable {
+    let tool: AutomationTool
 }
 
 struct AllowPagePopups: Intent, SiteControlsIntent, Equatable, Sendable {
@@ -4470,6 +4490,53 @@ struct AutomaticDownloadCheck: Query, Equatable, Sendable {
 struct AutomaticDownloadVerdict: Equatable, Sendable {
     let action: AutomaticDownloadAction
     let hasAllowedAutomaticDownload: Bool
+}
+
+struct AutomationTab: Equatable, Sendable {
+    let tabID: UUID
+    let spaceID: UUID
+    let spaceName: String
+    let title: String
+    let url: String?
+    let placement: TabPlacement
+}
+
+struct AutomationTabList: Equatable, Sendable {
+    let tabs: [AutomationTab]
+}
+
+struct AutomationTabUnavailable: Equatable, Sendable {
+    let tabID: UUID
+
+    var message: LocalizedStringResource {
+        LocalizedStringResource("That tab isn’t one shortcuts can use.")
+    }
+}
+
+struct AutomationTabs: Query, Equatable, Sendable {
+    typealias Answer = AutomationTabList
+
+}
+
+struct AutomationTool: Equatable, Sendable {
+    static let maximumName: Int = 128
+
+    var origin: SiteOrigin
+    var name: String
+}
+
+struct AutomationToolAccess: Equatable, Sendable {
+    let tool: AutomationTool
+    let asksFirst: Bool
+}
+
+struct AutomationToolConsent: Query, Equatable, Sendable {
+    typealias Answer = AutomationToolAccess
+
+    let tabID: UUID
+    let address: String
+    let toolName: String
+    let isReadOnly: Bool
 }
 
 struct BannerPatternEdit: Equatable, Sendable {
@@ -7700,6 +7767,10 @@ struct ForgetAgent: Intent, AgentIntent, Equatable, Sendable {
     let identity: AgentIdentity
 }
 
+struct ForgetAutomationTool: Intent, AgentIntent, Equatable, Sendable {
+    let tool: AutomationTool
+}
+
 struct ForgetCloudZone: Intent, CloudTransportIntent, Equatable, Sendable {
     let loss: CloudZoneLoss
 }
@@ -8189,6 +8260,12 @@ struct InvalidAgent: Equatable, Sendable {
 }
 
 struct InvalidAutofillRecord: Equatable, Sendable {
+}
+
+struct InvalidAutomationTool: Equatable, Sendable {
+    var message: LocalizedStringResource {
+        LocalizedStringResource("That page tool isn’t one shortcuts can use.")
+    }
 }
 
 struct InvalidBlockedPopup: Equatable, Sendable {

@@ -3,8 +3,8 @@ import SwiftUI
 
 /// Whether agents the person runs on this Mac, such as coding agents, may use
 /// Crest; how to connect one; which of the person's Spaces agents reach;
-/// whether agents may run scripts in pages; and the agents connected now and
-/// allowed before.
+/// whether agents may run scripts in pages; the agents connected now and
+/// allowed before; and the page tools the person let shortcuts use.
 struct BrowserAgentsSettingsPane: View {
     // MARK: - Types
 
@@ -126,6 +126,22 @@ struct BrowserAgentsSettingsPane: View {
                 Text("Allowed agents")
             } footer: {
                 CrestFormFootnote("Forgetting an agent disconnects it. Crest asks again the next time it connects.")
+            }
+            Section {
+                if preferences.automationTools.isEmpty {
+                    Text("No page tools yet").foregroundStyle(.secondary)
+                }
+                ForEach(Array(preferences.automationTools.enumerated()), id: \.offset) { _, tool in
+                    BrowserAgentRow(name: tool.name, detail: tool.origin.displayName, color: nil) {
+                        Button("Forget") { send(ForgetAutomationTool(tool: tool)) }
+                    }
+                }
+            } header: {
+                Text("Page Tools for Shortcuts")
+            } footer: {
+                CrestFormFootnote(
+                    "Shortcuts can use a page’s read-only tools, and any tool of a pinned tab’s own site. Crest asks once before a shortcut uses another tool on a site."
+                )
             }
             if let failure { Text(failure).foregroundStyle(CrestColor.danger) }
         }

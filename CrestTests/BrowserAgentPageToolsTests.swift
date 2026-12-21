@@ -219,4 +219,61 @@ final class BrowserAgentPageToolsTests: XCTestCase {
         let after = try await page.webView.evaluateJavaScript("added.join(',')") as? String
         XCTAssertEqual(after, "milk")
     }
+
+    // MARK: - Actions - Automations
+
+    /// A shortcut runs a tool its page says only reads without asking, but
+    /// asks before any other tool of an open tab's site: declined, the tool
+    /// never runs; allowed, it runs, and Crest keeps the answer for that tool
+    /// on that site.
+    func testAShortcutRunsAReadOnlyToolUnaskedAndAsksOnceBeforeAnyOther() async throws {
+        let fixture = try BrowserAgentFixture()
+        let address = try XCTUnwrap(URL(string: "https://todo.crest.test/"))
+        let opening = try await fixture.invoke(
+            "open_tab", ["space": .string(fixture.space.id.uuidString), "url": .string(address.absoluteString)])
+        let tabID = try XCTUnwrap(opening["tab"]?["id"]?.string.flatMap(UUID.init(uuidString:)))
+        let page = try fixture.page(for: tabID)
+        page.webView.loadSimulatedRequest(
+            URLRequest(url: address),
+            responseHTML: Self.document + """
+                <script>
+                toolManager.registerTool({
+                  name: "count-todos",
+                  naturalLanguageProperties: {
+                    description: "Counts the items.", inputSchema: {}, outputSchema: {}, annotations: { readOnlyHint: true },
+                  },
+                  execute() { return `${added.length} items`; },
+                });
+                </script>
+                """)
+        try await waitUntil("the todo page") {
+            let shown = try? await page.webView.evaluateJavaScript("Array.isArray(window.added)")
+            return shown as? Bool == true && !page.live.isLoading
+        }
+        XCTAssertTrue(try fixture.agents.automationTabs().contains { $0.tabID == tabID })
+        var asked: [String] = []
+        func run(_ name: String, allowing: Bool) async throws(BrowserAgentFailure) -> String? {
+            try await fixture.agents.runAutomationTool(named: name, in: tabID, arguments: #"{"text":"milk"}"#) {
+                tool, origin in
+                asked.append("\(tool.name)@\(origin.host)")
+                return allowing
+            }.content.first?.text
+        }
+
+        let counted = try await run("count-todos", allowing: false)
+        XCTAssertEqual(counted, "0 items")
+        do {
+            _ = try await run("add-todo", allowing: false)
+            XCTFail("A declined tool ran.")
+        } catch {}
+        let untouched = try await page.webView.evaluateJavaScript("added.length") as? Int
+        XCTAssertEqual(untouched, 0)
+        let added = try await run("add-todo", allowing: true)
+        XCTAssertEqual(added, "Added milk.")
+        _ = try await run("add-todo", allowing: false)
+        XCTAssertEqual(asked, ["add-todo@todo.crest.test", "add-todo@todo.crest.test"])
+        XCTAssertEqual(
+            fixture.agents.core.state.agentPreferences.automationTools,
+            [AutomationTool(origin: SiteOrigin(scheme: "https", host: "todo.crest.test", port: 443), name: "add-todo")])
+    }
 }

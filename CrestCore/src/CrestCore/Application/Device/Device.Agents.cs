@@ -163,6 +163,48 @@ internal sealed partial class Device {
         return new(workspaceId, [.. spaces]);
     }
 
+    /// The tabs automations, such as shortcuts, may use now: each tab that
+    /// shows a web page or none yet in an unlocked Space of the person's own
+    /// session that is not being deleted, in the session's order of Spaces
+    /// and each Space's sidebar order. Automations follow the person's own
+    /// rules, not agents', so neither turning agents on nor the Spaces agents
+    /// reach changes them. A pinned tab a group shares is listed once, with
+    /// the primary that keeps it. Called without the device lock.
+    internal AutomationTabList AutomationTabs() {
+        if (!platform.OffersAgents) throw new Rejected(new AgentsUnavailable());
+        return new([.. AutomationSpaces().SelectMany(space => space.Tabs.Where(OffersToAgents)
+            .Select(tab => new AutomationTab(tab.Id, space.Id, space.Settings.Name, tab.DisplayTitle, tab.Url, tab.Placement)))]);
+    }
+
+    /// Whether an automation asks the person before it runs the page tool
+    /// `toolName` in tab `tabId`, whose page shows `address`: never for a tool
+    /// its page says only reads, for any tool of a pinned tab while it shows
+    /// its own site, or for a tool the person allowed automations to run on
+    /// that site before. Refused with `AutomationTabUnavailable` for a tab
+    /// automations may not use, and with `InvalidAutomationTool` for a tool
+    /// no page could offer. Called without the device lock.
+    internal AutomationToolAccess AutomationToolAccess(Guid tabId, string address, string toolName, bool isReadOnly) {
+        if (!platform.OffersAgents) throw new Rejected(new AgentsUnavailable());
+        var tab = AutomationSpaces().SelectMany(space => space.Tabs).FirstOrDefault(candidate => candidate.Id == tabId);
+        if (tab is null || !OffersToAgents(tab)) throw new Rejected(new AutomationTabUnavailable(tabId));
+        if (new WebAddress(address).Origin is not { } origin || new AutomationTool(origin, toolName) is not { IsValid: true } tool)
+            throw new Rejected(new InvalidAutomationTool());
+        // A pinned tab that wandered to another site is trusted no more than
+        // any other tab there.
+        bool showsOwnSite = tab.IsPinned && tab.SavedAddress is { } saved && new WebAddress(saved).Origin == origin;
+        return new(tool, AsksFirst: !isReadOnly && !showsOwnSite && !Agents.Allows(tool));
+    }
+
+    /// The Spaces automations reach: every unlocked Space of the person's
+    /// own session that is not being deleted, a Sub-Space without the pinned
+    /// tabs its group shares. None while the session is not open.
+    private IReadOnlyList<SpaceState> AutomationSpaces() {
+        if (Persistent() is not (_, var authority)) return [];
+        return [.. authority.Current.Spaces
+            .Where(space => !authority.IsDeleting(space.Id) && !authority.IsLocked(space))
+            .Select(space => space.PinOwnerId is null ? space : space with { Tabs = [.. space.Tabs.Where(tab => !tab.IsPinned)] })];
+    }
+
     /// Whether some agent uses the tab `tabId`, whose page then stays loaded.
     internal bool HoldsForAgent(Guid tabId) {
         lock (gate) return agentSessions.All.Any(session => session.TabIds.Contains(tabId));
