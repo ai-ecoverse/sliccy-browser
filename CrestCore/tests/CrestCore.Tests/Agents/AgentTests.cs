@@ -47,7 +47,7 @@ public sealed partial class BrowserContractsTests {
                 app.Send(new BeginAgentSession(Guid.NewGuid(), Claude, "claude"))).Rejection);
             session = ConnectClaude(app, space);
             chosen = AgentPreferencesIn(app.Send(new SetAgentScripts(true)));
-            Assert.Equal(new AgentPreferences(true, true, [space], [new ApprovedAgent(Claude, "claude")]), chosen);
+            Assert.Equal(new AgentPreferences(true, true, [space], [new ApprovedAgent(Claude, "claude")], []), chosen);
             Assert.Equal([space], app.Query(new AgentReach(session)).Spaces.Select(reached => reached.SpaceId));
 
             // An identity must name a program, by its signature or its path.
@@ -76,6 +76,76 @@ public sealed partial class BrowserContractsTests {
         var (third, _, _) = DeviceApp(directory);
         using var thirdDisposal = third;
         Assert.Equal(chosen with { IsOn = false, Agents = [] }, third.Query(new GetAgentPreferences()));
+    }
+
+    /// Automations, such as shortcuts, reach the person's own Spaces whatever
+    /// agents reach, on the Mac, iPhone and iPad. A tool its page says only reads, and any tool of a pinned
+    /// tab while it shows its own site, runs unasked; any other tool asks once
+    /// for its site, which the device keeps until the person forgets it.
+    [Fact]
+    public void AnAutomationRunsReadOnlyAndPinnedSiteToolsUnaskedAndAsksOnceForAnyOther() {
+        using var directory = new StorageDirectory();
+        var allowed = new AutomationTool(new SiteOrigin("https", "shop.example", 443), "add_to_cart");
+        {
+            var (app, workspace, spaces) = DeviceApp(directory);
+            using var disposal = app;
+            var space = SpaceId(spaces[0]!);
+            var window = Guid.NewGuid();
+            app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
+            var (pinned, open, settings) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+            app.Send(new OpenTab(workspace, window, space, pinned, new TabContent("https://mail.example/inbox", null, "Mail"),
+                TabPlacement.Pinned, null, Shows: false));
+            app.Send(new OpenTab(workspace, window, space, open, new TabContent("https://shop.example/", null, "Shop"),
+                TabPlacement.Current, null, Shows: false));
+            app.Send(new OpenTab(workspace, window, space, settings, new TabContent(null, NativeView.Settings, null),
+                TabPlacement.Current, null, Shows: false));
+
+            // Agents stay off, yet automations reach the tabs, never Crest's own views.
+            var tabs = app.Query(new AutomationTabs()).Tabs;
+            Assert.Contains(tabs, tab => tab.TabId == pinned && tab.Placement == TabPlacement.Pinned && tab.SpaceId == space);
+            Assert.Contains(tabs, tab => tab.TabId == open);
+            Assert.DoesNotContain(tabs, tab => tab.TabId == settings);
+            foreach (var unavailable in new[] { settings, Guid.NewGuid() })
+                Assert.Equal(new AutomationTabUnavailable(unavailable), Assert.Throws<Rejected>(() =>
+                    app.Query(new AutomationToolConsent(unavailable, "https://shop.example/", "add_to_cart", IsReadOnly: true))).Rejection);
+
+            bool AsksFirst(Guid tab, string address, string tool, bool isReadOnly) =>
+                app.Query(new AutomationToolConsent(tab, address, tool, isReadOnly)).AsksFirst;
+            Assert.False(AsksFirst(pinned, "https://mail.example/thread/7", "send_mail", isReadOnly: false));
+            // A pinned tab that wandered to another site is trusted no more than any other tab there.
+            Assert.True(AsksFirst(pinned, "https://elsewhere.example/", "send_mail", isReadOnly: false));
+            Assert.False(AsksFirst(open, "https://shop.example/", "search", isReadOnly: true));
+            var access = app.Query(new AutomationToolConsent(open, "https://shop.example/cart", "add_to_cart", IsReadOnly: false));
+            Assert.Equal(new AutomationToolAccess(allowed, AsksFirst: true), access);
+            Assert.Equal([allowed], AgentPreferencesIn(app.Send(new AllowAutomationTool(access.Tool))).AutomationTools);
+            Assert.False(AsksFirst(open, "https://shop.example/", "add_to_cart", isReadOnly: false));
+            // The answer holds for its site and tool alone.
+            Assert.True(AsksFirst(open, "https://shop.example/", "checkout", isReadOnly: false));
+            Assert.True(AsksFirst(open, "https://shop.example:8443/", "add_to_cart", isReadOnly: false));
+
+            // Only a tool a secure page could offer is kept.
+            foreach (var invalid in new[] { allowed with { Origin = new("http", "shop.example", 80) }, allowed with { Name = "add to cart" },
+                allowed with { Name = new string('a', AutomationTool.MaximumName + 1) } })
+                Assert.IsType<InvalidAutomationTool>(Assert.Throws<Rejected>(() => app.Send(new AllowAutomationTool(invalid))).Rejection);
+            Assert.IsType<InvalidAutomationTool>(Assert.Throws<Rejected>(() =>
+                app.Query(new AutomationToolConsent(open, "about:blank", "add_to_cart", IsReadOnly: false))).Rejection);
+        }
+
+        var (relaunched, _, _) = DeviceApp(directory);
+        using var relaunchedDisposal = relaunched;
+        Assert.Equal([allowed], relaunched.Query(new GetAgentPreferences()).AutomationTools);
+        Assert.Empty(AgentPreferencesIn(relaunched.Send(new ForgetAutomationTool(allowed))).AutomationTools);
+
+        // iPhone and iPad offer automations though no agent uses them; Windows offers neither.
+        using var phoneDirectory = new StorageDirectory();
+        var (phone, _, _) = DeviceApp(phoneDirectory, platform: DevicePlatform.Mobile);
+        using (phone) Assert.Equal([allowed], AgentPreferencesIn(phone.Send(new AllowAutomationTool(allowed))).AutomationTools);
+        using var computerDirectory = new StorageDirectory();
+        var (computer, _, _) = DeviceApp(computerDirectory, platform: DevicePlatform.Windows);
+        using (computer) {
+            Assert.IsType<AutomationsUnavailable>(Assert.Throws<Rejected>(() => computer.Query(new AutomationTabs())).Rejection);
+            Assert.IsType<AutomationsUnavailable>(Assert.Throws<Rejected>(() => computer.Send(new AllowAutomationTool(allowed))).Rejection);
+        }
     }
 
     [Fact]

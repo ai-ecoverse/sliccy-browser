@@ -505,12 +505,7 @@ extension BrowserMacAgents {
                 try? await Task.sleep(for: .milliseconds(50))
             }
         }
-        let deadline = ContinuousClock.now + Self.settleTimeout
-        while page.committedNavigationCount == 0 || page.live.isLoading || page.live.pendingURL != nil,
-            ContinuousClock.now < deadline
-        {
-            try? await Task.sleep(for: .milliseconds(100))
-        }
+        await settle(page)
         // The page renders for the agent from now on, at the size of the window
         // over its Space, once its engine made it; a page still being made is
         // asked again on the agent's next call.
@@ -529,10 +524,21 @@ extension BrowserMacAgents {
         return page
     }
 
+    /// Returns once `page` shows a document and loads nothing more, or after
+    /// `settleTimeout`.
+    func settle(_ page: BrowserPage) async {
+        let deadline = ContinuousClock.now + Self.settleTimeout
+        while page.committedNavigationCount == 0 || page.live.isLoading || page.live.pendingURL != nil,
+            ContinuousClock.now < deadline
+        {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
     /// Whether `address` shows a web page, or a blank one or none yet, which
     /// an agent may use, rather than one of the browser's own, an extension's
     /// or a file.
-    private static func showsWebPage(_ address: String?) -> Bool {
+    static func showsWebPage(_ address: String?) -> Bool {
         guard let address else { return true }
         guard address != "about:blank" else { return true }
         return URL(string: address)?.webScheme != nil

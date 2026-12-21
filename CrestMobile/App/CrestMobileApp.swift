@@ -1,9 +1,22 @@
+import AppIntents
 import SwiftUI
 
 @main
 struct CrestMobileApp: App {
-    @State private var launch = BrowserApplicationLaunch { try BrowserMobileApplication() }
+    @State private var launch: BrowserApplicationLaunch<BrowserMobileApplication>
     @Environment(\.scenePhase) private var scenePhase
+
+    /// Hands the App Intents shortcuts run the app's pages once it launched.
+    init() {
+        let automation = BrowserAutomation()
+        AppDependencyManager.shared.add(dependency: automation)
+        _launch = State(
+            initialValue: BrowserApplicationLaunch {
+                let application = try BrowserMobileApplication()
+                if application.presentsInstalledApplicationUI { automation.run(application.automation) }
+                return application
+            })
+    }
 
     var body: some Scene {
         WindowGroup(for: MobileWindowRequest.self) { $request in
@@ -79,6 +92,8 @@ private final class BrowserMobileApplication {
     let memoryPressure: BrowserMemoryPressureMonitor
     /// The DevTools port, on until the person turns it off in Settings.
     let devTools: MobileBrowserDevTools
+    /// The pages shortcuts reach.
+    let automation: MobileBrowserAutomation
 
     init() throws {
         #if CREST_REVIEW_BUILD
@@ -208,6 +223,7 @@ private final class BrowserMobileApplication {
             )
         startupBehavior = browser.startupBehavior(for: launchEnvironment)
         devTools = MobileBrowserDevTools(stores: pageStoreRegistry, spaceAccess: spaceAccess)
+        automation = MobileBrowserAutomation(core: core, stores: pageStoreRegistry, spaceAccess: spaceAccess)
         let memoryPressure = BrowserMemoryPressureMonitor(core: core) { [pageStoreRegistry] in
             pageStoreRegistry.liveStores
         }

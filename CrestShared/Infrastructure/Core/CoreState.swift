@@ -62,7 +62,7 @@ final class CoreState {
         set { publish(newValue, into: \.agentPreferencesStorage, as: \.agentPreferences) }
     }
     @ObservationIgnored private var agentPreferencesStorage = AgentPreferences(
-        isOn: false, runsScripts: false, spaceIDs: [], agents: [])
+        isOn: false, runsScripts: false, spaceIDs: [], agents: [], automationTools: [])
     /// The agents connected now, with the tabs each uses.
     var agentSessions: [AgentSessionState] {
         get { observed(\.agentSessionsStorage, as: \.agentSessions) }

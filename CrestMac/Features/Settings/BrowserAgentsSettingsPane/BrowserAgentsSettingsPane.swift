@@ -3,8 +3,8 @@ import SwiftUI
 
 /// Whether agents the person runs on this Mac, such as coding agents, may use
 /// Crest; how to connect one; which of the person's Spaces agents reach;
-/// whether agents may run scripts in pages; and the agents connected now and
-/// allowed before.
+/// whether agents may run scripts in pages; the agents connected now and
+/// allowed before; and the page tools the person let shortcuts use.
 struct BrowserAgentsSettingsPane: View {
     // MARK: - Types
 
@@ -138,6 +138,7 @@ struct BrowserAgentsSettingsPane: View {
             } footer: {
                 CrestFormFootnote("Forgetting an agent disconnects it. Crest asks again the next time it connects.")
             }
+            BrowserAutomationToolsSection(core: core)
             if let failure { Text(failure).foregroundStyle(CrestColor.danger) }
         }
     }

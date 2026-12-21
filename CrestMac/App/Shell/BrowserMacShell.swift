@@ -1,3 +1,4 @@
+import AppIntents
 import AppKit
 
 /// Crest's Mac application shell, which either engine's product runs: the
@@ -68,6 +69,8 @@ final class BrowserMacShell {
     let recentTabSwitcher = BrowserMacRecentTabSwitcher()
     /// The last press of a Use Both shortcut a focused page saw first.
     let pageKeptShortcut = BrowserMacPageKeptShortcut()
+    /// Where the App Intents shortcuts run reach Crest once it runs.
+    private let automation = BrowserAutomation()
 
     /// The application, once the launch built it.
     var application: BrowserMacApplication? { running?.application }
@@ -80,6 +83,8 @@ final class BrowserMacShell {
 
     init(engineHost: any BrowserMacEngineHost) {
         self.engineHost = engineHost
+        let automation = automation
+        AppDependencyManager.shared.add(dependency: automation)
     }
 
     // MARK: - Actions - Launch
@@ -146,6 +151,7 @@ final class BrowserMacShell {
         mouseButtons.start()
         recentTabSwitcher.start(in: self)
         running?.agents.start()
+        if let agents = running?.agents { automation.run(agents) }
         application.devTools.openAtLaunch()
         application.filterLists.start()
         Task { await application.cloudSync.start() }
@@ -177,9 +183,13 @@ final class BrowserMacShell {
     /// or once the quit was finished, so the entry point quits at once.
     func requestQuit(finish: @escaping @MainActor (_ allowed: Bool) -> Void) -> Bool {
         guard let running else { return false }
+        let automation = automation
         return running.quit.request { allowed in
-            // No agent reaches a Crest that is going.
-            if allowed { running.agents.stop() }
+            // No agent or shortcut reaches a Crest that is going.
+            if allowed {
+                running.agents.stop()
+                automation.stop()
+            }
             finish(allowed)
         }
     }

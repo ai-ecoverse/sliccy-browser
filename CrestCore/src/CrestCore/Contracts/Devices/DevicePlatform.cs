@@ -12,7 +12,8 @@ public sealed class DevicePlatform {
     /// is never taken. A manual setup left unfinished starts over at the next
     /// launch, setup asks which look its Spaces wear, and it imports from the
     /// browsers installed on it. First-run setup opens in a window of its own
-    /// before any browser window. Agents the person runs on the Mac may use it.
+    /// before any browser window. Agents the person runs on the Mac may use it,
+    /// and so may the person's shortcuts.
     public static readonly DevicePlatform Desktop = new(name: "desktop", warningReleaseLimit: _ => 1,
         criticalReleaseLimit: eligible => Math.Max(1, (eligible + 1) / 2), keepsSetupDraft: false,
         importsBrowsers: true,
@@ -151,7 +152,7 @@ public sealed class DevicePlatform {
             opensInspectorNetworkPanel: true,
             supportsFullPageCapture: true,
             supportsFailureCapture: true),
-        offersDevToolsPort: true);
+        offersDevToolsPort: true, offersAutomations: true);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -160,7 +161,7 @@ public sealed class DevicePlatform {
     /// waits for the next launch, since the system may end the app while it is
     /// in the background. Setup asks which look its Spaces wear. First-run
     /// setup covers the browser, which opens beneath it as the person chose. No
-    /// agent uses it.
+    /// agent uses it, though the person's shortcuts may.
     public static readonly DevicePlatform Mobile = new(name: "mobile", warningReleaseLimit: _ => 0,
         criticalReleaseLimit: _ => 1, keepsSetupDraft: true, importsBrowsers: false,
         sharesPagesAcrossWindows: false,
@@ -298,7 +299,7 @@ public sealed class DevicePlatform {
             opensInspectorNetworkPanel: false,
             supportsFullPageCapture: false,
             supportsFailureCapture: false),
-        offersDevToolsPort: true);
+        offersDevToolsPort: true, offersAutomations: true);
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -480,6 +481,11 @@ public sealed class DevicePlatform {
     /// running in an allowed website drive their open tabs. The core's own
     /// rule, which no platform reads.
     internal bool OffersDevToolsPort { get; }
+
+    /// Whether automations the person makes, such as shortcuts, may use the
+    /// tools a tab's page offers. The core's own rule, which no platform
+    /// reads.
+    internal bool OffersAutomations { get; }
 
     /// The `!#if` tokens that hold on this platform in the filter lists the
     /// core prepares, beside its engine's own. The core's own rule, which no
@@ -769,7 +775,8 @@ public sealed class DevicePlatform {
         TabRules tabs,
         PeekRules peek,
         PaletteRules palette,
-        PageRules pages, bool verifiesSpaceProtection = false, bool offersDevToolsPort = false) {
+        PageRules pages, bool verifiesSpaceProtection = false, bool offersDevToolsPort = false,
+        bool offersAutomations = false) {
         Name = name;
         VerifiesSpaceProtection = verifiesSpaceProtection;
         PublishesSiteControlDocuments = publishesSiteControlDocuments;
@@ -778,6 +785,7 @@ public sealed class DevicePlatform {
         SharesPagesAcrossWindows = sharesPagesAcrossWindows;
         OffersAgents = offersAgents;
         OffersDevToolsPort = offersDevToolsPort;
+        OffersAutomations = offersAutomations;
         FilterConditions = filterConditions;
         EngineConditions = engineConditions;
         DownloadDestinations = downloadDestinations;

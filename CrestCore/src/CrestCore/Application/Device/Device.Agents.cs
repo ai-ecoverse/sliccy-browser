@@ -4,12 +4,17 @@ namespace CrestCore.Application;
 
 /// This device's agent preferences, which the device store keeps and never
 /// syncs; the agents connected now, which the core keeps in memory only; and
-/// what agents may reach. Only a platform that offers agents runs any of it.
+/// what agents and automations, such as shortcuts, may reach. Only a platform
+/// that offers agents runs what agents ask, and only one that offers
+/// automations what automations ask.
 internal sealed partial class Device {
     #region Variables
 
     private AgentPreferences agents = AgentPreferences.Off;
     private readonly AgentSessions agentSessions = new();
+    /// The tabs an automation works in now, each with how many of its runs
+    /// hold it, which the core keeps in memory only.
+    private readonly Dictionary<Guid, int> automationHolds = [];
 
     internal AgentPreferences Agents {
         get {
@@ -24,11 +29,11 @@ internal sealed partial class Device {
         }
     }
 
-    /// The tabs some agent uses, which keep their pages loaded and their place
-    /// in their Space while it does.
+    /// The tabs some agent uses or an automation works in, which keep their
+    /// pages loaded and their place in their Space while they do.
     internal IReadOnlySet<Guid> AgentTabs {
         get {
-            lock (gate) return agentSessions.HeldTabs;
+            lock (gate) return automationHolds.Count == 0 ? agentSessions.HeldTabs : agentSessions.HeldTabs.Union(automationHolds.Keys).ToHashSet();
         }
     }
 
@@ -39,6 +44,12 @@ internal sealed partial class Device {
     /// Runs one agent intent, publishing what it changed.
     public void Handle(AgentIntent intent, DeviceTurn turn) {
         if (!platform.OffersAgents) throw new Rejected(new AgentsUnavailable());
+        intent.Apply(this, turn);
+    }
+
+    /// Runs one automation intent, publishing what it changed.
+    public void Handle(AutomationIntent intent, DeviceTurn turn) {
+        if (!platform.OffersAutomations) throw new Rejected(new AutomationsUnavailable());
         intent.Apply(this, turn);
     }
 
@@ -163,9 +174,65 @@ internal sealed partial class Device {
         return new(workspaceId, [.. spaces]);
     }
 
-    /// Whether some agent uses the tab `tabId`, whose page then stays loaded.
+    /// The tabs automations, such as shortcuts, may use now: each tab that
+    /// shows a web page or none yet in an unlocked Space of the person's own
+    /// session that is not being deleted, in the session's order of Spaces
+    /// and each Space's sidebar order. Automations follow the person's own
+    /// rules, not agents', so neither turning agents on nor the Spaces agents
+    /// reach changes them. A pinned tab a group shares is listed once, with
+    /// the primary that keeps it. Called without the device lock.
+    internal AutomationTabList AutomationTabs() {
+        if (!platform.OffersAutomations) throw new Rejected(new AutomationsUnavailable());
+        return new([.. AutomationSpaces().SelectMany(space => space.Tabs.Where(OffersToAgents)
+            .Select(tab => new AutomationTab(tab.Id, space.Id, space.Settings.Name, tab.DisplayTitle, tab.Url, tab.Placement)))]);
+    }
+
+    /// Whether an automation asks the person before it runs the page tool
+    /// `toolName` in tab `tabId`, whose page shows `address`: never for a tool
+    /// its page says only reads, for any tool of a pinned tab while it shows
+    /// its own site, or for a tool the person allowed automations to run on
+    /// that site before. Refused with `AutomationTabUnavailable` for a tab
+    /// automations may not use, and with `InvalidAutomationTool` for a tool
+    /// no page could offer. Called without the device lock.
+    internal AutomationToolAccess AutomationToolAccess(Guid tabId, string address, string toolName, bool isReadOnly) {
+        if (!platform.OffersAutomations) throw new Rejected(new AutomationsUnavailable());
+        var tab = AutomationSpaces().SelectMany(space => space.Tabs).FirstOrDefault(candidate => candidate.Id == tabId);
+        if (tab is null || !OffersToAgents(tab)) throw new Rejected(new AutomationTabUnavailable(tabId));
+        if (new WebAddress(address).Origin is not { } origin || new AutomationTool(origin, toolName) is not { IsValid: true } tool)
+            throw new Rejected(new InvalidAutomationTool());
+        // A pinned tab that wandered to another site is trusted no more than
+        // any other tab there.
+        bool showsOwnSite = tab.IsPinned && tab.SavedAddress is { } saved && new WebAddress(saved).Origin == origin;
+        return new(tool, AsksFirst: !isReadOnly && !showsOwnSite && !Agents.Allows(tool));
+    }
+
+    /// The Spaces automations reach: every unlocked Space of the person's
+    /// own session that is not being deleted, a Sub-Space without the pinned
+    /// tabs its group shares. None while the session is not open.
+    private IReadOnlyList<SpaceState> AutomationSpaces() {
+        if (Persistent() is not (_, var authority)) return [];
+        return [.. authority.Current.Spaces
+            .Where(space => !authority.IsDeleting(space.Id) && !authority.IsLocked(space))
+            .Select(space => space.PinOwnerId is null ? space : space with { Tabs = [.. space.Tabs.Where(tab => !tab.IsPinned)] })];
+    }
+
+    /// Whether some agent uses the tab `tabId`, or an automation works in it,
+    /// whose page then stays loaded.
     internal bool HoldsForAgent(Guid tabId) {
-        lock (gate) return agentSessions.All.Any(session => session.TabIds.Contains(tabId));
+        lock (gate) return automationHolds.ContainsKey(tabId) || agentSessions.All.Any(session => session.TabIds.Contains(tabId));
+    }
+
+    /// An automation starts or ends a run in tab `tabId`, whose page stays
+    /// loaded while one runs there. Refused with `AutomationTabUnavailable`
+    /// for a tab automations may not use. Called without the device lock.
+    internal void HoldForAutomation(Guid tabId, bool held) {
+        if (held && !AutomationTabs().Tabs.Any(tab => tab.TabId == tabId))
+            throw new Rejected(new AutomationTabUnavailable(tabId));
+        lock (gate) {
+            int count = automationHolds.GetValueOrDefault(tabId) + (held ? 1 : -1);
+            if (count > 0) automationHolds[tabId] = count;
+            else automationHolds.Remove(tabId);
+        }
     }
 
     /// The Spaces agents reach now, each with whether this process may show

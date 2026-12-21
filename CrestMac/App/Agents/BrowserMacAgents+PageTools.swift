@@ -65,9 +65,8 @@ extension BrowserMacAgents {
     func listPageTools(_ call: BrowserAgentCall) async throws(BrowserAgentFailure) -> AgentToolResult {
         let reference = try call.arguments(BrowserMacAgents.TabReference.self)
         return try await serially(on: reference.tab) { () async throws(BrowserAgentFailure) -> AgentToolResult in
-            let page = try await self.settledPage(for: reference.tab, call)
-            let listed = try await self.evaluateTools(BrowserWebMCP.listing, on: page, timeout: Self.listingTimeout)
-            guard case .array(let tools) = listed, !tools.isEmpty else {
+            let tools = try await self.pageTools(on: try await self.settledPage(for: reference.tab, call))
+            guard !tools.isEmpty else {
                 return .message("The page offers no tools. Use take_snapshot and act on the page instead.")
             }
             return .data(["tools": tools])
@@ -84,32 +83,43 @@ extension BrowserMacAgents {
         guard case .object = arguments else { throw .invalidArguments("arguments must be an object.") }
         let input = String(decoding: (try? JSONEncoder().encode(arguments)) ?? Data("{}".utf8), as: UTF8.self)
         return try await serially(on: request.tab) { () async throws(BrowserAgentFailure) -> AgentToolResult in
-            let page = try await self.settledPage(for: request.tab, call)
-            let invocationID = UUID().uuidString
-            let reference = BrowserWebMCP.ToolReference(toolId: request.id, toolName: request.name)
-            let script = """
-                const started = await (async () => {
-                \(BrowserWebMCP.starting(reference, input: input, invocationID: invocationID))
-                })();
-                if (started.status !== "Started") return started;
-                return await (async () => {
-                \(BrowserWebMCP.settling(invocationID))
-                })();
-                """
-            let answer: AgentJSON
-            do throws(BrowserAgentFailure) {
-                answer = try await self.evaluateTools(
-                    script, on: page, timeout: .milliseconds(Int64(milliseconds)))
-            } catch {
-                _ = await page.enginePage.evaluate(
-                    BrowserWebMCP.cancelling(invocationID), in: .page, timeout: .seconds(5))
-                throw error
-            }
-            guard let outcome = try? answer.decoded(as: BrowserWebMCP.Outcome.self) else {
-                throw .refused("The page answered something Crest can’t read.")
-            }
-            return try Self.result(of: outcome, named: request.name)
+            try await self.runPageTool(
+                BrowserWebMCP.ToolReference(toolId: request.id, toolName: request.name), input: input,
+                on: try await self.settledPage(for: request.tab, call), timeout: .milliseconds(Int64(milliseconds)))
         }
+    }
+
+    // MARK: - Actions - Tools
+
+    /// The tools the main frame of `page` offers once it says they are ready,
+    /// each as WebMCP describes it.
+    func pageTools(on page: BrowserPage) async throws(BrowserAgentFailure) -> [AgentJSON] {
+        guard
+            case .array(let tools) = try await evaluateTools(
+                BrowserWebMCP.listing, on: page, timeout: Self.listingTimeout)
+        else { return [] }
+        return tools
+    }
+
+    /// Runs the tool `reference` names on `page` with `input`, a JSON object,
+    /// and answers what it returned, cancelling the run when it takes longer
+    /// than `timeout`.
+    func runPageTool(
+        _ reference: BrowserWebMCP.ToolReference, input: String, on page: BrowserPage, timeout: Duration
+    ) async throws(BrowserAgentFailure) -> AgentToolResult {
+        let invocationID = UUID().uuidString
+        let script = BrowserWebMCP.running(reference, input: input, invocationID: invocationID)
+        let answer: AgentJSON
+        do throws(BrowserAgentFailure) {
+            answer = try await evaluateTools(script, on: page, timeout: timeout)
+        } catch {
+            _ = await page.enginePage.evaluate(BrowserWebMCP.cancelling(invocationID), in: .page, timeout: .seconds(5))
+            throw error
+        }
+        guard let outcome = try? answer.decoded(as: BrowserWebMCP.Outcome.self) else {
+            throw .refused("The page answered something Crest can’t read.")
+        }
+        return try Self.result(of: outcome, named: reference.toolName ?? outcome.toolName ?? "")
     }
 
     // MARK: - Actions - Results

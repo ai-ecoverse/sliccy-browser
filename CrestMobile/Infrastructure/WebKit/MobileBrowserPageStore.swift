@@ -302,9 +302,16 @@ final class MobileBrowserPageStore:
     /// the tab is not a live member of the selected Space right now.
     @discardableResult
     func prepareResidentPage(for tabID: UUID, at time: Date = .now) -> MobileBrowserPage? {
-        guard let space = browser.shownSpace,
-            let tab = space.shownTab(tabID)
-        else { return nil }
+        guard let space = browser.shownSpace else { return nil }
+        return prepareResidentPage(for: tabID, in: space, at: time)
+    }
+
+    /// The resident page of tab `tabID` of `space`, a Space of this window's
+    /// workspace whether or not the window shows it, built when the tab has
+    /// none, as a shortcut asks for it.
+    @discardableResult
+    func prepareResidentPage(for tabID: UUID, in space: SpaceModel, at time: Date = .now) -> MobileBrowserPage? {
+        guard let tab = space.shownTab(tabID) else { return nil }
 
         if tab.nativeContent != nil {
             nativeTabs.load(tab: tab, space: space, at: time)

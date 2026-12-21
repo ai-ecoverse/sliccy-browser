@@ -107,6 +107,21 @@ enum BrowserWebMCP {
         """
     }
 
+    /// The body of an async function, for the page's world, that starts run
+    /// `invocationID` of the tool `reference` names with `input`, and answers
+    /// its outcome once it settles, or how it failed to start.
+    static func running(_ reference: ToolReference, input: String, invocationID: String) -> String {
+        """
+        const started = await (async () => {
+        \(starting(reference, input: input, invocationID: invocationID))
+        })();
+        if (started.status !== "Started") return started;
+        return await (async () => {
+        \(settling(invocationID))
+        })();
+        """
+    }
+
     /// The body of an async function, for the page's world, that cancels run
     /// `invocationID`, and answers whether it was running.
     static func cancelling(_ invocationID: String) -> String {

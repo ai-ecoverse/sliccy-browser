@@ -482,9 +482,9 @@ internal sealed partial class SqliteConnection : IDisposable {
         return links with { Routes = routes, RememberedSites = sites };
     }
 
-    /// The agent preferences: off, reaching nothing and trusting no agent for a
-    /// device that never chose any. A Space or agent that does not read is
-    /// left out.
+    /// The agent preferences: off, reaching nothing, trusting no agent and
+    /// letting automations run no tool unasked for a device that never chose
+    /// any. A Space, agent or tool that does not read is left out.
     private AgentPreferences ReadAgents() {
         bool isOn = false;
         bool runsScripts = false;
@@ -505,7 +505,13 @@ internal sealed partial class SqliteConnection : IDisposable {
             if (identity.IsValid && AgentPreferences.CleanName(Sqlite.ColumnText(statement, 4)) is { } name)
                 approved.Add(new ApprovedAgent(identity, name));
         });
-        return new(isOn, runsScripts, spaces, approved);
+        var tools = new List<AutomationTool>();
+        Rows("SELECT scheme, host, port, name FROM device_automation_tool ORDER BY position", statement => {
+            var tool = new AutomationTool(new SiteOrigin(Sqlite.ColumnText(statement, 0), Sqlite.ColumnText(statement, 1),
+                Sqlite.sqlite3_column_int(statement, 2)), Sqlite.ColumnText(statement, 3));
+            if (tool.IsValid && !tools.Contains(tool)) tools.Add(tool);
+        });
+        return new(isOn, runsScripts, spaces, approved, [.. tools.TakeLast(AgentPreferences.MaximumAutomationTools)]);
     }
 
     /// The unfinished manual setup, or null when the store keeps none or it
@@ -622,9 +628,9 @@ internal sealed partial class SqliteConnection : IDisposable {
     }
 
     /// The agent preferences: whether they are on and run scripts in pages,
-    /// and the allowed Spaces and approved agents in order.
+    /// and the allowed Spaces, approved agents and automation tools in order.
     internal void WriteAgents(AgentPreferences preferences) {
-        foreach (var table in new[] { "device_agents", "device_agent_space", "device_agent" })
+        foreach (var table in new[] { "device_agents", "device_agent_space", "device_agent", "device_automation_tool" })
             Execute($"DELETE FROM {table}");
         Insert("INSERT INTO device_agents(id, is_on, runs_scripts) VALUES(0,?,?)", statement => {
             Checked(Sqlite.sqlite3_bind_int64(statement, 1, preferences.IsOn ? 1 : 0));
@@ -642,6 +648,14 @@ internal sealed partial class SqliteConnection : IDisposable {
                 Bind(statement, 4, agent.Identity.Path);
                 Bind(statement, 5, agent.Identity.Client);
                 Bind(statement, 6, agent.Name);
+            });
+        InsertInOrder("INSERT INTO device_automation_tool(position, scheme, host, port, name) VALUES(?,?,?,?,?)",
+            preferences.AutomationTools, (statement, tool, index) => {
+                Checked(Sqlite.sqlite3_bind_int64(statement, 1, index));
+                Bind(statement, 2, tool.Origin.Scheme);
+                Bind(statement, 3, tool.Origin.Host);
+                Checked(Sqlite.sqlite3_bind_int64(statement, 4, tool.Origin.Port));
+                Bind(statement, 5, tool.Name);
             });
     }
 
