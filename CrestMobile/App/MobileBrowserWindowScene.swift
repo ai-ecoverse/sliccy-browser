@@ -10,6 +10,9 @@ struct MobileBrowserWindowScene: View {
     private let automaticallyPresentsOnboarding: Bool
     private let sidebarWidgets: BrowserSidebarWidgetRuntime
     private let memoryPressure: BrowserMemoryPressureMonitor
+    /// Where shortcuts show what they ask, which this scene takes over as it
+    /// comes to the front.
+    private let automation: MobileBrowserAutomation
     @Bindable private var onboardingCoordinator: BrowserOnboardingCoordinator
 
     @State private var runtime = Runtime()
@@ -35,8 +38,10 @@ struct MobileBrowserWindowScene: View {
         mediaSessions: BrowserMediaSessionStore,
         downloads: MobileBrowserDownloads,
         privateDownloads: MobileBrowserDownloads,
-        sidebarWidgets: BrowserSidebarWidgetRuntime
+        sidebarWidgets: BrowserSidebarWidgetRuntime,
+        automation: MobileBrowserAutomation
     ) {
+        self.automation = automation
         self.onboardingProgress = onboardingProgress
         self.onboardingCoordinator = onboardingCoordinator
         self.automaticallyPresentsOnboarding = automaticallyPresentsOnboarding
@@ -146,6 +151,17 @@ struct MobileBrowserWindowScene: View {
 
     private func activateWindow() {
         model.activateWindow()
+        model.automationModes = MobileBrowserWindowSceneModel.AutomationModes(
+            showsPrivate: { workspaceKind.isPrivate },
+            showPersistent: { if workspaceKind.isPrivate { togglePrivateBrowsing() } },
+            openPrivate: { url in
+                if let url {
+                    openInPrivateBrowsing(url)
+                } else if !workspaceKind.isPrivate {
+                    togglePrivateBrowsing()
+                }
+            })
+        automation.windowDidBecomeActive(model)
         BrowserCommandPaletteTypeahead.watchForKeyboards()
         sidebarWidgets.activateHost(
             id: model.windowState.id,
@@ -154,6 +170,8 @@ struct MobileBrowserWindowScene: View {
     }
 
     private func closeWindowRuntime() {
+        automation.windowDidClose(model)
+        model.automationModes = nil
         sidebarWidgets.removeHost(id: model.windowState.id)
         model.closeWindowRuntime()
     }

@@ -312,4 +312,41 @@ final class BrowserAgentPageToolsTests: XCTestCase {
         let removed = try await page.webView.evaluateJavaScript("window.removed") as? Bool
         XCTAssertEqual(removed, false)
     }
+
+    /// A shortcut opens a tab in the background, reads its page's text in a
+    /// world of Crest's own, never a field's value, and closes it, but
+    /// never closes a pinned tab, which stays the person's.
+    func testAShortcutReadsAPagesTextAndClosesOnlyAnOpenTab() async throws {
+        let fixture = try BrowserAgentFixture()
+        let automation = BrowserAutomation()
+        automation.run(fixture.agents)
+        let address = try XCTUnwrap(URL(string: "https://notes.crest.test/"))
+        let opened = try await automation.openTab(address, in: fixture.space.id, shows: false)
+        XCTAssertEqual(opened.placement, .current)
+        let page = try fixture.page(for: opened.tabID)
+        page.webView.loadSimulatedRequest(
+            URLRequest(url: address),
+            responseHTML: """
+                <!doctype html><h1>Notes</h1><p>Buy milk.</p>
+                <form><input type="password" value="hunter2"><input value="draft"></form>
+                """)
+        try await waitUntil("the notes page") { page.live.url != nil && !page.live.isLoading }
+
+        let text = try await automation.pageText(in: opened.tabID)
+        XCTAssertTrue(text.contains("# Notes"))
+        XCTAssertTrue(text.contains("Buy milk."))
+        XCTAssertFalse(text.contains("hunter2"))
+        XCTAssertFalse(text.contains("draft"))
+
+        let pinned = try await automation.openTab(address, in: fixture.space.id, shows: false)
+        fixture.application.browser.pinTab(pinned.tabID)
+        do {
+            try await automation.closeTab(pinned.tabID)
+            XCTFail("A shortcut closed a pinned tab.")
+        } catch {}
+        try await automation.closeTab(opened.tabID)
+        let left = try await automation.tabs()
+        XCTAssertFalse(left.contains { $0.tabID == opened.tabID })
+        XCTAssertTrue(left.contains { $0.tabID == pinned.tabID && $0.placement == .pinned })
+    }
 }

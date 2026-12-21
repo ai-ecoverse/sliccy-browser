@@ -34,6 +34,16 @@ struct BrowserTabEntity: AppEntity {
         address = tab.url.flatMap(URL.init(string:)).flatMap { core.linkToCopy($0).url }
         isPinned = tab.placement == .pinned
     }
+
+    // MARK: - Actions - Entities
+
+    /// The entities of `tabs`, whose addresses leave Crest as `automation`'s
+    /// core copies them.
+    @MainActor
+    static func entities(_ tabs: [AutomationTab], from automation: BrowserAutomation) async throws -> [Self] {
+        let core = try await automation.core()
+        return tabs.map { Self($0, core: core) }
+    }
 }
 
 /// Finds the tabs shortcuts may use: by identity, by words in their titles,
@@ -66,7 +76,6 @@ struct BrowserTabQuery: EntityStringQuery {
 
     @MainActor
     private func tabs() async throws -> [BrowserTabEntity] {
-        let core = try await automation.core()
-        return try await automation.tabs().map { BrowserTabEntity($0, core: core) }
+        try await BrowserTabEntity.entities(try await automation.tabs(), from: automation)
     }
 }

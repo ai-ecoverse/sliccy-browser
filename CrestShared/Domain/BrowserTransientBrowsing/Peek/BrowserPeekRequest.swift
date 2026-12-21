@@ -17,6 +17,8 @@ enum BrowserPeekTrigger: String, Codable, Equatable, Sendable {
     case contextMenu
     /// A person trying Peek from Settings.
     case sample
+    /// A shortcut the person runs.
+    case shortcut
 }
 
 struct BrowserPeekRequest: Identifiable, Equatable, Sendable {

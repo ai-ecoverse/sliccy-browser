@@ -34,17 +34,22 @@ final class BrowserAutomation {
     private static let listingTimeout = BrowserWebMCP.readinessTimeout + .seconds(5)
     /// How long a tool runs at most before Crest cancels the run.
     private static let toolTimeout = Duration.seconds(60)
+    /// The most of a page's text a shortcut reads.
+    private static let textLimit = 100_000
 
     // MARK: - Variables
 
-    private var running: (any BrowserAutomationPages)?
+    private var running: (any BrowserAutomationWindows)?
     private var isStopped = false
-    private var waiting: [UUID: CheckedContinuation<(any BrowserAutomationPages)?, Never>] = [:]
+    private var waiting: [UUID: CheckedContinuation<(any BrowserAutomationWindows)?, Never>] = [:]
+    /// The Space the window in front showed before a Focus showed another,
+    /// which it shows again once the Focus ends.
+    private var unfocusedSpaceID: UUID?
 
     // MARK: - Actions - Lifecycle
 
     /// Hands intents `pages` from now on, and to every intent waiting.
-    func run(_ pages: any BrowserAutomationPages) {
+    func run(_ pages: any BrowserAutomationWindows) {
         guard !isStopped else { return }
         running = pages
         resumeWaiting(with: pages)
@@ -72,6 +77,161 @@ final class BrowserAutomation {
         } catch {
             throw BrowserAutomationFailure.rejected(error)
         }
+    }
+
+    /// The tab the window in front shows, when it is one automations may use.
+    func shownTab() async throws -> AutomationTab {
+        let windows = try await pages()
+        guard let tabID = windows.shownTabID, let tab = try await tabs().first(where: { $0.tabID == tabID }) else {
+            throw BrowserAutomationFailure.noShownTab
+        }
+        return tab
+    }
+
+    /// The tabs automations may use that sit in Space `spaceID` when given,
+    /// are pinned when `pinnedOnly`, and show `text` in their title or
+    /// address when given, in the session's order.
+    func findTabs(in spaceID: UUID?, pinnedOnly: Bool, containing text: String?) async throws -> [AutomationTab] {
+        let text = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return try await tabs().filter { tab in
+            (spaceID.map { tab.spaceID == $0 } ?? true) && (!pinnedOnly || tab.placement == .pinned)
+                && (text.isEmpty || [tab.title, tab.url ?? ""].contains { $0.localizedStandardContains(text) })
+        }
+    }
+
+    /// Opens `url` as a new tab of Space `spaceID`, or of the Space in front
+    /// without one, shown in front when `shows`, and answers the tab.
+    func openTab(_ url: URL, in spaceID: UUID?, shows: Bool) async throws -> AutomationTab {
+        let windows = try await pages()
+        guard ExternalWebLink.accepts(url) else { throw BrowserAutomationFailure.unsupportedAddress }
+        let space = try await openableSpace(spaceID ?? windows.shownSpaceID)
+        let tabID = try windows.openTab(url, in: space.spaceID, shows: shows)
+        guard let tab = try await tabs().first(where: { $0.tabID == tabID }) else {
+            throw BrowserAutomationFailure.noPage
+        }
+        return tab
+    }
+
+    /// Shows tab `tabID` in front.
+    func showTab(_ tabID: UUID) async throws {
+        let windows = try await pages()
+        let tab = try await usableTab(tabID)
+        try windows.showTab(tab.tabID, in: tab.spaceID)
+    }
+
+    /// Closes tab `tabID`, an open tab, never a pinned or saved one, which
+    /// stay the person's.
+    func closeTab(_ tabID: UUID) async throws {
+        let windows = try await pages()
+        let tab = try await usableTab(tabID)
+        guard tab.placement == .current else { throw BrowserAutomationFailure.pinnedOrSaved }
+        guard await windows.closeTab(tab.tabID, in: tab.spaceID) else { throw BrowserAutomationFailure.stillOpen }
+    }
+
+    // MARK: - Actions - Spaces
+
+    /// The Spaces of the person's own session automations may show.
+    func spaces() async throws -> [AutomationSpace] {
+        let core = try await core()
+        do {
+            return try core.query(AutomationSpaces()).spaces
+        } catch {
+            throw BrowserAutomationFailure.rejected(error)
+        }
+    }
+
+    /// Shows Space `spaceID` in front, which asks the person to unlock it
+    /// when it is locked, as showing it any other way does.
+    func showSpace(_ spaceID: UUID) async throws {
+        let windows = try await pages()
+        guard try await spaces().contains(where: { $0.spaceID == spaceID }) else {
+            throw BrowserAutomationFailure.spaceUnavailable
+        }
+        try windows.showSpace(spaceID)
+    }
+
+    /// Shows Space `spaceID` in front as a Focus starts, or, with none as it
+    /// ends, the Space the window showed before.
+    func focus(on spaceID: UUID?) async throws {
+        let windows = try await pages()
+        guard let spaceID else {
+            if let unfocused = unfocusedSpaceID { try? await showSpace(unfocused) }
+            unfocusedSpaceID = nil
+            return
+        }
+        if unfocusedSpaceID == nil { unfocusedSpaceID = windows.shownSpaceID }
+        try await showSpace(spaceID)
+    }
+
+    // MARK: - Actions - Windows
+
+    /// Opens private browsing in front, at `url` when one is given.
+    func openPrivateWindow(at url: URL?) async throws {
+        let windows = try await pages()
+        if let url, !ExternalWebLink.accepts(url) { throw BrowserAutomationFailure.unsupportedAddress }
+        try windows.openPrivateWindow(at: url)
+    }
+
+    /// Opens `url` in a Quick Window of Space `spaceID`, or of the Space in
+    /// front without one.
+    func openQuickWindow(_ url: URL, in spaceID: UUID?) async throws {
+        let windows = try await pages()
+        guard ExternalWebLink.accepts(url) else { throw BrowserAutomationFailure.unsupportedAddress }
+        let space = try await openableSpace(spaceID ?? windows.shownSpaceID)
+        try windows.openQuickWindow(url, in: space.spaceID)
+    }
+
+    /// Opens `url` in Peek over the tab the window in front shows.
+    func openPeek(_ url: URL) async throws {
+        let windows = try await pages()
+        guard ExternalWebLink.accepts(url) else { throw BrowserAutomationFailure.unsupportedAddress }
+        let tab = try await shownTab()
+        try windows.openPeek(url, over: tab.tabID, in: tab.spaceID)
+    }
+
+    // MARK: - Actions - Links
+
+    /// `url` as Super Copy leaves it, without the trackers and redirects the
+    /// core removes.
+    func cleanLink(_ url: URL) async throws -> URL {
+        guard let cleaned = try await core().linkToCopy(url).url else { throw BrowserAutomationFailure.uncleanable }
+        return cleaned
+    }
+
+    // MARK: - Actions - Reading
+
+    /// The readable text of the page of tab `tabID` as Markdown, read in a
+    /// world of Crest's own, which loads the page when it isn't loaded.
+    func pageText(in tabID: UUID) async throws -> String {
+        try await onPage(tabID, of: try await pages()) { page in
+            let read = try await page.read(BrowserPageTextScript.markdown(limit: Self.textLimit), timeout: .seconds(15))
+            guard case .string(let text)? = try? JSONDecoder().decode(DevToolsValue.self, from: read)["text"] else {
+                throw BrowserAutomationFailure.unreadable
+            }
+            return text
+        }
+    }
+
+    // MARK: - Actions - Reach
+
+    /// The tab `tabID`, when it is one automations may use.
+    private func usableTab(_ tabID: UUID) async throws -> AutomationTab {
+        guard let tab = try await tabs().first(where: { $0.tabID == tabID }) else {
+            throw BrowserAutomationFailure.rejected(.automationTabUnavailable(AutomationTabUnavailable(tabID: tabID)))
+        }
+        return tab
+    }
+
+    /// The Space `spaceID` names, or the first unlocked one without it, when
+    /// automations may open something in it: one of the person's own Spaces
+    /// that isn't locked.
+    private func openableSpace(_ spaceID: UUID?) async throws -> AutomationSpace {
+        let spaces = try await spaces()
+        let named: AutomationSpace? =
+            if let spaceID { spaces.first { $0.spaceID == spaceID } } else { spaces.first { !$0.isLocked } }
+        guard let space = named else { throw BrowserAutomationFailure.spaceUnavailable }
+        guard !space.isLocked else { throw BrowserAutomationFailure.spaceLocked(space.name) }
+        return space
     }
 
     // MARK: - Actions - Tools
@@ -223,9 +383,9 @@ final class BrowserAutomation {
     // MARK: - Actions - Launch
 
     /// The platform's pages, once Crest has launched.
-    private func pages() async throws -> any BrowserAutomationPages {
+    private func pages() async throws -> any BrowserAutomationWindows {
         if let running { return running }
-        let reached: (any BrowserAutomationPages)? =
+        let reached: (any BrowserAutomationWindows)? =
             isStopped
             ? nil
             : await withCheckedContinuation { continuation in
@@ -242,7 +402,7 @@ final class BrowserAutomation {
 
     // MARK: - Mutators
 
-    private func resumeWaiting(with pages: (any BrowserAutomationPages)?) {
+    private func resumeWaiting(with pages: (any BrowserAutomationWindows)?) {
         let resumed = waiting
         waiting = [:]
         for continuation in resumed.values { continuation.resume(returning: pages) }

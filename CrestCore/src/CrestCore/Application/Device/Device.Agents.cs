@@ -183,7 +183,7 @@ internal sealed partial class Device {
     /// the primary that keeps it. Called without the device lock.
     internal AutomationTabList AutomationTabs() {
         if (!platform.OffersAutomations) throw new Rejected(new AutomationsUnavailable());
-        return new([.. AutomationSpaces().SelectMany(space => space.Tabs.Where(OffersToAgents)
+        return new([.. ReachedAutomationSpaces().SelectMany(space => space.Tabs.Where(OffersToAgents)
             .Select(tab => new AutomationTab(tab.Id, space.Id, space.Settings.Name, tab.DisplayTitle, tab.Url, tab.Placement)))]);
     }
 
@@ -196,7 +196,7 @@ internal sealed partial class Device {
     /// no page could offer. Called without the device lock.
     internal AutomationToolAccess AutomationToolAccess(Guid tabId, string address, string toolName, bool isReadOnly) {
         if (!platform.OffersAutomations) throw new Rejected(new AutomationsUnavailable());
-        var tab = AutomationSpaces().SelectMany(space => space.Tabs).FirstOrDefault(candidate => candidate.Id == tabId);
+        var tab = ReachedAutomationSpaces().SelectMany(space => space.Tabs).FirstOrDefault(candidate => candidate.Id == tabId);
         if (tab is null || !OffersToAgents(tab)) throw new Rejected(new AutomationTabUnavailable(tabId));
         if (new WebAddress(address).Origin is not { } origin || new AutomationTool(origin, toolName) is not { IsValid: true } tool)
             throw new Rejected(new InvalidAutomationTool());
@@ -206,10 +206,21 @@ internal sealed partial class Device {
         return new(tool, AsksFirst: !isReadOnly && !showsOwnSite && !Agents.Allows(tool));
     }
 
+    /// The Spaces of the person's own session automations may show, in the
+    /// session's order, with whether each is locked, which a shortcut may
+    /// show but opens nothing in until the person unlocks it. A Space being
+    /// deleted is never one. Called without the device lock.
+    internal AutomationSpaceList AutomationSpaces() {
+        if (!platform.OffersAutomations) throw new Rejected(new AutomationsUnavailable());
+        if (Persistent() is not (_, var authority)) return new([]);
+        return new([.. authority.Current.Spaces.Where(space => !authority.IsDeleting(space.Id))
+            .Select(space => new AutomationSpace(space.Id, space.Settings.Name, authority.IsLocked(space)))]);
+    }
+
     /// The Spaces automations reach: every unlocked Space of the person's
     /// own session that is not being deleted, a Sub-Space without the pinned
     /// tabs its group shares. None while the session is not open.
-    private IReadOnlyList<SpaceState> AutomationSpaces() {
+    private IReadOnlyList<SpaceState> ReachedAutomationSpaces() {
         if (Persistent() is not (_, var authority)) return [];
         return [.. authority.Current.Spaces
             .Where(space => !authority.IsDeleting(space.Id) && !authority.IsLocked(space))
