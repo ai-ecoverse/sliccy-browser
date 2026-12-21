@@ -17,8 +17,14 @@ name: Fork upstream
 # with contents, pull requests and workflows write access to this repository,
 # would lift both limits; without it the workflow uses the workflow token.
 #
+# The pull request lists the inputs of the Chromium engine's and the content
+# filter's keys the release changes, as the release's own key scripts name
+# them. Those scripts are upstream's code, so only the key-inputs job runs
+# them, with a read-only token and no stored credential; the follow job, which
+# can push, takes their answer and never runs upstream's code.
+#
 # A pull request made by hand that moves upstream.json gets the release merged
-# into its branch the same way; .github/fork/upstream.py does both.
+# into its branch the same way; .github/fork/upstream.py does all of it.
 
 on:
   schedule:
@@ -33,8 +39,31 @@ permissions:
   pull-requests: write
 
 jobs:
+  key-inputs:
+    name: List the release's key inputs
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.list.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: List the key inputs upstream's newest release changes
+        id: list
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/fork/upstream.py key-inputs --output "$GITHUB_OUTPUT"
+
   follow:
     name: Follow upstream's newest stable release
+    needs: key-inputs
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -52,6 +81,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.FORK_UPSTREAM_TOKEN || github.token }}
           TOKEN_STARTS_WORKFLOWS: ${{ secrets.FORK_UPSTREAM_TOKEN != '' }}
+          KEY_INPUTS_CHANGED: ${{ needs.key-inputs.outputs.changed }}
         run: python3 .github/fork/upstream.py follow
 
   merge:

@@ -6,6 +6,12 @@
         .github/fork/upstream.json names: a published vX.Y.Z release, never a
         draft, a prerelease, or upstream's development, nightly, windows and
         engine releases
+    upstream.py key-inputs [--output FILE]
+        prints, as JSON by release, the inputs of the Chromium engine's and
+        the content filter's keys that upstream's newest stable release
+        changes, as that release's own key scripts name them, and appends
+        them to FILE as changed=<JSON>. It runs upstream's code: the workflow
+        runs it in a read-only job of its own
     upstream.py follow [--dry-run]
         when that release is newer than the one upstream.json names, opens or
         updates the one pull request that moves upstream.json to it, from the
@@ -14,8 +20,8 @@
         open pull request moves upstream.json, such as an upgrade made by
         hand, and doesn't open again a release whose pull request a
         maintainer closed while its branch stays. The pull request lists the
-        inputs of the Chromium engine's and the content filter's keys the
-        release changes, as the release's own key scripts name them.
+        key inputs the release changes from KEY_INPUTS_CHANGED, what
+        key-inputs printed; it never runs upstream's code itself.
         --dry-run commits and merges in the checkout and prints the pull
         request, but pushes, opens and closes nothing
     upstream.py merge --pull-request N --branch B
@@ -401,7 +407,11 @@ class KeyInputs:
             if subprocess.run(["tar", "-x", "-C", root], input=archive.stdout, capture_output=True).returncode != 0:
                 return ()
             result = subprocess.run(
-                [sys.executable, "-c", READ_INPUTS, root, script], cwd=root, capture_output=True, text=True
+                [sys.executable, "-c", READ_INPUTS, root, script],
+                cwd=root,
+                capture_output=True,
+                text=True,
+                env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": root, "LANG": "C.UTF-8"},
             )
         if result.returncode != 0:
             print(f"::notice::{treeish}:{script} couldn't list its inputs: {result.stderr.strip()[-300:]}")
@@ -432,9 +442,13 @@ def key_inputs_changed(upstream: Upstream, old: Release, new: Release) -> dict[s
 class Follow:
     """Keeps the one pull request that moves the fork to upstream's newest stable release."""
 
-    def __init__(self, dry_run: bool, token_starts_workflows: bool) -> None:
+    def __init__(
+        self, dry_run: bool, token_starts_workflows: bool, key_inputs: Optional[dict[str, dict[str, list[str]]]]
+    ) -> None:
         self.dry_run = dry_run
         self.token_starts_workflows = token_starts_workflows
+        # The key inputs each release changes, by its tag, as `key-inputs` reported them.
+        self.key_inputs = key_inputs
 
     def run(self) -> int:
         current = Upstream.read()
@@ -508,6 +522,19 @@ class Follow:
         os.unlink(body.name)
         return outcome, number
 
+    @staticmethod
+    def engine_line(changed: dict[str, list[str]]) -> str:
+        if not changed:
+            return "Upstream changed no input of the Chromium engine's or the content filter's key in this release."
+        return (
+            "Upstream changed inputs of the prebuilt artifacts in this release: "
+            + "; ".join(
+                f"the {artifact}'s " + ", ".join(f"`{path}`" for path in paths) for artifact, paths in changed.items()
+            )
+            + ". Before merging, publish each one whose key moves, for each host it moves on, as AGENTS.md "
+            "describes."
+        )
+
     def close(self, pulls: list[PullRequest], stale: Callable[[Release], bool], reason: str) -> None:
         """Close the open pull requests of releases the fork no longer needs, keeping their branches."""
         for pull in pulls:
@@ -520,18 +547,17 @@ class Follow:
             print(f"Closed #{pull.number}")
 
     def body(self, current: Upstream, release: Release, outcome: MergeOutcome, branch: str) -> str:
-        changed = key_inputs_changed(current, current.release, release)
-        engine_line = (
-            "Upstream changed inputs of the prebuilt artifacts in this release: "
-            + "; ".join(
-                f"the {artifact}'s " + ", ".join(f"`{path}`" for path in paths) for artifact, paths in changed.items()
+        changed = self.key_inputs.get(release.tag) if self.key_inputs is not None else None
+        if changed is None:
+            engine_line = (
+                "The workflow didn't list which inputs of the Chromium engine's and the content filter's keys "
+                f"this release changes: compare `{current.release.tag}` and `{release.tag}` under "
+                + ", ".join(f"`{root}`" for root in BROAD_INPUTS)
+                + " before merging, as AGENTS.md describes."
             )
-            + ". Before merging, publish each one whose key moves, for each host it moves on, as AGENTS.md "
-            "describes."
-            if changed
-            else "Upstream changed no input of the Chromium engine's or the content filter's key in this release."
-        )
-        trigger = (
+        else:
+            engine_line = self.engine_line(changed)
+        trigger_line = (
             "Fork CI and the reviews run on this pull request as usual."
             if self.token_starts_workflows
             else "The Fork upstream workflow opened and pushed this pull request with the workflow token, "
@@ -543,7 +569,7 @@ class Follow:
                 f"from `{current.release.tag}` to `{release.tag}` and merges the release into this branch.",
                 outcome.status(current, release, branch),
                 engine_line,
-                trigger,
+                trigger_line,
                 "Merge it with a merge commit, never a squash, so the fork keeps upstream's history and "
                 "later releases merge without replaying it.",
                 f"The Fork upstream workflow owns `{UPSTREAM_FILE}`; Renovate doesn't track it. The workflow "
@@ -551,6 +577,29 @@ class Follow:
                 "closes those of older releases.",
             )
         )
+
+
+# MARK: - Key inputs
+
+
+def report_key_inputs(output: Optional[str]) -> int:
+    """List the key inputs upstream's newest stable release changes against upstream.json's.
+
+    This runs the release's key scripts, which are upstream's code, so the workflow runs it in a job
+    of its own with a read-only token and no stored credential, and hands the result to `follow`.
+    """
+    current = Upstream.read()
+    releases = stable_releases(current.repository)
+    report: dict[str, dict[str, list[str]]] = {}
+    if releases and releases[-1] > current.release:
+        newest = releases[-1]
+        report[newest.tag] = key_inputs_changed(current, current.release, newest)
+    text = json.dumps(report, separators=(",", ":"))
+    if output:
+        with open(output, "a", encoding="utf-8") as stream:
+            stream.write(f"changed={text}\n")
+    print(text)
+    return 0
 
 
 # MARK: - Pull request merge
@@ -582,6 +631,8 @@ def parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("latest")
+    key_inputs = commands.add_parser("key-inputs")
+    key_inputs.add_argument("--output", help="the file to append changed=<JSON> to, such as $GITHUB_OUTPUT")
     follow = commands.add_parser("follow")
     follow.add_argument("--dry-run", action="store_true")
     merge = commands.add_parser("merge")
@@ -597,9 +648,12 @@ def main() -> int:
             upstream = Upstream.read()
             print(stable_releases(upstream.repository)[-1].tag)
             return 0
+        if arguments.command == "key-inputs":
+            return report_key_inputs(arguments.output)
         if arguments.command == "follow":
             starts = os.environ.get("TOKEN_STARTS_WORKFLOWS") == "true"
-            return Follow(arguments.dry_run, starts).run()
+            reported = os.environ.get("KEY_INPUTS_CHANGED")
+            return Follow(arguments.dry_run, starts, json.loads(reported) if reported else None).run()
         return merge_pull_request(arguments.pull_request, arguments.branch)
     except UpstreamError as error:
         print(f"::error::{error}", file=sys.stderr)
