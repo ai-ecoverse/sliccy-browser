@@ -289,15 +289,7 @@ extension BrowserMacAgents {
 
     /// The front window over `space`'s workspace, or nil with none open.
     func frontWindow(over space: SpaceModel) -> BrowserMacWindowModel? {
-        normalWindows(over: space).first
-    }
-
-    /// Includes open models whose native views have not attached yet, after windows AppKit can already stack.
-    private func normalWindows(over space: SpaceModel) -> [BrowserMacWindowModel] {
-        let stacked = application.stackedWindowIDs
-        let pending = application.windowCoordinator.openWindowPages.map(\.windowID).filter { !stacked.contains($0) }
-        return (stacked + pending).compactMap { application.windowCoordinator.existingModel(for: $0) }
-            .filter { !$0.isTemporary && $0.browser.spaceModel(space.id) != nil }
+        application.frontWindow(over: space)
     }
 
     /// Shows what `window` selected and brings it forward, and Crest with it.

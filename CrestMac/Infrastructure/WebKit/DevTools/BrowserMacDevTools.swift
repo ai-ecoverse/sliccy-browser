@@ -159,15 +159,6 @@ final class BrowserMacDevTools: DevToolsBrowsing {
         }
     }
 
-    /// The size of the frontmost normal window over `space`, or of a usual
-    /// window when none is open yet.
-    private func renderingSize(over space: SpaceModel) -> CGSize {
-        let window = application.stackedWindowIDs.lazy
-            .compactMap { self.application.windowCoordinator.existingModel(for: $0) }
-            .first { !$0.isTemporary && $0.browser.spaceModel(space.id) != nil }
-        return window?.pages.presentationWindow?.contentLayoutRect.size ?? CGSize(width: 1280, height: 800)
-    }
-
     private func reachable(_ id: String) -> (tab: TabStateModel, space: SpaceModel)? {
         guard let tabID = UUID(uuidString: id) else { return nil }
         return reachableTabs().first { $0.tab.id == tabID }
@@ -195,7 +186,7 @@ final class BrowserMacDevTools: DevToolsBrowsing {
         // its Space, as it does for Crest's own agents, and lays out again
         // before the client reads it.
         if webView.window == nil, webView.frame.isEmpty,
-            page.enginePage.holdRendering(true, size: renderingSize(over: reached.space))
+            page.enginePage.holdRendering(true, size: application.renderingSize(over: reached.space))
         {
             try? await Task.sleep(for: .milliseconds(150))
         }

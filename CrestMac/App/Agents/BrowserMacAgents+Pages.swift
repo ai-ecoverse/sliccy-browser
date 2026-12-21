@@ -512,9 +512,7 @@ extension BrowserMacAgents {
         // A load may have left the web for a page agents can't use.
         guard Self.showsWebPage(page.live.url) else { throw .notWebPage }
         if call.link.heldPages[tabID] != page.enginePage.id {
-            let size =
-                frontWindow(over: try claim(tabID, call).0)?.pages.presentationWindow?.contentLayoutRect.size
-                ?? CGSize(width: 1280, height: 800)
+            let size = application.renderingSize(over: try claim(tabID, call).0)
             if page.enginePage.holdRendering(true, size: size) {
                 call.link.heldPages[tabID] = page.enginePage.id
                 // A page that took a size lays out again before it is read.
