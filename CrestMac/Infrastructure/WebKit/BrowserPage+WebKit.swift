@@ -34,6 +34,7 @@ extension BrowserPage {
     func refreshNetworkBridge() {
         guard let webView = webKitView else { return }
         webKitAdapter?.networkBridge?.refresh(in: webView)
+        webKitAdapter?.folderBridge?.refresh(in: webView)
     }
 
     func applyContentBlocking(

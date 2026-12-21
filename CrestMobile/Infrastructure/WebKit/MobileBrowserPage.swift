@@ -34,6 +34,9 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     @ObservationIgnored private var vaultStoreBridge: BrowserVaultStoreBridge?
     /// Lets the page fetch from any site, while it shows an allowed origin.
     @ObservationIgnored private var networkBridge: BrowserNetworkBridge?
+    /// Lets the page mount folders the person picks, while it shows an
+    /// allowed origin.
+    @ObservationIgnored private var folderBridge: BrowserFolderBridge?
 
     /// True when web content opened this page through `window.open()`. WebKit
     /// drives such a page's history, so it neither restores nor archives any.
@@ -411,6 +414,10 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
             networkBridge = BrowserNetworkBridge(controller: webView.configuration.userContentController) {
                 [weak self] in self?.mayReachAnySite ?? false
             }
+            folderBridge = BrowserFolderBridge(
+                controller: webView.configuration.userContentController, profileID: profileID,
+                mayUse: { [weak self] in self?.mayReachAnySite ?? false },
+                pickFolder: { await Self.pickFolder() })
             BrowserWebMCP.install(in: webView.configuration.userContentController)
         }
         pullToRefreshControl.addTarget(
@@ -474,6 +481,30 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     /// on screen.
     func refreshNetworkBridge() {
         networkBridge?.refresh(in: webView)
+        folderBridge?.refresh(in: webView)
+    }
+
+    // MARK: - Actions - Folder bridge
+
+    /// Offers the folder bridge before a main-frame document from `url`
+    /// starts.
+    func prepareFolderBridge(for url: URL?) {
+        folderBridge?.prepare(for: url)
+    }
+
+    /// Offers the folder bridge to the document that just committed, or
+    /// takes it away.
+    func updateFolderBridge() {
+        folderBridge?.documentCommitted(in: webView)
+    }
+
+    /// Shows the Files picker for a folder a page asked for, and answers the
+    /// folder picked, or nil when the person cancels.
+    private static func pickFolder() async -> URL? {
+        await withCheckedContinuation { continuation in
+            let picker = MobileDownloadFolderPickerController { url in continuation.resume(returning: url) }
+            MobileBrowserDialogPresenter.present(picker, fallback: { continuation.resume(returning: nil) })
+        }
     }
 
     // MARK: - Actions - Navigation
@@ -651,6 +682,8 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         removeGeolocationRequests()
         networkBridge?.withdraw()
         networkBridge = nil
+        folderBridge?.withdraw()
+        folderBridge = nil
         guard ownsUserContentController else {
             // A popup shares its opener's content controller. Removing handlers
             // here would silence them for the opener too.

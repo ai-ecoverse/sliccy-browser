@@ -305,6 +305,53 @@ document ends the requests the last one left open.
 This covers WebKit's pages, on iPhone, iPad and the Mac. On iOS, App Transport
 Security still keeps plain `http` to other hosts out of reach.
 
+## Folder bridge
+
+In Chrome, SEVEN mounts a local folder with `showDirectoryPicker()`. WebKit has
+no folder picker, and it can't hand a folder's handle to the kernel's worker.
+So Crest picks the folder itself and serves it with slicc-kernel's `hostfs`
+protocol, which the kernel reaches over a `MessagePort`. The main frame of a
+page of an allowed origin, in a page of the person's own that isn't private and
+whose Space is unlocked, gets `crestFolders`, and hears `crestfolders` when it
+arrives after the page started:
+
+| Call | Answer |
+| --- | --- |
+| `pick()` | Shows the Files picker on iOS, or an open panel on the Mac, and answers `{source, name}` for the folder picked, or null. `source` always starts with `crest:` |
+| `connect(source, {readonly})` | A `HostfsTransport` over the folder, for `serveHostfsPort` |
+| `forget(source)` | Drops the grant; the folder itself is untouched |
+
+`connect` rejects with `ENOENT` when no grant of the page's names the source,
+and `EACCES` when the page may not use folders at all; both are for good, and
+the page drops the mount. While the page can't use folders for now, as while
+its Space is locked, calls fail with `ENOTCONN`, and a folder that can't be
+opened, as while its volume is away, with `EIO`; the kernel tries those again.
+
+`BrowserFolderGrants` keeps each folder as the platform's bookmark, under a
+`crest:<id>` source, for the Space's profile and the origin it was picked for.
+No other origin or Space reaches it, and deleting a Space drops its grants. A
+source stays valid across reloads and relaunches, so a page mounts its folders
+again without asking.
+
+A transport's calls are the hostfs operations, as slicc-node answers them
+(`stat`, `list`, `mkdir`, `rmdir`, `unlink`, `rename`, `symlink`, `readlink`,
+`setattr`, `statfs`, `open`, `read`, `write` and `release`), and fail with
+the same errno names as `code`. Paths are relative to the folder, and a path
+that climbs out is `EACCES`. Crest opens a path one folder at a time from a
+descriptor of the picked folder and never follows a link, so a link on the way
+is `ELOOP`, and nothing a page swaps in meanwhile leads outside. The kernel
+follows links itself. A mode outside `0o7777`, or a time more than about 285 years from 1970, is `EINVAL`. Reads and
+writes move at most 1 MiB, as base64. A read-only transport refuses every
+change with `EROFS`.
+
+The watch reports the changes the page makes and those other apps make through
+file coordination. A page can only be answered, not sent something, so it asks
+for the next batch of changes and gets a ping after 15 s without one. A
+connection closes when its watch ends, and a new document closes every
+connection the last one opened, with the files they held open.
+
+This covers WebKit's pages, on iPhone, iPad and the Mac.
+
 ## Chromium
 
 Pass-through needs a client inside the engine, `PageDevTools` in the overlay. It

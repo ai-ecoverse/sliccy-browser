@@ -46,6 +46,9 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
     private var cosmeticFilterMessageProxy: BrowserScriptMessageProxy?
     /// Lets the page fetch from any site, while it shows an allowed origin.
     private(set) var networkBridge: BrowserNetworkBridge?
+    /// Lets the page mount folders the person picks, while it shows an
+    /// allowed origin.
+    private(set) var folderBridge: BrowserFolderBridge?
     /// Names the document the hosted notification bridge answers; a new one
     /// begins with each navigation.
     var hostedNotificationDocumentIdentifier = UUID().uuidString
@@ -181,6 +184,10 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
             networkBridge = BrowserNetworkBridge(controller: controller) { [weak page] in
                 page?.mayReachAnySite ?? false
             }
+            folderBridge = BrowserFolderBridge(
+                controller: controller, profileID: page.profileID,
+                mayUse: { [weak page] in page?.mayReachAnySite ?? false },
+                pickFolder: { [weak webView] in await Self.pickFolder(for: webView?.window) })
             BrowserWebMCP.install(in: controller)
         }
         let dialogPresenter = page.dialogPresenter
@@ -229,6 +236,8 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
         page.removeGeolocationRequests()
         networkBridge?.withdraw()
         networkBridge = nil
+        folderBridge?.withdraw()
+        folderBridge = nil
         defer { geolocationCoordinator = nil }
         guard ownsUserContentController else {
             // A popup shares its opener's content controller. Removing handlers
@@ -283,6 +292,27 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
     }
 
     // MARK: - Actions - Page services
+
+    /// Shows the open panel for a folder a page asked for, over `window`
+    /// when the page has one, and answers the folder picked, or nil when the
+    /// person cancels.
+    private static func pickFolder(for window: NSWindow?) async -> URL? {
+        let panel = NSOpenPanel()
+        panel.prompt = String(localized: "Choose")
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.canCreateDirectories = true
+        panel.resolvesAliases = true
+        let response = await withCheckedContinuation { continuation in
+            if let window {
+                panel.beginSheetModal(for: window) { continuation.resume(returning: $0) }
+            } else {
+                panel.begin { continuation.resume(returning: $0) }
+            }
+        }
+        return response == .OK ? panel.url : nil
+    }
 
     func install(_ focusRestoration: BrowserWebFocusRestorationController) {
         webView.focusRestoration = focusRestoration
