@@ -7954,6 +7954,11 @@ struct HistoryUtilityRow: Equatable, Sendable, Identifiable {
     let tileSubtitle: String
 }
 
+struct HoldAutomationTab: Intent, AutomationIntent, Equatable, Sendable {
+    let tabID: UUID
+    let held: Bool
+}
+
 struct HoldPageRendering: PageRequest, Equatable, Sendable {
     typealias Answer = Bool
 

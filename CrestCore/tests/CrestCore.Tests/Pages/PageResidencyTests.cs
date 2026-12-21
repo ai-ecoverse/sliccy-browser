@@ -85,6 +85,26 @@ public sealed partial class BrowserContractsTests {
                 || closing.PageId == sharing || closing.PageId == leftPage || closing.PageId == rightPage));
     }
 
+    /// A shortcut's run keeps its tab's page loaded until the run ends, however
+    /// many runs share the tab; a tab it may not use is never held.
+    [Fact]
+    public void PressureLeavesThePageAnAutomationWorksInUntilItsRunsEnd() {
+        var (app, engine, _, clock, workspace, window, space, _) = ResidentHost();
+        using var disposal = app;
+        var (tab, page) = ShowNewTab(app, engine, clock, workspace, window, space, "https://notes.example/");
+        ShowNewTab(app, engine, clock, workspace, window, space, "https://shown.example/");
+        app.Send(new HoldAutomationTab(tab, Held: true));
+        app.Send(new HoldAutomationTab(tab, Held: true));
+        Assert.Equal(new AutomationTabUnavailable(Guid.Empty), Assert.Throws<Rejected>(() =>
+            app.Send(new HoldAutomationTab(Guid.Empty, Held: true))).Rejection);
+
+        Assert.Empty(Unloaded(app.Send(new ReportMemoryPressure(MemoryPressureLevel.Critical))));
+        app.Send(new HoldAutomationTab(tab, Held: false));
+        Assert.Empty(Unloaded(app.Send(new ReportMemoryPressure(MemoryPressureLevel.Critical))));
+        app.Send(new HoldAutomationTab(tab, Held: false));
+        Assert.Equal([page], Unloaded(app.Send(new ReportMemoryPressure(MemoryPressureLevel.Critical))));
+    }
+
     [Fact]
     public void AnUnloadedTabRestoresItsPageOnceAtTheSameAddressAndAClosedTabFreesWhatItKept() {
         var (app, engine, binding, clock, workspace, window, space, _) = ResidentHost();

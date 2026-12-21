@@ -12,6 +12,9 @@ internal sealed partial class Device {
 
     private AgentPreferences agents = AgentPreferences.Off;
     private readonly AgentSessions agentSessions = new();
+    /// The tabs an automation works in now, each with how many of its runs
+    /// hold it, which the core keeps in memory only.
+    private readonly Dictionary<Guid, int> automationHolds = [];
 
     internal AgentPreferences Agents {
         get {
@@ -26,11 +29,11 @@ internal sealed partial class Device {
         }
     }
 
-    /// The tabs some agent uses, which keep their pages loaded and their place
-    /// in their Space while it does.
+    /// The tabs some agent uses or an automation works in, which keep their
+    /// pages loaded and their place in their Space while they do.
     internal IReadOnlySet<Guid> AgentTabs {
         get {
-            lock (gate) return agentSessions.HeldTabs;
+            lock (gate) return automationHolds.Count == 0 ? agentSessions.HeldTabs : agentSessions.HeldTabs.Union(automationHolds.Keys).ToHashSet();
         }
     }
 
@@ -213,9 +216,23 @@ internal sealed partial class Device {
             .Select(space => space.PinOwnerId is null ? space : space with { Tabs = [.. space.Tabs.Where(tab => !tab.IsPinned)] })];
     }
 
-    /// Whether some agent uses the tab `tabId`, whose page then stays loaded.
+    /// Whether some agent uses the tab `tabId`, or an automation works in it,
+    /// whose page then stays loaded.
     internal bool HoldsForAgent(Guid tabId) {
-        lock (gate) return agentSessions.All.Any(session => session.TabIds.Contains(tabId));
+        lock (gate) return automationHolds.ContainsKey(tabId) || agentSessions.All.Any(session => session.TabIds.Contains(tabId));
+    }
+
+    /// An automation starts or ends a run in tab `tabId`, whose page stays
+    /// loaded while one runs there. Refused with `AutomationTabUnavailable`
+    /// for a tab automations may not use. Called without the device lock.
+    internal void HoldForAutomation(Guid tabId, bool held) {
+        if (held && !AutomationTabs().Tabs.Any(tab => tab.TabId == tabId))
+            throw new Rejected(new AutomationTabUnavailable(tabId));
+        lock (gate) {
+            int count = automationHolds.GetValueOrDefault(tabId) + (held ? 1 : -1);
+            if (count > 0) automationHolds[tabId] = count;
+            else automationHolds.Remove(tabId);
+        }
     }
 
     /// The Spaces agents reach now, each with whether this process may show

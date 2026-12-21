@@ -79,7 +79,7 @@ final class BrowserAutomation {
     /// The tools the page of tab `tabID` offers, which loads when it isn't
     /// loaded.
     func tools(in tabID: UUID) async throws -> [BrowserPageTool] {
-        try await pages().withPage(tabID) { page in try await Self.tools(on: page) }
+        try await onPage(tabID, of: try await pages()) { page in try await Self.tools(on: page) }
     }
 
     /// Runs the tool `name` the page of tab `tabID` offers with `arguments`,
@@ -94,7 +94,8 @@ final class BrowserAutomation {
         let input = try Self.input(arguments)
         let pages = try await pages()
         let core = pages.core
-        let plan = try await pages.withPage(tabID) { page in try await Self.plan(name, in: tabID, on: page, core: core)
+        let plan = try await onPage(tabID, of: pages) { page in
+            try await Self.plan(name, in: tabID, on: page, core: core)
         }
         if plan.access.asksFirst {
             guard await consent(plan.tool, plan.access.tool.origin) else {
@@ -106,11 +107,31 @@ final class BrowserAutomation {
                 throw BrowserAutomationFailure.rejected(error)
             }
         }
-        return try await pages.withPage(tabID) { page in
+        return try await onPage(tabID, of: pages) { page in
+            // The tool runs only where the person was asked about it, or
+            // where it ran unasked: a page that moved to another site, even
+            // one whose tool of that name runs unasked, runs nothing.
             let current = try await Self.plan(name, in: tabID, on: page, core: core)
-            guard !current.access.asksFirst else { throw BrowserAutomationFailure.changed(name) }
+            guard !current.access.asksFirst, current.access.tool == plan.access.tool else {
+                throw BrowserAutomationFailure.changed(name)
+            }
             return try await Self.run(current.tool, input: input, on: page)
         }
+    }
+
+    /// Runs `work` on the page of tab `tabID`, which the core keeps loaded,
+    /// through memory pressure and cleanup alike, until `work` ends.
+    private func onPage<Value: Sendable>(
+        _ tabID: UUID, of pages: any BrowserAutomationPages,
+        _ work: @escaping @MainActor (any BrowserAutomationPage) async throws -> Value
+    ) async throws -> Value {
+        do {
+            _ = try pages.core.send(HoldAutomationTab(tabID: tabID, held: true))
+        } catch {
+            throw BrowserAutomationFailure.rejected(error)
+        }
+        defer { _ = try? pages.core.send(HoldAutomationTab(tabID: tabID, held: false)) }
+        return try await pages.withPage(tabID, work)
     }
 
     // MARK: - Actions - Pages
