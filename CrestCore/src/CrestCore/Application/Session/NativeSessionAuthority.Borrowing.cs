@@ -44,7 +44,7 @@ public sealed partial class NativeSessionAuthority {
             if (session.PendingDeletion(spaceId) is not null) throw new Rejected(new SpaceBeingDeleted(spaceId));
             if (original.ProfileId != profileId) throw new Rejected(new SpaceProfileChanged(spaceId));
             if (IsLockedUnderGate(original)) throw new Rejected(new SpaceLocked(spaceId));
-            var borrowed = original with { Folders = [], Tabs = [], SplitGroups = [], ArchivedTabs = [], History = [] };
+            var borrowed = Alone(original) with { Folders = [], Tabs = [], SplitGroups = [], ArchivedTabs = [], History = [] };
             return new(new([borrowed], original.Id, null, [], null), this, spaceId, profileId);
         }
     }
@@ -81,7 +81,7 @@ public sealed partial class NativeSessionAuthority {
             var refreshed = BorrowedSpace(original, local);
             if (refreshed == local) return null;
             var next = session with { Spaces = [refreshed] };
-            return (Accept(next), next);
+            return (Accept(next, Durability.WriteBehind), next);
         }
     }
 
@@ -94,12 +94,17 @@ public sealed partial class NativeSessionAuthority {
             || source.session.PendingDeletion(borrowedSpace) is not null ? null : original;
     }
 
+    /// `original` as a session that holds no other Space of its group shows
+    /// it: a Sub-Space names no primary there, which the session could not
+    /// find, and still browses with its group's profile.
+    private static SpaceState Alone(SpaceState original) => original.Membership is { IsSubSpace: true } joined
+        ? original with { Membership = SpaceMembership.Leading(original.ProfileId, joined.ModifiedAt) } : original;
 
     /// The borrowed Space with its owner's current settings and its own
     /// organization. Organization belongs to the temporary workspace: its
     /// records, its split metadata and whether its saved tabs are expanded.
     /// Every other setting follows its owner.
-    private static SpaceState BorrowedSpace(SpaceState original, SpaceState local) => original with {
+    private static SpaceState BorrowedSpace(SpaceState original, SpaceState local) => Alone(original) with {
         Folders = local.Folders,
         Tabs = local.Tabs,
         SplitGroups = local.SplitGroups,

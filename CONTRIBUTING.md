@@ -26,17 +26,22 @@ r/CrestBrowser and Discord.
 
 ## Local setup
 
-1. Install Xcode with SDKs supporting the macOS 15.0 and iOS 26.1 deployment targets.
-2. Install [XcodeGen](https://github.com/yonaskolb/XcodeGen).
-3. Install the .NET SDK pinned by `CrestCore/global.json`, for example with
-   `Scripts/control-plane/install-dotnet.sh`.
-4. Use Python 3.11 or later for the Chromium and release tools. Check that
-   `python3 --version` resolves to that interpreter.
-5. Install [ripgrep](https://github.com/BurntSushi/ripgrep) for the script
-   test suite, and Node.js 20 or later if you build the Help Center in
-   `HelpCenter/`. `swift-format` ships with Xcode; the checks call it through
-   `xcrun`.
-6. Run `Scripts/bootstrap.sh` from the repository root.
+1. Install Xcode with SDKs supporting the macOS 15.0 and iOS 26.1 deployment targets. `swift-format` ships with Xcode; the checks call it through `xcrun`.
+2. Install [mise](https://mise.jdx.dev); building in Xcode needs it too, since the core's build phases run through `Config/mise-run.sh`, which gives them mise's Python. It pins every other tool: the .NET SDK in `global.json`, and Node.js, Python, ripgrep and XcodeGen in `.config/mise/config.toml`.
+3. From the repository root, run `mise trust`, then `mise install`. If your shell sets `CARGO_HOME` or `RUSTUP_HOME`, also set mise's `rust.cargo_home` and `rust.rustup_home` settings to the same folders in your global mise config: Xcode's build phases don't see your shell's variables, and the core build needs mise's Rust when it compiles the content filter from source.
+4. Run `mise run bootstrap`. It generates the contract sources, which the repository does not track, and the Xcode project. Run it again after pulling or switching branches; building the core also regenerates the contract sources.
+
+`mise tasks` lists the other tasks, and `mise tasks --hidden` adds the ones CI, Xcode and MSBuild run. Each is its own executable file under `.config/mise/tasks/`, and its folder is its namespace: `lint/dotnet.sh` is `mise run lint:dotnet`, and a folder's `_default` file is the folder's own task, so `notes/_default.py` is `mise run notes`.
+
+- A task is a bash file, `.sh`, starting with `#!/usr/bin/env bash`, unless its logic suits Python better. Keep it compatible with the bash 3.2 that macOS ships and clean under `shellcheck -S warning`.
+- A task whose logic suits Python, such as `bootstrap/_default.py`, is a `.py` file starting with `#!/usr/bin/env python`, or `python3` for a macOS-only one.
+- `#MISE` lines under the shebang give its description and dependencies, and `#USAGE` lines its arguments, so `mise run <task> --help` describes it. A command with subcommands, such as `mise run version next` or `mise run filter lock --check`, is one Python task that parses its own arguments and sets `raw_args=true` instead, so it answers `--help` itself; it may import its logic from `.config/mise/lib/`. No task only hands its arguments to another script: a bash task that runs one exists for what it adds, such as defaults, environment, a `dir`, a `lock` or `sources` and `outputs`. A task runs from the repository root.
+- A task that needs macOS starts with a check that fails elsewhere, and is listed in `.config/mise/config.not-macos.toml`, the config environment `.config/miserc.toml` loads off macOS, so Linux and Windows don't list it.
+- A check `mise run check` should run carries `tags=["check"]`. A task only CI or a build calls carries `hide=true`. A task that rewrites files from others declares them as `sources` and `outputs`, so mise skips it while they are unchanged; `mise run --force` runs it anyway. Tasks that share state outside the checkout, such as the Chromium workspace, take the same `lock`.
+
+On Windows, tasks run in Git Bash, which Git for Windows installs: put its `bin` directory ahead of `C:\Windows\System32` on `PATH`, so mise does not start WSL's `bash.exe` instead. Working inside WSL is working on Linux, where every task but the native Windows ones runs.
+
+A task file is also an ordinary script, so a build without mise on its PATH, such as MSBuild or a self-hosted engine builder, runs it by its path. `.config/mise/lib/` holds only the Python modules the tasks share, which have no command line of their own (a task is theirs, as `version` is `crest_version.py`'s); code only one task runs lives in that task. `desktop:snapshots` and `desktop:parity` are Node and Swift tasks, whose `//MISE` and `//USAGE` lines do the same; mise keeps a `.swift` extension in a task's name, so `desktop:parity` is its alias. `.config/mise/tests/` holds the tasks' tests. Some task and library files are engine or content filter inputs, so any edit to one, even a comment, or a move needs a new engine or filter published: see [`CrestEngines/Chromium/README.md`](CrestEngines/Chromium/README.md) and [`CrestCore/native/ContentFilter/README.md`](CrestCore/native/ContentFilter/README.md).
 
 The desktop shell for Windows and Linux lives in `CrestDesktop/`: its
 interface is TypeScript and Svelte, drawn inside Crest's Chromium. Working on
@@ -49,19 +54,33 @@ published Mac app also packages a prebuilt Chromium engine; see
 [`CrestEngines/Chromium/README.md`](CrestEngines/Chromium/README.md) before
 changing engine inputs.
 
-`project.yml` is authoritative. Do not hand-edit target membership or build settings only in Xcode, because the next project generation will replace those changes.
+`project.yml` is authoritative, and `Crest.xcodeproj` is generated from it and not tracked (only its `Package.resolved` is). Do not change target membership or build settings in Xcode, because the next `mise run bootstrap` replaces those changes.
 
 ## Validation
 
-Run `Scripts/validate-identity.sh` after product metadata or persistent identifier changes. Run `Scripts/validate-cache-hygiene.sh` after building or testing, and run `Scripts/validate.sh` for the macOS and iOS unit gates. The validation script reuses one temporary Derived Data directory and removes it on success, failure, or interruption.
+Run `mise run check` for the fast repository checks: architecture, public source, licenses and release notes.
+
+Run `mise run lint:repository identity` after product metadata or persistent identifier changes. Run `mise run lint:repository cache-hygiene` after building or testing, and run `mise run validate` for the macOS and iOS unit gates. The validation task reuses one temporary Derived Data directory and removes it on success, failure, or interruption.
 
 For desktop interface changes, run `npm run typecheck` and `npm run build` in
 `CrestDesktop/ui`, and `dotnet test` for the core it links.
 
-For repository-only changes, run `Scripts/check-architecture.py` and
-`Scripts/check-swift-format.sh`; use `--base main` to include committed branch
+After changing a contract type in `CrestCore`, regenerate the codecs and models
+built from it. The repository does not track them.
+
+```sh
+mise run generate          # rewrite the stale files
+mise run generate --check  # fail when a file is stale, writing nothing
+```
+
+Never edit a generated file by hand. `mise run lint:dotnet` and the Apple
+builds run the same check, and the generator rejects any option it does not
+know before writing anything.
+
+For repository-only changes, run `mise run lint:architecture` and
+`mise run lint:swift`; use `mise run lint:swift --base main` to include committed branch
 changes in the formatting check.
-`Scripts/audit-periphery.sh` repeats the dead-code evidence audit across every
+`mise run audit:periphery` repeats the dead-code evidence audit across every
 app scheme and configuration when Periphery is installed. Its output never
 justifies deletion without reference, build, and test proof. See
 [`Documentation/RepositoryGuardrails.md`](Documentation/RepositoryGuardrails.md)
@@ -83,7 +102,7 @@ and signed feed. Stable tags and manual dispatches select channels explicitly.
 Release publication validates the exact source SHA before packaging the
 selected products.
 
-Run `Scripts/audit-licenses.py` whenever a package, website dependency, copied
+Run `mise run audit:licenses` whenever a package, website dependency, copied
 source file, font, or other third-party asset changes. New runtime dependencies
 must have a redistributable license and a preserved notice before they land.
 
@@ -99,7 +118,7 @@ concrete outcomes. The public
 release milestones summarize planned work. Only the maintainer adds items to
 them: opening an issue or a pull request doesn't put it on the roadmap or
 commit to building it. [The roadmap](Documentation/ROADMAP.md)
-is generated from public GitHub issues with `Scripts/render-roadmap.py --write`.
+is generated from public GitHub issues with `mise run roadmap --write`.
 The renderer updates only its marked section, preserving the platform notes.
 
 See [SUPPORT.md](SUPPORT.md) for reporting routes and
@@ -112,7 +131,7 @@ See [SUPPORT.md](SUPPORT.md) for reporting routes and
 - Cover important behavioral contracts with focused regression tests. Review visual appearance, layout, and animation in the running app.
 - Keep build products, diagnostic captures, audit reports, submission packets, user state, credentials, signing exports, and local environment files out of Git. Documentation should help public users and contributors; keep private planning and machine-specific instructions local.
 - Do not add task-specific Markdown results or closeout reports, including under Documentation, or upload them as release or issue attachments. Summarize validation in the task or issue discussion. Keep necessary local evidence outside the checkout; maintained docs should describe lasting behavior and instructions, not dated test totals or cleanup narratives.
-- Keep personal editor and coding-assistant state local. The tracked exceptions are the root `AGENTS.md` and the `crest-contribution` skill; `Scripts/check-public-source.py` rejects everything else.
+- Keep personal editor and coding-assistant state local. The tracked exceptions are the root `AGENTS.md` and the `crest-contribution` skill; `lint:public-source` rejects everything else.
 - Do not enable the managed iOS default-browser entitlement until Apple approves it for the Crest App ID.
 
 ## AI-assisted contributions
@@ -135,13 +154,13 @@ Pull requests never set Crest's version. Versions use complete `X.Y.Z`
 semantic versioning, and each commit on `main` takes its version from git:
 `Config/Version.xcconfig` holds the release line's anchor version, and every
 later commit on main's first-parent history counts one patch past it
-(`python3 Scripts/crest_version.py` prints the version of `HEAD`). Pull
+(`mise run version` prints the version of `HEAD`). Pull
 requests therefore merge in any order without re-bumping. A branch shows the
 version of its merge base with `main`, and local and Xcode builds show the
 anchor version with build `1`.
 
 Opening a major or minor release line is a separate release decision. Use
-`Scripts/set-version.sh --release X.Y.Z` only when that line has been
+`mise run version set --release X.Y.Z` only when that line has been
 explicitly approved. The release workflows own distributed integer build
 numbers while the repository keeps build `1` as its local fallback.
 
@@ -172,17 +191,10 @@ check enforces these rules on every pull request; run it locally after
 committing:
 
 ```sh
-python3 Scripts/release_note_catalog.py --pull-request origin/main
+mise run notes:check
 ```
 
-Keep commits focused and use a Conventional Commit subject such as
-`refactor(settings): adopt native split navigation`. Commit subjects remain
-useful development history, but release copy comes from the release notes. The
-release commit of a Stable version adds that version's curated write-up as a
-file holding only `release`, named for the commit's version
-(`Documentation/ReleaseNotes/<major>.<minor>/<version>.json`), and receives an
-annotated `vX.Y.Z` tag; an App Store release receives an `ios-vX.Y.Z` tag. Do
-not invent historical release tags.
+Keep commits focused and use a Conventional Commit subject such as `refactor(settings): adopt native split navigation`. Commit subjects remain useful development history, but release copy comes from the release notes. The release commit of a Stable version adds that version's curated write-up as a file holding only `release`, named for the commit's version (`Documentation/ReleaseNotes/<major>.<minor>/<version>.json`), and receives an annotated `vX.Y.Z` tag; an App Store release receives an `ios-vX.Y.Z` tag, which a workflow pushes once the version is live. Do not invent historical release tags.
 
 ## Developer Certificate of Origin
 

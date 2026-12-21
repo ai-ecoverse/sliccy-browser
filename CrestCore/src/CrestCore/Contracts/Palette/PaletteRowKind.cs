@@ -60,10 +60,13 @@ public sealed class PaletteRowKind {
     public static readonly PaletteRowKind Scope = new(name: "scope", PaletteActivation.EntersScope,
         symbol: "line.3.horizontal.decrease", action: "Search", label: "Scope", isPrimary: false, forgetsFromHistory: false,
         destination: (row, _) => row.Scope is { } scope ? PaletteDestination.Named(PaletteDestinationKind.Scope, scope.Name) : null);
+    public static readonly PaletteRowKind OpenExternalApplication = new(name: "openExternalApplication",
+        PaletteActivation.OpensExternalApplication, symbol: "arrow.up.forward.app", action: null, label: "External App",
+        isPrimary: true, forgetsFromHistory: false, destination: (_, _) => null);
 
     public static IReadOnlyList<PaletteRowKind> All { get; } =
         [OpenAddress, Search, SearchSuggestion, Tab, PinnedTab, SavedTab, Folder, Command, History, Space, ArchivedTab,
-            SettingsPage, Calculation, PasteAndGo, Scope];
+            SettingsPage, Calculation, PasteAndGo, Scope, OpenExternalApplication];
 
     #endregion
 

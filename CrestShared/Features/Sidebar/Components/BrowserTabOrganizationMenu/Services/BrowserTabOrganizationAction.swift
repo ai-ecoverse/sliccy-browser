@@ -25,7 +25,7 @@ struct BrowserTabOrganizationAction {
         let spaceAssignment = BrowserSpaceRuntimeAssignment(
             spaceID: assignment.spaceID, profileID: assignment.profileID)
         guard
-            let space = browser.selectedUnlockedSpace(matching: spaceAssignment, accessController: spaceAccess),
+            let space = browser.presentedUnlockedSpace(matching: spaceAssignment, accessController: spaceAccess),
             let tab = space.shownTab(assignment.tabID), tab.surface == .webPage
         else { return nil }
         return browser.tabLinkProvider?.liveLinkURL(for: assignment) ?? tab.address
@@ -35,20 +35,6 @@ struct BrowserTabOrganizationAction {
     @discardableResult
     func copyLinkURL(for assignment: BrowserTabRuntimeAssignment) -> Bool {
         BrowserPageLinkClipboard.copy(linkURL(for: assignment).map(browser.core.linkToCopy))
-    }
-
-    @discardableResult
-    func close(
-        _ assignment: BrowserTabRuntimeAssignment,
-        expectedPlacement: TabPlacement
-    ) -> Bool {
-        guard !expectedPlacement.isDurable,
-            let spaceAssignment = liveSpaceAssignment(
-                for: assignment,
-                expectedPlacement: expectedPlacement
-            )
-        else { return false }
-        return browser.closeTab(assignment.tabID, matching: spaceAssignment)
     }
 
     @discardableResult
@@ -74,7 +60,7 @@ struct BrowserTabOrganizationAction {
             profileID: assignment.profileID
         )
         guard
-            let space = browser.selectedUnlockedSpace(matching: spaceAssignment, accessController: spaceAccess),
+            let space = browser.presentedUnlockedSpace(matching: spaceAssignment, accessController: spaceAccess),
             let tab = space.shownTab(assignment.tabID),
             tab.placement == expectedPlacement
         else { return nil }

@@ -100,6 +100,16 @@ internal sealed partial class Device {
         lock (gate) return open.GetValueOrDefault(windowId);
     }
 
+    /// Whether this is the only full browsing window. The Getting Started
+    /// guide uses a window in its practice workspace for the in-tab exercise.
+    internal bool IsLastBrowsingWindow(Guid windowId) {
+        lock (gate) return open.TryGetValue(windowId, out var window) && IsBrowsingWindow(window)
+            && !open.Values.Any(other => other.Id != windowId && IsBrowsingWindow(other));
+    }
+
+    private bool IsBrowsingWindow(Window window) =>
+        workspaces.TryGetValue(window.WorkspaceId, out var workspace) && !workspace.Kind.IsPractice;
+
     /// What `window` switches between in `space` (see `Window.RecentItems`):
     /// the shown item and the others whose pages `pages` holds loaded or that
     /// show a native view, which has nothing to load. While

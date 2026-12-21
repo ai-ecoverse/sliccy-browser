@@ -61,6 +61,11 @@ public sealed record FolderState(
     [Resolved]
     public SpaceTextTone InkTone => DisplayColor.TextTone;
 
+    /// Whether collapsing every folder closes this one: an open folder, at
+    /// any depth. A group keeps its own state.
+    [Resolved]
+    public bool CollapsesWithAll => !IsGroup && !IsCollapsed;
+
     /// The folder as a menu that lists folders by their place draws it: its
     /// own symbol in its color, as the Mac's `BrowserFolderArtwork`.
     internal MenuIcon MenuArtwork => new TintedSymbolMenuIcon(DisplaySymbol, DisplayColor);
@@ -68,10 +73,6 @@ public sealed record FolderState(
     /// Whether the folder goes when its last tab leaves it: a folder of the
     /// open tabs does, and a saved folder stays empty.
     internal bool GoesWhenEmptied => !Location.IsDurable;
-
-    /// Whether collapsing every folder closes this one: an open folder, at
-    /// any depth. A group keeps its own state.
-    internal bool CollapsesWithAll => !IsGroup && !IsCollapsed;
 
     /// Whether Tidy files the open tabs of a topic named `matchKey` into this
     /// folder: a group Tidy made, at the top level of the open tabs, whose

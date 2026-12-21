@@ -8,20 +8,28 @@
     import { DeveloperPageModel } from "./DeveloperPageModel.svelte";
     import DeveloperSiteSettings from "./DeveloperSiteSettings.svelte";
 
-    let { model }: { model: DeveloperPageModel } = $props();
+    let { model, inAddressBar = false }: { model: DeveloperPageModel; inAddressBar?: boolean } = $props();
 </script>
 
-<div class="developer-toolbar" role="group" aria-label={DeveloperPageModel.label}>
+<div
+    class="developer-toolbar"
+    class:in-address-bar={inAddressBar}
+    role="group"
+    aria-label={DeveloperPageModel.label}
+    {@attach inAddressBar ? (toolbar) => model.observeAddressBar(toolbar) : undefined}
+>
     <div class="developer-controls">
         <ChromeButton
+            className="developer-direct"
             symbol="macbook.and.iphone"
             label={DeveloperPageModel.viewportLabel}
             pressed={!!model.state.viewport}
             hasPopup="menu"
             onClick={(button) => model.openViewport(button)}
         />
-        <span class="developer-divider" aria-hidden="true"></span>
+        <span class="developer-divider developer-direct" aria-hidden="true"></span>
         <ChromeButton
+            className="developer-direct"
             symbol="info.circle.fill"
             label={DeveloperPageModel.siteSettingsLabel}
             pressed={!!model.siteAnchor}
@@ -81,9 +89,52 @@
                 onClick={(button) => model.openTools(button)}
             />
         </div>
+        {#if inAddressBar}
+            <div class="developer-compact">
+                <ChromeButton
+                    symbol="ellipsis"
+                    label={DeveloperPageModel.toolsLabel}
+                    pressed={!!model.compactAnchor}
+                    hasPopup="dialog"
+                    onClick={(button) => model.toggleCompactTools(button)}
+                />
+            </div>
+        {/if}
     </div>
 </div>
 
+{#if inAddressBar && model.compactAnchor}
+    {@const anchor = model.compactAnchor}
+    <Popover
+        anchor={anchor.getBoundingClientRect()}
+        ignore={anchor}
+        label={DeveloperPageModel.toolsLabel}
+        edge="bottom"
+        onClose={() => model.closeCompactTools()}
+    >
+        <div class="compact-tools">
+            <ChromeButton
+                symbol="macbook.and.iphone"
+                label={DeveloperPageModel.viewportLabel}
+                pressed={!!model.state.viewport}
+                hasPopup="menu"
+                onClick={() => model.openViewport(anchor)}
+            />
+            <ChromeButton
+                symbol="info.circle.fill"
+                label={DeveloperPageModel.siteSettingsLabel}
+                hasPopup="dialog"
+                onClick={() => model.openSiteSettings(anchor)}
+            />
+            <ChromeButton
+                symbol="ellipsis"
+                label={DeveloperPageModel.toolsLabel}
+                hasPopup="menu"
+                onClick={() => model.openTools(anchor)}
+            />
+        </div>
+    </Popover>
+{/if}
 {#if model.siteAnchor}
     <DeveloperSiteSettings tools={model} anchor={model.siteAnchor} />
 {/if}
@@ -127,8 +178,19 @@
         border-bottom: 1px solid var(--crest-divider);
     }
 
+    .developer-toolbar.in-address-bar {
+        --fg: var(--crest-display-ink);
+        flex: 1 1 0;
+        min-width: 0;
+        height: var(--crest-layout-address-field-height);
+        border: 0;
+        border-radius: var(--crest-radius-control);
+        -webkit-app-region: initial;
+    }
+
     .developer-controls,
     .developer-actions,
+    .compact-tools,
     .viewport-fields {
         display: flex;
         align-items: center;
@@ -137,6 +199,12 @@
 
     .developer-controls {
         padding: var(--crest-space-small) var(--crest-space-medium);
+    }
+
+    .in-address-bar > .developer-controls {
+        height: 100%;
+        gap: var(--crest-space-extraSmall);
+        padding: 0 var(--crest-space-extraSmall);
     }
 
     .developer-controls :global(button),
@@ -180,8 +248,23 @@
         border-color: var(--crest-divider);
     }
 
-    .developer-overflow {
+    .developer-overflow,
+    .developer-compact {
         display: none;
+    }
+
+    @container (max-width: 190px) {
+        .in-address-bar .developer-compact {
+            display: block;
+        }
+        .in-address-bar :global(.developer-direct),
+        .in-address-bar .developer-overflow {
+            display: none;
+        }
+    }
+
+    .compact-tools {
+        padding: var(--crest-space-small);
     }
 
     @container (max-width: 420px) {

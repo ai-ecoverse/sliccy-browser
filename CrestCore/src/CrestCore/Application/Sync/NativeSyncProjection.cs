@@ -120,7 +120,7 @@ public static class NativeSyncProjection {
                     for (int j = 0; j < children.Length; j++) folderTokens[children[j].Id] = tokens[j];
                 }
                 foreach (var folder in display) {
-                    var value = Fields(byId[folder.Id], Copied(FolderPayload.Members));
+                    var value = SyncPayloadType.Folder.SpellingAdded(Fields(byId[folder.Id], Copied(FolderPayload.Members)));
                     value[StoredSessionCodec.Key.SpaceId] = space[StoredSessionCodec.Key.Id]!.DeepClone();
                     value[SyncPayload.Key.OrderToken] = folderTokens[folder.Id];
                     SyncedText.FolderTitle.Fit(value);

@@ -13,10 +13,6 @@ extension BrowserTabDragItem: BrowserSidebarDraggedItem {
     /// A tab morphs between its row, the pinned tile and the page card.
     var morphsIntoTarget: Bool { true }
 
-    /// A tab filed into a folder becomes one of the folder's rows, so a row's
-    /// own selection treatment is the honest preview of what release does.
-    var showsFolderDropHighlight: Bool { true }
-
     var showsFolderNestOutline: Bool { false }
 
     // MARK: - Actions - Lifting

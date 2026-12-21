@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "smooth-address-bar-move",
+      "category": "improved",
+      "message": "On Mac, moving the address bar between the sidebar and the top of the window plays smoothly at your display's full frame rate.",
+      "platforms": ["mac"]
+    }
+  ]
+}

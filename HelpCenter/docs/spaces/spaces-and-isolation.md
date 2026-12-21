@@ -5,7 +5,11 @@ slug: /spaces-and-isolation
 keywords: [Spaces, profiles, isolation, cookies, history, website data, accounts]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Spaces and profile isolation
+
+<HelpVideo id="tQ4AJAf0YIw" title="Walkthrough: Spaces and profile isolation" />
 
 A Crest Space is not only a group of tabs. It is a separate browsing profile with its own durable organization, runtime, and privacy boundary.
 
@@ -32,7 +36,7 @@ Switching changes the whole browser context. The visible tabs, history search, c
 
 ## Move a tab between Spaces
 
-Open the tab’s context menu and choose a destination, or drag it to another Space when the interface presents that destination. Crest moves the durable tab record and loads it inside the destination profile; it does not transfer the source Space’s cookies or signed-in session.
+Open the tab’s context menu and choose a Space from **Move to Space**, or drag the tab onto a Space in the Space picker. Crest moves the durable tab record and loads it inside the destination profile; it does not transfer the source Space’s cookies or signed-in session. Crest then switches to that Space and shows the tab; to stay where you are, turn off **Follow tabs moved to another Space** in **Settings → Tabs**. On Mac, you can also drag tabs onto a Space's card in the Space manager, which stays open.
 
 ## Delete a Space carefully
 

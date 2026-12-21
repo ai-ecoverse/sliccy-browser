@@ -141,7 +141,8 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(SettingsDestination.Search, Assert.IsType<PaletteSettingsMove>(destination.Primary.Move).Destination);
     }
 
-    /// A preview ranks the Space's remembered card, and cannot activate or learn a result.
+    /// A preview ranks for the Space's remembered card, which it lists as the Start Page shown in its place does, and cannot
+    /// activate or learn a result.
     [Fact]
     public void PalettePreviewRanksTheRememberedSpaceWithoutChangingIt() {
         var shown = Guid.NewGuid();
@@ -162,6 +163,7 @@ public sealed partial class BrowserContractsTests {
         var rows = Ranked(device.Query(question));
 
         Assert.DoesNotContain(rows, row => row.Row.Title == "First Space result");
+        Assert.Contains(rows, row => row.Row.Title == "Remembered");
         var result = Assert.Single(rows, row => row.Row.Title == "Neighbor result");
         var move = Assert.IsType<PaletteCommitMove>(result.Primary.Move);
         Assert.IsType<PaletteSourceChanged>(Assert.Throws<Rejected>(() =>
@@ -314,6 +316,38 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(new LoadPage(replacement, "https://destination.example"), binding.Commands[^1]);
         Assert.Equal(shown, device.Tab(window, space));
         Assert.Single(device.Authority.Current.ViewedSpace(space)!.Tabs);
+    }
+
+    [Theory]
+    [InlineData(true, true, "https://www.example.test/fr/", "https://example.test/fr/")]
+    [InlineData(true, false, "http://www.example.test:8080/fr/?lang=fr#intro", "http://example.test:8080/fr/?lang=fr#old")]
+    [InlineData(false, true, "https://www.example.test/fr/", "https://example.test/fr/")]
+    [InlineData(false, false, "http://www.example.test:8080/fr/?lang=fr#intro", "http://example.test:8080/fr/?lang=fr#old")]
+    public void DefaultPalettePickOpensTheExplicitWwwAddress(bool editsLocation, bool allowsCompletion, string typed, string visited) {
+        var shown = Guid.NewGuid();
+        var (session, space) = PaletteSession([OpenTab(shown, "Visited page", visited)], (visited, "Visited page", 3, 2, 1));
+        using var device = new TestDevice(session);
+        var binding = new RecordingEngine();
+        device.Register(binding);
+        var window = device.Open(space, (space, shown));
+        var page = device.ShowPage(window, space, shown, PageSnapshot.Blank);
+        var origin = new PaletteOrigin(window, space, shown, null, editsLocation ? PaletteSurface.Location : PaletteSurface.NewTab);
+
+        var frame = device.Query(Matching(origin, typed) with { AllowsCompletion = allowsCompletion });
+        var rows = Ranked(frame);
+        Assert.Equal(PaletteRowKind.OpenAddress, rows[0].Row.Kind);
+        Assert.Equal(typed, rows[0].Row.Address);
+        Assert.Equal(PaletteRowKind.Search, rows[1].Row.Kind);
+        var pick = Assert.IsType<PaletteCommitMove>(rows[0].Primary.Move).Commit;
+        device.Send(pick);
+
+        if (editsLocation) {
+            Assert.Equal(new LoadPage(page, typed), binding.Commands[^1]);
+        } else {
+            var opened = device.Authority.Current.ViewedSpace(space)!.Tabs.Single(tab => tab.Id == device.Tab(window, space));
+            Assert.NotEqual(shown, opened.Id);
+            Assert.Equal(typed, opened.Url);
+        }
     }
 
     /// A Start Page's field loads the address in the blank page a window keeps behind that Start Page, as iOS does,

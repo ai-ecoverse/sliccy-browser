@@ -48,7 +48,7 @@ import urllib.request
 from typing import Optional
 
 REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPOSITORY_ROOT / "Scripts"))
+sys.path.insert(0, str(REPOSITORY_ROOT / ".config/mise/lib"))
 from release_note_catalog import CatalogValidationError, ReleaseNoteEntry, read_catalog_at  # noqa: E402
 
 API = "https://api.appstoreconnect.apple.com"

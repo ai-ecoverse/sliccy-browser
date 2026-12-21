@@ -58,4 +58,9 @@ public sealed record PaletteAcceptMove() : PaletteMove;
 /// Moves to the next result while keeping focus in the field.
 public sealed record PaletteNextMove() : PaletteMove;
 
+/// Asks the host to confirm an external application handoff.
+/// `Origin`: The source of the pick.
+/// `Address`: The external-scheme URL to open.
+public sealed record PaletteOpenExternalMove(PaletteOrigin Origin, string Address) : PaletteMove;
+
 #endregion

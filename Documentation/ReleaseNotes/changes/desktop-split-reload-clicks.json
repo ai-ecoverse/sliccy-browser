@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-split-reload-clicks",
+      "category": "fixed",
+      "message": "Reload responds to clicks on either Split View card when the address bar is at the top of the window.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

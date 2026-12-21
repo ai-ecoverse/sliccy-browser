@@ -1,16 +1,15 @@
 import SwiftUI
 
-/// Animates the existing card without replacing its page or controls.
+/// Animates the existing card without replacing its page or controls, on
+/// SwiftUI's own clock, for a shell without a stage of its own.
 ///
-/// The clock that drives a released card's spring runs only while that
-/// spring settles. A clock left running over a card at rest kept the main
-/// process redrawing the open Peek for as long as it stayed open.
+/// A clock drives a released card's spring, and runs only while that spring
+/// settles: a clock left running over a card at rest kept the main process
+/// redrawing the open Peek for as long as it stayed open.
 struct BrowserTransientMotionTransform: ViewModifier {
     // MARK: - Variables
 
-    let state: BrowserPeekMotionState?
-    let containerSize: CGSize
-    let reduceMotion: Bool
+    let motion: BrowserTransientStageMotion
 
     /// The release whose spring has run its course, which redraws the card
     /// once more so its clock stops.
@@ -19,13 +18,19 @@ struct BrowserTransientMotionTransform: ViewModifier {
     // MARK: - Actions - Presentation
 
     func body(content: Content) -> some View {
-        let motionState = state
-        let size = containerSize
-        let shouldReduceMotion = reduceMotion
-        let pace = BrowserPeekPace.chosen
+        posed(content)
+    }
+
+    /// The card posed on each frame of SwiftUI's own clock while its spring
+    /// settles.
+    private func posed(_ content: Content) -> some View {
+        let motionState = motion.state
+        let size = motion.containerSize
+        let shouldReduceMotion = motion.reduceMotion
+        let pace = motion.pace
         let isSettling =
-            state?.releasedAt != settledRelease
-            && BrowserTransientMotion.isSettling(state, at: .now, reduceMotion: reduceMotion, pace: pace)
+            motionState?.releasedAt != settledRelease
+            && BrowserTransientMotion.isSettling(motionState, at: .now, reduceMotion: shouldReduceMotion, pace: pace)
         // Keep the native page attached while the outgoing card fades: the
         // clock pauses rather than leaving the card's tree.
         return TimelineView(
@@ -46,8 +51,8 @@ struct BrowserTransientMotionTransform: ViewModifier {
                     .opacity(pose.opacity)
             }
         }
-        .task(id: state?.releasedAt) {
-            guard let releasedAt = state?.releasedAt else { return }
+        .task(id: motionState?.releasedAt) {
+            guard let releasedAt = motionState?.releasedAt else { return }
             let remaining = BrowserTransientMotion.settledAt(releasedAt, pace: pace).timeIntervalSinceNow
             if remaining > 0 {
                 do { try await Task.sleep(for: .seconds(remaining)) } catch { return }

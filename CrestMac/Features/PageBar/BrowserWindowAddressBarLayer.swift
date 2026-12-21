@@ -4,11 +4,12 @@ import SwiftUI
 /// the address bar is on top.
 ///
 /// The bar stands in the window rather than in the Space pager, like the
-/// sidebar's field, so it stays put while Spaces page underneath, and it shares
-/// the sidebar field's identity so the two placements carry one field between
-/// them. This layer is the one reader of what a tab switch changes here, the
-/// shown page and whether it is a split, so a switch redraws the layer rather
-/// than the whole window.
+/// sidebar's field, so it stays put while Spaces page underneath. It arrives
+/// and leaves on a ``BrowserChromeMorphStage`` as the sidebar's strip leaves
+/// and arrives, so the address bar moves between them without SwiftUI laying
+/// either out while it does. This layer is the one reader of what a tab
+/// switch changes here, the shown page and whether it is a split, so a switch
+/// redraws the layer rather than the whole window.
 ///
 /// It steps aside, without leaving, for what draws over the page: a Peek of
 /// the shown tab, and a swipe bringing a split into view, whose cards carry
@@ -53,17 +54,25 @@ struct BrowserWindowAddressBarLayer: View {
         .onDisappear { swipe.disconnect() }
     }
 
-    @ViewBuilder
     private var bar: some View {
         let isShown = model.showsWindowTopBar && model.pages.activePage?.isContentFullscreen != true
         let sidebarOnRight = BrowserDeviceAppearanceStore.shared.sidebarOnRight
-        ZStack {
-            if isShown, let space = model.browser.shownSpace {
-                BrowserWindowAddressBar(model: model, space: space, commandSurfaceNamespace: commandSurfaceNamespace)
-                    .transition(BrowserWindowChromeMorph.topBarTransition(fromLeading: !sidebarOnRight))
+        return BrowserChromeMorphStage(
+            key: isShown,
+            travel: { _ in BrowserWindowChromeMorph.topBarTravel(fromLeading: !sidebarOnRight) },
+            spring: reduceMotion ? nil : CrestMotion.chromeSpring
+        ) { shows in
+            if shows, let space = model.browser.shownSpace {
+                BrowserWindowAddressBar(
+                    model: model, space: space, commandSurfaceNamespace: commandSurfaceNamespace,
+                    acceptsInput: isShown && !stepsAside
+                )
+                .allowsHitTesting(!stepsAside)
+                .accessibilityHidden(stepsAside)
             }
         }
-        .animation(CrestMotion.chrome.unlessReducingMotion(reduceMotion), value: isShown)
+        // The bar's top stays where it stands while it leaves.
+        .frame(height: BrowserPageBarMetrics.topSectionHeight, alignment: .top)
     }
 
     /// Whether something drawn over the page has the top of it now.

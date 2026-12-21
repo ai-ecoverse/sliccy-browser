@@ -24,23 +24,28 @@ internal static partial class StoredSessionCodec {
     /// A Space's browsing preferences. The selection falls back to the legacy
     /// provider member, a custom engine without a readable identity is left out,
     /// a Space an older release stored searches and suggests as it chose rather
-    /// than following the default, a missing cleanup policy is twelve hours and
-    /// an unknown one never cleans.
+    /// than following the default, and its cleanup is as `DecodeCurrentTabCleanup`
+    /// reads it.
     internal static BrowsingPreferences DecodeBrowsingPreferences(JsonNode? node) {
         var value = Object(node);
         var retention = value[Key.DataRetention] as JsonObject;
         DataRetention Kept(string key) => DataRetention.Named(TolerantText(retention?[key])) ?? DataRetention.Forever;
-        var cleanup = value[Key.CurrentTabCleanupPolicy] is { } stored
-            ? CurrentTabCleanup.Named(TolerantText(stored)) ?? CurrentTabCleanup.Never : CurrentTabCleanup.After12Hours;
         var (builtIn, custom) = SearchSelection(TolerantText(value[Key.SelectedSearchProviderId])
             ?? TolerantText(value[Key.LegacySearchProvider]));
         return new(builtIn, custom,
             [.. Items(value[Key.CustomSearchProviders]).OfType<JsonObject>().Select(CustomSearchProvider).OfType<CustomSearchProvider>()],
             TolerantFlag(value[Key.SearchSuggestionsEnabled]) ?? false, TolerantFlag(value[Key.SearchFollowsDefault]) ?? false,
-            TolerantFlag(value[Key.SuggestionsFollowDefault]) ?? false, cleanup,
+            TolerantFlag(value[Key.SuggestionsFollowDefault]) ?? false, DecodeCurrentTabCleanup(value),
             ContentBlockingPolicy.Named(TolerantText(value[Key.ContentBlockingPolicy])) ?? ContentBlockingPolicy.Balanced,
             new(Kept(Key.History), Kept(Key.Archive), Kept(Key.Downloads)));
     }
+
+    /// The tab cleanup a Space's browsing preferences choose: twelve hours when
+    /// there are none or they name no policy, and never for one this build does
+    /// not know.
+    internal static CurrentTabCleanup DecodeCurrentTabCleanup(JsonNode? preferences) =>
+        (preferences as JsonObject)?[Key.CurrentTabCleanupPolicy] is { } stored
+            ? CurrentTabCleanup.Named(TolerantText(stored)) ?? CurrentTabCleanup.Never : DefaultBrowsingPreferences.CurrentTabCleanup;
 
     /// The engine a stored selection names: a built-in's spelling, or `custom:`
     /// and a custom engine's identity. One this build cannot read selects Google.

@@ -10,7 +10,6 @@ import SwiftUI
 struct BrowserRootPageSurface: View, @MainActor Equatable {
     @Environment(\.spaceContentPresentation) private var contentPresentation
     @Environment(\.browserMacWindows) private var windows
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let model: BrowserRootModel
     let space: SpaceModel
     let isSelectedSpace: Bool
@@ -184,6 +183,7 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
                             },
                             previewsStartPage: previewsStartPage
                         )
+                        .environment(\.windowBarHostsDeveloperToolbar, isAddressBarOnTop)
                     }
                 }
             )

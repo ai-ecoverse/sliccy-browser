@@ -145,8 +145,8 @@ public sealed class UtilityListTests {
     }
 
     /// The Library lists a Space's archived tabs, its history and its
-    /// downloads together, newest first, and leaves out a visit to an address
-    /// an archived tab already holds, so a closed page shows once.
+    /// downloads together, newest first, and combines an archived page and
+    /// its visit at the more recent time while keeping both records.
     [Fact]
     public void TheLibraryListsArchiveHistoryAndDownloadsOnceEach() {
         var profileId = Guid.NewGuid();
@@ -161,9 +161,53 @@ public sealed class UtilityListTests {
 
         var rows = Assert.Single(Sections(Read(app, workspace, space, UtilitySurface.Library)).Sections).Rows;
 
-        Assert.Equal([typeof(DownloadUtilityRow), typeof(HistoryUtilityRow), typeof(ArchiveUtilityRow)],
+        Assert.Equal([typeof(ArchiveUtilityRow), typeof(DownloadUtilityRow), typeof(HistoryUtilityRow)],
             rows.Select(row => row.GetType()));
-        Assert.Equal("Open visited", English.Read(Assert.IsType<HistoryUtilityRow>(rows[1]).AccessibilityLabel));
+        Assert.Equal("Open visited", English.Read(Assert.IsType<HistoryUtilityRow>(rows[2]).AccessibilityLabel));
+    }
+
+    [Fact]
+    public void ClearingTheReviewedViewKeepsUnmatchedRecordsAndRunningDownloads() {
+        var profile = Guid.NewGuid();
+        var (app, workspace, space) = Seeded(DevicePlatform.Desktop, [
+            Archived("A", "https://closed.example/#section", Now.AddDays(-2), ArchiveReason.Closed)
+        ], [Visit("closed", Now), Visit("other", Now) with { Title = "closed.example" }, Visit("closed", Now.AddDays(-3))],
+            profile);
+        using var disposal = app;
+        var file = Guid.NewGuid();
+        app.Send(new BeginDownload(file, profile, "a.pdf", Now, false));
+        app.Send(new AssessDownloadRisk(file, new DownloadRiskAssessment("a.pdf", []), "closed.example"));
+        app.Send(new FinishDownload(file, 14));
+        app.Send(new BeginDownload(Guid.NewGuid(), profile, "b.pdf", Now, false));
+        LibraryChip host = new(LibraryField.Website, null, "closed.example", false, null, null);
+        var all = Sections(Read(app, workspace, space, UtilitySurface.Library, chips: [host]));
+        Assert.Single(all.Selection.Downloads);
+        var outdated = all.Selection with {
+            Downloads = [new LibraryRecord(file, Now.AddMinutes(-1))]
+        };
+        app.Send(new ClearLibrary(workspace, space, UtilitySurface.Downloads, outdated));
+        Assert.Single(Sections(Read(app, workspace, space, UtilitySurface.Downloads)).Selection.Downloads);
+        app.Send(new ClearLibrary(workspace, space, UtilitySurface.Downloads, all.Selection));
+        Assert.Single(Sections(Read(app, workspace, space, UtilitySurface.Downloads)).Sections.Single().Rows);
+        LibraryChip today = new(LibraryField.Date, UtilityFilter.RecentToday, "", false, null, null);
+        var recent = Sections(Read(app, workspace, space, UtilitySurface.Library, chips: [host, today]));
+        Assert.Single(recent.Selection.History);
+        Assert.Empty(recent.Selection.Archive);
+        var paired = Sections(Read(app, workspace, space, UtilitySurface.Library, chips: [host]));
+        var pairedRow = Assert.IsType<ArchiveUtilityRow>(Assert.Single(Assert.Single(paired.Sections).Rows));
+        Assert.Equal(Now, pairedRow.History?.LastVisitedAt);
+        Assert.Equal(2, pairedRow.Visits.Count);
+        Assert.Equal(2, paired.Selection.History.Count);
+        Assert.Single(paired.Selection.Archive);
+        app.Send(new ClearLibrary(workspace, space, UtilitySurface.Library, recent.Selection));
+        var earlier = Sections(Read(app, workspace, space, UtilitySurface.Library, chips: [host]));
+        Assert.Equal(Now.AddDays(-3),
+            Assert.IsType<ArchiveUtilityRow>(Assert.Single(Assert.Single(earlier.Sections).Rows)).History?.LastVisitedAt);
+        app.Send(new ClearLibrary(workspace, space, UtilitySurface.Library, earlier.Selection));
+        var remaining = Sections(Read(app, workspace, space, UtilitySurface.Library));
+        Assert.Empty(remaining.Selection.Archive);
+        Assert.Equal("https://other.example/", remaining.Sections.SelectMany(section => section.Rows)
+            .OfType<HistoryUtilityRow>().Single().HistoryEntry.Url);
     }
 
     /// A history row gives its host, and how often it was visited once that is
@@ -296,12 +340,13 @@ public sealed class UtilityListTests {
     /// read back as a platform receives it. The person's calendar is UTC
     /// unless `now` and `utcOffsetMinutes` say otherwise.
     private static UtilityListAnswer Read(CrestApp app, Guid workspaceId, Guid spaceId, UtilitySurface surface,
-        string search = "", UtilityFilter? filter = null, DateTimeOffset? now = null, int utcOffsetMinutes = 0) {
+        string search = "", UtilityFilter? filter = null, DateTimeOffset? now = null, int utcOffsetMinutes = 0,
+        IReadOnlyList<LibraryChip>? chips = null) {
         var offset = TimeSpan.FromMinutes(utcOffsetMinutes);
         var localNow = (now ?? Now).ToOffset(offset);
         var localMidnight = new DateTimeOffset(localNow.Year, localNow.Month, localNow.Day, 0, 0, 0, offset);
         var answer = app.Query(new UtilityList(workspaceId, spaceId, surface, filter ?? UtilityFilter.Everything, search,
-            localNow, localMidnight, localMidnight.AddDays(1), utcOffsetMinutes));
+            localNow, localMidnight, localMidnight.AddDays(1), utcOffsetMinutes, chips));
         return RoundTrip(answer, ContractCodec.WriteUtilityListAnswer, ContractCodec.ReadUtilityListAnswer);
     }
 

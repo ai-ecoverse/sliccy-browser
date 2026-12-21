@@ -64,12 +64,23 @@ struct BrowserPageBar<Field: View, Extensions: View, LeadingAccessory: View, Tra
                         BrowserWindowTitleBarControlArea()
                             .accessibilityHidden(true)
                     }
+                    // The field's area keeps the presses of everything in it.
+                    .environment(\.guardsTitleBarInput, false)
                 extensions
+                    .background {
+                        BrowserWindowTitleBarControlArea()
+                            .accessibilityHidden(true)
+                    }
             }
             .layoutPriority(1)
             trailingAccessory
+                .background {
+                    BrowserWindowTitleBarControlArea()
+                        .accessibilityHidden(true)
+                }
                 .layoutPriority(1)
         }
+        .environment(\.guardsTitleBarInput, true)
         .padding(.leading, metrics.leadingPadding + windowControlsClearance)
         .padding(.trailing, metrics.trailingPadding)
         .padding(.top, metrics.topPadding)

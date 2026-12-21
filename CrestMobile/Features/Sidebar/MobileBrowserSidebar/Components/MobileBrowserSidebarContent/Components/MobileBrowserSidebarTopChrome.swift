@@ -2,7 +2,6 @@ import SwiftUI
 
 struct MobileBrowserSidebarTopChrome: View {
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
-    @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
     let configuration: MobileBrowserSidebarContentConfiguration
 
     var body: some View {
@@ -28,11 +27,8 @@ struct MobileBrowserSidebarTopChrome: View {
                 BrowserUtilitySearchToolbar(
                     surface: utilitySurface,
                     searchText: configuration.context.utilitySearchText,
-                    filter: configuration.context.utilityFilter,
                     morphNamespace: configuration.compactChromeNamespace,
-                    morph: .utilitySearch(spaceID: selectedSpaceID),
-                    clearHistory: confirmClearHistory,
-                    layout: $appearance.libraryLayout
+                    morph: .utilitySearch(spaceID: selectedSpaceID)
                 )
                 .padding(.horizontal, BrowserSidebarMetrics.layerInset)
                 .padding(.bottom, CrestSpacing.extraSmall)
@@ -119,7 +115,10 @@ struct MobileBrowserSidebarTopChrome: View {
     private var navigationPort: BrowserSidebarNavigationPort {
         BrowserSidebarNavigationPort(
             pageActions: selectedPageActions,
-            showHistory: configuration.context.chromeActions.presentHistory
+            showHistory: { [context = configuration.context] in
+                guard let space = context.browser.shownSpace else { return }
+                context.chromeActions.presentHistory(BrowserSpaceRuntimeAssignment(space: space))
+            }
         )
     }
 
@@ -169,14 +168,5 @@ struct MobileBrowserSidebarTopChrome: View {
     /// to the selected Space.
     private var selectedSpaceID: UUID {
         configuration.context.browser.selectedSpaceID
-    }
-
-    /// The toolbar sits above the pager, so the Space it clears is the selected
-    /// one. The root refuses the request unless that Space is still reachable.
-    private func confirmClearHistory() {
-        guard let space = configuration.context.browser.shownSpace else {
-            return
-        }
-        configuration.context.confirmClearHistory(space)
     }
 }

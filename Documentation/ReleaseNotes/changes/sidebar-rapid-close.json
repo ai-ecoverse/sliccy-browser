@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-rapid-close",
+      "category": "fixed",
+      "message": "You can close several tabs in a row by clicking the same spot in the sidebar.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "pin-highlight-color-blend",
+      "category": "improved",
+      "message": "The sidebar highlight blends from one pinned tab’s color to the next as it moves.",
+      "platforms": ["mac"]
+    }
+  ]
+}

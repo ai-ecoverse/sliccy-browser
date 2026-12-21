@@ -58,8 +58,12 @@ final class MobileCloudSyncLifecycle {
     /// suspends the app. A window going to the background calls it once its
     /// edits are saved and staged, inside the background task that keeps the
     /// app running, and it returns once the sync finishes or `sendLimit`
-    /// passes. A sync the limit cuts short goes on while the app runs, and the
-    /// next one finishes what it left.
+    /// passes. A sync already under way may have sent before those edits, so
+    /// the core syncs again once it ends, and this waits for that one too. A
+    /// sync the limit cuts short goes on while the app runs, and the next one
+    /// finishes what it left. The core leaves iCloud's word for what it saved
+    /// to a later save, which a suspended app may never reach, so this saves it
+    /// before it returns.
     func sendPendingChanges() async {
         guard let pending = try? core.query(PendingUploads()), !pending.records.isEmpty else { return }
         let (finished, finish) = AsyncStream.makeStream(of: Void.self)
@@ -73,6 +77,7 @@ final class MobileCloudSyncLifecycle {
         }
         for await _ in finished {}
         deadline.cancel()
+        await core.flushPendingSaves()
     }
 
     /// Fetches what other devices sent and sends this device's edits, unless a

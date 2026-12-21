@@ -15,16 +15,6 @@ enum BrowserTabDragPreviewLayout {
         BrowserChromeLayout.sidebarMaximumWidth
         - sourceHorizontalInsets
 
-    static func rowWidth(forSourceWidth sourceWidth: CGFloat) -> CGFloat {
-        guard sourceWidth.isFinite,
-            sourceWidth >= BrowserChromeLayout.sidebarMinimumWidth,
-            sourceWidth <= BrowserChromeLayout.sidebarMaximumWidth
-        else {
-            return defaultRowWidth
-        }
-        return resolvedRowWidth(sourceWidth - sourceHorizontalInsets)
-    }
-
     static func resolvedRowWidth(_ proposedWidth: CGFloat) -> CGFloat {
         min(max(proposedWidth, rowSize.width), maximumRowWidth)
     }
@@ -82,37 +72,8 @@ enum BrowserTabDragPreviewLayout {
         )
     }
 
-    /// The row-to-pinned-tile morph, which is what a preview shows unless a
-    /// caller names another destination. Kept as its own entry point so the
-    /// oldest and most-seen morph in the app is expressed exactly as it always
-    /// was, and so the mobile previews that only know a placement keep working.
-    static func metrics(
-        progress: CGFloat,
-        rowWidth: CGFloat = rowSize.width
-    ) -> BrowserTabDragPreviewMetrics {
-        metrics(
-            from: .row,
-            to: .pinnedTile,
-            progress: progress,
-            rowWidth: rowWidth
-        )
-    }
-
     static func progress(for placement: TabPlacement) -> CGFloat {
         placement.isGrid ? 1 : 0
-    }
-
-    /// The fraction of the preview held by the pointer, along one axis.
-    ///
-    /// It starts as wherever the row was grabbed and drifts to the middle as the
-    /// new shape forms, so a shrinking preview shrinks around the cursor instead
-    /// of sliding out from under it.
-    static func anchorFraction(
-        grabbed: CGFloat,
-        progress: CGFloat
-    ) -> CGFloat {
-        let clamped = min(max(grabbed, 0), 1)
-        return clamped + ((0.5 - clamped) * min(max(progress, 0), 1))
     }
 
     private static func lerp(

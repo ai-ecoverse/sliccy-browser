@@ -15,8 +15,10 @@ remain the base contract.
 ## Before you start
 
 1. Read `CONTRIBUTING.md` and `AGENTS.md` at the repository root.
-2. Run `Scripts/bootstrap.sh` once per clone. It generates the Xcode project
-   and verifies this skill is linked for Claude Code.
+2. Run `mise install` and `mise run bootstrap` once per clone, and
+   `mise run bootstrap` again after pulling. It generates the untracked
+   contract sources and the Xcode project, and verifies this skill is linked
+   for Claude Code.
 3. Work from the issue or the maintainer's description. Keep the pull request
    to that one outcome.
 4. Someone who isn't a vetted contributor can have only one pull request
@@ -56,8 +58,8 @@ type you touch. The rules that matter most:
 - **Touch-only.** Apply the layout to the files your change touches. A feature
   pull request never carries a repository-wide reformatting pass.
 - **Formatters and builds.** Before finishing, run
-  `Scripts/check-swift-format.sh` for Swift changes,
-  `Scripts/control-plane/lint-dotnet.sh` for CrestCore changes, the desktop
+  `mise run lint:swift` for Swift changes,
+  `mise run lint:dotnet` for CrestCore changes, the desktop
   interface's gates (below) for TypeScript and Svelte changes, and build the
   affected targets.
 
@@ -225,14 +227,15 @@ Windows Hello, it follows the platform.
   `["mac", "ios"]`, since no list means every platform). It never touches
   `Config/Version.xcconfig` or `CURRENT_PROJECT_VERSION`: each commit on
   `main` takes its version from git when it merges. After committing, pass
-  `python3 Scripts/release_note_catalog.py --pull-request origin/main`.
+  `mise run notes:check`.
 - **One focused pull request.** No scope widening and no drive-by refactors.
   When a change regenerates `CrestShared/Resources/Localizable.xcstrings`,
   the regenerated catalog is part of that change. Edit `project.yml` and run
-  `xcodegen generate`; never hand-edit the Xcode project.
+  `mise run bootstrap`; the Xcode project is generated and not tracked.
 - **Engine inputs need a maintainer.** Changes under
   `CrestEngines/Chromium` (patches, overlay, the host header, the
-  control-plane prepare, apply, configure and build scripts) require a
+  `engine:prepare`, `engine:apply`, `engine:configure` and `engine:build`
+  tasks) require a
   prebuilt engine that only maintainers can publish. Each host's engine is
   keyed only on what it compiles: desktop shell code belongs in
   `Layers/Desktop` and Windows-only code in `Layers/Windows`, never in the
@@ -301,7 +304,7 @@ Windows Hello, it follows the platform.
 - [ ] Every address handed to another app is a `BrowserCopiedLink`.
 - [ ] No new windows, ad-hoc fills or modal notices; every menu item has an icon.
 - [ ] Tests only for silent-breaking contracts; probes removed.
-- [ ] One new release-note fragment, no version change, and `release_note_catalog.py --pull-request` passes.
+- [ ] One new release-note fragment, no version change, and `mise run notes:check` passes.
 - [ ] Pull request lists what ran, and both AI usage boxes are ticked.
 - [ ] Visual changes are shown in screenshots attached to the pull request.
 - [ ] Test copies of Crest are quit, unregistered and deleted.

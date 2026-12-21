@@ -152,6 +152,12 @@ struct BrowserSidebarListContext {
         pageAccess.audioSpectrum(runtimeAssignment(of: tabID))
     }
 
+    /// Closes a current tab for the Space this row represents.
+    @MainActor func closeTab(_ tabID: UUID, matching assignment: BrowserSpaceRuntimeAssignment) {
+        guard isCurrent(assignment) else { return }
+        browser.closeTab(tabID, matching: assignment)
+    }
+
     @MainActor func unload(_ tabID: UUID) {
         unload([tabID])
     }
@@ -159,7 +165,7 @@ struct BrowserSidebarListContext {
     /// Unloads the tabs together, so their pages are asked once whether they
     /// may go.
     @MainActor func unload(_ tabIDs: [UUID]) {
-        pageAccess.unloadPages(tabIDs, assignment)
+        pageAccess.unloadPages(tabIDs, assignment) {}
     }
 
     @MainActor func pullNewIcon(_ tabID: UUID) {

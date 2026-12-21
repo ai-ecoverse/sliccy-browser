@@ -78,6 +78,9 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
     /// replaced must not end it.
     private var settlementEpoch: UInt = 0
     private var maximumTrackingSpeed: CGFloat { bounds.width * SpacePagerSettlement.trackingPagesPerSecond }
+    /// The height of the address band over the pager as the pager last saw
+    /// it.
+    private var addressBandHeight: CGFloat?
     private lazy var frameObserver = SpacePagerFrameObserver { [weak self] interval in
         self?.advanceFrame(interval: interval)
     }
@@ -110,6 +113,18 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
     private var liesInWindow: Bool {
         guard let content = window?.contentView, bounds.width > 0 else { return false }
         return convert(bounds, to: content).intersection(content.bounds).width > bounds.width / 2
+    }
+
+    /// Glides the pages from where they stood to where they now lie when the
+    /// address band over the pager changes height, from wherever a glide
+    /// still under way shows them.
+    func follow(_ band: SpacePagerAddressBand?) {
+        guard let band else { return }
+        defer { addressBandHeight = band.height }
+        guard let before = addressBandHeight, before != band.height, let spring = band.spring else { return }
+        layer?.glideSublayers(
+            from: CGSize(width: 0, height: before - band.height), along: spring,
+            step: BrowserStagePiece.frameStep(on: window?.screen))
     }
 
     func update(
@@ -154,7 +169,10 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
         self.makeRoot = makeRoot
 
         if invalidatesMotion {
-            cancelMotion()
+            // Reconcile the hosts below before updating visibility. Hiding a
+            // removed Space here makes AppKit search for a new key view while
+            // SwiftUI is still updating the pager.
+            resetMotion()
             gesture.cancelCurrentGesture()
             presentationSpaceID = selectedSpaceID
             expectedSelection = nil
@@ -467,14 +485,18 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
     }
 
     func cancelMotion() {
+        resetMotion()
+        positionHosts()
+        updateAccessibility()
+    }
+
+    private func resetMotion() {
         stopPresentationSampling()
         generation &+= 1
         motion = nil
         jump = nil
         stopHostAnimations()
         releaseSharedBand()
-        positionHosts()
-        updateAccessibility()
     }
 
     // MARK: - Actions - Choosing
@@ -768,7 +790,7 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
 
     /// Finishes the motion once the settling animations installed now end. A
     /// slide re-aimed later replaces them, and their end no longer counts.
-    private func settlementFinish(_ transition: SpacePagerSettlement, destination: UUID) -> () -> Void {
+    private func settlementFinish(_ transition: SpacePagerSettlement, destination: UUID) -> @Sendable () -> Void {
         settlementEpoch &+= 1
         let epoch = settlementEpoch
         let token = transition.generation
@@ -928,7 +950,7 @@ final class SpacePagerViewport<Content: View>: NSView, SpacePagerChooser {
             if let host = hosts[key] {
                 let changed = refreshingAll || space.id == id || builtSelections[key] != isSelected
                 if refreshContent && changed || host.hostingView.rootView.assignment != key {
-                    host.hostingView.rootView = makeRoot(space, isSelected)
+                    host.root = makeRoot(space, isSelected)
                     builtSelections[key] = isSelected
                 }
             } else {

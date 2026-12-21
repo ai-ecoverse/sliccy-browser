@@ -106,6 +106,11 @@ export class WindowCommandContext {
         this.sidebar.revealForSpaceShortcut();
     }
 
+    /** Scrolls the sidebar to the tab the window stepped to. */
+    public revealSidebarTab(spaceId: string, tabId: string): Promise<void> {
+        return this.sidebar.revealTab(spaceId, tabId);
+    }
+
     /** What only the window knows of the page `pageId` and of itself. */
     private facts(pageId: string | null, readerPageId: string | null): CommandPageFacts {
         const page = pageId ? this.session.core.state.pages.get(pageId) : undefined;

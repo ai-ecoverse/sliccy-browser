@@ -13,6 +13,10 @@ protocol WebKitPageHosting: BrowserPromptPresenting {
     /// load.
     func prepareToLoad(_ url: URL)
 
+    /// The page asked WebKit to load `url`, or to step through its history to
+    /// it, and that navigation has not begun.
+    func navigationRequested(to url: URL?)
+
     /// Media in the page started, stopped or ended, so the page asks WebKit
     /// what it runs now and tells the core when that changed.
     func mediaActivityMayHaveChanged()

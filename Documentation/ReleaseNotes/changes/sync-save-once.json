@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sync-save-once",
+      "category": "improved",
+      "platforms": ["mac", "ios"],
+      "message": "With iCloud sync on, a page that keeps changing its title no longer makes Crest save its sync data twice in a row."
+    }
+  ]
+}

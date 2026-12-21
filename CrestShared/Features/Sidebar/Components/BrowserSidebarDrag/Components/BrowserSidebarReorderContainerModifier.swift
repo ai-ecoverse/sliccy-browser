@@ -14,6 +14,7 @@ struct BrowserSidebarReorderContainerModifier: ViewModifier {
     @Environment(\.browserSidebarScrollContentSpace) private var scrollContentSpace
     @Environment(\.browserSidebarUsesVirtualRowGeometry) private var usesVirtualRowGeometry
     @Environment(\.browserSidebarWindowDrop) private var windowDrop
+    @Environment(\.browserInteractionCapabilities) private var capabilities
 
     /// Identity for this row's registration. A row that changes section keeps
     /// its item identity but is a different view on either side of the move, and
@@ -48,6 +49,13 @@ struct BrowserSidebarReorderContainerModifier: ViewModifier {
         return state.rowGapSlot(for: item.id).bottomSpace
     }
     private var hidesSource: Bool { isEnabled && state.hidesSource(item) }
+
+    /// The height a lifted row's slot closes to. A list a finger scrolls makes
+    /// its rows lazily, and a lazy stack whose first visible place is a row of
+    /// no height loses a row as that one moves away, so there the slot keeps a
+    /// point. Less than half of one still loses rows. The Mac's native list
+    /// makes its own rows.
+    private var closedSlotHeight: CGFloat { capabilities.supportsTouch ? 1 : 0 }
 
     @ViewBuilder
     func body(content: Content) -> some View {
@@ -95,7 +103,8 @@ struct BrowserSidebarReorderContainerModifier: ViewModifier {
                 .opacity(hidesSource ? 0 : 1)
                 .animation(nil, value: hidesSource)
                 .frame(
-                    height: isLifted && state.isLayoutActive && !section.usesGridOrdering ? 0 : nil, alignment: .top
+                    height: isLifted && state.isLayoutActive && !section.usesGridOrdering ? closedSlotHeight : nil,
+                    alignment: .top
                 )
                 .modifier(BrowserSidebarLandingReadinessObserver(landingRevealID: landingRevealID, state: state))
                 .overlay(alignment: indicatorAlignment) {
@@ -176,6 +185,12 @@ private struct BrowserSidebarReorderRowGeometryObserver: ViewModifier {
     let windowDrop: BrowserSidebarWindowDrop?
     let usesVirtualRowGeometry: Bool
 
+    @Environment(\.browserSidebarSelectionStage) private var selectionStage
+
+    /// What the row last measured. A row that leaves the screen and comes back
+    /// in the same place measures nothing new, so it registers this again.
+    @State private var measuredRow: BrowserSidebarReorderRow?
+
     @ViewBuilder
     func body(content: Content) -> some View {
         if usesVirtualRowGeometry {
@@ -196,29 +211,43 @@ private struct BrowserSidebarReorderRowGeometryObserver: ViewModifier {
                         id: item.id, space: item.spaceAssignment, section: section,
                         frame: frame, parentItemID: parentItemID)
                 } action: { row in
+                    measuredRow = row
                     guard let row else {
-                        state.removeRow(item.id, owner: identity)
+                        removeRow(item.id)
                         return
                     }
-                    // While lifted, this row's reported frame follows the pointer.
-                    // Registering it would re-sort the section under the drag and
-                    // corrupt the slot indices, so keep the frame it lifted from.
-                    guard !isLifted else { return }
-                    let globalRow = state.register(
-                        row: row,
-                        owner: identity,
-                        scrollRegionID: scrollRegionID,
-                        isContentRelative: scrollContentSpace != nil
-                    )
-                    windowDrop?.didMeasureRow(globalRow)
+                    register(row)
+                }
+                .onAppear {
+                    if let measuredRow, measuredRow.id == item.id { register(measuredRow) }
                 }
                 .onChange(of: item.id) { oldID, _ in
-                    state.removeRow(oldID, owner: identity)
+                    removeRow(oldID)
                 }
                 .onDisappear {
-                    state.removeRow(item.id, owner: identity)
+                    removeRow(item.id)
                 }
         }
+    }
+
+    private func register(_ row: BrowserSidebarReorderRow) {
+        // While lifted, this row's reported frame follows the pointer.
+        // Registering it would re-sort the section under the drag and
+        // corrupt the slot indices, so keep the frame it lifted from.
+        guard !isLifted else { return }
+        let globalRow = state.register(
+            row: row,
+            owner: identity,
+            scrollRegionID: scrollRegionID,
+            isContentRelative: scrollContentSpace != nil
+        )
+        windowDrop?.didMeasureRow(globalRow)
+        selectionStage?.rowDidMove?(item.id)
+    }
+
+    private func removeRow(_ id: BrowserSidebarReorderItemID) {
+        state.removeRow(id, owner: identity)
+        selectionStage?.rowDidMove?(id)
     }
 }
 

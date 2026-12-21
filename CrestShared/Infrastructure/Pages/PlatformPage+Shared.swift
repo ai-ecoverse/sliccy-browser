@@ -100,6 +100,15 @@ extension BrowserPlatformPage {
         credentialState.dismissFillRequest()
     }
 
+    /// Closes the fill popup as the person asked, and keeps it closed until
+    /// they leave its field.
+    func closeCredentialPopup() {
+        let target = credentialState.fillRequest.flatMap { credentialState.fillTarget(for: $0.id) }
+        credentialState.dismissFillRequest()
+        guard let target, let evaluate = credentialEvaluator else { return }
+        Task { @MainActor in await credentialSession.keepClosed(at: target, evaluate: evaluate) }
+    }
+
     func dismissCredentialSaveCandidate() {
         credentialState.dismissSaveCandidate()
     }

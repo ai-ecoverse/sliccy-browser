@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "saved-login-fills-its-own-form",
+      "category": "fixed",
+      "platforms": ["mac", "ios"],
+      "message": "Filling a saved login checks that the page still shows the form you chose it for."
+    },
+    {
+      "id": "certificate-warning-names-its-own-site",
+      "category": "fixed",
+      "platforms": ["mac", "ios"],
+      "message": "Going on past a certificate warning trusts only the site the warning is about."
+    },
+    {
+      "id": "very-long-page-titles",
+      "category": "fixed",
+      "platforms": ["mac", "ios"],
+      "message": "Very long page titles are shortened."
+    }
+  ]
+}

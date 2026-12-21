@@ -348,7 +348,9 @@ final class BrowserDialogPresenter {
     func presentExternalApplicationPermission(
         origin: SiteOrigin,
         destinationURL: URL,
-        spaceName: String
+        spaceName: String,
+        on window: NSWindow? = nil,
+        dismissal: BrowserPromptDismissal? = nil
     ) async -> BrowserExternalSchemePromptResponse {
         let scheme = destinationURL.scheme?.lowercased() ?? "link"
         return await withCheckedContinuation { continuation in
@@ -363,7 +365,7 @@ final class BrowserDialogPresenter {
             alert.addButton(withTitle: String(localized: "Open"))
             alert.addButton(withTitle: String(localized: "Always Allow in \(spaceName)"))
             alert.addButton(withTitle: String(localized: "Cancel"))
-            present(alert) { response in
+            present(alert, on: window, dismissal: dismissal) { response in
                 switch response {
                 case .alertFirstButtonReturn:
                     continuation.resume(returning: .open)

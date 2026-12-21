@@ -90,14 +90,23 @@
         // MARK: - Actions - Quit
 
         /// Once Chromium runs, the shell holds the quit until it may finish it.
-        /// With nothing to hold, as once the shell finished a quit Chromium
-        /// declined, Chromium is asked to quit again, so a quit always reaches it.
+        /// With nothing to hold, as once the shell finished one, Chromium is
+        /// asked to quit again, so a quit always reaches it.
         override func terminate(_ sender: Any?) {
-            guard let engineHost = ChromiumComposition.engineHost else {
+            guard ChromiumComposition.engineHost != nil else {
                 super.terminate(sender)
                 return
             }
-            if !ChromiumComposition.deferQuit() { engineHost.completeQuit() }
+            if !ChromiumComposition.deferQuit() { ChromiumComposition.finishQuit() }
+        }
+
+        /// Chromium asks before it quits over a download it still runs, such
+        /// as one that began after the person answered Crest's question or one
+        /// it had not stopped in time. The question is answered with its second
+        /// button, which quits, and never shows: its first keeps the process,
+        /// with every page already gone.
+        override func runModal(for window: NSWindow) -> NSApplication.ModalResponse {
+            ChromiumComposition.isFinishingQuit ? .alertSecondButtonReturn : super.runModal(for: window)
         }
     }
 #endif

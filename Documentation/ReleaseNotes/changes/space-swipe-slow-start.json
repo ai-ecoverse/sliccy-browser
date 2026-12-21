@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "space-swipe-slow-start",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Swiping between Spaces in the sidebar works again when the swipe starts slowly. Thanks to HC Bille (@hcbille)."
+    }
+  ]
+}

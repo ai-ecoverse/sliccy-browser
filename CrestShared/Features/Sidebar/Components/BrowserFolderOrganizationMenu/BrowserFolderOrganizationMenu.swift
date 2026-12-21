@@ -60,7 +60,8 @@ struct BrowserFolderOrganizationMenu: View {
                 BrowserTabBatchMenu(request: request, browser: context.browser, spaceAccess: context.spaceAccess)
             } else {
                 BrowserFolderOrganizationMenuContent(menu: self)
-                BrowserSidebarSelectionMenu(item: .folder(folder.id), browser: context.browser)
+                BrowserSidebarSelectionMenu(
+                    item: .folder(folder.id), browser: context.browser, spaceID: assignment.spaceID, placement: nil)
             }
         }
         .crestMenuActionLabelStyle()

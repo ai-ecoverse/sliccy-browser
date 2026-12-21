@@ -10,52 +10,33 @@ and converts lists into WebKit content rules.
 
 ## How builds get it
 
-A Mac build of Crest needs Rust only when the crate's sources differ from the
-published lock. `artifact.lock.json` names a prebuilt archive of the three
-static libraries (macOS, iOS and the iOS Simulator) and the header, with the
-digest of the archive and of every file in it. The core's builds run
-`Scripts/control-plane/fetch-content-filter.py`, which downloads the archive
-from the `content-filter-<key>` release once, checks it against the lock and
-keeps it under `CrestCore/artifacts/content-filter`. The core's tests load a
-dynamic library linked from the verified macOS static library; on Linux, where
-no prebuilt library runs, they compile the crate, which needs Rust.
+A Mac build of Crest needs Rust only when the crate's sources differ from the published key. `artifact.lock.json` names that key. Its `content-filter-<key>` release holds one archive per platform family (`apple`, `windows` and `linux`) of the family's static libraries and the header, each with a `.sha256` manifest and a build-provenance attestation from the `Content filter` workflow. The core's builds run `filter:fetch`, which downloads the family's archive once, checks it against its manifest and with `gh attestation verify` against an attestation the workflow made in a run on `main` or in its merge queue, and keeps it under `CrestCore/artifacts/content-filter`. The manifest comes from the same release, so the attestation is what vouches for the archive: without an authenticated GitHub CLI (`gh auth login`) the build compiles the library from source instead, which needs Rust (`mise install` provides it). The core's tests load a dynamic library linked from the verified macOS static library; on Linux, where no prebuilt library runs, they compile the crate, which needs Rust.
 
-If the archive is not published yet and Rust is installed, the library is
-compiled from source instead and must match the lock's digest. When the crate's
-sources no longer match the lock, as while changing them, a checkout with Rust
-compiles them and one without refuses. `CREST_CONTENT_FILTER_FROM_SOURCE=1`
-always compiles.
+If the archive is not published yet and Rust is installed, the library is compiled from source instead. When the crate's sources no longer match the lock's key, as while changing them, a checkout with Rust compiles them and one without stops the build. Three variables change where the library comes from:
+
+| Variable | Effect |
+| --- | --- |
+| `CREST_CONTENT_FILTER_FROM_SOURCE=1` | Always compile from source, as `filter:fetch --from-source` does. Needs Rust. |
+| `CREST_CONTENT_FILTER_REPOSITORY=owner/name` | Download the archive from another repository's releases, as `--repository` does, such as a fork that published its own. |
+| `CREST_CONTENT_FILTER_ATTESTATION=require` | Link only the attested archive the lock names: stop wherever another build would compile from source, as when the archive is missing, its attestation can't be checked, or the sources differ from the lock. Release builds set it. |
 
 ## Changing it
 
-The key, which `Scripts/control-plane/content_filter.py key` prints, hashes the
-crate, its `Cargo.lock`, the pinned `rust-toolchain.toml` and the build recipe
-in `content_filter.py`. Any change to them needs a new archive:
+The key, which `mise run filter key` prints, hashes the crate, its
+`Cargo.lock`, the pinned `rust-toolchain.toml` and the build recipe,
+`.config/mise/lib/content_filter_recipe.py`. Each input is hashed under its
+path, so moving one changes the key.
+`content_filter.py` itself, the key, the lock and the command line, is not hashed. Any change to an input needs a new archive, which `mise run filter affected` reports against `origin/main`:
 
-1. Install [rustup](https://rustup.rs); the crate pins its toolchain.
-2. Run `python3 Scripts/control-plane/content_filter.py build`. It builds every
-   library with paths remapped, so the result does not depend on the machine's
-   folders, packages them and rewrites the lock.
-3. When `Cargo.lock` changed, run `content_filter.py notices` and update
-   `contentFilterCrates` in `Config/ThirdPartyDependencies.json`; the license
-   audit compares both with the lock.
-4. Commit the lock with the change and say in the pull request that the content
-   filter changed.
+1. Run `mise install`, which installs rustup and the Rust the crate's `rust-toolchain.toml` pins, so the core's builds compile your sources.
+2. Run `mise run filter lock`, which writes the sources' key to the lock.
+3. When `Cargo.lock` changed, run `mise run filter notices` and update `contentFilterCrates` in `Config/ThirdPartyDependencies.json`; the license audit compares both with the lock.
+4. Commit the lock with the change and say in the pull request that the content filter changed.
 
-The `Content filter` workflow rebuilds every library from source on a Mac and
-compares each with the lock, and on `main` requires the archive to be published.
+`mise run filter build` builds this machine's family, or the one `--family` names, into `target/artifact` with paths remapped, so the result does not depend on the machine's folders.
 
 ## Releasing
 
-A maintainer publishes the archive for the change before it merges:
+The `Content filter` workflow publishes every key on its own. On a pull request whose key has no release, it builds each family on a hosted runner (Apple on macOS, Windows and Linux) and the required `Content filter` check passes once all three build. In the merge queue it builds them again, attests each archive, and publishes the `content-filter-<key>` release, and the check passes only once that release is complete, so nothing merges without its filter. A push to `main` does the same as a backstop for changes that reached it outside the queue. Nothing is committed back.
 
-```sh
-python3 Scripts/control-plane/content_filter.py build
-python3 Scripts/control-plane/publish-content-filter.py --dry-run
-python3 Scripts/control-plane/publish-content-filter.py
-```
-
-Publishing refuses unless the sources hash to the lock's key and the archive
-matches the lock's digest, and never replaces a release that is already
-published. Check it with
-`gh release view "$(python3 Scripts/control-plane/content_filter.py tag)"`.
+Publishing refuses unless the sources hash to the lock's key and each archive matches its manifest, and never replaces an archive a published release holds. Check a key with `mise run filter published`.

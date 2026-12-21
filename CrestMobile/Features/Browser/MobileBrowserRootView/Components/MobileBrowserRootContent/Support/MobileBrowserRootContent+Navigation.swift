@@ -2,6 +2,7 @@ import SwiftUI
 
 extension MobileBrowserRootContent {
     func selectTab(_ id: UUID) {
+        openingKeyboard?.personTakesOver()
         dismissAddressFocus()
         let dismissesFloatingPhoneSidebar =
             presentation.dismissesSidebarOnTabSelection(
@@ -22,14 +23,28 @@ extension MobileBrowserRootContent {
         model.openURL(url)
     }
 
-    /// Opens a new tab's palette. A palette that appears holds what the
-    /// person types from now on until its field takes the keyboard.
+    /// Opens a new tab's palette, which takes the keyboard. A palette that
+    /// appears holds what the person types from now on until its field takes
+    /// the keyboard.
     func beginNewTab() {
+        openingKeyboard?.personTakesOver()
+        openNewTabPalette()
+    }
+
+    /// Opens the new tab a launch starts on, which takes the keyboard as a
+    /// new tab does, unless a link from another app opened Crest.
+    func openLaunchNewTab() {
+        openingKeyboard?.launchOpensNewTab()
+        openNewTabPalette()
+    }
+
+    private func openNewTabPalette() {
         if commandPaletteMode != .newTab { BrowserCommandPaletteTypeahead.hold(in: paletteTypeaheadAnchor) }
         presentation.beginNewTab(in: self)
     }
 
     func openLocation() {
+        openingKeyboard?.personTakesOver()
         presentation.openLocation(in: self)
     }
 

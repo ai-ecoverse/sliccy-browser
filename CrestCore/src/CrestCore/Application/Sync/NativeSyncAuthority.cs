@@ -117,7 +117,7 @@ public sealed class NativeSyncAuthority {
     internal bool Seal(NativeSyncTransaction value) {
         lock (NativeSessionAuthority.Gate) {
             RequirePending(value);
-            if (value.Sequence is { } sequence && !stager.IsCurrent(sequence)) return false;
+            if (value.Sequence is { } sequence && !stager.Seal(sequence)) return false;
             value.IsSealed = true;
             return true;
         }

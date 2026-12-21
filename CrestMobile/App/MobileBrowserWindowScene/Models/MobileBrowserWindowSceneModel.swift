@@ -43,6 +43,9 @@ final class MobileBrowserWindowSceneModel {
     let pageStoreRegistry: MobileBrowserPageStoreRegistry
     let spaceAccess: BrowserSpaceAccessController
     let startupBehavior: StartupBehavior
+    /// Whether the window's palettes leave the keyboard down while Crest
+    /// opens.
+    let openingKeyboard = MobileOpeningKeyboard()
 
     @ObservationIgnored private let privateDownloads: MobileBrowserDownloads?
     @ObservationIgnored private let cloudSyncLifecycle: MobileCloudSyncLifecycle
@@ -53,6 +56,11 @@ final class MobileBrowserWindowSceneModel {
     var privatePages: MobileBrowserPageStore { privateRuntime.pages }
     var privateNavigation: MobileBrowserNavigationState { privateRuntime.navigation }
     var privateTransientBrowsing: BrowserTransientBrowsingCoordinator { privateRuntime.transientBrowsing }
+
+    /// Whether Crest starts on a new tab, as the person has it set now.
+    private var startsOnNewTab: Bool {
+        (browser.workspaceModel?.appPreferences?.startup ?? startupBehavior).opensNewTab
+    }
 
     // MARK: - Initializers
 
@@ -142,6 +150,7 @@ final class MobileBrowserWindowSceneModel {
     }
 
     func prepareForBackgroundScene() {
+        openingKeyboard.sceneEntersBackground(startsOnNewTab: startsOnNewTab)
         spaceAccess.lockAll()
         flushPendingPersistence(sendingPendingChanges: true)
         // A page built ahead would only hold a process in the background.
@@ -199,13 +208,16 @@ final class MobileBrowserWindowSceneModel {
     /// Opens a link another app handed this window where the core routes it,
     /// which is never a locked Space. The window's notice says so when a
     /// locked Space sent the link elsewhere or kept it from opening at all;
-    /// no Space is unlocked for it.
+    /// no Space is unlocked for it. The link never brings the keyboard up,
+    /// nor leaves it up over what it opens.
     @discardableResult
     func routeExternalURL(_ url: URL) async -> Bool {
         guard ExternalWebLink.accepts(url),
             let placement = try? browser.core.query(
                 RouteExternalLink(windowIDs: [browser.windowID], url: url.absoluteString))
         else { return false }
+        openingKeyboard.linkArrives()
+        defer { openingKeyboard.linkOpened() }
         guard let spaceID = placement.spaceID else {
             if browser.spaceModels.contains(where: { spaceAccess.isLocked($0) }) {
                 pages.notices.show(Self.linkRefusedByLockedSpaces)

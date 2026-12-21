@@ -3,9 +3,9 @@ import SwiftUI
 /// The window chrome that moves between the sidebar and the top of the page
 /// as the address bar changes place.
 ///
-/// Both surfaces animate purely with GPU-composited offset and opacity
-/// transitions rather than cross-container `matchedGeometryEffect`, avoiding
-/// per-frame root `NSHostingView` layout passes during placement swaps.
+/// Each place's chrome leaves and arrives on a ``BrowserChromeMorphStage``,
+/// travelling a short way toward the other place as it fades, so Core
+/// Animation plays the move and SwiftUI lays out nothing while it does.
 enum BrowserWindowChromeMorph: Hashable, Sendable {
     /// Back, forward and reload.
     case navigation
@@ -14,27 +14,15 @@ enum BrowserWindowChromeMorph: Hashable, Sendable {
 
     // MARK: - Static Variables
 
-    static var transition: AnyTransition {
-        topBarTransition(fromLeading: true)
+    /// How far the top address bar travels toward the sidebar's edge as it
+    /// leaves, and arrives from.
+    static func topBarTravel(fromLeading: Bool) -> CGPoint {
+        CGPoint(x: fromLeading ? -32 : 32, y: 8)
     }
 
-    /// GPU-composited glide for the top address bar arriving from or departing
-    /// toward the sidebar edge.
-    static func topBarTransition(fromLeading: Bool) -> AnyTransition {
-        let dx: CGFloat = fromLeading ? -32 : 32
-        return .asymmetric(
-            insertion: .offset(x: dx, y: 8).combined(with: .opacity),
-            removal: .offset(x: dx, y: 8).combined(with: .opacity)
-        )
-    }
-
-    /// GPU-composited glide for the sidebar navigation and address strip
-    /// arriving from or departing toward the top of the page.
-    static func sidebarTransition(towardTrailing: Bool) -> AnyTransition {
-        let dx: CGFloat = towardTrailing ? 28 : -28
-        return .asymmetric(
-            insertion: .offset(x: dx, y: -10).combined(with: .opacity),
-            removal: .offset(x: dx, y: -10).combined(with: .opacity)
-        )
+    /// How far the sidebar's navigation and address strip travel toward the
+    /// top of the page as they leave, and arrive from.
+    static func sidebarTravel(towardTrailing: Bool) -> CGPoint {
+        CGPoint(x: towardTrailing ? 28 : -28, y: -10)
     }
 }

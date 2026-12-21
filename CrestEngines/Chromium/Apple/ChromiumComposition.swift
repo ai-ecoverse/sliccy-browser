@@ -18,6 +18,9 @@
         /// Chromium, the default engine, once the launch built the application.
         private(set) static var chromiumEngine: ChromiumEngine?
         private(set) static var runtime: ChromiumRuntime?
+        /// Chromium is being handed a quit that can no longer be called off,
+        /// so a question it asks first is answered without showing it.
+        private(set) static var isFinishingQuit = false
         private static var applicationDelegate: ChromiumApplicationDelegate?
         /// Where an earlier release listed the windows open at quit, before the
         /// core kept them.
@@ -132,8 +135,18 @@
             return shell.requestQuit { allowed in
                 guard allowed else { return }
                 engineHost.disposePages()
-                engineHost.completeQuit()
+                finishQuit()
             }
+        }
+
+        /// Hands Chromium the quit the shell finished, and nothing calls it
+        /// off from here: Chromium's pages and profiles are gone and it opens
+        /// no others, so a person who kept Crest open now would be left with
+        /// windows that show nothing. Crest asks about downloads before that.
+        static func finishQuit() {
+            isFinishingQuit = true
+            defer { isFinishingQuit = false }
+            engineHost?.completeQuit()
         }
 
         // MARK: - Actions - Extensions

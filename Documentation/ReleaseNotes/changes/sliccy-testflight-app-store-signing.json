@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-testflight-app-store-signing",
+      "category": "internal",
+      "message": "Sliccy Browser's TestFlight builds sign their archive with the App Store profiles, so the build machine needs no development profiles.",
+      "platforms": ["ios"]
+    }
+  ]
+}

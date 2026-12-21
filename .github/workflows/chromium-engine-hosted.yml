@@ -1,0 +1,169 @@
+name: Build Chromium engine on hosted runners
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Where the checked engine goes
+        type: choice
+        options: [nowhere, draft candidate]
+        default: nowhere
+      force:
+        description: Build even when this commit's engine is published
+        type: boolean
+        default: false
+      runner:
+        description: The macOS runner every Mac job uses
+        type: choice
+        options: [blacksmith-12vcpu-macos-26, blacksmith-6vcpu-macos-26, macos-26]
+        default: blacksmith-12vcpu-macos-26
+
+permissions:
+  contents: read
+
+# ADR 0003: a newer run waits instead of cancelling one a day in
+concurrency:
+  group: chromium-engine-hosted-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # ADR 0003: build files name the workspace, so every job uses the same
+  CREST_CHROMIUM_WORKSPACE: /Users/runner/CrestChromium
+  XCODE: /Applications/Xcode_26.5.app
+
+jobs:
+  inspect:
+    name: Find the published engine
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    outputs:
+      ready: ${{ steps.engine.outputs.ready }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Look for this commit's engine
+        id: engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .config/mise/tasks/engine/status.py
+
+  fetch:
+    name: Prepare and configure the source
+    needs: inspect
+    if: needs.inspect.outputs.ready != 'true' || inputs.force
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/prepare-engine-runner
+        with:
+          xcode: ${{ env.XCODE }}
+
+      - name: Prepare the source, install the host, configure every architecture
+        run: mise run --skip-tools engine:hosted fetch --xcode "$XCODE"
+
+      - name: Pack each architecture's output
+        run: |
+          for cpu in arm64 x64; do
+            mise run --skip-tools engine:hosted pack "$cpu" "$RUNNER_TEMP/engine-$cpu"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: engine-arm64-00
+          path: ${{ runner.temp }}/engine-arm64/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 5
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: engine-x64-00
+          path: ${{ runner.temp }}/engine-x64/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 5
+
+      - name: Pack the source
+        run: mise run --skip-tools engine:hosted pack source "$RUNNER_TEMP/engine-source"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: engine-source
+          path: ${{ runner.temp }}/engine-source/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  arm64:
+    name: Compile arm64
+    needs: fetch
+    uses: ./.github/workflows/chromium-engine-hosted-chain.yml
+    with:
+      cpu: arm64
+      runner: ${{ inputs.runner }}
+
+  x64:
+    name: Compile x64
+    needs: fetch
+    uses: ./.github/workflows/chromium-engine-hosted-chain.yml
+    with:
+      cpu: x64
+      runner: ${{ inputs.runner }}
+
+  merge:
+    name: Merge and check the universal engine
+    needs: [arm64, x64]
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 360
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/prepare-engine-runner
+        with:
+          xcode: ${{ env.XCODE }}
+          rosetta: "true"
+
+      # ADR 0003: one archive at a time, parts deleted once read, to fit disk
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: engine-source
+          path: ${{ runner.temp }}/engine-source
+      - name: Unpack the source
+        run: mise run --skip-tools engine:hosted unpack "$RUNNER_TEMP/engine-source"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.arm64.outputs.artifact }}
+          path: ${{ runner.temp }}/engine-arm64
+      - name: Unpack the arm64 output
+        run: mise run --skip-tools engine:hosted unpack "$RUNNER_TEMP/engine-arm64"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.x64.outputs.artifact }}
+          path: ${{ runner.temp }}/engine-x64
+      - name: Unpack the x64 output
+        run: mise run --skip-tools engine:hosted unpack "$RUNNER_TEMP/engine-x64"
+
+      - name: Merge and smoke-test the universal engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: mise run --skip-tools engine:hosted merge
+
+      - name: Check the engine as publishing does
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPLOAD: ${{ inputs.upload }}
+        run: |
+          mode=--dry-run
+          if [[ "$UPLOAD" == "draft candidate" ]]; then mode=--candidate; fi
+          mise run --skip-tools publish:engine --source "$(mise run --quiet --skip-tools engine:hosted source)" \
+            --ninja "$(command -v ninja)" --repository "$GITHUB_REPOSITORY" "$mode"

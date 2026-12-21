@@ -5,7 +5,11 @@ slug: /page-tools
 keywords: [translate, translation, languages, Reader, find, zoom, share, Markdown, PDF, web archive, print, reload]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Translate, read, and use page tools
+
+<HelpVideo id="8_uM36rgH8M" title="Walkthrough: Translate, read, and use page tools" />
 
 Page actions operate on the focused page. In Split View, click or tap a card first so the intended page owns the command.
 
@@ -57,4 +61,4 @@ Export and Share are available through menus and the command palette even when n
 
 ## Content and site controls
 
-The contextual site controls also expose the page's engine, Reader and turning content blocking off for the site where the engine offers them, permissions, extension actions, and developer status. Decisions for camera, microphone, automatic downloads, popups, or external-app handoff are remembered within the current Space.
+Site Controls, beside the address, gather the rest: four actions you keep on top, tiles for **Ads and trackers**, **Reader** and **Translate**, then **Zoom**, **Permissions**, **Opens in** for the page's engine on Mac, **Site Data**, **Downloads**, **Extensions** and **More Actions**, which lists every other page action. Choose **Edit Actions…** from a top action's menu to choose the four. Decisions for camera, microphone, automatic downloads, popups, or external-app handoff are remembered within the current Space.

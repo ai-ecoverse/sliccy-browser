@@ -219,7 +219,7 @@ final class BrowserDownloadCenter: NSObject {
         let verdict = riskVerdict(suggestedFilename: suggestedFilename, mimeType: mimeType, isUserInitiated: true)
         let assessment = verdict.assessment
         let itemID = begin(profileID: assignment.profileID, filename: assessment.sanitizedFilename)
-        send(AssessDownloadRisk(downloadID: itemID, assessment: assessment))
+        send(AssessDownloadRisk(downloadID: itemID, assessment: assessment, sourceHost: originatingURL.host))
         dataSaveAssignments[itemID] = assignment
         if let feedbackSource {
             presentFeedback(

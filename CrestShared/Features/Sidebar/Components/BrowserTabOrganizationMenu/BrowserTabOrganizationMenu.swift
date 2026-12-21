@@ -18,10 +18,11 @@ struct BrowserTabOrganizationMenu: View {
             {
                 BrowserTabBatchMenu(
                     request: request, browser: context.browser, spaceAccess: context.spaceAccess,
-                    unload: { context.unload($0) })
+                    pageAccess: context.pageAccess)
             } else {
                 BrowserTabOrganizationMenuContent(menu: self)
-                BrowserSidebarSelectionMenu(item: .tab(tab.id), browser: context.browser)
+                BrowserSidebarSelectionMenu(
+                    item: .tab(tab.id), browser: context.browser, spaceID: assignment.spaceID, placement: tab.placement)
             }
         }
         .crestMenuActionLabelStyle()

@@ -47,8 +47,12 @@ public sealed partial class CrestApp {
 
     /// Makes a stored session the one `OpenWorkspace` opens from the file. The
     /// recovery checkpoint preserves the file exactly as loaded before anything
-    /// else is written; the repaired session is then the first save.
-    internal void Establish(SessionState stored, NativeSyncJournal? journal, JsonObject? legacySelection) {
+    /// else is written; the repaired session is then the first save. A session
+    /// saved holding the synced fields of `syncedFieldsVersion` first takes
+    /// from `journal` each field added since, which it could not hold, before
+    /// anything stages it; 0 is a session saved before sessions named theirs,
+    /// as an installed release's is.
+    internal void Establish(SessionState stored, NativeSyncJournal? journal, JsonObject? legacySelection, int syncedFieldsVersion = 0) {
         var target = storage!;
         try {
             target.SaveRecoveryCheckpoint();
@@ -58,7 +62,8 @@ public sealed partial class CrestApp {
         SessionState repaired;
         IReadOnlyList<NativeSessionMaintenance.TabOrigin> origins;
         try {
-            repaired = NativeSessionMaintenance.Repair(stored, clock.Now, null, new SystemIdSource(), out origins);
+            var adopted = journal?.Adopting(stored, syncedFieldsVersion) ?? stored;
+            repaired = NativeSessionMaintenance.Repair(adopted, clock.Now, null, new SystemIdSource(), out origins);
         } catch (BrowserRuleException) {
             throw new Rejected(new StorageUnreadable(StorageFailure.Damaged));
         }

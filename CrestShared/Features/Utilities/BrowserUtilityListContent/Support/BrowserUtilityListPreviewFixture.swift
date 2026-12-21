@@ -111,7 +111,7 @@ enum BrowserUtilityListPreviewFixture {
             failure: nil,
             message: message,
             risk: nil,
-            isAcknowledged: false, canPause: false, canResume: false
+            isAcknowledged: false, canPause: false, canResume: false, sourceHost: nil
         )
     }
 

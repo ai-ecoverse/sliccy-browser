@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "smooth-command-palette",
+      "category": "improved",
+      "message": "On Mac, the command palette opens and closes sooner and moves smoothly at your display's full frame rate, in browser windows and Quick Windows.",
+      "platforms": ["mac"]
+    }
+  ]
+}

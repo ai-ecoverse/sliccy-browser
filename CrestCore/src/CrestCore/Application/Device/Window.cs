@@ -100,13 +100,14 @@ internal sealed class Window {
     }
 
     /// What the window shows over `session`, as the platform reads it: what
-    /// it chose to show, the cards its content shows for the tab it shows, and
-    /// the commands it cannot run now. A window over a private workspace keeps
-    /// nothing, which its commands read.
+    /// it chose to show, the cards its content shows for the tab it shows in
+    /// each Space, or will show on entering one, and the commands it cannot
+    /// run now. A window over a private workspace keeps nothing, which its
+    /// commands read.
     public WindowState State(SessionState session, bool isPrivate) {
         ArgumentNullException.ThrowIfNull(session);
         IReadOnlyList<ShownCards> cards = [.. session.Spaces.OrderBy(candidate => candidate.Id).Select(session.Viewed)
-            .Select(candidate => Tab(candidate.Id) is { } tabId && Contains(candidate, tabId) ? Published(candidate, tabId) : null)
+            .Select(candidate => Entered(candidate) is { } tabId ? Published(candidate, tabId) : null)
             .OfType<ShownCards>()];
         var facts = CommandFacts(session, isPrivate, cards);
         return new(Id, WorkspaceId, ShownSpaceId,
@@ -264,11 +265,30 @@ internal sealed class Window {
 
     /// Shows `space`, on the tab the window showed there while it still
     /// exists, else on the Space's fallback tab, one its sidebar shows.
-    public void ShowSpace(SpaceState space) {
+    /// When `ready` names the tabs that show without loading, hold the
+    /// unloaded cards of a focused unloaded tab while the desktop opens
+    /// the Space's Start Page.
+    public void ShowSpace(SpaceState space, IReadOnlySet<Guid>? ready = null) {
         ShownSpaceId = space.Id;
-        if (!Contains(space, tabs.GetValueOrDefault(space.Id))) tabs[space.Id] = space.FallbackTab();
+        tabs[space.Id] = Entering(space);
+        if (ready is not null && Tab(space.Id) is { } shown && !ready.Contains(shown))
+            heldUnloaded.UnionWith(Cards(space, shown).TabIds.Where(tabId => !ready.Contains(tabId)));
         Remember(space.Id);
     }
+
+    /// The tab the window shows in `space`, or, in a Space it doesn't show,
+    /// the one it shows on entering it, so a Space that slides in already
+    /// shows the page it lands on. The Space it shows keeps what it shows
+    /// there, even nothing.
+    private Guid? Entered(SpaceState space) {
+        if (space.Id != ShownSpaceId) return Entering(space);
+        return Tab(space.Id) is { } tabId && Contains(space, tabId) ? tabId : null;
+    }
+
+    /// The tab showing `space` shows: the one the window showed there while
+    /// it still exists, else the Space's fallback tab.
+    public Guid? Entering(SpaceState space) =>
+        Tab(space.Id) is { } tabId && Contains(space, tabId) ? tabId : space.FallbackTab();
 
     /// Moves the window to `spaceId` and keeps what it shows there, even nothing.
     public void MoveTo(Guid spaceId) => ShownSpaceId = spaceId;

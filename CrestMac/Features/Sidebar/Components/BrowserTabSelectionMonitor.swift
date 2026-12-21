@@ -9,14 +9,17 @@ struct BrowserTabSelectionMonitor: View {
     let assignment: BrowserSpaceRuntimeAssignment
     let activate: (UUID) -> Void
     var auxiliaryClick: ((UUID) -> Void)? = nil
+    /// Whether the rows stand for their Space on a card of the Space manager,
+    /// whichever Space the window shows.
+    var actsAsShown = false
     var ownsFocus = false
 
     var body: some View {
         GeometryReader { proxy in
             Bridge(
                 browser: browser, sidebarInteraction: sidebarInteraction, spaceAccess: spaceAccess,
-                assignment: assignment, activate: activate, auxiliaryClick: auxiliaryClick, ownsFocus: ownsFocus,
-                globalFrame: proxy.frame(in: .global))
+                assignment: assignment, activate: activate, auxiliaryClick: auxiliaryClick, actsAsShown: actsAsShown,
+                ownsFocus: ownsFocus, globalFrame: proxy.frame(in: .global))
         }
     }
 
@@ -27,6 +30,7 @@ struct BrowserTabSelectionMonitor: View {
         let assignment: BrowserSpaceRuntimeAssignment
         let activate: (UUID) -> Void
         let auxiliaryClick: ((UUID) -> Void)?
+        let actsAsShown: Bool
         let ownsFocus: Bool
         let globalFrame: CGRect
 
@@ -39,8 +43,9 @@ struct BrowserTabSelectionMonitor: View {
             view.assignment = assignment
             view.activate = activate
             view.auxiliaryClick = auxiliaryClick
+            view.actsAsShown = actsAsShown
             view.globalFrame = globalFrame
-            if ownsFocus, browser.selectedSpaceID == assignment.spaceID,
+            if ownsFocus, view.isWithinReach, browser.selectedSpaceID == assignment.spaceID,
                 view.window?.attachedSheet == nil,
                 view.window?.firstResponder !== view
             {
@@ -62,11 +67,19 @@ struct BrowserTabSelectionMonitor: View {
         var assignment: BrowserSpaceRuntimeAssignment?
         var activate: ((UUID) -> Void)?
         var auxiliaryClick: ((UUID) -> Void)?
+        var actsAsShown = false
         var globalFrame: CGRect = .zero
         private var monitor: Any?
         private var windowObservers: [NSObjectProtocol] = []
         private var consumedDown = false
+        private var closeSeries: BrowserSpaceRuntimeAssignment?
+        private var repeatedClose: (tabID: UUID, point: CGPoint)?
         private var pressedAuxiliaryTabID: UUID?
+        /// Whether the person can reach the rows: those on a card while the
+        /// window shows the Space manager, and otherwise the window's own,
+        /// which stay in place under the Space manager and would take what the
+        /// person does to the card above them.
+        var isWithinReach: Bool { browser?.showsSpaceManager == actsAsShown }
         override var acceptsFirstResponder: Bool { true }
         override var isFlipped: Bool { true }
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -112,22 +125,70 @@ struct BrowserTabSelectionMonitor: View {
         func stop() {
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil
+            closeSeries = nil
+            repeatedClose = nil
             windowObservers.forEach(NotificationCenter.default.removeObserver)
             windowObservers.removeAll()
         }
 
         func handle(_ event: NSEvent) -> NSEvent? {
             guard let eventWindow = window, event.window === eventWindow else { return event }
+            if event.type == .leftMouseDown { repeatedClose = nil }
+            if let press = repeatedClose {
+                if event.type == .leftMouseDragged { return nil }
+                if event.type == .leftMouseUp {
+                    repeatedClose = nil
+                    let point = point(of: event)
+                    if let browser, let state = sidebarInteraction?.sidebarReorderState, let spaceAccess,
+                        let assignment, assignment == closeSeries, isWithinReach,
+                        browser.presentedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil,
+                        state.containsSelectionControl(at: press.point, in: assignment),
+                        state.containsSelectionControl(at: point, in: assignment),
+                        state.auxiliaryClickTabID(at: point, in: assignment) == press.tabID
+                    {
+                        browser.closeTab(press.tabID, matching: assignment)
+                    }
+                    return nil
+                }
+            }
             if event.type == .leftMouseDragged || event.type == .leftMouseUp {
-                let local = convert(event.locationInWindow, from: nil)
-                let global = CGPoint(x: globalFrame.minX + local.x, y: globalFrame.minY + local.y)
                 sidebarInteraction?.sidebarReorderState.forwardPointerContinuation(
-                    at: global, released: event.type == .leftMouseUp, eventTimestamp: event.timestamp)
+                    at: point(of: event), released: event.type == .leftMouseUp, eventTimestamp: event.timestamp)
                 if event.type == .leftMouseDragged { return event }
             }
-            guard let browser, let sidebarInteraction, let spaceAccess, let assignment,
-                browser.selectedSpaceID == assignment.spaceID
-            else { return event }
+            guard let browser, let sidebarInteraction, let spaceAccess, let assignment, isWithinReach else {
+                return event
+            }
+            if event.type == .otherMouseDown || event.type == .otherMouseUp {
+                if browser.presentedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil {
+                    handleAuxiliaryClick(event, interaction: sidebarInteraction, assignment: assignment)
+                }
+                return event
+            }
+            if event.type == .leftMouseDown {
+                // AppKit directs a multi-click to the first view, even after
+                // its tab closes. A replacement row can arrive a frame before
+                // its button, so check the live control on release.
+                let state = sidebarInteraction.sidebarReorderState
+                let point = point(of: event)
+                let repeats = event.clickCount > 1 && closeSeries == assignment
+                closeSeries = nil
+                if !event.modifierFlags.contains(.control) {
+                    let overButton = state.containsSelectionControl(at: point, in: assignment)
+                    if event.clickCount > 1, repeats || overButton,
+                        let tabID = state.auxiliaryClickTabID(at: point, in: assignment)
+                    {
+                        closeSeries = assignment
+                        repeatedClose = (tabID, point)
+                        return nil
+                    }
+                    if overButton {
+                        closeSeries = assignment
+                        return event
+                    }
+                }
+            }
+            guard browser.selectedSpaceID == assignment.spaceID else { return event }
             guard
                 browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil
             else {
@@ -146,22 +207,6 @@ struct BrowserTabSelectionMonitor: View {
                 guard window?.firstResponder === self || selection.hasKeyboard(in: window) else { return event }
                 return handleKey(event, browser: browser)
             }
-            if event.type == .otherMouseDown || event.type == .otherMouseUp {
-                guard event.buttonNumber == 2 else { return event }
-                let local = convert(event.locationInWindow, from: nil)
-                let globalPoint = CGPoint(x: globalFrame.minX + local.x, y: globalFrame.minY + local.y)
-                let hitTabID = sidebarInteraction.sidebarReorderState.auxiliaryClickTabID(
-                    at: globalPoint, in: assignment)
-                if event.type == .otherMouseDown {
-                    pressedAuxiliaryTabID = hitTabID
-                } else if let pressedID = pressedAuxiliaryTabID {
-                    pressedAuxiliaryTabID = nil
-                    if let hitTabID, hitTabID == pressedID {
-                        auxiliaryClick?(hitTabID)
-                    }
-                }
-                return event
-            }
             if event.type == .leftMouseUp {
                 if consumedDown {
                     consumedDown = false
@@ -169,11 +214,9 @@ struct BrowserTabSelectionMonitor: View {
                 }
                 return event
             }
-            let local = convert(event.locationInWindow, from: nil)
-            let globalPoint = CGPoint(x: globalFrame.minX + local.x, y: globalFrame.minY + local.y)
             guard let window,
                 let id = sidebarInteraction.sidebarReorderState.selectionItem(
-                    at: globalPoint, in: assignment)
+                    at: point(of: event), in: assignment)
             else {
                 selection.clear()
                 return event
@@ -198,6 +241,26 @@ struct BrowserTabSelectionMonitor: View {
             // set. The activation button collapses it only after a plain click.
             if !selection.contains(id) { selection.click(id, units: units) }
             return event
+        }
+
+        private func point(of event: NSEvent) -> CGPoint {
+            let local = convert(event.locationInWindow, from: nil)
+            return CGPoint(x: globalFrame.minX + local.x, y: globalFrame.minY + local.y)
+        }
+
+        /// A middle click closes or unloads the tab it went down and came up
+        /// on, in whichever Space the rows belong to.
+        private func handleAuxiliaryClick(
+            _ event: NSEvent, interaction: BrowserSidebarInteractionState, assignment: BrowserSpaceRuntimeAssignment
+        ) {
+            guard event.buttonNumber == 2 else { return }
+            let hitTabID = interaction.sidebarReorderState.auxiliaryClickTabID(at: point(of: event), in: assignment)
+            if event.type == .otherMouseDown {
+                pressedAuxiliaryTabID = hitTabID
+            } else if let pressedID = pressedAuxiliaryTabID {
+                pressedAuxiliaryTabID = nil
+                if let hitTabID, hitTabID == pressedID { auxiliaryClick?(hitTabID) }
+            }
         }
 
         private func handleKey(_ event: NSEvent, browser: BrowserStore) -> NSEvent? {

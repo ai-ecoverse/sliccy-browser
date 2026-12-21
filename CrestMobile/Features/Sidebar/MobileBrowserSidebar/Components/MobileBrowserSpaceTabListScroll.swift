@@ -18,15 +18,18 @@ struct MobileBrowserSpaceTabListScroll<Content: View>: View {
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
 
     let context: BrowserSidebarListContext
+    /// The moving selection, whose rows this list scrolls.
+    let selectionGlide: BrowserSidebarSelectionGlide
     let compactPageIsFullyPresented: Bool
     let openNewTab: () -> Void
     @ViewBuilder let content: () -> Content
 
-    @State private var scrollRegionID = UUID()
     /// Where the list sits and how far it has scrolled. Both change on every
     /// scroll frame and only the reorder state reads them, so they are kept by
     /// reference and never rebuild this view while the list moves.
     @State private var scrollOrigin = MobileSidebarScrollOrigin()
+
+    private var scrollRegionID: UUID { selectionGlide.scrollRegionID }
 
     var body: some View {
         GeometryReader { geometry in
@@ -48,13 +51,15 @@ struct MobileBrowserSpaceTabListScroll<Content: View>: View {
                             )
                             .accessibilityHidden(true)
                     }
-                    .coordinateSpace(BrowserSidebarVisibleBand.contentSpace)
-                    .environment(\.browserSidebarScrollContentSpace, BrowserSidebarVisibleBand.contentSpace)
+                    .coordinateSpace(BrowserSidebarReorderSpace.scrollContent)
+                    .environment(\.browserSidebarScrollContentSpace, BrowserSidebarReorderSpace.scrollContent)
                 }
                 .environment(\.browserSidebarScrollRegionID, scrollRegionID)
                 .onScrollGeometryChange(for: CGRect.self) {
                     $0.visibleRect
-                } action: { _, rect in
+                } action: { previous, rect in
+                    // A row that scrolls away takes its selection along.
+                    if previous.origin != rect.origin { selectionGlide.land() }
                     scrollOrigin.visibleOrigin = rect.origin
                     scrollOrigin.publish(for: scrollRegionID, to: sidebarInteraction.sidebarReorderState)
                 }

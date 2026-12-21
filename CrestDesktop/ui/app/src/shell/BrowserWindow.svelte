@@ -13,6 +13,7 @@
     import { BrowserWindowModel, type BrowserWindowSource } from "./BrowserWindowModel.svelte";
     import { ChromeBarTransition } from "./ChromeBarTransition";
     import ChromeButton from "./ChromeButton.svelte";
+    import DeveloperToolbar from "./DeveloperTools/DeveloperToolbar.svelte";
     import DownloadFlights from "./DownloadFlights.svelte";
     import FullscreenDisclosure from "./FullscreenDisclosure.svelte";
     import NavigationButtons from "./NavigationButtons.svelte";
@@ -63,6 +64,7 @@
 )}
     {@const session = model.session}
     {@const browsing = model.browsing}
+    {@const developerPage = layers.developerPage(barPage)}
     {#if layout.showsDockButton(leading)}
         <ChromeButton
             symbol={layout.dockSymbol}
@@ -72,7 +74,12 @@
         />
     {/if}
     <NavigationButtons {browsing} menus={windowMenus} windowId={session.windowId} page={barPage} />
-    <div class="page-address-host address-area">
+    {#if developerPage}
+        {#key developerPage}
+            <DeveloperToolbar model={developerPage} inAddressBar />
+        {/key}
+    {/if}
+    <div class="page-address-host address-area" class:accessories-only={!!developerPage}>
         <PageAddress
             {session}
             menus={windowMenus}
@@ -80,6 +87,7 @@
             space={barSpace}
             page={barPage}
             {focused}
+            showsAddress={!developerPage}
             tab={projection.tabIn(barSpace, barTab)}
             activate={barTab ? () => void focus.editLocation(barTab) : undefined}
         />
@@ -218,7 +226,9 @@
                             <!-- While the Space manager stands over the window, its questions, credits and notices show over it. -->
                             {#if !model.spaceBoard.isPresented}
                                 <ArtworkCreditsSheet questions={spaceQuestions} />
-                                <QuestionSheets questions={windowQuestions} />
+                                {#if !windowPeek.peek}
+                                    <QuestionSheets questions={windowQuestions} />
+                                {/if}
                                 <Notices shell={shell ?? session.engine?.shellStandIn ?? null} core={session.core} />
                             {/if}
                         </div>
@@ -280,6 +290,7 @@
                                 {tabId}
                                 pages={projection.pages}
                                 passive={!live}
+                                developerToolbarInAddressBar={layout.topAddress}
                                 {card}
                             />
                         {/snippet}
@@ -295,6 +306,7 @@
                     peek={shownPeek}
                     spaces={projection.spaces}
                     hidden={!windowPeek.isShown}
+                    blocked={!!windowQuestions.current}
                     guestCommitted={windowPeek.hasCommitted(shownPeek.pageId)}
                     painted={windowPeek.hasPainted(shownPeek.pageId)}
                     onClose={() => windowPeek.closeFromPointer()}
@@ -303,6 +315,12 @@
                     exit={windowPeek}
                 />
             {/each}
+            {#if windowPeek.peek && !model.spaceBoard.isPresented}
+                <!-- A window question must take input over the live Peek. -->
+                <div class="page-row-overlay">
+                    <QuestionSheets questions={windowQuestions} />
+                </div>
+            {/if}
             {#if model.shareSources.offer}
                 {#key model.shareSources.offer.shareId}
                     <ShareSourcePicker

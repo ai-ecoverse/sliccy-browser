@@ -24,10 +24,18 @@ struct BrowserTabAppearanceSurface: ViewModifier {
     let isPinned: Bool
     let isSelected: Bool
     let isHovering: Bool
+    /// Whether the surface draws its selected look itself. A list that moves
+    /// the selection between its rows draws it under a picture of the row
+    /// instead, and the picture keeps only what lies on it.
+    var drawsSelection = true
     var selectionEmphasis = false
+    /// A page can zoom from the background while the icon stays in the grid.
+    var zoom: (id: String, namespace: Namespace.ID)? = nil
     /// The corners of a control drawn as a tab is but shaped by its own
     /// container, such as a segment of a picker's well, or nil for a row's.
     var cornerRadius: CGFloat? = nil
+    /// A pin whose background the Mac sidebar places below the moving selection.
+    var sidebarPin: UUID? = nil
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var colorScheme
@@ -43,40 +51,73 @@ struct BrowserTabAppearanceSurface: ViewModifier {
     // MARK: - Body
 
     func body(content: Content) -> some View {
+        let fill = isPinned ? BrowserTabAppearance.intensity(appearance.pinFill) : 0
+        let style = isSelected ? appearance.selectedTabStyle : .standard
+        let showsSelection = isSelected && drawsSelection
+        // Keep the selection ground on the icon in both paths. Its contrast
+        // plate needs the color even when only the background zooms.
+        let tile = content.environment(\.browserTabSelectionGround, selectionGround(style: style, fill: fill))
+        #if os(macOS)
+            if let sidebarPin {
+                tile
+                    .environment(\.colorScheme, showsSelection && style.liesOnPaper ? .light : materialScheme)
+                    .anchorPreference(key: BrowserSidebarTileUnderlay.self, value: .bounds) { bounds in
+                        [
+                            .init(
+                                id: sidebarPin, bounds: bounds, accent: accent, selected: showsSelection,
+                                hovering: isHovering, emphasized: selectionEmphasis)
+                        ]
+                    }
+            } else {
+                local(tile, style: style, fill: fill, showsSelection: showsSelection)
+            }
+        #else
+            local(tile, style: style, fill: fill, showsSelection: showsSelection)
+        #endif
+    }
+
+    private func local(
+        _ tile: some View, style: BrowserSelectedTabStyle, fill: Double, showsSelection: Bool
+    ) -> some View {
         let radius = cornerRadius ?? BrowserSidebarMetrics.layerCornerRadius(depth: depth)
         let showsBorder = appearance.borders == .all || (isPinned && appearance.borders == .pinned)
         // Each choice is read only where it shows, so a drag of the pin fill
         // or the hover tint re-renders the pins or the hovered row alone, and
         // a change to the selection's style only the selected tab and pin.
-        let fill = isPinned ? BrowserTabAppearance.intensity(appearance.pinFill) : 0
         let hover = isHovering ? BrowserTabAppearance.intensity(appearance.hoverFill) : 0
-        let style = isSelected ? appearance.selectedTabStyle : .standard
-        content
-            .environment(\.browserTabSelectionGround, selectionGround(style: style, fill: fill))
-            .modifier(
-                CrestInteractiveSurfaceModifier(
-                    isSelected: isSelected, selectionEmphasis: selectionEmphasis,
-                    isHovering: isHovering, cornerRadius: radius, isPressed: false,
-                    showsRestingSurface: isPinned,
-                    selectedBorderColor: selectedBorder(style: style, showsBorder: showsBorder),
-                    selectedBorderWidth: isPinned ? CrestLayout.pinnedAccentBorderWidth : 1,
-                    customSelectedFill: isSelected ? selectedFill(style: style, fill: fill) : nil,
-                    // Hover keeps its standard weight; the setting only decides how much of
-                    // the accent is in it, from the neutral hover to the accent itself.
-                    customHoverFill: hover > 0 && !reduceTransparency
-                        ? Color.primary.mix(with: accent, by: hover).opacity(CrestOpacity.hover) : nil,
-                    customRestingFill: isPinned && fill > 0 && !reduceTransparency ? accent.opacity(fill * 0.2) : nil,
-                    restingBorderColor: showsBorder ? accent : .clear,
-                    selectionPaper: isSelected ? paper(style: style) : nil)
-            )
-            .background {
-                if isSelected, appearance.pinGlow > 0, !reduceTransparency {
-                    BrowserTabSelectionGlow(
-                        cornerRadius: radius,
-                        color: accent.opacity(BrowserTabAppearance.intensity(appearance.pinGlow) * 0.6)
-                    )
+        let surface = CrestInteractiveSurfaceModifier(
+            isSelected: showsSelection, selectionEmphasis: selectionEmphasis,
+            isHovering: isHovering, cornerRadius: radius, isPressed: false,
+            showsRestingSurface: isPinned,
+            selectedBorderColor: selectedBorder(style: style, showsBorder: showsBorder),
+            selectedBorderWidth: isPinned ? CrestLayout.pinnedAccentBorderWidth : 1,
+            customSelectedFill: showsSelection ? selectedFill(style: style, fill: fill) : nil,
+            // Hover keeps its standard weight; the setting only decides how much of
+            // the accent is in it, from the neutral hover to the accent itself.
+            customHoverFill: hover > 0 && !reduceTransparency
+                ? Color.primary.mix(with: accent, by: hover).opacity(CrestOpacity.hover) : nil,
+            customRestingFill: isPinned && fill > 0 && !reduceTransparency ? accent.opacity(fill * 0.2) : nil,
+            restingBorderColor: showsBorder ? accent : .clear,
+            selectionPaper: showsSelection ? paper(style: style) : nil)
+        return Group {
+            if let zoom {
+                tile.background {
+                    Color.clear.modifier(surface)
+                        .matchedTransitionSource(id: zoom.id, in: zoom.namespace)
                 }
+            } else {
+                tile.modifier(surface)
             }
+        }
+        .background {
+            if showsSelection, appearance.pinGlow > 0, !reduceTransparency {
+                BrowserTabSelectionGlow(
+                    cornerRadius: radius,
+                    color: accent.opacity(
+                        BrowserTabAppearance.intensity(appearance.pinGlow) * BrowserTabSelectionGlow.strength)
+                )
+            }
+        }
     }
 
     // MARK: - Actions - Drawing
@@ -144,14 +185,26 @@ struct BrowserTabAppearanceSurface: ViewModifier {
         (scheme == .dark ? CrestBrandTheme.surfaceDarkComponents : CrestBrandTheme.surfaceLightComponents).color
     }
 
-    /// A selected pin's edge is its accent, as is a selected row's where the
-    /// person outlines selected tabs. On paper a row's edge is its accent too
-    /// where the person colors every tab's border, and otherwise the paper's
-    /// own edge and shadow set it apart, with a hairline only where more
-    /// contrast is asked for. On the material it is a hairline, brighter over
-    /// dark glass, where the standard one disappears into a dark sidebar.
+    /// A selected pin's edge is its accent; a selected row's is as
+    /// `selectedRowEdge` says.
     private func selectedBorder(style: BrowserSelectedTabStyle, showsBorder: Bool) -> Color {
-        if isPinned || appearance.outlinesSelectedTabs { return accent }
+        if isPinned { return accent }
+        return Self.selectedRowEdge(
+            appearance: appearance, style: style, accent: accent, showsBorder: showsBorder,
+            materialScheme: materialScheme, contrast: contrast)
+    }
+
+    /// The edge of a selected row's surface: its accent where the person
+    /// outlines selected tabs. On paper it is its accent too where the person
+    /// colors every tab's border, and otherwise the paper's own edge and
+    /// shadow set it apart, with a hairline only where more contrast is asked
+    /// for. On the material it is a hairline, brighter over dark glass, where
+    /// the standard one disappears into a dark sidebar.
+    static func selectedRowEdge(
+        appearance: BrowserTabAppearance, style: BrowserSelectedTabStyle, accent: Color, showsBorder: Bool,
+        materialScheme: ColorScheme, contrast: ColorSchemeContrast
+    ) -> Color {
+        if appearance.outlinesSelectedTabs { return accent }
         guard style.liesOnPaper else {
             return materialScheme == .dark ? CrestColor.darkSelectionBorder : CrestColor.selectedBorder
         }

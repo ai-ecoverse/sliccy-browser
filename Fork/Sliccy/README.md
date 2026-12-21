@@ -101,6 +101,9 @@ Sliccy's `docs/TAB-SYNC.md` describes the records both apps read and write.
 
 ## Building
 
+Crest.xcodeproj is generated, as upstream's, so run `mise run bootstrap`
+once per clone, and again after `project.yml` changes.
+
 ```sh
 Fork/Sliccy/build-ios.sh device <udid>   # build and install on a device
 ASC_KEY_ID=… ASC_ISSUER_ID=… Fork/Sliccy/build-ios.sh testflight
@@ -178,7 +181,7 @@ once the app record lists visionOS as a platform, which is added there once.
 `device` installs on a paired Vision Pro as it does on an iPhone.
 
 .NET has no visionOS runtime, so the visionOS build links the iOS NativeAOT
-core against the iOS SDK and `Scripts/control-plane/package-apple-core.py`
+core against the iOS SDK and `.config/mise/tasks/package/apple-core.py`
 marks the library as built for visionOS. What visionOS lacks, the app goes
 without there: Apple Translation, the web browser passkey manager, the
 default-browser status, haptics and Liquid Glass, which the system's material

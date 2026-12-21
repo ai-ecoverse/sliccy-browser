@@ -78,7 +78,10 @@ internal static partial class StoredSessionCodec {
     internal static ArchivedTabState DecodeArchivedTab(JsonNode? node) {
         var value = Object(node);
         var reason = ArchiveReason.Stored(Text(value[Key.Reason]), Text(value[Key.DeletionOrigin])) ?? ArchiveReason.Closed;
-        return new(DecodeTab(value[Key.Tab]), Date(value[Key.ArchivedAt]), reason);
+        var archived = new ArchivedTabState(DecodeTab(value[Key.Tab]), Date(value[Key.ArchivedAt]), reason);
+        return reason == ArchiveReason.Synced && Guid.TryParse(TolerantText(value[Key.SyncEventId]), out var eventId)
+            && eventId != Guid.Empty && value[Key.SyncEventIndex] is JsonValue index && index.TryGetValue<int>(out var position) && position >= 0
+            ? archived with { Closure = new(eventId, position) } : archived;
     }
 
     internal static JsonObject Encode(ArchivedTabState archived) {
@@ -88,6 +91,10 @@ internal static partial class StoredSessionCodec {
             [Key.Reason] = archived.Reason.StoredReason
         };
         Put(value, Key.DeletionOrigin, archived.Reason.DeletionOrigin);
+        if (archived.Closure is { } closure) {
+            value[Key.SyncEventId] = BareIdentity(closure.EventId);
+            value[Key.SyncEventIndex] = closure.Index;
+        }
         return value;
     }
 
@@ -198,7 +205,19 @@ internal static partial class StoredSessionCodec {
             }
             writer.WriteEndArray();
         }
-        return buffer.WrittenSpan.ToArray();
+        // Visits are newest first. Leave room at the front of large histories
+        // so adding a visit or changing its title keeps older bytes in place.
+        // SQLite can then reuse unchanged pages of the same size blob. JSON
+        // readers, including older releases, skip the leading spaces.
+        const int block = 16 * 1024;
+        int length = buffer.WrittenCount;
+        int padding = (block - length % block) % block;
+        if (length < 8 * block || padding == 0 || length > NativeSessionAuthority.MaximumBytes - padding)
+            return buffer.WrittenSpan.ToArray();
+        byte[] historyBytes = new byte[length + padding];
+        historyBytes.AsSpan(0, padding).Fill((byte)' ');
+        buffer.WrittenSpan.CopyTo(historyBytes.AsSpan(padding));
+        return historyBytes;
     }
 
     #endregion

@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "stationary-pin-icons",
+      "category": "fixed",
+      "message": "Pinned tab icons stay in place while the sidebar highlight glides to, from and between them.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "pinned-tab-highlight-glide",
+      "category": "improved",
+      "message": "The highlight glides to, from and between pinned tabs while their icons stay in place.",
+      "platforms": ["ios", "windows", "linux"]
+    }
+  ]
+}

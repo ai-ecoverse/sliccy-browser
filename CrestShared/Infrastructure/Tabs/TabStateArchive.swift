@@ -104,7 +104,7 @@ final class BrowserTabStateArchive: BrowserTabStateArchiving, @unchecked Sendabl
         }
         let destination = stateFileURL(profileID: profileID, tabID: tabID)
         let directory = directory(profileID: profileID)
-        writeQueue.async { [self] in
+        writeQueue.async { [self, encoded] in
             try? fileManager.createDirectory(
                 at: directory,
                 withIntermediateDirectories: true

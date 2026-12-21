@@ -18,7 +18,7 @@ struct BrowserSidebarSplitGroupContextMenu: View {
             {
                 BrowserTabBatchMenu(
                     request: request, browser: configuration.browser,
-                    spaceAccess: configuration.spaceAccess, unload: { configuration.context.unload($0) })
+                    spaceAccess: configuration.spaceAccess, pageAccess: configuration.context.pageAccess)
             } else {
                 Button("Rename Split View…", systemImage: "pencil") {
                     interaction.beginRenaming()

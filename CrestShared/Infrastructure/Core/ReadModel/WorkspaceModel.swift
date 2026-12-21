@@ -130,14 +130,15 @@ final class WorkspaceModel: Identifiable {
 
     /// The `removed` Spaces are gone and each `added` Space arrives whole
     /// after the Spaces that stay. A Space named in both arrives again whole
-    /// and keeps its object, which takes the Space's new records.
+    /// and keeps its object, which takes the Space's new records. Every
+    /// `added` Space leaves the place it held, so a batch applied twice
+    /// leaves the order it left the first time.
     func apply(_ change: SpacesChanged) {
-        let gone = Set(change.removed)
-        let staying = spaces.models.map(\.id).filter { !gone.contains($0) }
-        let stayingIDs = Set(staying)
-        let arriving = Set(change.added.map(\.id))
-        let order = change.order ?? staying + change.added.map(\.id).filter { !stayingIDs.contains($0) }
-        spaces.apply(updated: change.added, removed: change.removed.filter { !arriving.contains($0) }, order: order)
+        let arriving = change.added.map(\.id)
+        let arrivingIDs = Set(arriving)
+        let leaving = arrivingIDs.union(change.removed)
+        let order = change.order ?? spaces.models.map(\.id).filter { !leaving.contains($0) } + arriving
+        spaces.apply(updated: change.added, removed: change.removed.filter { !arrivingIDs.contains($0) }, order: order)
         linkSpaces()
     }
 

@@ -14,7 +14,6 @@ struct BrowserPlatformTabDragSourceModifier: ViewModifier {
     /// paper its row is.
     var isTabSelected = false
 
-    @State private var sessionToken: BrowserDragSessionToken?
     @State private var sourceSize = CGSize.zero
     @Environment(\.colorScheme) private var colorScheme
 
@@ -76,38 +75,12 @@ struct BrowserPlatformTabDragSourceModifier: ViewModifier {
                     .environment(\.colorScheme, colorScheme)
                 }
         } else {
-            legacyDraggable(content)
-        }
-    }
-
-    @ViewBuilder
-    private func legacyDraggable(_ content: Content) -> some View {
-        let draggableContent =
+            // A row outside the reorder layout, as in a folder's card, has
+            // nowhere to land. It must not fall back to SwiftUI's `onDrag`: a
+            // view holds one drag source, so SwiftUI's would replace the
+            // router's and, once the card closed, leave none, and UIKit throws
+            // when the next drag begins.
             content
-            .onDrag {
-                let item = BrowserTabDragItem(
-                    tabID: tab.id,
-                    spaceID: spaceID,
-                    profileID: profileID
-                )
-                sessionToken = dragState.begin(item: item)
-                let data = (try? JSONEncoder().encode(item)) ?? Data()
-                return NSItemProvider(
-                    item: data as NSData,
-                    typeIdentifier: UTType.json.identifier
-                )
-            } preview: {
-                BrowserTabDragPreview(
-                    tab: tab,
-                    favicons: favicons,
-                    profileID: profileID,
-                    progress: BrowserTabDragPreviewLayout.progress(for: tab.placement),
-                    isSelected: isTabSelected,
-                    rowMetrics: .touch
-                )
-                .environment(\.colorScheme, colorScheme)
-            }
-
-        draggableContent.endingSidebarDrag({ sessionToken }, in: dragState)
+        }
     }
 }

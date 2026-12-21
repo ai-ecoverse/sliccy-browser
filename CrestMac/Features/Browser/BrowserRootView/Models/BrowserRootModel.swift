@@ -29,7 +29,16 @@ final class BrowserRootModel {
     /// Whose settings the Space manager over the window shows beside a card.
     let spaceManager = BrowserSpaceManagerState()
 
-    var address = ""
+    var address = "" {
+        didSet {
+            let spaceID = browser.shownSpace?.id
+            if addressSpaceID != spaceID { addressSpaceID = spaceID }
+        }
+    }
+    /// The Space the window showed when its field last took an address. The
+    /// window brings the field to a Space's address a moment after it shows
+    /// the Space.
+    private(set) var addressSpaceID: UUID?
     var isAddressEditing = false
     /// Keep binding construction outside view evaluation: constructing a
     /// closure-backed binding reads its initial value. Reuse it so containers
@@ -241,11 +250,13 @@ extension BrowserRootModel {
 // MARK: - Navigation
 
 extension BrowserRootModel {
-    /// Distinguishes Space changes from tab changes.
+    /// Distinguishes Space changes from tab changes, and both from a tab that
+    /// joined the split the window shows.
     var selectionSnapshot: BrowserRootSelectionSnapshot {
         BrowserRootSelectionSnapshot(
             tabID: browser.shownTab?.id,
-            spaceID: browser.selectedSpaceID
+            spaceID: browser.selectedSpaceID,
+            cardIDs: browser.shownCards.map(\.id)
         )
     }
 
@@ -298,6 +309,13 @@ extension BrowserRootModel {
             return
         }
         showAddressAtOnce(browser.shownTab?.url ?? "")
+    }
+
+    /// Loads a tab that joined the split the window shows while the window
+    /// kept its own tab, as one joined in the Space manager does.
+    func synchronizeAfterCardJoined() {
+        guard isPrepared, !selectedSpaceIsLocked, !pages.isPresentingSelection() else { return }
+        pages.select()
     }
 
     func synchronizeAfterLockChange() {

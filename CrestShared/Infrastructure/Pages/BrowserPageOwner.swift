@@ -40,6 +40,12 @@ protocol BrowserPageOwner: AnyObject, BrowserTabCopying, BrowserTabLinkProviding
     func prepareRelock(of space: SpaceModel)
     /// Releases platform-owned caches under memory pressure.
     func relievePlatformMemoryPressure(_ level: MemoryPressureLevel)
+    /// Whether another window still presents the same resident page.
+    func isPresentedElsewhere(_ tabID: UUID) -> Bool
+    /// Takes away the window's Peeks over the tab in its unloading Space.
+    func releasePeeks(over tab: BrowserTabRuntimeAssignment)
+    /// Lets go of the Peeks' pages no longer asked for.
+    func retainPeekPages(for requests: [BrowserPeekRequest])
 
     /// A lease on a page the core opens in `space` for a transient request,
     /// on `opener`'s engine when another page opened it.
@@ -91,9 +97,11 @@ extension BrowserPageOwner {
         guard browser.isOpen(as: putAway.windowID), putAway.workspaceID == browser.window.workspaceID,
             let space = browser.spaceModel(putAway.spaceID)
         else { return }
-        _ = host.closeDurablePage(
-            BrowserTabRuntimeAssignment(tabID: putAway.tabID, spaceID: space.id, profileID: space.profileID),
-            discardState: !putAway.keepsState)
+        let tab = BrowserTabRuntimeAssignment(tabID: putAway.tabID, in: BrowserSpaceRuntimeAssignment(space: space))
+        if !isPresentedElsewhere(tab.tabID) {
+            _ = host.closeDurablePage(tab, discardState: !putAway.keepsState)
+        }
+        releasePeeks(over: tab)
     }
 
     /// Hosts each page an engine opened by itself that the core adopted for a
@@ -285,9 +293,17 @@ extension BrowserPageOwner {
         host.unloadPage(for: tabID)
     }
 
+    /// Unloads the tab's page while the Space and profile `assignment` names
+    /// own it, and the window's Peeks over the tab with it; false when the tab
+    /// had no such page. The Peeks go even then while the tab is theirs, as
+    /// when another window unloaded its page and left this window's Peeks.
     @discardableResult
     func unloadPage(for tabID: UUID, matching assignment: BrowserSpaceRuntimeAssignment) -> Bool {
-        host.unloadPage(for: tabID, matching: assignment)
+        let unloaded = host.unloadPage(for: tabID, matching: assignment)
+        if browser.spaceModel(matching: assignment)?.shownTab(tabID) != nil {
+            releasePeeks(over: BrowserTabRuntimeAssignment(tabID: tabID, in: assignment))
+        }
+        return unloaded
     }
 
     /// Releases a Space's resident pages without archiving them. Normal Space
@@ -297,6 +313,10 @@ extension BrowserPageOwner {
     }
 
     func relievePlatformMemoryPressure(_ level: MemoryPressureLevel) {}
+
+    func isPresentedElsewhere(_ tabID: UUID) -> Bool { false }
+
+    func releasePeeks(over tab: BrowserTabRuntimeAssignment) {}
 
     /// Releases what memory pressure takes back that the core does not
     /// decide; see `BrowserPageHost.relieveMemoryPressure`.

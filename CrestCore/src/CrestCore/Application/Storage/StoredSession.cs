@@ -7,9 +7,11 @@ using CrestCore.Domain;
 namespace CrestCore.Application;
 
 /// What a session file held when the core opened it: the session with each
-/// Space's history, the sync journal when one was written, and the selection
-/// an older release stored inside the session.
-internal sealed record StoredSession(SessionState? Session, NativeSyncJournal? Journal, JsonObject? LegacySelection) {
+/// Space's history, the sync journal when one was written, the selection an
+/// older release stored inside the session, and the synced fields the session
+/// could hold (see `StoredSessionCodec.SyncedFieldsVersion`).
+internal sealed record StoredSession(SessionState? Session, NativeSyncJournal? Journal, JsonObject? LegacySelection,
+    int SyncedFieldsVersion) {
     #region Static Variables
 
     private const string SchemaVersionField = "schemaVersion";
@@ -24,7 +26,7 @@ internal sealed record StoredSession(SessionState? Session, NativeSyncJournal? J
     /// does not decode or was written by a newer release.
     public static StoredSession Decode(IReadOnlyDictionary<string, byte[]> parts) {
         try {
-            return new(DecodeSession(parts, out var legacySelection), DecodeJournal(parts), legacySelection);
+            return new(DecodeSession(parts, out var legacySelection, out int syncedFields), DecodeJournal(parts), legacySelection, syncedFields);
         } catch (Exception error) when (IsUndecodable(error)) {
             throw new Rejected(new StorageUnreadable(StorageFailure.Damaged));
         }
@@ -49,11 +51,14 @@ internal sealed record StoredSession(SessionState? Session, NativeSyncJournal? J
         }
     }
 
-    private static SessionState? DecodeSession(IReadOnlyDictionary<string, byte[]> parts, out JsonObject? legacySelection) {
+    private static SessionState? DecodeSession(IReadOnlyDictionary<string, byte[]> parts, out JsonObject? legacySelection,
+        out int syncedFieldsVersion) {
         legacySelection = null;
+        syncedFieldsVersion = 0;
         if (!parts.TryGetValue(StoragePart.Core.Name, out var core)) return null;
         var document = JsonNode.Parse(core, documentOptions: DocumentOptions)!.AsObject();
         legacySelection = DecodeLegacySelection(document);
+        syncedFieldsVersion = StoredSessionCodec.StoredSyncedFieldsVersion(document);
         var session = StoredSessionCodec.DecodeSession(document);
         return session with {
             Spaces = [.. session.Spaces.Select(space => space with { History = DecodeHistory(parts, space.Id) })]

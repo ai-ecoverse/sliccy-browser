@@ -222,10 +222,10 @@ public sealed partial class BrowserContractsTests {
         var canonical = Canonical(session);
 
         foreach (var update in new Func<JsonArray, NativeSyncJournal>[] {
-            records => local.Journal.Merge(records),
+            records => local.Journal.Merge(records, At(1_000)),
             records => local.Journal.Replace(records),
             records => local.Journal.Overwrite(canonical.DeepClone().AsObject(), records, At(1_000)),
-            records => local.Journal.Merge(records).Acknowledge(uploaded),
+            records => local.Journal.Merge(records, At(1_000)).Acknowledge(uploaded),
             records => local.Journal.Replace(records).Stage(canonical.DeepClone().AsObject(), SyncDeletionReason.Superseded, At(1_000))
         }) {
             Assert.Equal(update(Parsed()).Read(), update(Built()).Read());

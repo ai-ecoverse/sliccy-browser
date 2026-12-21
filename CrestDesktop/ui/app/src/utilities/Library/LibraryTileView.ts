@@ -14,6 +14,7 @@ import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresente
 import { DownloadRowMenus } from "../../shell/DownloadsPanel/DownloadRowMenus";
 import { ArchiveRowModel } from "../ArchiveRowModel";
 import { HistoryRowModel } from "../HistoryRowModel";
+import type { UtilityListModel } from "../UtilityListModel.svelte";
 import { UtilityView } from "../UtilityView";
 import ArchiveTile from "./ArchiveTile.svelte";
 import DownloadTile from "./DownloadTile.svelte";
@@ -27,6 +28,7 @@ import HistoryTile from "./HistoryTile.svelte";
 export class LibraryTileView implements UtilityListRowVisitor<UtilityView> {
     // #region Variables
 
+    private readonly list: UtilityListModel;
     private readonly session: Session;
     private readonly space: SpaceState;
     private readonly downloads: Downloads | null;
@@ -36,7 +38,14 @@ export class LibraryTileView implements UtilityListRowVisitor<UtilityView> {
 
     // #region Constructors
 
-    public constructor(session: Session, space: SpaceState, downloads: Downloads | null, menus: CoreMenuPresenter) {
+    public constructor(
+        list: UtilityListModel,
+        session: Session,
+        space: SpaceState,
+        downloads: Downloads | null,
+        menus: CoreMenuPresenter,
+    ) {
+        this.list = list;
         this.session = session;
         this.space = space;
         this.downloads = downloads;
@@ -53,11 +62,11 @@ export class LibraryTileView implements UtilityListRowVisitor<UtilityView> {
     }
 
     public archiveUtilityRow(row: ArchiveUtilityRow): UtilityView {
-        return UtilityView.of(ArchiveTile, { model: new ArchiveRowModel(this.session, this.space, row) });
+        return UtilityView.of(ArchiveTile, { model: new ArchiveRowModel(this.list, this.session, this.space, row) });
     }
 
     public historyUtilityRow(row: HistoryUtilityRow): UtilityView {
-        return UtilityView.of(HistoryTile, { model: new HistoryRowModel(this.session, this.space, row) });
+        return UtilityView.of(HistoryTile, { model: new HistoryRowModel(this.list, this.session, this.space, row) });
     }
 
     public downloadUtilityRow(row: DownloadUtilityRow): UtilityView {

@@ -26,6 +26,8 @@ struct BrowserPeekUnlockedContent: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.scenePhase) private var scenePhase
     @State private var retainedMotionState: BrowserPeekMotionState?
+    /// The stage the card moves on and the scrim fades on.
+    @State private var stage = BrowserPeekStage()
 
     var body: some View {
         BrowserTransientSurface(
@@ -34,7 +36,8 @@ struct BrowserPeekUnlockedContent: View {
             spaces: model.availableSpaceModels.map(\.identity),
             selectedSpaceID: model.request.spaceID,
             vocabulary: .peek,
-            actions: actions
+            actions: actions,
+            stage: stage
         ) {
             webContent
         }
@@ -118,7 +121,12 @@ struct BrowserPeekUnlockedContent: View {
         BrowserPeekTaskLifecycleModifier(requestID: model.request.id, present: presentCard)
     }
 
+    /// Makes the card's page once the card's first frame is on its way to
+    /// the screen, so the card grows while its page is made rather than
+    /// waiting for it.
     private func presentCard() async {
+        await BrowserNextFrameCommit.wait()
+        guard !Task.isCancelled else { return }
         _ = model.preparePage(isActive: scenePhase == .active)
     }
 

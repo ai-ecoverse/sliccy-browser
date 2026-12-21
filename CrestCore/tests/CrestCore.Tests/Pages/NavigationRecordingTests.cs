@@ -27,13 +27,25 @@ public sealed partial class BrowserContractsTests {
     }
 
     /// Reports a new document at `url` that finishes titled `title`, and
-    /// answers the changes it caused.
+    /// answers what it recorded.
     private static IReadOnlyList<Change> Browse(CrestApp app, Engine engine, Guid page, string url, string title) {
         app.Report(engine, new NavigationStarted(page, url, SameDocument: false));
         app.Report(engine, new NavigationCommitted(page, url, SameDocument: false));
         app.Report(engine, new NavigationFinished(page, url, title));
-        return Own(app.Drain());
+        return Recorded(app);
     }
+
+    /// Reports a move within the document to `url` that finishes titled
+    /// `title`, as a feed shows a post.
+    private static void Move(CrestApp app, Engine engine, Guid page, string url, string title) {
+        app.Report(engine, new NavigationStarted(page, url, SameDocument: true));
+        app.Report(engine, new NavigationCommitted(page, url, SameDocument: true));
+        app.Report(engine, new NavigationFinished(page, url, title));
+    }
+
+    /// The changes waiting in `app`, without the page's own live state, which
+    /// takes a new document's address as it commits.
+    private static IReadOnlyList<Change> Recorded(CrestApp app) => [.. Own(app.Drain()).Where(change => change is not PageChanged)];
 
     private static TabState FirstTab(NativeSessionAuthority authority) => authority.Current.Spaces[0].Tabs[0];
 
@@ -61,11 +73,11 @@ public sealed partial class BrowserContractsTests {
 
         // A second finish of the same document records nothing.
         app.Report(engine, new NavigationFinished(page, "https://example.com/article#two", "Again"));
-        Assert.Empty(Own(app.Drain()));
+        Assert.Empty(Recorded(app));
 
         // A document that commits and never finishes records nothing.
         app.Report(engine, new NavigationCommitted(page, "https://example.com/unfinished", SameDocument: false));
-        Assert.Empty(Own(app.Drain()));
+        Assert.Empty(Recorded(app));
         Assert.Equal("https://example.com/article#two", FirstTab(authority).Url);
 
         // A blank title is the page saying nothing, not a request to clear.

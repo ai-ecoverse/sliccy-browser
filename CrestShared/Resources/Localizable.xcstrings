@@ -2208,6 +2208,9 @@
     "Add Extension" : {
 
     },
+    "Add Filter" : {
+
+    },
     "Add folder" : {
 
     },
@@ -2639,6 +2642,9 @@
     "Animate pages when switching Spaces" : {
 
     },
+    "Animate the highlight when switching tabs" : {
+
+    },
     "Annoyances" : {
 
     },
@@ -2703,6 +2709,9 @@
     "Apple’s native web engine, with system integration and protected media playback." : {
 
     },
+    "Applied" : {
+
+    },
     "Applied %@" : {
 
     },
@@ -2713,6 +2722,9 @@
 
     },
     "Apply Custom Viewport" : {
+
+    },
+    "Apply Range" : {
 
     },
     "Arc" : {
@@ -2787,6 +2799,9 @@
 
     },
     "Archived Tabs" : {
+
+    },
+    "Archived tabs: %lld" : {
 
     },
     "Argent" : {
@@ -3992,6 +4007,15 @@
           }
         }
       }
+    },
+    "Clear %lld" : {
+
+    },
+    "Clear %lld from %@" : {
+
+    },
+    "Clear %lld from %@?" : {
+
     },
     "Clear + Reload" : {
 
@@ -5402,6 +5426,9 @@
         }
       }
     },
+    "Custom Range" : {
+
+    },
     "Customize" : {
       "localizations" : {
         "ar" : {
@@ -6140,6 +6167,9 @@
     "Download Records" : {
 
     },
+    "Download records: %lld" : {
+
+    },
     "Download several files?" : {
 
     },
@@ -6153,6 +6183,9 @@
 
     },
     "Downloaded %@" : {
+
+    },
+    "Downloaded files stay on disk." : {
 
     },
     "Downloading" : {
@@ -6409,6 +6442,9 @@
     "Edit Crest…" : {
 
     },
+    "Edit Filter" : {
+
+    },
     "Edit Provider" : {
 
     },
@@ -6620,6 +6656,12 @@
           }
         }
       }
+    },
+    "Exclude" : {
+
+    },
+    "Exclude %@" : {
+
     },
     "Expanded" : {
       "localizations" : {
@@ -6922,6 +6964,9 @@
 
     },
     "Filter lists, your rules and sites" : {
+
+    },
+    "Filters" : {
 
     },
     "Find" : {
@@ -7543,6 +7588,9 @@
     "history entries" : {
 
     },
+    "History entries: %lld" : {
+
+    },
     "History in other Spaces is not affected." : {
       "localizations" : {
         "ar" : {
@@ -7935,6 +7983,9 @@
       }
     },
     "In slot %lld" : {
+
+    },
+    "Include" : {
 
     },
     "Include exactly one %s or {searchTerms} query placeholder." : {
@@ -8507,7 +8558,7 @@
     "Long press to choose a skin tone variation." : {
 
     },
-    "look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic" : {
+    "look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic animate the highlight when switching tabs tab switch animation glide" : {
 
     },
     "Look for Other Browsers" : {
@@ -9163,6 +9214,9 @@
       }
     },
     "next match search again" : {
+
+    },
+    "Next Month" : {
 
     },
     "Next Space" : {
@@ -10922,6 +10976,9 @@
     "previous match search again back" : {
 
     },
+    "Previous Month" : {
+
+    },
     "Previous Space" : {
       "localizations" : {
         "ar" : {
@@ -11617,6 +11674,9 @@
     "Remove Extension…" : {
 
     },
+    "Remove Filter" : {
+
+    },
     "Remove from %@" : {
       "localizations" : {
         "ar" : {
@@ -11965,6 +12025,9 @@
     "Reset every WebKit feature flag?" : {
 
     },
+    "Reset Filters" : {
+
+    },
     "Reset Icon" : {
 
     },
@@ -12035,6 +12098,9 @@
         }
       }
     },
+    "Restore %@, also in History" : {
+
+    },
     "Restore %arg" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -12045,6 +12111,9 @@
           }
         }
       }
+    },
+    "Restore All %lld Tabs from This Sync" : {
+
     },
     "Restore Checkpoint" : {
 
@@ -13449,6 +13518,9 @@
 
     },
     "Show Saved Files" : {
+
+    },
+    "Show selected tab" : {
 
     },
     "Show sidebar" : {

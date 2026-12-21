@@ -13,11 +13,11 @@ public sealed partial class Palette {
     /// The rows the text runs: the address it opens, when it names one, then
     /// the search it runs with the Space's engine, or only that search when it
     /// names no address; none when nothing was typed or the text names nothing
-    /// loadable. An address the Space knows under another spelling, such as
-    /// with `www.`, opens the way the Space knows it, in the scheme the person
-    /// typed when they typed one, and always with the fragment they typed, or
-    /// none. Only a site typed without a scheme that the Space doesn't know
-    /// falls back to http when its https address can't be reached.
+    /// loadable. The Space may supply its known spelling when the person
+    /// omits `www.`. A typed `www.` host keeps the address as entered, borrowing
+    /// only a missing scheme from a known address on that host. Every address
+    /// keeps the fragment the person typed, or none. Only an unknown site
+    /// typed without a scheme can fall back from https to http.
     private IReadOnlyList<PaletteRow> Intents(PaletteQuery query) {
         if (query.IsEmpty) return [];
         AddressResolution? resolution;
@@ -29,9 +29,14 @@ public sealed partial class Palette {
         if (resolution is null || !Uri.TryCreate(resolution.Url, UriKind.Absolute, out var url)) return [];
         if (resolution.SearchQuery is { } searched) return [Searching(searched, resolution.Url)];
         bool typedScheme = Uri.TryCreate(query.Text, UriKind.Absolute, out var typed) && WebScheme.Named(typed.Scheme) is not null;
-        string? known = Known(resolution.Url, typedScheme ? url.Scheme : null);
-        string address = known is null ? resolution.Url : WithFragment(known, resolution.Url);
-        string host = url.Host.Length > 0 ? PaletteMemory.WithoutWww(url.Host) : resolution.Url;
+        bool typedWww = url.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase);
+        string? known = Known(resolution.Url, typedScheme ? url.Scheme : null, typedWww ? url.Host : null);
+        string address = resolution.Url;
+        if (known is not null) {
+            if (!typedWww) address = WithFragment(known, address);
+            else if (!typedScheme) address = known[..known.IndexOf(':')] + address[url.Scheme.Length..];
+        }
+        string host = url.Host.Length > 0 ? url.Host : resolution.Url;
         return [PaletteRow.Of(PaletteRowKind.OpenAddress, $"Open {host}", address, address: address,
                 httpFallback: known is null ? resolution.HttpFallback : null),
             Searching(query.Text, context.Search.Search(query.Text))];
@@ -41,13 +46,14 @@ public sealed partial class Palette {
         Searching(PaletteRowKind.Search, context.Search.Kind.RowTitle(context.Search.Title), text, address, context.Search);
 
     /// The address the Space knows for the same place as `url`: an open or
-    /// kept tab's, else history's; null when it knows none. Only an address
-    /// in `scheme`, the one the person typed, is the same place when they
-    /// typed one, so a typed `http://` never opens a known `https://` page.
-    private string? Known(string url, string? scheme) {
+    /// kept tab's, else history's; null when it knows none. When supplied,
+    /// `scheme` and `host` must match what the person typed.
+    private string? Known(string url, string? scheme, string? host) {
         if (context.Space is not { } space || PaletteMemory.Place(url) is not { } place) return null;
         bool Same(string known, string? knownPlace) => knownPlace == place
-            && (scheme is null || Uri.TryCreate(known, UriKind.Absolute, out var parsed) && parsed.Scheme == scheme);
+            && (scheme is null && host is null || Uri.TryCreate(known, UriKind.Absolute, out var parsed)
+                && (scheme is null || parsed.Scheme == scheme)
+                && (host is null || string.Equals(parsed.Host, host, StringComparison.OrdinalIgnoreCase)));
         var tabs = context.Tabs;
         for (int i = 0; i < space.Tabs.Count; i++) {
             var tab = space.Tabs[i];
@@ -104,7 +110,7 @@ public sealed partial class Palette {
     private string? SuggestionAddress(string text) {
         string trimmed = text.Trim();
         if (trimmed.Length == 0 || trimmed.Length > MaximumSuggestionLength || context.IsPrivate || context.Space is null || !context.Suggests
-            || !Preferences.Offers(PaletteSource.Suggestions))
+            || !Preferences.Offers(PaletteSource.Suggestions) || AddressResolution.CanHandOff(trimmed))
             return null;
         return context.Search.Suggest(text);
     }

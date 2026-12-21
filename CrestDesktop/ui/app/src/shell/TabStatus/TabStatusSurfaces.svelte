@@ -22,7 +22,7 @@
     .tab-status-outline.tab-status-outline {
         position: absolute;
         inset: 0;
-        z-index: 0;
+        z-index: 1;
         border: 1.5px solid var(--status-tint);
         border-radius: inherit;
         pointer-events: none;

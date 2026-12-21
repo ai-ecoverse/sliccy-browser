@@ -17,6 +17,70 @@ namespace CrestCore.Tests;
 /// to their exact shortcut and search only their site, and what the palette
 /// remembers survives the device store.
 public sealed partial class BrowserContractsTests {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PaletteKeepsAnExactOpenTabTitleAheadOfPrefixesBeforeCappingResults(bool blendsResults) {
+        var shown = Guid.NewGuid();
+        var exact = Guid.NewGuid();
+        var newerExact = Guid.NewGuid();
+        var prefixes = Enumerable.Range(70, 10).Select(number => Guid.NewGuid()).ToArray();
+        var saved = Enumerable.Range(1, PaletteSection.Saved.Limit - 1)
+            .Select(number => (Id: Guid.NewGuid(), Title: $"Link 7 reference {number}", Path: $"reference-{number}"))
+            .ToArray();
+        const string historyAddress = "https://links.example/history";
+        double now = (DateTimeOffset.UtcNow - StoredSessionCodec.ReferenceEpoch).TotalSeconds;
+        JsonObject FreshTab(Guid id, string title, string path) {
+            var tab = OpenTab(id, title, $"https://links.example/{path}");
+            tab["lastActivatedAt"] = now;
+            return tab;
+        }
+        var (session, space) = PaletteSession([
+            OpenTab(shown, "Home", "https://home.example/"),
+            .. prefixes.Select((id, index) => FreshTab(id, $"Link {79 - index}", $"{79 - index}")),
+            OpenTab(exact, "Link 7", "https://links.example/7"),
+            FreshTab(newerExact, "Link 7", "newer"),
+            .. saved.Select(entry => {
+                var tab = FreshTab(entry.Id, entry.Title, entry.Path);
+                tab["placement"] = "saved";
+                tab["savedURL"] = $"https://links.example/{entry.Path}";
+                return tab;
+            })
+        ], [.. saved.Select(entry => ($"https://links.example/{entry.Path}", entry.Title, 40, 2.0, 0.0)),
+            (historyAddress, "Link 7 history", 40, 2.0, 0.0)]);
+        using var device = new TestDevice(session);
+        var window = device.Open(space, (space, shown));
+        var layout = blendsResults ? PaletteLayout.Blended : PaletteLayout.Sections;
+        var section = blendsResults ? PaletteSection.Results : PaletteSection.Tabs;
+        device.Send(new SetAppPreferences(device.Workspace, AppPreferences.Default with {
+            Palette = PalettePreferences.Default with { Layout = layout, PrefersOpenTabs = false }
+        }));
+        var origin = new PaletteOrigin(window, space, shown, null, PaletteSurface.NewTab);
+        var question = Matching(origin, "link 7");
+        var frame = device.Query(question);
+        var results = Assert.Single(frame.Groups, group => group.Section == section).Rows;
+        var tabs = results.Where(row => row.Row.Kind == PaletteRowKind.Tab).ToArray();
+
+        Assert.Equal(PaletteRowKind.Search, Ranked(frame)[0].Row.Kind);
+        int tabCount = PaletteSection.Tabs.Limit;
+        if (blendsResults) {
+            Assert.Equal(PaletteSection.Results.Limit, results.Count);
+            Assert.Equal(saved.Select(entry => entry.Id), results.Take(saved.Length).Select(row => row.Row.TabId!.Value));
+            Assert.Equal(PaletteRowKind.History, results[saved.Length].Row.Kind);
+            tabCount = PaletteSection.Results.Limit - saved.Length - 1;
+        }
+        var history = Assert.Single(Ranked(frame), row => row.Row.Kind == PaletteRowKind.History).Row;
+        Assert.Equal(historyAddress, history.Address);
+        Assert.Contains(exact, history.IconTabIds);
+        Assert.Equal([newerExact, exact, .. prefixes.Take(tabCount - 2)], tabs.Select(row => row.Row.TabId!.Value));
+        var scoped = device.Query(question with { Narrowing = new PaletteScopeFilter(PaletteScope.Tabs) });
+        Assert.Equal([newerExact, exact, .. prefixes], Ranked(scoped).Select(row => row.Row.TabId!.Value));
+        var pick = Assert.IsType<PaletteCommitMove>(tabs[1].Primary.Move).Commit;
+        Assert.Equal(exact, Assert.IsType<PaletteTabTarget>(pick.Target).TabId);
+        device.Send(pick);
+        Assert.Equal(exact, device.Tab(window, space));
+    }
+
     [Fact]
     public void APrivateWindowRemembersNothing() {
         var (session, space) = PaletteSession([], ("https://news.example.org/today", "Today", 1, 2, 1));
@@ -145,6 +209,58 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(PaletteRowKind.Search, deleted[0].Kind);
         Assert.Contains(deleted, row => row.Kind == PaletteRowKind.Tab && row.Title == "#general - Parlor");
         Assert.Equal("http://localhost:3000", Rows(Asking(device, window, "localhost:3000"))[0].Address);
+    }
+
+    /// History leaves out a page a tab holds, however either spells its
+    /// address. A saved tab stands for the address it keeps, so the page it
+    /// wandered to still shows, as does a page on the same site.
+    [Fact]
+    public void HistoryNeverRepeatsThePageATabHolds() {
+        var wandered = OpenTab(Guid.NewGuid(), "Quarter Guide", "https://docs.example/elsewhere");
+        wandered["placement"] = "saved";
+        wandered["savedURL"] = "https://docs.example/guide";
+        var (session, space) = PaletteSession([OpenTab(Guid.NewGuid(), "Quarter Plans", "https://www.app.example/plans#top"), wandered],
+            ("http://APP.example/plans", "Quarter Plans Visited", 5, 2, 1),
+            ("https://docs.example/guide#intro", "Quarter Guide Visited", 5, 2, 1),
+            ("https://docs.example/elsewhere", "Quarter Elsewhere", 5, 2, 1),
+            ("https://app.example/plans?year=2", "Quarter Plans Next Year", 5, 2, 1));
+        using var device = new TestDevice(session);
+        var window = device.Open(space);
+        var shown = device.Query(Asking(device, window, "quarter")).Groups.SelectMany(group => group.Rows.Select(ranked => ranked.Row))
+            .Where(row => row.Kind == PaletteRowKind.History).Select(row => row.Title).Order();
+
+        Assert.Equal(["Quarter Elsewhere", "Quarter Plans Next Year"], shown);
+    }
+
+    /// A page in history names the tabs whose icon it may wear, one showing
+    /// the page before others on its site, wherever the palette shows it: in
+    /// its section, blended, under its scope, or leading as the top hit or,
+    /// with no top hit, above the search.
+    [Theory]
+    [InlineData("sections", true, false, false, "history")]
+    [InlineData("blended", true, false, false, "results")]
+    [InlineData("sections", true, false, true, "history")]
+    [InlineData("sections", true, true, false, "topHit")]
+    [InlineData("sections", false, true, false, "intent")]
+    public void AHistoryRowNamesTheTabsWhoseIconItMayWearWhereverItShows(string layout, bool showsTopHit, bool leads, bool scoped,
+        string section) {
+        var (sameSite, samePage) = (Guid.NewGuid(), Guid.NewGuid());
+        var wandered = OpenTab(samePage, "Reference", "https://docs.example/elsewhere");
+        wandered["placement"] = "saved";
+        wandered["savedURL"] = "https://docs.example/guide";
+        var (session, space) = PaletteSession([OpenTab(sameSite, "Manual", "https://www.docs.example/manual"), wandered,
+            OpenTab(Guid.NewGuid(), "Other", "https://other.example/")], ("https://docs.example/elsewhere", "Quarter Elsewhere", 5, 2, 1));
+        session["appPreferences"] = new JsonObject {
+            ["palette"] = new JsonObject { ["layout"] = layout, ["showsTopHit"] = showsTopHit, ["prefersSitesOverSearch"] = leads }
+        };
+        using var device = new TestDevice(session);
+        var question = Asking(device, device.Open(space), "quarter");
+        if (scoped) question = question with { Narrowing = new PaletteScopeFilter(PaletteScope.History) };
+        var (shownIn, row) = Assert.Single(device.Query(question).Groups.SelectMany(group => group.Rows.Select(ranked => (group.Section, ranked.Row))),
+            shown => shown.Row.Kind == PaletteRowKind.History);
+
+        Assert.Equal(section, shownIn.Name);
+        Assert.Equal([samePage, sameSite], row.IconTabIds);
     }
 
     [Fact]

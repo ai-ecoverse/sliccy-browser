@@ -14,6 +14,8 @@ enum BrowserAppearanceSetting: Hashable, Sendable, CaseIterable {
     case appearanceMode
     case darkSpaceDimming
     case spacePageMotion
+    /// The sidebar's highlight gliding from one tab to the next.
+    case tabSelectionMotion
     case sidebarRevealWidth
     case sidebarRevealDelay
     case sidebarSlideDuration
@@ -64,9 +66,9 @@ enum BrowserAppearanceSetting: Hashable, Sendable, CaseIterable {
 
     /// The rows the page shows; More Customization holds the rest.
     static let onPage: Set<BrowserAppearanceSetting> = [
-        .sidebarOnRight, .appearanceMode, .followSpaceAccent, .spacePageMotion, .sidebarRevealDelay,
-        .sidebarSlideDuration, .fullScreenSidebarReveal, .spaceShortcutSidebarReveal, .defaultPageZoom, .cornerRadius,
-        .tabScale, .sidebarSpacing,
+        .sidebarOnRight, .appearanceMode, .followSpaceAccent, .spacePageMotion, .tabSelectionMotion,
+        .sidebarRevealDelay, .sidebarSlideDuration, .fullScreenSidebarReveal, .spaceShortcutSidebarReveal,
+        .defaultPageZoom, .cornerRadius, .tabScale, .sidebarSpacing,
         .pinLayout, .websitePinColors, .dimUnloadedTabs, .tabStatus, .addressDisplay, .commandPaletteAccent,
         .copyURLButton, .superCopy,
         .folderIconOnly, .folderTabCounts, .groupTabCounts, .appIcon, .tabHoverPreview, .folderHoverPreview,

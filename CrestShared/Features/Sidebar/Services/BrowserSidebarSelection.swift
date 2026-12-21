@@ -13,8 +13,9 @@ enum BrowserSidebarSelection {
     /// pinned tabs, the saved section while it is open, then the open tabs;
     /// the inside of an open folder after its row, and the rows a collapsed
     /// folder keeps on screen: the rows of its kept tabs, and the folders on
-    /// the way to them. A locked Space offers none.
-    static func itemUnits(in browser: BrowserStore) -> [[BrowserSelectionItemID]] {
+    /// the way to them. When `sections` is supplied, only those sections'
+    /// tab units are included. A locked Space offers none.
+    static func itemUnits(in browser: BrowserStore, sections: Set<TabPlacement>? = nil) -> [[BrowserSelectionItemID]] {
         guard let space = browser.spaceModel(browser.selectedSpaceID) else { return [] }
         let interaction = browser.interactionObserver as? BrowserSidebarInteractionState
         if space.settings.accessPolicy == .deviceOwnerAuthentication {
@@ -29,7 +30,7 @@ enum BrowserSidebarSelection {
                 case .split(_, let members):
                     units.append(members.map { .tab($0.id) })
                 case .folder(let folder):
-                    units.append([.folder(folder.id)])
+                    if sections == nil { units.append([.folder(folder.id)]) }
                     let state = interaction?.collapsedFolderVisibility(
                         for: BrowserFolderRuntimeAssignment(
                             folderID: folder.id, spaceID: space.id, profileID: space.profileID)
@@ -47,9 +48,11 @@ enum BrowserSidebarSelection {
                 }
             }
         }
-        walk(space.pinSource.sidebar.section(.pinned))
-        if space.settings.isSavedTabsExpanded { walk(space.sidebar.section(.saved)) }
-        walk(space.sidebar.section(.current))
+        if sections?.contains(.pinned) != false { walk(space.pinSource.sidebar.section(.pinned)) }
+        if space.settings.isSavedTabsExpanded, sections?.contains(.saved) != false {
+            walk(space.sidebar.section(.saved))
+        }
+        if sections?.contains(.current) != false { walk(space.sidebar.section(.current)) }
         return units
     }
 
@@ -58,14 +61,20 @@ enum BrowserSidebarSelection {
         itemUnits(in: browser).map { $0.compactMap(\.tabID) }.filter { !$0.isEmpty }
     }
 
+    /// Selects the visible units of the Space that opened the menu.
+    static func selectAll(in browser: BrowserStore, spaceID: UUID, sections: Set<TabPlacement>?) {
+        guard browser.selectedSpaceID == spaceID else { return }
+        browser.tabMultiSelection.selectAll(units: itemUnits(in: browser, sections: sections))
+    }
+
     // MARK: - Actions - Capture
 
     /// What the selection holds, as the core previews it, when it holds
     /// `item`: the Space the window shows, and the picks the selection holds
     /// in sidebar order. Nil when the selection does not hold the item.
     static func capture(for item: BrowserSelectionItemID, in browser: BrowserStore) -> BrowserCapturedSelection? {
-        guard let items = picks(for: item, in: browser) else { return nil }
-        return capture(items, in: browser)
+        guard let space = browser.shownSpace, let items = picks(for: item, in: browser) else { return nil }
+        return capture(items, in: space, of: browser)
     }
 
     /// Takes the selected roots in the order the visible projection supplies.
@@ -76,10 +85,11 @@ enum BrowserSidebarSelection {
         return items.contains(item) ? items : nil
     }
 
-    /// What `items`, picked in the Space the window shows, hold there, as the
-    /// core previews it.
-    static func capture(_ items: [BrowserSelectionItemID], in browser: BrowserStore) -> BrowserCapturedSelection? {
-        guard let space = browser.spaceModel(browser.selectedSpaceID),
+    /// What `items` of `space` hold there, as the core previews it.
+    static func capture(
+        _ items: [BrowserSelectionItemID], in space: SpaceModel, of browser: BrowserStore
+    ) -> BrowserCapturedSelection? {
+        guard
             let selected = try? browser.core.query(
                 SelectionPreview(
                     workspaceID: browser.family.workspaceID, spaceID: space.id, tabIDs: items.compactMap(\.tabID),

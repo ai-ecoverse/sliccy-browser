@@ -335,6 +335,10 @@ public sealed class SettingsItem {
     public static readonly SettingsItem AnimatesSpacePages = new(name: "animatesSpacePages",
         title: "Animate pages when switching Spaces", accessibilityIdentifier: "animate-space-pages");
 
+    /// Whether the sidebar's highlight glides from one tab to the next.
+    public static readonly SettingsItem AnimatesTabSelection = new(name: "animatesTabSelection",
+        title: "Animate the highlight when switching tabs", accessibilityIdentifier: "animate-tab-selection");
+
     public static readonly SettingsItem SidebarRevealDelay = new(name: "sidebarRevealDelay", title: "Sidebar hover delay",
         accessibilityIdentifier: "sidebar-reveal-delay");
 
@@ -595,7 +599,7 @@ public sealed class SettingsItem {
         GroupsAlwaysVisible, GroupsShowBorders, SpaceSearch, SpaceSearchSuggestions, CurrentTabCleanup, ArchiveCurrentTabsNow,
         SpaceAutofill, SeparatePinnedTabs, AsksWhereToSaveDownloads, DownloadLocation, SpaceLock, KeepsHistory, KeepsArchivedTabs,
         KeepsDownloadRecords, SystemPermissions, SpacePrivacyLinks, ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions,
-        ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying
+        ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying, AnimatesTabSelection
     ];
 
     #endregion

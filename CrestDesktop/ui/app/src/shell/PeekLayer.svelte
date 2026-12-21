@@ -29,6 +29,7 @@
     const commands = untrack(() => WindowCommands.of(props.session)?.context);
     const stackEntrance = model.motion.enter;
     const stackExit = model.motion.leave;
+    const interactive = $derived(!props.hidden && !props.blocked && !model.isPulling);
 </script>
 
 {#snippet embedded()}
@@ -52,8 +53,8 @@
     class="peek-layer"
     class:hidden={props.hidden || model.unpicturedHandoff}
     class:pulling={model.isPulling}
-    inert={props.hidden || model.isPulling}
-    aria-hidden={props.hidden || model.isPulling || undefined}
+    inert={!interactive}
+    aria-hidden={!interactive || undefined}
 >
     <div
         class="peek-scrim"
@@ -65,9 +66,9 @@
         bind:this={model.stack}
         class="peek-stack"
         role="dialog"
-        aria-modal={(!props.hidden && !model.isPulling) || undefined}
+        aria-modal={interactive || undefined}
         tabindex="-1"
-        {@attach !props.hidden && !model.isPulling ? SurfaceFocus.hold(true, ".peek-close") : undefined}
+        {@attach interactive ? SurfaceFocus.hold(true, ".peek-close") : undefined}
         aria-label={model.sourceLabel}
         onkeydown={(event) => model.keyDown(event)}
         style:--peek-share={model.share}

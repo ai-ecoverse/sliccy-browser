@@ -7,13 +7,45 @@ on:
         description: Exact Crest commit whose engine will be packaged
         required: true
         type: string
+  push:
+    branches: [main]
+    paths:
+      - CrestEngines/Chromium/**
+      - CrestContracts/include/**
+      - CrestCore/native/ContentFilter/include/**
+      - .config/mise/lib/input_key.py
+      - .config/mise/lib/chromium_*.py
+      - .config/mise/tasks/engine/**
+      - .config/mise/tasks/publish/engine*.py
 
 permissions:
   contents: read
 
 jobs:
+  promote:
+    name: Publish a merged engine candidate
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    timeout-minutes: 30
+    # ADR 0003: a push's and a release's promotions take turns; none is cancelled
+    concurrency:
+      group: crest-chromium-engine-promote
+      queue: max
+    permissions:
+      contents: write
+    steps:
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          persist-credentials: false
+      - name: Publish the candidate for main's engine key
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .config/mise/tasks/publish/engine.py --promote
+
   inspect:
     name: Find matching published engine
+    needs: promote
+    if: inputs.source_sha != ''
     runs-on: blacksmith-4vcpu-ubuntu-2604
     outputs:
       ready: ${{ steps.engine.outputs.ready }}
@@ -26,7 +58,7 @@ jobs:
         id: engine
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 Scripts/control-plane/chromium_artifact.py
+        run: python3 .config/mise/tasks/engine/status.py
       - name: Require an enabled builder for a missing engine
         if: steps.engine.outputs.ready != 'true'
         env:
@@ -65,25 +97,26 @@ jobs:
           echo '/opt/homebrew/bin' >> "$GITHUB_PATH"
           echo "$CREST_CHROMIUM_WORKSPACE/tools/bin" >> "$GITHUB_PATH"
       - name: Test fork and release contracts
-        run: python -m unittest discover -s Scripts/Tests
+        run: python -m unittest discover -s .config/mise/tests
       - name: Prepare and compile the engine
         id: build
         env:
           GH_TOKEN: ${{ github.token }}
           JOBS: ${{ vars.CHROMIUM_BUILD_JOBS || '8' }}
-        run: python Scripts/control-plane/chromium-fork.py build --sdk "$CHROMIUM_SDK" --jobs "$JOBS"
+        run: python .config/mise/tasks/engine/fork.py build --sdk "$CHROMIUM_SDK" --jobs "$JOBS"
       - name: Publish the engine
         env:
           GH_TOKEN: ${{ github.token }}
           ENGINE_SOURCE: ${{ steps.build.outputs.source }}
         run: |
-          python Scripts/control-plane/publish-chromium-engine.py \
+          python .config/mise/tasks/publish/engine.py \
             --source "$ENGINE_SOURCE" --ninja "$CREST_CHROMIUM_WORKSPACE/tools/bin/ninja" \
             --repository "$GITHUB_REPOSITORY"
 
   ready:
     name: Require the published engine
     needs: [inspect, build]
+    # ADR 0003: skipped with inspect on a push; a call sees only its results
     if: >-
       always() && needs.inspect.result == 'success' &&
       (needs.build.result == 'success' || needs.build.result == 'skipped')
@@ -96,4 +129,4 @@ jobs:
       - name: Verify release is ready for packaging
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 Scripts/control-plane/chromium_artifact.py --require
+        run: python3 .config/mise/tasks/engine/status.py --require

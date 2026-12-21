@@ -13,6 +13,15 @@ internal sealed record PageIcon(string Url, TabIconAccent? Accent);
 /// records. The workspace's session applies each as one revision, or, while a
 /// transaction holds the session, once it ends, in the order they arrived.
 internal abstract record PageEdit(Guid PageId, Guid SpaceId, DateTimeOffset At) {
+    #region Variables
+
+    /// When the edit must be on disk: deferred for what a page says of the
+    /// document it already shows, as often as it likes, and sooner for what a
+    /// load brings.
+    public abstract Durability Durability { get; }
+
+    #endregion
+
     #region Abstract Methods
 
     /// The Space after the edit, stamped `now`, which is `At` as the session
@@ -57,12 +66,20 @@ internal abstract record PageEdit(Guid PageId, Guid SpaceId, DateTimeOffset At) 
     #endregion
 }
 
-/// A page's document finished loading at `Url`, titled `Title`. The page's tab,
+/// A page's document finished loading at `Url`, titled `Title`, or, when
+/// `SameDocument`, moved there within the document it shows. The page's tab,
 /// when it has one, shows the address and title and wears the document's icon
 /// when its icon follows the page; the Space's history holds a visit, which
 /// takes `VisitId` when the address has no entry yet.
 internal sealed record NavigationRecord(Guid PageId, Guid SpaceId, DateTimeOffset At, Guid? TabId, string Url, string Title,
-    PageIcon? Icon, Guid VisitId) : PageEdit(PageId, SpaceId, At) {
+    PageIcon? Icon, Guid VisitId, bool SameDocument = false) : PageEdit(PageId, SpaceId, At) {
+    #region Variables
+
+    /// A feed moves within its document with every post it shows.
+    public override Durability Durability => SameDocument ? Durability.Deferred : Durability.WriteBehind;
+
+    #endregion
+
     #region Actions - Editing
 
     public override (SpaceState Space, SessionFaviconUpdate? Favicon, SessionSavedImage? SavedImage)? Apply(SpaceState space,
@@ -99,6 +116,13 @@ internal sealed record NavigationRecord(Guid PageId, Guid SpaceId, DateTimeOffse
 /// takes the address, titled by its host, so the window shows the page loading.
 internal sealed record StartPageAddressRecord(Guid PageId, Guid SpaceId, DateTimeOffset At, Guid TabId, string Url)
     : PageEdit(PageId, SpaceId, At) {
+    #region Variables
+
+    /// The person chose the address.
+    public override Durability Durability => Durability.WriteBehind;
+
+    #endregion
+
     #region Actions - Editing
 
     public override (SpaceState Space, SessionFaviconUpdate? Favicon, SessionSavedImage? SavedImage)? Apply(SpaceState space,
@@ -122,6 +146,13 @@ internal sealed record StartPageAddressRecord(Guid PageId, Guid SpaceId, DateTim
 /// does the address's history entry when `Visit`, without another visit.
 internal sealed record TitleRecord(Guid PageId, Guid SpaceId, DateTimeOffset At, Guid? TabId, string Url, string Title, bool Visit)
     : PageEdit(PageId, SpaceId, At) {
+    #region Variables
+
+    /// A page may count in its title every second.
+    public override Durability Durability => Durability.Deferred;
+
+    #endregion
+
     #region Actions - Editing
 
     public override (SpaceState Space, SessionFaviconUpdate? Favicon, SessionSavedImage? SavedImage)? Apply(SpaceState space,
@@ -152,6 +183,13 @@ internal sealed record TitleRecord(Guid PageId, Guid SpaceId, DateTimeOffset At,
 /// wears while it shows that page and its icon follows the page.
 internal sealed record IconAdoption(Guid PageId, Guid SpaceId, DateTimeOffset At, Guid TabId, PageIcon Icon)
     : PageEdit(PageId, SpaceId, At) {
+    #region Variables
+
+    /// A page may badge its icon as often as it counts in its title.
+    public override Durability Durability => Durability.Deferred;
+
+    #endregion
+
     #region Actions - Editing
 
     public override (SpaceState Space, SessionFaviconUpdate? Favicon, SessionSavedImage? SavedImage)? Apply(SpaceState space,

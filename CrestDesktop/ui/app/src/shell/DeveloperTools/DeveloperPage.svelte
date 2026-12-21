@@ -18,6 +18,7 @@
         active,
         showsFailure = false,
         failure = null,
+        toolbarInAddressBar = false,
         commands,
         menus,
         surface,
@@ -27,6 +28,7 @@
         active: boolean;
         showsFailure?: boolean;
         failure?: PageFailureSubject | null;
+        toolbarInAddressBar?: boolean;
         commands: { forPage(pageId: string): CommandContext };
         menus: CoreMenuPresenter;
         surface: Snippet<[boolean]>;
@@ -52,7 +54,7 @@
 </script>
 
 <div class="developer-page">
-    {#if model.visible}
+    {#if model.visible && !toolbarInAddressBar}
         <DeveloperToolbar {model} />
     {/if}
     <div class="developer-available" bind:clientWidth={model.availableWidth} bind:clientHeight={model.availableHeight}>

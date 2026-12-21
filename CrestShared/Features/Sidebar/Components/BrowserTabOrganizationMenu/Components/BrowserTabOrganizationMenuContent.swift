@@ -339,12 +339,12 @@ struct BrowserTabOrganizationMenuContent: View {
             role: .destructive
         ) {
             let placement = tab.placement
-            performIfCurrent {
-                if !placement.isDurable {
-                    organizationAction.close(assignment, expectedPlacement: placement)
-                } else {
+            if placement.isDurable {
+                performIfCurrent {
                     organizationAction.delete(assignment, expectedPlacement: placement)
                 }
+            } else {
+                context.closeTab(assignment.tabID, matching: sourceAssignment)
             }
         }
     }
@@ -435,9 +435,6 @@ struct BrowserTabOrganizationMenuContent: View {
         browser.availableTabMoveDestinationSpaces(from: sourceAssignment, accessController: spaceAccess)
     }
 
-    /// Runs a menu action only while the window shows the tab's Space,
-    /// unlocked, with the profile the menu was built for, and the Space still
-    /// holds the tab.
     /// Takes the tab out of its folder to sit just after the folder, or the
     /// folder that holds it, at the top level of the open tabs.
     private func removeFromFolder(_ folderID: UUID) {
@@ -459,7 +456,7 @@ struct BrowserTabOrganizationMenuContent: View {
     /// on a selection.
     private var newSavedFolderButton: some View {
         let actions = BrowserTabBatchActions(browser: browser, spaceAccess: spaceAccess)
-        let request = BrowserSidebarSelection.capture([.tab(tab.id)], in: browser)
+        let request = BrowserSidebarSelection.capture([.tab(tab.id)], in: context.space, of: browser)
         let batch = request.map { browser.filingInNewFolder($0, in: .saved, reselection: .unchanged) }
         return Button("New Folder", systemImage: "folder.badge.plus") {
             performIfCurrent {
@@ -472,6 +469,9 @@ struct BrowserTabOrganizationMenuContent: View {
         .disabled(batch.map { !actions.isAvailable($0) } ?? true)
     }
 
+    /// Runs a menu action only while the window shows the tab's Space, or the
+    /// rows act as though it did, unlocked, with the profile the menu was
+    /// built for, and the Space still holds the tab.
     private func performIfCurrent(_ action: () -> Void) {
         guard context.isCurrent(sourceAssignment), context.space.shownTab(tab.id) != nil else { return }
         action()

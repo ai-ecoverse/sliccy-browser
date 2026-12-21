@@ -188,6 +188,12 @@ std::u16string_view CrestFindBar::GetFindText() const {
 gfx::Range CrestFindBar::GetSelectedRange() const {
   return {};
 }
+bool CrestFindBar::IsMatchCase() const {
+  return match_case_;
+}
+void CrestFindBar::SetMatchCase(bool match_case) {
+  match_case_ = match_case;
+}
 void CrestFindBar::UpdateUIForFindResult(const find_in_page::FindNotificationDetails& result,
                                          const std::u16string& find_text) {}
 void CrestFindBar::AudibleAlert() {}

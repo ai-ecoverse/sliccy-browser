@@ -32,7 +32,8 @@ public sealed record UtilityList(
     DateTimeOffset Now,
     DateTimeOffset LocalMidnight,
     DateTimeOffset NextLocalMidnight,
-    int UtcOffsetMinutes) : Query<UtilityListAnswer> {
+    int UtcOffsetMinutes,
+    IReadOnlyList<LibraryChip>? Chips = null) : Query<UtilityListAnswer> {
     #region Variables
 
     /// Only reading the Space holds the app lock.
@@ -65,18 +66,57 @@ public sealed record UtilityList(
 
         var collected = Surface.Collect(context);
         var refreshesAt = RefreshMoment(collected, activeFilter, calendar);
+        var chips = Chips ?? [];
+        var fields = chips.GroupBy(chip => chip.Field).ToArray();
+        if (fields.Any(group => !Surface.Fields.Contains(group.Key))) {
+            return EmptyAnswer(Surface, activeFilter, trimmed, refreshesAt, filtered: true);
+        }
+        foreach (var choice in chips.Select(chip => chip.Choice).OfType<UtilityFilter>()) {
+            if (RefreshMoment(collected, choice, calendar) is { } next && next < refreshesAt) refreshesAt = next;
+        }
+        var websites = collected.Select(entry => entry.Host).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.OrdinalIgnoreCase).ToArray();
         var matched = new List<UtilityEntry>(collected.Count);
         foreach (var entry in collected) {
-            if (entry.Matches(trimmed) && activeFilter.Includes(entry, calendar)) {
-                matched.Add(entry);
+            if (!entry.Matches(trimmed) || !activeFilter.Includes(entry, calendar)) continue;
+            bool included = true;
+            foreach (var group in fields) {
+                if (group.Key.Includes(entry, group, calendar)) continue;
+                included = false;
+                break;
             }
+            if (included) matched.Add(entry);
         }
         if (matched.Count == 0) {
-            return EmptyAnswer(Surface, activeFilter, trimmed, refreshesAt);
+            return EmptyAnswer(Surface, activeFilter, trimmed, refreshesAt, websites, chips.Count > 0);
         }
 
+        var archive = new List<LibraryRecord>();
+        var history = new List<LibraryRecord>();
+        var files = new List<LibraryRecord>();
+        var byAddress = new Dictionary<string, UtilityEntry>(StringComparer.Ordinal);
+        foreach (var entry in matched) {
+            var target = new LibraryRecord(entry.Row.Id, entry.Date);
+            if (entry.History is not null) history.Add(target);
+            if (entry.DownloadPhase is { IsLive: false }) files.Add(target);
+            if (entry.ArchiveFilterGroup is null) continue;
+            archive.Add(target);
+            if (Surface.GathersLists && entry.Address is { } url && new WebAddress(url).Normalized is { } address
+                && (!byAddress.TryGetValue(address, out var existing) || existing.Date < entry.Date)) byAddress[address] = entry;
+        }
+        // Filter first. A matching archive cannot hide an unrelated visit or
+        // admit a nonmatching visit into the deletion preview. Every matching
+        // visit to an archived page joins its row, so All lists the page once.
+        if (byAddress.Count > 0) {
+            matched.RemoveAll(entry => {
+                if (entry.History is not { } visit || !byAddress.TryGetValue(visit.Url, out var archived)) return false;
+                archived.IncludeVisit(visit);
+                return true;
+            });
+        }
+        var selection = new LibrarySelection(context.Space.ProfileId, history, archive, files);
         var sections = GroupByTime(matched.OrderByDescending(static entry => entry.Date), calendar);
-        return new UtilityListSections(Surface, activeFilter, refreshesAt, sections);
+        return new UtilityListSections(Surface, activeFilter, refreshesAt, sections, selection, websites);
     }
 
     /// The next moment after `Now` that the answer changes with time alone:
@@ -136,7 +176,7 @@ public sealed record UtilityList(
     }
 
     private static UtilityListEmpty EmptyAnswer(UtilitySurface surface, UtilityFilter filter, string trimmedQuery,
-        DateTimeOffset? refreshesAt) {
+        DateTimeOffset? refreshesAt, IReadOnlyList<string>? websites = null, bool filtered = false) {
         if (trimmedQuery.Length > 0) {
             return new UtilityListEmpty(
                 surface,
@@ -144,13 +184,13 @@ public sealed record UtilityList(
                 refreshesAt,
                 "magnifyingglass",
                 new UtilityLabelText(UtilityLabel.NoResults),
-                new UtilitySurfaceNoResultsText(surface, new UtilityLiteralText(trimmedQuery)));
+                new UtilitySurfaceNoResultsText(surface, new UtilityLiteralText(trimmedQuery)), websites ?? []);
         }
-        UtilityText description = filter == UtilityFilter.Everything
+        UtilityText description = !filtered && filter == UtilityFilter.Everything
             ? new UtilitySurfaceEmptyDescriptionText(surface)
             : new UtilityLabelText(UtilityLabel.NoFilteredItems);
-        return new UtilityListEmpty(surface, filter, refreshesAt, surface.Symbol, new UtilitySurfaceEmptyTitleText(surface),
-            description);
+        UtilityText title = filtered ? new UtilityLabelText(UtilityLabel.NoResults) : new UtilitySurfaceEmptyTitleText(surface);
+        return new UtilityListEmpty(surface, filter, refreshesAt, surface.Symbol, title, description, websites ?? []);
     }
 
     #endregion

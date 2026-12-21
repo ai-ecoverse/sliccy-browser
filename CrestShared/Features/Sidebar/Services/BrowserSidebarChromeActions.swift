@@ -7,20 +7,12 @@ struct BrowserSidebarChromeActions {
     /// Opens the Space's own settings, wherever this shell keeps them.
     let presentSpaceSettings: (BrowserSpaceRuntimeAssignment) -> Void
 
-    /// Brings the selected Space's history on screen, inline or as a sheet.
-    let presentHistory: () -> Void
+    /// Brings the Space's history on screen, inline or as a sheet.
+    let presentHistory: (BrowserSpaceRuntimeAssignment) -> Void
 
     /// Opens the saved-password list. Absent where the sidebar has no route to
     /// it and the reader reaches passwords through settings instead.
     let presentPasswords: (() -> Void)?
-
-    /// Brings the selected Space's archive on screen. Absent where the archive
-    /// is one of the inline utility surfaces rather than a sheet of its own.
-    let presentArchive: (() -> Void)?
-
-    /// Brings the selected Space's downloads on screen, under the same rule as
-    /// `presentArchive`.
-    let presentDownloads: (() -> Void)?
 
     /// Adds a Space and opens it for editing. Absent where the sidebar offers
     /// no create affordance of its own.
@@ -28,17 +20,13 @@ struct BrowserSidebarChromeActions {
 
     init(
         presentSpaceSettings: @escaping (BrowserSpaceRuntimeAssignment) -> Void,
-        presentHistory: @escaping () -> Void,
+        presentHistory: @escaping (BrowserSpaceRuntimeAssignment) -> Void,
         presentPasswords: (() -> Void)? = nil,
-        presentArchive: (() -> Void)? = nil,
-        presentDownloads: (() -> Void)? = nil,
         createSpace: (() -> Void)? = nil
     ) {
         self.presentSpaceSettings = presentSpaceSettings
         self.presentHistory = presentHistory
         self.presentPasswords = presentPasswords
-        self.presentArchive = presentArchive
-        self.presentDownloads = presentDownloads
         self.createSpace = createSpace
     }
 }

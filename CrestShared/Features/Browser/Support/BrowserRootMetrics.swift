@@ -17,7 +17,6 @@ enum BrowserRootMetrics {
     static let floatingSidebarZIndex: Double = 4
     static let floatingSidebarResizeControlZIndex: Double = 5
     static let utilityFanZIndex: Double = 8
-    static let commandPaletteZIndex: Double = 10
     static let peekZIndex: Double = 20
     static let feedbackZIndex: Double = 30
 }

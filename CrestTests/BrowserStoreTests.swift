@@ -267,10 +267,7 @@ final class BrowserStoreMutationTests: XCTestCase {
         let laterSelectedSpace = try XCTUnwrap(
             store.spaceModels.first { $0.id != initiatingSpace.id }
         )
-        let request = BrowserSidebarClearHistoryConfirmation(
-            assignment: BrowserSpaceRuntimeAssignment(space: initiatingSpace),
-            spaceName: initiatingSpace.settings.name
-        )
+        let assignment = BrowserSpaceRuntimeAssignment(space: initiatingSpace)
         store.seedVisit(
             to: try XCTUnwrap(URL(string: "https://example.com/initiating")),
             titled: "Initiating"
@@ -282,7 +279,7 @@ final class BrowserStoreMutationTests: XCTestCase {
         )
 
         store.selectSpace(laterSelectedSpace.id)
-        XCTAssertTrue(store.clearHistory(matching: request.assignment))
+        XCTAssertTrue(store.clearHistory(matching: assignment))
 
         XCTAssertEqual(store.selectedSpaceID, laterSelectedSpace.id)
         XCTAssertTrue(

@@ -13,7 +13,7 @@ public sealed class SyncDeletionReason {
     /// A newer local state replaced it without anybody deleting it.
     public static readonly SyncDeletionReason Superseded = new(name: "superseded", isExplicit: false);
     /// A retention rule removed it for its age.
-    public static readonly SyncDeletionReason Retention = new(name: "retention", isExplicit: false);
+    public static readonly SyncDeletionReason Retention = new(name: "retention", isExplicit: false, isCleanup: true);
 
     public static IReadOnlyList<SyncDeletionReason> All { get; } = [ExplicitDelete, Superseded, Retention];
 
@@ -27,13 +27,19 @@ public sealed class SyncDeletionReason {
     /// a folder and wins a conflict with an edit on another device.
     public bool IsExplicit { get; }
 
+    /// A rule removed it for its age as the deleting device knew it, which a
+    /// device that was away may have judged from an old copy. The core's own
+    /// rule, which no platform reads.
+    internal bool IsCleanup { get; }
+
     #endregion
 
     #region Constructors
 
-    private SyncDeletionReason(string name, bool isExplicit) {
+    private SyncDeletionReason(string name, bool isExplicit, bool isCleanup = false) {
         Name = name;
         IsExplicit = isExplicit;
+        IsCleanup = isCleanup;
     }
 
     #endregion
