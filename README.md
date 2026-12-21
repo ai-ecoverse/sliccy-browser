@@ -23,6 +23,7 @@
 Browse Mac releases by channel: [Stable](https://github.com/crest-browser/Crest/releases?q=prerelease%3Afalse),
 [Nightly](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Nightly+builds%22), or
 [Development](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22).
+The Windows alpha comes out as [Development releases for Windows](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22for+Windows%22).
 
 <p align="center">
   <img src="Documentation/Images/hero.png" width="100%" alt="Crest on Mac: the Work Space with its pins and the Launch Atlas folder, and the command palette searching for launch">
@@ -131,7 +132,7 @@ The same Spaces, shaped for each screen. iPad keeps the sidebar beside your page
 
 Crest's browser state and rules live in a portable core written in C# and compiled with NativeAOT. The Apple apps are written in Swift and SwiftUI: shared features live in `CrestShared`, and each platform owns its windows, engine hosting, commands, and adaptive presentation. On Mac, pages render in Chromium by default or in WebKit; iPhone and iPad use WebKit.
 
-Crest for Windows and Linux is in early development and not installable yet. Its interface is TypeScript and Svelte, drawn inside Crest's own Chromium on the same core; see the [desktop shell README](CrestDesktop/README.md).
+Crest for Windows is in alpha: installers for 64-bit Windows come out as [Development releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22for+Windows%22). Crest for Linux is in early development and not installable yet. Their interface is TypeScript and Svelte, drawn inside Crest's own Chromium on the same core; see the [desktop shell README](CrestDesktop/README.md).
 
 ```text
 CrestCore/       Portable core: session, sync, pages, and browser rules
@@ -151,26 +152,27 @@ Requirements:
 
 - Apple silicon Mac
 - Xcode with SDKs supporting the macOS 15.0 and iOS 26.1 deployment targets
-- [XcodeGen](https://github.com/yonaskolb/XcodeGen)
-- .NET SDK pinned by `CrestCore/global.json`, installable with `Scripts/control-plane/install-dotnet.sh`
+- [mise](https://mise.jdx.dev), which installs the pinned .NET SDK, XcodeGen and the other tools
 
 ```bash
 git clone https://github.com/crest-browser/Crest.git
 cd Crest
-Scripts/bootstrap.sh
+mise trust && mise install
+mise run bootstrap
 open Crest.xcodeproj
 ```
 
 Xcode builds and embeds the self-contained .NET core for Mac, iOS, and Simulator. Its intermediate files stay in Derived Data; the installed app does not require a .NET runtime. The `Crest` scheme builds the Mac app with WebKit only; releases add a prebuilt Chromium engine, described in the [Chromium engine README](CrestEngines/Chromium/README.md). See the [control-plane build workflow](Documentation/Architecture/ControlPlane.md#build-workflow) for isolated review builds and Chromium packaging.
 
-`project.yml` is the source of truth for targets and build settings. Run `xcodegen generate` after changing source roots, targets, or project configuration.
+`project.yml` is the source of truth for targets and build settings; `Crest.xcodeproj` is generated from it and not tracked. Run `mise run bootstrap` after pulling, or after changing source roots, targets, or project configuration.
 
 ## Releases and updates
 
-The [Crest 0.11 release notes](https://crestbrowser.com/releases/mac/stable/0.11.0/) describe the
-new look, Site Controls, the new setup and Space looks made from a template,
-colors and an icon. Crest requires macOS 15 or later on Mac, on Apple silicon
-or Intel; iPhone and iPad use WebKit.
+The [Crest 0.13 release notes](https://crestbrowser.com/releases/mac/stable/0.13.0/) describe the
+Library, one timeline for a Space's history, archived tabs and downloads; the
+Space manager; the download pile; and smoother Spaces and sidebar on Mac. Crest
+requires macOS 15 or later on Mac, on Apple silicon or Intel; iPhone and iPad
+use WebKit.
 
 When updating from a WebKit-only release, your Spaces, tabs, history, and Crest
 Passwords carry over. Chromium has separate website storage, so sites may ask
@@ -197,9 +199,9 @@ publication, and verification contracts.
 ## Validate a change
 
 ```bash
-Scripts/validate-identity.sh
-Scripts/validate.sh
-Scripts/validate-cache-hygiene.sh
+mise run lint:repository identity
+mise run validate
+mise run lint:repository cache-hygiene
 ```
 
 Run the relevant behavioral tests and repository checks. Review visual, layout, and static-copy changes in the real app, Simulator, or browser.

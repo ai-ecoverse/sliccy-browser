@@ -14,8 +14,6 @@ extension BrowserSplitGroupDragItem: BrowserSidebarDraggedItem {
     /// A split keeps its own art.
     var morphsIntoTarget: Bool { false }
 
-    var showsFolderDropHighlight: Bool { false }
-
     /// A split group can never appear here: it moves as one block and refuses
     /// folder zones outright.
     var showsFolderNestOutline: Bool { false }

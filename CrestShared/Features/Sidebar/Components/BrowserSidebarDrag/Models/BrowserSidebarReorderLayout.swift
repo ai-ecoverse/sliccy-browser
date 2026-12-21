@@ -55,10 +55,6 @@ struct BrowserSidebarReorderLayout: Equatable {
         gap?.anchor == .after(id) ? gapHeight : 0
     }
 
-    func emptySpace(for section: BrowserSidebarReorderSection, in space: BrowserSpaceRuntimeAssignment) -> CGFloat {
-        gap?.anchor == .emptySection(section, space) ? gapHeight : 0
-    }
-
     func frame(for row: BrowserSidebarReorderRow) -> CGRect? {
         guard isActive, !row.usesGridOrdering else { return row.frame }
         guard !hiddenIDs.contains(row.id) else { return nil }

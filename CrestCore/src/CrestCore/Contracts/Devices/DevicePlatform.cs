@@ -82,7 +82,7 @@ public sealed class DevicePlatform {
             describesPermissionDismissal: false,
             showsFullPermissionOrigins: false,
             honorsOneTimeDenials: false,
-            handlesExternalApplications: false),
+            handlesExternalApplications: true),
         downloads: new DownloadRules(
             byteSizeStyle: ByteSizeStyle.Decimal,
             marking: PromptLabel.MacQuarantine,

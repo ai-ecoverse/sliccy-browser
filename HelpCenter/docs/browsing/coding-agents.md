@@ -5,7 +5,11 @@ slug: /coding-agents
 keywords: [agents, AI, MCP, Model Context Protocol, coding agents, Claude Code, Codex, automation]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Let coding agents use Crest
+
+<HelpVideo id="aJ-UwTx-rjw" title="Walkthrough: Let coding agents use Crest" />
 
 On Mac, coding agents you run, such as Claude Code or Codex, can use Crest as their browser: list and open tabs, read pages, click and type, take screenshots, and read a page's console and network requests. They work in the Spaces you choose, with the sites you're already signed in to there.
 
@@ -20,11 +24,11 @@ Agents are off until you turn them on.
 
 Crest must be open while an agent works. Before an agent opens a window, Crest asks you; you can let it open windows without asking until it disconnects, except private windows, which Crest always asks about.
 
-To start Crest without bringing it to the front, a tool can run `open -g --env CREST_BACKGROUND_LAUNCH=1 -a Crest`. Crest opens your windows behind the app you're using, and comes forward only to ask you something, such as about an agent it hasn't met.
+To start Crest without bringing it to the front, a tool can run `open -g --env CREST_BACKGROUND_LAUNCH=1 -a Crest`. Crest opens your windows behind the app you're using. When it needs to ask you something, such as about an agent it hasn't met, it tries to come forward; if macOS keeps it behind the app you're using, the question waits on a Crest window and Crest's Dock icon bounces until you switch to Crest.
 
 ## Allow an agent
 
-The first time an agent uses Crest, Crest asks whether to allow it. The question names the program macOS verified by its code signature, not the name the agent gives itself. Crest remembers your answer and lists the agent under **Allowed agents**. Choose **Forget** to disconnect it; Crest asks again the next time it connects.
+The first time an agent uses Crest, Crest asks whether to allow it. The question names the program macOS verified by its code signature, not the name the agent gives itself. Crest remembers your answer and lists the agent under **Allowed agents**, with the program's location or signing identifier, such as `com.apple.python3`, below its name. Choose **Forget** to disconnect it; Crest asks again the next time it connects.
 
 When the program is a general interpreter, such as node or python, allowing it covers any program it runs under the same agent name.
 

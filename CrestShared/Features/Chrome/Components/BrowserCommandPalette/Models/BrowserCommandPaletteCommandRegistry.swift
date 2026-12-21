@@ -16,6 +16,10 @@ struct BrowserCommandPaletteCommandRegistry {
     var reopenArchivedTab: (UUID) -> Bool = { _ in false }
     var copy: (String) -> Void = { _ in }
 
+    var externalApplicationName: (String) -> String? = { _ in nil }
+    var openExternalApplication: @MainActor (BrowserCopiedLink, @escaping @MainActor () -> Bool) async throws -> Bool =
+        { _, _ in false }
+
     // MARK: - Actions - Localization
 
     /// Supplies localized spellings for catalog identities. Ranking and availability belong to the core.

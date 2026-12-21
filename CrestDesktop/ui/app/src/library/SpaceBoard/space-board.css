@@ -16,6 +16,8 @@
     font: var(--crest-type-body);
     pointer-events: none;
     outline: none;
+    /* Keep the board out of the window's drag region. Its bar supplies its own. */
+    -webkit-app-region: initial;
 }
 
 :where(:root[data-appearance="dark"]) .space-board {

@@ -3,6 +3,18 @@ import SwiftUI
 
 extension EnvironmentValues {
     @Entry var spacePagerContentTopInsets: [UUID: CGFloat] = [:]
+    /// The address band over the sidebar's pager, or nil where none comes
+    /// and goes over it.
+    @Entry var spacePagerAddressBand: SpacePagerAddressBand? = nil
+}
+
+/// The address band over the sidebar's pager, which comes and goes as the
+/// address bar changes place. As its height changes the pager draws its pages
+/// where they stood and glides them to where they now lie along `spring`, or
+/// moves them at once without one.
+struct SpacePagerAddressBand {
+    let height: CGFloat
+    let spring: Spring?
 }
 
 /// SwiftUI supplies semantic state and content. AppKit owns only sidebar motion.
@@ -32,6 +44,7 @@ struct PlatformSpacePager<Content: View>: NSViewRepresentable {
     func updateNSView(_ view: SpacePagerViewport<Content>, context: Context) {
         let environment = context.environment
         let objects = pageEnvironment.objects
+        view.follow(environment.spacePagerAddressBand)
         view.update(
             spaces: spaces, selectedSpaceID: selectedSpaceID,
             isInteractionLocked: isInteractionLocked,

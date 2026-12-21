@@ -1,5 +1,6 @@
 <script lang="ts">
     import type { DownloadUtilityRow } from "@crest/contracts";
+    import { UtilitySurface } from "@crest/contracts";
 
     import type { Downloads } from "../Downloads.svelte";
     import { DownloadRow } from "../shell/DownloadsPanel";
@@ -7,6 +8,7 @@
     import { DownloadPickUp } from "./Library/DownloadPickUp.svelte";
     import DownloadThumbnail from "./Library/DownloadThumbnail.svelte";
     import { DownloadThumbnailStyle } from "./Library/DownloadThumbnailStyle";
+    import LibraryBadge from "./Library/LibraryBadge.svelte";
 
     /**
      * One download's row in the sidebar's Downloads list, drawn by DownloadRow
@@ -35,15 +37,16 @@
 {#if downloads}
     <div class="utility-row-download">
         <DownloadRow presentation={row.presentation} {menus} pickUp={(element) => pickUp.attach(element)}>
-            {#snippet picture()}
-                <DownloadThumbnail
-                    presentation={row.presentation}
-                    {downloads}
-                    style={DownloadThumbnailStyle.row}
-                    carried={pickUp.isCarried}
-                    bind:element={lifted}
-                />
-            {/snippet}
+            {#snippet picture()}<span class="library-mark">
+                    <DownloadThumbnail
+                        presentation={row.presentation}
+                        {downloads}
+                        style={DownloadThumbnailStyle.row}
+                        carried={pickUp.isCarried}
+                        bind:element={lifted}
+                    />
+                    <LibraryBadge surface={UtilitySurface.downloads} />
+                </span>{/snippet}
         </DownloadRow>
     </div>
 {/if}

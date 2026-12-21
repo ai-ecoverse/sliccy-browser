@@ -19,7 +19,7 @@ struct BrowserSiteControlsRequest: Equatable {
 final class BrowserChromeState {
     // MARK: - Variables
 
-    let utilityPresentation: BrowserUtilityPresentationState
+    let utilityPresentation = BrowserUtilityPresentationState()
     /// The notice this window shows at its top.
     let notices = BrowserNotices()
     /// The window's Space pager, which slides to a Space a command chooses
@@ -83,13 +83,8 @@ final class BrowserChromeState {
 
     // MARK: - Initializers
 
-    init(
-        sidebarIsPresented: Bool = true,
-        utilityPresentation: BrowserUtilityPresentationState =
-            BrowserUtilityPresentationState()
-    ) {
+    init(sidebarIsPresented: Bool = true) {
         columnVisibilityStorage = sidebarIsPresented ? .all : .detailOnly
-        self.utilityPresentation = utilityPresentation
     }
 
     // MARK: - Actions - Sidebar

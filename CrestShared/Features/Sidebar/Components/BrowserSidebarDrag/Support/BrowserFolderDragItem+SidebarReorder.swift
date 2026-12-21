@@ -13,8 +13,6 @@ extension BrowserFolderDragItem: BrowserSidebarDraggedItem {
     /// A folder keeps its own art.
     var morphsIntoTarget: Bool { false }
 
-    var showsFolderDropHighlight: Bool { false }
-
     /// A folder filed inside another changes the structure rather than the
     /// contents, and an outline says "inside this one" where a row highlight
     /// would only say "one of these".

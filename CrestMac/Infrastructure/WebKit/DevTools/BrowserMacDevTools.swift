@@ -33,10 +33,20 @@ final class BrowserMacDevTools: DevToolsBrowsing {
 
     @ObservationIgnored private unowned let application: BrowserMacApplication
     @ObservationIgnored private var servers: [DevToolsServer] = []
+    /// The link to Sliccy, the launcher, in a build entitled to it, which
+    /// serves this same browser to the programs Sliccy lets in.
+    @ObservationIgnored private(set) lazy var launcherLink = DevToolsLauncherLink(browser: self) { [weak self] in
+        // The port's clients may still hold the pages' sessions.
+        guard let self, servers.isEmpty else { return }
+        WebKitDevToolsDocument.releaseAll()
+    }
 
     var isOn: Bool { endpoint != nil }
 
-    let product = "Crest"
+    /// A client tells WebKit's emulation from Chromium by the product's name,
+    /// as it does on iPhone and iPad. The dual-engine build serves both
+    /// engines' pages under the one name.
+    let product = BrowserEngineRegistration.current.kind == .webKit ? "Crest (WebKit)" : "Crest"
     var userAgent: String { "Crest" }
 
     // MARK: - Initializers
@@ -51,6 +61,7 @@ final class BrowserMacDevTools: DevToolsBrowsing {
     /// Opens the port as Crest launches, when the person left it on or never
     /// turned it off.
     func openAtLaunch() {
+        launcherLink?.openAtLaunch()
         guard DevToolsLaunchChoice().opensAtLaunch else { return }
         Task { await start() }
     }
@@ -196,7 +207,10 @@ final class BrowserMacDevTools: DevToolsBrowsing {
         return application.browser.activateSessionTab(reached.tab.id, in: reached.space.id)
     }
 
+    /// Takes the sessions' runtime out of every page once the port closes,
+    /// unless the link to Sliccy still serves a client.
     func releaseSessions() {
+        guard launcherLink?.servesClients != true else { return }
         WebKitDevToolsDocument.releaseAll()
     }
 }

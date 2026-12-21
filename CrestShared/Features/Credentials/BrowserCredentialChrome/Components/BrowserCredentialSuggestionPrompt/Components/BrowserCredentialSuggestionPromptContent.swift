@@ -4,6 +4,8 @@ import SwiftUI
 /// into the Space's passwords at the foot. A band keeps its header naming the
 /// Space and the site; a panel under the field names them on each row.
 struct BrowserCredentialSuggestionPromptContent: View {
+    // MARK: - Variables
+
     let request: BrowserCredentialFillRequest
     let space: BrowserSpaceIdentity?
     let siteIconData: Data?
@@ -50,12 +52,13 @@ struct BrowserCredentialSuggestionPromptContent: View {
             if let fillErrorMessage {
                 BrowserCredentialPromptError(verbatim: fillErrorMessage)
             }
-            if let openPasswords, !metrics.showsSuggestionHeader {
+            if !metrics.showsSuggestionHeader {
                 BrowserCredentialPopupFooter(
                     title: "Passwords…",
                     metrics: metrics,
                     hasRows: !model.suggestions.isEmpty,
-                    open: openPasswords
+                    open: openPasswords,
+                    dismiss: dismiss
                 )
             }
         }

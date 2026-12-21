@@ -22,10 +22,6 @@ protocol BrowserSidebarDraggedItem: BrowserPlatformSidebarDraggedItem, Sendable 
     /// Whether the lift's art takes the shape of where it would land.
     var morphsIntoTarget: Bool { get }
 
-    /// Whether a collapsed folder's header lights up the way a row does when
-    /// this item would land inside it.
-    var showsFolderDropHighlight: Bool { get }
-
     /// Whether a folder's header wears an outline around the whole row when
     /// this item would land inside it.
     var showsFolderNestOutline: Bool { get }

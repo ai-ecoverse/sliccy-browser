@@ -19,6 +19,12 @@ internal sealed class WindowFollowUp(Window? window) {
     /// The window that issued the command, as the command read it; null for a
     /// command issued without one.
     public Window? Window { get; } = window;
+
+    /// Whether the window goes with what the command copies, moves, joins or
+    /// brings back. One that shows the Space manager keeps the Space and the
+    /// tab it shows, whichever Space the command acts on.
+    public bool Follows => Window?.ShowsSpaceManager != true;
+
     public Guid? SpaceId { get; private set; }
     public IReadOnlyDictionary<Guid, Guid?> Tabs => tabs;
     public IReadOnlyList<(Guid SpaceId, Guid TabId)> Dismissed => dismissed;

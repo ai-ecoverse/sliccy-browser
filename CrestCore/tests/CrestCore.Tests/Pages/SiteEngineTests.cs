@@ -84,6 +84,16 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(offered, Assert.IsType<AdoptOfferedPage>(webKitBinding.Commands[^1]).PageId);
         Assert.DoesNotContain(chromiumBinding.Commands, command => command is AdoptOfferedPage);
 
+        // Loading the link the opener handed over must keep the engine that staged it.
+        app.Report(webKit, new PageCreated(peek));
+        app.Send(new StageLink(peek, opener, Guid.NewGuid(), signIn));
+        app.Send(new LoadAddress(peek, signIn));
+        Assert.Equal(new LoadPage(peek, signIn), webKitBinding.Commands[^1]);
+
+        // A tab can receive the link before the engine reports that it is ready.
+        app.Send(new LoadAddress(opened, signIn));
+        Assert.Equal(new LoadPage(opened, signIn), webKitBinding.Commands[^1]);
+
         // Its own navigations keep it there; an address the person asks for follows the site's choice.
         app.Report(webKit, new PageCreated(opened));
         app.Report(webKit, new NavigationStarted(opened, signIn, SameDocument: false));

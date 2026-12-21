@@ -72,6 +72,9 @@ export class DesignStylesheet {
         result["--crest-download-progress-revolution"] = `${DesignMotion.downloadProgressRevolutionMilliseconds}ms`;
         const collection = SpringMotion.easing(this.tokens.motion.collection);
         result["--crest-collection-motion"] = `${collection.duration}ms ${collection.easing}`;
+        // A picker's selection moving with the page it shows, as the Space picker's moves with a Space's.
+        const spaceSwipe = SpringMotion.easing(this.tokens.motion.spaceSwipe);
+        result["--crest-space-swipe-motion"] = `${spaceSwipe.duration}ms ${spaceSwipe.easing}`;
         const { completionHold, completionSweep } = this.tokens.motion;
         const cycle = completionHold + completionSweep;
         result["--crest-completion-cycle"] = `${cycle}ms`;

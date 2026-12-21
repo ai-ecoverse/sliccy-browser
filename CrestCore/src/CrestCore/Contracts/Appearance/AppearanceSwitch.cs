@@ -153,13 +153,19 @@ public sealed class AppearanceSwitch {
         isOn: appearance => appearance.Groups.TintsTitle,
         setting: (appearance, on) => appearance with { Groups = appearance.Groups with { TintsTitle = on } });
 
+    /// The sidebar's highlight glides from the tab a window showed to the one
+    /// it shows now; off, it changes at once.
+    public static readonly AppearanceSwitch AnimatesTabSelection = new(name: "animatesTabSelection", standard: true,
+        isOn: appearance => appearance.AnimatesTabSelection,
+        setting: (appearance, on) => appearance with { AnimatesTabSelection = on });
+
     public static IReadOnlyList<AppearanceSwitch> All { get; } = [
         SidebarOnRight, RevealsSidebarInFullScreen, RevealsSidebarOnSpaceShortcut, AnimatesSpacePages, PinsFillRow,
         ShowsPictureInPictureBorder, UsesSquarePictureInPictureCorners, AllowsFloatingSidebar, PreviewsTabsOnHover,
         PreviewsFoldersOnHover, OutlinesSelectedTabs, TintsSelectedPins, UsesWebsitePinColor, DimsUnloadedTabs, ShowsAudioVisualizer,
         UsesAccentWhenEditing, AnimatesIntoCommandPalette, TintsPaletteWithSpaceAccent, ShowsCopyUrlButton, FoldersAlwaysVisible,
         FoldersShowTabCounts, FoldersShowBorders, FoldersIconOnly, FoldersTintTitle, GroupsAlwaysVisible, GroupsShowTabCounts,
-        GroupsShowBorders, GroupsTintTitle
+        GroupsShowBorders, GroupsTintTitle, AnimatesTabSelection
     ];
 
     #endregion

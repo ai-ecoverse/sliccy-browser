@@ -16,10 +16,12 @@ enum BrowserSpaceGroupUpdateNotice {
     // MARK: - Actions - Showing
 
     /// A Space joined a group: the first group on this device shows the
-    /// notice in the window the person looks at.
+    /// notice in the window the person looks at, once it no longer shows the
+    /// Space manager.
     static func showIfDue() {
         guard takeIfDue() else { return }
-        BrowserNoticeCenter.shared.post(BrowserNotice(message: message, systemImage: "arrow.down.circle"))
+        BrowserNoticeCenter.shared.post(
+            BrowserNotice(message: message, systemImage: "arrow.down.circle", waitsForSpaceManager: true))
     }
 
     /// Answers whether the notice is due, and marks it shown: true only the

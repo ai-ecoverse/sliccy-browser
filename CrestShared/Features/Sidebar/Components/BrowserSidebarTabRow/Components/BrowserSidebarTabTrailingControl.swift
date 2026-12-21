@@ -6,12 +6,9 @@ import SwiftUI
 /// Once a saved tab is unloaded, its row offers to delete it instead, unless
 /// unloaded saved tabs stay as they are.
 ///
-/// The control is made only while the row shows it, or while VoiceOver or
-/// Switch Control is on, which reach it without the pointer. Until then an
-/// empty frame of its size holds its place, so the title never moves. Every
-/// row made the control it hides as it scrolled into view, and that was a
-/// good part of what each row cost the sidebar to make.
-struct BrowserSidebarTabTrailingControl: View {
+/// On a pointer row the control covers the title on hover. A touch row
+/// always keeps a separate place for the control.
+struct BrowserSidebarTabTrailingControl: ViewModifier {
     // MARK: - Static Variables
 
     /// How long the delete control waits after this row unloads its tab,
@@ -23,53 +20,78 @@ struct BrowserSidebarTabTrailingControl: View {
 
     let configuration: BrowserSidebarTabRowConfiguration
     @Binding var isHovering: Bool
+    let isRenaming: Bool
 
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverEnabled
     @Environment(\.accessibilitySwitchControlEnabled) private var isSwitchControlEnabled
 
-    @ViewBuilder
-    var body: some View {
-        if isRevealed || isVoiceOverEnabled || isSwitchControlEnabled {
-            control
+    // MARK: - Actions - Drawing
+
+    func body(content: Content) -> some View {
+        let metrics = configuration.trailingControlMetrics
+        let reveal = isRevealed
+        let held =
+            reveal && configuration.tab.placement == .saved && !configuration.isLoaded
+            && sidebarInteraction.holdsDelete(of: configuration.tab.id)
+        let visible = reveal && !held && hasControl
+        if metrics.isAlwaysVisible {
+            HStack(spacing: configuration.metrics.contentSpacing) {
+                content
+                control(isVisible: visible)
+            }
         } else {
-            Color.clear
-                .frame(
-                    width: configuration.trailingControlMetrics.controlSize.width,
-                    height: configuration.trailingControlMetrics.controlSize.height
-                )
-                .accessibilityHidden(true)
+            content
+                .modifier(BrowserSidebarTrailingControlClearance(width: metrics.controlSize.width, isActive: visible))
+                .overlay(alignment: .trailing) {
+                    if visible {
+                        control(isVisible: true)
+                    } else if held {
+                        // A second click on Unload must not reopen the tab underneath.
+                        Color.clear
+                            .frame(width: metrics.controlSize.width, height: metrics.controlSize.height)
+                            .contentShape(.rect)
+                            .onTapGesture {}
+                            .accessibilityHidden(true)
+                    }
+                }
         }
     }
 
     @ViewBuilder
-    private var control: some View {
+    private func control(isVisible: Bool) -> some View {
         if configuration.tab.placement == .saved {
             if offersDelete {
                 BrowserSidebarTabDeleteButton(
                     configuration: configuration,
-                    isVisible: isRevealed && !sidebarInteraction.holdsDelete(of: configuration.tab.id)
+                    isVisible: isVisible
                 )
             } else {
                 BrowserSidebarTabUnloadButton(
                     configuration: configuration,
-                    isVisible: configuration.isLoaded && isRevealed,
+                    isVisible: isVisible,
                     unloaded: holdDelete
                 )
             }
         } else {
             BrowserSidebarTabCloseButton(
                 configuration: configuration,
-                isVisible: configuration.canClose && isRevealed
+                isVisible: isVisible
             )
         }
     }
 
+    /// Assistive technologies can reach the action without a pointer. On
+    /// pointer rows the rename field keeps its whole width while editing.
     private var isRevealed: Bool {
-        configuration.trailingControlMetrics.isRevealed(
-            isHovering: isHovering,
-            isSelected: configuration.isSelected
-        )
+        let metrics = configuration.trailingControlMetrics
+        if isRenaming { return metrics.isAlwaysVisible }
+        return metrics.isRevealed(isHovering: isHovering) || isVoiceOverEnabled || isSwitchControlEnabled
+    }
+
+    private var hasControl: Bool {
+        guard configuration.tab.placement == .saved else { return configuration.canClose }
+        return configuration.isLoaded || offersDelete
     }
 
     /// Whether the row offers to delete its saved tab: once the tab is
@@ -94,8 +116,7 @@ private struct BrowserSidebarTabCloseButton: View {
 
     var body: some View {
         Button {
-            guard configuration.isCurrentAndUnlocked else { return }
-            configuration.browser.closeTab(
+            configuration.context.closeTab(
                 configuration.tab.id,
                 matching: configuration.assignment
             )
@@ -116,6 +137,14 @@ private struct BrowserSidebarTabCloseButton: View {
         .disabled(!configuration.canClose || !configuration.isAvailableForDisplay)
         .allowsHitTesting(isVisible)
         .accessibilityLabel("Close \(configuration.tab.shownTitle(in: configuration.isLoaded ? core?.state : nil))")
+        #if os(macOS)
+            .modifier(
+                BrowserPlatformTabSelectionControl(
+                    assignment: configuration.assignment,
+                    isEnabled: isVisible && configuration.canClose && configuration.isAvailableForDisplay
+                        && configuration.capabilities.allowsMultiSelection)
+            )
+        #endif
     }
 
     private var metrics: BrowserTabTrailingControlMetrics {

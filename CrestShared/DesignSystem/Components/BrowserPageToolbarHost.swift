@@ -27,6 +27,9 @@ struct BrowserPageToolbarSurface<Controls: View, Background: View>: View {
 
     var body: some View {
         controls()
+            // On Mac, the bar reaches under the window's title bar where it
+            // heads the page.
+            .environment(\.guardsTitleBarInput, true)
             .frame(minHeight: capabilities.minimumHitTarget)
             .padding(.horizontal, 10)
             .padding(.vertical, 7)

@@ -44,6 +44,11 @@ internal sealed class Page {
     /// How the page presents while it has no tab, as it opened.
     public TransientPresentation? Transient { get; }
 
+    /// The tab whose unload releases this transient page until it is kept as a tab.
+    internal Guid? UnloadsWithTab => TabId is null && PromotionDestination is null ? sourceTabId : null;
+
+    private readonly Guid? sourceTabId;
+
     /// The desktop shell's handoff for this page, while the Quick Window
     /// owns it or is waiting for it. Shared read models handle adoption directly.
     internal OfferedWindowHandoff? WindowHandoff { get; set; }
@@ -86,8 +91,8 @@ internal sealed class Page {
             var live = Live;
             var siteControl = PublishesSiteControlDocument ? new SiteControlDocument(
                 WindowId: WindowId, Revision: SiteControlRevision, Origin: SiteControlOrigin,
-                WithoutCertificate: SiteConnection(security: live.Security, origin: SiteControlOrigin, hasCertificate: false),
-                WithCertificate: SiteConnection(security: live.Security, origin: SiteControlOrigin, hasCertificate: true),
+                WithoutCertificate: SiteConnection(origin: SiteControlOrigin, hasCertificate: false),
+                WithCertificate: SiteConnection(origin: SiteControlOrigin, hasCertificate: true),
                 IsErrorPage: SiteControlShowsError, ListingExtensionId: SiteControlListingExtensionId)
                 : null;
             return new(Id, WorkspaceId, SpaceId, TabId, Engine.Kind, Phase, live, SiteControlDocument: siteControl, WindowId: WindowId);
@@ -100,10 +105,12 @@ internal sealed class Page {
     /// navigation failed. A failure over the document the page still shows
     /// can be left for that document, and a tab another tab opened closes
     /// back to it, so the page can go back even when its history cannot.
-    public PageLiveState Live => new(shown.Url, shown.PendingUrl, shown.Title, shown.IsLoading,
-        History.CanGoBack || failure is { ReplacedDocument: false } && shown.Url is not null || OpenerTabId is not null,
-        History.CanGoForward,
-        PageSecurity.Judging(shown.Security, shown.Url), failure, shown.Media) { DisplayedAddress = displayedAddress };
+    public PageLiveState Live => new(ShownAddress, shown.PendingUrl, shown.Title, shown.IsLoading,
+        History.CanGoBack || failure is { ReplacedDocument: false } && ShownAddress is not null || OpenerTabId is not null,
+        History.CanGoForward, LeadsElsewhere ? PageSecurity.None : Security, failure, shown.Media) {
+        RequestedUrl = RequestedAddress,
+        DisplayedAddress = displayedAddress,
+    };
 
     /// The page's back and forward history across the engines it moved
     /// through, as their reports and the page's moves left it.
@@ -115,6 +122,35 @@ internal sealed class Page {
     /// What the page's engine last reported it shows, with the address the
     /// core asked it to load since.
     private PageSnapshot shown = PageSnapshot.Blank;
+
+    /// The address of the document on screen: the one that last committed, or
+    /// the one the engine reported since while the page headed nowhere. Null
+    /// before the page shows one. An engine may name where a navigation is
+    /// heading as the page's address before it commits, so nothing it reports
+    /// meanwhile changes this.
+    private string? onScreen;
+
+    /// The address the person or Crest asked the page for, or the one it was
+    /// opened for, and whether the engine began that navigation. Null once it
+    /// ends, or once a navigation the page started itself takes its place.
+    private (string Url, bool Began)? requested;
+
+    /// The address of the document on screen, or what the engine reports for
+    /// a page that shows none yet.
+    private string? ShownAddress => onScreen ?? shown.Url;
+
+    /// The address the page was asked for while it heads there, or null. Where
+    /// a page's own navigation heads is never one: the page that chose it
+    /// stays on screen until the navigation commits.
+    private string? RequestedAddress => shown.PendingUrl is null ? null : requested?.Url;
+
+    /// Whether the page shows the address it was asked for over a document of
+    /// another site, whose connection says nothing about that address.
+    private bool LeadsElsewhere => RequestedAddress is { } url && onScreen is { } document
+        && new WebAddress(url).Origin != new WebAddress(document).Origin;
+
+    /// How secure the connection of the document on screen is.
+    private PageSecurity Security => PageSecurity.Judging(shown.Security, ShownAddress);
 
     /// What each state the page makes read last for the address it shows, so
     /// a title, load or media change parses no address again.
@@ -166,7 +202,7 @@ internal sealed class Page {
         ? PublishesSiteControlDocument ? documentOrigin : new WebAddress(address).Origin
         : null;
 
-    internal bool HasSecureCommittedConnection => CommittedSecurity(Live.Security, SiteControlOrigin)?.IsSecure == true;
+    internal bool HasSecureCommittedConnection => CommittedSecurity(SiteControlOrigin)?.IsSecure == true;
 
     /// Waits for the error page's own title instead of borrowing the previous one.
     internal string SiteControlTitle => SiteControlShowsError && !shown.Security.ErrorPage ? "" : shown.Title;
@@ -193,8 +229,20 @@ internal sealed class Page {
     public bool AwaitsFirstLoad => Phase == PagePhase.Opening
         || Phase == PagePhase.Live && documentUrl is null && shown.Url is null && shown.PendingUrl is null;
 
+    /// Whether the page is a tab another tab's page opened with no web
+    /// address to load, which has loaded nothing and heads to no web page, as
+    /// an engine leaves a script's new window for an app link while it hands
+    /// the link over.
+    internal bool IsBlankOpenedTab => OpenedByPage && OpenerTabId is not null && TabId is not null && requested is null
+        && (Phase == PagePhase.Opening || Phase == PagePhase.Live && documentUrl is null && shown.Url is null
+            && (shown.PendingUrl is null || new WebAddress(shown.PendingUrl).Origin is null));
+
     /// The document's navigation is recorded, or ended with nothing to record.
     private bool isRecorded;
+
+    /// Whether the record the page began last is of a move within the document
+    /// it showed, rather than of a document it loaded.
+    public bool RecordsMove { get; private set; }
 
     /// The document's record, while its title follows the page's: the title
     /// it last gave the tab and history, empty when the page had none, when
@@ -252,7 +300,7 @@ internal sealed class Page {
     #region Constructors
 
     public Page(Guid id, Engine engine, Guid profileId, Guid workspaceId, Guid spaceId, Guid? tabId, Guid windowId,
-        TransientPresentation? transient, bool openedByPage = false, Guid? openerTabId = null) {
+        TransientPresentation? transient, bool openedByPage = false, Guid? openerTabId = null, Guid? sourceTabId = null) {
         Id = id;
         Engine = engine;
         ProfileId = profileId;
@@ -263,6 +311,7 @@ internal sealed class Page {
         Transient = transient;
         OpenedByPage = openedByPage;
         OpenerTabId = openerTabId;
+        this.sourceTabId = transient?.UnloadsWithSourceTab == true ? sourceTabId : null;
     }
 
     #endregion
@@ -314,10 +363,13 @@ internal sealed class Page {
         rehostedAddress = load;
         rehostedEntry = entry;
         shown = PageSnapshot.Blank with { PendingUrl = address };
+        onScreen = null;
+        requested = address is null ? null : (address, Began: false);
         failure = null;
         DocumentAddress = null;
         SiteControlShowsError = false;
         isRecorded = false;
+        RecordsMove = false;
         record = null;
         Icon = null;
         crashes = 0;
@@ -352,14 +404,21 @@ internal sealed class Page {
     #region Actions - Navigation
 
     /// Gives Site Controls the snapshot's security only when it describes the committed document and origin.
-    internal SiteConnectionReading SiteConnection(PageSecurity security, SiteOrigin? origin, bool hasCertificate) =>
-        SiteConnectionReading.Classify(CommittedSecurity(security, origin), origin, hasCertificate);
+    internal SiteConnectionReading SiteConnection(SiteOrigin? origin, bool hasCertificate) =>
+        SiteConnectionReading.Classify(CommittedSecurity(origin), origin, hasCertificate);
 
-    private PageSecurity? CommittedSecurity(PageSecurity security, SiteOrigin? origin) {
+    private PageSecurity? CommittedSecurity(SiteOrigin? origin) {
         if (awaitsSiteControlSnapshot || SiteControlShowsError) return null;
         bool snapshotDescribesOrigin = shown.Url == DocumentAddress
             || (shown.Url is { } address ? new WebAddress(address).Origin : null) == origin;
-        return snapshotDescribesOrigin ? security : null;
+        return snapshotDescribesOrigin ? Security : null;
+    }
+
+    /// The engine began a navigation that will replace the document, to
+    /// `url`: the one the person or Crest asked for, or one the page started
+    /// itself, which takes its place.
+    public void Begin(string url) {
+        if (requested is { } request) requested = Answers(url, request.Url) ? request with { Began = true } : null;
     }
 
     /// A navigation took effect at `url`. A new document begins a record of
@@ -367,6 +426,10 @@ internal sealed class Page {
     /// document begins one only when it reaches another page: a fragment is
     /// part of the page it names, and the document keeps its icon.
     public void Commit(string url, bool sameDocument) {
+        onScreen = url;
+        // A move within the empty document a page opens with shows that document.
+        if (!sameDocument || Documents == 0 || requested is { } request && Canonical(request.Url).IsSamePage(Canonical(url)))
+            requested = null;
         if (!sameDocument) {
             // Reaching another page renews the crash budget. Finishing a load does
             // not, or a page that stops after every reload would reload forever.
@@ -384,6 +447,7 @@ internal sealed class Page {
         if (sameDocument && documentUrl is { } shown && new WebAddress(shown).IsSamePage(new WebAddress(url))) return;
         DocumentAddress = url;
         isRecorded = false;
+        RecordsMove = sameDocument;
         record = null;
         if (!sameDocument) Icon = null;
     }
@@ -423,6 +487,7 @@ internal sealed class Page {
         record = null;
         failure = reason;
         httpFallback = null;
+        requested = null;
         shown = shown with { PendingUrl = null };
     }
 
@@ -433,15 +498,17 @@ internal sealed class Page {
         SiteControlShowsError = true;
     }
 
-    /// The page is asked to load `url`, and shows it heading there at once.
-    /// A load the person asks for starts crash recovery over.
-    public void Load(string url) {
+    /// The page is asked to load `url`, and shows it heading there at once,
+    /// unless the page itself asked, as `byPage` says. A load the person asks
+    /// for starts crash recovery over.
+    public void Load(string url, bool byPage = false) {
         if (StartPageAddress is not null && !IsStartPageAddress(url)) StartPageAddress = null;
         failure = null;
         httpFallback = null;
         crashes = 0;
         stoppedUnseen = null;
         loadedAt = Interlocked.Increment(ref loads);
+        requested = byPage ? null : (url, Began: false);
         shown = shown with { PendingUrl = url };
     }
 
@@ -476,7 +543,10 @@ internal sealed class Page {
 
     /// The load the page was heading to will not happen, so it shows the
     /// document it had.
-    public void CancelLoad() => shown = shown with { PendingUrl = null, IsLoading = false };
+    public void CancelLoad() {
+        requested = null;
+        shown = shown with { PendingUrl = null, IsLoading = false };
+    }
 
     /// The person left the page's failure for the document behind it.
     public void LeaveFailure() => failure = null;
@@ -487,7 +557,23 @@ internal sealed class Page {
 
     /// The page restores what an earlier page of its tab showed at `url`, and
     /// shows it heading there at once, so its owner does not load it anew.
-    public void Restoring(string url) => shown = shown with { PendingUrl = url };
+    public void Restoring(string url) {
+        requested = (url, Began: false);
+        shown = shown with { PendingUrl = url };
+    }
+
+    /// Another page opened this one for `url`, which it names until it shows
+    /// a document. One opened for no address of a site shows an empty document
+    /// at once, so it names nothing it heads to later.
+    public void Opened(string url) {
+        if (new WebAddress(url).Origin is not null) requested = (url, Began: false);
+    }
+
+    /// The page is asked to go to the entry `entryId` names in its history,
+    /// and shows its address once the engine heads there.
+    public void Request(Guid entryId) {
+        if (History.Entry(entryId) is { } entry) requested = (entry.Url, Began: false);
+    }
 
     /// The page takes on the history its tab's last page held, restoring
     /// that page's engine's history when `restores`.
@@ -509,6 +595,12 @@ internal sealed class Page {
     /// The engine reported what the page shows now.
     public void Show(PageSnapshot snapshot) {
         shown = snapshot;
+        if (snapshot.PendingUrl is null) {
+            onScreen = snapshot.Url;
+            // A navigation that began and heads nowhere now became a download
+            // or was stopped.
+            if (requested is { Began: true }) requested = null;
+        }
         // The binding delivers snapshots and commits in order.
         awaitsSiteControlSnapshot = false;
     }
@@ -519,6 +611,18 @@ internal sealed class Page {
     public bool ShowIcon(PageIcon icon) {
         Icon = icon;
         return TabId is not null && isRecorded;
+    }
+
+    /// Whether a navigation to `url` is the one to `request` the page was
+    /// asked for. An engine spells an address its own way and may reach a site
+    /// it knows over https at once, so only the site has to agree. The page
+    /// shows `request` either way, never `url`.
+    private static bool Answers(string url, string request) {
+        var began = new WebAddress(url).Origin;
+        var asked = new WebAddress(request).Origin;
+        return began == asked
+            || asked is not null && asked == new SiteOrigin(WebScheme.Http.Name, asked.Host, WebScheme.Http.DefaultPort)
+                && began == new SiteOrigin(WebScheme.Https.Name, asked.Host, WebScheme.Https.DefaultPort);
     }
 
     /// `url` spelled as its absolute address, so a host spelled without a path names the same page as with one.
@@ -540,7 +644,7 @@ internal sealed class Page {
         Documents++;
         if (isShown) return Stopped(domain, code);
         stoppedUnseen = (domain, code);
-        shown = shown with { PendingUrl = null, IsLoading = false };
+        CancelLoad();
         return false;
     }
 
@@ -559,10 +663,10 @@ internal sealed class Page {
     private bool Stopped(string domain, long code) {
         crashes++;
         if (ProcessRecoveryAction.For(crashes).Reloads) return true;
-        var reason = new PageFailure(NavigationError.WebContentProcessStopped, shown.Url, ReplacedDocument: true, domain, code);
+        var reason = new PageFailure(NavigationError.WebContentProcessStopped, ShownAddress, ReplacedDocument: true, domain, code);
         failure = reason;
         NoteSiteControlFailure(reason);
-        shown = shown with { PendingUrl = null, IsLoading = false };
+        CancelLoad();
         return false;
     }
 

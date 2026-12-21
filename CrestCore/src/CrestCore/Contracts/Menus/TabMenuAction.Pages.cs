@@ -69,7 +69,7 @@ public sealed partial class TabMenuAction {
         offers: subject => subject.Scope.Platform.SupportsMenuSelectionActions);
 
     public static readonly TabMenuAction SelectAllTabs = Requesting(name: "selectAllTabs", MenuLabel.SelectAllTabs,
-        symbol: "checkmark.circle", subject => new SelectAllSidebarItems(subject.SpaceId),
+        symbol: "checkmark.circle", subject => new SelectAllSidebarItems(subject.SpaceId, [subject.Tab.Placement]),
         offers: subject => subject.Scope.Platform.SupportsMenuSelectionActions);
 
     #endregion

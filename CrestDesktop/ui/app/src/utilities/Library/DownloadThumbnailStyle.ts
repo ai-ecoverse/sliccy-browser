@@ -10,8 +10,8 @@ import type { ShellPictureSize } from "@crest/core-client";
 export class DownloadThumbnailStyle {
     // #region Static Variables
 
-    /** A row's picture, a little larger than a tab's icon, so a photo or a page reads at a glance. */
-    public static readonly row = new DownloadThumbnailStyle("row", 32, 32, 19);
+    /** A row's picture, small enough to stand in the column the Library's other icons keep. */
+    public static readonly row = new DownloadThumbnailStyle("row", 28, 28, 17);
 
     /** A tile's card, which the file lies on a little in from its edge, its corners following the card's. */
     public static readonly tile = new DownloadThumbnailStyle("tile", null, 44, 22);

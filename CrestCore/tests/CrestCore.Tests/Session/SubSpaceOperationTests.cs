@@ -54,6 +54,37 @@ public sealed partial class BrowserContractsTests {
         Rename(open, openTab);
     }
 
+    /// A blank window borrows a Sub-Space on its own: it browses with the
+    /// group's profile, takes and gives back the group's tabs, follows its
+    /// settings, and locks and unlocks with the whole group.
+    [Fact]
+    public void ABlankWindowOfASubSpaceSharesItsGroupsSessionAndLock() {
+        var (primary, profile, subSpace) = (Fixed(3_400), Fixed(3_490), Fixed(3_401));
+        var (primaryTab, tab) = (Fixed(3_410), Fixed(3_411));
+        using var device = new TestDevice(SessionOf(
+            Locked(SpaceOf(primary, profile, "Work", tabs: [TabOf(primaryTab)])),
+            Locked(Joined(SpaceOf(subSpace, Fixed(3_491), "Client", tabs: [TabOf(tab)]), primary, profile, at: 100))));
+        Unlock(device.Send, device.Workspace, subSpace);
+        var window = device.OpenIn(device.Workspace, subSpace, (subSpace, tab));
+
+        var borrowed = TestWorkspaces.Opened(device.Send(new BorrowSpace(device.Workspace, subSpace, profile)));
+        var blank = device.OpenIn(borrowed, subSpace);
+        SpaceState Shown() => Assert.Single(device.Session(borrowed).Current.Spaces);
+        Assert.Equal(profile, Shown().ProfileId);
+        Assert.Null(Shown().PrimaryId);
+        device.Send(new MoveTabToWindow(device.Workspace, window, subSpace, tab, blank));
+        Assert.Equal([tab], Shown().Tabs.Select(moved => moved.Id));
+        device.Send(new SetSpaceIdentity(device.Workspace, subSpace, "Renamed", "book", SpaceAccent.Teal));
+        Assert.Equal("Renamed", Shown().Settings.Name);
+
+        void Rename(Guid workspace, Guid space, Guid named) => device.Send(new RenameTab(workspace, space, named, "Renamed"));
+        device.Send(new LockSpace(primary));
+        Assert.IsType<SpaceLocked>(Assert.Throws<Rejected>(() => Rename(borrowed, subSpace, tab)).Rejection);
+        Unlock(device.Send, borrowed, subSpace);
+        Rename(borrowed, subSpace, tab);
+        Rename(device.Workspace, primary, primaryTab);
+    }
+
     /// Members that drifted apart through sync take the latest choice, and
     /// among equal times a lock set on any member locks the group.
     [Fact]

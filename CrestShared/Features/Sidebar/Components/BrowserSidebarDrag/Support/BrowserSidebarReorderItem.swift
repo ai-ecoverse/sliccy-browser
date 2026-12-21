@@ -66,10 +66,6 @@ enum BrowserSidebarReorderItem: Equatable, Sendable {
     /// a split keeps its own art.
     var morphsIntoTarget: Bool { dragged.morphsIntoTarget }
 
-    /// Whether a collapsed folder's header lights up the way a row does when
-    /// this lift would land inside it.
-    var showsFolderDropHighlight: Bool { dragged.showsFolderDropHighlight }
-
     /// Whether a folder's header wears an outline around the whole row when
     /// this lift would land inside it.
     var showsFolderNestOutline: Bool { dragged.showsFolderNestOutline }

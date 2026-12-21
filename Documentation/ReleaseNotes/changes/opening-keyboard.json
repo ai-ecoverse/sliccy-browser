@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "opening-keyboard",
+      "category": "fixed",
+      "message": "Opening Crest no longer brings up the keyboard on the Start Page unless “Start on new tab” is on, and a link opened from another app never brings it up, in its Peek or after it closes.",
+      "platforms": ["ios"]
+    }
+  ]
+}

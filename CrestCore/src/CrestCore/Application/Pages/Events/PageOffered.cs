@@ -43,8 +43,8 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
         // The shell handles these navigations with the initiating document.
         // An empty target for one must never adopt the address as a search.
         if (pages.Device.Platform.Prompts.HandlesExternalApplications &&
-            Uri.TryCreate(Url, UriKind.Absolute, out var url) &&
-            UrlScheme.DispositionOf(url.Scheme, isAppInitiated: false) == ExternalSchemeDisposition.HandOff &&
+            UrlScheme.SpelledIn(Url) is { } scheme &&
+            UrlScheme.DispositionOf(scheme, isAppInitiated: false) == ExternalSchemeDisposition.HandOff &&
             AddressResolution.Held(Url, allowsInternalPages: true) is null) {
             turn.Issue(engine, new RejectOfferedPage(OfferId));
             return;
@@ -96,6 +96,7 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
         // in any browser, and it stays on the engine that opened it.
         var page = new Page(pages.Ids.Next(), engine, space.ProfileId, workspaceId, space.Id, tabId, windowId, transient: null,
             openedByPage: true, openerTabId: source?.TabId);
+        page.Opened(Url);
         pages.Add(page);
         turn.Changes.Publish(new PageOpened(page.State));
         turn.Changes.Publish(new OfferedPageAdopted(page.Id, workspaceId, windowId, space.Id, tabId, Foreground));
@@ -112,6 +113,7 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
             return false;
         var page = new Page(pages.Ids.Next(), engine, space.ProfileId, source.WorkspaceId, space.Id, tabId: null, source.WindowId,
             TransientPresentation.QuickWindow, openedByPage: true);
+        page.Opened(Url);
         pages.Add(page);
         turn.Changes.Publish(new PageOpened(page.State));
         var adopted = new OfferedWindowAdopted(page.Id, source.Id, source.WorkspaceId, source.WindowId, space.Id, Url,
@@ -133,7 +135,7 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
             || new WebAddress(Url).Origin is null && !Url.StartsWith(AddressResolution.AboutBlank + "#", StringComparison.Ordinal)
             || pages.Device.Attached(source.WorkspaceId) is not { } workspace || Hostable(workspace, source.SpaceId) is null)
             return;
-        pages.Update(source, turn.Changes, () => source.Load(Url));
+        pages.Update(source, turn.Changes, () => source.Load(Url, byPage: true));
         turn.Issue(source.Engine, new LoadPage(source.Id, Url));
     }
 

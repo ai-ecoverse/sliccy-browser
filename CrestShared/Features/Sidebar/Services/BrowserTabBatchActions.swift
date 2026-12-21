@@ -62,6 +62,20 @@ struct BrowserTabBatchActions {
         return made.id
     }
 
+    /// A refusal keeps the selection. If the person picked other rows while
+    /// a page was asking to leave, approval keeps that new selection too.
+    func unload(_ request: BrowserCapturedSelection, using pages: BrowserSidebarPageAccess) {
+        let selection = browser.tabMultiSelection
+        if let reason = reason(browser.keepingLoaded(request, false)) {
+            selection.message = reason
+            return
+        }
+        let revision = selection.interactionRevision
+        pages.unloadPages(request.ids, request.assignment) {
+            if selection.interactionRevision == revision { selection.clear() }
+        }
+    }
+
     /// Copies the selected pages' addresses, when every selected tab is a
     /// page the core would keep loaded.
     func copyLinks(_ request: BrowserCapturedSelection) {

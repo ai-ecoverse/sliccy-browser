@@ -12,6 +12,7 @@ struct BrowserCommandPalettePresentationView: View {
     let queryIsFocused: FocusState<Bool>.Binding
 
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.browserCommandPaletteDrawsBackdrop) private var drawsBackdrop
 
     @ViewBuilder
     var body: some View {
@@ -24,7 +25,9 @@ struct BrowserCommandPalettePresentationView: View {
                     .overlayResultAreaHeight(availableHeight: availableHeight)
 
                 ZStack {
-                    BrowserCommandPaletteScrim(dismiss: model.dismiss)
+                    if drawsBackdrop {
+                        BrowserCommandPaletteScrim(dismiss: model.dismiss)
+                    }
                     BrowserCommandPaletteCard(
                         model: model,
                         presentation: presentation,
@@ -54,8 +57,10 @@ struct BrowserCommandPalettePresentationView: View {
 
                 ZStack(alignment: .topLeading) {
                     // A click or tap anywhere but the palette closes it.
-                    BrowserPlatformCommandPaletteDismissLayer(dismiss: model.dismiss)
-                        .accessibilityHidden(true)
+                    if drawsBackdrop {
+                        BrowserPlatformCommandPaletteDismissLayer(dismiss: model.dismiss)
+                            .accessibilityHidden(true)
+                    }
                     BrowserCommandPaletteCard(
                         model: model,
                         presentation: presentation,
@@ -92,4 +97,11 @@ struct BrowserCommandPalettePresentationView: View {
         overlayContentInsets
             ?? EdgeInsets(top: 0, leading: overlayContentLeadingInset, bottom: 0, trailing: 0)
     }
+}
+
+extension EnvironmentValues {
+    /// Whether a palette over its window draws what lies behind it, the scrim
+    /// or the space a click closes it from, as it does unless the window's
+    /// own stage draws that and fades it.
+    @Entry var browserCommandPaletteDrawsBackdrop = true
 }

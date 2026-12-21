@@ -36,8 +36,8 @@
      return std::unique_ptr<BrowserWindow, BrowserWindowDeleter>(
 --- a/chrome/browser/ui/startup/startup_browser_creator_impl.cc
 +++ b/chrome/browser/ui/startup/startup_browser_creator_impl.cc
-@@ -18,6 +18,9 @@
- #include "base/supports_user_data.h"
+@@ -21,6 +21,9 @@
+ #include "base/time/time.h"
  #include "base/version.h"
  #include "build/build_config.h"
 +#if BUILDFLAG(IS_MAC)
@@ -46,7 +46,7 @@
  #include "chrome/browser/apps/platform_apps/install_chrome_app.h"
  #include "chrome/browser/browser_process.h"
  #include "chrome/browser/custom_handlers/protocol_handler_registry_factory.h"
-@@ -253,6 +256,14 @@
+@@ -260,6 +263,14 @@
      bool restore_tabbed_browser) {
    CHECK(profile, base::NotFatalUntil::M162);
    profile_ = profile;
@@ -230,15 +230,19 @@
        // If the web authentication request is still pending, remove it from the
 --- a/chrome/BUILD.gn
 +++ b/chrome/BUILD.gn
-@@ -550,23 +550,24 @@
+@@ -550,25 +550,26 @@
        "CHROMIUM_CREATOR=$chrome_mac_creator_code",
      ]
  
 -    sources = [ "app/chrome_exe_main_mac.c" ]
+-
+-    configs -= [ "//build/config/sanitizers:alloc_token" ]
 +    # Crest's entry point decides the profile folder, the experiment guard and
 +    # the app-owned host before it loads the framework, which it opens with
 +    # `dlopen` rather than linking. The framework itself is copied into the
-+    # bundle by `:chrome_versioned_bundle_data` in `bundle_deps`.
++    # bundle by `:chrome_versioned_bundle_data` in `bundle_deps`. The entry
++    # point is C++, so it keeps the alloc_token config: the libc++ it links
++    # calls the `__alloc_token_*` functions, whose weak fallbacks come with it.
 +    sources = [
 +      "app/crest_exe_main_mac.cc",
 +      "app/crest_user_data_dir.h",
@@ -264,7 +268,7 @@
      bundle_deps = [
        ":chrome_app_strings_bundle_data",
        ":chrome_resources",
-@@ -621,12 +622,8 @@
+@@ -623,12 +624,8 @@
          rebase_path(inputs[0], root_out_dir),
          "--exact-match",
  
@@ -279,7 +283,7 @@
          "--allow",
          "/usr/lib/libSystem.B.dylib",
        ]
-@@ -1686,6 +1683,12 @@
+@@ -1688,6 +1685,12 @@
      public_deps += [ "//printing" ]
    }
  
@@ -1019,7 +1023,46 @@
  
  #include <algorithm>
  #include <iterator>
-@@ -3128,6 +3131,10 @@
+@@ -1352,3 +1355,38 @@
++#if BUILDFLAG(IS_MAC)
++  if (crest::IsEnabled()) {
++    // Even allowlisted links need the source Space's consent. Reject opaque
++    // origins before Chromium substitutes their precursor for display.
++    if (is_in_fenced_frame_tree || !initiating_origin ||
++        initiating_origin->opaque() ||
++        (service && service->GetURLBlocklistState(url) ==
++                        policy::URLBlocklist::URLBlocklistState::URL_IN_BLOCKLIST)) {
++      return;
++    }
++#if BUILDFLAG(ENABLE_EXTENSIONS)
++    // tabs.update supplies the extension's origin but no frame token. Pin
++    // its target document before the async handler lookup. Only a direct
++    // top-level API navigation may borrow that lifetime, never its origin.
++    if (!initiator_document.AsRenderFrameHostIfValid() &&
++        is_primary_main_frame &&
++        ui::PageTransitionTypeIncludingQualifiersIs(
++            page_transition, ui::PAGE_TRANSITION_FROM_API) &&
++        initiating_origin->scheme() == extensions::kExtensionScheme) {
++      auto* registry = extensions::ExtensionRegistry::Get(
++          web_contents->GetBrowserContext());
++      const auto* extension = registry ? registry->enabled_extensions().GetByID(
++                                             initiating_origin->host())
++                                       : nullptr;
++      if (!extension || extension->origin() != *initiating_origin) {
++        return;
++      }
++      initiator_document =
++          web_contents->GetPrimaryMainFrame()->GetWeakDocumentPtr();
++    }
++#endif
++    is_allowlisted = false;
++  }
++#endif
++
+ #if BUILDFLAG(IS_CHROMEOS)
+   // Never skip security checks for the intent:// scheme because
+   // `ExternalProtocolHandler::LaunchUrlWithoutSecurityCheck` does not handle
+@@ -3128,6 +3166,10 @@
  
    std::string process_type =
        command_line->GetSwitchValueASCII(switches::kProcessType);
@@ -1030,7 +1073,7 @@
    const base::CommandLine& browser_command_line =
        *base::CommandLine::ForCurrentProcess();
  
-@@ -5729,6 +5736,9 @@
+@@ -5729,6 +5771,9 @@
  void ChromeContentBrowserClient::CreateThrottlesForNavigation(
      content::NavigationThrottleRegistry& registry) {
    CreateAndAddChromeThrottlesForNavigation(registry);
@@ -1040,6 +1083,34 @@
  }
  
  void ChromeContentBrowserClient::CreateThrottlesForCommitWithoutUrlLoader(
+--- a/chrome/browser/external_protocol/external_protocol_handler.cc
++++ b/chrome/browser/external_protocol/external_protocol_handler.cc
+@@ -30,6 +30,9 @@
+ #include "chrome/browser/external_protocol/features.h"
+ #include "chrome/browser/platform_util.h"
+ #include "chrome/browser/profiles/profile.h"
++#if BUILDFLAG(IS_MAC)
++#include "chrome/browser/ui/crest/crest_chrome_hooks.h"
++#endif
+ #include "chrome/common/pref_names.h"
+ #include "components/prefs/pref_registry_simple.h"
+ #include "components/prefs/pref_service.h"
+@@ -256,3 +259,15 @@
++#if BUILDFLAG(IS_MAC)
++  if (crest::IsEnabled()) {
++    // Chromium has checked the scheme, flood limit and installed handler.
++    // Crest decides both prompted and automatic launches, including mailto.
++    if (!program_name.empty() && initiating_origin) {
++      crest::RequestExternalApplication(escaped_url, *initiating_origin,
++                                        std::move(initiator_document));
++    }
++    return;
++  }
++#endif
++
+   // If we get here, either we are not the default or we cannot work out
+   // what the default is, so we proceed.
+   if (prompt_user) {
 --- a/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
 +++ b/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc
 @@ -120,6 +120,7 @@
@@ -1050,7 +1121,7 @@
  #include "ui/display/display.h"
  #include "ui/display/screen.h"
  #include "ui/display/types/display_constants.h"
-@@ -339,6 +340,10 @@
+@@ -374,6 +375,10 @@
  content::PictureInPictureResult
  BrowserWebContentsDelegate::EnterPictureInPicture(
      content::WebContents* web_contents) {
@@ -1061,7 +1132,7 @@
    return PictureInPictureWindowManager::GetInstance()
        ->EnterVideoPictureInPicture(web_contents);
  }
-@@ -565,9 +570,10 @@
+@@ -600,9 +605,10 @@
  
  content::WebContents* BrowserWebContentsDelegate::OpenURLFromTab(
      content::WebContents* source,
@@ -1073,7 +1144,7 @@
    TRACE_EVENT1("navigation", "BrowserWebContentsDelegate::OpenURLFromTab",
                 "source", source);
  #if DCHECK_IS_ON()
-@@ -580,6 +586,11 @@
+@@ -615,6 +621,11 @@
      return window->OpenURLFromTab(source, params,
                                    std::move(navigation_handle_callback));
    }
@@ -1083,12 +1154,12 @@
 +  if (crest::RouteModifiedLink(source, params, opens_link_tab)) return nullptr;
 +#endif
  
-   // If the source is already split, navigate the other pane instead of
-   // creating a new tab. Return |source| so that WebContentsImpl::OpenURL()
-@@ -636,6 +647,12 @@
+   tabs::TabInterface* const source_tab =
+       source ? tabs::TabInterface::MaybeGetFromContents(source) : nullptr;
+@@ -658,6 +669,12 @@
+     return source;
+   }
  
-   content::WebContents* navigated_or_inserted_contents =
-       popup_delegate->nav_params()->navigated_or_inserted_contents;
 +#if BUILDFLAG(IS_MAC)
 +  if (opens_link_tab && navigated_or_inserted_contents &&
 +      navigated_or_inserted_contents != source) {
@@ -1097,8 +1168,8 @@
 +#endif
    if (is_popup && navigated_or_inserted_contents) {
      auto* tracker = blocked_content::PopupTracker::CreateForWebContents(
-         navigated_or_inserted_contents, source, params.disposition);
-@@ -820,6 +837,16 @@
+         navigated_or_inserted_contents, source,
+@@ -845,6 +862,16 @@
    unload_controller_->CloseContents(source);
  }
  
@@ -1115,7 +1186,7 @@
  void BrowserWebContentsDelegate::SetContentsBounds(content::WebContents* source,
                                                     const gfx::Rect& bounds) {
    if ((browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL)) {
-@@ -843,6 +870,14 @@
+@@ -868,6 +895,14 @@
  
  void BrowserWebContentsDelegate::UpdateTargetURL(content::WebContents* source,
                                                   const GURL& url) {
@@ -1130,16 +1201,16 @@
    std::vector<StatusBubble*> status_bubbles =
        browser_ui_controller_->GetStatusBubbles();
    for (StatusBubble* status_bubble : status_bubbles) {
-@@ -1160,6 +1195,9 @@
+@@ -1182,6 +1217,9 @@
  content::JavaScriptDialogManager*
  BrowserWebContentsDelegate::GetJavaScriptDialogManager(
      content::WebContents* source) {
 +#if BUILDFLAG(IS_MAC)
 +  if (auto* manager = crest::JavaScriptDialogManagerFor(source)) return manager;
 +#endif
-   return javascript_dialogs::TabModalDialogManager::FromWebContents(source);
- }
- 
+   if (content::JavaScriptDialogManager* interceptor =
+           actor::JavaScriptDialogInterceptor::MaybeGetForWebContents(source)) {
+     return interceptor;
 --- a/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.h
 +++ b/chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.h
 @@ -129,6 +129,7 @@
@@ -1515,15 +1586,15 @@
    params.initiator_frame_token = base::OptionalFromPtr(initiator_frame_token);
 --- a/content/browser/renderer_host/render_frame_host_impl.cc
 +++ b/content/browser/renderer_host/render_frame_host_impl.cc
-@@ -225,6 +225,7 @@
- #include "content/public/browser/surface_embed_connector.h"
+@@ -230,6 +230,7 @@
  #include "content/public/browser/tracing_support.h"
+ #include "content/public/browser/user_browser_context.h"
  #include "content/public/browser/weak_document_ptr.h"
 +#include "content/public/browser/web_contents_delegate.h"
  #include "content/public/browser/web_ui_url_loader_factory.h"
  #include "content/public/common/alternative_error_page_override_info.mojom.h"
  #include "content/public/common/bindings_policy.h"
-@@ -3885,7 +3886,10 @@
+@@ -4000,7 +4001,10 @@
      int32_t world_id) {
    CHECK_CURRENTLY_ON(BrowserThread::UI);
    CHECK_GT(world_id, ISOLATED_WORLD_ID_GLOBAL);
@@ -1535,7 +1606,7 @@
    AssertFrameWasCommitted();
  
    const bool wants_result = !callback.is_null();
-@@ -6690,6 +6694,16 @@
+@@ -6986,6 +6990,16 @@
    commit_state_resetter.disable();
  }
  
@@ -1552,7 +1623,7 @@
  void RenderFrameHostImpl::DidOpenDocumentInputStream(const GURL& url) {
    // Check if the URL can actually be committed to the current origin. When
    // checking, the restrictions should be the same as a same-document navigation
-@@ -7856,6 +7870,18 @@
+@@ -8180,6 +8194,18 @@
    if (!IsActive() && source == ClosePageSource::kRenderer) {
      page_close_state_ = PageCloseState::kNotClosing;
      return;
@@ -1571,7 +1642,7 @@
    }
  
    page_close_state_ = PageCloseState::kReadyToBeClosed;
-@@ -10453,6 +10479,18 @@
+@@ -10803,6 +10829,18 @@
  
    // TODO(crbug.com/385170155): Consider whether to pass actual_navigation_start
    // through this path as well, which may involve a lot of plumbing.
@@ -1590,7 +1661,7 @@
    CHECK(owner_);
    owner_->GetCurrentNavigator().RequestOpenURL(
        this, validated_url, base::OptionalToPtr(params->initiator_frame_token),
-@@ -10462,7 +10500,8 @@
+@@ -10812,7 +10850,8 @@
        params->disposition, params->should_replace_current_entry,
        params->user_gesture, params->triggering_event_info,
        params->href_translate, std::move(blob_url_loader_factory),
@@ -1648,9 +1719,9 @@
  #include "chrome/browser/tab_list/tab_list_interface.h"
  #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
  #include "chrome/browser/ui/side_panel/side_panel_entry.h"
-@@ -20,6 +23,38 @@
- #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
- #endif
+@@ -14,6 +17,38 @@
+ #include "content/public/browser/web_contents.h"
+ #include "extensions/common/extension_id.h"
  
 +#if BUILDFLAG(IS_MAC)
 +// Declared in chrome/browser/ui/crest/crest_chrome_hooks.h. Crest hosts an
@@ -1687,7 +1758,7 @@
  namespace extensions::side_panel_util {
  
  namespace {
-@@ -59,6 +94,13 @@
+@@ -53,6 +88,13 @@
  // Defined in extension_side_panel_utils.h
  void ToggleExtensionSidePanel(BrowserWindowInterface* browser_window,
                                const ExtensionId& extension_id) {
@@ -1701,7 +1772,7 @@
    if (!browser_window) {
      return;
    }
-@@ -88,6 +130,13 @@
+@@ -71,6 +113,13 @@
  void OpenGlobalExtensionSidePanel(BrowserWindowInterface& browser_window,
                                    content::WebContents* web_contents,
                                    const ExtensionId& extension_id) {
@@ -1712,10 +1783,10 @@
 +    return;
 +  }
 +#endif
- #if BUILDFLAG(ENABLE_EXTENSIONS)
-   auto* organizer_controller =
-       organizer_panel::IsShowExtensionsSidePanelUiInOrganizerPanelEnabled()
-@@ -172,6 +221,12 @@
+   SidePanelUI* side_panel_ui = SidePanelUI::From(&browser_window);
+   if (!side_panel_ui) {
+     return;
+@@ -144,6 +193,12 @@
  void OpenContextualExtensionSidePanel(BrowserWindowInterface& browser_window,
                                        content::WebContents& web_contents,
                                        const ExtensionId& extension_id) {
@@ -1725,10 +1796,10 @@
 +    return;
 +  }
 +#endif
- #if BUILDFLAG(ENABLE_EXTENSIONS)
-   auto* organizer_controller =
-       organizer_panel::IsShowExtensionsSidePanelUiInOrganizerPanelEnabled()
-@@ -210,6 +265,13 @@
+   SidePanelEntry::Key extension_key =
+       SidePanelEntry::Key(SidePanelEntry::Id::kExtension, extension_id);
+ 
+@@ -171,6 +226,13 @@
  // Declared in extension_side_panel_utils.h
  void CloseGlobalExtensionSidePanel(BrowserWindowInterface* browser_window,
                                     const ExtensionId& extension_id) {
@@ -1742,7 +1813,7 @@
    if (!browser_window) {
      return;
    }
-@@ -258,6 +320,13 @@
+@@ -208,6 +270,13 @@
  void CloseContextualExtensionSidePanel(BrowserWindowInterface* browser_window,
                                         content::WebContents* web_contents,
                                         const ExtensionId& extension_id) {
@@ -2399,20 +2470,20 @@
 +  virtual void CrestKeySystemUnavailable(RenderFrameHostImpl* render_frame_host,
 +                                         const std::string& key_system) {}
 +
-   // The onload handler in the frame has completed. Only called for the main
-   // frames.
-   virtual void DocumentOnLoadCompleted(RenderFrameHostImpl* render_frame_host) {
+   // The script tool ready status for this frame has changed.
+   virtual void ScriptToolsReadyStateChanged(
+       RenderFrameHostImpl* render_frame_host) {}
 --- a/content/browser/web_contents/web_contents_impl.h
 +++ b/content/browser/web_contents/web_contents_impl.h
-@@ -760,6 +760,8 @@
+@@ -764,6 +764,8 @@
    void FrameSizeChanged(RenderFrameHostImpl* render_frame_host,
                          const gfx::Size& frame_size) override;
    void DOMContentLoaded(RenderFrameHostImpl* render_frame_host) override;
 +  void CrestKeySystemUnavailable(RenderFrameHostImpl* render_frame_host,
 +                                 const std::string& key_system) override;
+   void ScriptToolsReadyStateChanged(
+       RenderFrameHostImpl* render_frame_host) override;
    void DocumentOnLoadCompleted(RenderFrameHostImpl* render_frame_host) override;
-   void UpdateTitle(RenderFrameHostImpl* render_frame_host,
-                    const std::u16string& title) override;
 --- a/content/browser/web_contents/web_contents_impl.cc
 +++ b/content/browser/web_contents/web_contents_impl.cc
 @@ -9116,6 +9116,13 @@
@@ -2431,7 +2502,7 @@
    OPTIONAL_TRACE_EVENT2("content", "WebContentsImpl::OnDidFinishLoad",
 --- a/content/public/browser/web_contents_observer.h
 +++ b/content/public/browser/web_contents_observer.h
-@@ -496,6 +496,11 @@
+@@ -494,6 +494,11 @@
    // content scripts marked "document_end" get injected into the frame.
    virtual void DOMContentLoaded(RenderFrameHost* render_frame_host) {}
  
@@ -2440,12 +2511,12 @@
 +  virtual void CrestKeySystemUnavailable(RenderFrameHost* render_frame_host,
 +                                         const std::string& key_system) {}
 +
-   // This method is invoked when the load is done for the document represented
-   // by `render_frame_host` on the renderer side, e.g. the onload event was
-   // dispatched. Note that this function is not related to
+   // Invoked when the script tools ready status for this frame has changed.
+   virtual void ScriptToolsReadyStateChanged(
+       RenderFrameHost* render_frame_host) {}
 --- a/extensions/browser/extension_util.cc
 +++ b/extensions/browser/extension_util.cc
-@@ -101,6 +101,14 @@
+@@ -103,6 +103,14 @@
    }
  #endif
  
@@ -2458,20 +2529,20 @@
 +  }
 +
    // The ultimate fallback database check.
-   return ExtensionPrefs::Get(context)->IsIncognitoEnabled(extension_id);
- }
+   ExtensionPrefs* extension_prefs = ExtensionPrefs::Get(context);
+   if (isolated_mode) {
 --- a/chrome/browser/notifications/mac/notification_platform_bridge_mac.cc
 +++ b/chrome/browser/notifications/mac/notification_platform_bridge_mac.cc
-@@ -19,6 +19,8 @@
- #include "chrome/browser/notifications/notification_display_service_impl.h"
+@@ -26,6 +26,8 @@
  #include "chrome/browser/notifications/platform_notification_service_impl.h"
  #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/profiles/profile_manager.h"
 +#include "chrome/browser/ui/crest/crest_chrome_hooks.h"
 +#include "chrome/browser/ui/crest/crest_engine_notifications.h"
  #include "chrome/browser/web_applications/os_integration/mac/app_shim_registry.h"
  #include "chrome/browser/web_applications/os_integration/mac/web_app_shortcut_mac.h"
  #include "chrome/browser/web_applications/proto/web_app_install_state.pb.h"
-@@ -45,6 +47,12 @@
+@@ -117,6 +119,12 @@
  // static
  std::unique_ptr<NotificationPlatformBridge>
  NotificationPlatformBridge::Create() {
@@ -4071,3 +4142,27 @@
  bool WebMediaPlayerImpl::Seeking() const {
    DCHECK(main_task_runner_->BelongsToCurrentThread());
  
+--- a/chrome/browser/infobars/confirm_infobar_creation_allowlist.h
++++ b/chrome/browser/infobars/confirm_infobar_creation_allowlist.h
+@@ -14,6 +14,10 @@
+ class WebContents;
+ }
+ 
++namespace crest {
++class TabSharingIndicator;
++}
++
+ namespace default_browser {
+ class PinInfoBarDelegate;
+ }
+@@ -103,6 +107,10 @@
+   friend void ShowBadFlagsInfoBar(content::WebContents*, int, std::string_view);
+   friend void ShowBadFlagsPrompt(content::WebContents*);
+ 
++  // Crest's tab-sharing bar, which keeps Chromium's confirm infobar until
++  // Crest moves it to BrowserInfoBarManager with the rest of the list.
++  friend class crest::TabSharingIndicator;
++
+   ConfirmInfoBarCreationAllowlist() = default;
+ 
+   // For the centralized framework and permanent architectural exceptions.

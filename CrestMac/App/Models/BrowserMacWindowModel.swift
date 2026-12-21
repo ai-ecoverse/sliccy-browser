@@ -24,12 +24,9 @@ final class BrowserMacWindowModel {
     var id: UUID { request.id }
     var isTemporary: Bool { request.kind == .temporary }
 
-    /// `utilityDefaults` is where the window's utility lists keep what the
-    /// person chose for them, shared with every other window's.
     init(
         request: BrowserMacWindowRequest, browser: BrowserStore, pages: BrowserPagePool,
-        transientBrowsing: BrowserTransientBrowsingCoordinator, windowState: BrowserWindowStateStore,
-        utilityDefaults: UserDefaults?
+        transientBrowsing: BrowserTransientBrowsingCoordinator, windowState: BrowserWindowStateStore
     ) {
         self.request = request
         self.browser = browser
@@ -54,15 +51,15 @@ final class BrowserMacWindowModel {
                 _ = transientBrowsing?.dismissPeek(request)
             }
         }
+        pages.peekRequests = { [weak transientBrowsing] in transientBrowsing?.peekRequests ?? [] }
+        pages.removePeek = { [weak transientBrowsing] in transientBrowsing?.dismissPeek($0) }
         let extensionPages =
             request.extensionSpaceID == nil ? nil : ExtensionPages(core: browser.core, windowID: browser.windowID)
         closeGate = BrowserWindowCloseGate(core: browser.core) { [windowID = browser.windowID] in
             if let closing = extensionPages?.closingRequest() { return closing }
             return PrepareToCloseWindows(requestID: UUID(), windowIDs: [windowID])
         }
-        chrome = BrowserChromeState(
-            sidebarIsPresented: windowState.sidebarIsPresented ?? true,
-            utilityPresentation: BrowserUtilityPresentationState(defaults: utilityDefaults))
+        chrome = BrowserChromeState(sidebarIsPresented: windowState.sidebarIsPresented ?? true)
     }
 }
 

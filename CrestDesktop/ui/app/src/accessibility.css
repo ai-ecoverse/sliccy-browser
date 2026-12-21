@@ -104,8 +104,7 @@
 
 @media (prefers-contrast: more) {
     :is(
-        .tab-row.selected,
-        .pinned-tile.selected,
+        :is(.tab-row, .pinned-tile).selected:not([data-selection-arriving]),
         .palette-row.selected,
         .context-menu-item.highlighted,
         .space-segment[aria-selected="true"]

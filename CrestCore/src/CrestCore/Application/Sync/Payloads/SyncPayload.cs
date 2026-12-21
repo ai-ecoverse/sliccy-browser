@@ -29,10 +29,27 @@ internal abstract record SyncPayload {
         /// When a device last wrote a folder of the open tabs that had emptied
         /// while it held a tab that syncs there, which shows it again.
         public const string HeldAt = "heldAt";
+        /// When someone last chose when a Space cleans up its open tabs, so an
+        /// edit of the Space by a device that missed the choice keeps it.
+        public const string CurrentTabCleanupModifiedAt = "currentTabCleanupModifiedAt";
         /// Whether a Space offers saved passwords, which the stored session
         /// keeps in its credential preferences.
         public const string CredentialsEnabled = "credentialsEnabled";
     }
+
+    /// A flag of a payload's value that a later build added, named `Name`,
+    /// which the stored session keeps from synced fields version `Since` on
+    /// (see `StoredSessionCodec.SyncedFieldsVersion`). Every build from the
+    /// one that adds it writes it in the records it stages, false included,
+    /// so a record without it comes from an earlier build, which keeps the
+    /// flag in a record it holds but leaves it out of a copy it wrote without
+    /// having seen one, and out of a session it saved. Such a record says
+    /// nothing of the flag: a merge keeps the other copy's, and a session
+    /// saved before `Since` takes it from the journal's record when it opens,
+    /// while a record that holds false clears it. False and leaving it out
+    /// compare alike (`SyncWireField.Kinds.AddedFlag`), so no build copies a
+    /// record an earlier one wrote only to spell it.
+    internal sealed record AddedField(string Name, int Since);
 
     #endregion
 
@@ -69,6 +86,16 @@ internal abstract record SyncPayload {
     /// The payload's value as `form` spells it, without the members this build
     /// does not know.
     public abstract JsonObject EncodeValue(SyncPayloadForm form);
+
+    #endregion
+
+    #region Actions - Upgrading
+
+    /// `session`, which a build that held the synced fields of `version`
+    /// saved, with what this record holds of the fields added since, which
+    /// that session could not hold; see `AddedField`. `session` itself when it
+    /// holds nothing this record has a field for.
+    public virtual SessionState Adopted(SessionState session, int version) => session;
 
     #endregion
 

@@ -500,6 +500,17 @@ final class BrowserPageHost {
         peekRequest(over: tabID, where: isOpen).flatMap { peekLeases[$0.id]?.lease.page }
     }
 
+    /// The page the Peek `request` asked for holds, or nil when it has none.
+    func peekPage(for request: BrowserPeekRequest) -> BrowserPlatformPage? {
+        peekLeases[request.id]?.lease.page
+    }
+
+    /// Lets go of the page the Peek `request` asked for holds.
+    func releasePeekPage(for request: BrowserPeekRequest) {
+        guard peekLeases[request.id]?.request == request else { return }
+        peekLeases.removeValue(forKey: request.id)?.lease.release()
+    }
+
     /// Lets go of the Peeks' leases no longer asked for.
     func retainPeekPages(for requests: [BrowserPeekRequest]) {
         for (id, entry) in peekLeases where !requests.contains(entry.request) {

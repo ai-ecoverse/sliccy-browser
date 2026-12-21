@@ -87,6 +87,9 @@ internal sealed class PaletteProjection(PaletteOrigin origin, DevicePlatform pla
         return new(space, Commit(new PaletteSpaceTarget(space), remember));
     }
 
+    /// Asks the host to confirm an external application handoff.
+    internal PaletteOpenExternalMove External(PaletteRow row) => new(origin, row.Address!);
+
     /// Wraps a move whose activation offers no modifiers.
     internal static (PaletteKeyChoice Primary, IReadOnlyList<PaletteKeyChoice> Alternates) Primary(PaletteMove move) =>
         (new(ShortcutModifiers.None, PaletteOpening.Here, move), []);

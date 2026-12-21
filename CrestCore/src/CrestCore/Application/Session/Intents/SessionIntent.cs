@@ -47,7 +47,8 @@ public abstract record SessionIntent(Guid WorkspaceId) : Intent {
     /// Commits a tab dismissal after the pages agree where the core owns
     /// that check, and after the native authorizer elsewhere.
     internal void CommitDismissing(CrestApp app, ChangeFeed changes, Guid windowId,
-        Func<NativeSessionAuthority, IEnumerable<Guid>> targets, PlatformAction? afterDismissal = null) {
+        Func<NativeSessionAuthority, IEnumerable<Guid>> targets, PlatformAction? afterDismissal = null,
+        Func<NativeSessionAuthority, IReadOnlyList<Guid>, IEnumerable<Page>>? affectedPages = null) {
         if (!app.Device.Platform.Tabs.PreparesTabDismissal) {
             CommitToWorkspace(app);
             if (AfterDismissal is { } action) changes.Publish(new PlatformActionRequested(windowId, action));
@@ -57,7 +58,7 @@ public abstract record SessionIntent(Guid WorkspaceId) : Intent {
             CommitToWorkspace(app);
             app.Pages.ReleaseDismissedTabs(WorkspaceId, tabs, new PageTurn(answer, app.Issue, app.ClosePreparations));
             if ((afterDismissal ?? AfterDismissal) is { } action) answer.Publish(new PlatformActionRequested(windowId, action));
-        });
+        }, affectedPages);
     }
 
     private void CommitToWorkspace(CrestApp app) =>

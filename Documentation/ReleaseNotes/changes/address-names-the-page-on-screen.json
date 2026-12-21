@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "address-names-the-page-on-screen",
+      "category": "fixed",
+      "message": "The address bar keeps showing the current page until the next one loads. An address you type still shows right away."
+    }
+  ]
+}

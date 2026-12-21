@@ -54,7 +54,7 @@ public sealed record NativeSyncSessionTransition {
         var next = journal;
         if (!replacing && local.DisposableSeedMarker is null)
             next = next.Stage(local, SyncDeletionReason.Superseded, seconds, removals, emptied);
-        next = replacing ? next.Replace(incoming) : next.Merge(incoming);
+        next = replacing ? next.Replace(incoming) : next.Merge(incoming, seconds);
         var records = NativeSyncEvaluator.ReconcileRecords(next.Records).Select(SyncSessionRecord.Read).ToArray();
         // Only accepted explicit Space tombstones authorize erasing a local
         // profile. Cleanup remains pending until that device acknowledges it.
@@ -71,7 +71,8 @@ public sealed record NativeSyncSessionTransition {
         }
         local = local with { SpaceDeletions = pending };
         var raw = replacing && incoming.Count == 0 ? local with { Spaces = [], DisposableSeedMarker = null }
-            : NativeSyncMaterializer.Materialize(local, NativeSyncProjection.Preferences(journal.Preferences), records, now, access);
+            : NativeSyncMaterializer.Materialize(local, NativeSyncProjection.Preferences(journal.Preferences), records, now, access,
+                replacing || incoming.Count == 0 ? null : ids);
         var repaired = NativeSessionMaintenance.Repair(raw, now, emptySpace, ids, out var origins);
         repaired = NativeSessionMaintenance.Retain(repaired, now, out var removed);
         if (pending.Count > 0) {

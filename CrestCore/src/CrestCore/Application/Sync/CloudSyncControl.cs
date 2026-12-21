@@ -53,6 +53,10 @@ internal sealed class CloudSyncControl {
     internal bool IsTransportLive { get; set; }
     /// A start, sync, pull or choice is under way.
     internal bool IsRunning { get; set; }
+    /// A sync was asked for while one was under way, which may have sent
+    /// before the edits that asked for it were staged. A failure, turning
+    /// sync off and an account change drop it.
+    internal bool FollowUpRequested { get; set; }
     internal bool AccountRestartRequested { get; set; }
     /// The current start; results for an earlier one are stale.
     internal long Attempt { get; set; }
@@ -129,8 +133,14 @@ internal sealed class CloudSyncControl {
     }
 
     /// Has the running transport sync now, or starts sync when none runs.
+    /// Asked while a start, sync, pull or choice is under way, it syncs once
+    /// that ends; see `Finish`.
     internal List<CloudSyncStep> SyncNow() {
-        if (!IsEnabled || Conflict is not null || IsRunning) return [];
+        if (!IsEnabled || Conflict is not null) return [];
+        if (IsRunning) {
+            FollowUpRequested = true;
+            return [];
+        }
         if (!IsTransportLive) return Start();
         IsRunning = true;
         LastAttemptAt = Clock.Now;
@@ -168,10 +178,13 @@ internal sealed class CloudSyncControl {
         return CancelRetry();
     }
 
+    /// Fails the sync for `message`. A sync asked for while it ran waits for
+    /// the next one: what failed, often the connection, would fail it at once.
     internal void Fail(string message) {
         FailureMessage = message;
         Problem = null;
         Phase = CloudSyncPhase.Failed;
+        FollowUpRequested = false;
     }
 
     internal void ClearFailure() {
@@ -194,12 +207,18 @@ internal sealed class CloudSyncControl {
     }
 
     /// What ending a start, sync, pull or choice leads to: a restart an
-    /// account change asked for, or a retry of a launch that could not reach
-    /// iCloud.
+    /// account change asked for, a retry of a launch that could not reach
+    /// iCloud, or else the sync asked for while it ran, when it did not fail
+    /// and records still wait to upload. So an edit staged as the app leaves
+    /// the screen reaches iCloud even when a sync that sent before it was
+    /// under way, and a failure still shows.
     internal List<CloudSyncStep> Finish() {
         IsRunning = false;
         var steps = AccountRestartIfDue();
         steps.AddRange(RetryIfDue());
+        bool followsUp = FollowUpRequested;
+        FollowUpRequested = false;
+        if (followsUp && steps.Count == 0 && Phase != CloudSyncPhase.Failed && PendingUploads() > 0) steps.AddRange(SyncNow());
         return steps;
     }
 

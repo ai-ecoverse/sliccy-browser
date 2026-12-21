@@ -102,7 +102,8 @@ struct BrowserSplitPageSurface: View {
                     cardBar: displayMembers.count > 1 && model.showsPageCardBars
                         ? model.pageCardBarContext(reduceMotion: reduceMotion, layoutDirection: layoutDirection) : nil,
                     isFocused: isFocused,
-                    isLeadingCard: member.id == displayMembers.first?.id
+                    isLeadingCard: member.id == displayMembers.first?.id,
+                    usesWindowTopBar: bandsLoneCard && displayMembers.count == 1
                 )
             },
             panel: isSelectedSpace && model.extensionSidePanel.panel != nil
@@ -351,7 +352,7 @@ struct BrowserSplitPageSurface: View {
     }
 
     /// Whether the window draws chrome over `point`, in the card-frame space:
-    /// the floating sidebar or a Peek.
+    /// the Space manager, the floating sidebar or a Peek.
     private func isCoveredByChrome(_ point: CGPoint) -> Bool {
         model.splitCoveringChrome.covers(
             CGPoint(x: surfaceOrigin.x + point.x, y: surfaceOrigin.y + point.y),

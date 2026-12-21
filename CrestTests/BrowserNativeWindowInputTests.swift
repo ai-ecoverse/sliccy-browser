@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import XCTest
 
 @testable import Crest
@@ -59,6 +60,49 @@ final class BrowserNativeWindowInputTests: XCTestCase {
         XCTAssertTrue(window.isMovable)
         lowerTracker.mouseEntered(with: try pointer(at: NSPoint(x: 300, y: 218), in: window))
         XCTAssertTrue(window.isMovable)
+    }
+
+    func testGuardedButtonLeavesDisabledButtonsAndTheGapDraggable() throws {
+        let window = makeWindow()
+        defer { window.close() }
+        let content = try XCTUnwrap(window.contentView)
+        let hosting = NSHostingView(
+            rootView: HStack {
+                Button("Enabled") {}
+                Spacer()
+                Button("Disabled") {}
+                    .disabled(true)
+            }
+            .buttonStyle(CrestChromeButtonStyle())
+            .environment(\.guardsTitleBarInput, true)
+            .padding(.horizontal, 100)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .ignoresSafeArea()
+        )
+        hosting.sizingOptions = []
+        hosting.frame = content.bounds
+        hosting.autoresizingMask = [.width, .height]
+        content.addSubview(hosting)
+        content.addSubview(BrowserNativeWindowControlsHostView())
+        window.layoutIfNeeded()
+        hosting.layoutSubtreeIfNeeded()
+
+        let areas = controlAreas(in: hosting)
+        XCTAssertEqual(areas.count, 1)
+        let area = try XCTUnwrap(areas.first)
+        let tracker = try XCTUnwrap(area.trackingAreas.compactMap { $0.owner as? BrowserTitleBarPointerTracker }.first)
+        let hitTarget = area.convert(area.bounds, to: nil)
+        XCTAssertGreaterThan(hitTarget.maxY, window.contentLayoutRect.maxY)
+
+        tracker.mouseMoved(with: try pointer(at: NSPoint(x: hitTarget.midX, y: hitTarget.midY), in: window))
+        XCTAssertFalse(window.isMovable)
+        tracker.mouseMoved(with: try pointer(at: NSPoint(x: hosting.bounds.midX, y: hitTarget.midY), in: window))
+        XCTAssertTrue(window.isMovable)
+    }
+
+    private func controlAreas(in view: NSView) -> [BrowserWindowTitleBarControlAreaView] {
+        if let area = view as? BrowserWindowTitleBarControlAreaView { return [area] }
+        return view.subviews.flatMap(controlAreas(in:))
     }
 
     private func pointer(at location: NSPoint, in window: NSWindow) throws -> NSEvent {

@@ -5,6 +5,8 @@ import Foundation
 struct BrowserUtilityListAnswer: Sendable {
     // MARK: - Variables
 
+    let selection: LibrarySelection?
+    let websites: [String]
     let sections: [BrowserUtilityListSection]
     /// Why the list is empty, when it lists nothing.
     let empty: UtilityListEmpty?
@@ -18,10 +20,14 @@ struct BrowserUtilityListAnswer: Sendable {
     init(_ answer: UtilityListAnswer) {
         switch answer {
         case .utilityListEmpty(let empty):
+            selection = nil
+            websites = empty.websites
             sections = []
             self.empty = empty
             refreshesAt = empty.refreshesAt
         case .utilityListSections(let listed):
+            selection = listed.selection
+            websites = listed.websites
             sections = listed.sections.map(BrowserUtilityListSection.init)
             empty = nil
             refreshesAt = listed.refreshesAt
@@ -31,11 +37,13 @@ struct BrowserUtilityListAnswer: Sendable {
     /// The list of a Space whose contents are withheld, which says only what
     /// `surface` lists.
     private init(withholding surface: BrowserUtilitySurface) {
+        selection = nil
+        websites = []
         sections = []
         empty = UtilityListEmpty(
             surface: surface.core, filter: .everything, refreshesAt: nil, symbol: surface.systemImage,
             title: String(localized: surface.core.emptyTitle),
-            description: String(localized: surface.core.emptyDescription))
+            description: String(localized: surface.core.emptyDescription), websites: [])
         refreshesAt = nil
     }
 
@@ -58,7 +66,7 @@ struct BrowserUtilityListAnswer: Sendable {
             workspaceID: workspaceID, spaceID: request.assignment.spaceID, surface: request.surface.core,
             filter: request.filter, searchText: request.searchText, now: now,
             localMidnight: midnight, nextLocalMidnight: nextMidnight,
-            utcOffsetMinutes: calendar.timeZone.secondsFromGMT(for: now) / 60)
+            utcOffsetMinutes: calendar.timeZone.secondsFromGMT(for: now) / 60, chips: request.chips)
         // A Space the workspace no longer holds lists nothing.
         guard let answer = try? core.query(query) else { return BrowserUtilityListAnswer(withholding: request.surface) }
         return BrowserUtilityListAnswer(answer)

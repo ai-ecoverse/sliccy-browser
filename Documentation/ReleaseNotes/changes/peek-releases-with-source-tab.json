@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "peek-releases-with-source-tab",
+      "category": "fixed",
+      "message": "Unloading a tab also closes its Peek.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

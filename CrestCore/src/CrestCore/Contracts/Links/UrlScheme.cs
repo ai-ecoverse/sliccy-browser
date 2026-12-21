@@ -75,5 +75,14 @@ public sealed class UrlScheme {
         return isAppInitiated ? known.AppInitiatedDisposition : known.Disposition;
     }
 
+    /// The scheme `address` starts with, in lowercase, read from its spelling,
+    /// or null when it starts with none. An app's link need not be one `Uri`
+    /// reads: a site may put a whole encoded web address where a host would
+    /// be. A single letter is a drive, as `Uri` reads `C:\`, never a scheme.
+    public static string? SpelledIn(string address) {
+        int colon = address.IndexOf(':', StringComparison.Ordinal);
+        return colon > 1 && Uri.CheckSchemeName(address[..colon]) ? address[..colon].ToLowerInvariant() : null;
+    }
+
     #endregion
 }

@@ -16,6 +16,7 @@ export interface SidebarProjection {
     readonly expanded: ReadonlySet<string>;
     readonly units: readonly (readonly string[])[];
     readonly positions: ReadonlyMap<string, number>;
+    readonly tabSections: ReadonlyMap<string, TabPlacement>;
 }
 
 interface FolderRetention {
@@ -128,11 +129,14 @@ export class VisibleSidebar {
         const inherited = new Set<string>();
         const expanded = new Set<string>();
         const units: string[][] = [];
+        const tabSections = new Map<string, TabPlacement>();
         const walk = (list: SidebarList, kept: ReadonlySet<string> | null): SidebarList => {
             const rows = list.rows.filter((row) => {
                 if (!row.kind.opensList) {
                     if (kept && !row.members.some((id) => kept.has(id))) return false;
-                    units.push(row.members.map(SidebarItem.tab));
+                    const unit = row.members.map(SidebarItem.tab);
+                    for (const item of unit) tabSections.set(item, list.section);
+                    units.push(unit);
                     return true;
                 }
                 if (!folders.has(row.id)) return false;
@@ -173,6 +177,7 @@ export class VisibleSidebar {
             expanded,
             units,
             positions,
+            tabSections,
         };
         this.projections.set(space.id, { space, shown, residents, savedExpanded, disclosureRevision, retention, view });
         return view;

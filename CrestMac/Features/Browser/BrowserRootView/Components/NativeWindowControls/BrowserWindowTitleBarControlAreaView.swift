@@ -1,21 +1,23 @@
 import AppKit
 
-/// The area of a control that sits under the window's title bar, such as the
-/// Quick Window's address field, which keeps the control's presses while the
-/// pointer is on it.
+/// The area of a control that sits under the window's title bar, such as an
+/// address field or a toolbar button, which keeps the control's presses.
 ///
-/// The window server drags a movable window from the whole strip under its
-/// title bar before the app sees a press, and SwiftUI claims none of that strip
-/// for the controls it hosts, so a drag across the field's text moved the
-/// window instead of selecting it. While the pointer is on the area, its
-/// tracker (`BrowserTitleBarPointerTracker`) holds the window still, as it does
-/// for a page there. The area takes no presses of its own, and the chrome
-/// around it still moves the window.
+/// The window server drags a movable window from the strip under its title bar
+/// before the app sees a press. SwiftUI claims the controls it hosts there only
+/// on some versions of macOS, and never a drag across a field's text, so a
+/// press on a control could move the window instead. The area keeps itself out
+/// of the strip from the moment it is in the window, with no need for the
+/// pointer to arrive first (`BrowserWindowTitleBarDragExclusionView`). While the
+/// pointer is on it, its tracker (`BrowserTitleBarPointerTracker`) also holds
+/// the window still, as it does for a page there. The area takes no presses of
+/// its own, and the chrome around it still moves the window.
 @MainActor
 final class BrowserWindowTitleBarControlAreaView: NSView {
     // MARK: - Variables
 
     private lazy var tracker = BrowserTitleBarPointerTracker(view: self, region: .control)
+    private let dragExclusion = BrowserWindowTitleBarDragExclusionView()
     /// The window's full-screen notifications this area follows.
     private var fullScreenObservers: [NSObjectProtocol] = []
 
@@ -23,6 +25,9 @@ final class BrowserWindowTitleBarControlAreaView: NSView {
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
+        dragExclusion.frame = bounds
+        dragExclusion.autoresizingMask = [.width, .height]
+        addSubview(dragExclusion)
         addTrackingArea(tracker.makeTrackingArea())
     }
 
@@ -44,6 +49,11 @@ final class BrowserWindowTitleBarControlAreaView: NSView {
         super.viewWillMove(toWindow: newWindow)
     }
 
+    override func viewWillMove(toSuperview newSuperview: NSView?) {
+        super.viewWillMove(toSuperview: newSuperview)
+        followPlacement(in: newSuperview)
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         followFullScreen()
@@ -63,6 +73,24 @@ final class BrowserWindowTitleBarControlAreaView: NSView {
     override func viewDidUnhide() {
         super.viewDidUnhide()
         tracker.checkPointerSoon()
+    }
+
+    // MARK: - Actions - Placement
+
+    /// Refreshes the strip as the area moves, such as while the sidebar docks
+    /// beside the bar holding it. SwiftUI moves the view around the area rather
+    /// than the area, and AppKit does not refresh the strip for it.
+    private func followPlacement(in newSuperview: NSView?) {
+        let name = NSView.frameDidChangeNotification
+        NotificationCenter.default.removeObserver(self, name: name, object: nil)
+        guard let newSuperview else { return }
+        newSuperview.postsFrameChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(placementDidChange), name: name, object: newSuperview)
+    }
+
+    @objc private func placementDidChange() {
+        dragExclusion.refreshStrip()
     }
 
     // MARK: - Actions - Full Screen

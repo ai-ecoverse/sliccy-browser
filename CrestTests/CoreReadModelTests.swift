@@ -176,6 +176,35 @@ final class CoreReadModelTests: XCTestCase {
             })
     }
 
+    /// A Space sent again whole beside a new one goes after the Spaces that
+    /// stay, unless the core names the order, and keeps its object. Applying
+    /// the batch again changes neither.
+    func testASpaceSentAgainBesideANewOneKeepsItsPlaceWhenTheBatchRepeats() throws {
+        var seeds = ["A", "B", "C", "D"].map { SpaceState.Seed(name: $0, tabs: []) }
+        let opened = try CrestCore.answer(DetachedSession(seed: SessionState.Seed(spaces: Array(seeds.prefix(3)))))
+        seeds[1].settings.name = "B again"
+        let sent = try CrestCore.answer(DetachedSession(seed: SessionState.Seed(spaces: seeds))).spaces
+        let ids = seeds.map(\.id)
+        let named = [ids[3], ids[1], ids[0], ids[2]]
+        let cases: [(order: [UUID]?, expected: [UUID])] = [(nil, [ids[0], ids[2], ids[1], ids[3]]), (named, named)]
+        for (order, expected) in cases {
+            let state = CoreState()
+            let workspaceID = UUID()
+            let opening = WorkspaceOpened(workspaceID: workspaceID, kind: .private, session: opened)
+            apply([.workspaceOpened(opening)], to: state)
+            let spaces = try XCTUnwrap(state.workspaces[workspaceID]).spaces
+            let held = try XCTUnwrap(spaces.model(ids[1]))
+            let change = SpacesChanged(
+                workspaceID: workspaceID, added: [sent[1], sent[3]], removed: [ids[1]], order: order)
+            for delivery in ["first delivery", "repeat"] {
+                apply([.spacesChanged(change)], to: state)
+                XCTAssertEqual(spaces.models.map(\.id), expected, delivery)
+                XCTAssertIdentical(spaces.model(ids[1]), held, delivery)
+                XCTAssertEqual(held.settings.name, "B again", delivery)
+            }
+        }
+    }
+
     // MARK: - Helpers
 
     /// Changes something with `change` and asserts that a reader told of the
@@ -198,46 +227,6 @@ final class CoreReadModelTests: XCTestCase {
         for change in batch { change.apply(to: state) }
         state.finishBatch()
     }
-
-    /// The workspace's records and members, and every window's, as values.
-    private static func values(of state: CoreState, _ workspaceID: UUID) -> [String] {
-        guard let workspace = state.workspaces[workspaceID] else { return [] }
-        return [
-            String(describing: workspace.spaces.values), String(describing: workspace.defaultSpaceID),
-            String(describing: workspace.isDisposableSeed), String(describing: workspace.spaceDeletions),
-            String(describing: workspace.appPreferences),
-            String(describing: state.windows.values.map(\.value).sorted { $0.id.uuidString < $1.id.uuidString }),
-        ]
-    }
-
-    /// Whether `body` notifies any reader of everything `state` holds.
-    private func notifies(_ state: CoreState, _ body: () -> Void) -> Bool {
-        notifies(
-            {
-                for workspace in state.workspaces.values {
-                    _ = workspace.spaces.values
-                    _ = (workspace.defaultSpaceID, workspace.isDisposableSeed, workspace.spaceDeletions)
-                    _ = workspace.appPreferences
-                    for space in workspace.spaces.models {
-                        _ = (space.splitGroups, space.history.entries, space.archive.entries)
-                        for tab in space.tabs.models { _ = state.favicons.image(of: tab.id) }
-                    }
-                }
-                _ = state.windows.values.map(\.value)
-            }, body)
-    }
-
-    private func notifies(_ read: () -> Void, _ body: () -> Void) -> Bool {
-        let wire = tripwire(read)
-        body()
-        return wire.isTripped
-    }
-
-    private func tripwire(_ read: () -> Void) -> Tripwire {
-        let wire = Tripwire()
-        withObservationTracking(read) { wire.trip() }
-        return wire
-    }
 }
 
 /// What a reader read when it was told of a change, as SwiftUI reads when it
@@ -252,15 +241,5 @@ private final class Announcement<Value> {
         } onChange: { [self] in
             MainActor.assumeIsolated { seen = read() }
         }
-    }
-}
-
-/// Records that an observation fired. Observation calls it synchronously on
-/// the main actor, before the change it reports.
-private final class Tripwire: @unchecked Sendable {
-    private(set) var isTripped = false
-
-    func trip() {
-        isTripped = true
     }
 }

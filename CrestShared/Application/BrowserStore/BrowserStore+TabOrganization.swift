@@ -57,7 +57,7 @@ extension BrowserStore {
         folderID: UUID? = nil,
         before destinationTabID: UUID? = nil
     ) -> Bool {
-        guard let space = spaceModel(matching: assignment), selectedSpaceID == assignment.spaceID,
+        guard let space = spaceModel(matching: assignment), presentsSpace(assignment.spaceID),
             space.shownTab(id) != nil
         else { return false }
         return moveSessionTab(id, in: assignment.spaceID, to: placement, folderID: folderID, before: destinationTabID)
@@ -86,7 +86,7 @@ extension BrowserStore {
     ) -> Bool {
         let sourceAssignment = item.spaceAssignment
         guard let source = spaceModel(matching: sourceAssignment), source.shownTab(item.tabID) != nil,
-            spaceModel(matching: destinationAssignment) != nil, selectedSpaceID == destinationAssignment.spaceID
+            spaceModel(matching: destinationAssignment) != nil, presentsSpace(destinationAssignment.spaceID)
         else { return false }
         return commitTabMove(
             item.tabID,
@@ -248,7 +248,8 @@ extension BrowserStore {
     }
 
     /// Copies a tab among the open tabs, under an identity the core gives it,
-    /// and shows the copy. Answers the copy, or nil when the core refused it.
+    /// and shows the copy, unless the window shows the Space manager. Answers
+    /// the copy, or nil when the core refused it.
     @discardableResult
     func duplicateTab(_ id: UUID, in spaceID: UUID) -> UUID? {
         sendCopying(
@@ -289,7 +290,7 @@ extension BrowserStore {
         joining targetTabID: UUID,
         at memberIndex: Int?
     ) -> Bool {
-        guard item.spaceID == selectedSpaceID, let space = spaceModel(matching: item.spaceAssignment) else {
+        guard presentsSpace(item.spaceID), let space = spaceModel(matching: item.spaceAssignment) else {
             return false
         }
         return sendCopying(
@@ -300,13 +301,13 @@ extension BrowserStore {
     }
 
     /// Removal relocates the departing tab past its run, so it goes through the
-    /// same selected-Space requirement every other placement move has.
+    /// same presented-Space requirement every other placement move has.
     @discardableResult
     func removeTabFromSplit(
         _ tabID: UUID,
         matching assignment: BrowserSpaceRuntimeAssignment
     ) -> Bool {
-        guard spaceModel(matching: assignment) != nil, selectedSpaceID == assignment.spaceID else { return false }
+        guard spaceModel(matching: assignment) != nil, presentsSpace(assignment.spaceID) else { return false }
         return family.send(
             LeaveSplit(workspaceID: family.workspaceID, spaceID: assignment.spaceID, tabID: tabID), from: self)
     }
@@ -321,7 +322,7 @@ extension BrowserStore {
         toMemberIndex memberIndex: Int,
         matching assignment: BrowserSpaceRuntimeAssignment
     ) -> Bool {
-        guard spaceModel(matching: assignment) != nil, selectedSpaceID == assignment.spaceID else { return false }
+        guard spaceModel(matching: assignment) != nil, presentsSpace(assignment.spaceID) else { return false }
         return family.send(
             MoveSplitMember(
                 workspaceID: family.workspaceID, spaceID: assignment.spaceID, tabID: tabID,
@@ -337,12 +338,12 @@ extension BrowserStore {
         by offset: Int,
         matching assignment: BrowserSpaceRuntimeAssignment
     ) -> Bool {
-        guard spaceModel(matching: assignment) != nil, selectedSpaceID == assignment.spaceID else { return false }
+        guard spaceModel(matching: assignment) != nil, presentsSpace(assignment.spaceID) else { return false }
         return family.send(stepping(tabID, by: offset, in: assignment.spaceID), from: self)
     }
 
     /// Whether stepping `tabID` `offset` slots would move anything, as the
-    /// core answers it, in the Space this window shows.
+    /// core answers it, in a Space this window presents.
     ///
     /// One predicate for every surface that offers the move: the menu-bar items,
     /// the iPad chords, and both context menus dim themselves with this.
@@ -351,7 +352,7 @@ extension BrowserStore {
         by offset: Int,
         matching assignment: BrowserSpaceRuntimeAssignment
     ) -> Bool {
-        guard selectedSpaceID == assignment.spaceID, spaceModel(matching: assignment) != nil else { return false }
+        guard presentsSpace(assignment.spaceID), spaceModel(matching: assignment) != nil else { return false }
         return family.canSend(stepping(tabID, by: offset, in: assignment.spaceID), from: self)
     }
 

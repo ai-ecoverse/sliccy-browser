@@ -8,12 +8,13 @@ namespace CrestCore.Contracts;
 /// before the tab `BeforeTabId` or after the section's last tab. A split
 /// member leaves its split. The window that asked shows the tab it showed
 /// before in the Space the tab left, when it showed the moved one; when this
-/// device's link preferences follow moved tabs, it moves to the destination
-/// and shows the moved tab. Saved with the sync journal before the intent
-/// returns. Refused with `AlreadyInSpace` for the Space the tab is in, with
-/// `TabLimitReached` or `PinnedTabsFull` when the destination has no room, and
-/// with `UnknownFolder` or `InvalidFolderPlacement` for a folder that is not
-/// there or not in the section.
+/// device's link preferences follow moved tabs and it does not show the Space
+/// manager, it moves to the destination and shows the moved tab. Saved with the
+/// sync journal before the intent returns. Refused with `AlreadyInSpace` for
+/// the Space the tab is in, with `TabLimitReached` or `PinnedTabsFull` when the
+/// destination has no room, and with `UnknownFolder` or
+/// `InvalidFolderPlacement` for a folder that is not there or not in the
+/// section.
 public sealed record MoveTabToSpace(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId, Guid DestinationSpaceId,
     TabPlacement? Placement, Guid? FolderId, Guid? BeforeTabId) : SessionIntent(WorkspaceId) {
     #region Actions - Session
@@ -29,8 +30,8 @@ public sealed record MoveTabToSpace(Guid WorkspaceId, Guid WindowId, Guid SpaceI
         var edited = BrowserTabCollection.Restore(space);
         var receiving = BrowserTabCollection.Restore(destination);
         _ = edited.Tab(TabId);
-        var follows = workspace.FollowsMovedTabs;
         var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId));
+        var follows = workspace.FollowsMovedTabs && followUp.Follows;
         var shownThere = followUp.Window?.Tab(destination.Id);
         var fallback = followUp.FallbackAfterDismissing(space.Id, TabId,
             space.Tabs.Select(tab => tab.Id).Where(id => id != TabId).ToHashSet());

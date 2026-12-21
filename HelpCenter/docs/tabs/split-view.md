@@ -5,7 +5,11 @@ slug: /split-view
 keywords: [Split View, split tabs, cards, columns, iPhone pager]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Use Split View
+
+<HelpVideo id="6gp2Me3MNPA" title="Walkthrough: Use Split View" />
 
 Split View keeps two to four live tabs in one durable sidebar group. The focused card owns the address field and page commands; the other cards remain visible and live.
 

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "smooth-peek",
+      "category": "improved",
+      "message": "On Mac, Peek appears about twice as fast and grows out of its link and back into it smoothly at your display's full frame rate.",
+      "platforms": ["mac"]
+    }
+  ]
+}

@@ -18,13 +18,11 @@ struct BrowserShellStageSpring {
         let settlingDuration: TimeInterval
     }
 
-    // MARK: - Static Variables
-
-    /// How close to its target, in points, a length counts as settled.
-    private static let settledDistance = 0.25
-
     // MARK: - Variables
 
+    /// How close to its target a length counts as settled: a quarter of a
+    /// point for a distance, less for a share such as an opacity.
+    private let settledDistance: Double
     /// Where the length settles.
     private(set) var target: Double
     private var move: Move?
@@ -36,8 +34,9 @@ struct BrowserShellStageSpring {
 
     // MARK: - Initializers
 
-    init(_ value: Double) {
+    init(_ value: Double, settlesWithin settledDistance: Double = 0.25) {
         target = value
+        self.settledDistance = settledDistance
     }
 
     // MARK: - Actions - Reading
@@ -62,23 +61,36 @@ struct BrowserShellStageSpring {
     // MARK: - Mutators
 
     /// Sends the length to `newTarget` from where it stands at `time`, along
-    /// `spring`, or puts it there at once without one. A length already
-    /// headed there keeps its move: SwiftUI often updates the stage again
-    /// just after a change, with no animation, as a hover that brings the
-    /// sidebar out marks who brought it.
-    mutating func move(to newTarget: Double, at time: TimeInterval, along spring: Spring?) {
+    /// `spring` once `delay` has passed, or puts it there at once without
+    /// one. A length already headed there keeps its move: SwiftUI often
+    /// updates the stage again just after a change, with no animation, as a
+    /// hover that brings the sidebar out marks who brought it.
+    mutating func move(
+        to newTarget: Double, at time: TimeInterval, along spring: Spring?, after delay: TimeInterval = 0
+    ) {
         guard newTarget != target else { return }
         let origin = value(at: time)
         let speed = velocity(at: time)
         target = newTarget
-        guard let spring, abs(origin - newTarget) > Self.settledDistance || abs(speed) > 1 else {
+        guard let spring, abs(origin - newTarget) > settledDistance || abs(speed) > 1 else {
             move = nil
             return
         }
         move = Move(
-            origin: origin, velocity: speed, start: time, spring: spring,
+            origin: origin, velocity: speed, start: time + delay, spring: spring,
             settlingDuration: spring.settlingDuration(
-                fromValue: origin, toValue: newTarget, initialVelocity: speed, epsilon: Self.settledDistance))
+                fromValue: origin, toValue: newTarget, initialVelocity: speed, epsilon: settledDistance))
+    }
+
+    /// Moves the length, and where it is headed, by `distance`: what it is
+    /// measured from moved the other way, and it stays where it showed.
+    mutating func shift(by distance: Double) {
+        guard distance != 0 else { return }
+        target += distance
+        guard let move else { return }
+        self.move = Move(
+            origin: move.origin + distance, velocity: move.velocity, start: move.start, spring: move.spring,
+            settlingDuration: move.settlingDuration)
     }
 
     /// Ends a move that has settled by `time`.

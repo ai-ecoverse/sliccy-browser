@@ -30,6 +30,7 @@ struct BrowserFolderHighlightSurface: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.deviceColorScheme) private var deviceColorScheme
     @Environment(\.folderBackgroundColor) private var parentBackgroundColor
+    @Environment(\.browserSidebarSelectionGlide) private var selectionGlide
 
     private var foregroundScheme: ColorScheme {
         if let override = textColorMode.foregroundTone(system: BrowserSpaceForegroundTone(readingIn: colorScheme)) {
@@ -68,6 +69,11 @@ struct BrowserFolderHighlightSurface: ViewModifier {
                         }
                         .overlay {
                             if isSelected { shape.fill(CrestColor.hover) }
+                        }
+                        .overlay {
+                            if let selectionGlide {
+                                BrowserSidebarSelectionGlideSlice(glide: selectionGlide).clipShape(shape)
+                            }
                         }
                         .overlay {
                             if showsBorders {

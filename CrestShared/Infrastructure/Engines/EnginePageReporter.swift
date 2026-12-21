@@ -39,6 +39,11 @@ final class EnginePageReporter {
     /// as one counting unread mail, still records.
     static let titleSettleLimit: Duration = .seconds(2)
 
+    /// The most of a page's title the core is told, in UTF-16 units: the 4,096
+    /// characters an imported tab's title may hold, and what Chromium keeps of
+    /// a page's own.
+    private static let maximumTitleLength = 4_096
+
     /// The reporters whose page changed in this turn, reported together once
     /// it ends.
     private static var changedThisTurn: [EnginePageReporter] = []
@@ -68,6 +73,18 @@ final class EnginePageReporter {
     private var documentURL: URL?
     /// A navigation to a new document started and has not finished or failed.
     private var isLoadingDocument = false
+    /// A navigation to a new document started and has not committed, so the
+    /// document before it is still on screen.
+    private var awaitsCommit = false
+    /// The app asked the engine for a load or a step through history whose
+    /// navigation has not begun, so the document before it is still on screen,
+    /// and the end of an earlier navigation says nothing about where the page
+    /// heads.
+    private var awaitsStart = false
+    /// Whether the engine is still getting ready to begin what the app asked
+    /// for. WebKit loads from the request on, and stops without a navigation
+    /// when the request moves within the document, goes nowhere or is stopped.
+    private var isStarting: Bool { awaitsStart && snapshot(nil).isLoading }
     /// The move within the document waiting for its title, with the latest
     /// moment it may finish and the timer that finishes it.
     private var settling: (url: URL, deadline: ContinuousClock.Instant, timer: Task<Void, Never>)?
@@ -88,8 +105,18 @@ final class EnginePageReporter {
         report: @escaping @MainActor (any EngineEvent, Data?) -> Void
     ) {
         self.pageID = pageID
-        self.snapshot = snapshot
-        self.history = history
+        self.snapshot = {
+            var page = snapshot($0)
+            page.title = Self.reportedTitle(page.title)
+            return page
+        }
+        self.history = {
+            guard var pages = history() else { return nil }
+            for index in pages.entries.indices {
+                pages.entries[index].title = Self.reportedTitle(pages.entries[index].title)
+            }
+            return pages
+        }
         self.report = report
     }
 
@@ -104,6 +131,16 @@ final class EnginePageReporter {
     }
 
     // MARK: - Actions - State
+
+    /// The address of the document on screen, given the one the engine names.
+    /// WebKit names where a navigation is heading as soon as it begins, or as
+    /// soon as the app or a swipe asks for it, so until it commits the document
+    /// keeps the address last reported for it. `loadsNothingBegun` says the
+    /// engine loads while none of its navigations is under way, which is all
+    /// the app hears of a swipe through history before it begins.
+    func shownURL(engineURL: URL?, loadsNothingBegun: Bool) -> URL? {
+        pendingURL == nil && !awaitsStart && !loadsNothingBegun ? engineURL : documentURL ?? engineURL
+    }
 
     /// What the page shows changed. The page reports once this turn ends,
     /// however often this is called before then.
@@ -161,11 +198,21 @@ final class EnginePageReporter {
         stateChanged()
     }
 
+    /// The app asked the engine to load `url`, or to step through history to
+    /// it. WebKit names it as the page's from now on, before its navigation
+    /// begins.
+    func requested(_ url: URL?) {
+        awaitsStart = true
+        heading(to: url)
+    }
+
     /// A navigation to a new document began, toward `url` when the engine
     /// knows it yet.
     func started(_ url: URL?) {
         cancelSettling()
         isLoadingDocument = true
+        awaitsStart = false
+        awaitsCommit = true
         if let url { pendingURL = url }
         stateChanged()
         report(NavigationStarted(pageID: pageID, url: url?.absoluteString ?? "", sameDocument: false), nil)
@@ -181,6 +228,7 @@ final class EnginePageReporter {
     /// replaced.
     func committed(_ url: URL) {
         cancelSettling()
+        awaitsCommit = false
         documentURL = url
         pendingURL = nil
         icon = nil
@@ -188,14 +236,18 @@ final class EnginePageReporter {
         report(NavigationCommitted(pageID: pageID, url: url.absoluteString, sameDocument: false), nil)
     }
 
-    /// The new document finished loading at `url`, titled `title`.
+    /// The new document finished loading at `url`, titled `title`. Once the
+    /// app asked for another, the engine already names that one, so the
+    /// document finishes where it last was.
     func finished(_ url: URL, title: String?) {
+        let url = isStarting ? documentURL ?? url : url
         cancelSettling()
         isLoadingDocument = false
+        awaitsCommit = false
         documentURL = url
-        pendingURL = nil
+        endHeading()
         stateChanged()
-        report(NavigationFinished(pageID: pageID, url: url.absoluteString, title: title ?? ""), nil)
+        report(NavigationFinished(pageID: pageID, url: url.absoluteString, title: Self.reportedTitle(title ?? "")), nil)
     }
 
     /// The navigation failed as `failure` describes, and its document records
@@ -203,31 +255,60 @@ final class EnginePageReporter {
     func failed(_ failure: PageFailure) {
         cancelSettling()
         isLoadingDocument = false
+        awaitsCommit = false
         pendingURL = nil
         stateChanged()
         report(NavigationFailed(pageID: pageID, failure: failure), nil)
     }
 
     /// The navigation stopped without failing, as one that became a download
-    /// or was cancelled does, so no new document is loading.
+    /// or was cancelled does, so no new document is loading. One that a load
+    /// the app just asked for replaced leaves the page heading to that load.
     func interrupted() {
         isLoadingDocument = false
+        awaitsCommit = false
+        endHeading()
+        stateChanged()
+    }
+
+    /// The person chose to stay on a page that asked before leaving, so it
+    /// heads nowhere. WebKit goes on naming where it would have headed, and
+    /// loading, until another navigation begins.
+    func stayed() {
+        guard !awaitsCommit else { return }
+        awaitsStart = false
         pendingURL = nil
         stateChanged()
+    }
+
+    /// The page heads nowhere now, unless the app just asked for a load or a
+    /// step that has yet to begin.
+    private func endHeading() {
+        guard !isStarting else { return }
+        awaitsStart = false
+        pendingURL = nil
     }
 
     /// The engine's current history entry shows `url`, which ends a navigation
     /// heading there that commits nothing, as a move within the document does.
+    /// A new document arrives only once it commits: WebKit moves to its entry
+    /// as soon as a step through history is asked for. A move the app asked for
+    /// is reported here, because WebKit named its address before it happened.
     func arrived(at url: URL?) {
-        guard let url, url == pendingURL else { return }
+        guard !awaitsCommit, !isStarting, let url, url == pendingURL else { return }
         pendingURL = nil
         stateChanged()
+        if awaitsStart { movedWithinDocument(to: url) }
     }
 
     /// The page's address changed without a new document: a move within the
     /// one it shows. It finishes once the title settles, unless a new
-    /// document is loading, whose own finish covers it.
+    /// document is loading, whose own finish covers it. Nothing loads now, so
+    /// what the app last asked for has ended too, even when the page never
+    /// left its address.
     func movedWithinDocument(to url: URL) {
+        if awaitsStart { pendingURL = nil }
+        awaitsStart = false
         guard url != documentURL else { return }
         documentURL = url
         stateChanged()
@@ -264,6 +345,19 @@ final class EnginePageReporter {
     private func cancelSettling() {
         settling?.timer.cancel()
         settling = nil
+    }
+
+    /// `title` as the core is told it: whole, or as many of its first
+    /// characters as fit in `maximumTitleLength`, none of them split.
+    private static func reportedTitle(_ title: String) -> String {
+        guard title.utf16.count > maximumTitleLength else { return title }
+        let limit = title.utf16.index(title.startIndex, offsetBy: maximumTitleLength)
+        var end = title.startIndex
+        while true {
+            let next = title.index(after: end)
+            guard next <= limit else { return String(title[..<end]) }
+            end = next
+        }
     }
 
     // MARK: - Actions - Icon

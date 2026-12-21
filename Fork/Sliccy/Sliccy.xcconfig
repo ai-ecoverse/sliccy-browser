@@ -8,17 +8,21 @@ DEVELOPMENT_TEAM = S8LB56P782
 
 // Manual signing with the team's named profiles, so a build needs no Xcode
 // account: README.md says how they're made. build-ios.sh sets SLICCY_SIGNING
-// to development for a device build and to appstore for TestFlight.
-SLICCY_SIGNING = development
+// to development for a device build and to appstore for TestFlight; without
+// it, a build signs for development. The file must not set SLICCY_SIGNING
+// itself: xcodebuild ranks an -xcconfig file above the command line, so the
+// file's value would win and an archive for TestFlight would ask for the
+// development profiles.
+SLICCY_SIGNING_MODE = $(SLICCY_SIGNING:default=development)
 CODE_SIGN_STYLE = Manual
 SLICCY_IDENTITY_development = Apple Development
 SLICCY_IDENTITY_appstore = Apple Distribution
-CODE_SIGN_IDENTITY = $(SLICCY_IDENTITY_$(SLICCY_SIGNING))
+CODE_SIGN_IDENTITY = $(SLICCY_IDENTITY_$(SLICCY_SIGNING_MODE))
 SLICCY_PROFILE_Crest_development = Sliccy Browser Development
 SLICCY_PROFILE_CrestShareExtension_development = Sliccy Browser Share Development
 SLICCY_PROFILE_Crest_appstore = Sliccy Browser App Store
 SLICCY_PROFILE_CrestShareExtension_appstore = Sliccy Browser Share App Store
-PROVISIONING_PROFILE_SPECIFIER = $(SLICCY_PROFILE_$(PRODUCT_NAME)_$(SLICCY_SIGNING))
+PROVISIONING_PROFILE_SPECIFIER = $(SLICCY_PROFILE_$(PRODUCT_NAME)_$(SLICCY_SIGNING_MODE))
 CREST_MOBILE_BUNDLE_IDENTIFIER = ai.sliccy.browser
 
 SLICCY_GENERATED = $(SRCROOT)/Fork/Sliccy/.generated

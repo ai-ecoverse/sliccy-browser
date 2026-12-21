@@ -20,6 +20,12 @@ internal static partial class StoredSessionCodec {
 
     internal static readonly DateTimeOffset ReferenceEpoch = DateTimeOffset.UnixEpoch.AddSeconds(ReferenceEpochUnixSeconds);
 
+    /// The synced fields a session this build stores can hold, as a version a
+    /// build raises when it adds a synced field the stored session keeps. A
+    /// session an earlier build saved could not hold a field added since, which
+    /// the journal's record of it kept instead; see `SyncPayload.AddedField`.
+    internal const int SyncedFieldsVersion = 1;
+
     /// The stored member names, shared by every record that uses one.
     internal static class Key {
         public const string AccessPolicy = "accessPolicy";
@@ -182,6 +188,9 @@ internal static partial class StoredSessionCodec {
         public const string SymbolColor = "symbolColor";
         public const string SymbolColorIndex = "symbolColorIndex";
         public const string SymbolGradient = "symbolGradient";
+        public const string SyncEventId = "syncEventID";
+        public const string SyncEventIndex = "syncEventIndex";
+        public const string SyncedFieldsVersion = "syncedFieldsVersion";
         public const string SyncsCrestPasswordsWithICloud = "syncsCrestPasswordsWithICloud";
         public const string Tab = "tab";
         public const string Tabs = "tabs";

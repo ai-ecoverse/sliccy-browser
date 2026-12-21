@@ -6,9 +6,9 @@
  #include "chrome/browser/ui/browser_commands.h"
 +#include "chrome/browser/ui/crest/crest_chrome_hooks.h"  // nogncheck
  #include "chrome/browser/ui/tabs/inactive_window_mouse_event_controller.h"
- #include "chrome/browser/ui/tabs/public/tab_features.h"
  #include "chrome/common/url_constants.h"
-@@ -178,8 +179,18 @@
+ #include "chrome/common/webui_url_utils.h"
+@@ -180,8 +181,18 @@
  
    if (direction == history_swiper::kForwards) {
      return chrome::CanGoForward(webContents);

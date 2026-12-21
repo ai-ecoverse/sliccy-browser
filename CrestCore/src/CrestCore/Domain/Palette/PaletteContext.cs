@@ -13,6 +13,15 @@ namespace CrestCore.Domain;
 /// and each signal to score them. It reads only immutable records, so a
 /// palette answers without holding the core's lock.
 internal sealed class PaletteContext {
+    #region Static Variables
+
+    /// Answers for the same immutable archive share its site icons. Replacing
+    /// the archive starts a fresh index and lets the old one go with the list.
+    private static readonly ConditionalWeakTable<IReadOnlyList<ArchivedTabState>, ILookup<string, (Guid Id, string Page)>>
+        ArchiveIcons = [];
+
+    #endregion
+
     #region Variables
 
     /// The Space the palette speaks for, or null when the window shows none
@@ -49,9 +58,6 @@ internal sealed class PaletteContext {
     /// Cached per-tab palette lookup tables keyed by immutable `space.Tabs`.
     internal TabPaletteIndex? Tabs { get; }
 
-    /// The Space's archived tabs by site, gathered only when a row asks for
-    /// icon tabs in a Space that has archived tabs.
-    private ILookup<string, (Guid Id, string Page)>? archivedTabsBySite;
     private (string Raw, string Folded)? foldedQuery;
 
     #endregion
@@ -79,24 +85,9 @@ internal sealed class PaletteContext {
 
     #region Actions - Evidence
 
-    /// What ranking reads of a place whose row `row` shows `title` at `url`,
-    /// for `query`: how well the text matches it, or the page's own
-    /// `pageTitle` behind a name the person gave its tab, and whether it
-    /// starts the title or the address, or for an open or kept tab a name it
-    /// goes by: the site name its title ends with, or its page's own title;
-    /// how much the page was used, when its tab was, whether it is open or
-    /// kept, and what earlier picks add. Null when the text matches neither;
-    /// with nothing typed, as when the person narrowed the palette to a kind,
-    /// every place matches with no text points.
-    public PaletteEvidence? Evidence(PaletteQuery query, PaletteRow row, string title, string? url, DateTimeOffset? lastUsed = null,
-        bool isOpen = false, bool isKept = false, HistoryEntryState? entry = null, string? pageTitle = null, string? precomputedPlace = null) {
-        if (MatchPlace(query, title, url, pageTitle, precomputedPlace, hasPrecomputedPlace: precomputedPlace is not null) is not { } matched)
-            return null;
-        return Evidence(query, row, title, url, matched, lastUsed, isOpen, isKept, entry, pageTitle);
-    }
-
-    /// Evaluates whether `title` / `url` matches `query` without allocating a
-    /// `PaletteRow` or closure.
+    /// Scores the title, address and original page title before allocating a
+    /// row. Returns null when none match. An empty query matches every place
+    /// with zero text points.
     internal PlaceMatch? MatchPlace(PaletteQuery query, string title, string? url, string? pageTitle = null,
         string? precomputedPlace = null, bool hasPrecomputedPlace = false) {
         string? place = hasPrecomputedPlace ? precomputedPlace : (url is null ? null : PaletteMemory.Place(url));
@@ -109,7 +100,8 @@ internal sealed class PaletteContext {
         return score is { } matched ? new(matched, prefixes, prefixesTitle, place) : null;
     }
 
-    /// Builds full ranking evidence for a row that already passed `MatchPlace`.
+    /// Combines the text match with alternate names for open and saved tabs,
+    /// visit history, tab activity and earlier palette choices.
     internal PaletteEvidence Evidence(PaletteQuery query, PaletteRow row, string title, string? url, PlaceMatch matched,
         DateTimeOffset? lastUsed = null, bool isOpen = false, bool isKept = false, HistoryEntryState? entry = null,
         string? pageTitle = null) {
@@ -159,7 +151,7 @@ internal sealed class PaletteContext {
         if (Space is not { } space || Tabs is not { } tabIndex
             || new WebAddress(url).Normalized is not { } page || Site(url) is not { } site) return [];
         var live = tabIndex.TabsForSite(site);
-        var archived = space.ArchivedTabs.Count > 0 ? ArchivedTabsBySite()[site] : [];
+        var archived = space.ArchivedTabs.Count > 0 ? ArchiveIcons.GetValue(space.ArchivedTabs, ArchivedTabsBySite)[site] : [];
         if (live.Count == 0 && !archived.Any()) return [];
         List<Guid> samePage = [];
         List<Guid> sameSite = [];
@@ -177,14 +169,12 @@ internal sealed class PaletteContext {
         return samePage;
     }
 
-    private ILookup<string, (Guid Id, string Page)> ArchivedTabsBySite() {
-        if (archivedTabsBySite is { } cached) return cached;
+    private static ILookup<string, (Guid Id, string Page)> ArchivedTabsBySite(IReadOnlyList<ArchivedTabState> archive) {
         List<(string Site, Guid Id, string Page)> found = [];
-        if (Space is { } space)
-            foreach (var archived in space.ArchivedTabs)
-                if (archived.Tab.Url is { } url && new WebAddress(url).Normalized is { } page && Site(url) is { } site)
-                    found.Add((site, archived.Tab.Id, page));
-        return archivedTabsBySite = found.ToLookup(entry => entry.Site, entry => (entry.Id, entry.Page));
+        foreach (var archived in archive)
+            if (archived.Tab.Url is { } url && new WebAddress(url).Normalized is { } page && Site(url) is { } site)
+                found.Add((site, archived.Tab.Id, page));
+        return found.ToLookup(entry => entry.Site, entry => (entry.Id, entry.Page));
     }
 
     /// The site `url` names, as rows match tabs by: its host in lower case

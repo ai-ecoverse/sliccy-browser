@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "smooth-sidebar-wheel-scroll",
+      "category": "improved",
+      "message": "On Mac, a mouse wheel scrolls the sidebar's tabs and the Library more smoothly.",
+      "platforms": ["mac"]
+    }
+  ]
+}

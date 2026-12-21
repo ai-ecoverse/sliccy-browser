@@ -29,7 +29,7 @@ Chromium build lists every one of them, with its license text, at
 Crest's content filter downloads, as data and at runtime, the scriptlets and
 redirect resources of [uBlock Origin](https://github.com/gorhill/uBlock), which
 are licensed under the GNU General Public License v3.0. They are converted from
-the uBlock Origin release `Scripts/control-plane/ublock-resources` pins and
+the uBlock Origin release `CrestCore/native/ContentFilter/ublock-resources.lock.json` pins and
 published as a release of this repository with uBlock Origin's license; they are
 not compiled into or shipped with Crest. Filter lists are downloaded the same
 way, from their maintainers, under their own licenses.
@@ -52,7 +52,8 @@ LocalAuthentication, Security, SwiftUI, and WebKit.
 ## Development and release tooling
 
 Crest's source tree is generated with MIT-licensed
-[XcodeGen](https://github.com/yonaskolb/XcodeGen). The optional dead-code audit
+[XcodeGen](https://github.com/yonaskolb/XcodeGen), and contributors and CI
+install the pinned toolchain with MIT-licensed [mise](https://mise.jdx.dev). The optional dead-code audit
 uses MIT-licensed [Periphery](https://github.com/peripheryapp/periphery). The
 content filter is compiled with the MIT- and Apache-2.0-licensed
 [Rust](https://www.rust-lang.org/) toolchain its crate pins; contributors and
@@ -60,8 +61,9 @@ release builds download the prebuilt library instead, and need the toolchain
 only when the crate's sources differ from its published lock. These tools are not linked into or
 redistributed with Crest.
 
-The GitHub workflows use pinned MIT-licensed actions from `actions/*`,
-including `actions/setup-dotnet` for the core, and the MIT-licensed source in
+The GitHub workflows use pinned MIT-licensed actions from `actions/*`, the
+MIT-licensed `jdx/mise-action` for the pinned toolchain, and the MIT-licensed
+source in
 `github/codeql-action`. The CodeQL CLI downloaded by that action is
 subject to GitHub's CodeQL terms and is used only as a hosted source-analysis
 service; it is not part of Crest's distributed app or source. The license audit

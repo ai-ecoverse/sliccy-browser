@@ -38,6 +38,10 @@ struct BrowserNotice: Equatable, Hashable {
     /// What VoiceOver reads when the words alone would leave out what they
     /// report, as a bare zoom percentage does; nil reads the message.
     var accessibilityLabel: String?
+    /// Whether the notice waits while the Space manager stands over the
+    /// window, whose bar it would cover, and shows once it has gone. One that
+    /// reports what the person just did shows at once.
+    var waitsForSpaceManager = false
 
     /// Long enough to read: short confirmations leave quickly, sentences stay,
     /// and one that offers an action stays longest, so the person can take it.

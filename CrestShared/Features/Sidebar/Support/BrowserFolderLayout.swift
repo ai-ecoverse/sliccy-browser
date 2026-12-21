@@ -9,6 +9,12 @@ extension EnvironmentValues {
     /// above, as a folder's rows do while it closes around the tabs it keeps
     /// and opens again. Nil slides.
     @Entry var sidebarFolderRowTransition: AnyTransition? = nil
+
+    /// Whether the list a top-level folder lies in shows the folder only
+    /// down to the rows below it while it opens and closes, as those rows
+    /// glide, so the folder draws what it holds whole and leaves hiding it
+    /// to the list.
+    @Entry var sidebarListClipsFolders = false
 }
 
 /// How far a saved folder and everything inside it step in per nesting level.

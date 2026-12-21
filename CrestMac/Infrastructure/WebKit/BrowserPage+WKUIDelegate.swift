@@ -60,9 +60,10 @@ extension BrowserPage: WKUIDelegate {
     ) {
         let engine = webKitEngine
         engine?.beforeUnloadPanelWillAppear()
-        askScriptDialog(.beforeUnload, message: message, defaultText: nil, frame: frame) { leaving, _ in
+        askScriptDialog(.beforeUnload, message: message, defaultText: nil, frame: frame) { [weak self] leaving, _ in
             completionHandler(leaving)
             engine?.beforeUnloadPanelDidFinish(leaving: leaving)
+            if !leaving { self?.navigationReporter?.stayed() }
         }
     }
 

@@ -1,0 +1,34 @@
+{
+  "entries": [
+    {
+      "id": "smooth-sidebar-list",
+      "category": "improved",
+      "message": "On Mac, the sidebar's tabs scroll, open, close and fold away in folders smoothly at your display's full frame rate, tabs slide aside as you drag one through the list, and the selection glides to the tab you pick.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "sidebar-selected-tab-pill",
+      "category": "new",
+      "message": "On Mac, when the selected tab scrolls out of view, it waits at the edge of the sidebar with its icon and an arrow; click it to bring the tab back. This replaces the arrow that showed more tabs.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "sidebar-drag-preview-follows-pointer",
+      "category": "fixed",
+      "message": "On Mac, a tab you drag from the sidebar stays under the pointer when the window fills a screen beside another display.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "sidebar-drag-rows-hold-still",
+      "category": "fixed",
+      "message": "Dragging a tab through the sidebar no longer makes the tabs below it jump back and forth each time it passes over another tab.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "dock-menu-icons-drawn-at-launch",
+      "category": "fixed",
+      "message": "On Mac, the first tab you drag after opening Crest no longer pauses for a moment.",
+      "platforms": ["mac"]
+    }
+  ]
+}

@@ -48,7 +48,7 @@ internal sealed class NativeSessionCheckpoint {
             var spaceId = Guid.Parse(part);
             return StoredSessionCodec.EncodeHistoryUtf8(session.Spaces.Single(space => space.Id == spaceId).History);
         }
-        JsonNode value = StoredSessionCodec.Encode(
+        JsonNode value = StoredSessionCodec.EncodeStored(
             session with { Spaces = session.Spaces.Select(space => space with { History = [] }).ToArray() });
         var buffer = new ArrayBufferWriter<byte>(4096);
         using (var writer = new Utf8JsonWriter(buffer)) value.WriteTo(writer);

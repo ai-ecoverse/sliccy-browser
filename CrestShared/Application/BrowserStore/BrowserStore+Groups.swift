@@ -108,14 +108,6 @@ extension BrowserStore {
         try family.commit(SeparateSpace(workspaceID: family.workspaceID, spaceID: spaceID), from: self)
     }
 
-    /// Sets whether the Sub-Spaces of `spaceID`'s group each show their own
-    /// pinned tabs.
-    func setSeparatePinnedTabs(_ separates: Bool, in spaceID: UUID) {
-        sendSpaceSettings(
-            SetSeparatePinnedTabs(
-                workspaceID: profileSettingsBrowser.family.workspaceID, spaceID: spaceID, separates: separates))
-    }
-
     /// Moves `spaceID` to where `targetID` stands: before it when it comes
     /// from further on, after it when it comes from earlier. The core keeps
     /// every group together, its primary first.
@@ -129,35 +121,10 @@ extension BrowserStore {
         orderSpaces(order)
     }
 
-    /// Moves `spaceID` to stand right before `targetID`.
-    func move(_ spaceID: UUID, before targetID: UUID) {
-        var order = spaceModels.map(\.id)
-        guard spaceID != targetID, let from = order.firstIndex(of: spaceID) else { return }
-        order.remove(at: from)
-        guard let to = order.firstIndex(of: targetID) else { return }
-        order.insert(spaceID, at: to)
-        orderSpaces(order)
-    }
-
-    /// Moves the group `spaceID` belongs to, whole, to stand right before the
-    /// group `targetID` leads, or last when there is none.
-    func moveGroup(of spaceID: UUID, before targetID: UUID?) {
-        var groups = spaceGroups
-        guard let from = groups.firstIndex(where: { $0.contains { $0.id == spaceID } }),
-            !groups[from].contains(where: { $0.id == targetID })
-        else { return }
-        let group = groups.remove(at: from)
-        let to = targetID.flatMap { id in groups.firstIndex { $0[0].id == id } } ?? groups.count
-        groups.insert(group, at: to)
-        // The core orders every Space, those being deleted too.
-        orderSpaces(groups.flatMap { $0.map(\.id) } + spaceModels.map(\.id).filter(isDeleting))
-    }
-
     /// Puts the workspace's Spaces in the order `spaceIDs` lists; the core
     /// keeps every group together.
     func orderSpaces(_ spaceIDs: [UUID]) {
         family.send(
             ReorderSpaces(workspaceID: family.workspaceID, spaceIDs: spaceIDs), from: self)
     }
-
 }

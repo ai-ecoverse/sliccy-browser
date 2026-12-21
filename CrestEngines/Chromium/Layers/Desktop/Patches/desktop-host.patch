@@ -33,8 +33,9 @@
 # When the interface's renderer dies, performance_manager drops the frame
 # that embeds the window's pages before their surface embeds let them go. A
 # page let go after that has no embedder, so it reports no viewport
-# intersection, as upstream Chromium has it after 158: the report would be a
-# bad message outside any message dispatch, which ends the browser.
+# intersection: the report would be a bad message outside any message
+# dispatch, which ends the browser. Chromium itself lets such a page go
+# without an embedder.
 
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
@@ -209,8 +210,8 @@
    // This is keyed on the host itself, not on the switch, because a product
 --- a/chrome/browser/ui/startup/startup_browser_creator_impl.cc
 +++ b/chrome/browser/ui/startup/startup_browser_creator_impl.cc
-@@ -18,7 +18,7 @@
- #include "base/supports_user_data.h"
+@@ -21,7 +21,7 @@
+ #include "base/time/time.h"
  #include "base/version.h"
  #include "build/build_config.h"
 -#if BUILDFLAG(IS_MAC)
@@ -218,7 +219,7 @@
  #include "chrome/browser/ui/crest/crest_chrome_hooks.h"
  #endif
  #include "chrome/browser/apps/platform_apps/install_chrome_app.h"
-@@ -256,8 +256,13 @@
+@@ -263,8 +263,13 @@
      bool restore_tabbed_browser) {
    CHECK(profile, base::NotFatalUntil::M162);
    profile_ = profile;
@@ -387,7 +388,10 @@
    if (delegate->ShouldDropCurrentRequestIfCannotShowQuietly() &&
 --- a/chrome/browser/profiles/profile.cc
 +++ b/chrome/browser/profiles/profile.cc
-@@ -50,3 +50,7 @@
+@@ -50,6 +50,10 @@
+ #include "content/public/browser/web_ui.h"
+ #include "extensions/buildflags/buildflags.h"
+ 
 +#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 +#include "chrome/browser/ui/crest/crest_chrome_hooks.h"
 +#endif
@@ -395,16 +399,16 @@
  #if BUILDFLAG(IS_CHROMEOS)
  #include "ash/constants/ash_features.h"
  #include "ash/constants/ash_pref_names.h"
-@@ -121,11 +125,11 @@
+@@ -124,11 +128,11 @@
      : profile_id_(profile_id) {}
  
  bool Profile::OTRProfileID::AllowsBrowserWindows() const {
 -#if BUILDFLAG(IS_MAC)
-+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 -  // Crest private workspaces retain independent OTR contexts under the source
 -  // Space's profile instead of sharing Chromium's primary incognito context.
 -  if (base::CommandLine::ForCurrentProcess()->HasSwitch("crest-control-plane") &&
 -      base::StartsWith(profile_id_, "Crest::Private::", base::CompareCase::SENSITIVE)) {
++#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 +  // Crest gives each private workspace its own off-the-record profile.
 +  if (crest::IsEnabled() &&
 +      base::StartsWith(profile_id_, "Crest::Private::",
@@ -514,7 +518,7 @@
  #if BUILDFLAG(IS_MAC)
  #include "chrome/browser/ui/crest/crest_chrome_hooks.h"
  #include "ui/display/display.h"
-@@ -587,7 +591,7 @@
+@@ -622,7 +626,7 @@
                                    std::move(navigation_handle_callback));
    }
  
@@ -523,16 +527,16 @@
    bool opens_link_tab = false;
    if (crest::RouteModifiedLink(source, params, opens_link_tab)) return nullptr;
  #endif
-@@ -647,7 +651,7 @@
+@@ -669,7 +673,7 @@
+     return source;
+   }
  
-   content::WebContents* navigated_or_inserted_contents =
-       popup_delegate->nav_params()->navigated_or_inserted_contents;
 -#if BUILDFLAG(IS_MAC)
 +#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
    if (opens_link_tab && navigated_or_inserted_contents &&
        navigated_or_inserted_contents != source) {
      crest::MarkModifiedLinkTab(navigated_or_inserted_contents);
-@@ -839,7 +843,7 @@
+@@ -864,7 +868,7 @@
  
  bool BrowserWebContentsDelegate::CrestPageAskedToClose(
      content::WebContents* source) {
@@ -541,7 +545,7 @@
    // Crest decides whether a page it shows may close itself, and closes it.
    return crest::IsEnabled() && crest::RequestPageClose(source);
  #else
-@@ -870,7 +874,7 @@
+@@ -895,7 +899,7 @@
  
  void BrowserWebContentsDelegate::UpdateTargetURL(content::WebContents* source,
                                                   const GURL& url) {
@@ -550,7 +554,7 @@
    // Crest shows the hovered link itself; this build has no Views status
    // bubble to cast to.
    if (crest::IsEnabled()) {
-@@ -1195,7 +1199,7 @@
+@@ -1217,7 +1221,7 @@
  content::JavaScriptDialogManager*
  BrowserWebContentsDelegate::GetJavaScriptDialogManager(
      content::WebContents* source) {
@@ -558,7 +562,7 @@
 +#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
    if (auto* manager = crest::JavaScriptDialogManagerFor(source)) return manager;
  #endif
-   return javascript_dialogs::TabModalDialogManager::FromWebContents(source);
+   if (content::JavaScriptDialogManager* interceptor =
 --- a/third_party/blink/renderer/core/html/html_anchor_element.cc
 +++ b/third_party/blink/renderer/core/html/html_anchor_element.cc
 @@ -540,11 +540,18 @@
@@ -584,16 +588,16 @@
  #endif
 --- a/chrome/browser/ui/extensions/extension_side_panel_utils.cc
 +++ b/chrome/browser/ui/extensions/extension_side_panel_utils.cc
-@@ -23,7 +23,7 @@
- #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
- #endif
+@@ -17,7 +17,7 @@
+ #include "content/public/browser/web_contents.h"
+ #include "extensions/common/extension_id.h"
  
 -#if BUILDFLAG(IS_MAC)
 +#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
  // Declared in chrome/browser/ui/crest/crest_chrome_hooks.h. Crest hosts an
  // extension side panel as a card in its own page row and never creates the
  // Views side-panel UI below, so every entry point that reaches these helpers
-@@ -94,7 +94,7 @@
+@@ -88,7 +88,7 @@
  // Defined in extension_side_panel_utils.h
  void ToggleExtensionSidePanel(BrowserWindowInterface* browser_window,
                                const ExtensionId& extension_id) {
@@ -602,7 +606,7 @@
    if (::crest::IsEnabled()) {
      ::crest::OpenExtensionSidePanel(
          CrestPanelContents(browser_window, nullptr), extension_id);
-@@ -130,7 +130,7 @@
+@@ -113,7 +113,7 @@
  void OpenGlobalExtensionSidePanel(BrowserWindowInterface& browser_window,
                                    content::WebContents* web_contents,
                                    const ExtensionId& extension_id) {
@@ -611,7 +615,7 @@
    if (::crest::IsEnabled()) {
      ::crest::OpenExtensionSidePanel(
          CrestPanelContents(&browser_window, web_contents), extension_id);
-@@ -221,7 +221,7 @@
+@@ -193,7 +193,7 @@
  void OpenContextualExtensionSidePanel(BrowserWindowInterface& browser_window,
                                        content::WebContents& web_contents,
                                        const ExtensionId& extension_id) {
@@ -620,7 +624,7 @@
    if (::crest::IsEnabled()) {
      ::crest::OpenExtensionSidePanel(&web_contents, extension_id);
      return;
-@@ -265,7 +265,7 @@
+@@ -226,7 +226,7 @@
  // Declared in extension_side_panel_utils.h
  void CloseGlobalExtensionSidePanel(BrowserWindowInterface* browser_window,
                                     const ExtensionId& extension_id) {
@@ -629,7 +633,7 @@
    if (::crest::IsEnabled()) {
      ::crest::CloseExtensionSidePanel(
          CrestPanelContents(browser_window, nullptr), extension_id);
-@@ -320,7 +320,7 @@
+@@ -270,7 +270,7 @@
  void CloseContextualExtensionSidePanel(BrowserWindowInterface* browser_window,
                                         content::WebContents* web_contents,
                                         const ExtensionId& extension_id) {
@@ -883,7 +887,7 @@
 +  void ReturnFocusToParent() override;
  
    // FrameConnector:
-   void SetKeepSurfaceAlive(bool keep_alive) override;
+   void SetView(RenderWidgetHostViewChildFrame* view,
 --- a/content/browser/surface_embed/surface_embed_connector_impl.cc
 +++ b/content/browser/surface_embed/surface_embed_connector_impl.cc
 @@ -348,6 +348,12 @@
@@ -1039,60 +1043,25 @@
      host_->SynchronizeVisualProperties(pending_visual_properties,
                                         last_is_visible_);
      sent_visual_properties_ = pending_visual_properties;
-@@ -505,6 +550,19 @@
- 
- void SurfaceEmbedWebPlugin::UpdateLocalSurfaceIdFromChild(
-     const ::viz::LocalSurfaceId& local_surface_id) {
-+  // Crest: a page coming back on screen allocates an id of its own as its
-+  // frame sink reconnects, under the embedding it last had, before it hears
-+  // of the one this plugin started for it. Merged here, that id's child
-+  // sequence number would run ahead of the child's, which takes all of this
-+  // embedding's id when it first hears of it; the parent would then name
-+  // surfaces the child never draws, waiting for each until its deadline, and
-+  // no copy of the child's surface would ever be served. So only an id of
-+  // this embedding is merged.
-+  if (local_surface_id.embed_token() !=
-+      parent_local_surface_id_allocator_->GetCurrentLocalSurfaceId()
-+          .embed_token()) {
-+    return;
-+  }
-   if (!parent_local_surface_id_allocator_->UpdateFromChild(local_surface_id)) {
-     return;
-   }
 --- a/components/performance_manager/performance_manager_tab_helper.cc
 +++ b/components/performance_manager/performance_manager_tab_helper.cc
-@@ -465,6 +465,16 @@
+@@ -464,6 +464,16 @@
+ 
    frame_node->SetIsRendered(visibility !=
                              blink::mojom::FrameVisibility::kNotRendered);
- 
++
 +  // Crest: a surface-embedded child can outlive its embedder's FrameNode, as
 +  // Crest's pages outlive the renderer of an interface that dies. Its main
 +  // frame then has no graph parent, so its viewport intersection is not
 +  // tracked, though visibility still arrives, such as the not-rendered one
-+  // that detaching it sends. Upstream Chromium makes the same change.
++  // that detaching it sends.
 +  if (web_contents()->GetSurfaceEmbedConnector() &&
 +      !frame_node->parent_or_outer_document_or_embedder()) {
 +    return;
 +  }
-+
+ 
    ViewportIntersection viewport_intersection = [&]() {
      switch (visibility) {
-       case blink::mojom::FrameVisibility::kNotRendered:
-@@ -732,8 +742,12 @@
-   auto* page = helper->page_node_.get();
-   CHECK(page);
- 
--  CHECK(page->embedder_frame_node());
--  page->ClearEmbedderFrameNode();
-+  // Crest: the embedder's FrameNode may have left the graph already, as it
-+  // does when the embedder's renderer dies, which severed the embedding.
-+  // Upstream Chromium makes the same change.
-+  if (page->embedder_frame_node()) {
-+    page->ClearEmbedderFrameNode();
-+  }
- }
- 
- void PerformanceManagerTabHelper::WebContentsDestroyed() {
 --- a/chrome/BUILD.gn
 +++ b/chrome/BUILD.gn
 @@ -1683,6 +1683,11 @@

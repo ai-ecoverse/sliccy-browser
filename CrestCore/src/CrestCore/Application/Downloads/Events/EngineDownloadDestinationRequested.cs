@@ -24,7 +24,7 @@ public sealed record EngineDownloadDestinationRequested(Guid PromptId, EngineDow
         }
         download.SourceHost = SourceHost is { Length: > 0 and <= SiteOrigin.MaximumDnsHostLength } host ? host : null;
         var verdict = engineDownloads.Verdict(Facts, UserInitiated);
-        engineDownloads.Record(new AssessDownloadRisk(download.DownloadId, verdict.Assessment), turn.Changes);
+        engineDownloads.Record(new AssessDownloadRisk(download.DownloadId, verdict.Assessment, download.SourceHost), turn.Changes);
         download.Reasons = verdict.Assessment.Reasons;
         download.ReasonsApproved = false;
         if (!verdict.RequiresConfirmation) {

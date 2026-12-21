@@ -10,7 +10,7 @@ struct BrowserDurableTabCloseAction {
     let spaceAccess: BrowserSpaceAccessController
 
     /// False when the tab is not a saved or pinned tab of an unlocked Space
-    /// this window shows, or its page may not go yet.
+    /// this window presents, or its page may not go yet.
     func perform(_ assignment: BrowserTabRuntimeAssignment) -> Bool {
         perform([assignment])
     }
@@ -20,21 +20,27 @@ struct BrowserDurableTabCloseAction {
     /// its pages later takes one question at a time, so closing them one by
     /// one would leave all but the first, and a window that showed one of
     /// them returns to a tab outside them. False when any of them is not a
-    /// saved or pinned tab of the same unlocked Space this window shows, or
-    /// their pages may not go yet.
-    func perform(_ assignments: [BrowserTabRuntimeAssignment]) -> Bool {
+    /// saved or pinned tab of the same unlocked Space this window presents, or
+    /// their pages may not go yet. `completion` hears whether they closed once
+    /// the pages answered, and unloads the open tabs `unloading` names, whose
+    /// Peeks are asked in the same question.
+    @discardableResult
+    func perform(
+        _ assignments: [BrowserTabRuntimeAssignment], unloading: [BrowserTabRuntimeAssignment] = [],
+        completion: @escaping @MainActor (Bool) -> Void = { _ in }
+    ) -> Bool {
         guard let first = assignments.first else { return false }
         let space = BrowserSpaceRuntimeAssignment(spaceID: first.spaceID, profileID: first.profileID)
         guard
-            let unlocked = browser.selectedUnlockedSpace(matching: space, accessController: spaceAccess),
+            let unlocked = browser.presentedUnlockedSpace(matching: space, accessController: spaceAccess),
             assignments.allSatisfy({
                 $0.spaceID == space.spaceID && $0.profileID == space.profileID
                     && unlocked.shownTab($0.tabID)?.placement.isDurable == true
             })
         else { return false }
-        return browser.performPageDismissal(of: assignments) {
+        return browser.performPageDismissal(of: [], unloading: assignments + unloading, completion: completion) {
             guard
-                browser.selectedUnlockedSpace(matching: space, accessController: spaceAccess) != nil
+                browser.presentedUnlockedSpace(matching: space, accessController: spaceAccess) != nil
             else { return false }
             return assignments.count == 1
                 ? browser.closeDurableTab(first) : browser.closeDurableTabs(assignments)

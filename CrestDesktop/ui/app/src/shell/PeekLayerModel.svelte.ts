@@ -41,6 +41,7 @@ export interface PeekLayerProps {
     readonly peek: Peek;
     readonly spaces: readonly SpaceState[];
     readonly hidden: boolean;
+    readonly blocked: boolean;
     readonly guestCommitted: boolean;
     readonly painted: boolean;
     onClose(): void;

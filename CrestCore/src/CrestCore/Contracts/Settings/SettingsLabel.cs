@@ -513,6 +513,11 @@ public sealed class SettingsLabel {
     public static readonly SettingsLabel ImportedHistoryEntries =
         new(name: "importedHistoryEntries", text: "%lld history entries");
 
+    /// The apps a site may open without asking, in Site Controls, when there
+    /// are several.
+    public static readonly SettingsLabel AppsAllowed = new(name: "appsAllowed", text: "%lld apps allowed");
+    public static readonly SettingsLabel AppsBlocked = new(name: "appsBlocked", text: "%lld apps blocked");
+
     public static IReadOnlyList<SettingsLabel> All { get; } = [
         Instant, Milliseconds, ClearLearnedChoicesQuestion, ClearLearnedChoicesMessage, ClearLearnedChoices,
         Customized, FilterListUpdateFailed, FilterListUpdating, FilterListNotYetUpdated, FilterListUpdateNow,
@@ -538,7 +543,7 @@ public sealed class SettingsLabel {
         EditEllipsis, EditShortcuts, Automatic, AddProvider, EditProvider, Shortcuts, UseBuiltInShortcuts,
         SeparateShortcutsWithCommas, ProviderKind, ProviderName, SearchUrl, SuggestionsUrl, Optional, ProviderColor,
         SearchWordsPlaceholder, RemoveProvider, UnlockSpacesToExport,
-        ImportedBrowserData, ImportedOneHistoryEntry, ImportedHistoryEntries
+        ImportedBrowserData, ImportedOneHistoryEntry, ImportedHistoryEntries, AppsAllowed, AppsBlocked
     ];
 
     #endregion

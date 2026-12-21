@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 
 using CrestCore.Application;
 using CrestCore.Contracts;
+using CrestCore.Domain;
 
 using Xunit;
 
@@ -40,9 +41,9 @@ public sealed partial class BrowserContractsTests {
                     foreach (var space in opened.Session.Spaces) sidebars[space.Id] = Keyed(space.Sidebar.Lists);
                     break;
                 case SpacesChanged spaces when spaces.WorkspaceId == workspace:
-                    var kept = State.Spaces.Where(space => !spaces.Removed.Contains(space.Id)).ToList();
-                    foreach (var added in spaces.Added) Upsert(kept, added, space => space.Id);
-                    State = State with { Spaces = Ordered(kept, spaces.Order, space => space.Id) };
+                    var leaving = spaces.Removed.Concat(spaces.Added.Select(space => space.Id)).ToHashSet();
+                    List<SpaceState> placed = [.. State.Spaces.Where(space => !leaving.Contains(space.Id)), .. spaces.Added];
+                    State = State with { Spaces = Ordered(placed, spaces.Order, space => space.Id) };
                     foreach (var id in spaces.Removed) sidebars.Remove(id);
                     foreach (var added in spaces.Added) sidebars[added.Id] = Keyed(added.Sidebar.Lists);
                     break;
@@ -204,6 +205,31 @@ public sealed partial class BrowserContractsTests {
             typeof(SplitGroupsChanged), typeof(HistoryChanged), typeof(ArchiveChanged), typeof(WorkspaceChanged),
             typeof(AppPreferencesChanged), typeof(TabCopied), typeof(SidebarChanged)
         }, published);
+    }
+
+    /// A Space sent again whole beside a new one goes after the Spaces that
+    /// stay, before the new one, when the batch is applied again too.
+    [Fact]
+    public void ASpaceSentAgainBesideANewOneKeepsItsPlaceWhenTheBatchRepeats() {
+        SpaceState Space(int number) => SpaceTemplate.For(privateBrowsing: false)
+            .Make(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid, number, DateTimeOffset.UnixEpoch);
+        var (first, second, third) = (Space(1), Space(2), Space(3));
+        var session = new SessionState([first, second, third], DefaultSpaceId: null, DisposableSeedMarker: null, SpaceDeletions: [],
+            AppPreferences: null);
+        var workspace = Guid.NewGuid();
+        var resent = second with { Membership = new(PrimaryId: null, SharedProfileId: null, DateTimeOffset.UnixEpoch) };
+        var next = session with { Spaces = [first, third, resent, Space(4)] };
+
+        var changes = SessionChanges.Publish(workspace, session, next);
+
+        var change = Assert.IsType<SpacesChanged>(Assert.Single(changes));
+        Assert.Equal([second.Id], change.Removed);
+        Assert.Null(change.Order);
+        var reader = new SessionReader(workspace, session);
+        reader.Apply(changes);
+        Assert.Equal(next, reader.State);
+        reader.Apply(changes);
+        Assert.Equal(next, reader.State);
     }
 
     /// A tab a window opens outside an intent the app runs, as a session's own

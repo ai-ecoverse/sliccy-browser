@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-recent-tabs-highlight",
+      "category": "fixed",
+      "message": "When a highlighted Recent Tab closes while the command palette is open, the highlight moves to the nearest remaining result.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

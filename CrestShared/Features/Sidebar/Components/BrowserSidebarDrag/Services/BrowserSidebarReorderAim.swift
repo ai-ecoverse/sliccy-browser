@@ -17,13 +17,19 @@ struct BrowserSidebarReorderAim {
     let rows: [BrowserSidebarReorderItemID: BrowserSidebarReorderGeometry.RegisteredRow]
     let splitCards: [BrowserSidebarReorderGeometry.SplitCard]
 
-    func target(previousTarget: BrowserSidebarReorderTarget?) -> BrowserSidebarReorderTarget? {
+    /// Where the lift lands now. `previousTarget` is where it landed a moment
+    /// ago, and `gapTarget` the insertion the open gap was laid out for.
+    func target(
+        previousTarget: BrowserSidebarReorderTarget?, gapTarget: BrowserSidebarReorderTarget?
+    ) -> BrowserSidebarReorderTarget? {
         let available = zones.filter { !$0.frame.isEmpty && allowsNesting(in: $0) }
         let direct = BrowserSidebarReorderZone.aimed(
             at: pointer, in: available, accepting: lift.item, plan: lift.plan)
         if let direct, direct.target.outranksGap { return direct.target.reorderTarget(for: self) }
         // Keep the open gap stable while neighbouring rows animate around it.
-        if let gap = layout.gapFrame, gap.contains(insertionPoint) { return previousTarget }
+        // A lift back in it lands where the gap opened, though it passed over
+        // a row beside the gap that it would have landed on.
+        if let gap = layout.gapFrame, gap.contains(insertionPoint) { return gapTarget ?? previousTarget }
         if let pinned, let gap = pinned.layout.frame(for: .gap, in: pinned.frame), gap.contains(pointer) {
             return previousTarget
         }

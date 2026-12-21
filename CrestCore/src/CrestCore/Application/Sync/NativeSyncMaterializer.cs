@@ -12,7 +12,7 @@ public static class NativeSyncMaterializer {
     #region Actions - Materialization
 
     internal static SessionState Materialize(SessionState session, SyncPreferences policy, IReadOnlyList<SyncSessionRecord> records,
-        DateTimeOffset now, SpaceAccessAuthority? access) {
+        DateTimeOffset now, SpaceAccessAuthority? access, IIdSource? closureIds = null) {
         var owners = records.Where(record => record.Kind == SyncRecordKind.Folder).ToDictionary(record => record.Id, record => record.SpaceId);
         var emptied = records.Where(record => record.Payload is FolderPayload { IsEmptied: true }).Select(record => record.Id).ToHashSet();
         var deletedAt = records.Where(record => record.Kind == SyncRecordKind.Folder && record.Tombstone is not null)
@@ -32,7 +32,7 @@ public static class NativeSyncMaterializer {
             var folders = Folders(remote.Id, records, policy, local, owners, deleted, emptied);
             var tabs = Tabs(remote.Id, records, policy, local, folders, owners, deletedAt);
             folders = Shown(folders, new FolderTree(folders).Holding(tabs), emptied);
-            var archive = Archive(remote.Id, records, policy, local, tabs);
+            var archive = Archive(remote.Id, records, policy, local, tabs, closureIds);
             var history = History(remote.Id, records, policy, local);
             var localSplitIds = (local?.Tabs ?? []).Where(tab => !Portable(tab) && tab.SplitGroupId is not null)
                 .Select(tab => tab.SplitGroupId!.Value).ToHashSet();
@@ -230,26 +230,49 @@ public static class NativeSyncMaterializer {
     #region Actions - Archive and history
 
     private static List<ArchivedTabState> Archive(Guid space, IReadOnlyList<SyncSessionRecord> records, SyncPreferences policy, SpaceState? local,
-        IReadOnlyList<TabState> tabs) {
-        if (!policy.HistoryAndArchive) return [.. local?.ArchivedTabs ?? []];
+        IReadOnlyList<TabState> tabs, IIdSource? closureIds) {
         var active = tabs.Select(tab => tab.Id).ToHashSet();
+        if (!policy.HistoryAndArchive) return [.. (local?.ArchivedTabs ?? []).Where(archived => !active.Contains(archived.Tab.Id))];
         var byId = (local?.ArchivedTabs ?? []).ToDictionary(archived => archived.Tab.Id);
         var localOnly = byId.Values.Where(archived => !Portable(archived.Tab) && !active.Contains(archived.Tab.Id)).ToArray();
         var localOnlyIds = localOnly.Select(archived => archived.Tab.Id).ToHashSet();
         var remote = Payloads<ArchivePayload>(records, space).Where(archived => Portable(archived.Tab)
             && !localOnlyIds.Contains(archived.Tab.Id) && !active.Contains(archived.Tab.Id))
             .OrderBy(archived => archived.Tab.OrderToken, StringComparer.Ordinal).ThenBy(archived => archived.Id.ToString("D"), StringComparer.Ordinal);
-        var result = remote.Select(archived => {
+        var deletions = records.Where(record => record.Kind == SyncRecordKind.Tab && record.SpaceId == space
+            && record.Tombstone?.Reason.IsExplicit == true).ToDictionary(record => record.Id);
+        var localTabs = (local?.Tabs ?? []).Select((tab, index) => (tab, index)).Where(item => Portable(item.tab))
+            .ToDictionary(item => item.tab.Id);
+        // One group per receiving merge and Space. Only an actual transition
+        // from open to archived here qualifies. A deletion that arrived on its
+        // own gives us no such transition when the archive arrives later.
+        List<(int Row, int Index)> closing = [];
+        var result = new List<ArchivedTabState>();
+        foreach (var archived in remote) {
             byId.TryGetValue(archived.Id, out var previous);
-            return new ArchivedTabState(Tab(archived.Tab, previous?.Tab, archived: true), archived.ArchivedAt.Moment,
-                previous?.Reason ?? ArchiveReason.Received(archived.Reason.IsExplicitDeletion));
-        }).ToList();
+            // A tab this device cleaned up that the person closed elsewhere is
+            // closed here too, or this device would pass the close on as its
+            // cleanup.
+            var kept = previous?.Reason is { IsCleanup: true } && !archived.Reason.IsCleanup ? null : previous?.Reason;
+            var entry = new ArchivedTabState(Tab(archived.Tab, previous?.Tab, archived: true), archived.ArchivedAt.Moment,
+                kept ?? ArchiveReason.Received(archived.Reason.IsExplicitDeletion));
+            if (!archived.Reason.IsExplicitDeletion && !deletions.ContainsKey(archived.Id)) {
+                if (previous?.Closure is { } closure && previous.ArchivedAt == entry.ArchivedAt)
+                    entry = entry with { Closure = closure };
+                else if (closureIds is not null && policy.CurrentTabs && previous is null
+                    && localTabs.TryGetValue(archived.Id, out var open) && !open.tab.Placement.IsDurable)
+                    closing.Add((result.Count, open.index));
+            }
+            result.Add(entry);
+        }
+        if (closing.Count > 1 && closureIds is not null) {
+            var eventId = closureIds.Next();
+            foreach (var (row, index) in closing) result[row] = result[row] with { Closure = new(eventId, index) };
+        }
         var projected = result.Select(archived => archived.Tab.Id).ToHashSet();
-        var localTabs = (local?.Tabs ?? []).Where(Portable).ToDictionary(tab => tab.Id);
-        foreach (var record in records.Where(record => record.Kind == SyncRecordKind.Tab && record.SpaceId == space
-            && record.Tombstone?.Reason.IsExplicit == true)) {
-            if (projected.Contains(record.Id) || !localTabs.TryGetValue(record.Id, out var tab)) continue;
-            result.Add(new(tab.SavedAt(null) with { Placement = TabPlacement.Current, FolderId = null, SplitGroupId = null },
+        foreach (var record in deletions.Values) {
+            if (projected.Contains(record.Id) || !localTabs.TryGetValue(record.Id, out var open)) continue;
+            result.Add(new(open.tab.SavedAt(null) with { Placement = TabPlacement.Current, FolderId = null, SplitGroupId = null },
                 record.Tombstone!.DeletedAt.Moment, ArchiveReason.Received(explicitDeletion: true)));
         }
         return [.. result.Concat(localOnly).OrderByDescending(archived => archived.ArchivedAt)];

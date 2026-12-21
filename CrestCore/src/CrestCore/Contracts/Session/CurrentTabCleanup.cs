@@ -49,4 +49,12 @@ public sealed class CurrentTabCleanup {
     public static CurrentTabCleanup? Named(string? name) => All.FirstOrDefault(cleanup => cleanup.Name == name);
 
     #endregion
+
+    #region Actions - Lifetime
+
+    /// Until when the choice keeps an open tab last used at `used`, both in
+    /// seconds: forever for one that never archives.
+    internal double KeepsUntil(double used) => Lifetime is { } lifetime ? used + lifetime.TotalSeconds : double.PositiveInfinity;
+
+    #endregion
 }

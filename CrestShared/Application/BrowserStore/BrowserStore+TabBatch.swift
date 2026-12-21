@@ -43,7 +43,7 @@ extension BrowserStore {
                 workspaceID: family.workspaceID, windowID: windowID, spaceID: request.spaceID,
                 selection: request.selection,
                 targetTabID: target, index: index),
-            reselection: .items)
+            reselection: .cleared)
     }
 
     /// Dissolves the splits the selected tabs belong to.

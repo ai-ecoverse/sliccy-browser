@@ -13,11 +13,14 @@ struct MobileBrowserRootLifecycleModifier: ViewModifier {
 
     @Binding var isAddressEditing: Bool
     @Binding var storedSidebarWidth: Double
-    @State private var runtimeSessionProjection: BrowserRuntimeSessionProjection
+    /// Nil until the session is first followed, which is when each part of it
+    /// is first reconciled.
+    @State private var runtimeSessionProjection: BrowserRuntimeSessionProjection?
     /// Which tab belongs to which Space and profile. Page residency is what this
     /// drives, so it changes only when a tab is added, removed, or moved — not
-    /// when one of them merely finishes a navigation.
-    @State private var tabRuntimeAssignments: Set<BrowserTabRuntimeAssignment>
+    /// when one of them merely finishes a navigation. Nil until the session is
+    /// first followed.
+    @State private var tabRuntimeAssignments: Set<BrowserTabRuntimeAssignment>?
 
     init(
         model: MobileBrowserRootModel,
@@ -33,12 +36,6 @@ struct MobileBrowserRootLifecycleModifier: ViewModifier {
         self.holdsStartup = holdsStartup
         _isAddressEditing = isAddressEditing
         _storedSidebarWidth = storedSidebarWidth
-        _runtimeSessionProjection = State(
-            initialValue: model.pages.runtimeProjection
-        )
-        _tabRuntimeAssignments = State(
-            initialValue: model.pages.tabRuntimeAssignments
-        )
     }
 
     func body(content: Content) -> some View {
@@ -86,20 +83,20 @@ struct MobileBrowserRootLifecycleModifier: ViewModifier {
             .onChange(of: model.browser.core.state.contentBlockingPolicy) {
                 runtimeSessionProjection = model.pages.runtimeProjection
             }
-            .onChange(of: tabRuntimeAssignments, initial: true) {
-                model.reconcileResidentPages()
+            .onChange(of: tabRuntimeAssignments, initial: true) { _, assignments in
+                if assignments != nil { model.reconcileResidentPages() }
             }
             .onChange(
-                of: runtimeSessionProjection.tabIconState,
+                of: runtimeSessionProjection?.tabIconState,
                 initial: true
-            ) {
-                model.reconcileTabIcons()
+            ) { _, state in
+                if state != nil { model.reconcileTabIcons() }
             }
             .onChange(
-                of: runtimeSessionProjection.contentBlockingState,
+                of: runtimeSessionProjection?.contentBlockingState,
                 initial: true
-            ) {
-                model.reconcileContentBlocking()
+            ) { _, state in
+                if state != nil { model.reconcileContentBlocking() }
             }
             .onChange(of: model.browser.core.state.contentRuleLists) {
                 model.reloadContentBlocking()
@@ -108,10 +105,10 @@ struct MobileBrowserRootLifecycleModifier: ViewModifier {
                 model.reconcileContentBlocking()
             }
             .onChange(
-                of: runtimeSessionProjection.credentialAccessState,
+                of: runtimeSessionProjection?.credentialAccessState,
                 initial: true
-            ) {
-                model.reconcileCredentialAccess()
+            ) { _, state in
+                if state != nil { model.reconcileCredentialAccess() }
             }
 
         return

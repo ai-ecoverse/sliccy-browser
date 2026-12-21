@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "mac-peek-releases-with-source-tab",
+      "category": "fixed",
+      "message": "Unloading a tab on the Mac also closes its Peek, and asks first if you’ve typed something there.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "mac-peek-survives-other-windows",
+      "category": "fixed",
+      "message": "A Peek no longer goes blank when you open another window, or open or close a Peek there.",
+      "platforms": ["mac"]
+    }
+  ]
+}

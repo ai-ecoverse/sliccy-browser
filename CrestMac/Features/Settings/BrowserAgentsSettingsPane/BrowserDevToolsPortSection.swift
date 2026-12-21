@@ -2,12 +2,25 @@ import AppKit
 import SwiftUI
 
 /// Turns the DevTools port on or off, says how to reach it, which websites
-/// may, and whether they may fetch from any site.
+/// may, and whether they may fetch from any site; and in a build that can
+/// reach Sliccy, the launcher, whether it may.
 struct BrowserDevToolsPortSection: View {
     @Environment(BrowserMacDevTools.self) private var devTools
     @State private var newOrigin = ""
 
     var body: some View {
+        if let link = devTools.launcherLink {
+            Section {
+                Toggle("Connect to Sliccy", isOn: Binding(get: { link.isOn }, set: link.setOn))
+                if let status = link.status {
+                    Text(status.message).foregroundStyle(.secondary)
+                }
+            } footer: {
+                CrestFormFootnote(
+                    "Sliccy, and the programs on this Mac it lets in, can control your tabs, with your logins, until you turn this off."
+                )
+            }
+        }
         Section {
             Toggle("DevTools Port", isOn: Binding(get: { devTools.isOn }, set: devTools.setOn))
             if let endpoint = devTools.endpoint {

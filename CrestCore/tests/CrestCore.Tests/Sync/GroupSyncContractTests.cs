@@ -224,17 +224,16 @@ public sealed partial class BrowserContractsTests {
 
 
     /// A device opened after a long gap sweeps its stale open tabs out of a
-    /// Group another device showed them in ten minutes earlier. A tab shown
-    /// before a sweep and the sweep's removal are decided by version, as on
-    /// main, and here the stale device's removal is the newer, so the tabs go
-    /// to the archive on both devices. The Group goes with them, out of sight
-    /// on both, and its record stays, marked emptied, never deleted.
+    /// Group another device showed them in last, longer ago than their Space
+    /// keeps open tabs. The tabs go to the archive on both devices. The Group
+    /// goes with them, out of sight on both, and its record stays, marked
+    /// emptied, never deleted.
     [Fact]
-    public void AStaleDevicesSweepArchivesTabsShownBeforeItAndTheGroupGoesWithThem() {
+    public void AStaleDevicesSweepArchivesTabsNobodyUsesAndTheGroupGoesWithThem() {
         var (space, group, first, second) = (Fixed(1_340), Fixed(1_341), Fixed(1_342), Fixed(1_343));
         var stale = GroupedSession(space, group, [first, second], [], activated: 500);
         var merged = CloudHolding(stale, 1_344);
-        var shownBefore = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 600;
+        var shownBefore = HoursAgo(13);
         using var inUse = new SyncingDevice(GroupedSession(space, group, [first, second], [], activated: shownBefore), merged(1_345));
         using var sweeping = new SyncingDevice(stale, ClockAhead(merged(1_346), by: 100));
 
@@ -253,17 +252,19 @@ public sealed partial class BrowserContractsTests {
     }
 
     /// A device opened after a long gap sweeps its stale open tabs out of a
-    /// Group another device shows them in a minute later, before the sweep
-    /// arrives there. A tab shown after a removal stays, so the Group stays on
-    /// both devices with its tabs, and the device that kept them clears the
-    /// mark.
-    [Fact]
-    public void AStaleDevicesSweepLeavesAGroupWhoseTabsWereShownAfterIt() {
+    /// Group another device showed them in ten minutes earlier, or shows them
+    /// in a minute later, before the sweep arrives there. The Space still keeps
+    /// such tabs, so the Group stays on both devices with its tabs, and the
+    /// device that kept them clears the mark.
+    [Theory]
+    [InlineData(-10)]
+    [InlineData(1)]
+    public void AStaleDevicesSweepLeavesAGroupWhoseTabsTheSpaceKeeps(int minutesAfter) {
         var (space, group, first, second) = (Fixed(1_345), Fixed(1_346), Fixed(1_347), Fixed(1_348));
         var stale = GroupedSession(space, group, [first, second], [], activated: 500);
         var merged = CloudHolding(stale, 1_349);
-        var shownAfter = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 60;
-        using var inUse = new SyncingDevice(GroupedSession(space, group, [first, second], [], activated: shownAfter), merged(1_400));
+        var shown = HoursAgo(-minutesAfter / 60.0);
+        using var inUse = new SyncingDevice(GroupedSession(space, group, [first, second], [], activated: shown), merged(1_400));
         using var sweeping = new SyncingDevice(stale, ClockAhead(merged(1_401), by: 100));
 
         sweeping.Edit(workspace => new CleanUpCurrentTabs(workspace, space));

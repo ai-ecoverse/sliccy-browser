@@ -31,6 +31,7 @@ public sealed record SetCloudSyncEnabled(bool IsEnabled) : CloudSyncControlInten
         }
         control.Conflict = null;
         control.AccountRestartRequested = false;
+        control.FollowUpRequested = false;
         control.Phase = CloudSyncPhase.Disabled;
         control.ClearFailure();
         try {

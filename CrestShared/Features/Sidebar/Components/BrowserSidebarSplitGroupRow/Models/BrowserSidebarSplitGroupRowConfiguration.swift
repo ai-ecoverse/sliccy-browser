@@ -86,10 +86,6 @@ struct BrowserSidebarSplitGroupRowConfiguration {
     /// presented whenever the window shows one of its members.
     var isPresented: Bool { focusedMemberID != nil }
 
-    func isFocused(_ member: TabStateModel) -> Bool {
-        member.id == focusedMemberID
-    }
-
     /// The run is uniform by construction — the normalizer clears any member
     /// whose placement or folder drifts from the head's — so the head answers
     /// for the whole group.
@@ -169,7 +165,6 @@ struct BrowserSidebarSplitGroupRowInteractionContext {
     let isRenaming: Bool
     let draftTitle: Binding<String>
     let isChoosingIcon: Binding<Bool>
-    let isChoosingTint: Binding<Bool>
     let tint: Binding<BrandColor>
     /// Opens or closes the split's tabs under its header.
     let toggleCollapse: () -> Void

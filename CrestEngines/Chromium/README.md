@@ -36,18 +36,38 @@ preparation inputs. It does not identify a released engine artifact or establish
 host capabilities.
 
 The source build requires Apple Silicon, Xcode with the matching Metal toolchain,
-Python 3.11 or newer, Ninja, and Go. Keep the Chromium checkout and products
+mise's Python, Ninja, and Go. Keep the Chromium checkout and products
 outside Crest. The source archive alone expands to roughly 13 GB; toolchains and
-compilation products require additional space. Use a task-specific Python
-environment with `ninja` installed, and put that environment's `bin` directory
+compilation products require additional space. Create a task-specific Python
+environment from mise's Python (`mise x -- python -m venv <directory>`), install `ninja` in it, and put that environment's `bin` directory
 on PATH. Then run:
 
 ```sh
-python Scripts/control-plane/prepare-chromium.py \
-  --source /absolute/chromium/src --downloads /absolute/download-cache
-python Scripts/control-plane/build-chromium-baseline.py \
-  --source /absolute/chromium/src --jobs 4 --min-free-gib 15
+mise run engine:prepare
+mise run engine:build --jobs 4 --min-free-gib 15
 ```
+
+The engine tasks `engine:prepare`, `engine:apply`, `engine:configure` and
+`engine:build` work on the source in the Chromium workspace,
+`$CREST_CHROMIUM_WORKSPACE`, or `~/Dev/CrestChromium` when it is unset. On the
+Mac that source is the one `engine:fork` manages; another host's is
+`<workspace>/<first 16 characters of its engine key>/src`, as the Windows
+engine workflow lays it out. `mise run engine:source` prints it, and `--host`
+and `--workspace` choose another. Each task's file is an engine input, so the
+engine key hashes it; the workspace defaults live in
+`.config/mise/lib/chromium_workspace.py`, which is not. Given `--source`, a task
+uses no defaults, which is how the builders run it: by its file's path, without mise.
+
+| Task | Runs |
+| --- | --- |
+| `engine:prepare` | preparation, with the workspace's `downloads` cache; verifies a source that exists |
+| `engine:apply` | the native host's check, read-only unless given `--apply` |
+| `engine:configure` | configuration, `--configuration development` unless given another |
+| `engine:build` | the build |
+| `engine:source` | the source the tasks above use |
+| `engine:key` | the host's engine key (`--host mac-arm64` or `win-x64`) |
+| `engine:status` | whether the host's engine for this checkout is published (needs `gh`) |
+| `engine:affected` | which hosts' engines the branch changes against `--base`, `origin/main` by default |
 
 Preparation downloads and verifies the archive, unpacks it, fetches Chromium's
 own clang, Rust, libclang and Node for an Apple Silicon host at the digests the
@@ -64,8 +84,7 @@ code and write-barrier verification. Use a separate diagnostic build when those
 checks are needed; do not compare its benchmark scores with shipping browsers.
 Changing these flags requires recompiling Chromium, not just the Swift framework.
 For an existing prepared checkout, stop its build, then run
-`configure-chromium.py --source /absolute/chromium/src --configuration development`
-and rebuild with `build-chromium-baseline.py`. Configuration replaces the
+`mise run engine:configure` and rebuild with `mise run engine:build`. Configuration replaces the
 preset-owned GN arguments, preserves independent flags, and regenerates the same
 output directory. Source verification alone does not update GN arguments.
 The development configuration still omits PGO and ThinLTO. Performance evaluation
@@ -91,19 +110,15 @@ by its `pgoProfileFile` in the source (`chrome/build/mac-arm.pgo.txt` and
 build stopped, configure and build each architecture:
 
 ```sh
-python Scripts/control-plane/configure-chromium.py \
-  --source /absolute/chromium/src --configuration performance --cpu arm64 \
-  --sdk /absolute/MacOSX26.5.sdk --pgo-profile /absolute/pinned-arm64-profile.profdata
-python Scripts/control-plane/build-chromium-baseline.py \
-  --source /absolute/chromium/src --output out/CrestBaseline --jobs 12 --min-free-gib 15
-python Scripts/control-plane/configure-chromium.py \
-  --source /absolute/chromium/src --configuration performance --cpu x64 \
-  --sdk /absolute/MacOSX26.5.sdk --pgo-profile /absolute/pinned-x64-profile.profdata
-python Scripts/control-plane/build-chromium-baseline.py \
-  --source /absolute/chromium/src --output out/CrestBaseline-x64 --jobs 12 --min-free-gib 15
+mise run engine:configure --configuration performance --cpu arm64 \
+  --sdk /path/to/MacOSX26.5.sdk --pgo-profile /path/to/pinned-arm64-profile.profdata
+mise run engine:build --output out/CrestBaseline --jobs 12 --min-free-gib 15
+mise run engine:configure --configuration performance --cpu x64 \
+  --sdk /path/to/MacOSX26.5.sdk --pgo-profile /path/to/pinned-x64-profile.profdata
+mise run engine:build --output out/CrestBaseline-x64 --jobs 12 --min-free-gib 15
 ```
 
-`chromium-fork.py build` does this for every architecture, then merges the
+`engine:fork build` does this for every architecture, then merges the
 browsers into `out/CrestUniversal/Chromium.app` with Chromium's own
 `chrome/installer/mac/universalizer.py` and smoke-tests it as each architecture,
 the others through Rosetta. A second architecture adds a full compile and about
@@ -162,7 +177,7 @@ the file and as it does. After a Chromium update refreshes the shared hashes,
 record the layers' again on that host from a freshly prepared tree:
 
 ```sh
-py -3 Scripts/control-plane/apply-chromium-host.py --source <chromium src> --record-layers
+mise run engine:apply --record-layers
 ```
 
 `Patches/native-host.patch` selects that window implementation only when launched
@@ -171,7 +186,7 @@ restoration, and routes quit through the core. The default baseline remains stoc
 Validate the exact pinned inputs without changing the source:
 
 ```sh
-python Scripts/control-plane/apply-chromium-host.py --source /absolute/chromium/src
+mise run engine:apply
 ```
 
 After the baseline is validated and its build has stopped, add `--apply` to install
@@ -179,7 +194,7 @@ the overlay, regenerate GN in the same output directory, and rebuild `chrome`.
 Build `CrestChromiumUI` with Xcode and embed that framework plus
 `CrestCore.Native.dylib` in the browser's `Contents/Frameworks` directory. Include
 the retained third-party license and sign the resulting development bundle.
-`Scripts/control-plane/package-chromium-host.py` assembles an independent APFS
+`package:chromium-host` assembles an independent APFS
 clone of the built browser, embeds the two libraries and license, and signs
 the bundle. It requires a new output path outside `/Applications` and the
 repository. A review package drops the default-browser registration.
@@ -653,16 +668,19 @@ Desktop releases check for the engine matching their selected commit.
 If missing, `Ensure Chromium engine` builds it on the registered Apple Silicon
 Mac. `Maintain Chromium fork` can also build engines and upstream update PRs.
 App signing jobs download the published engine and build Crest's UI.
-`Scripts/control-plane/chromium_engine.py` names it by a key over every engine
+`.config/mise/lib/chromium_engine.py` names it by a key over every engine
 input: the source lock, the host patch and its input hashes, the overlay, the
-host header and the scripts that prepare, configure and build it. After
-changing any of them, apply the host, build every architecture, and publish the
-universal engine from the build Mac. The publisher merges the current builds
-again and refuses an executable that lacks an architecture:
+host header and the scripts that prepare, configure and build it. The key
+hashes each input under its path, so moving one needs a new engine. `mise run engine:affected` lists the hosts whose key a branch
+changes; name them in the pull request. After changing any input, apply the
+host, build every architecture, and publish the universal engine from the
+build Mac. Publishing is a maintainer's step, never a task. The publisher
+merges the current builds again and refuses an executable that lacks an
+architecture:
 
 ```
-python3 Scripts/control-plane/publish-chromium-engine.py \
-  --source <chromium src> --ninja <chromium-tools>/bin/ninja
+mise run publish:engine \
+  --source "$(mise run --quiet engine:source)" --ninja <chromium-tools>/bin/ninja
 ```
 
 It refuses to publish unless the checkout holds this branch's patch output,
@@ -671,6 +689,10 @@ the build has nothing left to do. It uploads the zipped `Chromium.app`, checksum
 and provenance into a draft, then publishes `chromium-engine-<key>` only when all
 uploads succeed. Published artifacts are never overwritten.
 
+A scheduled upstream update leaves its engine in the draft `chromium-engine-candidate-<key>` beside its draft pull request. Merging that pull request publishes the candidate: `publish:engine --promote` runs on the push to main in `Ensure Chromium engine`, and again before a release looks for its engine. It publishes only a candidate whose commit is on main and whose archive, checksum and provenance match the merged key, renaming the draft to `chromium-engine-<key>` without rebuilding it. Testing the candidate before the merge stays the maintainer's step.
+
+`Build Chromium engine on hosted runners` builds the same universal engine on hosted macOS runners, without the registered Mac: Blacksmith's 12-core runners by default, whose minutes Blacksmith sponsors, or GitHub's standard three-core ones. A job compiles for at most five hours, so `engine:hosted` splits the build into a chain: one job prepares the source, installs the host and configures both architectures; each architecture compiles on its own runners at the same time, every job stopping Ninja before its limit and handing its packed output to the next; the last job merges the universal engine, smoke-tests it, and checks it with `publish:engine`. The archives keep every timestamp, and the macOS SDK is copied into the workspace once and travels with the source, so a job on another runner image carries on instead of recompiling. Run it by hand; it uploads nothing unless asked to leave a draft candidate, which merging its commit publishes as the engine.
+
 The Windows engine has its own key, over the shared inputs, `Hosts/win-x64.json`
 and the layers it names (`Layers/Desktop` and `Layers/Windows`), so a change
 confined to those needs only the Windows engine, and a change to a shared input
@@ -678,15 +700,28 @@ needs both. Publish it from the Windows build machine, from a performance build
 of `out/CrestBaseline`:
 
 ```
-py -3 Scripts/control-plane/fetch-pgo-profile.py --source <chromium src> --downloads <downloads dir> --target win64
-py -3 Scripts/control-plane/configure-chromium.py --source <chromium src> --configuration performance
-py -3 Scripts/control-plane/build-chromium-baseline.py --source <chromium src>
-py -3 Scripts/control-plane/publish-chromium-engine.py --source <chromium src> --ninja <chromium src>/third_party/ninja/ninja.exe
+mise run engine:prepare
+mise run engine:apply --apply
+mise run engine:fetch-pgo-profile --source <source> --downloads <downloads>
+mise run engine:configure --configuration performance
+mise run engine:build
+mise run publish:engine --host win-x64 --source <source> --ninja <source>/third_party/ninja/ninja.exe
 ```
+
+where `<source>` is what `mise run engine:source` prints there and
+`<downloads>` is the `downloads` folder of its workspace. The
+`Prepare Windows Chromium engine` workflow runs the same steps on the
+registered builder, which sets `CREST_CHROMIUM_WORKSPACE`, once the
+`CHROMIUM_WINDOWS_CI_ENABLED` variable is `true`. It builds and publishes a
+missing engine on every push to main that changes an engine input, and when a
+Windows release finds its commit's engine missing; a manual run from main
+builds the pinned engine and publishes it only when asked. Like the Mac's
+builder, it runs only main's code or a Stable tag on it, never a pull
+request's.
 
 It makes the same checks, with the output holding exactly the lock's and the
 host's performance arguments, then zips the runtime files Crest's Windows
-Setup installs (`Scripts/package-windows.py` picks them by Chromium's
+Setup installs (`package:windows` picks them by Chromium's
 installer list) in a `Chromium` folder and publishes
 `chromium-engine-win-x64-<key>`, which `windows-release.yml` downloads. Only
 the Mac's scheduled updates leave `--candidate` drafts.
@@ -694,11 +729,11 @@ the Mac's scheduled updates leave `--candidate` drafts.
 The release
 workflows download the engine matching their commit, build the native
 core and `CrestChromiumUIProduct`, and packages the product with
-`package-chromium-host.py --product --distribution`: every executable, library
+`package:chromium-host --product --distribution`: every executable, library
 and bundle is signed innermost first with the hardened runtime and a secure
 timestamp, the renderer and GPU helpers keep Chromium's JIT entitlement, and
 the app receives Crest's entitlements, resolved from the `Crest` target
-against the Developer ID profile by `Scripts/resolve-release-entitlements.py`,
+against the Developer ID profile by `release:resolve-release-entitlements`,
 over Chromium's device entitlements. The workflows then notarize the app and
 its disk image. The dual-engine Chromium build is the only desktop download.
 Each composition follows its own feed regardless of the engine
@@ -712,5 +747,4 @@ subsequent user channel choices remain respected. Keep those final experimental
 feeds available so installations that update later can still make the transition.
 Development build numbers exceed every published channel and feed.
 Merging a PR into main publishes the development release from the merge commit. Chromium maintenance
-also targets main and opens upstream updates as draft PRs, whose engines a maintainer publishes
-before merging.
+also targets main and opens upstream updates as draft PRs, whose candidate engines the merge publishes.

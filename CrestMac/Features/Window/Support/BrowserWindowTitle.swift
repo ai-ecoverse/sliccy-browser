@@ -24,9 +24,9 @@ enum BrowserWindowTitle {
         guard let page else {
             return resolve(title: storedTitle, url: url, domain: domain, fallback: fallback)
         }
-        let title =
-            page.live.pendingNavigationURL == nil && page.live.failure == nil
-            ? page.live.title : nil
+        // The title is the document's, so it stands while the page names that
+        // document and gives way once the page names another address.
+        let title = page.live.address == page.live.url && page.live.failure == nil ? page.live.title : nil
         return resolve(
             title: title, url: page.live.displayURL ?? url,
             domain: page.live.address == nil

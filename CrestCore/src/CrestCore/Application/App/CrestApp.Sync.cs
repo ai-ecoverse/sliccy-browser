@@ -44,8 +44,10 @@ public sealed partial class CrestApp {
     /// Returns once every stage of the stored session's journal requested
     /// before the call has committed, failed or been superseded, without
     /// waiting for the host's turn or a coalescing delay, and at once while
-    /// the file holds no session. It takes no lock the host's calls wait for,
-    /// but it blocks, so the host never calls it on its UI thread.
+    /// the file holds no session. The transport calls this before each upload
+    /// batch, so it leaves the save deadlines alone. A host about to stop asks
+    /// for `PendingSave` first. This blocks without taking a lock the host's
+    /// calls wait for, so the host never calls it on its UI thread.
     public void SettleSync() => storedSync?.Flush();
 
     /// The session this core keeps in its file, which the cloud transport

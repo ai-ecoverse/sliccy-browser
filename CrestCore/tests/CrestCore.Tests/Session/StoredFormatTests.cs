@@ -64,6 +64,9 @@ public sealed class StoredFormatTests {
     public void ASessionSwiftWroteIsWrittenBackUnchanged(string fixture) {
         var session = Fixture(fixture);
         var written = Written(Load(session));
+        // Only the synced fields the session holds are named beside it now.
+        Assert.Equal(StoredSessionCodec.SyncedFieldsVersion, StoredSessionCodec.StoredSyncedFieldsVersion(written));
+        written.Remove(StoredSessionCodec.Key.SyncedFieldsVersion);
         var differences = StoredJson.Differences(session, written, StoredJson.Comparison.Exact);
         Assert.True(differences.Count == 0, string.Join(Environment.NewLine, differences));
     }

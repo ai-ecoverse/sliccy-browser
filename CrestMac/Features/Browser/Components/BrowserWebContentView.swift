@@ -1,8 +1,12 @@
 import SwiftUI
 
 struct BrowserWebContentView: View {
+    // MARK: - Static Variables
+
     /// How long a developer capture's confirmation stays on screen.
     private static let developerFeedbackDuration: Duration = .seconds(1.6)
+
+    // MARK: - Variables
 
     let page: BrowserPage
     let browser: BrowserStore
@@ -17,6 +21,7 @@ struct BrowserWebContentView: View {
     @Environment(\.browserWebFocusRestorationGate)
     private var browserFocusRestorationGate
     @Environment(\.browserWebFocusWindow) private var focusWindow
+    @Environment(\.windowBarHostsDeveloperToolbar) private var windowBarHostsDeveloperToolbar
 
     var body: some View {
         VStack(spacing: 0) {
@@ -48,7 +53,7 @@ struct BrowserWebContentView: View {
                 if isShownPage, !page.readerModeState.isActive, page.translation.showsToolbar {
                     BrowserTranslationToolbar(translation: page.translation)
                 }
-                if page.isDeveloperModeEnabled {
+                if page.isDeveloperModeEnabled, !windowBarHostsDeveloperToolbar {
                     BrowserDeveloperToolbar(
                         page: page, browser: browser, pages: pages,
                         permissionCenter: pages.permissionCenter

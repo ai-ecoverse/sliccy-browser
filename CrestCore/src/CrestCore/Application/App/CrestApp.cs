@@ -120,7 +120,7 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
         cloudSync = new(cloudTransport, clock, StoredSessionIsDisposableSeed, StoredJournalPendingUploads);
         if (storage is null) return;
         try {
-            if (loaded?.Session is { } stored) Establish(stored, loaded.Journal, loaded.LegacySelection);
+            if (loaded?.Session is { } stored) Establish(stored, loaded.Journal, loaded.LegacySelection, loaded.SyncedFieldsVersion);
         } catch (Exception error) {
             storage.Dispose();
             if (error is Rejected) throw;

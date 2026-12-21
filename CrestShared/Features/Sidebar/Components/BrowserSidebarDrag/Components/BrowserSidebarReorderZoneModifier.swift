@@ -40,9 +40,13 @@ struct BrowserSidebarReorderZoneModifier: ViewModifier {
         // Zones inside a scrolling list are only queried during an active
         // drag lift. Mounting the geometry observer in a conditional background
         // keeps `content`'s structural identity intact while eliminating dozens
-        // of per-scroll-frame AttributeGraph geometry passes when idle.
+        // of per-scroll-frame AttributeGraph geometry passes when idle. A touch
+        // lift is held before it moves, which leaves time to measure. A
+        // pointer's begins with the move that may already end it, so its zones
+        // are measured beforehand, as the rows beside them are.
         let observesZone =
-            contentSpace == nil || (isActive && isSelected != false && state.hasLiftInFlight)
+            contentSpace == nil
+            || (isActive && isSelected != false && (state.hasLiftInFlight || !capabilities.supportsTouch))
         content
             .background {
                 if observesZone {
@@ -79,6 +83,10 @@ private struct BrowserSidebarReorderZoneGeometryObserver: View {
     let sidebarViewportID: UUID?
     let space: BrowserSpaceRuntimeAssignment?
 
+    /// What the zone last measured. A zone that leaves the screen and comes
+    /// back in the same place measures nothing new, so it registers this again.
+    @State private var measuredZone: BrowserSidebarReorderZone?
+
     var body: some View {
         let isActive = isActive
         let target = target
@@ -111,21 +119,29 @@ private struct BrowserSidebarReorderZoneGeometryObserver: View {
                     supportsTouch: supportsTouch,
                     space: space)
             } action: { zone in
+                measuredZone = zone
                 guard let zone else {
                     state.removeZone(for: identity)
                     return
                 }
-                state.register(
-                    zone: zone,
-                    for: identity,
-                    sidebarViewportID: sidebarViewportID,
-                    scrollRegionID: scrollRegionID,
-                    isContentRelative: contentSpace != nil
-                )
+                register(zone)
+            }
+            .onAppear {
+                if let measuredZone { register(measuredZone) }
             }
             .onDisappear {
                 state.removeZone(for: identity)
             }
+    }
+
+    private func register(_ zone: BrowserSidebarReorderZone) {
+        state.register(
+            zone: zone,
+            for: identity,
+            sidebarViewportID: sidebarViewportID,
+            scrollRegionID: scrollRegionID,
+            isContentRelative: contentSpace != nil
+        )
     }
 
     /// A nesting target claims only the middle of its row so the edges stay

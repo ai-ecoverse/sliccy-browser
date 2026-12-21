@@ -1,8 +1,20 @@
 import Foundation
 
-/// A tab the window just opened, which the list of its Space brings into view
-/// once. Each request is new, so opening the same tab again asks again.
+/// A tab the window just opened or stepped to, which its list reveals once.
 struct BrowserSidebarRevealRequest: Equatable {
+    // MARK: - Types
+
+    /// Where a row is: laid out at a frame in the same space as the list's
+    /// viewport; not laid out yet, behind a row on the way to it that is,
+    /// such as an open folder; or not laid out at all. A row not laid out
+    /// carries how far down the list it falls, from 0 at the top to 1 at the
+    /// foot, where the list goes so it lays the row out.
+    enum Location {
+        case placed(CGRect, viewport: CGRect)
+        case leading(CGRect, viewport: CGRect, estimate: Double)
+        case estimated(Double)
+    }
+
     // MARK: - Static Variables
 
     /// How long a request waits for its list. One a list takes later, as when
@@ -14,6 +26,9 @@ struct BrowserSidebarRevealRequest: Equatable {
     let id = UUID()
     let tabID: UUID
     let spaceID: UUID
+    /// A step follows the shown row only while it remains selected. A newly
+    /// opened tab may be in the background.
+    var followsSelection = false
     private let madeAt = ContinuousClock.now
 
     var isStale: Bool { ContinuousClock.now - madeAt > Self.lifetime }
@@ -30,7 +45,7 @@ struct BrowserSidebarRevealRequest: Equatable {
     /// the row falls among the rows the list draws.
     @MainActor func location(
         in space: SpaceModel, reorder: BrowserSidebarReorderState, scrollRegionID: UUID
-    ) -> SidebarScrollReveal.Location? {
+    ) -> Location? {
         guard spaceID == space.id, let tab = space.tabs.model(tabID), !tab.placement.isGrid,
             !tab.placement.isCollapsible || space.settings.isSavedTabsExpanded
         else { return nil }

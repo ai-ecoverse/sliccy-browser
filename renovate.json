@@ -1,0 +1,21 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "Renovate for ai-ecoverse's fork of Crest. It manages only what the fork owns: the shared CI pipeline's npm package and reusable workflow, and the actions the fork's workflows pin. Upstream's own dependencies come with upstream's releases.",
+    "The upstream release the fork follows, .github/fork/upstream.json, belongs to the Fork upstream workflow, not to Renovate.",
+    "This file stays at the repository root as renovate.json: the Mend app skips a fork unless that file, and no other, sets forkProcessing to enabled."
+  ],
+  "extends": ["config:recommended", ":disableDependencyDashboard"],
+  "forkProcessing": "enabled",
+  "semanticCommits": "enabled",
+  "enabledManagers": ["npm", "github-actions"],
+  "includePaths": ["package.json", ".github/workflows/fork-*.yml"],
+  "packageRules": [
+    {
+      "description": "The shared pipeline's npm package and its reusable workflow move together.",
+      "matchPackageNames": ["@ai-ecoverse/slicc-shared-web", "ai-ecoverse/slicc-shared-web"],
+      "groupName": "slicc-shared-web",
+      "groupSlug": "slicc-shared-web"
+    }
+  ]
+}

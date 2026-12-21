@@ -5,7 +5,11 @@ slug: /peek-and-quick-window
 keywords: [Peek, Quick Window, preview, external links, transient browsing]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Use Peek and Quick Window
+
+<HelpVideo id="3WoDRDiVziI" title="Walkthrough: Use Peek and Quick Window" />
 
 Peek and Quick Window are transient browsing surfaces. Both use a real Crest Space profile so the page can access the right signed-in session and Crest Passwords, but neither has to become a durable tab.
 

@@ -15,8 +15,8 @@ public sealed record NavigationFinished(Guid PageId, string Url, string Title) :
     internal override void Apply(Pages pages, Page page, PageTurn turn) {
         var now = pages.Clock.Now;
         if (page.Finish(Url, Title, now))
-            pages.Edit(page, new NavigationRecord(page.Id, page.SpaceId, now, page.TabId, Url, Title, page.Icon, pages.Ids.Next()),
-                turn.Changes);
+            pages.Edit(page, new NavigationRecord(page.Id, page.SpaceId, now, page.TabId, Url, Title, page.Icon, pages.Ids.Next(),
+                page.RecordsMove), turn.Changes);
     }
 
     #endregion

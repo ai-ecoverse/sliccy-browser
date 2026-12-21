@@ -2,6 +2,7 @@ import { type HistoryUtilityRow, OpenTab, type SpaceState, TabPlacement } from "
 import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../Session";
+import type { UtilityListModel } from "./UtilityListModel.svelte";
 
 /**
  * One visit's row in a Space's History list, as the Mac's
@@ -11,6 +12,7 @@ import type { Session } from "../Session";
 export class HistoryRowModel {
     // #region Variables
 
+    private readonly list: UtilityListModel;
     public readonly row: HistoryUtilityRow;
     private readonly session: Session;
     private readonly space: SpaceState;
@@ -25,10 +27,20 @@ export class HistoryRowModel {
 
     // #region Constructors
 
-    public constructor(session: Session, space: SpaceState, row: HistoryUtilityRow) {
+    public constructor(list: UtilityListModel, session: Session, space: SpaceState, row: HistoryUtilityRow) {
+        this.list = list;
         this.session = session;
         this.space = space;
         this.row = row;
+    }
+
+    // #endregion
+
+    // #region Actions - Menu
+
+    public menu(event: MouseEvent): void {
+        const entry = this.row.historyEntry;
+        this.list.pageMenu(event, [{ id: entry.id, date: entry.lastVisitedAt }], null);
     }
 
     // #endregion

@@ -1,0 +1,165 @@
+name: Compile one engine architecture on hosted runners
+
+on:
+  workflow_call:
+    inputs:
+      cpu:
+        description: The architecture, as the engine's lock names it
+        required: true
+        type: string
+      runner:
+        description: The macOS runner every job uses; the same in each, as the output's build files expect
+        required: true
+        type: string
+    outputs:
+      artifact:
+        description: The artifact holding the finished output
+        # ADR 0003: parts after the finishing one skip, so the last set is its
+        value: ${{ jobs.part-08.outputs.artifact || jobs.part-07.outputs.artifact || jobs.part-06.outputs.artifact || jobs.part-05.outputs.artifact || jobs.part-04.outputs.artifact || jobs.part-03.outputs.artifact || jobs.part-02.outputs.artifact || jobs.part-01.outputs.artifact }}
+
+permissions:
+  contents: read
+
+env:
+  # ADR 0003: build files name the workspace, so every job uses the same
+  CREST_CHROMIUM_WORKSPACE: /Users/runner/CrestChromium
+  XCODE: /Applications/Xcode_26.5.app
+  CPU: ${{ inputs.cpu }}
+  # ADR 0003: jobs cap at 360 minutes; stop at 300 to pack and upload
+  BUILD_MINUTES: "300"
+  LAST_PART: "08"
+
+jobs:
+  part-01:
+    name: Compile 1
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 360
+    env:
+      PART: "01"
+      PREVIOUS: "00"
+    outputs:
+      status: ${{ steps.build.outputs.status }}
+      artifact: ${{ steps.pack.outputs.artifact }}
+    steps: &compile
+      - name: Note when the job started
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/prepare-engine-runner
+        with:
+          xcode: ${{ env.XCODE }}
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: engine-source
+          path: ${{ runner.temp }}/engine-source
+
+      - name: Unpack the source
+        run: mise run --skip-tools engine:hosted unpack "$RUNNER_TEMP/engine-source"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: engine-${{ inputs.cpu }}-${{ env.PREVIOUS }}
+          path: ${{ runner.temp }}/engine-output
+
+      - name: Unpack the previous job's output
+        run: mise run --skip-tools engine:hosted unpack "$RUNNER_TEMP/engine-output"
+
+      - name: Compile
+        id: build
+        run: mise run --skip-tools engine:hosted build --cpu "$CPU" --until "$(( JOB_START + BUILD_MINUTES * 60 ))"
+
+      - name: Pack the output
+        id: pack
+        run: |
+          mise run --skip-tools engine:hosted pack "$CPU" "$RUNNER_TEMP/engine-output"
+          echo "artifact=engine-$CPU-$PART" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.pack.outputs.artifact }}
+          path: ${{ runner.temp }}/engine-output/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 5
+
+      - name: Give up when no job is left
+        if: steps.build.outputs.status == 'running' && env.PART == env.LAST_PART
+        run: |
+          echo "::error::The $CPU compile is not done after $LAST_PART jobs. Add jobs to this workflow; its output is in the artifact engine-$CPU-$PART."
+          exit 1
+
+  part-02:
+    name: Compile 2
+    needs: part-01
+    if: needs.part-01.outputs.status == 'running'
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 360
+    env: { PART: "02", PREVIOUS: "01" }
+    outputs: &outputs
+      status: ${{ steps.build.outputs.status }}
+      artifact: ${{ steps.pack.outputs.artifact }}
+    steps: *compile
+
+  part-03:
+    name: Compile 3
+    needs: part-02
+    if: needs.part-02.outputs.status == 'running'
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 360
+    env: { PART: "03", PREVIOUS: "02" }
+    outputs: *outputs
+    steps: *compile
+
+  part-04:
+    name: Compile 4
+    needs: part-03
+    if: needs.part-03.outputs.status == 'running'
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 360
+    env: { PART: "04", PREVIOUS: "03" }
+    outputs: *outputs
+    steps: *compile
+
+  part-05:
+    name: Compile 5
+    needs: part-04
+    if: needs.part-04.outputs.status == 'running'
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 360
+    env: { PART: "05", PREVIOUS: "04" }
+    outputs: *outputs
+    steps: *compile
+
+  part-06:
+    name: Compile 6
+    needs: part-05
+    if: needs.part-05.outputs.status == 'running'
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 360
+    env: { PART: "06", PREVIOUS: "05" }
+    outputs: *outputs
+    steps: *compile
+
+  part-07:
+    name: Compile 7
+    needs: part-06
+    if: needs.part-06.outputs.status == 'running'
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 360
+    env: { PART: "07", PREVIOUS: "06" }
+    outputs: *outputs
+    steps: *compile
+
+  part-08:
+    name: Compile 8
+    needs: part-07
+    if: needs.part-07.outputs.status == 'running'
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 360
+    env: { PART: "08", PREVIOUS: "07" }
+    outputs: *outputs
+    steps: *compile

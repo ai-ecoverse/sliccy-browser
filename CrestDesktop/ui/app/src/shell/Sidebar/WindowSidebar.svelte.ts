@@ -1,3 +1,5 @@
+import { tick } from "svelte";
+
 import {
     type BrandColor,
     ClearCurrentTabs,
@@ -197,6 +199,12 @@ export class WindowSidebar {
     /** Shows the sidebar temporarily after a Space shortcut, if enabled. */
     public revealForSpaceShortcut(): void {
         this.morph.current?.revealForSpaceShortcut();
+    }
+
+    /** Reveals the tab after its row has drawn, if the window still shows it. */
+    public async revealTab(spaceId: string, tabId: string): Promise<void> {
+        await tick();
+        if (this.spaceId === spaceId && this.shownTabId === tabId) this.elements.reveal(SidebarItem.tab(tabId));
     }
 
     // #endregion
@@ -419,9 +427,21 @@ export class WindowSidebar {
         return true;
     }
 
-    /** Selects every row the sidebar shows. */
-    public selectAll(spaceId: string): void {
-        if (this.shows(spaceId)) this.selection.selectAll();
+    /** Selects visible tab units in the requested sections, or all visible items. */
+    public selectAll(spaceId: string, sections: readonly TabPlacement[] | null): void {
+        if (!this.shows(spaceId)) return;
+        const units = this.selection.units;
+        const tabSections = this.projection?.tabSections;
+        this.selection.selectAll(
+            sections
+                ? units.filter((unit) =>
+                      unit.every((item) => {
+                          const section = tabSections?.get(item);
+                          return section !== undefined && sections.includes(section);
+                      }),
+                  )
+                : units,
+        );
     }
 
     /** Lets the selection go, unless it changed since revision `expected`. */

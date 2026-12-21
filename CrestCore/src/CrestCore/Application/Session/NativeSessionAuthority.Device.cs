@@ -118,7 +118,7 @@ public sealed partial class NativeSessionAuthority {
             next = session.Replacing(space with {
                 Tabs = [.. space.Tabs.Select(tab => tab.Id == tabId ? tab with { LastActivatedAt = at } : tab)]
             });
-            previous = Accept(next);
+            previous = Accept(next, Durability.WriteBehind);
         }
         QueueStage(previous, next, SyncStaging.TabUse);
         return (previous, next);
