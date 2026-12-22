@@ -113,6 +113,30 @@ extension BrowserMacApplication {
         host.pages.select()
     }
 
+    // MARK: - Actions - Windows
+
+    /// The front window over `space`'s workspace, or nil with none open.
+    /// Agents and DevTools clients act in it and size the pages they render
+    /// by it.
+    func frontWindow(over space: SpaceModel) -> BrowserMacWindowModel? {
+        normalWindows(over: space).first
+    }
+
+    /// The size a page a window hasn't shown renders at for agents and
+    /// DevTools clients: the front window's over `space`, or a usual
+    /// window's with none open.
+    func renderingSize(over space: SpaceModel) -> CGSize {
+        frontWindow(over: space)?.pages.presentationWindow?.contentLayoutRect.size ?? CGSize(width: 1280, height: 800)
+    }
+
+    /// Includes open models whose native views have not attached yet, after windows AppKit can already stack.
+    private func normalWindows(over space: SpaceModel) -> [BrowserMacWindowModel] {
+        let stacked = stackedWindowIDs
+        let pending = windowCoordinator.openWindowPages.map(\.windowID).filter { !stacked.contains($0) }
+        return (stacked + pending).compactMap { windowCoordinator.existingModel(for: $0) }
+            .filter { !$0.isTemporary && $0.browser.spaceModel(space.id) != nil }
+    }
+
     // MARK: - Actions - Lifecycle
 
     /// Returns once every edit the app accepted is on disk and staged for

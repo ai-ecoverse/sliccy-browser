@@ -60,9 +60,10 @@ final class BrowserPagePoolTests: XCTestCase {
                 BrowserBlockedPopupContentBridge.source,
                 BrowserGeolocationContentBridge.source,
                 BrowserCosmeticFilterContentBridge.source,
+                BrowserWebMCP.pageScript,
             ].sorted(),
-            "Private pages allow browsing bridges, including link pulls and ad blocking, without credential or "
-                + "extension scripts."
+            "Private pages allow browsing bridges, including link pulls, ad blocking and the page's own WebMCP "
+                + "tools, without credential or extension scripts."
         )
 
         present(pool, tab: secondTab.id, in: secondSpace.id)
@@ -437,7 +438,8 @@ final class BrowserPagePoolTests: XCTestCase {
     }
 
     /// Loads `url` as a simulated response so a back/forward entry exists without
-    /// a network fixture, and waits for WebKit to commit it.
+    /// a network fixture, and waits for WebKit to load it and for the core to
+    /// hold it as the document on screen.
     private func load(_ url: URL, in page: BrowserPage) async throws {
         page.webView.frame = CGRect(x: 0, y: 0, width: 640, height: 480)
         page.webView.loadSimulatedRequest(
@@ -447,7 +449,7 @@ final class BrowserPagePoolTests: XCTestCase {
                 """
         )
         for attempt in 0..<200 {
-            if page.webView.url == url, !page.webView.isLoading {
+            if page.webView.url == url, !page.webView.isLoading, page.live.documentURL == url {
                 return
             }
             if attempt < 199 {

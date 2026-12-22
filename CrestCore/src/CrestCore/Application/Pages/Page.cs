@@ -424,8 +424,9 @@ internal sealed class Page {
     /// A navigation took effect at `url`. A new document begins a record of
     /// its own, without the icon of the one it replaced. A move within the
     /// document begins one only when it reaches another page: a fragment is
-    /// part of the page it names, and the document keeps its icon.
-    public void Commit(string url, bool sameDocument) {
+    /// part of the page it names, and the document keeps its icon. Answers
+    /// whether it begins a record.
+    public bool Commit(string url, bool sameDocument) {
         onScreen = url;
         // A move within the empty document a page opens with shows that document.
         if (!sameDocument || Documents == 0 || requested is { } request && Canonical(request.Url).IsSamePage(Canonical(url)))
@@ -444,12 +445,13 @@ internal sealed class Page {
                 awaitsSiteControlSnapshot = true;
             }
         }
-        if (sameDocument && documentUrl is { } shown && new WebAddress(shown).IsSamePage(new WebAddress(url))) return;
+        if (sameDocument && documentUrl is { } shown && new WebAddress(shown).IsSamePage(new WebAddress(url))) return false;
         DocumentAddress = url;
         isRecorded = false;
         RecordsMove = sameDocument;
         record = null;
         if (!sameDocument) Icon = null;
+        return true;
     }
 
     /// A navigation finished at `url`, titled `title`, at `now`. Answers
