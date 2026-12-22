@@ -179,24 +179,14 @@ struct MobileBrowserSidebarSurface: View {
         MobileSpaceActionsConfiguration(
             showSettings: presentSettings,
             libraryIsOpen: utilityPresentationStyle.showsLibrary(in: self),
-            toggleLibrary: {
-                revealSidebar()
-                utilityPresentationStyle.toggleLibrary(from: self)
-            },
-            openLibraryList: {
-                revealSidebar()
-                utilityPresentationStyle.present($0, from: self)
-            },
-            recordLibraryButtonFrame: utilityPresentation.recordTriggerFrame,
+            toggleLibrary: { utilityPresentationStyle.toggleLibrary(from: self) },
+            openLibraryList: { utilityPresentationStyle.present($0, from: self) },
+            // An ornament's button lies outside the window, so nothing in the
+            // window can fly to it.
+            recordLibraryButtonFrame:
+                controlPlacement.standsInOrnament ? { _ in } : utilityPresentation.recordTriggerFrame,
             togglePrivateBrowsing: togglePrivateBrowsing
         )
-    }
-
-    /// Brings a hidden sidebar back before its Library opens in it: a toolbar
-    /// keeps the Library's button in reach while the sidebar is hidden.
-    private func revealSidebar() {
-        guard !sidebarIsPresented else { return }
-        toggleSidebar()
     }
 
     /// The sidebar reads its foreground from the shown Space's own branding
@@ -213,6 +203,12 @@ struct MobileBrowserSidebarSurface: View {
 
     private func presentHistory() {
         utilityPresentationStyle.present(.history, from: self)
+    }
+
+    /// Brings a hidden sidebar back, for what is about to open in it.
+    func revealSidebar() {
+        guard !sidebarIsPresented else { return }
+        toggleSidebar()
     }
 
     /// Puts one of the Space's lists up as a sheet, and refuses unless the Space
