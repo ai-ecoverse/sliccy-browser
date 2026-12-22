@@ -28,6 +28,14 @@ protocol BrowserAutomationWindows: BrowserAutomationPages {
     /// when none comes, as while Crest still opens its first window.
     func awaitWindow() async
 
+    /// Runs `work` once a window can show what a shortcut asks: now when one
+    /// can, or when the next one comes up, as a Focus that starts while
+    /// Crest runs in the background without a window waits for one.
+    func onNextWindow(_ work: @escaping @MainActor () async -> Void) async
+
+    /// Whether the window in front shows private browsing.
+    var showsPrivateBrowsing: Bool { get }
+
     /// The Space and tab the window in front shows of the person's own
     /// session, or nil while it shows private browsing or nothing.
     var shownSpaceID: UUID? { get }

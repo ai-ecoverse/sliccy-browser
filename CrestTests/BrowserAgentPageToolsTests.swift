@@ -354,4 +354,21 @@ final class BrowserAgentPageToolsTests: XCTestCase {
         XCTAssertFalse(left.contains { $0.tabID == opened.tabID })
         XCTAssertTrue(left.contains { $0.tabID == pinned.tabID && $0.placement == .pinned })
     }
+
+    /// A shortcut reads only the window in front, never a browser window
+    /// behind the private window or a temporary one, so Get Current Tab and
+    /// Close Tab never reach a tab the person isn't looking at.
+    func testAShortcutReadsOnlyTheBrowserWindowInFront() {
+        let (normal, temporary, privateWindow) = (UUID(), UUID(), UUID())
+        let isTemporary = [normal: false, temporary: true]
+        func front(_ stacked: [UUID]) -> UUID? {
+            BrowserMacAgents.frontmost(
+                of: stacked, privateWindowID: privateWindow, window: { isTemporary[$0] == nil ? nil : $0 },
+                isTemporary: { isTemporary[$0] == true })
+        }
+        XCTAssertEqual(front([normal, privateWindow]), normal)
+        XCTAssertNil(front([privateWindow, normal]))
+        XCTAssertNil(front([temporary, normal]))
+        XCTAssertNil(front([]))
+    }
 }

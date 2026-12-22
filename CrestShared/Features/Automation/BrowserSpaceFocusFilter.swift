@@ -1,7 +1,8 @@
 import AppIntents
 
-/// The Focus filter that shows a Space while a Focus is on, and the Space
-/// the window showed before once it ends.
+/// The Focus filter that shows a Space while a Focus is on, and what the
+/// window showed before, a Space or private browsing, once it ends. A Focus
+/// that changes while no Crest window is up applies when one comes up.
 struct BrowserSpaceFocusFilter: SetFocusFilterIntent {
     // MARK: - Static Variables
 

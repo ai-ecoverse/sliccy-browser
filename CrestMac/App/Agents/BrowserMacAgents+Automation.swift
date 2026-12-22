@@ -37,13 +37,27 @@ extension BrowserMacAgents: BrowserAutomationWindows {
 
     var shownSpaceID: UUID? { frontBrowserWindow?.browser.shownSpace?.id }
     var shownTabID: UUID? { frontBrowserWindow?.browser.shownTab?.id }
+    var showsPrivateBrowsing: Bool { application.stackedWindowIDs.first == application.privatePages.windowID }
 
-    /// The browser window of the person's own session in front, which
-    /// windows over private browsing, Quick Windows and temporary windows
-    /// never are.
+    /// The browser window in front when it is one of the person's own
+    /// session; nil while the private window or a temporary one is in
+    /// front, or none is open.
     private var frontBrowserWindow: BrowserMacWindowModel? {
-        application.stackedWindowIDs.lazy.compactMap { self.application.windowCoordinator.existingModel(for: $0) }
-            .first { !$0.isTemporary }
+        Self.frontmost(
+            of: application.stackedWindowIDs, privateWindowID: application.privatePages.windowID,
+            window: { self.application.windowCoordinator.existingModel(for: $0) }, isTemporary: \.isTemporary)
+    }
+
+    /// Of the windows `stacked` names, frontmost first, the one in front as
+    /// `window` answers it, unless it is the private window
+    /// `privateWindowID` or a temporary one: a shortcut reads what the person
+    /// looks at, never a window behind it.
+    static func frontmost<Window>(
+        of stacked: [UUID], privateWindowID: UUID, window: (UUID) -> Window?, isTemporary: (Window) -> Bool
+    ) -> Window? {
+        guard let front = stacked.first, front != privateWindowID, let shown = window(front), !isTemporary(shown)
+        else { return nil }
+        return shown
     }
 
     // MARK: - Actions - Automations
@@ -71,6 +85,10 @@ extension BrowserMacAgents: BrowserAutomationWindows {
     /// The Mac opens a browser window for what a shortcut asks when none is
     /// open, so it never waits for one.
     func awaitWindow() async {}
+
+    func onNextWindow(_ work: @escaping @MainActor () async -> Void) async {
+        await work()
+    }
 
     func openTab(_ url: URL, in spaceID: UUID, shows: Bool) throws -> UUID {
         let space = try ownSpace(spaceID)

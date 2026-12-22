@@ -37,19 +37,25 @@ final class BrowserAutomation {
     /// The most of a page's text a shortcut reads.
     private static let textLimit = 100_000
     private static let unfocusedSpaceKey = "automation.unfocusedSpace"
+    /// What `unfocused` keeps while private browsing was in front.
+    private static let privateBrowsing = "private"
 
     // MARK: - Variables
 
     private var running: (any BrowserAutomationWindows)?
     private var isStopped = false
     private var waiting: [UUID: CheckedContinuation<(any BrowserAutomationWindows)?, Never>] = [:]
-    /// The Space the window in front showed before a Focus showed another,
-    /// which it shows again once the Focus ends, even after Crest relaunched
-    /// in between. It stays on this device.
-    private var unfocusedSpaceID: UUID? {
-        get { defaults.string(forKey: Self.unfocusedSpaceKey).flatMap(UUID.init(uuidString:)) }
-        set { defaults.set(newValue?.uuidString, forKey: Self.unfocusedSpaceKey) }
+    /// What the window in front showed before a Focus showed a Space: the
+    /// Space's identity, or `privateBrowsing`, which it shows again once the
+    /// Focus ends, even after Crest relaunched in between. It stays on this
+    /// device.
+    private var unfocused: String? {
+        get { defaults.string(forKey: Self.unfocusedSpaceKey) }
+        set { defaults.set(newValue, forKey: Self.unfocusedSpaceKey) }
     }
+    /// The latest change of Focus, which one still waiting for a window
+    /// applies only while it stays the latest.
+    private var focusRequest: UUID?
     private let defaults: UserDefaults
 
     // MARK: - Initializers
@@ -168,16 +174,33 @@ final class BrowserAutomation {
 
     /// Shows Space `spaceID` in front as a Focus starts, or, with none as it
     /// ends, the Space the window showed before.
+    /// A Focus that starts or ends while no window is up applies once one
+    /// comes up, unless a later change of Focus replaced it meanwhile.
     func focus(on spaceID: UUID?) async throws {
         let windows = try await pages()
-        await windows.awaitWindow()
+        let request = UUID()
+        focusRequest = request
+        await windows.onNextWindow { [weak self] in
+            guard let self, self.focusRequest == request else { return }
+            await self.applyFocus(spaceID, in: windows)
+        }
+    }
+
+    private func applyFocus(_ spaceID: UUID?, in windows: any BrowserAutomationWindows) async {
         guard let spaceID else {
-            if let unfocused = unfocusedSpaceID { try? await showSpace(unfocused) }
-            unfocusedSpaceID = nil
+            // What the window showed before: a Space, or private browsing.
+            switch unfocused {
+            case Self.privateBrowsing?: try? windows.openPrivateWindow(at: nil)
+            case let shown?: if let shownID = UUID(uuidString: shown) { try? await showSpace(shownID) }
+            case nil: break
+            }
+            unfocused = nil
             return
         }
-        if unfocusedSpaceID == nil { unfocusedSpaceID = windows.shownSpaceID }
-        try await showSpace(spaceID)
+        if unfocused == nil {
+            unfocused = windows.showsPrivateBrowsing ? Self.privateBrowsing : windows.shownSpaceID?.uuidString
+        }
+        try? await showSpace(spaceID)
     }
 
     // MARK: - Actions - Windows

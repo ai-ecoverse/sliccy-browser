@@ -89,9 +89,12 @@ final class MobileBrowserAutomation: BrowserAutomationWindows {
     /// The shortcuts waiting for a window scene to come up, as on a launch
     /// for a shortcut.
     private var waitingForWindow: [UUID: CheckedContinuation<Void, Never>] = [:]
+    /// What runs once the next window scene comes up.
+    private var nextWindowWork: [@MainActor () async -> Void] = []
 
     var shownSpaceID: UUID? { frontWindow?.automationShownSpaceID }
     var shownTabID: UUID? { frontWindow?.automationShownTabID }
+    var showsPrivateBrowsing: Bool { frontWindow?.automationModes?.showsPrivate() == true }
 
     // MARK: - Initializers
 
@@ -110,6 +113,16 @@ final class MobileBrowserAutomation: BrowserAutomationWindows {
         let waiting = waitingForWindow
         waitingForWindow = [:]
         for continuation in waiting.values { continuation.resume() }
+        let work = nextWindowWork
+        nextWindowWork = []
+        Task { @MainActor in
+            for piece in work { await piece() }
+        }
+    }
+
+    func onNextWindow(_ work: @escaping @MainActor () async -> Void) async {
+        guard frontWindow == nil else { return await work() }
+        nextWindowWork.append(work)
     }
 
     func awaitWindow() async {
