@@ -187,6 +187,7 @@ struct MobileBrowserWindowScene: View {
                 browserSurface
                     .allowsHitTesting(!onboardingCoordinator.isMobilePresented)
                     .accessibilityHidden(onboardingCoordinator.isMobilePresented)
+                    .mobileBrowserOrnament(isHidden: onboardingCoordinator.isMobilePresented)
                     // Under setup, the Start Page's search leaves the keyboard
                     // to setup, and while Crest opens it waits for the person.
                     .environment(

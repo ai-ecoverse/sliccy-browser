@@ -8,9 +8,13 @@ struct MobileBrowserSidebarTopChrome: View {
         if configuration.utilityPresentationStyle == .inline {
             if controlPlacement.movesControlsToToolbar {
                 // The strip's controls are toolbar items; the address field
-                // leads, held off the sidebar's top edge as it is off its sides.
+                // leads, held off the sidebar's top edge as it is off its
+                // sides, and clear of a visionOS window's rounder corner.
                 Color.clear
-                    .frame(height: BrowserSidebarMetrics.layerInset)
+                    .frame(
+                        height: controlPlacement.standsInOrnament
+                            ? CrestSpacing.extraLarge : BrowserSidebarMetrics.layerInset
+                    )
                     .accessibilityHidden(true)
                     .toolbar { navigationToolbarItems }
             } else {
@@ -87,6 +91,15 @@ struct MobileBrowserSidebarTopChrome: View {
             pageActionsMenu(isToolbarItem: true)
         }
         .collapsing(at: .pageActions)
+        if controlPlacement.standsInOrnament, !configuration.sidebarIsPresented,
+            let activateAddress = configuration.activateAddress
+        {
+            ToolbarItem(placement: controlPlacement.pageControlsPlacement) {
+                MobileOrnamentAddressButton(
+                    address: addressConfiguration.displayAddress, isSecure: addressConfiguration.isSecure,
+                    open: activateAddress)
+            }
+        }
     }
 
     @ViewBuilder

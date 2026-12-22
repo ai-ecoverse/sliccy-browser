@@ -3,8 +3,9 @@ import SwiftUI
 /// Where a window's page and Space controls live: in Crest's own chrome, or in
 /// the system toolbar on iPhone Duo, down the side of the window or, with the
 /// display held upright, across the band its top keeps for the status bar and
-/// a top bar. The controls move rather than repeat, so the chrome that draws
-/// them asks the placement instead of asking which device it is on.
+/// a top bar, or in the toolbar visionOS hangs under every window. The controls
+/// move rather than repeat, so the chrome that draws them asks the placement
+/// instead of asking which device it is on.
 struct MobileBrowserControlPlacement: Equatable, Sendable {
     // MARK: - Types
 
@@ -53,6 +54,16 @@ struct MobileBrowserControlPlacement: Equatable, Sendable {
         runsDownSide: false
     )
 
+    /// visionOS's toolbar, an ornament under the window. It stays up whatever
+    /// the window shows, so every control stays in reach with the sidebar
+    /// hidden, without a swipe from an edge.
+    static let ornament = MobileBrowserControlPlacement(
+        name: "ornament",
+        movesControlsToToolbar: true,
+        runsDownSide: false,
+        standsInOrnament: true
+    )
+
     // MARK: - Variables
 
     let name: String
@@ -65,36 +76,51 @@ struct MobileBrowserControlPlacement: Equatable, Sendable {
     /// takes the page controls and its bottom group the Space's.
     let runsDownSide: Bool
 
+    /// Whether the toolbar is an ornament outside the window, which takes no
+    /// room from the page and keeps the sidebar's button and the address in
+    /// reach while the sidebar is hidden.
+    let standsInOrnament: Bool
+
     /// Whether the controls ride in the bar across the window's top: one run
     /// from its leading end, the page's controls and then the Space's, so the
     /// bar weighs them all against each other as it runs out of room.
     var carriesControlsInTopBar: Bool {
-        movesControlsToToolbar && !runsDownSide
+        movesControlsToToolbar && !runsDownSide && !standsInOrnament
     }
 
     /// Where the page's controls go as toolbar items: the side column's top
     /// group, or the start of the top bar's run.
     var pageControlsPlacement: ToolbarItemPlacement {
-        .topBarTrailing
+        #if os(visionOS)
+            .bottomOrnament
+        #else
+            .topBarTrailing
+        #endif
     }
 
     /// Where the Space's controls go as toolbar items: the side column's
     /// bottom group, or on along the top bar's run.
     var spaceControlsPlacement: ToolbarItemPlacement {
-        runsDownSide ? .bottomBar : .topBarTrailing
+        #if os(visionOS)
+            .bottomOrnament
+        #else
+            runsDownSide ? .bottomBar : .topBarTrailing
+        #endif
     }
 
-    /// The system bars' visibility: shown only to carry the moved controls.
+    /// The visibility of the bars inside the window: shown only to carry the
+    /// moved controls.
     var barVisibility: Visibility {
-        movesControlsToToolbar ? .automatic : .hidden
+        movesControlsToToolbar && !standsInOrnament ? .automatic : .hidden
     }
 
     // MARK: - Initializers
 
-    private init(name: String, movesControlsToToolbar: Bool, runsDownSide: Bool) {
+    private init(name: String, movesControlsToToolbar: Bool, runsDownSide: Bool, standsInOrnament: Bool = false) {
         self.name = name
         self.movesControlsToToolbar = movesControlsToToolbar
         self.runsDownSide = runsDownSide
+        self.standsInOrnament = standsInOrnament
     }
 
     // MARK: - Actions - Sizing

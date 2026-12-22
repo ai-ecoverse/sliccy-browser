@@ -57,6 +57,11 @@ struct MobileSetupLiveWindow: View {
         // The copy shows what setup will leave; its Start Page waits to be
         // tapped rather than raising the keyboard over setup.
         .environment(\.commandPaletteFocusesOnShow, false)
+        #if os(visionOS)
+            // The window's toolbar is the browser's, not its copy's, so the
+            // copy keeps its controls in its own chrome.
+            .environment(\.mobileBrowserSideToolbarIsHosted, true)
+        #endif
     }
 }
 

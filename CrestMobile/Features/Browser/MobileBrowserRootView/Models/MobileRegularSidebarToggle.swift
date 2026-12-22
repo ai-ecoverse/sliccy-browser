@@ -1,5 +1,6 @@
-/// A regular-width window's sidebar toggle: a hidden sidebar floats over the
-/// page, a floating one docks beside it, and a docked one hides.
+/// A regular-width window's sidebar toggle: a hidden sidebar comes back where
+/// the device reveals one, a floating one docks beside the page, and a docked
+/// one hides.
 struct MobileRegularSidebarToggle: BrowserSidebarToggleHandler {
     // MARK: - Variables
 

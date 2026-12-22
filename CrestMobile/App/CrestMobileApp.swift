@@ -29,9 +29,11 @@ struct CrestMobileApp: App {
                     EmptyView()
                 }
             }
+            .mobileBrowserWindowMinimumSize()
         } defaultValue: {
             MobileWindowRequest()
         }
+        .mobileBrowserWindowSizing()
         .commands {
             if let application = launch.value {
                 MobileBrowserCommands(shortcuts: application.shortcuts)

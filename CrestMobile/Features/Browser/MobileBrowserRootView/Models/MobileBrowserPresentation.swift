@@ -84,7 +84,9 @@ struct MobileBrowserPresentation: Equatable, Sendable {
             }
         },
         opensLocation: { content in
-            content.showRegularSidebar()
+            // A floating sidebar shows the field the palette grows from, and
+            // goes away with it. One that would dock stays out of the way.
+            if BrowserSidebarPresentation.revealed == .floating { content.showRegularSidebar() }
             if content.showsStartPage {
                 content.focusStartPageCommandPalette()
             } else {

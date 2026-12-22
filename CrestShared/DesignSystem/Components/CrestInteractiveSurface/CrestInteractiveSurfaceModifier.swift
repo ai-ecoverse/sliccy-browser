@@ -194,6 +194,7 @@ private struct CrestHoverSurfaceModifier: ViewModifier {
                 )
             )
             .onHover { isHovering = $0 }
+            .crestGazeHover(in: .rect(cornerRadius: cornerRadius, style: .continuous), isEnabled: isEnabled)
     }
 }
 

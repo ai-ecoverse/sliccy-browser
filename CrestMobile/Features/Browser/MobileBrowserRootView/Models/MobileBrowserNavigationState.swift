@@ -152,12 +152,12 @@ final class MobileBrowserNavigationState {
         }
     }
 
-    /// A regular window floats a hidden sidebar over the page, so the lock
-    /// stays on screen.
+    /// A regular window brings a hidden sidebar back, so the lock stays on
+    /// screen.
     func keepLockedSpaceBesidePage() {
         cancelTransientSidebarDismissal()
         if regularSidebarPresentation == .collapsed {
-            regularSidebarPresentation = .floating
+            regularSidebarPresentation = .revealed
         }
     }
 
@@ -194,8 +194,9 @@ final class MobileBrowserNavigationState {
         showTabViewer()
     }
 
+    /// Brings a hidden sidebar back where this device keeps a revealed one.
     func showRegularSidebar() {
-        regularSidebarPresentation = .floating
+        regularSidebarPresentation = .revealed
         scheduleTransientSidebarDismissal()
     }
 

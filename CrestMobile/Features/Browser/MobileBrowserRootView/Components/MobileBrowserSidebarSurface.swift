@@ -179,11 +179,24 @@ struct MobileBrowserSidebarSurface: View {
         MobileSpaceActionsConfiguration(
             showSettings: presentSettings,
             libraryIsOpen: utilityPresentationStyle.showsLibrary(in: self),
-            toggleLibrary: { utilityPresentationStyle.toggleLibrary(from: self) },
-            openLibraryList: { utilityPresentationStyle.present($0, from: self) },
+            toggleLibrary: {
+                revealSidebar()
+                utilityPresentationStyle.toggleLibrary(from: self)
+            },
+            openLibraryList: {
+                revealSidebar()
+                utilityPresentationStyle.present($0, from: self)
+            },
             recordLibraryButtonFrame: utilityPresentation.recordTriggerFrame,
             togglePrivateBrowsing: togglePrivateBrowsing
         )
+    }
+
+    /// Brings a hidden sidebar back before its Library opens in it: a toolbar
+    /// keeps the Library's button in reach while the sidebar is hidden.
+    private func revealSidebar() {
+        guard !sidebarIsPresented else { return }
+        toggleSidebar()
     }
 
     /// The sidebar reads its foreground from the shown Space's own branding

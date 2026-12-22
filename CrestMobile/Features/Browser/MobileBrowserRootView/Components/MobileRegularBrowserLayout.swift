@@ -55,7 +55,9 @@ struct MobileRegularBrowserLayout<Sidebar: View, Detail: View>: View,
             .ignoresSafeArea(.container, edges: runsSidebarToTopEdge ? .top : [])
 
         } controls: {
-            if effectivePresentation == .collapsed {
+            // An ornament keeps the sidebar's button in reach, so no part of
+            // the page's edge has to answer for it.
+            if effectivePresentation == .collapsed, !controlPlacement.standsInOrnament {
                 BrowserCollapsedSidebarRevealControl(
                     capabilities: BrowserInteractionCapabilities(
                         supportsTouch: true
