@@ -134,4 +134,33 @@ public sealed partial class BrowserContractsTests {
         app.Send(new OpenPage(Guid.NewGuid(), workspace, space, other, window));
         Assert.Null(Assert.IsType<CreatePage>(binding.Commands[^1]).RestoreState);
     }
+
+    /// A page can be on screen long before it finishes loading, or never
+    /// finish. Unloaded meanwhile, its tab still restores it where it was.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ATabUnloadedBeforeItsPageFinishedLoadingRestoresTheAddressAndHistoryItShowed(bool sameDocument) {
+        const string first = "https://kept.example/one";
+        const string second = "https://kept.example/two";
+        var (app, engine, binding, clock, workspace, window, space, _) = ResidentHost();
+        using var disposal = app;
+        var (tab, page) = ShowNewTab(app, engine, clock, workspace, window, space, first);
+        Browse(app, engine, page, first, "One");
+        app.Report(engine, new NavigationStarted(page, second, sameDocument));
+        app.Report(engine, new NavigationCommitted(page, second, sameDocument));
+        app.Report(engine, new PageStateChanged(page, Showing(second) with { IsLoading = true }));
+        app.Report(engine, new PageHistoryReported(page,
+            [new PageHistoryEntry(Guid.NewGuid(), first, "One"), new PageHistoryEntry(Guid.NewGuid(), second, "")], 1));
+        ShowNewTab(app, engine, clock, workspace, window, space, "https://shown.example/");
+        var kept = new PageRestoreState(second, [1, 2, 3]);
+
+        Assert.Equal([page], Unloaded(app.Send(new ReportMemoryPressure(MemoryPressureLevel.Critical))));
+        app.Report(engine, new PageClosed(page, kept));
+
+        var restored = Guid.NewGuid();
+        var opened = Assert.Single(app.Send(new OpenPage(restored, workspace, space, tab, window)).OfType<PageOpened>());
+        Assert.Equal((second, true), (opened.Page.Live.PendingUrl, opened.Page.Live.CanGoBack));
+        Assert.Equal(kept, Assert.IsType<CreatePage>(binding.Commands[^1]).RestoreState);
+    }
 }

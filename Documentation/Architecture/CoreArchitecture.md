@@ -256,10 +256,17 @@ A binding reports each page's navigations as `NavigationStarted`,
 `NavigationCommitted`, `NavigationFinished` and `NavigationFailed`, and the
 core records one visit per document, when the document finishes, because
 both engines know the page's title only then. A page with a tab updates the
-tab's address and title and adds the visit to its Space's history in one
-revision; a Quick Window or Peek page adds only the visit. Nothing is recorded
-for a failed load, in a locked Space or one being deleted. A report that
-arrives while a transaction holds the session is recorded once it ends.
+tab's title and adds the visit to its Space's history in one revision; a Quick
+Window or Peek page adds only the visit. Nothing is recorded for a failed
+load, in a locked Space or one being deleted. A report that arrives while a
+transaction holds the session is recorded once it ends.
+
+The tab takes the document's address earlier, when it commits. A page can be on
+screen long before it finishes loading, and some never finish. The history a
+page leaves when it is unloaded or archived, or when the app quits, only comes
+back to a tab that shows the address it was kept for, so the tab's address has
+to follow the page on screen. A Start Page that keeps a page behind it stays up
+until that page finishes.
 
 A move within a document, such as `history.pushState`, is a visit of its own
 when it reaches another page, and records nothing when only the fragment
