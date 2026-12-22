@@ -7,7 +7,8 @@ name: Fork CI
 # runners; the Apple jobs build the apps on GitHub's Xcode 27 runners, run the
 # app tests (CrestTests, and CrestMobileTests on one simulator) and run the
 # checks that need Crest's mise tasks. The iOS job builds Sliccy Browser, the
-# iOS app this fork ships, since its tab-sharing tests compile only there.
+# iOS app this fork ships, since its tab-sharing tests compile only there, and
+# the visionOS job compiles the same app for Apple Vision Pro.
 # Nothing is signed, so the tests need no secrets. A test that can't run on a
 # hosted runner is skipped by name in its job, with the reason beside it.
 
@@ -202,3 +203,31 @@ jobs:
           name: CrestMobileTests-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/CrestMobileTests.xcresult
           retention-days: 7
+
+  # The app's visionOS branches compile nowhere else before main. Its tests
+  # run on the iPhone simulator, so this job only builds.
+  visionos-app:
+    name: Build visionOS
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: xcode-27
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/prepare-apple-build
+
+      - name: Build visionOS
+        run: |
+          python3 Fork/Sliccy/brand.py
+          xcodebuild build \
+            -project Crest.xcodeproj \
+            -scheme CrestMobile \
+            -xcconfig Fork/Sliccy/Sliccy.xcconfig \
+            -configuration Debug \
+            -destination 'generic/platform=visionOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/crest-build-derived-data" \
+            ONLY_ACTIVE_ARCH=YES \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO
