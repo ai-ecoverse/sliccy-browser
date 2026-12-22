@@ -288,7 +288,11 @@ struct BrowserFolderStatfs: BrowserFolderOperation {
 /// handle and the file's attr. One opened only to read is a name, which holds
 /// nothing open; one opened to write holds the file open, and `create`,
 /// `exclusive`, `truncate` and `mode` apply here, as with `open(2)`. A link is
-/// `ELOOP`, since the kernel follows links itself.
+/// `ELOOP`, since the kernel follows links itself. With `parent`, the key
+/// `stat` or `list` gave the folder it goes in, only an exclusive create is
+/// taken: the key is checked on the folder the walk opened and the file is
+/// made on that same descriptor, so a folder moved, replaced or swapped for a
+/// link meanwhile answers `ESTALE` and nothing is made.
 struct BrowserFolderOpen: BrowserFolderOperation {
     struct Owner: Decodable, Sendable {
         let mode: Int?
@@ -301,11 +305,13 @@ struct BrowserFolderOpen: BrowserFolderOperation {
     let exclusive: Bool?
     let mode: Int?
     let owner: Owner?
+    let parent: String?
 
-    var writes: Bool { [write, create, truncate, exclusive].contains(true) }
+    var writes: Bool { [write, create, truncate, exclusive].contains(true) || parent != nil }
 
     func perform(on folder: isolated BrowserFolderConnection) throws(BrowserFolderFailure) -> any Encodable & Sendable {
         let path = try BrowserFolderPath(path)
+        if parent != nil, create != true || exclusive != true || truncate == true { throw .invalid }
         guard writes else {
             let attr = try folder.at(path) { (directory, name) throws(BrowserFolderFailure) in
                 try BrowserFolderAttr(at: directory, name: name)
@@ -319,7 +325,10 @@ struct BrowserFolderOpen: BrowserFolderOperation {
         if create == true { flags |= O_CREAT }
         if exclusive == true { flags |= O_EXCL }
         if truncate == true { flags |= O_TRUNC }
-        let descriptor = try folder.at(path) { (directory, name) throws(BrowserFolderFailure) in
+        let parent = parent
+        let descriptor = try folder.at(path, failingWalkAs: parent.map { _ in .staleParent }) {
+            (directory, name) throws(BrowserFolderFailure) in
+            if let parent, try folder.keys.key(ofOpen: directory) != parent { throw .staleParent }
             let descriptor = openat(directory, name, flags, mode.value)
             guard descriptor >= 0 else { throw .last }
             return descriptor

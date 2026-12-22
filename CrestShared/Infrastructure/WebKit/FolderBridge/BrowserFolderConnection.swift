@@ -27,6 +27,9 @@ actor BrowserFolderConnection {
         /// A `mkdir` that names its parent's key is made in that folder or
         /// not at all.
         let checkedMkdir = true
+        /// An exclusive file create that names its parent's key is made in
+        /// that folder or not at all.
+        let checkedCreate = true
         let readonly: Bool
     }
 
