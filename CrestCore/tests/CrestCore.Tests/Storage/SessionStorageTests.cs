@@ -174,9 +174,7 @@ public sealed unsafe partial class BrowserContractsTests {
         AcceptWrites(directory.File);
 
         // A caller about to wait for the edit, as quitting does, has it written.
-        long pending = Assert.NotNull(app.Query(new PendingSave()).Revision);
-        var announced = DrainUntil(app, changes => changes.OfType<Saved>().Any(saved => saved.Revision >= pending));
-        Assert.Contains(announced, change => change is Saved saved && saved.Revision >= pending);
+        Flush(app);
         Assert.Null(app.Query(new PendingSave()).Revision);
         var stored = JsonNode.Parse(StoredParts(directory.File)["core"])!;
         Assert.Equal("Kept", stored["spaces"]![0]!["tabs"]![0]!["customTitle"]!.GetValue<string>());
@@ -440,9 +438,12 @@ public sealed unsafe partial class BrowserContractsTests {
         [.. app.Query(new RecordsToUpload(app.Query(new PendingUploads()).Records)).Records
             .Select(record => new UploadedRecord(new(record.Kind, record.Id), record.Version))];
 
-    /// Waits until everything `app` accepted is on disk, as a quit does.
+    /// Waits until everything `app` accepted is on disk, as a quit does. Asking
+    /// has the storage worker write it, and a write that finishes before the
+    /// answer leaves nothing pending. That answer is the same when nothing was
+    /// ever handed to the file, so the caller checks what the file holds.
     private static void Flush(CrestApp app) {
-        long pending = Assert.NotNull(app.Query(new PendingSave()).Revision);
+        if (app.Query(new PendingSave()).Revision is not { } pending) return;
         Assert.Contains(DrainUntil(app, changes => changes.OfType<Saved>().Any(saved => saved.Revision >= pending)),
             change => change is Saved saved && saved.Revision >= pending);
     }
