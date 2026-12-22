@@ -713,8 +713,10 @@ core no longer hosts, or that another engine hosts, changes nothing.
 - **Navigation.** A binding reports each navigation as it starts, commits,
   finishes or fails. The core records one visit per document when it finishes,
   because both engines know the title only then. A page with a tab updates the
-  tab's address and title and adds the visit to its Space's history in one
-  revision; a Quick Window or Peek page adds only the visit. Nothing is
+  tab's address when the document commits, so the history the page leaves
+  always matches its tab, then updates the title and adds the visit to its
+  Space's history in one revision when it finishes; a Quick Window or Peek
+  page adds only the visit. Nothing is
   recorded for a failed load, in a locked Space or one being deleted. A move
   within a document is a visit of its own when it reaches another page, and
   records nothing when only the fragment changes.

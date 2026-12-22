@@ -57,11 +57,52 @@ internal abstract record PageEdit(Guid PageId, Guid SpaceId, DateTimeOffset At) 
         return space with { Tabs = [.. space.Tabs.Select((existing, position) => position == index ? state : existing)] };
     }
 
+    /// Has `tab` show `url`, titled `title` when the page has one, and answers
+    /// what becomes of the image kept for its saved page. A tab leaving its
+    /// saved page keeps the image it wears for it, once that page's own icon
+    /// had arrived; otherwise the one kept before stays.
+    protected static SessionSavedImage? Show(BrowserTab tab, string url, string? title) {
+        var wearsSavedPageIcon = tab.State.WearsSavedPageIcon;
+        return tab.ObserveAppearance(url, title) && wearsSavedPageIcon
+            ? new(tab.Id, TabSavedImageChange.Keep, tab.State.SavedFaviconUrl)
+            : null;
+    }
+
     protected static int IndexOf(SpaceState space, Guid tabId) {
         for (var index = 0; index < space.Tabs.Count; index++)
             if (space.Tabs[index].Id == tabId) return index;
         return -1;
     }
+
+    #endregion
+}
+
+/// A page's document took effect at `Url`, or, when `SameDocument`, moved
+/// there within the document it shows. The page's tab takes the address at
+/// once and keeps the title and icon it has until the document finishes. A
+/// Start Page that keeps the page behind it stays up until then.
+internal sealed record CommittedAddressRecord(Guid PageId, Guid SpaceId, DateTimeOffset At, Guid TabId, string Url,
+    bool SameDocument) : PageEdit(PageId, SpaceId, At) {
+    #region Variables
+
+    /// A feed moves within its document with every post it shows.
+    public override Durability Durability => SameDocument ? Durability.Deferred : Durability.WriteBehind;
+
+    #endregion
+
+    #region Actions - Editing
+
+    public override (SpaceState Space, SessionFaviconUpdate? Favicon, SessionSavedImage? SavedImage)? Apply(SpaceState space,
+        DateTimeOffset now) {
+        var index = IndexOf(space, TabId);
+        if (index < 0) return null;
+        var tab = BrowserTab.Restore(space.Tabs[index]);
+        if (!tab.Content.IsWebPage) return (space, null, null);
+        var saved = Show(tab, Url, title: null);
+        return (Replacing(space, index, tab), null, saved);
+    }
+
+    public override IEnumerable<Change> Announced(Guid workspaceId) => [];
 
     #endregion
 }
@@ -90,11 +131,7 @@ internal sealed record NavigationRecord(Guid PageId, Guid SpaceId, DateTimeOffse
             var index = IndexOf(space, tabId);
             if (index < 0) return null;
             var tab = BrowserTab.Restore(space.Tabs[index]);
-            // A tab leaving its saved page keeps the image it wears for it, once
-            // that page's own icon had arrived; otherwise the one kept before stays.
-            var wearsSavedPageIcon = tab.State.WearsSavedPageIcon;
-            if (tab.ObserveAppearance(Url, Title) && wearsSavedPageIcon)
-                saved = new(tabId, TabSavedImageChange.Keep, tab.State.SavedFaviconUrl);
+            saved = Show(tab, Url, Title);
             // The icon belongs to the document, which now shows this address.
             if (Icon is { } icon && tab.WearPageIcon(Url, icon.Accent)) favicon = new(tabId, Adopts: true, PageId);
             space = Replacing(space, index, tab);
