@@ -106,12 +106,28 @@ extension BrowserPlatformPage {
             }
             return
         }
-        decisionHandler(
-            BrowserNavigationDecider.decidePolicy(
-                canShowMIMEType: navigationResponse.canShowMIMEType,
-                response: navigationResponse.response
-            )
+        let policy = BrowserNavigationDecider.decidePolicy(
+            canShowMIMEType: navigationResponse.canShowMIMEType,
+            response: navigationResponse.response
         )
+        if policy == .download { expectDownload(of: navigationResponse) }
+        decisionHandler(policy)
+    }
+
+    /// Remembers that Crest answers `navigationResponse` with a download, so
+    /// one WebKit loses is noticed. WebKit says how a navigation ended for the
+    /// main frame only, so an embedded frame's response can't be followed.
+    func expectDownload(of navigationResponse: WKNavigationResponse) {
+        guard navigationResponse.isForMainFrame else { return }
+        webKitEnginePage?.expectDownload(of: navigationResponse, navigation: activeNavigation)
+    }
+
+    /// Tells WebKit's downloads that `navigation` failed with `error` before
+    /// it showed a document, which is how one that became a download ends.
+    /// Runs before the page records the failure, which ends the navigation.
+    func reportDownloadNavigationEnded(_ navigation: WKNavigation?, error: any Error) {
+        webKitEnginePage?.downloadNavigationEnded(
+            navigation ?? activeNavigation, interrupted: PageFailure.isPolicyInterruption(error))
     }
 
     /// Lets the page's host retire the page when its first navigation became

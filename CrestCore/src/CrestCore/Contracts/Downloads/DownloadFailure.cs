@@ -22,9 +22,11 @@ public sealed class DownloadFailure {
         message: "This download was blocked because it came over an insecure connection.");
     public static readonly DownloadFailure BlockedByPolicy = new(name: "blockedByPolicy",
         message: "This download was blocked by a safety or organization policy.");
+    public static readonly DownloadFailure NotStarted = new(name: "notStarted",
+        message: "The download didn’t start. Try again from the page.");
 
     public static IReadOnlyList<DownloadFailure> All { get; } =
-        [Interrupted, Network, Server, NoSpace, FileAccess, FolderUnavailable, BlockedUnsafe, BlockedInsecure, BlockedByPolicy];
+        [Interrupted, Network, Server, NoSpace, FileAccess, FolderUnavailable, BlockedUnsafe, BlockedInsecure, BlockedByPolicy, NotStarted];
 
     #endregion
 

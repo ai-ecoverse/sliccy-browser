@@ -62,6 +62,38 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(new CancelEngineDownload(stranger, "7"), binding.Commands[^1]);
     }
 
+    /// An engine that lost a download before running it reports it failed with
+    /// nothing named as its cause. Should the engine run it after all, the same
+    /// record becomes the download, unless the person cleared it, which stops
+    /// the download.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ADownloadThatNeverStartedContinuesItsRecordUnlessThePersonClearedIt(bool clears) {
+        var (app, engine, binding, page, workspace, _, space, _) = LivePage();
+        using var disposal = app;
+        var profile = ProfileOf(app, workspace, space);
+        app.Report(engine, new EngineDownloadChanged(Transfer(profile, page, EngineDownloadState.Failed, total: 0)));
+        var lost = app.Drain();
+        var record = lost.OfType<DownloadUpdated>().Last().Download;
+        Assert.Equal((DownloadPhase.Failed, DownloadFailure.NotStarted), (record.Phase, record.Failure));
+        Assert.DoesNotContain(lost, change => change is DownloadStarted);
+
+        if (clears) app.Send(new RemoveDownload(record.Id));
+        app.Report(engine, new EngineDownloadChanged(Transfer(profile, page)));
+        var late = app.Drain();
+        if (clears) {
+            Assert.Empty(late);
+            Assert.Equal(new CancelEngineDownload(profile, "7"), binding.Commands[^1]);
+            return;
+        }
+        var started = late.OfType<DownloadUpdated>().Last().Download;
+        Assert.Equal((record.Id, DownloadPhase.Preparing, (DownloadFailure?)null), (started.Id, started.Phase, started.Failure));
+        Assert.Contains(new DownloadStarted(record.Id, page), late);
+        app.Report(engine, new EngineDownloadChanged(Transfer(profile, page, EngineDownloadState.Finished, received: 100)));
+        Assert.Equal(DownloadPhase.Finished, app.Drain().OfType<DownloadUpdated>().Last().Download.Phase);
+    }
+
     [Fact]
     public void AWarnedDownloadAsksToBeKeptAndThePersonsRowActionsReachTheEngine() {
         var (app, engine, binding, page, workspace, _, space, _) = LivePage();

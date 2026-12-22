@@ -226,18 +226,18 @@ extension BrowserPage: WKNavigationDelegate {
             in: webView
         )
         startDownload(
-            download, in: webView,
+            download, in: webView, response: navigationResponse,
             isUserInitiated: feedbackSource != nil,
             feedbackSource: feedbackSource)
         discardDownloadOnlySurfaceIfNeeded()
     }
 
     /// Hands a download the page's web view started to WebKit's binding, which
-    /// runs it as the engine's own. Once the core says it began, the page
-    /// shows it leaving, from the link the person clicked when the pointer
-    /// has left the page.
+    /// runs it as the engine's own, for the `response` it came from. Once the
+    /// core says it began, the page shows it leaving, from the link the person
+    /// clicked when the pointer has left the page.
     func startDownload(
-        _ download: WKDownload, in webView: WKWebView, isUserInitiated: Bool,
+        _ download: WKDownload, in webView: WKWebView, response: WKNavigationResponse? = nil, isUserInitiated: Bool,
         feedbackSource: BrowserDownloadFeedbackSource? = nil
     ) {
         guard let webKitPage = webKitAdapter?.webKitPage else {
@@ -245,7 +245,7 @@ extension BrowserPage: WKNavigationDelegate {
             return
         }
         startedDownloadSource = feedbackSource
-        webKitPage.startDownload(download, isUserInitiated: isUserInitiated)
+        webKitPage.startDownload(download, response: response, isUserInitiated: isUserInitiated)
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
@@ -336,6 +336,7 @@ extension BrowserPage: WKNavigationDelegate {
             linkDrag?.didFinishNavigation()
         }
         httpAuthenticationSession.authenticationFailed()
+        reportDownloadNavigationEnded(navigation, error: error)
         recordNavigationFailure(
             error,
             replacedDocument: false,

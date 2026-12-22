@@ -89,7 +89,7 @@ final class WebKitEngineBinding: EngineBinding {
     /// The content rules every page this binding builds applies, compiled once.
     let contentRules: WebKitContentRules
     /// The files this binding's pages download, which the core records.
-    private(set) lazy var downloads = WebKitDownloads(binding: self)
+    private(set) lazy var downloads = WebKitDownloads(binding: self, clock: clock)
     /// The pages' direct path to the views this binding built.
     private(set) lazy var enginePages = WebKitEnginePages(binding: self)
     /// The pages this binding built, while their owners keep them.
@@ -112,18 +112,22 @@ final class WebKitEngineBinding: EngineBinding {
     /// The page built ahead for the next page the core opens in its profile,
     /// until one takes it or the binding lets it go.
     private var readyPage: WebKitReadyPage?
+    /// What the binding's downloads time their waits by.
+    private let clock: any Clock<Duration>
 
     // MARK: - Initializers
 
     /// A binding whose profiles' stores `profileStores` removes, which keeps
     /// every profile in memory when `keepsProfilesInMemory`, and whose pages'
     /// content rules `contentRuleLists` compiles; nil compiles the core's
-    /// rules as the launch allows.
+    /// rules as the launch allows. `clock` times what its downloads wait for.
     init(
         profileStores: any BrowserEngineProfileRemoving = WebKitBrowserWebsiteDataStoreRemover(),
         keepsProfilesInMemory: Bool = BrowserLaunchEnvironment.current.usesEphemeralProfileStorage,
-        contentRuleLists: (any BrowserContentRuleListProviding)? = nil
+        contentRuleLists: (any BrowserContentRuleListProviding)? = nil,
+        clock: any Clock<Duration> = ContinuousClock()
     ) {
+        self.clock = clock
         self.profileStores = profileStores
         self.keepsProfilesInMemory = keepsProfilesInMemory
         contentRules = WebKitContentRules(provider: contentRuleLists)

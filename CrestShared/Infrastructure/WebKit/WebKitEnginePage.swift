@@ -189,15 +189,35 @@ final class WebKitEnginePage: EngineHostedPage {
 
     // MARK: - Actions - Downloads
 
+    /// Tells the binding the page answered `response`, which `navigation`
+    /// loads, with a download WebKit has yet to hand over.
+    func expectDownload(of response: WKNavigationResponse, navigation: WKNavigation?) {
+        binding?.downloads.expect(response, of: navigation, from: self)
+    }
+
+    /// Tells the binding `navigation` ended without a document: `interrupted`
+    /// as one that became a download is, or another way.
+    func downloadNavigationEnded(_ navigation: WKNavigation?, interrupted: Bool) {
+        guard let downloads = binding?.downloads else { return }
+        if interrupted {
+            downloads.interrupted(navigation, on: id)
+        } else {
+            downloads.abandoned(navigation, on: id)
+        }
+    }
+
     /// Hands the core a download the page's web view started, which the
-    /// binding runs as WebKit's own. `isUserInitiated` counts it as the
-    /// person's when a trusted gesture of theirs started it.
-    func startDownload(_ download: WKDownload, isUserInitiated: Bool = false) {
+    /// binding runs as WebKit's own, and which `response` became when a
+    /// navigation started it. `isUserInitiated` counts it as the person's when
+    /// a trusted gesture of theirs started it.
+    func startDownload(
+        _ download: WKDownload, response: WKNavigationResponse? = nil, isUserInitiated: Bool = false
+    ) {
         guard let binding else {
             download.cancel { _ in }
             return
         }
-        binding.downloads.start(download, from: self, isUserInitiated: isUserInitiated)
+        binding.downloads.start(download, from: self, response: response, isUserInitiated: isUserInitiated)
     }
 
     /// Starts a new automatic-download sequence for the page, whose document

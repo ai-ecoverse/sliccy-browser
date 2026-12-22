@@ -4,7 +4,9 @@ namespace CrestCore.Contracts;
 
 /// An engine download started, progressed, finished or failed. The core
 /// records it in the download ledger, in the Space its page or profile belongs
-/// to, and asks the person to keep a file the engine warned about.
+/// to, and asks the person to keep a file the engine warned about. One whose
+/// first report is a failure with nothing named as its cause never started; a
+/// later report that the engine runs it starts the same record.
 public sealed record EngineDownloadChanged(EngineDownload Download) : EngineDownloadEvent(Download) {
     #region Actions - Downloads
 
@@ -19,6 +21,8 @@ public sealed record EngineDownloadChanged(EngineDownload Download) : EngineDown
             download.ResumeRequested = false;
             if (!download.IsLive && stage.IsUnderway) engineDownloads.Resume(download, turn.Changes);
         }
+        if (download.NeverStarted && stage.Runs && !engineDownloads.StartLate(download, Download, turn.Changes))
+            turn.Issue(engine, new CancelEngineDownload(Download.ProfileId, Download.DownloadId));
         if (!download.IsLive) return;
         download.LastReport = Download;
         if (Download.Path is { Length: > 0 } path) {

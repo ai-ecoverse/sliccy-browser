@@ -37,6 +37,9 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
         /// can accept another transfer report.
         public bool IsLive { get; set; } = true;
         public bool ResumeRequested { get; set; }
+        /// The engine reported it failed before it ever ran it, so its first
+        /// report that it runs it after all starts it.
+        public bool NeverStarted { get; set; }
         public EngineDownload? LastReport { get; set; }
         /// The warning the approval waiting on the person is about, or the
         /// blocked download a retry replays.
@@ -129,17 +132,36 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
         var key = (engine, reported.ProfileId, reported.DownloadId);
         if (tracked.TryGetValue(key, out var known)) return known;
         if (SpaceOf(reported) is null) return null;
-        var download = new Tracked(engine, reported.ProfileId, reported.DownloadId, ids.Next()) { Owner = OwnerOf(reported) };
+        var download = new Tracked(engine, reported.ProfileId, reported.DownloadId, ids.Next()) {
+            Owner = OwnerOf(reported),
+            NeverStarted = EngineDownloadStage.NeverStarted(reported)
+        };
         tracked[key] = download;
         byDownload[download.DownloadId] = download;
         // A download the engine restored from an earlier run is already known to the person.
         Record(new BeginDownload(download.DownloadId, reported.ProfileId, DownloadFilename.Safe(reported.Filename),
             reported.StartedAt == default ? now : reported.StartedAt, reported.Restored), changes);
-        // One the ledger took that began on a page of its Space leaves from that page.
+        if (!download.NeverStarted) PublishStart(download, reported, changes);
+        return download;
+    }
+
+    /// Starts `download`, which failed before its engine ran it, now that
+    /// `reported` says the engine runs it after all: the same record becomes
+    /// the download. False when the person cleared that record.
+    internal bool StartLate(Tracked download, EngineDownload reported, ChangeFeed changes) {
+        download.NeverStarted = false;
+        if (downloads.Ledger.StartLate(download.DownloadId) is not { } started) return false;
+        downloads.Updated(started, changes);
+        download.IsLive = true;
+        PublishStart(download, reported, changes);
+        return true;
+    }
+
+    /// One the ledger took that began on a page of its Space leaves from that page.
+    private void PublishStart(Tracked download, EngineDownload reported, ChangeFeed changes) {
         if (!reported.Restored && reported.SourcePageId is { } page && PageSpaceOf(reported) is not null
             && downloads.Ledger.IndexOf(download.DownloadId) >= 0)
             changes.Publish(new DownloadStarted(download.DownloadId, page));
-        return download;
     }
 
     #endregion
@@ -353,10 +375,11 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     /// A monotonic clock in seconds, which transfer rates are measured by.
     internal static double Uptime => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
-    /// Why a download the engine stopped failed: the warning it was blocked
-    /// for, else what interrupted it.
-    internal static DownloadFailure FailureOf(EngineDownload reported) =>
-        reported.Warning is { } warning ? DownloadWarning.Of(warning).Failure
+    /// Why `download`, which the engine reported it stopped, failed: it never
+    /// started, or else the warning it was blocked for or what interrupted it.
+    internal static DownloadFailure FailureOf(Tracked download, EngineDownload reported) =>
+        download.NeverStarted ? DownloadFailure.NotStarted
+        : reported.Warning is { } warning ? DownloadWarning.Of(warning).Failure
         : reported.Interruption is { } interruption ? EngineDownloadStop.Of(interruption).Failure
         : DownloadFailure.Interrupted;
 
