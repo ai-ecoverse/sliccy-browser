@@ -72,7 +72,7 @@ struct BrowserFolderStat: BrowserFolderOperation {
 
     func perform(on folder: isolated BrowserFolderConnection) throws(BrowserFolderFailure) -> any Encodable & Sendable {
         try folder.at(BrowserFolderPath(path)) { (directory, name) throws(BrowserFolderFailure) in
-            try BrowserFolderAttr(at: directory, name: name)
+            try BrowserFolderAttr(at: directory, name: name, keys: folder.keys)
         }
     }
 }
@@ -101,25 +101,33 @@ struct BrowserFolderList: BrowserFolderOperation {
             let name = withUnsafeBytes(of: entry.pointee.d_name) { bytes in
                 String(decoding: bytes.prefix(Int(entry.pointee.d_namlen)), as: UTF8.self)
             }
-            guard name != ".", name != "..", let attr = try? BrowserFolderAttr(at: listed, name: name) else {
-                continue
-            }
+            guard name != ".", name != "..",
+                let attr = try? BrowserFolderAttr(at: listed, name: name, keys: folder.keys)
+            else { continue }
             entries.append(BrowserFolderAnswer.Entry(name: name, attr: attr))
         }
         return BrowserFolderAnswer.Listing(entries: entries)
     }
 }
 
-/// `{op: "mkdir", path, mode?}`: one new folder, not its parents.
+/// `{op: "mkdir", path, mode?, parent?}`: one new folder, not its parents.
+/// With `parent`, the key `stat` or `list` gave the folder it goes in, it is
+/// made in that folder or not at all: the key is checked on the folder the
+/// walk opened, and the folder is made on that same descriptor, so a folder
+/// moved or swapped for a link meanwhile answers `ESTALE` and nothing is made.
 struct BrowserFolderMakeDirectory: BrowserFolderOperation {
     let path: String
     let mode: Int?
+    let parent: String?
 
     func perform(on folder: isolated BrowserFolderConnection) throws(BrowserFolderFailure) -> any Encodable & Sendable {
         let path = try BrowserFolderPath(path)
         guard !path.isRoot else { throw BrowserFolderFailure(errno: EEXIST) }
         let mode = try BrowserFolderMode(mode ?? 0o777)
-        try folder.at(path) { (directory, name) throws(BrowserFolderFailure) in
+        let parent = parent
+        try folder.at(path, failingWalkAs: parent.map { _ in .staleParent }) {
+            (directory, name) throws(BrowserFolderFailure) in
+            if let parent, try folder.keys.key(ofOpen: directory) != parent { throw .staleParent }
             guard mkdirat(directory, name, mode.value) == 0 else { throw .last }
         }
         folder.changes.changed([path])
