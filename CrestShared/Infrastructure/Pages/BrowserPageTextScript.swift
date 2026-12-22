@@ -9,10 +9,19 @@ enum BrowserPageTextScript {
     /// Markdown, within `limit` characters, as `{url, title, text,
     /// truncated}`: headings, paragraphs, list items, quotes, code and links,
     /// leaving out what the page hides and every form field's value, a
-    /// password's above all.
-    static func markdown(limit: Int) -> String {
+    /// password's above all. With `linkToken`, each link's destination is
+    /// spelled `<linkToken>N`, the Nth of the `links` the answer adds, so a
+    /// caller can clean every address before it leaves Crest.
+    static func markdown(limit: Int, linkToken: String? = nil) -> String {
         """
         const limit = \(limit);
+        const linkToken = \(json(linkToken));
+        const links = [];
+        const destination = (href) => {
+          if (linkToken === null) return href;
+          links.push(href);
+          return linkToken + (links.length - 1);
+        };
         const skipped = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "SVG", "CANVAS", "IFRAME", "INPUT",
           "TEXTAREA", "SELECT", "OPTION"]);
         const blocks = new Set(["P", "DIV", "SECTION", "ARTICLE", "MAIN", "HEADER", "FOOTER", "ASIDE", "NAV",
@@ -39,7 +48,7 @@ enum BrowserPageTextScript {
           if (node.nodeType === Node.TEXT_NODE) return node.textContent.replace(/\\s+/g, " ");
           if (node.nodeType !== Node.ELEMENT_NODE || skipped.has(node.tagName) || hidden(node)) return "";
           const text = [...node.childNodes].map(inline).join("");
-          if (node.tagName === "A" && node.href && text.trim()) return `[${text.trim()}](${node.href})`;
+          if (node.tagName === "A" && node.href && text.trim()) return `[${text.trim()}](${destination(node.href)})`;
           if (node.tagName === "IMG") return node.alt ? `![${node.alt}]` : "";
           if (node.tagName === "CODE") return text ? "`" + text + "`" : "";
           if (node.tagName === "BR") return "\\n";
@@ -70,7 +79,14 @@ enum BrowserPageTextScript {
           }
         };
         if (document.body) walk(document.body, -1);
-        return { url: location.href, title: document.title, text: out.join("").replace(/\\n{3,}/g, "\\n\\n").trim(), truncated };
+        return { url: location.href, title: document.title, text: out.join("").replace(/\\n{3,}/g, "\\n\\n").trim(), truncated,
+          links };
         """
+    }
+
+    private static func json(_ value: String?) -> String {
+        guard let value else { return "null" }
+        let data = (try? JSONEncoder().encode(value)) ?? Data("null".utf8)
+        return String(decoding: data, as: UTF8.self)
     }
 }

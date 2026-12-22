@@ -68,6 +68,10 @@ extension BrowserMacAgents: BrowserAutomationWindows {
 
     // MARK: - Actions - Windows
 
+    /// The Mac opens a browser window for what a shortcut asks when none is
+    /// open, so it never waits for one.
+    func awaitWindow() async {}
+
     func openTab(_ url: URL, in spaceID: UUID, shows: Bool) throws -> UUID {
         let space = try ownSpace(spaceID)
         guard

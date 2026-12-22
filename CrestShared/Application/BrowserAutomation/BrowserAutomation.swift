@@ -36,6 +36,7 @@ final class BrowserAutomation {
     private static let toolTimeout = Duration.seconds(60)
     /// The most of a page's text a shortcut reads.
     private static let textLimit = 100_000
+    private static let unfocusedSpaceKey = "automation.unfocusedSpace"
 
     // MARK: - Variables
 
@@ -43,8 +44,19 @@ final class BrowserAutomation {
     private var isStopped = false
     private var waiting: [UUID: CheckedContinuation<(any BrowserAutomationWindows)?, Never>] = [:]
     /// The Space the window in front showed before a Focus showed another,
-    /// which it shows again once the Focus ends.
-    private var unfocusedSpaceID: UUID?
+    /// which it shows again once the Focus ends, even after Crest relaunched
+    /// in between. It stays on this device.
+    private var unfocusedSpaceID: UUID? {
+        get { defaults.string(forKey: Self.unfocusedSpaceKey).flatMap(UUID.init(uuidString:)) }
+        set { defaults.set(newValue?.uuidString, forKey: Self.unfocusedSpaceKey) }
+    }
+    private let defaults: UserDefaults
+
+    // MARK: - Initializers
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
 
     // MARK: - Actions - Lifecycle
 
@@ -82,6 +94,7 @@ final class BrowserAutomation {
     /// The tab the window in front shows, when it is one automations may use.
     func shownTab() async throws -> AutomationTab {
         let windows = try await pages()
+        await windows.awaitWindow()
         guard let tabID = windows.shownTabID, let tab = try await tabs().first(where: { $0.tabID == tabID }) else {
             throw BrowserAutomationFailure.noShownTab
         }
@@ -103,6 +116,7 @@ final class BrowserAutomation {
     /// without one, shown in front when `shows`, and answers the tab.
     func openTab(_ url: URL, in spaceID: UUID?, shows: Bool) async throws -> AutomationTab {
         let windows = try await pages()
+        await windows.awaitWindow()
         guard ExternalWebLink.accepts(url) else { throw BrowserAutomationFailure.unsupportedAddress }
         let space = try await openableSpace(spaceID ?? windows.shownSpaceID)
         let tabID = try windows.openTab(url, in: space.spaceID, shows: shows)
@@ -115,6 +129,7 @@ final class BrowserAutomation {
     /// Shows tab `tabID` in front.
     func showTab(_ tabID: UUID) async throws {
         let windows = try await pages()
+        await windows.awaitWindow()
         let tab = try await usableTab(tabID)
         try windows.showTab(tab.tabID, in: tab.spaceID)
     }
@@ -144,6 +159,7 @@ final class BrowserAutomation {
     /// when it is locked, as showing it any other way does.
     func showSpace(_ spaceID: UUID) async throws {
         let windows = try await pages()
+        await windows.awaitWindow()
         guard try await spaces().contains(where: { $0.spaceID == spaceID }) else {
             throw BrowserAutomationFailure.spaceUnavailable
         }
@@ -154,6 +170,7 @@ final class BrowserAutomation {
     /// ends, the Space the window showed before.
     func focus(on spaceID: UUID?) async throws {
         let windows = try await pages()
+        await windows.awaitWindow()
         guard let spaceID else {
             if let unfocused = unfocusedSpaceID { try? await showSpace(unfocused) }
             unfocusedSpaceID = nil
@@ -168,6 +185,7 @@ final class BrowserAutomation {
     /// Opens private browsing in front, at `url` when one is given.
     func openPrivateWindow(at url: URL?) async throws {
         let windows = try await pages()
+        await windows.awaitWindow()
         if let url, !ExternalWebLink.accepts(url) { throw BrowserAutomationFailure.unsupportedAddress }
         try windows.openPrivateWindow(at: url)
     }
@@ -176,6 +194,7 @@ final class BrowserAutomation {
     /// front without one.
     func openQuickWindow(_ url: URL, in spaceID: UUID?) async throws {
         let windows = try await pages()
+        await windows.awaitWindow()
         guard ExternalWebLink.accepts(url) else { throw BrowserAutomationFailure.unsupportedAddress }
         let space = try await openableSpace(spaceID ?? windows.shownSpaceID)
         try windows.openQuickWindow(url, in: space.spaceID)
@@ -184,6 +203,7 @@ final class BrowserAutomation {
     /// Opens `url` in Peek over the tab the window in front shows.
     func openPeek(_ url: URL) async throws {
         let windows = try await pages()
+        await windows.awaitWindow()
         guard ExternalWebLink.accepts(url) else { throw BrowserAutomationFailure.unsupportedAddress }
         let tab = try await shownTab()
         try windows.openPeek(url, over: tab.tabID, in: tab.spaceID)
@@ -202,13 +222,35 @@ final class BrowserAutomation {
 
     /// The readable text of the page of tab `tabID` as Markdown, read in a
     /// world of Crest's own, which loads the page when it isn't loaded.
+    /// Every link's destination leaves Crest as Super Copy cleans it, and a
+    /// destination Super Copy can't clean leaves as nothing.
     func pageText(in tabID: UUID) async throws -> String {
-        try await onPage(tabID, of: try await pages()) { page in
-            let read = try await page.read(BrowserPageTextScript.markdown(limit: Self.textLimit), timeout: .seconds(15))
-            guard case .string(let text)? = try? JSONDecoder().decode(DevToolsValue.self, from: read)["text"] else {
-                throw BrowserAutomationFailure.unreadable
+        let pages = try await pages()
+        let core = pages.core
+        // A token no page can guess, so text a page writes is never taken
+        // for a link.
+        let token = "crest-link-\(UUID().uuidString.lowercased())-"
+        return try await onPage(tabID, of: pages) { page in
+            let read = try await page.read(
+                BrowserPageTextScript.markdown(limit: Self.textLimit, linkToken: token), timeout: .seconds(15))
+            let answer = try? JSONDecoder().decode(DevToolsValue.self, from: read)
+            guard case .string(let text)? = answer?["text"] else { throw BrowserAutomationFailure.unreadable }
+            guard case .array(let links)? = answer?["links"] else { return text }
+            var cleaned = text
+            // The highest numbers first, so a token never matches the start
+            // of a longer one.
+            for (index, link) in links.enumerated().reversed() {
+                let address: String =
+                    if case .string(let href) = link, let url = URL(string: href),
+                        let copied = core.linkToCopy(url).url
+                    {
+                        copied.absoluteString
+                    } else {
+                        ""
+                    }
+                cleaned = cleaned.replacingOccurrences(of: "\(token)\(index)", with: address)
             }
-            return text
+            return cleaned
         }
     }
 

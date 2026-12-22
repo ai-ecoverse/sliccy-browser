@@ -68,6 +68,9 @@ final class MobileBrowserAutomation: BrowserAutomationWindows {
 
     // MARK: - Static Variables
 
+    /// How long a shortcut waits for a window scene to come up at most.
+    private static let windowTimeout = Duration.seconds(10)
+
     /// How long a page takes to show a document at most before Crest reads
     /// it anyway.
     private static let settleTimeout = Duration.seconds(15)
@@ -83,6 +86,9 @@ final class MobileBrowserAutomation: BrowserAutomationWindows {
     private var tabWork: [UUID: Task<Void, Never>] = [:]
     /// The window scene the person brought to the front last.
     private weak var frontWindow: MobileBrowserWindowSceneModel?
+    /// The shortcuts waiting for a window scene to come up, as on a launch
+    /// for a shortcut.
+    private var waitingForWindow: [UUID: CheckedContinuation<Void, Never>] = [:]
 
     var shownSpaceID: UUID? { frontWindow?.automationShownSpaceID }
     var shownTabID: UUID? { frontWindow?.automationShownTabID }
@@ -101,6 +107,21 @@ final class MobileBrowserAutomation: BrowserAutomationWindows {
     /// brought it to the front.
     func windowDidBecomeActive(_ window: MobileBrowserWindowSceneModel) {
         frontWindow = window
+        let waiting = waitingForWindow
+        waitingForWindow = [:]
+        for continuation in waiting.values { continuation.resume() }
+    }
+
+    func awaitWindow() async {
+        guard frontWindow == nil else { return }
+        await withCheckedContinuation { continuation in
+            let id = UUID()
+            waitingForWindow[id] = continuation
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: Self.windowTimeout)
+                self?.waitingForWindow.removeValue(forKey: id)?.resume()
+            }
+        }
     }
 
     /// Lets go of `window` as it closes.

@@ -24,6 +24,10 @@ protocol BrowserAutomationPages: AnyObject, Sendable {
 /// and tabs a shortcut may use is `BrowserAutomation`'s to decide first.
 @MainActor
 protocol BrowserAutomationWindows: BrowserAutomationPages {
+    /// Returns once a window can show what a shortcut asks, or after a while
+    /// when none comes, as while Crest still opens its first window.
+    func awaitWindow() async
+
     /// The Space and tab the window in front shows of the person's own
     /// session, or nil while it shows private browsing or nothing.
     var shownSpaceID: UUID? { get }

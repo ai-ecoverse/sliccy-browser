@@ -314,7 +314,8 @@ final class BrowserAgentPageToolsTests: XCTestCase {
     }
 
     /// A shortcut opens a tab in the background, reads its page's text in a
-    /// world of Crest's own, never a field's value, and closes it, but
+    /// world of Crest's own, never a field's value, with its links cleaned as
+    /// Super Copy cleans them, and closes it, but
     /// never closes a pinned tab, which stays the person's.
     func testAShortcutReadsAPagesTextAndClosesOnlyAnOpenTab() async throws {
         let fixture = try BrowserAgentFixture()
@@ -328,6 +329,7 @@ final class BrowserAgentPageToolsTests: XCTestCase {
             URLRequest(url: address),
             responseHTML: """
                 <!doctype html><h1>Notes</h1><p>Buy milk.</p>
+                <p><a href="https://shop.crest.test/item?id=7&utm_source=news">Item</a></p>
                 <form><input type="password" value="hunter2"><input value="draft"></form>
                 """)
         try await waitUntil("the notes page") { page.live.url != nil && !page.live.isLoading }
@@ -337,6 +339,9 @@ final class BrowserAgentPageToolsTests: XCTestCase {
         XCTAssertTrue(text.contains("Buy milk."))
         XCTAssertFalse(text.contains("hunter2"))
         XCTAssertFalse(text.contains("draft"))
+        // A link's address leaves Crest as Super Copy cleans it.
+        XCTAssertTrue(text.contains("[Item](https://shop.crest.test/item?id=7)"), text)
+        XCTAssertFalse(text.contains("utm_source"))
 
         let pinned = try await automation.openTab(address, in: fixture.space.id, shows: false)
         fixture.application.browser.pinTab(pinned.tabID)
