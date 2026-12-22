@@ -37,9 +37,11 @@ struct BrowserFolderPath: Sendable {
 
     /// Runs `body` with a descriptor of the folder this path is in, opened
     /// from `root` without following a link, and the path's last component,
-    /// `.` for the folder itself. A link or a file on the way is refused.
+    /// `.` for the folder itself. A link or a file on the way is refused, as
+    /// `walkFailure` when one is given.
     func withParent<T>(
-        in root: Int32, _ body: (Int32, String) throws(BrowserFolderFailure) -> T
+        in root: Int32, failingWalkAs walkFailure: BrowserFolderFailure? = nil,
+        _ body: (Int32, String) throws(BrowserFolderFailure) -> T
     ) throws(BrowserFolderFailure) -> T {
         guard let last = components.last else { return try body(root, ".") }
         var directory = root
@@ -49,7 +51,7 @@ struct BrowserFolderPath: Sendable {
             guard next >= 0 else {
                 let failure = BrowserFolderFailure.last
                 let isLink = (try? BrowserFolderAttr(at: directory, name: component))?.isSymlink == true
-                throw isLink ? BrowserFolderFailure(errno: ELOOP) : failure
+                throw walkFailure ?? (isLink ? BrowserFolderFailure(errno: ELOOP) : failure)
             }
             if directory != root { Darwin.close(directory) }
             directory = next

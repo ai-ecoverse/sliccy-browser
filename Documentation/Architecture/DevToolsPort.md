@@ -340,9 +340,17 @@ the same errno names as `code`. Paths are relative to the folder, and a path
 that climbs out is `EACCES`. Crest opens a path one folder at a time from a
 descriptor of the picked folder and never follows a link, so a link on the way
 is `ELOOP`, and nothing a page swaps in meanwhile leads outside. The kernel
-follows links itself. A mode outside `0o7777`, or a time more than about 285 years from 1970, is `EINVAL`. Reads and
-writes move at most 1 MiB, as base64. A read-only transport refuses every
-change with `EROFS`.
+follows links itself. A mode outside `0o7777`, or a time more than about 285
+years from 1970, is `EINVAL`. Reads and writes move at most 1 MiB, as base64. A
+read-only transport refuses every change with `EROFS`.
+
+Every folder's attr carries a `directoryKey`: the connection's own scope, then
+the folder's device, inode and birth time, so a folder made in place of a
+deleted one gets a new key. The transport grants `checkedMkdir`: a `mkdir` that
+names a `parent` key checks it on the descriptor the walk opened and makes the
+folder on that same descriptor. A parent that moved, was replaced or became a
+link answers `ESTALE`, and nothing is made. This is what lets the kernel's root
+create folders below a mount another user owns.
 
 The watch reports the changes the page makes and those other apps make through
 file coordination. A page can only be answered, not sent something, so it asks

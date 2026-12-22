@@ -3,7 +3,8 @@ import Foundation
 
 /// What the hostfs protocol says about a file, a folder or a link: its kind,
 /// size, modification time in milliseconds, permission bits, inode, and an
-/// etag that changes whenever its contents might have.
+/// etag that changes whenever its contents might have. A folder also carries
+/// the key a checked `mkdir` names it by as its parent.
 struct BrowserFolderAttr: Encodable, Equatable, Sendable {
     // MARK: - Variables
 
@@ -13,13 +14,16 @@ struct BrowserFolderAttr: Encodable, Equatable, Sendable {
     let mode: Int
     let ino: UInt64
     let etag: String
+    /// The folder's key, for a folder read through a connection.
+    let directoryKey: String?
 
     var isDirectory: Bool { kind == "directory" }
     var isSymlink: Bool { kind == "symlink" }
 
     // MARK: - Initializers
 
-    init(_ status: stat) {
+    /// What `status` says, with the key `keys` gives a folder.
+    init(_ status: stat, keys: BrowserFolderKeys? = nil) {
         switch status.st_mode & S_IFMT {
         case S_IFDIR: kind = "directory"
         case S_IFLNK: kind = "symlink"
@@ -35,14 +39,15 @@ struct BrowserFolderAttr: Encodable, Equatable, Sendable {
         mode = Int(status.st_mode & 0o7777)
         ino = UInt64(status.st_ino)
         etag = "\(size)-\(seconds).\(nanoseconds)-\(ino)"
+        directoryKey = kind == "directory" ? keys?.key(of: status) : nil
     }
 
     /// What `fstatat` says about `name` in the folder `directory`: a link
     /// itself, never what it names.
-    init(at directory: Int32, name: String) throws(BrowserFolderFailure) {
+    init(at directory: Int32, name: String, keys: BrowserFolderKeys? = nil) throws(BrowserFolderFailure) {
         var status = stat()
         guard fstatat(directory, name, &status, AT_SYMLINK_NOFOLLOW) == 0 else { throw .last }
-        self.init(status)
+        self.init(status, keys: keys)
     }
 
     /// What `fstat` says about the open file `descriptor`.

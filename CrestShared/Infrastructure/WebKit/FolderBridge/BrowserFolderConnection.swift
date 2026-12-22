@@ -24,6 +24,9 @@ actor BrowserFolderConnection {
         let caseInsensitive: Bool
         let normalization = "nfd-insensitive"
         let ranges = true
+        /// A `mkdir` that names its parent's key is made in that folder or
+        /// not at all.
+        let checkedMkdir = true
         let readonly: Bool
     }
 
@@ -38,6 +41,8 @@ actor BrowserFolderConnection {
 
     nonisolated let capabilities: Capabilities
     nonisolated let changes: BrowserFolderChanges
+    /// The keys this connection gives its folders.
+    nonisolated let keys = BrowserFolderKeys()
     /// A descriptor of the folder, which every path is opened from.
     let root: Int32
     let isReadOnly: Bool
@@ -161,9 +166,10 @@ actor BrowserFolderConnection {
     /// Runs `body` with a descriptor of the folder `path` is in and its last
     /// component, opened from the folder without following a link.
     func at<T>(
-        _ path: BrowserFolderPath, _ body: (Int32, String) throws(BrowserFolderFailure) -> T
+        _ path: BrowserFolderPath, failingWalkAs walkFailure: BrowserFolderFailure? = nil,
+        _ body: (Int32, String) throws(BrowserFolderFailure) -> T
     ) throws(BrowserFolderFailure) -> T {
-        try path.withParent(in: root, body)
+        try path.withParent(in: root, failingWalkAs: walkFailure, body)
     }
 
     private func handle(_ fh: Int) throws(BrowserFolderFailure) -> Handle {

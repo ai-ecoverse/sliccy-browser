@@ -36,6 +36,7 @@ struct BrowserFolderFailure: Error, Equatable, Sendable {
     static let badHandle = Self(code: "EBADF", message: "no such open file")
     static let tooManyHandles = Self(code: "EMFILE", message: "too many open files")
     static let stale = Self(code: "ESTALE", message: "the file changed while it was being read")
+    static let staleParent = Self(code: "ESTALE", message: "the parent folder changed since it was looked up")
 
     // MARK: - Variables
 

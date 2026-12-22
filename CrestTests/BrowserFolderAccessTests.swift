@@ -5,7 +5,8 @@ import XCTest
 /// A folder a person hands a page reaches only that page's origin in that
 /// Space, and a page never reaches past the folder: not by climbing out, not
 /// through a link inside it, and not by writing through a read-only grant.
-/// A value no file can hold is refused, not trapped on.
+/// A value no file can hold is refused, not trapped on, and a checked `mkdir`
+/// is made only in the folder its parent key names.
 @MainActor
 final class BrowserFolderAccessTests: XCTestCase {
     private var root: URL!
@@ -80,7 +81,7 @@ final class BrowserFolderAccessTests: XCTestCase {
             let attr = try await connection.perform(BrowserFolderStat(path: ""))
             XCTAssertEqual((attr as? BrowserFolderAttr)?.mtime, mtime)
         }
-        await assertRefused(connection, BrowserFolderMakeDirectory(path: "made", mode: -1), with: "EINVAL")
+        await assertRefused(connection, BrowserFolderMakeDirectory(path: "made", mode: -1, parent: nil), with: "EINVAL")
         XCTAssertFalse(FileManager.default.fileExists(atPath: outside.appendingPathComponent("new.txt").path))
     }
 
@@ -88,7 +89,7 @@ final class BrowserFolderAccessTests: XCTestCase {
         let connection = try BrowserFolderConnection(url: root, readonly: true)
         defer { Task { await connection.close() } }
 
-        await assertRefused(connection, BrowserFolderMakeDirectory(path: "made", mode: nil), with: "EROFS")
+        await assertRefused(connection, BrowserFolderMakeDirectory(path: "made", mode: nil, parent: nil), with: "EROFS")
         await assertRefused(
             connection,
             BrowserFolderOpen(
@@ -97,6 +98,32 @@ final class BrowserFolderAccessTests: XCTestCase {
         await assertRefused(connection, BrowserFolderUnlink(path: "escape"), with: "EROFS")
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("made").path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("new.txt").path))
+    }
+
+    func testACheckedMkdirMakesTheFolderOnlyInTheParentItNames() async throws {
+        let connection = try BrowserFolderConnection(url: root, readonly: false)
+        defer { Task { await connection.close() } }
+        let sub = root.appendingPathComponent("sub")
+        try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: false)
+        let stat = try await connection.perform(BrowserFolderStat(path: "sub"))
+        let key = try XCTUnwrap((stat as? BrowserFolderAttr)?.directoryKey)
+
+        _ = try await connection.perform(BrowserFolderMakeDirectory(path: "sub/made", mode: nil, parent: key))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sub.appendingPathComponent("made").path))
+
+        // The folder moved and another took its name: the old key names neither.
+        try FileManager.default.moveItem(at: sub, to: root.appendingPathComponent("moved"))
+        try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: false)
+        await assertRefused(
+            connection, BrowserFolderMakeDirectory(path: "sub/stale", mode: nil, parent: key), with: "ESTALE")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: sub.appendingPathComponent("stale").path))
+
+        // The folder became a link out of the mounted folder.
+        try FileManager.default.removeItem(at: sub)
+        try FileManager.default.createSymbolicLink(at: sub, withDestinationURL: outside)
+        await assertRefused(
+            connection, BrowserFolderMakeDirectory(path: "sub/escaped", mode: nil, parent: key), with: "ESTALE")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: outside.appendingPathComponent("escaped").path))
     }
 
     private func assertRefused(
