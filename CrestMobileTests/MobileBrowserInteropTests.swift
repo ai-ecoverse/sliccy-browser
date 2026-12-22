@@ -85,9 +85,8 @@ final class MobileBrowserInteropTests: XCTestCase {
     func testADownloadFromAnotherSiteFollowsThePagesAutomaticDownloadChoice() async throws {
         let filename = "crest-cdn-\(UUID().uuidString).payload"
         // An HTML attachment downloads like any other file. For most other
-        // types WebKit asks Quick Look what the file is, and in the Simulator
-        // loading Quick Look takes seconds, or far longer on a busy machine,
-        // before the navigation becomes a download.
+        // types WebKit asks Quick Look what the file is, which takes seconds
+        // in the Simulator, before the navigation becomes a download.
         let server = try MobileDownloadHTTPServer(
             payload: Data("download served by another site".utf8),
             filename: filename,

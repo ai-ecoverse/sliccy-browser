@@ -133,13 +133,14 @@ gives pages no service workers, which SLICC needs.
 ## Checks on pull requests
 
 `.github/workflows/fork-ci.yml` builds the iOS app only as Sliccy Browser, in
-Release and unsigned, and runs all of `CrestMobileTests` in it on one iPhone
-simulator. So a change that breaks this build, or an upstream change to a file
-`Sources/` stands in for, fails the pull request rather than the TestFlight
-build after it. Crest's own iOS build isn't compiled there. The tests'
-fixtures are left out of a Release build unless it passes
-`SLICCY_TEST_CONDITIONS=CREST_TEST_FIXTURES`, which only that workflow does.
-The macOS app is built as Crest, and the workflow runs `CrestTests` in it.
+Release and unsigned, and runs `CrestMobileTests` in it on one iPhone
+simulator, without the tests the workflow skips by name. So a change that
+breaks this build, or an upstream change to a file `Sources/` stands in for,
+fails the pull request rather than the TestFlight build after it. Crest's own
+iOS build isn't compiled there. The tests' fixtures are left out of a Release
+build unless it passes `SLICCY_TEST_CONDITIONS=CREST_TEST_FIXTURES`, which only
+that workflow does. The macOS app is built as Crest, and the workflow runs
+`CrestTests` in it.
 
 ## TestFlight from main
 
