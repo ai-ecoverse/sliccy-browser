@@ -43,8 +43,11 @@ ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = SliccyAccent
 
 // The brand: Fork/Sliccy/Sources compiles under SLICCY and stands in for
 // the upstream files left out here, which brand.py checks are the ones its
-// copies were made from. Space Grotesk replaces Allo.
-SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) SLICCY
+// copies were made from. Space Grotesk replaces Allo. This line outranks one
+// on the command line, so Fork CI's Release test build passes
+// SLICCY_TEST_CONDITIONS=CREST_TEST_FIXTURES for the tests' fixtures; no
+// other build sets it.
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) SLICCY $(SLICCY_TEST_CONDITIONS)
 EXCLUDED_SOURCE_FILE_NAMES = $(inherited) CrestBrandPalette.swift CrestBrandTheme.swift CrestDisplayFace.swift CrestStartPageMark.swift BrowserPlatformAppIcon.swift BrowserPlatformAppIconSettingsSection.swift ProductIdentity.swift MobileSetupBringPage.swift AlloVariable.ttf AlloVariable-OFL.txt
 // The build phase that names the app Sliccy Browser in its string tables.
 SLICCY_BRAND = YES

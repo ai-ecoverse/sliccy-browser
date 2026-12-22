@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Observation
 import XCTest
 
 @testable import CrestMobile
@@ -24,8 +25,15 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
 
         fixture.state.stage(item: fixture.item, section: fixture.section)
         XCTAssertTrue(lockedPager(fixture.state))
+        let writtenOff = expectation(description: "The stage is written off")
+        withObservationTracking {
+            _ = fixture.state.hasLiftInFlight
+        } onChange: {
+            writtenOff.fulfill()
+        }
 
         await fixture.elapse(.milliseconds(10))
+        await fulfillment(of: [writtenOff], timeout: 5)
 
         XCTAssertFalse(
             fixture.state.hasLiftInFlight,
@@ -70,13 +78,10 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
             CGPoint(x: neighbourFrame.midX, y: neighbourFrame.midY)
         }
 
-        /// Lets every expiry already armed start its wait, moves the clock on
-        /// by `duration`, then lets every expiry it woke run on the main actor
-        /// before the test reads the state.
+        /// Moves the clock on by `duration` once the stage's expiry waits on it.
         func elapse(_ duration: Duration) async {
-            for _ in 0..<8 { await Task.yield() }
+            await clock.waitForSleeper()
             clock.advance(by: duration)
-            for _ in 0..<8 { await Task.yield() }
         }
 
         init(
@@ -192,6 +197,8 @@ private final class ManualClock: Clock, @unchecked Sendable {
     private let lock = NSLock()
     private var current = Instant(offset: .zero)
     private var sleepers: [(deadline: Instant, continuation: CheckedContinuation<Void, Never>)] = []
+    /// Whoever waits for the next wait to start.
+    private var arrivals: [CheckedContinuation<Void, Never>] = []
 
     var now: Instant { lock.withLock { current } }
     var minimumResolution: Duration { .zero }
@@ -200,12 +207,25 @@ private final class ManualClock: Clock, @unchecked Sendable {
 
     func sleep(until deadline: Instant, tolerance: Duration?) async throws {
         await withCheckedContinuation { continuation in
-            let isDue = lock.withLock {
-                guard deadline > current else { return true }
+            let resumed: [CheckedContinuation<Void, Never>] = lock.withLock {
+                guard deadline > current else { return [continuation] }
                 sleepers.append((deadline, continuation))
+                defer { arrivals = [] }
+                return arrivals
+            }
+            for continuation in resumed { continuation.resume() }
+        }
+    }
+
+    /// Returns once something waits on this clock.
+    func waitForSleeper() async {
+        await withCheckedContinuation { continuation in
+            let isWaitedOn = lock.withLock {
+                guard sleepers.isEmpty else { return true }
+                arrivals.append(continuation)
                 return false
             }
-            if isDue { continuation.resume() }
+            if isWaitedOn { continuation.resume() }
         }
     }
 

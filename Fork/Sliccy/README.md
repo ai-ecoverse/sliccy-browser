@@ -96,6 +96,7 @@ Sliccy's `docs/TAB-SYNC.md` describes the records both apps read and write.
   `SLICCY`. Run it on the Simulator with the xcconfig, which gives only the app
   and its share extension the generated Info.plist and entitlements:
   `xcodebuild -project Crest.xcodeproj -scheme CrestMobile -xcconfig Fork/Sliccy/Sliccy.xcconfig -destination 'platform=iOS Simulator,name=<device>' CODE_SIGNING_ALLOWED=NO -only-testing:CrestMobileTests/SliccyTabSharingTests test`.
+  Fork CI runs it on every pull request.
 - Setup's page on bringing tabs in stands in for upstream's, which names Crest on
   the Mac, and names Sliccy on the Mac instead.
 
@@ -128,6 +129,18 @@ the build number; by default it's the UTC time, so each upload is newer than
 the last. Set `SLICCY_WEB_BROWSER=1` once Apple has granted the team the
 Default Web Browser entitlement for `ai.sliccy.browser`: without it WKWebView
 gives pages no service workers, which SLICC needs.
+
+## Checks on pull requests
+
+`.github/workflows/fork-ci.yml` builds the iOS app only as Sliccy Browser, in
+Release and unsigned, and runs `CrestMobileTests` in it on one iPhone
+simulator, without the tests the workflow skips by name. So a change that
+breaks this build, or an upstream change to a file `Sources/` stands in for,
+fails the pull request rather than the TestFlight build after it. Crest's own
+iOS build isn't compiled there. The tests' fixtures are left out of a Release
+build unless it passes `SLICCY_TEST_CONDITIONS=CREST_TEST_FIXTURES`, which only
+that workflow does. The macOS app is built as Crest, and the workflow runs
+`CrestTests` in it.
 
 ## TestFlight from main
 

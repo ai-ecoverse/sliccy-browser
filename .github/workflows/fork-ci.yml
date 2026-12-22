@@ -4,8 +4,12 @@ name: Fork CI
 # Crest stay in the tree but are disabled here, since they need upstream's
 # runners. The shared pipeline runs the Linux checks (npm run lint and
 # npm test) and the Claude and Codex reviews on the org's cloud-run-job
-# runners; the Apple jobs build the apps on GitHub's Xcode 27 runners and run
-# the checks that need Crest's mise tasks.
+# runners; the Apple jobs build the apps on GitHub's Xcode 27 runners, run the
+# app tests (CrestTests, and CrestMobileTests on one simulator) and run the
+# checks that need Crest's mise tasks. The iOS job builds Sliccy Browser, the
+# iOS app this fork ships, since its tab-sharing tests compile only there.
+# Nothing is signed, so the tests need no secrets. A test that can't run on a
+# hosted runner is skipped by name in its job, with the reason beside it.
 
 on:
   pull_request:
@@ -40,7 +44,7 @@ jobs:
 
         This repository is ai-ecoverse's fork of Crest (upstream: crest-browser/Crest), a browser with a C# core (CrestCore), Swift apps for macOS (CrestMac) and iPhone and iPad (CrestMobile) with shared code in CrestShared, and a patched Chromium engine (CrestEngines/Chromium). AGENTS.md and .agents/skills/crest-contribution/SKILL.md are the contract every change follows; CONTRIBUTING.md and Documentation/RepositoryGuardrails.md are the base rules. `git diff origin/main...HEAD`, or `$RUNNER_TEMP/review/context/pr.diff`, is the change.
 
-        You run on Linux, so you can't build the Apple apps: this workflow's Apple jobs build the Mac app, the iOS app and the Chromium host on macOS in parallel with you, and the pull request's Validation section says what else ran. `npm run lint` runs the public-source, license, architecture and release-note checks, and `npm test` the core's tests; run them, or the parts a change touches. The .NET analyzers, the generated-contract check, swift-format and the script contracts run through Crest's mise tasks, so they run in the macOS job. The four browsers are unused for this repository.
+        You run on Linux, so you can't build the Apple apps: this workflow's Apple jobs build the Mac app, the iOS app (as Sliccy Browser) and the Chromium host on macOS in parallel with you, and run CrestTests on the Mac and CrestMobileTests on an iPhone simulator. The pull request's Validation section says what else ran. `npm run lint` runs the public-source, license, architecture and release-note checks, and `npm test` the core's tests; run them, or the parts a change touches. The .NET analyzers, the generated-contract check, swift-format and the script contracts run through Crest's mise tasks, so they run in the macOS job. The four browsers are unused for this repository.
 
         Look for real defects, in this order:
         1. Security and privacy: Space and browsing-profile isolation, private windows, locked Spaces, Keychain access, the agent endpoint and DevTools port (who may connect, which pages they reach), download and update trust, and secrets that must never reach a log.
@@ -117,6 +121,29 @@ jobs:
             ENABLE_TESTABILITY=YES \
             'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) CREST_TEST_FIXTURES'
 
+      - name: Test macOS
+        id: test
+        timeout-minutes: 15
+        run: |
+          xcodebuild test-without-building \
+            -project Crest.xcodeproj \
+            -scheme Crest \
+            -configuration Release \
+            -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "$RUNNER_TEMP/crest-build-derived-data" \
+            -only-testing:CrestTests \
+            -parallel-testing-enabled NO \
+            -collect-test-diagnostics never \
+            -resultBundlePath "$RUNNER_TEMP/CrestTests.xcresult"
+
+      - name: Upload the test results
+        if: failure() && steps.test.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: CrestTests-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/CrestTests.xcresult
+          retention-days: 7
+
   ios-app:
     name: Build iOS
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -129,16 +156,54 @@ jobs:
 
       - uses: ./.github/actions/prepare-apple-build
 
+      # Sliccy.xcconfig outranks the command line, so the tests' fixtures are
+      # asked for through the setting it reads.
       - name: Build iOS and its tests
         run: |
-          # $(inherited) is xcodebuild's, not the shell's.
-          # shellcheck disable=SC2016
+          python3 Fork/Sliccy/brand.py
           xcodebuild build-for-testing \
             -project Crest.xcodeproj \
             -scheme CrestMobile \
+            -xcconfig Fork/Sliccy/Sliccy.xcconfig \
             -configuration Release \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/crest-build-derived-data" \
             CODE_SIGNING_ALLOWED=NO \
             ENABLE_TESTABILITY=YES \
-            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) CREST_TEST_FIXTURES'
+            SLICCY_TEST_CONDITIONS=CREST_TEST_FIXTURES
+
+      - name: Boot a simulator
+        timeout-minutes: 10
+        run: |
+          device=$(xcrun simctl create 'Crest tests' 'iPhone 17 Pro')
+          echo "CREST_SIMULATOR=$device" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$device" -b
+
+      # Skipped: testADownloadFromAnotherSiteFollowsThePagesAutomaticDownloadChoice.
+      # On the runner its download sometimes never starts, at least partly
+      # because WebKit loses it when the navigation changes process
+      # (https://github.com/ai-ecoverse/sliccy-browser/issues/49).
+      - name: Test iOS
+        id: test
+        timeout-minutes: 15
+        run: |
+          xcodebuild test-without-building \
+            -project Crest.xcodeproj \
+            -scheme CrestMobile \
+            -xcconfig Fork/Sliccy/Sliccy.xcconfig \
+            -configuration Release \
+            -destination "platform=iOS Simulator,id=$CREST_SIMULATOR" \
+            -derivedDataPath "$RUNNER_TEMP/crest-build-derived-data" \
+            -only-testing:CrestMobileTests \
+            -skip-testing:CrestMobileTests/MobileBrowserInteropTests/testADownloadFromAnotherSiteFollowsThePagesAutomaticDownloadChoice \
+            -parallel-testing-enabled NO \
+            -collect-test-diagnostics never \
+            -resultBundlePath "$RUNNER_TEMP/CrestMobileTests.xcresult"
+
+      - name: Upload the test results
+        if: failure() && steps.test.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: CrestMobileTests-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/CrestMobileTests.xcresult
+          retention-days: 7

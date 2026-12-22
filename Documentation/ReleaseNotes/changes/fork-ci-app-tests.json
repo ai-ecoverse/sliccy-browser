@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "fork-ci-app-tests",
+      "category": "internal",
+      "platforms": ["mac", "ios"],
+      "message": "Run the macOS and iOS app tests in the fork's checks, not only compile them"
+    },
+    {
+      "id": "svg-site-icons-without-graphics-acceleration",
+      "category": "fixed",
+      "platforms": ["mac"],
+      "message": "Sites whose icon is an SVG now show it when Crest runs in a virtual machine without graphics acceleration."
+    }
+  ]
+}
