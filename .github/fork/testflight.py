@@ -2,8 +2,8 @@
 """Send a Sliccy Browser build on through TestFlight once build-ios.sh uploaded it.
 
     testflight.py builds [--limit N]
-        lists the app's newest builds with their processing, TestFlight and
-        Beta App Review states
+        lists the app's newest builds with their platform and their
+        processing, TestFlight and Beta App Review states
     testflight.py build-number
         prints a build number for the next upload: the UTC time as yymmddHHMM,
         or one more than the newest build App Store Connect lists when that is
@@ -14,14 +14,18 @@
         build, lacked; without COMMIT, the ones HEAD adds to its first parent.
         Without such entries, TITLE, the merged pull request's title, or else
         HEAD's subject
-    testflight.py distribute --build B [--what-to-test FILE] [--dry-run]
-        waits until App Store Connect has processed build B, sets its What to
-        Test to FILE's text, adds it to the external group Public and submits
-        it for Beta App Review. Apple reviews one build of a version at a
-        time: while another waits for review or is in review, the build stays
-        in Public as Ready to Submit and the command still succeeds.
-        --dry-run reads everything and says what it would change, changing
-        nothing
+    testflight.py distribute --build B [--platform ios|visionos]
+                             [--what-to-test FILE] [--dry-run]
+        waits until App Store Connect has processed build B of the platform,
+        by default ios, sets its What to Test to FILE's text, adds it to the
+        external group Public and submits it for Beta App Review. Apple
+        reviews one build of a platform's version at a time: while another
+        waits for review or is in review, the build stays in Public as Ready
+        to Submit and the command still succeeds. --dry-run reads everything
+        and says what it would change, changing nothing
+
+The Vision Pro app is the iPhone and iPad app built for visionOS, so the notes
+for iPhone and iPad are its notes too.
 
 `builds`, `build-number` and `distribute` use the App Store Connect API key
 ASC_KEY_ID of issuer ASC_ISSUER_ID, read from ASC_KEY_PATH, by default
@@ -64,7 +68,11 @@ TOKEN_LIFETIME = 15 * 60
 POLL_INTERVAL = 30
 # App Store Connect keeps at most 4,000 characters of What to Test.
 WHAT_TO_TEST_LIMIT = 4000
-PLATFORM = "ios"
+# The release notes' name for the app this fork ships.
+NOTES_PLATFORM = "ios"
+# The platforms the app is on: the names build-ios.sh takes, and App Store
+# Connect's, which numbers and reviews each platform's builds on their own.
+PLATFORMS = {"ios": "IOS", "visionos": "VISION_OS"}
 CATEGORY_HEADINGS = (("new", "New"), ("improved", "Improved"), ("fixed", "Fixed"))
 # What to Test is plain text, so release-note markup (bold, code and links)
 # gives way to its words.
@@ -95,6 +103,7 @@ class Build:
     identifier: str
     number: str
     version: str
+    platform: str
     processing_state: str
     external_state: Optional[str]
     review_state: Optional[str]
@@ -174,7 +183,7 @@ class AppStoreConnect:
             "limit": str(limit),
             "include": "preReleaseVersion,buildBetaDetail,betaAppReviewSubmission",
             "fields[builds]": "version,processingState,uploadedDate,preReleaseVersion,buildBetaDetail,betaAppReviewSubmission",
-            "fields[preReleaseVersions]": "version",
+            "fields[preReleaseVersions]": "version,platform",
             "fields[buildBetaDetails]": "externalBuildState",
             "fields[betaAppReviewSubmissions]": "betaReviewState",
             **{f"filter[{name}]": value for name, value in filters.items()},
@@ -191,6 +200,7 @@ class AppStoreConnect:
                 identifier=build["id"],
                 number=build["attributes"]["version"],
                 version=related(build, "preReleaseVersion", "version") or "?",
+                platform=related(build, "preReleaseVersion", "platform") or "?",
                 processing_state=build["attributes"]["processingState"],
                 external_state=related(build, "buildBetaDetail", "externalBuildState"),
                 review_state=related(build, "betaAppReviewSubmission", "betaReviewState"),
@@ -199,19 +209,20 @@ class AppStoreConnect:
             for build in answer["data"]
         ]
 
-    def build(self, number: str) -> Optional[Build]:
-        found = self.builds(2, version=number, **{"preReleaseVersion.platform": "IOS"})
+    def build(self, number: str, platform: str) -> Optional[Build]:
+        """The build `number` of `platform`, as App Store Connect names it."""
+        found = self.builds(2, version=number, **{"preReleaseVersion.platform": platform})
         if len(found) > 1:
-            raise TestFlightError(f"App Store Connect lists more than one iOS build {number}")
+            raise TestFlightError(f"App Store Connect lists more than one {platform} build {number}")
         return found[0] if found else None
 
     def build_in_review(self, build: Build) -> Optional[Build]:
-        """Another build of `build`'s version that waits for Beta App Review or is in it."""
+        """Another build of `build`'s platform and version that waits for Beta App Review or is in it."""
         found = self.builds(
             5,
             **{
                 "preReleaseVersion.version": build.version,
-                "preReleaseVersion.platform": "IOS",
+                "preReleaseVersion.platform": build.platform,
                 "betaAppReviewSubmission.betaReviewState": ",".join(REVIEW_PENDING),
                 "expired": "false",
             },
@@ -239,18 +250,18 @@ class AppStoreConnect:
 
     # MARK: - Distribution
 
-    def wait_until_processed(self, number: str, timeout: float) -> Build:
+    def wait_until_processed(self, number: str, platform: str, timeout: float) -> Build:
         deadline = time.monotonic() + timeout
         while True:
-            found = self.build(number)
+            found = self.build(number, platform)
             if found is not None and found.processing_state == "VALID":
                 return found
             if found is not None and found.processing_state in ("FAILED", "INVALID"):
                 raise TestFlightError(f"App Store Connect could not process {found.label}: {found.processing_state}")
             if time.monotonic() > deadline:
                 state = found.processing_state if found else "not listed"
-                raise TestFlightError(f"Build {number} is still {state} in App Store Connect")
-            print(f"Build {number} is {found.processing_state if found else 'not listed yet'}; waiting.", flush=True)
+                raise TestFlightError(f"{platform} build {number} is still {state} in App Store Connect")
+            print(f"{platform} build {number} is {found.processing_state if found else 'not listed yet'}; waiting.", flush=True)
             time.sleep(POLL_INTERVAL)
 
     def set_what_to_test(self, build: Build, text: str, dry_run: bool) -> None:
@@ -293,7 +304,7 @@ class AppStoreConnect:
         deadline = time.monotonic() + timeout
         while build.external_state in (None, "PROCESSING") and time.monotonic() < deadline and not dry_run:
             time.sleep(POLL_INTERVAL)
-            build = self.build(build.number) or build
+            build = self.build(build.number, build.platform) or build
         if build.review_state is not None:
             print(f"{build.label} is already submitted for Beta App Review: {build.review_state}.")
             return
@@ -345,7 +356,7 @@ def changes_since(since: Optional[str]) -> list[ReleaseNoteEntry]:
     return [
         entry
         for identifier, entry in catalog.entries.items()
-        if identifier not in published and entry.is_public and entry.reaches(PLATFORM)
+        if identifier not in published and entry.is_public and entry.reaches(NOTES_PLATFORM)
     ]
 
 
@@ -422,7 +433,7 @@ def describe(error: urllib.error.HTTPError) -> str:
 
 def list_builds(arguments: argparse.Namespace) -> None:
     for build in AppStoreConnect.from_environment().builds(arguments.limit):
-        print(f"{build.label:<20} {build.uploaded[:16]:<16} {build.processing_state:<10} "
+        print(f"{build.label:<20} {build.platform:<9} {build.uploaded[:16]:<16} {build.processing_state:<10} "
               f"{build.external_state or '-':<26} {build.review_state or '-'}")
 
 
@@ -439,15 +450,16 @@ def notes(arguments: argparse.Namespace) -> None:
 def distribute(arguments: argparse.Namespace) -> None:
     text = arguments.what_to_test.read_text().strip()[:WHAT_TO_TEST_LIMIT] if arguments.what_to_test else ""
     api = AppStoreConnect.from_environment()
+    platform = PLATFORMS[arguments.platform]
     timeout = arguments.timeout_minutes * 60
     group_name = api.public_group()
     if arguments.dry_run:
-        build = api.build(arguments.build)
+        build = api.build(arguments.build, platform)
         if build is None:
-            raise TestFlightError(f"App Store Connect lists no iOS build {arguments.build}")
+            raise TestFlightError(f"App Store Connect lists no {platform} build {arguments.build}")
         print(f"{build.label} is {build.processing_state}; external state {build.external_state}.")
     else:
-        build = api.wait_until_processed(arguments.build, timeout)
+        build = api.wait_until_processed(arguments.build, platform, timeout)
         print(f"App Store Connect processed {build.label}.")
     if text:
         # What to Test informs testers; failing to set it holds no build back.
@@ -476,6 +488,7 @@ def parse_arguments() -> argparse.Namespace:
 
     distribute_command = commands.add_parser("distribute")
     distribute_command.add_argument("--build", required=True, help="the build number build-ios.sh uploaded")
+    distribute_command.add_argument("--platform", choices=sorted(PLATFORMS), default="ios", help="the build's platform")
     distribute_command.add_argument("--what-to-test", type=pathlib.Path, help="a file with the build's What to Test")
     distribute_command.add_argument("--timeout-minutes", type=float, default=60)
     distribute_command.add_argument("--dry-run", action="store_true", help="read only, and say what would change")

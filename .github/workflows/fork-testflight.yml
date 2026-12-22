@@ -7,6 +7,11 @@ name: Fork TestFlight
 # Public and submits it for Beta App Review. Runs queue, so every push gets
 # its build, in order, and no two uploads overlap.
 #
+# Fork TestFlight visionOS calls this workflow for the Vision Pro app, which
+# App Store Connect takes as a build of its own. It is a run of its own, in a
+# queue of its own, so the iPhone and iPad app neither waits for it nor fails
+# with it.
+#
 # The secrets live in the testflight environment, which only main may deploy
 # to, so pull requests and other branches never see them.
 # Fork/Sliccy/README.md lists them.
@@ -15,13 +20,24 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      platform:
+        description: The platform to build for, as build-ios.sh testflight names it.
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: testflight
+  group: testflight-${{ inputs.platform || 'ios' }}
   queue: max
+
+# Pushes and runs started by hand name no platform: they build for iPhone and
+# iPad.
+env:
+  PLATFORM: ${{ inputs.platform || 'ios' }}
 
 jobs:
   build:
@@ -72,7 +88,7 @@ jobs:
         run: |
           build_number="$(python3 .github/fork/testflight.py build-number)"
           echo "build_number=$build_number" >> "$GITHUB_OUTPUT"
-          echo "Sliccy Browser build $build_number from ${GITHUB_SHA:0:7}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Sliccy Browser $PLATFORM build $build_number from ${GITHUB_SHA:0:7}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Install the signing identity and profiles
         env:
@@ -86,7 +102,7 @@ jobs:
         env:
           BUILD_NUMBER: ${{ steps.number.outputs.build_number }}
           SLICCY_WEB_BROWSER: '1'
-        run: Fork/Sliccy/build-ios.sh testflight
+        run: Fork/Sliccy/build-ios.sh testflight "$PLATFORM"
 
       - name: Remove the signing identity, profiles and key
         if: always()
@@ -125,13 +141,15 @@ jobs:
           echo "ASC_KEY_PATH=$key_path" >> "$GITHUB_ENV"
 
       # What to Test lists the release notes added since the commit of this
-      # workflow's last successful run, the build TestFlight had before, or
-      # else the merged pull request's title.
+      # platform's last successful run, the build TestFlight had before, or
+      # else the merged pull request's title. GITHUB_WORKFLOW_REF names the
+      # workflow that started the run, so each platform reads its own runs.
       - name: Write What to Test
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          previous="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow fork-testflight.yml --branch main \
+          workflow="$(basename "${GITHUB_WORKFLOW_REF%@*}")"
+          previous="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --branch main \
             --status success --limit 1 --json headSha --jq '.[0].headSha // empty' || true)"
           arguments=()
           if [[ -n "$previous" ]] && git merge-base --is-ancestor "$previous" HEAD 2>/dev/null; then
@@ -144,10 +162,12 @@ jobs:
             echo "::warning::Could not read the release notes; What to Test names the commit instead."
             git log -1 --format=%s HEAD > "$notes"
           fi
-          { echo "What to Test for build $BUILD_NUMBER:"; echo; echo '```'; cat "$notes"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "What to Test for $PLATFORM build $BUILD_NUMBER:"; echo; echo '```'; cat "$notes"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Wait for processing, add to Public and submit for review
-        run: python3 .github/fork/testflight.py distribute --build "$BUILD_NUMBER" --what-to-test "$RUNNER_TEMP/sliccy-what-to-test.txt"
+        run: |
+          python3 .github/fork/testflight.py distribute --build "$BUILD_NUMBER" --platform "$PLATFORM" \
+            --what-to-test "$RUNNER_TEMP/sliccy-what-to-test.txt"
 
       - name: Remove the key
         if: always()

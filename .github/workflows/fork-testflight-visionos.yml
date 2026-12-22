@@ -1,0 +1,27 @@
+name: Fork TestFlight visionOS
+
+# Builds Sliccy Browser for Apple Vision Pro from every push to main and sends
+# it to TestFlight's Public group, as Fork TestFlight does for iPhone and iPad.
+# It is a workflow of its own so that a visionOS build that fails or takes long
+# never stops or holds up the iPhone and iPad one.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testflight:
+    name: visionOS
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    uses: ./.github/workflows/fork-testflight.yml
+    with:
+      platform: visionos
+    # The testflight environment's secrets, which the called jobs name.
+    secrets: inherit
