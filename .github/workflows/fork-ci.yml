@@ -179,10 +179,6 @@ jobs:
           echo "CREST_SIMULATOR=$device" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$device" -b
 
-      # Skipped: testADownloadFromAnotherSiteFollowsThePagesAutomaticDownloadChoice.
-      # On the runner its download sometimes never starts, at least partly
-      # because WebKit loses it when the navigation changes process
-      # (https://github.com/ai-ecoverse/sliccy-browser/issues/49).
       - name: Test iOS
         id: test
         timeout-minutes: 15
@@ -195,7 +191,6 @@ jobs:
             -destination "platform=iOS Simulator,id=$CREST_SIMULATOR" \
             -derivedDataPath "$RUNNER_TEMP/crest-build-derived-data" \
             -only-testing:CrestMobileTests \
-            -skip-testing:CrestMobileTests/MobileBrowserInteropTests/testADownloadFromAnotherSiteFollowsThePagesAutomaticDownloadChoice \
             -parallel-testing-enabled NO \
             -collect-test-diagnostics never \
             -resultBundlePath "$RUNNER_TEMP/CrestMobileTests.xcresult"
