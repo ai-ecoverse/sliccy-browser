@@ -349,8 +349,12 @@ the folder's device, inode and birth time, so a folder made in place of a
 deleted one gets a new key. The transport grants `checkedMkdir`: a `mkdir` that
 names a `parent` key checks it on the descriptor the walk opened and makes the
 folder on that same descriptor. A parent that moved, was replaced or became a
-link answers `ESTALE`, and nothing is made. This is what lets the kernel's root
-create folders below a mount another user owns.
+link answers `ESTALE`, and nothing is made. It grants `checkedCreate` the same
+way: an exclusive `open` with `create` and a `parent` key is checked on the
+walk's descriptor and made there with `openat`, an existing name is `EEXIST`
+and stays as it was, and a `parent` on any other `open` is `EINVAL`. This is
+what lets the kernel's root create folders and files below a mount another
+user owns.
 
 The watch reports the changes the page makes and those other apps make through
 file coordination. A page can only be answered, not sent something, so it asks
