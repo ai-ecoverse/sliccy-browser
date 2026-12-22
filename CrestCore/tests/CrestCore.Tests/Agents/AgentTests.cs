@@ -100,6 +100,13 @@ public sealed partial class BrowserContractsTests {
             app.Send(new OpenTab(workspace, window, space, settings, new TabContent(null, NativeView.Settings, null),
                 TabPlacement.Current, null, Shows: false));
 
+            // Automations show the person's own Spaces, never a private window's.
+            var privateWorkspace = TestWorkspaces.Opened(app.Send(new OpenWorkspace(WorkspaceKind.Private, null)));
+            var privateSpace = app.Workspace(privateWorkspace).Current.Spaces[0].Id;
+            var shown = app.Query(new AutomationSpaces()).Spaces;
+            Assert.Contains(new AutomationSpace(space, app.Workspace(workspace).Current.Spaces[0].Settings.Name, IsLocked: false), shown);
+            Assert.DoesNotContain(shown, candidate => candidate.SpaceId == privateSpace);
+
             // Agents stay off, yet automations reach the tabs, never Crest's own views.
             var tabs = app.Query(new AutomationTabs()).Tabs;
             Assert.Contains(tabs, tab => tab.TabId == pinned && tab.Placement == TabPlacement.Pinned && tab.SpaceId == space);
@@ -144,6 +151,7 @@ public sealed partial class BrowserContractsTests {
         var (computer, _, _) = DeviceApp(computerDirectory, platform: DevicePlatform.Windows);
         using (computer) {
             Assert.IsType<AutomationsUnavailable>(Assert.Throws<Rejected>(() => computer.Query(new AutomationTabs())).Rejection);
+            Assert.IsType<AutomationsUnavailable>(Assert.Throws<Rejected>(() => computer.Query(new AutomationSpaces())).Rejection);
             Assert.IsType<AutomationsUnavailable>(Assert.Throws<Rejected>(() => computer.Send(new AllowAutomationTool(allowed))).Rejection);
         }
     }

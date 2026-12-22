@@ -253,7 +253,8 @@ private final class BrowserMobileApplication {
             mediaSessions: mediaSessions,
             downloads: downloads,
             privateDownloads: privateDownloads,
-            sidebarWidgets: sidebarWidgets
+            sidebarWidgets: sidebarWidgets,
+            automation: automation
         )
         .environment(cloudSync)
         .environment(onboardingCoordinator)

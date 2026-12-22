@@ -4,8 +4,8 @@ import XCTest
 @testable import CrestMobile
 
 /// A shortcut reaches a tab's page in a Space no window shows, which loads
-/// for it beside the one on screen, and runs a tool its page says only reads
-/// without asking.
+/// for it beside the one on screen, runs a tool its page says only reads
+/// without asking, and reads the page's text.
 @MainActor
 final class MobileBrowserAutomationTests: XCTestCase {
     func testAShortcutRunsAReadOnlyToolInASpaceNoWindowShows() async throws {
@@ -23,6 +23,7 @@ final class MobileBrowserAutomationTests: XCTestCase {
             URLRequest(url: try XCTUnwrap(URL(string: "https://notes.crest.test/"))),
             responseHTML: """
                 <!doctype html>
+                <p>Three notes</p>
                 <script>
                 toolManager.registerTool({
                   name: "count-notes",
@@ -49,6 +50,8 @@ final class MobileBrowserAutomationTests: XCTestCase {
             return false
         }
         XCTAssertEqual(answer, "3 notes")
+        let text = try await automation.pageText(in: tabID)
+        XCTAssertEqual(text, "Three notes")
     }
 
     private static func space(index: Int, url: URL?) -> SpaceState.Seed {

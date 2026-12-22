@@ -51,6 +51,9 @@ final class MobileBrowserWindowSceneModel {
     @ObservationIgnored private let cloudSyncLifecycle: MobileCloudSyncLifecycle
     /// Whether the window closed, taking its private workspace with it.
     @ObservationIgnored private var isClosed = false
+    /// How the scene's view moves between the person's own browsing and
+    /// private browsing for a shortcut, once the view is up.
+    @ObservationIgnored var automationModes: AutomationModes?
 
     var privateBrowser: BrowserStore { privateRuntime.browser }
     var privatePages: MobileBrowserPageStore { privateRuntime.pages }

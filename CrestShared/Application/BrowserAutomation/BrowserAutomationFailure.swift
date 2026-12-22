@@ -11,6 +11,14 @@ struct BrowserAutomationFailure: LocalizedError, Sendable {
     static let notWebPage = Self(String(localized: "The tab doesn’t show a web page."))
     static let timedOut = Self(String(localized: "The page took too long to answer."))
     static let unreadable = Self(String(localized: "The page answered something Crest can’t read."))
+    static let unsupportedAddress = Self(String(localized: "Shortcuts can open only http and https addresses."))
+    static let spaceUnavailable = Self(String(localized: "That Space isn’t one shortcuts can use."))
+    static let noShownTab = Self(String(localized: "No Crest window shows a tab shortcuts can use."))
+    static let noWindow = Self(String(localized: "Crest couldn’t open a window."))
+    static let pinnedOrSaved = Self(
+        String(localized: "Shortcuts can close only open tabs, never pinned or saved ones."))
+    static let stillOpen = Self(String(localized: "The page asked whether to leave, so the tab is still open."))
+    static let uncleanable = Self(String(localized: "Crest couldn’t clean that address."))
 
     // MARK: - Variables
 
@@ -44,6 +52,10 @@ struct BrowserAutomationFailure: LocalizedError, Sendable {
 
     static func canceled(_ name: String) -> Self {
         Self(String(localized: "The page cancelled \(name)."))
+    }
+
+    static func spaceLocked(_ name: String) -> Self {
+        Self(String(localized: "The \(name) Space is locked. Unlock it in Crest first."))
     }
 
     static func failed(_ name: String, _ detail: String) -> Self {

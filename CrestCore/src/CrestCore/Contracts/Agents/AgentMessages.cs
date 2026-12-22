@@ -47,6 +47,22 @@ public sealed record AutomationTabList(IReadOnlyList<AutomationTab> Tabs) {
     #endregion
 }
 
+/// The Spaces of the person's own session automations may show, in the
+/// session's order.
+public sealed record AutomationSpaceList(IReadOnlyList<AutomationSpace> Spaces) {
+    #region Actions - Equality
+
+    public bool Equals(AutomationSpaceList? other) => other is not null && Spaces.SequenceEqual(other.Spaces);
+
+    public override int GetHashCode() => Spaces.Count;
+
+    #endregion
+}
+
+/// A Space automations may show: its name, and whether it is locked, which
+/// keeps its tabs from them until the person unlocks it.
+public sealed record AutomationSpace(Guid SpaceId, string Name, bool IsLocked);
+
 /// A tab automations may use: the Space that shows it, the name and address
 /// it shows, and which section it sits in.
 public sealed record AutomationTab(Guid TabId, Guid SpaceId, string SpaceName, string Title, string? Url, TabPlacement Placement);
