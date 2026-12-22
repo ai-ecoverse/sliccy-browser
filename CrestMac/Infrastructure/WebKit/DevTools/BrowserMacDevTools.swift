@@ -181,6 +181,15 @@ final class BrowserMacDevTools: DevToolsBrowsing {
             let isProtected: @MainActor (URL) -> Bool = { [weak self] url in self?.isProtected(url) ?? true }
             return EngineDevToolsPage(page: page.enginePage, isProtected: isProtected, events: events)
         }
+        // A tab no window has shown has no size, so its page lays out to
+        // nothing and pictures nothing. It takes the size of the window over
+        // its Space, as it does for Crest's own agents, and lays out again
+        // before the client reads it.
+        if webView.window == nil, webView.frame.isEmpty,
+            page.enginePage.holdRendering(true, size: application.renderingSize(over: reached.space))
+        {
+            try? await Task.sleep(for: .milliseconds(150))
+        }
         let document = WebKitDevToolsDocument.shared(
             for: webView, targetID: id, observesPage: true,
             host: WebKitDevToolsDocument.Host(

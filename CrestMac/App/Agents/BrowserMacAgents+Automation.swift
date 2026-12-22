@@ -74,9 +74,7 @@ extension BrowserMacAgents: BrowserAutomationPages {
         let isHeld = agentsRender(tabID, page: pageID)
         automationRenders[tabID] = pageID
         if !isHeld {
-            let size =
-                frontWindow(over: space)?.pages.presentationWindow?.contentLayoutRect.size
-                ?? CGSize(width: 1280, height: 800)
+            let size = application.renderingSize(over: space)
             if page.enginePage.holdRendering(true, size: size) {
                 // A page that took a size lays out again before it is read.
                 try? await Task.sleep(for: .milliseconds(150))
