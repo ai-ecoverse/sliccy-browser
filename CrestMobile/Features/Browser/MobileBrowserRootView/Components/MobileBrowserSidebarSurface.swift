@@ -181,7 +181,10 @@ struct MobileBrowserSidebarSurface: View {
             libraryIsOpen: utilityPresentationStyle.showsLibrary(in: self),
             toggleLibrary: { utilityPresentationStyle.toggleLibrary(from: self) },
             openLibraryList: { utilityPresentationStyle.present($0, from: self) },
-            recordLibraryButtonFrame: utilityPresentation.recordTriggerFrame,
+            // An ornament's button lies outside the window, so nothing in the
+            // window can fly to it.
+            recordLibraryButtonFrame:
+                controlPlacement.standsInOrnament ? { _ in } : utilityPresentation.recordTriggerFrame,
             togglePrivateBrowsing: togglePrivateBrowsing
         )
     }
@@ -200,6 +203,12 @@ struct MobileBrowserSidebarSurface: View {
 
     private func presentHistory() {
         utilityPresentationStyle.present(.history, from: self)
+    }
+
+    /// Brings a hidden sidebar back, for what is about to open in it.
+    func revealSidebar() {
+        guard !sidebarIsPresented else { return }
+        toggleSidebar()
     }
 
     /// Puts one of the Space's lists up as a sheet, and refuses unless the Space

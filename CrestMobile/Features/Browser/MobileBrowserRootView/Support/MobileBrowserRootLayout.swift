@@ -35,7 +35,13 @@ enum MobileBrowserChromeLayout {
 
 /// Geometry and timing owned by the mobile browser composition shell.
 enum MobileBrowserRootLayout {
-    static let defaultRegularSidebarWidth: CGFloat = 240
+    /// visionOS windows are wide and read from across a room, so tab titles
+    /// get more of one there.
+    #if os(visionOS)
+        static let defaultRegularSidebarWidth: CGFloat = 320
+    #else
+        static let defaultRegularSidebarWidth: CGFloat = 240
+    #endif
     static let resizeHandleOverlap: CGFloat = 8
 
     /// The system's layout margin, kept between chrome and a display edge

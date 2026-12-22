@@ -53,6 +53,16 @@ struct CrestButtonSurface: View {
                 isEnabled: isEnabled
             )
             .onHover { isHovering = $0 && isEnabled }
+            .crestGazeHover(in: gazeShape, isEnabled: isEnabled)
+    }
+
+    /// The shape that lights where the person looks: the one the role draws.
+    private var gazeShape: AnyShape {
+        switch role {
+        case .primary, .secondary, .destructive: AnyShape(Capsule())
+        case .tertiary: AnyShape(.rect(cornerRadius: CrestRadius.compact, style: .continuous))
+        case .icon: AnyShape(Circle())
+        }
     }
 
     @ViewBuilder

@@ -9,6 +9,9 @@ import SwiftUI
 /// band across its top for the status bar and a top bar, and the items take
 /// the top bar. Anywhere else the bars stay hidden, and the chrome draws its
 /// own controls as it always has.
+///
+/// visionOS hangs a toolbar under every window, which takes the items from
+/// anywhere in the window without a stack.
 struct MobileBrowserSideToolbarHost: ViewModifier {
     /// The browser whose shown Space's tone the bar's glass follows. It is
     /// read here rather than by the view that applies this, so a change to the
@@ -38,6 +41,10 @@ struct MobileBrowserSideToolbarHost: ViewModifier {
                 } else {
                     content
                 }
+            #elseif os(visionOS)
+                content
+                    .environment(\.mobileBrowserControlPlacement, .ornament)
+                    .environment(\.mobileBrowserSideToolbarIsHosted, true)
             #else
                 content
             #endif
