@@ -87,17 +87,28 @@ final class MobileBrowserInteropTests: XCTestCase {
         // An HTML attachment downloads like any other file. For most other
         // types WebKit asks Quick Look what the file is, which takes seconds
         // in the Simulator, before the navigation becomes a download.
-        let server = try MobileDownloadHTTPServer(
+        let fileServer = try MobileDownloadHTTPServer(
             payload: Data("download served by another site".utf8),
             filename: filename,
-            mimeType: "text/html",
+            mimeType: "text/html"
+        )
+        let pageServer = try MobileDownloadHTTPServer(
+            payload: Data(),
+            filename: "",
             pageHTML: "<!doctype html><title>Release</title>"
         )
-        let port = try await server.start()
-        let pageURL = try XCTUnwrap(URL(string: "http://localhost:\(port)/page"))
+        defer {
+            pageServer.stop()
+            fileServer.stop()
+        }
+        let pagePort = try await pageServer.start()
+        let filePort = try await fileServer.start()
+        let pageURL = try XCTUnwrap(URL(string: "http://localhost:\(pagePort)/page"))
         // The file comes from another site, as a release page's files come
-        // from its CDN.
-        let fileURL = try XCTUnwrap(URL(string: "http://127.0.0.1:\(port)/\(filename)"))
+        // from its CDN. Only the port differs, which is another site to Crest
+        // but not to WebKit: a navigation that changes process can lose its
+        // download.
+        let fileURL = try XCTUnwrap(URL(string: "http://localhost:\(filePort)/\(filename)"))
         let profileID = UUID()
         let tab = TabState.Seed(title: "Release", url: nil, placement: .current)
         let space = SpaceState.Seed(
@@ -129,10 +140,13 @@ final class MobileBrowserInteropTests: XCTestCase {
             origin: try XCTUnwrap(SiteOrigin(url: pageURL)),
             in: space.id
         )
-        defer { server.stop() }
+        // Only this test's page goes without Safe Browsing; the app keeps it
+        // on. WebKit holds a download until Safe Browsing has answered for its
+        // address, which can take minutes on a newly created simulator.
+        page.webView.configuration.preferences.isFraudulentWebsiteWarningEnabled = false
 
         page.webView.load(URLRequest(url: pageURL))
-        try await waitUntil(timeout: 5) {
+        try await waitUntil(timeout: 15) {
             page.webView.backForwardList.currentItem?.url == pageURL && !page.webView.isLoading
         }
         // While this navigation becomes a download, the web view's URL is
