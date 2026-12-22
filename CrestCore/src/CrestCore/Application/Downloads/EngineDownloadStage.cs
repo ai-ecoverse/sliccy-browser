@@ -26,7 +26,7 @@ internal sealed class EngineDownloadStage {
         });
     public static readonly EngineDownloadStage Failed = new(EngineDownloadState.Failed, isUnderway: false,
         settle: (engineDownloads, _, turn, download, reported) => {
-            engineDownloads.Record(new FailDownload(download.DownloadId, EngineDownloads.FailureOf(reported), reported.FailureDetail),
+            engineDownloads.Record(new FailDownload(download.DownloadId, EngineDownloads.FailureOf(download, reported), reported.FailureDetail),
                 turn.Changes);
             engineDownloads.End(download, turn.Changes);
         });
@@ -76,6 +76,11 @@ internal sealed class EngineDownloadStage {
 
     /// The stage the engine's `reported` state stands for.
     public static EngineDownloadStage Of(EngineDownloadState reported) => All.First(stage => stage.State == reported);
+
+    /// Whether `reported`, an engine's first word on a download, says it never
+    /// ran it: it failed, and the engine names nothing that stopped it.
+    public static bool NeverStarted(EngineDownload reported) =>
+        Of(reported.State) == Failed && reported is { Restored: false, Interruption: null, Warning: null };
 
     #endregion
 

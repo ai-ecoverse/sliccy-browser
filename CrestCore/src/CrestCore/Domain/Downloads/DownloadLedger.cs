@@ -8,7 +8,8 @@ namespace CrestCore.Domain;
 /// means for the record: live transfers accept progress, destinations, risk
 /// verdicts and a final outcome; a blocked automatic download may only be
 /// retried or failed; an interrupted transfer resumes only after the person
-/// requests recovery supported by its engine. An event that does not apply to the record's phase is ignored and
+/// requests recovery supported by its engine; one that failed because it never
+/// started begins if its engine starts it after all. An event that does not apply to the record's phase is ignored and
 /// answers null, so a late engine callback cannot revive a record. A broken
 /// rule throws `Rejected`. Nothing here is persisted or synced. Callers
 /// serialize access.
@@ -135,19 +136,11 @@ public sealed class DownloadLedger {
 
     /// Retrying a blocked automatic download starts the same record again from
     /// nothing and counts as news for the downloads badge.
-    public DownloadState? Restart(Guid id) =>
-        Update(id, item => item.Phase.CanRetry, item => item with {
-            Destination = null,
-            Progress = 0,
-            Telemetry = DownloadTelemetry.Empty,
-            Phase = DownloadPhase.Preparing,
-            Failure = null,
-            Message = null,
-            Risk = null,
-            IsAcknowledged = false,
-            CanPause = false,
-            CanResume = false
-        });
+    public DownloadState? Restart(Guid id) => Update(id, item => item.Phase.CanRetry, Anew);
+
+    /// The engine started a download already recorded as never started, so
+    /// its record becomes that download, as news for the downloads badge.
+    public DownloadState? StartLate(Guid id) => Update(id, item => item.Failure == DownloadFailure.NotStarted, Anew);
 
     #endregion
 
@@ -219,6 +212,21 @@ public sealed class DownloadLedger {
     #endregion
 
     #region Actions - Transitions
+
+    /// `item` as it began, before its transfer had anything to show.
+    private static DownloadState Anew(DownloadState item) =>
+        item with {
+            Destination = null,
+            Progress = 0,
+            Telemetry = DownloadTelemetry.Empty,
+            Phase = DownloadPhase.Preparing,
+            Failure = null,
+            Message = null,
+            Risk = null,
+            IsAcknowledged = false,
+            CanPause = false,
+            CanResume = false
+        };
 
     private static DownloadState Stopped(DownloadState item, DownloadPhase phase, string? message) =>
         item with {

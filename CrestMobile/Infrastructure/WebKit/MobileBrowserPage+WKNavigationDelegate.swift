@@ -169,6 +169,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
         // Only a link the person tapped downloads its file: a reload, a
         // history step or a tab restoring what it showed keeps showing it.
         if navigationResponse.isForMainFrame, mainFrameFollowsLinkTap, Self.isFile(navigationResponse) {
+            expectDownload(of: navigationResponse)
             decisionHandler(.download)
             return
         }
@@ -198,7 +199,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
                 ?? navigationResponse.response.url,
             in: webView
         )
-        startDownload(download, feedbackSource: feedbackSource)
+        startDownload(download, response: navigationResponse, feedbackSource: feedbackSource)
         discardDownloadOnlySurfaceIfNeeded()
     }
 
@@ -212,10 +213,12 @@ extension MobileBrowserPage: WKNavigationDelegate {
     }
 
     /// Hands a download the page's web view started to WebKit's binding, which
-    /// runs it as the engine's own, and shows it leaving from where the
-    /// person started it. Only Crest's trusted activation bridge counts it as
-    /// the person's own.
-    private func startDownload(_ download: WKDownload, feedbackSource: BrowserDownloadFeedbackSource?) {
+    /// runs it as the engine's own, for the `response` it came from, and shows
+    /// it leaving from where the person started it. Only Crest's trusted
+    /// activation bridge counts it as the person's own.
+    private func startDownload(
+        _ download: WKDownload, response: WKNavigationResponse? = nil, feedbackSource: BrowserDownloadFeedbackSource?
+    ) {
         if let feedbackSource {
             downloadCenter.presentFeedback(
                 BrowserDownloadFeedbackEvent(
@@ -225,6 +228,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
         }
         webKitPage.startDownload(
             download,
+            response: response,
             isUserInitiated: feedbackSource != nil)
     }
 
@@ -272,6 +276,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
     ) {
         webKitPage.engine.cancelPendingRestoreReload()
         httpAuthenticationSession.authenticationFailed()
+        reportDownloadNavigationEnded(navigation, error: error)
         recordNavigationFailure(
             error,
             replacedDocument: false,

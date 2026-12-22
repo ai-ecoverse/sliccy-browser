@@ -6,14 +6,17 @@
         /// A memory-only core that hosts pages the way the app composes one, for
         /// tests: WebKit is registered as its default engine, erasing its
         /// profiles' stores with `profileStores` and compiling its pages'
-        /// content rules with `contentRuleLists`, or as the launch allows.
+        /// content rules with `contentRuleLists`, or as the launch allows, and
+        /// timing what its downloads wait for by `clock`.
         static func hostingPages(
             profileStores: any BrowserEngineProfileRemoving = WebKitBrowserWebsiteDataStoreRemover(),
-            contentRuleLists: (any BrowserContentRuleListProviding)? = nil
+            contentRuleLists: (any BrowserContentRuleListProviding)? = nil,
+            clock: any Clock<Duration> = ContinuousClock()
         ) -> CrestCore {
             let core = CrestCore()
             core.engines.register(
-                WebKitEngineBinding(profileStores: profileStores, contentRuleLists: contentRuleLists), isDefault: true)
+                WebKitEngineBinding(profileStores: profileStores, contentRuleLists: contentRuleLists, clock: clock),
+                isDefault: true)
             return core
         }
     }
