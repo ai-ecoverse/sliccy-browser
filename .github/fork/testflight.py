@@ -15,15 +15,17 @@
         Without such entries, TITLE, the merged pull request's title, or else
         HEAD's subject
     testflight.py distribute --build B [--platform ios|visionos]
-                             [--what-to-test FILE] [--dry-run]
+                             [--what-to-test FILE] [--internal-only] [--dry-run]
         waits until App Store Connect has processed build B of the platform,
         by default ios, sets its What to Test to FILE's text, adds it to the
         internal group Internal, which has it at once, then to the external
         group Public and submits it for Beta App Review. Apple reviews one
         build of a platform's version at a time: while another waits for
         review or is in review, the build stays in Public as Ready to Submit
-        and the command still succeeds. --dry-run reads everything and says
-        what it would change, changing nothing
+        and the command still succeeds. --internal-only stops after
+        Internal: the build goes neither to Public nor to review, and failing
+        to add it to Internal fails the command. --dry-run reads everything
+        and says what it would change, changing nothing
 
 The Vision Pro app is the iPhone and iPad app built for visionOS, so the notes
 for iPhone and iPad are its notes too.
@@ -458,7 +460,7 @@ def distribute(arguments: argparse.Namespace) -> None:
     api = AppStoreConnect.from_environment()
     platform = PLATFORMS[arguments.platform]
     timeout = arguments.timeout_minutes * 60
-    group_name = api.group_name(PUBLIC_GROUP, internal=False)
+    public_name = None if arguments.internal_only else api.group_name(PUBLIC_GROUP, internal=False)
     if arguments.dry_run:
         build = api.build(arguments.build, platform)
         if build is None:
@@ -475,14 +477,22 @@ def distribute(arguments: argparse.Namespace) -> None:
             print(f"::warning::Could not set What to Test: {error}")
     # Internal comes first, so the team has the build even when App Store
     # Connect refuses to add it to Public or to review it. Failing to add it to
-    # Internal holds nothing back either.
+    # Internal fails the run only when the build goes nowhere else.
     try:
         internal_name = api.group_name(INTERNAL_GROUP, internal=True)
         api.add_to_group(build, INTERNAL_GROUP, internal_name, arguments.dry_run)
     except (TestFlightError, KeyError) as error:
+        if public_name is None:
+            raise
         print(f"::warning::Could not add {build.label} to the internal group: {error}")
-    api.add_to_group(build, PUBLIC_GROUP, group_name, arguments.dry_run)
-    api.submit_for_review(build, group_name, timeout, arguments.dry_run)
+    if public_name is None:
+        print(
+            f"::notice title=TestFlight::{build.label} goes to {internal_name} only: {arguments.platform} builds are "
+            "paused for Public and Beta App Review."
+        )
+        return
+    api.add_to_group(build, PUBLIC_GROUP, public_name, arguments.dry_run)
+    api.submit_for_review(build, public_name, timeout, arguments.dry_run)
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -505,6 +515,8 @@ def parse_arguments() -> argparse.Namespace:
     distribute_command.add_argument("--platform", choices=sorted(PLATFORMS), default="ios", help="the build's platform")
     distribute_command.add_argument("--what-to-test", type=pathlib.Path, help="a file with the build's What to Test")
     distribute_command.add_argument("--timeout-minutes", type=float, default=60)
+    distribute_command.add_argument("--internal-only", action="store_true",
+                                    help="add the build to Internal and stop: no Public, no Beta App Review")
     distribute_command.add_argument("--dry-run", action="store_true", help="read only, and say what would change")
     distribute_command.set_defaults(run=distribute)
     return parser.parse_args()

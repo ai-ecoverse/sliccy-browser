@@ -8,6 +8,10 @@ name: Fork TestFlight
 # Runs queue, so every push gets its build, in order, and no two uploads
 # overlap.
 #
+# The repository variable TESTFLIGHT_INTERNAL_ONLY pauses platforms: a listed
+# one's builds go to Internal and stop there. Fork/Sliccy/README.md explains
+# it.
+#
 # Fork TestFlight visionOS calls this workflow for the Vision Pro app, which
 # App Store Connect takes as a build of its own. It is a run of its own, in a
 # queue of its own, so the iPhone and iPad app neither waits for it nor fails
@@ -165,10 +169,25 @@ jobs:
           fi
           { echo "What to Test for $PLATFORM build $BUILD_NUMBER:"; echo; echo '```'; cat "$notes"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
+      # A name the list can't have stops the run: taking a misspelt platform
+      # for one that isn't paused would send its build to Apple.
       - name: Wait for processing, add to Internal and Public, and submit for review
+        env:
+          INTERNAL_ONLY: ${{ vars.TESTFLIGHT_INTERNAL_ONLY }}
         run: |
+          arguments=()
+          for paused in ${INTERNAL_ONLY//,/ }; do
+            case "$paused" in
+              "$PLATFORM") arguments=(--internal-only) ;;
+              ios | visionos) ;;
+              *)
+                echo "::error::TESTFLIGHT_INTERNAL_ONLY lists '$paused'. It takes ios and visionos."
+                exit 1
+                ;;
+            esac
+          done
           python3 .github/fork/testflight.py distribute --build "$BUILD_NUMBER" --platform "$PLATFORM" \
-            --what-to-test "$RUNNER_TEMP/sliccy-what-to-test.txt"
+            --what-to-test "$RUNNER_TEMP/sliccy-what-to-test.txt" "${arguments[@]}"
 
       - name: Remove the key
         if: always()
