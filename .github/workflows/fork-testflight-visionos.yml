@@ -1,7 +1,8 @@
 name: Fork TestFlight visionOS
 
 # Builds Sliccy Browser for Apple Vision Pro from every push to main and sends
-# it to TestFlight's Public group, as Fork TestFlight does for iPhone and iPad.
+# it to TestFlight's Internal and Public groups, as Fork TestFlight does for
+# iPhone and iPad.
 # It is a workflow of its own so that a visionOS build that fails or takes long
 # never stops or holds up the iPhone and iPad one.
 

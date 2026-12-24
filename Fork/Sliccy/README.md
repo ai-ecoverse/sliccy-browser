@@ -161,12 +161,14 @@ platform overlap, and neither platform waits for the other or fails with it.
    Connect has processed the build, sets What to Test to the iPhone and iPad
    release notes added since the platform's last successful run (or the
    merged pull request's title when there are none), adds the build to the
-   external group Public and submits it for Beta App Review. The Vision Pro
-   app is the iPhone and iPad app built for visionOS, so both get the same
-   notes; a note about Vision Pro alone says so. Apple reviews one build of a
-   platform's version at a time: while another waits for review, the build
-   stays in Public as Ready to Submit and the run still succeeds. Submit it in
-   App Store Connect once that review ends.
+   internal group Internal and then the external group Public, and submits it
+   for Beta App Review. Internal is for people with an App Store Connect
+   account on the team, who get the build at once; Public's testers get it when
+   Apple approves it. The Vision Pro app is the iPhone and iPad app built for
+   visionOS, so both get the same notes; a note about Vision Pro alone says so.
+   Apple reviews one build of a platform's version at a time: while another
+   waits for review, the build stays in Public as Ready to Submit and the run
+   still succeeds. Submit it in App Store Connect once that review ends.
 
 `testflight.py builds` lists the newest builds and their states, and
 `distribute --dry-run` reads everything and says what it would change, for the
