@@ -62,6 +62,10 @@
         /// The page whose session has the space, from its request on.
         private weak var owner: AnyObject?
         private var scene: UIWindowScene?
+        /// Whether the system still owes the last request an answer. That
+        /// outlasts a page that leaves meanwhile, so the answer never goes to
+        /// the next one's session.
+        private var awaitsActivation = false
         private var opening: CheckedContinuation<Presentation?, Never>?
 
         // MARK: - Actions - Session
@@ -69,7 +73,7 @@
         /// Opens the space for `owner`, or answers nil when another session has
         /// it or the system opens none.
         func open(for owner: AnyObject, drawing: Drawing) async -> Presentation? {
-            guard opening == nil, scene == nil,
+            guard !awaitsActivation, scene == nil,
                 let request = UISceneSessionActivationRequest(
                     hostingDelegateClass: MobileWebXRSceneDelegate.self, id: Self.sceneID)
             else { return nil }
@@ -77,10 +81,11 @@
             self.drawing = drawing
             let windows = Set(UIApplication.shared.connectedScenes.map(\.session.persistentIdentifier))
             Self.hiddenScenes.withLock { $0 = windows }
+            awaitsActivation = true
             return await withCheckedContinuation { continuation in
                 opening = continuation
                 UIApplication.shared.activateSceneSession(for: request) { _ in
-                    Task { @MainActor in self.finishOpening(nil) }
+                    Task { @MainActor in self.activationDidFail() }
                 }
             }
         }
@@ -110,16 +115,23 @@
             self.scene = scene
         }
 
+        private func activationDidFail() {
+            awaitsActivation = false
+            finishOpening(nil)
+        }
+
         /// The space closed: the session ended, or the person pressed the
         /// Digital Crown.
         fileprivate func sceneDidDisconnect() {
             scene = nil
+            awaitsActivation = false
             finishOpening(nil)
         }
 
         /// The space is up. One whose page went away while it opened closes
         /// again.
         fileprivate func receive(_ layerRenderer: LayerRenderer) {
+            awaitsActivation = false
             guard opening != nil, let viewController = scene?.keyWindow?.rootViewController else {
                 finishOpening(nil)
                 closeScene()
