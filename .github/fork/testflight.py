@@ -15,13 +15,16 @@
         Without such entries, TITLE, the merged pull request's title, or else
         HEAD's subject
     testflight.py distribute --build B [--platform ios|visionos]
-                             [--what-to-test FILE] [--dry-run]
+                             [--what-to-test FILE] [--internal-only] [--dry-run]
         waits until App Store Connect has processed build B of the platform,
         by default ios, sets its What to Test to FILE's text, adds it to the
-        external group Public and submits it for Beta App Review. Apple
-        reviews one build of a platform's version at a time: while another
-        waits for review or is in review, the build stays in Public as Ready
-        to Submit and the command still succeeds. --dry-run reads everything
+        internal group Internal, which has it at once, then to the external
+        group Public and submits it for Beta App Review. Apple reviews one
+        build of a platform's version at a time: while another waits for
+        review or is in review, the build stays in Public as Ready to Submit
+        and the command still succeeds. --internal-only stops after
+        Internal: the build goes neither to Public nor to review, and failing
+        to add it to Internal fails the command. --dry-run reads everything
         and says what it would change, changing nothing
 
 The Vision Pro app is the iPhone and iPad app built for visionOS, so the notes
@@ -60,6 +63,9 @@ API = "https://api.appstoreconnect.apple.com"
 APP = "6845716259"
 # Public, the external TestFlight group every build of main goes to.
 PUBLIC_GROUP = "2d740c70-0791-42bc-bb49-a46b1f26d854"
+# Internal, the team's own TestFlight group. Its testers get every build of
+# main too, without waiting for Beta App Review.
+INTERNAL_GROUP = "eabb6370-00cb-432d-abaa-b3c4f717978e"
 # What to Test is written in the app's primary language, which testers see
 # when no other matches theirs.
 LOCALE = "en-US"
@@ -229,20 +235,22 @@ class AppStoreConnect:
         )
         return next((other for other in found if other.identifier != build.identifier), None)
 
-    def public_group(self) -> str:
-        """Public's name, after checking it is the app's external group."""
-        group = self.request("GET", f"/v1/betaGroups/{PUBLIC_GROUP}", {"fields[betaGroups]": "name,isInternalGroup,app"})
-        attributes = group["data"]["attributes"]
-        if attributes["isInternalGroup"]:
+    def group_name(self, group: str, internal: bool) -> str:
+        """The name of `group`, after checking it is an internal or an external one."""
+        answer = self.request("GET", f"/v1/betaGroups/{group}", {"fields[betaGroups]": "name,isInternalGroup,app"})
+        attributes = answer["data"]["attributes"]
+        if attributes["isInternalGroup"] and not internal:
             raise TestFlightError(f"{attributes['name']} is an internal group, so its builds take no Beta App Review")
+        if internal and not attributes["isInternalGroup"]:
+            raise TestFlightError(f"{attributes['name']} is an external group, so its builds wait for Beta App Review")
         return attributes["name"]
 
-    def in_group(self, build: Build) -> bool:
-        # Builds don't list their groups, so ask for the build among Public's.
+    def in_group(self, build: Build, group: str) -> bool:
+        # Builds don't list their groups, so ask for the build among the group's.
         found = self.request("GET", "/v1/builds", {
             "filter[app]": APP,
             "filter[id]": build.identifier,
-            "filter[betaGroups]": PUBLIC_GROUP,
+            "filter[betaGroups]": group,
             "fields[builds]": "version",
             "limit": "1",
         })["data"]
@@ -286,8 +294,8 @@ class AppStoreConnect:
             self.request("POST", "/v1/betaBuildLocalizations", body=body)
         print(f"Set What to Test for {build.label} in {LOCALE}.")
 
-    def add_to_public(self, build: Build, group_name: str, dry_run: bool) -> None:
-        if self.in_group(build):
+    def add_to_group(self, build: Build, group: str, group_name: str, dry_run: bool) -> None:
+        if self.in_group(build, group):
             print(f"{build.label} is already in {group_name}.")
             return
         if dry_run:
@@ -295,7 +303,7 @@ class AppStoreConnect:
             return
         # The build's side of the relationship: the group's side answers 404
         # for a build processed moments ago.
-        body = {"data": [{"type": "betaGroups", "id": PUBLIC_GROUP}]}
+        body = {"data": [{"type": "betaGroups", "id": group}]}
         self.request("POST", f"/v1/builds/{build.identifier}/relationships/betaGroups", body=body)
         print(f"Added {build.label} to {group_name}.")
 
@@ -452,7 +460,7 @@ def distribute(arguments: argparse.Namespace) -> None:
     api = AppStoreConnect.from_environment()
     platform = PLATFORMS[arguments.platform]
     timeout = arguments.timeout_minutes * 60
-    group_name = api.public_group()
+    public_name = None if arguments.internal_only else api.group_name(PUBLIC_GROUP, internal=False)
     if arguments.dry_run:
         build = api.build(arguments.build, platform)
         if build is None:
@@ -467,8 +475,24 @@ def distribute(arguments: argparse.Namespace) -> None:
             api.set_what_to_test(build, text, arguments.dry_run)
         except (TestFlightError, KeyError) as error:
             print(f"::warning::Could not set What to Test: {error}")
-    api.add_to_public(build, group_name, arguments.dry_run)
-    api.submit_for_review(build, group_name, timeout, arguments.dry_run)
+    # Internal comes first, so the team has the build even when App Store
+    # Connect refuses to add it to Public or to review it. Failing to add it to
+    # Internal fails the run only when the build goes nowhere else.
+    try:
+        internal_name = api.group_name(INTERNAL_GROUP, internal=True)
+        api.add_to_group(build, INTERNAL_GROUP, internal_name, arguments.dry_run)
+    except (TestFlightError, KeyError) as error:
+        if public_name is None:
+            raise
+        print(f"::warning::Could not add {build.label} to the internal group: {error}")
+    if public_name is None:
+        print(
+            f"::notice title=TestFlight::{build.label} goes to {internal_name} only: {arguments.platform} builds are "
+            "paused for Public and Beta App Review."
+        )
+        return
+    api.add_to_group(build, PUBLIC_GROUP, public_name, arguments.dry_run)
+    api.submit_for_review(build, public_name, timeout, arguments.dry_run)
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -491,6 +515,8 @@ def parse_arguments() -> argparse.Namespace:
     distribute_command.add_argument("--platform", choices=sorted(PLATFORMS), default="ios", help="the build's platform")
     distribute_command.add_argument("--what-to-test", type=pathlib.Path, help="a file with the build's What to Test")
     distribute_command.add_argument("--timeout-minutes", type=float, default=60)
+    distribute_command.add_argument("--internal-only", action="store_true",
+                                    help="add the build to Internal and stop: no Public, no Beta App Review")
     distribute_command.add_argument("--dry-run", action="store_true", help="read only, and say what would change")
     distribute_command.set_defaults(run=distribute)
     return parser.parse_args()

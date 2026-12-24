@@ -3,9 +3,14 @@ name: Fork TestFlight
 # Builds Sliccy Browser from every push to main and sends it to TestFlight:
 # Fork/Sliccy/build-ios.sh testflight archives, signs and uploads it, and
 # .github/fork/testflight.py waits for App Store Connect to process it, writes
-# What to Test from the release notes it adds, adds it to the external group
-# Public and submits it for Beta App Review. Runs queue, so every push gets
-# its build, in order, and no two uploads overlap.
+# What to Test from the release notes it adds, adds it to the internal group
+# Internal and the external group Public, and submits it for Beta App Review.
+# Runs queue, so every push gets its build, in order, and no two uploads
+# overlap.
+#
+# The repository variable TESTFLIGHT_INTERNAL_ONLY pauses platforms: a listed
+# one's builds go to Internal and stop there. Fork/Sliccy/README.md explains
+# it.
 #
 # Fork TestFlight visionOS calls this workflow for the Vision Pro app, which
 # App Store Connect takes as a build of its own. It is a run of its own, in a
@@ -111,7 +116,7 @@ jobs:
           rm -rf "$RUNNER_TEMP/sliccy-asc"
 
   distribute:
-    name: Send to TestFlight's Public group
+    name: Send to TestFlight's Internal and Public groups
     needs: build
     # Waiting for App Store Connect needs no Mac.
     runs-on: ubuntu-latest
@@ -164,10 +169,25 @@ jobs:
           fi
           { echo "What to Test for $PLATFORM build $BUILD_NUMBER:"; echo; echo '```'; cat "$notes"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Wait for processing, add to Public and submit for review
+      # A name the list can't have stops the run: taking a misspelt platform
+      # for one that isn't paused would send its build to Apple.
+      - name: Wait for processing, add to Internal and Public, and submit for review
+        env:
+          INTERNAL_ONLY: ${{ vars.TESTFLIGHT_INTERNAL_ONLY }}
         run: |
+          arguments=()
+          for paused in ${INTERNAL_ONLY//,/ }; do
+            case "$paused" in
+              "$PLATFORM") arguments=(--internal-only) ;;
+              ios | visionos) ;;
+              *)
+                echo "::error::TESTFLIGHT_INTERNAL_ONLY lists '$paused'. It takes ios and visionos."
+                exit 1
+                ;;
+            esac
+          done
           python3 .github/fork/testflight.py distribute --build "$BUILD_NUMBER" --platform "$PLATFORM" \
-            --what-to-test "$RUNNER_TEMP/sliccy-what-to-test.txt"
+            --what-to-test "$RUNNER_TEMP/sliccy-what-to-test.txt" "${arguments[@]}"
 
       - name: Remove the key
         if: always()

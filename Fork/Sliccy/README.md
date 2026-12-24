@@ -161,12 +161,39 @@ platform overlap, and neither platform waits for the other or fails with it.
    Connect has processed the build, sets What to Test to the iPhone and iPad
    release notes added since the platform's last successful run (or the
    merged pull request's title when there are none), adds the build to the
-   external group Public and submits it for Beta App Review. The Vision Pro
-   app is the iPhone and iPad app built for visionOS, so both get the same
-   notes; a note about Vision Pro alone says so. Apple reviews one build of a
-   platform's version at a time: while another waits for review, the build
-   stays in Public as Ready to Submit and the run still succeeds. Submit it in
-   App Store Connect once that review ends.
+   internal group Internal and then the external group Public, and submits it
+   for Beta App Review. Internal is for people with an App Store Connect
+   account on the team, who get the build at once; Public's testers get it when
+   Apple approves it. The Vision Pro app is the iPhone and iPad app built for
+   visionOS, so both get the same notes; a note about Vision Pro alone says so.
+   Apple reviews one build of a platform's version at a time: while another
+   waits for review, the build stays in Public as Ready to Submit and the run
+   still succeeds. Submit it in App Store Connect once that review ends.
+
+To keep a platform's builds from Public and from Beta App Review for a while,
+list it in the repository variable `TESTFLIGHT_INTERNAL_ONLY`: `visionos`,
+`ios`, or both separated by a comma. Its builds then go to Internal and stop
+there, and the run succeeds with a notice. As Internal is then the only group
+that gets them, a run that can't add its build to it fails. Any other name in
+the list fails the runs of both platforms, so a misspelt one never lets a build
+through.
+
+```sh
+gh variable set TESTFLIGHT_INTERNAL_ONLY --repo ai-ecoverse/sliccy-browser --body visionos  # pause
+gh variable delete TESTFLIGHT_INTERNAL_ONLY --repo ai-ecoverse/sliccy-browser               # resume
+```
+
+Set it before the push it is for. Resuming sends only later builds to Public.
+One made during the pause goes there by hand, with the What to Test it already
+has:
+
+```sh
+ASC_KEY_ID=… ASC_ISSUER_ID=… .github/fork/testflight.py distribute --platform visionos --build <number>
+```
+
+Each build's What to Test names only the changes since the build before it,
+paused ones included, so Public's testers don't see the notes of a paused build
+that is never sent to them.
 
 `testflight.py builds` lists the newest builds and their states, and
 `distribute --dry-run` reads everything and says what it would change, for the
