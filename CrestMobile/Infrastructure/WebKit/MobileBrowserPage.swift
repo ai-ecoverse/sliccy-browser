@@ -668,6 +668,7 @@ final class MobileBrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         readerModeSession.invalidate()
         mediaSessionCoordinator?.prepareForRemoval()
         linkPeekPressCoordinator.end()
+        closeImmersiveSpace()
         webKitPage.resetAutomaticDownloads()
         webView.stopLoading()
         webView.removeFromSuperview()
