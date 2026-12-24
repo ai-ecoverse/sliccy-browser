@@ -57,6 +57,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) {
+        closeImmersiveSpace()
         guard isCurrentNavigation(navigation) else { return }
         invalidateFindDocument()
         if let reload = webKitPage.engine.reloadAfterRestoreIfNeeded() {
@@ -245,6 +246,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        closeImmersiveSpace()
         webKitPage.engine.cancelPendingRestoreReload()
         faviconSession.invalidate()
         invalidateFindDocument()

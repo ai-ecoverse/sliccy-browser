@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "vision-pro-webxr",
+      "category": "new",
+      "message": "On Apple Vision Pro, websites can surround you with their virtual reality scenes through WebXR.",
+      "platforms": ["ios"]
+    }
+  ]
+}
