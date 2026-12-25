@@ -58,6 +58,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # On a Vision Pro with visionOS 27.4, the build made with Xcode 27.1 told
+      # websites there is no WebXR; the same WebXR code built with Xcode 27.2
+      # works there. The step stops mattering once the runner's own Xcode is
+      # 27.2 or newer.
+      - name: Select Xcode 27.2 or newer for Vision Pro
+        if: inputs.platform == 'visionos'
+        run: |
+          version="$(xcodebuild -version | awk 'NR == 1 { print $2 }')"
+          if [[ "$(printf '%s\n' 27.2 "$version" | sort -V | head -n 1)" != 27.2 ]]; then
+            sudo xcode-select --switch /Applications/Xcode_27.2.app
+          fi
+
       # App Store Connect refuses a build from a beta Xcode for review.
       - name: Check Xcode is a release
         run: |
