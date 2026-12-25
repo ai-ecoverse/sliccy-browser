@@ -231,6 +231,11 @@ without there: Apple Translation, the web browser passkey manager, the
 default-browser status, haptics and Liquid Glass, which the system's material
 stands in for.
 
+Build it with Xcode 27.2 or newer, as the TestFlight workflow does: on a Vision
+Pro with visionOS 27.4, the build made with Xcode 27.1 told websites there is no
+WebXR, and the same WebXR code built with Xcode 27.2 works there. The simulator
+doesn't show the difference.
+
 ## Signing
 
 The build signs manually, so it needs no account signed in to Xcode. The
