@@ -28,6 +28,7 @@ struct MobileLayoutSidebarHead: View {
                         MobileLayoutColumnItems(
                             pieces: arrangement.column?.upper ?? [],
                             placement: controlPlacement.pageControlsPlacement, context: context)
+                        ornamentAddress
                     }
             }
             VStack(spacing: arrangement.isRail ? MobileLayoutSideLines.spacing : MobileLayoutSideLines.lineSpacing) {
@@ -46,6 +47,20 @@ struct MobileLayoutSidebarHead: View {
     }
 
     // MARK: - Actions - Drawing
+
+    /// The page's address in visionOS's toolbar while the sidebar that holds
+    /// its field is hidden.
+    @ToolbarContentBuilder private var ornamentAddress: some ToolbarContent {
+        if controlPlacement.standsInOrnament, arrangement.sidebarHoldsAddress, !configuration.sidebarIsPresented,
+            !context.isArranging
+        {
+            let address = context.addressConfiguration(holding: .none)
+            ToolbarItem(placement: controlPlacement.pageControlsPlacement) {
+                MobileOrnamentAddressButton(
+                    address: address.displayAddress, isSecure: address.isSecure, open: context.openLocation)
+            }
+        }
+    }
 
     @ViewBuilder private func itemView(_ item: LayoutItem) -> some View {
         if item.isAddress, let utilitySurface {

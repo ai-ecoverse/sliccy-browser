@@ -48,6 +48,10 @@ struct MobileDeviceLayouts: Sendable {
             Layout(name: "Narrow windows", way: "Make the window narrow to customize it"),
         ], barTitle: "Bar in narrow windows", hidesBarWhileScrolling: false)
 
+    /// A window on Apple Vision Pro never gets narrow enough for a bar.
+    static let vision = MobileDeviceLayouts(
+        layouts: [Layout(name: "Window", isWide: true)], barTitle: "Bar", hidesBarWhileScrolling: false, hasBar: false)
+
     // MARK: - Variables
 
     /// In the order Settings shows them, at most one for each kind of window.
@@ -56,6 +60,8 @@ struct MobileDeviceLayouts: Sendable {
     let barTitle: LocalizedStringResource
     /// Whether the bar can leave while a page scrolls.
     let hidesBarWhileScrolling: Bool
+    /// Whether any window of the device has the bar.
+    var hasBar = true
 
     // MARK: - Actions - Lookup
 
@@ -63,6 +69,15 @@ struct MobileDeviceLayouts: Sendable {
     /// a phone that folds is closed.
     @MainActor
     static func current(isOnClosedDisplay: Bool) -> MobileDeviceLayouts {
+        #if os(visionOS)
+            return vision
+        #else
+            return fitting(isOnClosedDisplay: isOnClosedDisplay)
+        #endif
+    }
+
+    @MainActor
+    private static func fitting(isOnClosedDisplay: Bool) -> MobileDeviceLayouts {
         guard UIDevice.current.userInterfaceIdiom == .phone else { return pad }
         guard MobileFoldingDevice.shared.folds else { return phone }
         return isOnClosedDisplay ? closedPhone : openPhone

@@ -22,6 +22,21 @@ extension TouchWindowPlacement {
         let rows = (top?.rows ?? []) + (bottom?.rows ?? [])
         return (rows.flatMap(\.shown) + (otherSide?.parts.pieces ?? [])).contains { $0.command == command }
     }
+
+    /// The buttons visionOS's toolbar holds after those a person put there. It
+    /// is the one place that stays whatever the window shows, so the sidebar's
+    /// button is there unless a bar or the other side has it, and Settings,
+    /// which opens the layout's editor, unless the layout has it anywhere.
+    var ornamentKeeps: [BrowserCommand] {
+        let inColumn = ((column?.upper ?? []) + (column?.lower ?? [])).flatMap(\.buttonCommands)
+        var kept: [BrowserCommand] = []
+        if sidebar != nil, !inColumn.contains(.toggleSidebar), !keepsInView(.toggleSidebar) {
+            kept.append(.toggleSidebar)
+        }
+        let inSidebar = (sidebar?.parts.pieces ?? []).flatMap(\.buttonCommands)
+        if !(inColumn + inSidebar).contains(.openSettings), !keepsInView(.openSettings) { kept.append(.openSettings) }
+        return kept
+    }
 }
 
 extension LayoutEdgeParts {

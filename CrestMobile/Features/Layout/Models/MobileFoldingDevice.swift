@@ -24,6 +24,18 @@ final class MobileFoldingDevice {
 
     private(set) var folds: Bool
 
+    /// Whether the system draws buttons of Crest's outside a wide window's own
+    /// room, which the window's layout then places as a column of their own:
+    /// beside the window of a display that folds, and on visionOS in the
+    /// toolbar it hangs under every window.
+    var hasSystemColumn: Bool {
+        #if os(visionOS)
+            true
+        #else
+            folds
+        #endif
+    }
+
     // MARK: - Initializers
 
     /// A backup may bring the answer over from another device, whose model it

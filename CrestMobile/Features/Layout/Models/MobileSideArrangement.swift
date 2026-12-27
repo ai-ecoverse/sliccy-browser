@@ -36,6 +36,10 @@ struct MobileSideArrangement {
     let topInset: CGFloat
     /// What the system's column holds, or nil for a window with none.
     let column: TouchColumnPlacement?
+    /// The buttons visionOS's toolbar holds after the column's.
+    let ornamentKeeps: [BrowserCommand]
+    /// Whether the address field goes out of sight with the sidebar.
+    let sidebarHoldsAddress: Bool
     /// What the pieces act on.
     let pieces: MobileLayoutPieceContext
     /// The lines over the pages of the Spaces.
@@ -62,6 +66,8 @@ struct MobileSideArrangement {
         headInset = CGFloat(side?.headInset ?? 0)
         topInset = CGFloat(side?.topInset ?? 0)
         column = placement.column
+        ornamentKeeps = placement.ornamentKeeps
+        sidebarHoldsAddress = placement.sidebarHoldsAddress
         self.pieces = pieces
         let (parts, isRail) = (parts, isRail)
         let grid = side?.grid ?? LayoutGrid(count: 1, column: 0, gap: 0)

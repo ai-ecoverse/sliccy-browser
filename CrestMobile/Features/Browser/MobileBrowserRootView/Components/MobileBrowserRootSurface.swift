@@ -189,7 +189,8 @@ struct MobileBrowserRootSurface<Compact: View, Regular: View, Palette: View>:
         TouchWindowFacts(
             width: Double(width), sidebarWidth: Double(own.sidebarWidth),
             sidebarShown: own.docksSidebar(at: navigation.visibleRegularSidebarPresentation),
-            primary: sidebarOnRight ? .trailing : .leading, hasSystemColumn: MobileFoldingDevice.shared.folds,
+            primary: sidebarOnRight ? .trailing : .leading,
+            hasSystemColumn: MobileFoldingDevice.shared.hasSystemColumn,
             windowButtons: windowGeometry.windowButtonsEdge == nil ? nil : TouchWindowPlacement.windowButtons,
             buttonsEdge: windowGeometry.windowButtonsAreOnRight(in: layoutDirection) ? .trailing : .leading,
             playsMedia: playsMedia || windowLayout.editing.isActive,

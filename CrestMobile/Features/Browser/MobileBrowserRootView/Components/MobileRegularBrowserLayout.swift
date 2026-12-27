@@ -165,9 +165,11 @@ struct MobileRegularBrowserLayout<Sidebar: View, Detail: View>: View,
     }
 
     /// Whether the sidebar's own button stays in sight without the sidebar:
-    /// in an arranged window wherever a person put it but in the sidebar, and
-    /// in any other where the controls are toolbar items.
+    /// in an ornament, which always has it; in an arranged window wherever a
+    /// person put it but in the sidebar; and in any other where the controls
+    /// are toolbar items.
     private var keepsSidebarButton: Bool {
+        guard !controlPlacement.standsInOrnament else { return true }
         guard let placement = layout.placement else { return controlPlacement.movesControlsToToolbar }
         return placement.keepsInView(.toggleSidebar)
             || [placement.column?.upper, placement.column?.lower].compactMap(\.self).joined()

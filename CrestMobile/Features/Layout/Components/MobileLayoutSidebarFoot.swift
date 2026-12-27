@@ -61,6 +61,13 @@ struct MobileLayoutSidebarFoot: View {
             MobileLayoutColumnItems(
                 pieces: arrangement.column?.lower ?? [], placement: controlPlacement.spaceControlsPlacement,
                 context: arrangement.pieces)
+            if controlPlacement.standsInOrnament, !arrangement.pieces.isArranging {
+                ForEach(arrangement.ornamentKeeps, id: \.self) { command in
+                    ToolbarItem(placement: controlPlacement.spaceControlsPlacement) {
+                        MobileLayoutButton(command: command, form: .column, context: arrangement.pieces)
+                    }
+                }
+            }
         }
     }
 }

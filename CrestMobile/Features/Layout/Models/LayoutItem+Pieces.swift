@@ -24,6 +24,9 @@ extension LayoutPiece {
     /// The command a button of the layout runs, or nil for any other piece.
     var command: BrowserCommand? { actions?.cells.first?.command }
 
+    /// The commands of its button, or of each button of a group.
+    var buttonCommands: [BrowserCommand] { actions?.cells.compactMap(\.command) ?? [] }
+
     /// Whether it stands among the buttons of its row: one of them, or a group.
     var standsAsButton: Bool { command != nil || isGroup }
 }

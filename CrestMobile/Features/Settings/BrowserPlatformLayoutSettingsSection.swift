@@ -79,6 +79,7 @@ struct BrowserPlatformLayoutSettingsSection: View {
     /// What the group's Reset puts back. A layout's own changes are its
     /// editor's to undo.
     private var settings: [CrestResettableSetting] {
+        guard device.hasBar else { return [] }
         let edge = edge.resettable(barTitle)
         return device.hidesBarWhileScrolling ? [edge, hiding.resettable(hidingTitle)] : [edge]
     }
@@ -94,15 +95,17 @@ struct BrowserPlatformLayoutSettingsSection: View {
     var body: some View {
         CrestSettingsGroup("Layout", settings: settings) {
             pictures
-            CrestSettingRow(barTitle, setting: edge.resettable(barTitle)) {
-                Picker(barTitle, selection: edge.binding) {
-                    Text("Top").tag(BarEdge.top)
-                    Text("Bottom").tag(BarEdge.bottom)
+            if device.hasBar {
+                CrestSettingRow(barTitle, setting: edge.resettable(barTitle)) {
+                    Picker(barTitle, selection: edge.binding) {
+                        Text("Top").tag(BarEdge.top)
+                        Text("Bottom").tag(BarEdge.bottom)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    .accessibilityIdentifier("bar-edge")
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-                .accessibilityIdentifier("bar-edge")
             }
             if device.hidesBarWhileScrolling {
                 CrestSettingRow(hidingTitle, setting: hiding.resettable(hidingTitle)) {
@@ -139,10 +142,21 @@ struct BrowserPlatformLayoutSettingsSection: View {
     @ViewBuilder private var windowPicture: some View {
         if let layout = core.state.deviceLayout {
             MobileLayoutMiniature(
-                layout: layout, look: appearance.openTabsLook, space: space, window: Self.wideWindow)
+                layout: layout, look: appearance.openTabsLook, space: space, window: Self.wideWindow,
+                columnAcross: ornamentEdge)
         } else {
             ground
         }
+    }
+
+    /// The side the layout counts visionOS's toolbar to, which is no part of
+    /// the window pictured, or nil on any other device.
+    private var ornamentEdge: LayoutEdge? {
+        #if os(visionOS)
+            appearance.sidebarOnRight ? .leading : .trailing
+        #else
+            nil
+        #endif
     }
 
     /// The bar over its page, on the Space's colors as the other picture is.

@@ -89,6 +89,16 @@ struct MobileLayoutPicture {
     private static let margin: CGFloat = 10
     private static let inset: CGFloat = 12
     private static let head: CGFloat = 28
+    /// Whether the column the system draws lies over the window it is of.
+    /// visionOS hangs it under the window, where a picture of the window alone
+    /// leaves it out.
+    private static let columnLiesOverWindow: Bool = {
+        #if os(visionOS)
+            false
+        #else
+            true
+        #endif
+    }()
 
     // MARK: - Variables
 
@@ -106,7 +116,7 @@ struct MobileLayoutPicture {
         let (leading, trailing) = (extent(.leading), extent(.trailing))
         // Bars start under the clock, as the sides do.
         let clock = map.isOpen(.top) ? Self.head : 0
-        let above = columnAcross == nil ? clock : MobileLayoutBar.rowHeight
+        let above = columnAcross == nil || !Self.columnLiesOverWindow ? clock : MobileLayoutBar.rowHeight
         let depth = { (edge: LayoutEdge) in map.extent(of: edge) * MobileLayoutBar.rowHeight }
         let top = above + max(depth(.top), Self.margin)
         let bottom = max(depth(.bottom), Self.margin)
@@ -115,7 +125,7 @@ struct MobileLayoutPicture {
         page = CGRect(
             x: left, y: top, width: max(0, window.width - left - right), height: max(0, window.height - top - bottom))
 
-        if let columnAcross {
+        if let columnAcross, Self.columnLiesOverWindow {
             let buttons = map.lines(along: columnAcross).flatMap(\.entries).map {
                 mark(for: $0, form: .bar, look: look)
             }.filter { $0.columns > 0 }

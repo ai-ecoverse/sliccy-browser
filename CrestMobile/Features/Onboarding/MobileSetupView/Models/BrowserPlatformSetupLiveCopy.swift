@@ -20,7 +20,7 @@ struct BrowserPlatformSetupLiveCopy: Identifiable {
     init(store: BrowserStore) {
         self.store = store
         _ = try? store.core.send(AdoptBarLayout())
-        _ = try? store.core.send(AdoptTouchLayout(hasSystemColumn: MobileFoldingDevice.shared.folds))
+        _ = try? store.core.send(AdoptTouchLayout(hasSystemColumn: MobileFoldingDevice.shared.hasSystemColumn))
         pages = MobileBrowserPageStore(browser: store, usesEphemeralWebsiteDataStores: true)
         store.tabCopying = pages
     }

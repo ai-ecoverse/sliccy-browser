@@ -10,13 +10,24 @@ struct MobileLayoutColumnMenu: View {
     let session: MobileLayoutEditorSession
 
     @Environment(\.layoutDirection) private var direction
+    @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
 
     // MARK: - Actions - Drawing
 
     var body: some View {
+        if controlPlacement.standsInOrnament {
+            // The ornament lies outside the window, so no place in it is one
+            // the editor could tell a touch by.
+            menu
+        } else {
+            menu.modifier(MobileLayoutPieceFrame(piece: piece.id, session: session))
+        }
+    }
+
+    private var menu: some View {
         let summary = MobileLayoutPieceSummary(piece)
         let steps = session.steps(of: piece.id, joinsRows: false, direction: direction)
-        Menu {
+        return Menu {
             Group {
                 Section {
                     ForEach(steps.indices, id: \.self) { index in
@@ -37,6 +48,5 @@ struct MobileLayoutColumnMenu: View {
                 Image(systemName: summary.symbol)
             }
         }
-        .modifier(MobileLayoutPieceFrame(piece: piece.id, session: session))
     }
 }

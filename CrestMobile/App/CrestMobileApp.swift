@@ -123,7 +123,7 @@ private final class BrowserMobileApplication {
         // The bar and the wide window's layout: the ones the person arranged,
         // or Crest's own.
         _ = try? core.send(AdoptBarLayout())
-        _ = try? core.send(AdoptTouchLayout(hasSystemColumn: MobileFoldingDevice.shared.folds))
+        _ = try? core.send(AdoptTouchLayout(hasSystemColumn: MobileFoldingDevice.shared.hasSystemColumn))
         let legacyDevice = BrowserLegacyDeviceDefaults.read(for: launchEnvironment)
         BrowserLinkPreferenceStore.adopt(legacyDevice.linkPreferences, into: core)
         // The page preferences come next, since every page reads them.
