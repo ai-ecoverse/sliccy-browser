@@ -3,15 +3,6 @@ using CrestCore.Contracts;
 namespace CrestCore.Domain;
 
 public sealed partial class Palette {
-    #region Variables
-
-    /// Whether ranking uses the command catalog's search terms in addition to its titles.
-    internal bool SearchesCommandTerms {
-        init => context.SearchesCommandTerms = value;
-    }
-
-    #endregion
-
     #region Actions - Frame
 
     /// Runs the shared ranker once and projects its capped rows and field offers.

@@ -8,6 +8,7 @@ struct BrowserGettingStartedPracticeWindow: View {
     @Bindable var practice: BrowserGettingStartedPractice
     let showsSplit: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.browserShortcuts) private var shortcuts
 
     private var capabilities: BrowserInteractionCapabilities {
         BrowserInteractionCapabilities(
@@ -105,7 +106,12 @@ struct BrowserGettingStartedPracticeWindow: View {
                 splitInstructions(tab)
             } else if tab.id == practice.tabID(.packing) || tab.title == PracticeTab.packing.title {
                 Text("Packing list").font(CrestTypography.display(27))
-                ForEach(["Walking shoes", "Water bottle", "Trail map"], id: \.self) { item in
+                ForEach(
+                    [
+                        String(localized: "Walking shoes"), String(localized: "Water bottle"),
+                        String(localized: "Trail map"),
+                    ], id: \.self
+                ) { item in
                     Label(item, systemImage: "checkmark.circle").font(CrestTypography.sans(12)).foregroundStyle(
                         .secondary)
                 }
@@ -135,8 +141,9 @@ struct BrowserGettingStartedPracticeWindow: View {
             )
             .font(CrestTypography.sans(14)).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
-            Button("Add Packing list", systemImage: "plus.rectangle.on.rectangle") { practice.makeSplit() }
-                .buttonStyle(.crestPrimary)
+            BrowserGettingStartedActionButton(
+                practice: practice, action: .splitExampleTabs, title: PracticeAction.splitExampleTabs.title,
+                symbol: PracticeAction.splitExampleTabs.symbol)
         } else if tab.title == "Packing list" {
             Image(systemName: "arrow.left.arrow.right")
                 .font(.system(size: 32, weight: .light)).foregroundStyle(CrestBrandPalette.sage)
@@ -148,8 +155,7 @@ struct BrowserGettingStartedPracticeWindow: View {
                 HStack(spacing: 8) { moveButtons(tab) }
                 VStack(alignment: .leading, spacing: 8) { moveButtons(tab) }
             }
-            Text("⇧⌘← / → moves the focused card.")
-                .font(CrestTypography.sans(12)).foregroundStyle(.secondary)
+            keysNote([.moveSplitCardLeft, .moveSplitCardRight])
         } else {
             Image(systemName: "cursorarrow")
                 .font(.system(size: 32, weight: .light)).foregroundStyle(CrestBrandPalette.sky)
@@ -159,15 +165,29 @@ struct BrowserGettingStartedPracticeWindow: View {
                 .fixedSize(horizontal: false, vertical: true)
             Button("Focus this card", systemImage: "cursorarrow.click") { practice.browser.selectTab(tab.id) }
                 .buttonStyle(.crestSecondary)
-            Text("⌃⌘← / → focuses the previous or next card.")
-                .font(CrestTypography.sans(12)).foregroundStyle(.secondary)
+            keysNote([.focusPreviousSplitCard, .focusNextSplitCard])
             Divider()
             Text(
-                "To focus by hovering, enable Focus Follows Mouse in Split View in Settings → General. Shortcuts can also be changed in Settings."
+                "To focus by hovering, turn on Focus follows pointer under Split View in Settings → Tabs. Shortcuts can also be changed in Settings."
             )
             .font(CrestTypography.sans(12)).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    /// What the keys each of `commands` has now do, a line for each; nothing
+    /// for one without any.
+    private func keysNote(_ commands: [BrowserCommand]) -> some View {
+        VStack(alignment: .leading, spacing: CrestSpacing.extraSmall) {
+            ForEach(commands.filter { shortcuts?.shortcut(for: $0) != nil }) { command in
+                HStack(spacing: CrestSpacing.small) {
+                    CrestCommandKeys(command: command)
+                    Text(command.title)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .font(CrestTypography.sans(12)).foregroundStyle(.secondary)
     }
 
     @ViewBuilder private func moveButtons(_ tab: TabStateModel) -> some View {

@@ -8,19 +8,20 @@ public sealed record DeveloperToolsMenu(CommandContext Context, bool OffersImage
 
     internal override MenuAnswer Answer(CrestApp app) {
         var platform = app.Device.Platform;
-        var run = CommandExecution.Create(app, Context, new ChangeFeed());
-        if (!platform.SupportsDeveloperToolbar || run.CommandPage is not { } page) return new([]);
+        var subject = new CommandMenuSubject(new(app, Context));
+        var place = subject.Place;
+        if (!platform.SupportsDeveloperToolbar || place.CommandPage is not { } page) return new([]);
 
-        var menu = new MenuBuilder().Add(MenuCommandChoice.Row(app, Context, ShortcutCommand.CopyPageLink,
+        var menu = new MenuBuilder().Add(subject.Row(BrowserCommand.CopyPageLink,
             new MenuLiteralTitle(SiteControlAction.CopyLink.Title)));
-        menu.Add(DeveloperCaptureMenu.Submenu(run, OffersImageClipboard));
-        if (OffersImageClipboard) menu.Add(MenuCommandChoice.Row(app, Context, ShortcutCommand.CapturePage,
+        menu.Add(DeveloperCaptureMenu.Submenu(place, OffersImageClipboard));
+        if (OffersImageClipboard) menu.Add(subject.Row(BrowserCommand.CapturePage,
             new MenuLiteralTitle(SiteControlAction.CapturePage.ShortTitle)));
 
         menu.Separator().Add(InspectorControls(platform).Select(control => control.Action)
             .Where(action => action.IsOffered(platform, page.Supports))
             .Select(action => new MenuActionRow(new MenuLiteralTitle(action.Title),
-                new SymbolMenuIcon(action.Symbol), new DeveloperInspectorChoice(action), run.Allows(action))));
+                new SymbolMenuIcon(action.Symbol), new DeveloperInspectorChoice(action), place.Allows(action))));
         return menu.Build();
     }
 

@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record ClearPaletteChoices() : PaletteIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) => device.ClearPaletteChoices();
+    internal override void Apply(Device device, CoreTurn turn) => device.ClearPaletteChoices();
 
     #endregion
 }

@@ -7,9 +7,9 @@ extension View {
     /// marked by ``browserDownloadPickUpPicture()``, and hands the file itself
     /// to a folder, a page or an app.
     func browserDownloadFilePickUp(
-        _ download: DownloadState, style: BrowserDownloadThumbnail.Style, open: @escaping () -> Void
+        _ row: DownloadRowPresentation, style: BrowserDownloadThumbnail.Style, open: @escaping () -> Void
     ) -> some View {
-        modifier(BrowserPlatformDownloadPickUp(download: download, style: style, open: open))
+        modifier(BrowserPlatformDownloadPickUp(row: row, style: style, open: open))
     }
 
     /// Marks the picture of a download that ``browserDownloadFilePickUp(_:style:open:)``

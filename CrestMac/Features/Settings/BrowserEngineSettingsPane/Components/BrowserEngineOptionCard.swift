@@ -51,6 +51,6 @@ struct BrowserEngineOptionCard: View {
     }
 
     private var strengths: String {
-        option.benefits.map { String(localized: $0.title) }.formatted(.list(type: .and, width: .narrow))
+        option.benefits.map { String(localized: $0) }.formatted(.list(type: .and, width: .narrow))
     }
 }

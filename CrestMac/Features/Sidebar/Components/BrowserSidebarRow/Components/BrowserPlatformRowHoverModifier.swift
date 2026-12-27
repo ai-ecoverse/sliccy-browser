@@ -9,8 +9,13 @@ import SwiftUI
 struct BrowserPlatformRowHoverModifier: ViewModifier {
     @Binding var isHovering: Bool
 
+    /// The layout editor's picture of the sidebar answers no pointer.
+    @Environment(\.browserLayoutIsPicture) private var isPicture
+
     func body(content: Content) -> some View {
-        content.background { BrowserRowHoverTracker(isHovering: $isHovering) }
+        content.background {
+            if !isPicture { BrowserRowHoverTracker(isHovering: $isHovering) }
+        }
     }
 }
 

@@ -29,4 +29,16 @@ public sealed record SetSpaceAccess(Guid WorkspaceId, Guid SpaceId, SpaceAccessP
     }
 
     #endregion
+
+    #region Actions - Routing
+
+    /// A Space that asks from now on locks at once, with its group: any grant
+    /// this process still held goes first, so the Space is already locked when
+    /// its new policy is published.
+    internal override void Commit(CrestApp app, ChangeFeed changes) {
+        if (Policy != SpaceAccessPolicy.Open) app.Access.Handle(new LockSpace(SpaceId), changes);
+        base.Commit(app, changes);
+    }
+
+    #endregion
 }

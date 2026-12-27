@@ -3,19 +3,21 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// Deletes the tabs a person selected in a window, saved and pinned ones
-/// included, into the archive as open tabs. The window then shows the tab it
-/// showed before, when the one it showed was deleted, or none. It is saved
-/// with the sync journal, as a deletion, before the intent returns.
+/// included, into the archive as open tabs, and the folders they selected with
+/// every tab in them. The window then shows the tab it showed before, when the
+/// one it showed was deleted, or none. It is saved with the sync journal, as a
+/// deletion, before the intent returns.
 public sealed record DeleteTabs(Guid WorkspaceId, Guid WindowId, Guid SpaceId, TabSelection Selection) : SessionIntent(WorkspaceId) {
     #region Actions - Routing
 
-    internal override void Commit(CrestApp app, ChangeFeed changes) =>
-        CommitDismissing(app, changes, WindowId,
-            workspace => workspace.Selecting(workspace.Current, WindowId, SpaceId, Selection).Selected.MemberIds);
+    internal override void Commit(CrestApp app, ChangeFeed changes) => CommitDismissing(app, changes, WindowId);
 
     #endregion
 
     #region Actions - Session
+
+    internal override TabDismissal Dismissal(NativeSessionAuthority workspace) =>
+        new(SpaceId, workspace.Selecting(workspace.Current, WindowId, SpaceId, Selection).Selected.MemberIds, Unloading: []);
 
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
         var batch = workspace.Selecting(turn.Basis, WindowId, SpaceId, Selection);

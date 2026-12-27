@@ -56,6 +56,16 @@ export interface ShellFrame {
     readonly fullscreenOrigin?: string;
     /** Whether this is the window in use. */
     readonly active: boolean;
+    /** Whether Windows is moving or sizing the window. */
+    readonly inMoveSizeLoop?: boolean;
+    /** Whether Windows has the pointer, over the window's caption or its maximize button. */
+    readonly captionHovered?: boolean;
+    /** How far down the window the pointer is over the caption, as a fraction of its height. */
+    readonly captionPointerFractionY?: number;
+    /** Whether the pointer left the caption over the window's top edge and hasn't been back over the window. */
+    readonly captionLeftAbove?: boolean;
+    /** Whether the pointer is over the maximize button, where Windows offers Snap Layouts. */
+    readonly maximizeHovered?: boolean;
 }
 
 /** The Space and profile a blank window borrows. */

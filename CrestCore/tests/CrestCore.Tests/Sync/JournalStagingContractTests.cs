@@ -7,12 +7,15 @@ using CrestCore.Tests.Session;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// What staging a session writes to its journal: only what sync carries, new
 /// versions only for real edits, stable fractional positions, and tombstones
 /// only where the session holds evidence of a deletion.
-public sealed partial class BrowserContractsTests {
+public sealed class JournalStagingContractTests {
     #region Actions - Tests
 
     [Fact]
@@ -114,7 +117,7 @@ public sealed partial class BrowserContractsTests {
             journal.Pending.Order(StringComparer.Ordinal));
         Assert.All(journal.Values(SyncRecordKind.Space).Concat(journal.Values(SyncRecordKind.Tab)),
             value => Assert.Matches("^[0-9a-f]{16}$", value["orderToken"]!.GetValue<string>()));
-        var repaired = StoredSessionMaintenance.Repair(Canonical(session), At(1_000_000), ids: new TestIds())["session"]!;
+        var repaired = StoredSessionMaintenance.Repair(Canonical(session), At(1_000_000), ids: new TestIds());
         Assert.Equal(StoredSessionCodec.DecodeSession(repaired), StoredSessionCodec.DecodeSession(journal.Materialize(session)));
     }
 
@@ -276,24 +279,6 @@ public sealed partial class BrowserContractsTests {
     /// Each tab record's position, by the tab's identity.
     private static Dictionary<Guid, string> TabOrderTokens(JournalUnderTest journal) => journal.Values(SyncRecordKind.Tab)
         .ToDictionary(value => StoredSessionCodec.Identity(value["id"]), value => value["orderToken"]!.GetValue<string>());
-
-    /// Both journals hold the same records, each equivalent as every client reads it.
-    private static void AssertSameRecords(JournalUnderTest first, JournalUnderTest second) {
-        var (a, b) = (first.Records, second.Records);
-        Assert.Equal(a.Count, b.Count);
-        for (int index = 0; index < a.Count; index++) Assert.True(SameRecord(a[index], b[index]), $"{RecordName(a[index]["id"]!)} differs");
-    }
-
-    /// Whether two records in the journal's form are the same record at the
-    /// same version, carrying what every client reads the same way: a record
-    /// the cloud brought holds the defaults its reader filled in.
-    private static bool SameRecord(JsonObject? first, JsonObject? second) {
-        if (first is null || second is null) return first is null && second is null;
-        JsonNode Body(JsonObject record) => SyncRecordBody.Read(record["tombstone"] ?? record["payload"], record["tombstone"] is not null,
-            SyncPayloadForm.Journal).Write(SyncPayloadForm.Cloud);
-        return NativeSyncEvaluator.Equivalent(first["id"], second["id"]) && NativeSyncEvaluator.Equivalent(first["spaceID"], second["spaceID"])
-            && NativeSyncEvaluator.Equivalent(first["version"], second["version"]) && NativeSyncEvaluator.Equivalent(Body(first), Body(second));
-    }
 
     #endregion
 }

@@ -73,7 +73,7 @@ struct BrowserSetupStepChips: View {
             }
         }
         .animation(
-            BrowserSetupStepChipsMetrics.motion.unlessReducingMotion(reduceMotion),
+            CrestMotion.setupChips.unlessReducingMotion(reduceMotion),
             value: chips.firstIndex(where: \.isOpen))
     }
 
@@ -123,11 +123,8 @@ enum BrowserSetupStepChipsMetrics {
     static let tilts: [Double] = [-2, 1.5, -1, 2]
     static let numberOpacity = 0.7
     static let liftedScale: CGFloat = 1.06
-    /// How the chips move as the walk does.
-    static let motion = Animation.smooth(duration: 0.45)
     static let pressedScale: CGFloat = 0.95
     static let hoveredScale: CGFloat = 1.04
-    static let pressMotion = Animation.smooth(duration: 0.15)
 
     static func tilt(at index: Int) -> Double {
         tilts[index % tilts.count]
@@ -163,6 +160,6 @@ private struct BrowserSetupStepChipButton: View {
             .scaleEffect(scale)
             .contentShape(.rect)
             .onHover { isHovered = $0 }
-            .animation(BrowserSetupStepChipsMetrics.pressMotion.unlessReducingMotion(reduceMotion), value: scale)
+            .animation(CrestMotion.setupChipFeedback.unlessReducingMotion(reduceMotion), value: scale)
     }
 }

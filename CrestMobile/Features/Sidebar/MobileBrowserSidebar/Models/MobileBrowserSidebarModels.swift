@@ -22,18 +22,38 @@ struct MobileBrowserSidebarContentConfiguration {
     let utilityPresentationStyle: MobileBrowserSidebarUtilityPresentationStyle
     let showsPageBackdrop: Bool
     let reservesBottomChromeInset: Bool
-    let sidebarToggleUndocks: Bool
+    let sidebarToggleAction: BrowserSidebarToggleAction
     let activateAddress: (() -> Void)?
     let selectTab: (UUID) -> Void
     let submitAddress: () -> Void
     let openNewTab: () -> Void
     let showsBottomSpaceSwitcher: Bool
     let compactPageIsFullyPresented: Bool
+    /// Whether the person sees the tab list now. See
+    /// `MobileBrowserSidebarSurface.listIsOnScreen`.
+    let listIsOnScreen: Bool
     let closePrivateBrowsing: () -> Void
     let toggleSidebar: () -> Void
     let showsSidebarToggle: Bool
     let sidebarIsPresented: Bool
     let sidebarIsDocked: Bool
+
+    // MARK: - Actions - Reading
+
+    /// The list of the Space the window shows, for chrome beside the list that
+    /// acts on its rows.
+    @MainActor var shownListContext: BrowserSidebarListContext? {
+        let browser = context.browser
+        guard let space = browser.shownSpace, let window = browser.windowModel else { return nil }
+        return BrowserSidebarListContext(
+            space: space, window: window, favicons: browser.core.state.favicons, browser: browser,
+            spaceAccess: context.spaceAccess, pageAccess: context.pageAccess,
+            tabActions: BrowserSidebarTabActions(
+                assignment: BrowserSpaceRuntimeAssignment(space: space), browser: browser,
+                reorderState: context.sidebarInteraction.sidebarReorderState, pages: pages,
+                spaceAccess: context.spaceAccess),
+            capabilities: context.capabilities, select: selectTab)
+    }
 }
 
 /// The sidebar's utility sheets and Space foreground.

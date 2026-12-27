@@ -1,3 +1,4 @@
+import AppKit
 import Observation
 import WebKit
 import XCTest
@@ -15,7 +16,9 @@ final class BrowserQuickWindowModelTests: XCTestCase {
         XCTAssertEqual(context.model.windowTitle(for: context.requestBinding.request), "Quick page")
         let selected = try XCTUnwrap(context.browser.shownTab)
         XCTAssertTrue(
-            context.browser.setTabCustomTitle("Unrelated selected tab", for: selected.id, in: context.source.id))
+            context.browser.setTabCustomTitle(
+                "Unrelated selected tab", for: selected.id,
+                matching: BrowserSpaceRuntimeAssignment(space: context.source)))
         XCTAssertEqual(context.model.windowTitle(for: context.requestBinding.request), "Quick page")
         let changed = expectation(description: "Quick Window observes document title")
         withObservationTracking {
@@ -61,6 +64,50 @@ final class BrowserQuickWindowModelTests: XCTestCase {
             context.model.releasedPageSnapshot?.assignment,
             BrowserSpaceRuntimeAssignment(space: context.source)
         )
+    }
+
+    func testPromotionKeepsTheTabInTheWindowAlreadyShowingItsSpace() async throws {
+        let application = try BrowserMacApplication()
+        let host = WebKitShellHost()
+        let windows = BrowserMacWindows(application: application, engineHost: host)
+        let sourceRequest = BrowserMacWindowRequest.normal(sourceWindowID: nil)
+        let targetRequest = BrowserMacWindowRequest.normal(sourceWindowID: sourceRequest.id)
+        defer {
+            windows.closeQuickWindowsWithoutAsking()
+            (windows.window(for: targetRequest.id) as? BrowserMacWindow)?.closeAfterApproval()
+            (windows.window(for: sourceRequest.id) as? BrowserMacWindow)?.closeAfterApproval()
+        }
+        windows.open(sourceRequest, activation: .key)
+        windows.open(targetRequest, activation: .key)
+        let source = try XCTUnwrap(application.windowCoordinator.existingModel(for: sourceRequest.id)?.browser)
+        let target = try XCTUnwrap(application.windowCoordinator.existingModel(for: targetRequest.id)?.browser)
+        let sourceSpace = try XCTUnwrap(source.shownSpace)
+        let sourceTabID = source.shownTab?.id
+        try target.addSpace()
+        let targetSpace = try XCTUnwrap(target.shownSpace)
+        let targetTabID = target.shownTab?.id
+        XCTAssertNotEqual(sourceSpace.id, targetSpace.id)
+        try await waitUntil {
+            application.stackedWindowIDs.contains(sourceRequest.id)
+                && application.stackedWindowIDs.contains(targetRequest.id)
+        }
+
+        let url = try XCTUnwrap(URL(string: "about:blank"))
+        let quickID = try XCTUnwrap(
+            windows.openQuickWindow(
+                BrowserQuickWindowRequest(
+                    url: url, spaceAssignment: BrowserSpaceRuntimeAssignment(space: sourceSpace),
+                    targetWindowID: sourceRequest.id)))
+        let assignment = BrowserSpaceRuntimeAssignment(space: targetSpace)
+        try await waitUntil { windows.promoteQuickWindow(quickID, to: assignment) }
+
+        XCTAssertNil(windows.quickWindow(quickID))
+        XCTAssertEqual(source.shownSpace?.id, sourceSpace.id)
+        XCTAssertEqual(source.shownTab?.id, sourceTabID)
+        XCTAssertEqual(target.shownSpace?.id, targetSpace.id)
+        let promotedTab = try XCTUnwrap(target.shownTab)
+        XCTAssertNotEqual(promotedTab.id, targetTabID)
+        XCTAssertEqual(promotedTab.url, url.absoluteString)
     }
 
     private func makeContext(

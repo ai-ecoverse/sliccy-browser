@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record SetAppearanceAccent(BrandColor? Value) : DeviceAppearanceIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseAppearance(turn.Changes,
             appearance => AppearanceColor.All.Aggregate(appearance, (revised, color) => color.Setting(revised, Value)));
 

@@ -339,7 +339,7 @@ final class BrowserWebCompatibilityTests: XCTestCase {
             self.browser = browser
             self.primary = primary
             self.spaceAccess = spaceAccess
-            registry = BrowserPagePoolRegistry(primary: primary, spaceAccess: spaceAccess)
+            registry = BrowserPagePoolRegistry(primary: primary)
         }
 
         func open(_ request: BrowserQuickWindowRequest) {

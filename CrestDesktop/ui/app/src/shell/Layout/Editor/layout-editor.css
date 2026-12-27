@@ -1,0 +1,1093 @@
+/* The layout editor (BrowserLayoutEditorView): over the whole window, on the
+   Space's own ground and in its ink, with the window's chrome out of sight and
+   its pieces drawn where the core stands them. */
+.layout-editor {
+    --settings-canvas: var(--crest-flyout);
+    --settings-card: var(--surface);
+    --settings-ink: var(--fg);
+    --settings-secondary: var(--fg-secondary);
+    --settings-primary: var(--primary-rgb);
+    --settings-hairline: var(--surface-border);
+    --settings-accent: var(--fg);
+    --layout-ring: rgb(var(--primary-rgb) / 0.85);
+    position: absolute;
+    inset: 0;
+    z-index: 9;
+    overflow: hidden;
+    color: var(--fg);
+    font: var(--crest-type-body);
+    outline: none !important;
+    user-select: none;
+    /* Keep the editor out of the window's drag region, but for its header. */
+    -webkit-app-region: initial;
+}
+
+.layout-editor button {
+    border: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    -webkit-app-region: no-drag;
+}
+
+.layout-editor :is(h2, h3, h4, p) {
+    margin: 0;
+}
+
+.layout-editor.holding,
+.layout-editor.holding * {
+    cursor: grabbing !important;
+}
+
+.layout-editor-ground {
+    position: absolute;
+    inset: 0;
+}
+
+/* The ring round what is picked says where the keyboard is. */
+.layout-editor :is(.layout-editor-plate, .layout-editor-button, .layout-editor-handle):focus-visible {
+    outline: none;
+}
+
+.layout-editor .settings-appearance-slider {
+    width: 100%;
+}
+
+/* The window's own chrome waits out of sight; the caption buttons stay. */
+.browser-window.layout-editing
+    > :not(.layout-editor, .space-banner, .title-bar, .fullscreen-disclosure, :has(> .crest-popover)),
+.browser-window.layout-editing > .title-bar > :not(.title-bar-controls) {
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
+.browser-window.layout-editing > .title-bar {
+    z-index: 11;
+    translate: none !important;
+    transform: none !important;
+    background: none;
+    pointer-events: none;
+}
+
+.browser-window.layout-editing > .title-bar .window-controls {
+    pointer-events: auto;
+}
+
+/* A side, a bar or a corner of its own: a wash that deepens where a piece would land. */
+.layout-editor-section {
+    position: absolute;
+    pointer-events: none;
+}
+
+.layout-editor-section::before {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    border-radius: var(--crest-radius-card);
+    background: var(--surface);
+    transition: background-color 120ms ease-in-out;
+}
+
+.layout-editor-section.aimed::before {
+    background: var(--surface-selected);
+}
+
+.layout-editor-piece.carried {
+    opacity: 0.35;
+}
+
+.layout-editor .layout-editor-plate {
+    position: absolute;
+    display: flex;
+    overflow: hidden;
+    border-radius: calc(var(--crest-radius-compact) + 2px);
+    background: var(--surface);
+    cursor: grab;
+    text-align: start;
+    transition: background-color 120ms ease-in-out;
+}
+
+.layout-editor-plate:hover {
+    background: var(--surface-selected);
+}
+
+.layout-editor-plate.picked {
+    overflow: visible;
+    box-shadow:
+        0 0 0 1px transparent,
+        0 0 0 3px var(--layout-ring);
+}
+
+.layout-editor .layout-editor-plate.group {
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--surface-border);
+}
+
+.layout-editor .layout-editor-plate.group.picked {
+    box-shadow: 0 0 0 2px var(--layout-ring);
+}
+
+.layout-editor .layout-editor-button {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    border-radius: var(--crest-radius-compact);
+    background: var(--surface);
+    background-clip: content-box;
+    padding: 1px;
+    cursor: grab;
+}
+
+.layout-editor .layout-editor-button:hover {
+    background-color: var(--surface-selected);
+}
+
+.layout-editor-button.picked {
+    box-shadow: 0 0 0 2px var(--layout-ring);
+}
+
+.layout-editor .layout-editor-group-grip {
+    position: absolute;
+    cursor: grab;
+}
+
+.layout-editor-group-grip i,
+.layout-editor-handle i {
+    position: absolute;
+    border-radius: 4px;
+    background: rgb(var(--primary-rgb) / 0.45);
+}
+
+.layout-editor-group-grip:hover i,
+.layout-editor-handle:is(:hover, .held) i {
+    background: rgb(var(--primary-rgb) / 0.8);
+}
+
+/* What stands round the picked piece. */
+.layout-editor-sizing {
+    position: absolute;
+    z-index: 3;
+    pointer-events: none;
+}
+
+.layout-editor-grabber {
+    position: absolute;
+    pointer-events: auto;
+}
+
+.layout-editor-grabber::before {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border-radius: 4px;
+    background: rgb(var(--primary-rgb) / 0.9);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2);
+}
+
+.layout-editor-grabber:is(.left, .right) {
+    top: 50%;
+    width: 18px;
+    height: min(36px, 100%);
+    translate: 0 -50%;
+    cursor: ew-resize;
+}
+
+.layout-editor-grabber.left {
+    left: -9px;
+}
+
+.layout-editor-grabber.right {
+    right: -9px;
+}
+
+.layout-editor-grabber.bottom {
+    bottom: -9px;
+    left: 50%;
+    width: min(36px, 100%);
+    height: 18px;
+    translate: -50% 0;
+    cursor: ns-resize;
+}
+
+.layout-editor-grabber:is(.bottom-left, .bottom-right) {
+    bottom: -11px;
+    width: 22px;
+    height: 22px;
+}
+
+.layout-editor-grabber.bottom-left {
+    left: -11px;
+    cursor: nesw-resize;
+}
+
+.layout-editor-grabber.bottom-right {
+    right: -11px;
+    cursor: nwse-resize;
+}
+
+/* The line between two pieces that share the room they grow into, thicker under the pointer. */
+.layout-editor-share {
+    position: absolute;
+    z-index: 3;
+}
+
+.layout-editor-share.across {
+    cursor: ew-resize;
+}
+
+.layout-editor-share.down {
+    cursor: ns-resize;
+}
+
+.layout-editor-share::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    border-radius: 3px;
+    background: var(--crest-action);
+    translate: -50% -50%;
+}
+
+.layout-editor-share.across::before {
+    width: 3px;
+    height: 50%;
+}
+
+.layout-editor-share.down::before {
+    width: 50%;
+    height: 3px;
+}
+
+.layout-editor-share.across:is(:hover, .held)::before {
+    width: 5px;
+}
+
+.layout-editor-share.down:is(:hover, .held)::before {
+    height: 5px;
+}
+
+.layout-editor-share .layout-editor-chip {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+}
+
+.layout-editor-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 11px;
+    background: var(--crest-solid-dark, #202124);
+    color: white;
+    font: var(--crest-type-note);
+    white-space: nowrap;
+    pointer-events: auto;
+}
+
+.layout-editor-sizing .layout-editor-chip {
+    position: absolute;
+    top: calc(100% + 14px);
+    left: 50%;
+    translate: -50% 0;
+}
+
+.layout-editor-sizing .layout-editor-chip.above {
+    top: auto;
+    bottom: calc(100% + 14px);
+}
+
+.layout-editor-chip button {
+    height: 16px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: rgb(255 255 255 / 0.18);
+}
+
+.layout-editor-chip button[aria-pressed="true"] {
+    background: white;
+    color: black;
+}
+
+.layout-editor .layout-editor-badge {
+    position: absolute;
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--crest-solid-dark, #202124);
+    color: white;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35);
+}
+
+/* The handles between the page's place and what stands round it. */
+.layout-editor .layout-editor-handle {
+    position: absolute;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    translate: -50% -50%;
+}
+
+.layout-editor-handle.side {
+    width: 16px;
+    height: 64px;
+    cursor: ew-resize;
+}
+
+.layout-editor-handle.bar {
+    width: 64px;
+    height: 16px;
+    cursor: ns-resize;
+}
+
+.layout-editor-handle.side i {
+    width: 6px;
+    height: 32px;
+}
+
+.layout-editor-handle.bar i {
+    width: 32px;
+    height: 6px;
+}
+
+.layout-editor-handle > :not(i) {
+    position: absolute;
+}
+
+.layout-editor-handle.leading > :not(i) {
+    left: calc(100% + 4px);
+}
+
+.layout-editor-handle.trailing > :not(i) {
+    right: calc(100% + 4px);
+}
+
+.layout-editor-handle.top > :not(i) {
+    top: calc(100% + 4px);
+}
+
+.layout-editor-handle.bottom > :not(i) {
+    bottom: calc(100% + 4px);
+}
+
+.layout-editor .layout-editor-corner {
+    position: absolute;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    translate: -50% -50%;
+    cursor: grab;
+}
+
+.layout-editor-corner i {
+    display: grid;
+    place-items: center;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--surface-selected);
+    box-shadow: 0 0 0 1px var(--surface-border);
+}
+
+.layout-editor-corner i > * {
+    opacity: 0;
+}
+
+.layout-editor-corner:is(:hover, .open) i {
+    width: 22px;
+    height: 22px;
+}
+
+.layout-editor-corner:is(:hover, .open) i > * {
+    opacity: 1;
+}
+
+.layout-editor .layout-editor-opening {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    border-radius: 4px;
+}
+
+.layout-editor-opening i {
+    border-radius: 4px;
+    background: rgb(var(--primary-rgb) / 0.3);
+}
+
+.layout-editor-opening.side i {
+    width: 5px;
+    height: min(32px, 100%);
+}
+
+.layout-editor-opening.bar i {
+    width: min(32px, 100%);
+    height: 5px;
+}
+
+.layout-editor-opening:hover i {
+    background: rgb(var(--primary-rgb) / 0.75);
+}
+
+.layout-editor-opening.offered {
+    background: var(--surface);
+}
+
+.layout-editor-opening.aimed {
+    background: var(--surface-selected);
+}
+
+/* What the pointer carries, and where it would land. */
+.layout-editor-landing {
+    position: absolute;
+    border: 1.5px solid var(--layout-ring);
+    border-radius: calc(var(--crest-radius-compact) + 2px);
+    pointer-events: none;
+}
+
+.layout-editor-carried {
+    position: absolute;
+    z-index: 8;
+    display: flex;
+    border-radius: calc(var(--crest-radius-compact) + 2px);
+    background: color-mix(in srgb, var(--crest-flyout) 82%, transparent);
+    color: var(--crest-display-ink);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+    pointer-events: none;
+}
+
+.layout-editor-carried .layout-face {
+    overflow: hidden;
+}
+
+.layout-editor-problem {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    width: max-content;
+    max-width: 260px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--crest-solid-dark, #202124);
+    color: white;
+    font: var(--crest-type-note);
+}
+
+/* What each piece shows of itself, still. */
+.layout-face {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    pointer-events: none;
+}
+
+.layout-face > * {
+    flex: 1;
+    min-width: 0;
+}
+
+.layout-face-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.layout-face-line,
+.layout-face-field,
+.layout-face-card,
+.layout-face-room {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    overflow: hidden;
+}
+
+.layout-face-line.down {
+    flex-direction: column;
+}
+
+.layout-face-line.wraps {
+    flex-wrap: wrap;
+}
+
+.layout-face-cell {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--crest-radius-compact);
+}
+
+.layout-face-cell.shown,
+.layout-face-tab.shown {
+    background: var(--surface-selected);
+}
+
+.layout-face-field {
+    justify-content: flex-start;
+    gap: 6px;
+    padding-inline: 10px;
+}
+
+.layout-face-field.rail {
+    justify-content: center;
+    padding: 0;
+}
+
+.layout-face-field .layout-face-text {
+    flex: 1;
+    color: var(--fg-secondary);
+}
+
+.layout-face-held {
+    flex: none;
+    width: 28px;
+}
+
+.layout-face-card {
+    color: var(--fg-secondary);
+}
+
+.layout-face-room {
+    border: 1px dashed var(--surface-border);
+    border-radius: inherit;
+    color: var(--fg-secondary);
+}
+
+.layout-face-pins {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    align-content: start;
+    overflow: hidden;
+}
+
+.layout-face-pins.rail {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.layout-face-pins.row {
+    display: flex;
+}
+
+.layout-face-tile {
+    display: grid;
+    flex: none;
+    place-items: center;
+    min-width: 36px;
+    height: 34px;
+    border-radius: var(--crest-radius-compact);
+    background: var(--surface);
+}
+
+.layout-face-pins.row .layout-face-tile {
+    height: 100%;
+}
+
+.layout-face-tabs {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.layout-face-tabs.row {
+    flex-direction: row;
+    gap: 4px;
+}
+
+.layout-face-tab {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    padding-inline: 8px;
+    border-radius: var(--crest-radius-compact);
+}
+
+.layout-face-tabs.rail .layout-face-tab {
+    justify-content: center;
+}
+
+.layout-face-tabs.row .layout-face-tab {
+    flex: 0 1 160px;
+    min-width: 32px;
+    height: 100%;
+}
+
+/* The controls in the page's place. */
+.layout-tray {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    border-radius: var(--crest-radius-card);
+}
+
+.layout-tray.aimed {
+    background: var(--surface);
+}
+
+.layout-tray-header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+}
+
+.layout-tray-header h2 {
+    flex: 1;
+    overflow: hidden;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.layout-editor .layout-tray-done {
+    height: 28px;
+    padding: 0 16px;
+    border-radius: 7px;
+    background: var(--crest-action);
+    color: white;
+    font-weight: 600;
+}
+
+.layout-editor .settings-button {
+    min-height: 28px;
+    padding: 0 12px;
+    background: var(--surface);
+    color: inherit;
+}
+
+.layout-editor .settings-segmented {
+    display: flex;
+}
+
+.layout-editor .settings-segmented button {
+    flex: 1;
+    min-width: 0;
+    padding: 0 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.layout-editor .settings-segmented button.chosen {
+    background: var(--crest-action);
+}
+
+.layout-editor .settings-switch {
+    flex: none;
+    padding: 2px;
+    background: rgb(var(--primary-rgb) / 0.12);
+}
+
+.layout-editor .settings-switch.on {
+    background: var(--crest-action);
+}
+
+.layout-tray-closed {
+    margin: auto;
+    color: var(--fg-secondary);
+}
+
+.layout-tray-columns {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 32px;
+    min-height: 0;
+}
+
+.layout-tray.narrow .layout-tray-columns {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.layout-tray-catalog,
+.layout-tray-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    min-height: 0;
+    margin: -6px;
+    padding: 6px 6px 16px;
+    overflow: hidden auto;
+    container-type: inline-size;
+    mask-image: linear-gradient(to top, transparent, black 16px);
+}
+
+.layout-tray-catalog h3 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 26px;
+    margin-bottom: 8px;
+    font: var(--crest-type-section-heading);
+}
+
+.layout-tray-catalog h4 {
+    margin-block: 6px;
+    color: var(--fg-secondary);
+    font: var(--crest-type-note);
+    font-weight: 600;
+}
+
+.layout-tray-status {
+    color: var(--fg-secondary);
+    font: var(--crest-type-note);
+}
+
+.layout-tray-status.refused {
+    color: var(--fg);
+    font-weight: 600;
+}
+
+.layout-tray-presets,
+.layout-tray-tiles,
+.layout-tray-actions {
+    display: grid;
+    gap: 10px;
+}
+
+/* In even rows, so no preset or group stands alone under the rest. */
+.layout-tray-presets {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.layout-tray-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.layout-tray-groups {
+    display: grid;
+    gap: 16px 10px;
+}
+
+@container (width >= 770px) {
+    .layout-tray-presets {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+}
+
+@container (width >= 830px) {
+    .layout-tray-groups {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.layout-tray-actions {
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+}
+
+.layout-tray-preset,
+.layout-tray-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.layout-tray-preset .layout-picture {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1.6;
+}
+
+.layout-tray-preset.chosen .layout-picture {
+    box-shadow:
+        0 0 0 1px transparent,
+        0 0 0 3px var(--layout-ring);
+}
+
+.layout-tray-tile,
+.layout-tray-action {
+    position: relative;
+    cursor: grab;
+}
+
+.layout-tray-tile > * {
+    pointer-events: none;
+}
+
+.layout-tray-sample {
+    display: flex;
+    width: 100%;
+    height: 96px;
+    padding: 8px;
+    border-radius: calc(var(--crest-radius-compact) + 2px);
+    background: var(--surface);
+}
+
+.layout-tray-tile:hover:not(.used) .layout-tray-sample,
+.layout-editor .layout-tray-action:hover {
+    background: var(--surface-selected);
+}
+
+.layout-tray-tile.used {
+    cursor: default;
+}
+
+.layout-tray-tile.used > :not(.layout-tray-check) {
+    opacity: 0.5;
+}
+
+.layout-editor .layout-tray-action {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 64px;
+    padding: 6px;
+    border-radius: calc(var(--crest-radius-compact) + 2px);
+    background: var(--surface);
+    font-size: 11px;
+}
+
+.layout-tray-action > span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.layout-tray-check {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--crest-solid-dark, #202124);
+    color: white;
+}
+
+.layout-tray-search {
+    width: 220px;
+    height: 26px;
+    margin-inline-start: auto;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 7px;
+    background: var(--surface);
+    color: inherit;
+    font: var(--crest-type-body);
+}
+
+.layout-tray-search::placeholder {
+    color: var(--fg-secondary);
+}
+
+/* The settings of what is picked. */
+.layout-setting {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.layout-setting h4 {
+    display: flex;
+    flex: 1;
+    justify-content: space-between;
+    font: var(--crest-type-label);
+}
+
+.layout-setting h4 span,
+.layout-note {
+    color: var(--fg-secondary);
+    font: var(--crest-type-body);
+}
+
+.layout-fact,
+.layout-setting-switch,
+.layout-setting-header,
+.layout-setting-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.layout-setting-group {
+    flex-wrap: wrap;
+    gap: 2px;
+}
+
+.layout-setting-group .chosen {
+    background: var(--surface-selected);
+}
+
+.layout-setting-symbol {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--crest-radius-control);
+    background: var(--surface);
+}
+
+.layout-setting-title {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+
+.layout-setting-title > span {
+    color: var(--fg-secondary);
+}
+
+.layout-setting-button {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
+.layout-setting-button > span {
+    flex: 1;
+    min-width: 80px;
+    font-weight: 600;
+}
+
+.layout-setting-button > .settings-segmented {
+    flex: 1 0 100%;
+}
+
+.layout-editor .layout-region-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 12px;
+    border-radius: var(--crest-radius-control);
+    background: var(--surface);
+}
+
+.layout-editor .layout-region-row:hover {
+    background: var(--surface-selected);
+}
+
+.layout-region-row > span {
+    flex: 1;
+    overflow: hidden;
+    color: var(--fg-secondary);
+    text-align: end;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.layout-size-cells {
+    display: grid;
+    gap: 4px;
+}
+
+.layout-size-cells.fine {
+    gap: 2px;
+}
+
+.layout-editor .layout-size-cells button {
+    height: 20px;
+    border-radius: 4px;
+    background: var(--surface);
+}
+
+.layout-editor .layout-size-cells button.reached {
+    background: var(--surface-selected);
+    box-shadow: inset 0 0 0 1px var(--surface-border);
+}
+
+.layout-editor .layout-size-cells button.taken {
+    background: var(--fg);
+}
+
+.layout-editor .layout-size-cells button.refused {
+    box-shadow: inset 0 0 0 1px rgb(var(--crest-danger-light));
+}
+
+.layout-splits {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.layout-editor .layout-split {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 8px;
+    border-radius: var(--crest-radius-control);
+    background: var(--surface);
+    font-size: 11px;
+}
+
+.layout-editor .layout-split:is(:hover, .chosen) {
+    background: var(--surface-selected);
+}
+
+.layout-split-picture {
+    position: relative;
+    width: 44px;
+    height: 28px;
+}
+
+.layout-split-picture i {
+    position: absolute;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: var(--fg-secondary) padding-box;
+}
+
+.layout-split.chosen .layout-split-picture i {
+    background-color: var(--fg);
+}
+
+.layout-action-picker {
+    display: flex;
+}
+
+.layout-action-list {
+    display: flex;
+    flex-direction: column;
+    width: 240px;
+    max-height: 320px;
+    padding: 8px;
+    overflow-y: auto;
+}
+
+.layout-action-list h4 {
+    padding: 6px 8px 2px;
+    color: var(--prompt-ink-secondary);
+    font: var(--crest-type-note);
+}
+
+.layout-action-list button {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 6px;
+}
+
+.layout-action-list button:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--prompt-ink) calc(var(--crest-opacity-hover) * 100%), transparent);
+}

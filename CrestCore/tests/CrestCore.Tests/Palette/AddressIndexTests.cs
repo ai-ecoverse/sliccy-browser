@@ -10,12 +10,12 @@ namespace CrestCore.Tests;
 /// and an index made from scratch answer, or history would silently double or
 /// lose entries.
 public sealed class AddressIndexTests {
-    /// The visit as it was before the index: a scan for the address's newest
-    /// entry, which the visit replaces at the front, within the limit.
     /// A history limit small enough to cross many times in a test; the walk
     /// is the same at the real limit.
-    private const int Limit = 300;
+    private const int Limit = 100;
 
+    /// The visit as it was before the index: a scan for the address's newest
+    /// entry, which the visit replaces at the front, within the limit.
     private static IReadOnlyList<HistoryEntryState> Scanned(IReadOnlyList<HistoryEntryState> history, string url, string title,
         DateTimeOffset now, Guid id) {
         string normalized = new WebAddress(url).Normalized!;

@@ -11,10 +11,10 @@ public sealed record PermissionRequested(Guid PromptId, Guid PageId, PermissionQ
     #region Actions - Prompts
 
     /// A request the Space's choices answer is answered without asking.
-    internal override void Apply(Prompts prompts, Engine engine, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
-        if (prompts.Raised(engine, PromptId, PageId, Question, new SettlePermission(PromptId, Grants: false, Remembers: false), issue,
+    internal override void Apply(Prompts prompts, Engine engine, CoreTurn turn) {
+        if (prompts.Raised(engine, PromptId, PageId, Question, new SettlePermission(PromptId, Grants: false, Remembers: false), turn,
                 Request, page => Answer(prompts.Decision(page.SpaceId, Question))))
-            changes.Publish(new PermissionAsked(PromptId, PageId, Question));
+            turn.Changes.Publish(new PermissionAsked(PromptId, PageId, Question));
     }
 
     /// What the Space's `decision` answers without asking the person, or

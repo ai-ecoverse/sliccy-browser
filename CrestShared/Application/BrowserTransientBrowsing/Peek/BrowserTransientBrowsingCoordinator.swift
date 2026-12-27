@@ -19,6 +19,12 @@ final class BrowserTransientBrowsingCoordinator {
     var peekRequest: BrowserPeekRequest? { peeks.last?.request }
     private(set) var quickWindowRequest: BrowserQuickWindowRequest?
 
+    /// Whether a Quick Window, or a Peek from the tab `browser` shows, covers
+    /// its page.
+    func coversShownPage(in browser: BrowserStore) -> Bool {
+        quickWindowRequest != nil || peekRequests.contains { $0.isSelected(in: browser) }
+    }
+
     func presentationPhase(for request: BrowserPeekRequest) -> BrowserPeekPresentationPhase? {
         peeks.first { $0.request == request }?.phase
     }

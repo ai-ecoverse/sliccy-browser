@@ -3,14 +3,14 @@
    title over one centred column of grouped settings. */
 .settings {
     --settings-canvas: var(--crest-canvas);
-    --settings-card: var(--crest-raised-surface);
+    --settings-card: var(--crest-surface);
     --settings-ink: var(--crest-display-ink);
     --settings-secondary: var(--crest-secondary-ink);
     --settings-primary: var(--crest-text-display-light);
     --settings-hairline: var(--crest-divider);
-    --settings-accent: light-dark(rgb(var(--crest-accent-text-light)), rgb(var(--crest-accent-text-dark)));
-    --settings-success: light-dark(rgb(var(--crest-success-light)), rgb(var(--crest-success-dark)));
-    --settings-warning: light-dark(rgb(var(--crest-warning-light)), rgb(var(--crest-warning-dark)));
+    --settings-accent: var(--crest-accent-text);
+    --settings-success: var(--crest-success);
+    --settings-warning: var(--crest-warning);
     position: absolute;
     inset: 0;
     z-index: 1;
@@ -415,11 +415,6 @@
     color: var(--settings-secondary);
 }
 
-/* A row that does something, as a button in a macOS grouped form reads: its title in the accent. */
-.settings-action-row .settings-row-title {
-    color: var(--settings-accent);
-}
-
 .settings-switch {
     position: relative;
     display: flex;
@@ -536,7 +531,7 @@
 
 .settings-segmented button.chosen {
     color: white;
-    background: var(--settings-accent);
+    background: var(--crest-action);
     box-shadow:
         0 0 0 0.5px var(--settings-hairline),
         0 1px 2px rgb(0 0 0 / 0.12);
@@ -562,7 +557,7 @@
 }
 
 .settings-button.destructive {
-    color: var(--danger, rgb(178 50 37));
+    color: var(--danger, rgb(var(--crest-danger-light)));
 }
 
 .settings-button:disabled {
@@ -611,93 +606,6 @@
     font-variant-numeric: tabular-nums;
     color: var(--settings-secondary);
     user-select: text;
-}
-
-/* The shortcuts editor: a search over every command's keys, by section. */
-.shortcuts-editor {
-    display: grid;
-    gap: 12px;
-}
-
-.shortcuts-editor .settings-group {
-    margin-bottom: 8px;
-}
-
-.shortcuts-controls {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-}
-
-.shortcuts-controls .settings-search-field {
-    flex: 1;
-    min-width: 200px;
-}
-
-.shortcuts-warning {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0;
-    font-size: 11px;
-    color: var(--settings-warning);
-}
-
-.shortcuts-empty {
-    margin: 24px 0;
-    text-align: center;
-    color: var(--settings-secondary);
-}
-
-.shortcut-row {
-    min-height: 34px;
-    padding-block: 3px;
-}
-
-.shortcut-title {
-    flex: 1;
-    min-width: 0;
-}
-
-.shortcut-custom {
-    font-size: 11px;
-    color: var(--settings-secondary);
-}
-
-/* The Mac's recorder is 116 wide for its key symbols; Windows spells its
-   keys out ("Ctrl+Shift+N", "Alt+Left Arrow"), so the recorder grows to fit. */
-.shortcut-recorder {
-    min-width: 116px;
-    height: 28px;
-    padding: 0 10px;
-    border: 0;
-    border-radius: 6px;
-    background: rgb(var(--settings-primary) / 0.07);
-    box-shadow: inset 0 0 0 0.5px var(--settings-hairline);
-    color: inherit;
-    font: 500 12px var(--crest-font-system);
-    white-space: nowrap;
-}
-
-.shortcut-recorder.recording {
-    background: var(--settings-accent);
-    color: white;
-    outline: none;
-}
-
-.shortcut-actions {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--settings-secondary);
-}
-
-.shortcut-actions:hover {
-    background: rgb(var(--settings-primary) / 0.08);
 }
 
 .native-unknown {
@@ -814,32 +722,17 @@
     height: 10px;
 }
 
-/* Software updates: Check for Updates… at the trailing edge, and the
-   download's progress beside the update it brings. */
+/* Software updates: Check for Updates… at the trailing edge. */
 .settings-update-actions {
     justify-content: flex-end;
 }
 
-.settings-update-progress {
-    width: 120px;
-    height: 4px;
-    accent-color: var(--settings-accent);
-}
-
-/* Ad Blocking: the level's "Customized", the lists that wait while blocking
-   is off, the list address field, and the person's own filters. */
+/* Ad Blocking: the level's "Customized", the list address field, and the
+   person's own filters. */
 .settings-customized {
     font-size: 11px;
     color: var(--settings-secondary);
     transition: opacity 120ms ease-in-out;
-}
-
-.settings-waits {
-    transition: opacity 120ms ease-in-out;
-}
-
-.settings-waits.off {
-    opacity: 0.45;
 }
 
 .settings-text-field {
@@ -1008,7 +901,7 @@
 }
 
 .settings-link-button.destructive {
-    color: var(--danger, rgb(178 50 37));
+    color: var(--danger, rgb(var(--crest-danger-light)));
 }
 
 .settings-buttons-row {
@@ -1028,17 +921,16 @@
 
 .space-appearance {
     display: grid;
-    --forge-tint: rgb(43 108 196);
-    --forge-line: rgb(234 223 198);
-    /* CrestBrandTheme.label: gold on cream, butter on ink. */
-    --forge-label: rgb(138 106 34);
+    --forge-tint: rgb(var(--crest-accent-light));
+    --forge-line: var(--crest-line-light);
+    --forge-label: rgb(var(--crest-label-light));
 }
 
 :where(:root[data-appearance="dark"]) {
     .space-appearance {
-        --forge-tint: rgb(79 142 224);
-        --forge-line: rgb(255 253 247 / 0.22);
-        --forge-label: rgb(242 193 78);
+        --forge-tint: rgb(var(--crest-accent-dark));
+        --forge-line: var(--crest-line-dark);
+        --forge-label: rgb(var(--crest-label-dark));
     }
 }
 
@@ -1416,7 +1308,7 @@
 .symbol-picker-done {
     border: 0;
     background: none;
-    color: rgb(79 142 224);
+    color: rgb(var(--crest-accent-dark));
     font: 600 13px var(--crest-font-system);
 }
 
@@ -1434,7 +1326,7 @@
     align-items: center;
     gap: 4px;
     --settings-primary: 255 255 255;
-    --forge-tint: rgb(79 142 224);
+    --forge-tint: rgb(var(--crest-accent-dark));
 }
 
 .symbol-choice > span {
@@ -1483,6 +1375,13 @@
         background: white;
         box-shadow: 0 1px 3px #0004;
     }
+
+    /* The track is thinner than a ring, so the thumb wears it. */
+    .settings-appearance-slider:focus-visible::-webkit-slider-thumb {
+        box-shadow:
+            0 0 0 var(--keyboard-focus-width) var(--keyboard-focus),
+            0 1px 3px #0004;
+    }
 }
 
 .forge-slider {
@@ -1499,10 +1398,6 @@
 
 /* The stage's swatches open their colors' popovers. */
 button.forge-swatch {
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
     transition:
         background 100ms ease-in-out,
         box-shadow 100ms ease-in-out;
@@ -1552,8 +1447,8 @@ button.forge-swatch.selected {
     --color-quaternary: rgb(255 255 255 / 0.16);
     --color-tertiary: rgb(255 255 255 / 0.35);
     --color-secondary: rgb(255 255 255 / 0.55);
-    --color-line: rgb(255 253 247 / 0.22);
-    --color-accent: rgb(79 142 224);
+    --color-line: var(--crest-line-dark);
+    --color-accent: rgb(var(--crest-accent-dark));
     width: 320px;
     border-radius: 20px;
     box-shadow:
@@ -1647,7 +1542,6 @@ button.forge-swatch.selected {
         border-width 150ms ease-in-out,
         transform 100ms ease-out,
         box-shadow 100ms ease-out;
-    outline: none;
 }
 
 .color-wheel-dot.chosen {
@@ -1735,7 +1629,6 @@ button.forge-swatch.selected {
     background: var(--color-quaternary);
     box-shadow: inset 0 0 0 1px var(--color-line);
     touch-action: none;
-    outline: none;
 }
 
 .angle-knob-tick {
@@ -1779,7 +1672,6 @@ button.forge-swatch.selected {
     position: relative;
     height: 28px;
     touch-action: none;
-    outline: none;
 }
 
 .color-slider-track {
@@ -1853,7 +1745,7 @@ button.forge-swatch.selected {
 }
 
 .color-spectrum-swatch.selected {
-    background: rgb(79 142 224 / 0.1);
+    background: rgb(var(--crest-accent-dark) / 0.1);
     box-shadow: inset 0 0 0 2px var(--color-accent);
 }
 
@@ -1867,7 +1759,7 @@ button.forge-swatch.selected {
 .color-slider:focus-visible,
 .angle-knob:focus-visible,
 .color-wheel-dot:focus-visible {
-    box-shadow: 0 0 0 3px rgb(79 142 224 / 0.6);
+    box-shadow: 0 0 0 var(--keyboard-focus-width) var(--keyboard-focus);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1992,7 +1884,7 @@ button.forge-swatch.selected {
     height: 28px;
     padding: 0 14px;
     border-radius: 14px;
-    background: var(--settings-accent);
+    background: var(--crest-action);
     color: white;
     font-weight: 600;
     transition: filter 100ms ease-in-out;
@@ -2081,10 +1973,6 @@ button.forge-swatch.selected {
     padding: 12px;
 }
 
-.settings-layout-choices:has(.switcher-crop) {
-    padding-block: 22px;
-}
-
 .settings-layout-choices button {
     display: grid;
     justify-items: center;
@@ -2102,22 +1990,215 @@ button.forge-swatch.selected {
     color: var(--settings-ink);
     font-weight: 600;
 }
+
+.settings-choice-picture {
+    display: block;
+    width: 100%;
+}
+
+.settings-choice-picture > * {
+    outline: 1px solid var(--settings-hairline);
+}
+
+.settings-layout-choices button[aria-checked="true"] .settings-choice-picture > * {
+    outline: 3px solid var(--settings-accent);
+}
+
+.settings-layout-choices button:focus-visible {
+    outline: 2px solid var(--settings-accent);
+    border-radius: 12px;
+}
+
+.settings-layout-choices:has(.layout-picture) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 168px));
+    gap: 16px 20px;
+}
+
+.layout-picture {
+    display: flex;
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    aspect-ratio: 1.6;
+    border-radius: 10px;
+    color: var(--fg);
+}
+
+.layout-picture i {
+    display: block;
+    background: currentcolor;
+}
+
+.layout-picture-side {
+    display: flex;
+    position: relative;
+    flex: none;
+    flex-direction: column;
+    gap: 5px;
+    box-sizing: border-box;
+    padding: 6px 4px;
+}
+
+.layout-picture-line {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+}
+
+.layout-picture-line:last-child {
+    margin-top: auto;
+}
+
+.layout-picture-stage {
+    display: flex;
+    position: relative;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    padding: 0 4px 4px 0;
+}
+
+.layout-picture-side.hiding + .layout-picture-stage,
+.layout-picture-stage:first-of-type {
+    padding-left: 4px;
+}
+
+.layout-picture-page {
+    flex: 1;
+    background: var(--settings-page, #fffdf7);
+    border-radius: 5px;
+}
+
+.layout-picture-bar {
+    display: flex;
+    align-items: center;
+    flex: none;
+    gap: 3px;
+    height: 12px;
+    padding: 0 2px;
+}
+
+.layout-picture-stage > .layout-picture-bar:first-child {
+    padding-right: 26px;
+}
+
+.layout-picture .hiding,
+.layout-picture.hides-title-bar .layout-picture-buttons {
+    opacity: 0.4;
+}
+
+.layout-picture-buttons {
+    display: flex;
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    gap: 3px;
+}
+
+.layout-picture-buttons i {
+    width: 4px;
+    height: 4px;
+    opacity: 0.55;
+    border-radius: 1px;
+}
+
+.layout-mark {
+    display: flex;
+    flex: none;
+    gap: 2px;
+    opacity: 0.6;
+}
+
+.layout-mark i {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+}
+
+.layout-mark.room {
+    flex: 1;
+}
+
+.layout-mark.field {
+    flex: 1;
+    opacity: 0.3;
+}
+
+.layout-mark.field i {
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+}
+
+.layout-mark.pins i {
+    width: 6px;
+    height: 6px;
+    border-radius: 2px;
+}
+
+.layout-picture-bar .layout-mark.tabs {
+    flex: 1;
+}
+
+.layout-mark.tabs i {
+    width: 14px;
+    height: 4px;
+    border-radius: 2px;
+}
+
+.layout-picture-side .layout-mark.pins {
+    flex: 1;
+}
+
+.layout-picture-side:not(.rail) .layout-mark.pins i {
+    flex: 1;
+    width: auto;
+}
+
+.layout-picture-side .layout-mark.tabs {
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.layout-picture-side:not(.rail) .layout-mark.tabs i {
+    width: 100%;
+}
+
+.layout-picture-side:not(.rail) .layout-mark.spaces {
+    flex: 1;
+    justify-content: center;
+}
+
+.layout-picture-side.rail .layout-mark {
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+}
+
+.layout-picture-side.rail .layout-mark.pins i,
+.layout-picture-side.rail .layout-mark.tabs i {
+    width: 6px;
+    height: 6px;
+    border-radius: 2px;
+}
+
+.settings-layout-choices:has(.settings-preview-face) {
+    padding-block: 22px;
+}
+
 .settings-preview-face {
+    display: block;
     width: 100%;
     aspect-ratio: 1;
     padding: 7px;
     box-sizing: border-box;
     background: rgb(var(--settings-primary) / 0.045);
     border-radius: 16px;
-    outline: 1px solid var(--settings-hairline);
 }
-.settings-layout-choices button[aria-checked="true"] .settings-preview-face {
-    outline: 3px solid var(--settings-accent);
-}
-.settings-layout-choices button:focus-visible {
-    outline: 2px solid var(--settings-accent);
-    border-radius: 12px;
-}
+
 .settings-preview-window {
     display: block;
     position: relative;
@@ -2129,87 +2210,39 @@ button.forge-swatch.selected {
     border-radius: 8px;
     color: #e3e7ec;
     font-weight: 400;
-    font-size: 4px;
     text-align: left;
 }
+
 .settings-preview-window > span {
     position: absolute;
 }
-.preview-caption {
-    left: 3%;
-    top: 2%;
-    opacity: 0.25;
-    font-size: 2.5cqw;
-}
-.preview-nav {
-    left: 41%;
-    top: 2%;
-    font-size: 3cqw;
-}
-.preview-address {
-    left: 4%;
-    top: 11%;
-    font-size: 2.2cqw;
-}
-.preview-address.above {
-    left: 67%;
-    top: 3%;
-    font-size: 2cqw;
-}
-.preview-pins {
-    left: 4%;
-    top: 20%;
-    font-size: 3cqw;
-}
-.preview-space {
-    left: 4%;
-    top: 30%;
-    font-size: 3.2cqw;
-}
-.preview-page {
-    inset: 1.5% 1.5% 1.5% 55%;
-    background: #fffdf7;
-    border-radius: 2.6cqw;
-}
-.preview-page.below-bar {
-    top: 10%;
-}
+
 .preview-tab-list {
-    top: 40%;
+    top: -7%;
     left: 2%;
-    width: 51%;
+    width: 98%;
 }
+
 .preview-tab {
     display: flex;
     align-items: center;
     gap: 2cqw;
-    height: 7.8cqw;
-    padding: 0 2cqw;
-    font-size: 2.7cqw;
+    height: 15.5cqw;
+    padding: 0 2cqw 0 5cqw;
+    font-size: 5cqw;
     white-space: nowrap;
 }
-.settings-preview-window:not(.switcher-crop) .preview-tab:first-child {
-    background: #d1d2cd;
-    color: #26323b;
-    border-radius: 2.5cqw;
-}
-.switcher-crop .preview-tab-list {
-    top: -7%;
-    width: 98%;
-}
-.switcher-crop .preview-tab {
-    height: 15.5cqw;
-    padding-left: 5cqw;
-    font-size: 5cqw;
-}
+
 .preview-switcher {
     display: flex;
     align-items: center;
     gap: 2cqw;
-    left: 17%;
-    bottom: 2%;
+    bottom: 5%;
+    left: 50%;
+    transform: translateX(-50%) scale(1.8);
     font-size: 4cqw;
 }
+
 .preview-switcher svg {
     box-sizing: content-box;
     width: 3cqw;
@@ -2218,22 +2251,20 @@ button.forge-swatch.selected {
     border-radius: 1cqw;
     background: #52616a;
 }
+
 .preview-switcher i {
     width: 3cqw;
     height: 3cqw;
     border-radius: 50%;
     background: #6aaed2;
 }
+
 .preview-switcher i:nth-last-child(2) {
     background: #d5a93d;
 }
+
 .preview-switcher i:last-child {
     background: #80aa91;
-}
-.switcher-crop .preview-switcher {
-    bottom: 5%;
-    left: 50%;
-    transform: translateX(-50%) scale(1.8);
 }
 
 .settings-scroll:has(.settings-engine-page) {

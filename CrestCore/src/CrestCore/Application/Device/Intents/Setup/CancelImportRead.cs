@@ -6,7 +6,7 @@ namespace CrestCore.Contracts;
 public sealed record CancelImportRead() : SetupFlowIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) => device.ReviseFlow(turn.Changes, (flow, _) =>
+    internal override void Apply(Device device, CoreTurn turn) => device.ReviseFlow(turn.Changes, (flow, _) =>
         flow.Phase == SetupPhase.Reading
             ? flow with { Phase = SetupPhase.Idle, Source = null, Failure = null } : flow);
 

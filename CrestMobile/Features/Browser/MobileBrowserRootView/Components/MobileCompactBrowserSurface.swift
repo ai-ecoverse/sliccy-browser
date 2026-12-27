@@ -26,6 +26,15 @@ struct MobileCompactBrowserSurface<
     /// The page on show, which a swipe in from the frame around it steps.
     let selectedPage: MobileBrowserPage?
     let showSidebar: () -> Void
+    /// What the button a hidden sidebar leaves does, or nil for no button.
+    let restoreSidebar: (() -> Void)?
+    /// Whether the page leaves the room the system keeps for a keyboard
+    /// unused. The page lies in a cover, which the window's own rule for the
+    /// keyboard does not reach.
+    let ignoresKeyboardRoom: Bool
+    /// The room for the window's own buttons, which the tab list has at its
+    /// top too.
+    let buttonsRoom: MobileWindowButtonsRoom
     let handlePageInteraction: () -> Void
     let commitSidebarWidth: (CGFloat) -> Void
     let dockedSidebar: DockedSidebar
@@ -38,49 +47,62 @@ struct MobileCompactBrowserSurface<
         dockedSidebar
             .allowsHitTesting(!compactShowsPage)
             .accessibilityHidden(compactShowsPage)
+            .safeAreaPadding(.top, buttonsRoom.overTabList)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .fullScreenCover(isPresented: $isPagePresented) {
-                if usesDockedDetailPresentation {
-                    // Preserve the original phone tab-to-detail composition.
-                    // Its backdrop owns the safe-area tint and its detail owns
-                    // the floating URL controls.
-                    page
-                        .environment(\.mobileBrowserSideToolbarIsHosted, false)
-                } else {
-                    ZStack {
-                        SpaceBackdropBlend(spaces: spaces, selectedSpace: space) {
-                            BrowserWindowAtmosphere(space: $0)
-                        }
-                        .ignoresSafeArea()
-
-                        GeometryReader { proxy in
-                            MobileRegularBrowserLayout(
-                                layout: MobileRegularWindowLayout(
-                                    availableWidth: proxy.size.width,
-                                    preferredSidebarWidth: preferredSidebarWidth
-                                ),
-                                sidebarPresentation: sidebarPresentation,
-                                preferredSidebarWidth: $preferredSidebarWidth,
-                                reduceTransparency: reduceTransparency,
-                                layoutDirection: layoutDirection,
-                                space: space,
-                                spaces: spaces,
-                                showSidebar: showSidebar,
-                                commitSidebarWidth: commitSidebarWidth,
-                                sidebar: floatingSidebar,
-                                detail: floatingDetail
-                            )
-                        }
+                presentedPage
+                    .ignoresSafeArea(.keyboard, edges: ignoresKeyboardRoom ? .bottom : [])
+                    // iOS shows the cover's own ground around the tab list
+                    // while a page grows out of its tab, which would be white.
+                    .presentationBackground {
+                        if let space { BrowserSpaceBannerBackground(look: space.chosen) }
                     }
-                    .environment(\.spacePagerPresentation, floatingPagerPresentation)
-                    .modifier(
-                        MobileBrowserSideToolbarHost(
-                            colorScheme: space?.settings.look.colorScheme(over: colorScheme)
-                        )
+            }
+    }
+
+    @ViewBuilder private var presentedPage: some View {
+        if usesDockedDetailPresentation {
+            // Preserve the original phone tab-to-detail composition.
+            // Its backdrop owns the safe-area tint and its detail owns
+            // the floating URL controls.
+            page
+                .environment(\.mobileBrowserSideToolbarIsHosted, false)
+        } else {
+            ZStack {
+                SpaceBackdropBlend(spaces: spaces, selectedSpace: space) {
+                    BrowserWindowAtmosphere(space: $0)
+                }
+                .ignoresSafeArea()
+
+                GeometryReader { proxy in
+                    MobileRegularBrowserLayout(
+                        layout: MobileRegularWindowLayout(
+                            availableWidth: proxy.size.width,
+                            preferredSidebarWidth: preferredSidebarWidth,
+                            buttonsRoom: buttonsRoom
+                        ),
+                        sidebarPresentation: sidebarPresentation,
+                        preferredSidebarWidth: $preferredSidebarWidth,
+                        reduceTransparency: reduceTransparency,
+                        layoutDirection: layoutDirection,
+                        space: space,
+                        spaces: spaces,
+                        showSidebar: showSidebar,
+                        restoreSidebar: restoreSidebar,
+                        commitSidebarWidth: commitSidebarWidth,
+                        sidebar: floatingSidebar,
+                        detail: floatingDetail
                     )
-                    .environment(\.mobileBrowserSideToolbarIsHosted, false)
                 }
             }
+            .environment(\.spacePagerPresentation, floatingPagerPresentation)
+            .modifier(
+                MobileBrowserSideToolbarHost(
+                    colorScheme: space?.settings.paint.colorScheme(over: colorScheme)
+                )
+            )
+            .environment(\.mobileBrowserSideToolbarIsHosted, false)
+        }
     }
 
     private var floatingDetail: some View {

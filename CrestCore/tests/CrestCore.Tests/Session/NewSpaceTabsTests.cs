@@ -3,13 +3,15 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// The tabs a new Space starts with: every new ordinary Space, whether a first
 /// launch makes it, a person adds it or its Sub-Space, or setup makes it by
 /// hand, keeps SLICC pinned beside its Start Page, and its window shows the
 /// Start Page. A private Space starts with the Start Page alone.
-public sealed partial class BrowserContractsTests {
+public sealed class NewSpaceTabsTests {
     #region Actions - New Space Tabs
 
     [Fact]
@@ -34,7 +36,7 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(member.Tabs[1].Id, device.Tab(window, subSpace));
 
         device.Send(new StartSetup(device.Workspace, SetupEntry.FirstRun));
-        var draft = device.Send(new AddSetupSpace()).OfType<SetupDraftChanged>().Single().Draft!;
+        var draft = device.Send(new AddSetupSpace(Guid.NewGuid())).OfType<SetupDraftChanged>().Single().Draft!;
         device.Send(new FinishSetup(window));
         StartsWithSliccAndStartPage(device.Authority.Current.Space(draft.Spaces.Single(entry => entry.IsNew).SpaceId)!);
 

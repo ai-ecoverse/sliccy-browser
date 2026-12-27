@@ -10,7 +10,7 @@ namespace CrestCore.Contracts;
 public sealed record NoteLaunchRelease(string Version) : WindowIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) => device.NoteLaunchRelease(Version);
+    internal override void Apply(Device device, CoreTurn turn) => device.NoteLaunchRelease(Version);
 
     #endregion
 }

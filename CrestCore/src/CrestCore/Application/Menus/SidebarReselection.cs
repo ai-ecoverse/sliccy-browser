@@ -49,10 +49,10 @@ internal sealed class SidebarReselection {
     /// Asks the platform to select what this leaves of `subject`'s picks,
     /// from the copies of its workspace's tabs `turn` published since
     /// `before`.
-    internal void Apply(MenuTurn turn, SelectionMenuSubject subject, MenuTurnMark before) {
+    internal void Apply(CommandTurn turn, SelectionMenuSubject subject, CommandTurnMark before) {
         IReadOnlyList<TabCopied> copies = [.. turn.ChangesSince(before).OfType<TabCopied>()
             .Where(copy => copy.WorkspaceId == subject.WorkspaceId)];
-        turn.Request(selecting(subject.SpaceId, subject.Selection, copies, turn.Context.SelectionRevision));
+        turn.Request(selecting(subject.SpaceId, subject.Selection, copies, turn.Place.Context.SelectionRevision));
     }
 
     #endregion

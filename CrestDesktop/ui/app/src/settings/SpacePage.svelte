@@ -1,6 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
+    import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import ChromeButton from "../shell/ChromeButton.svelte";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
@@ -34,12 +35,12 @@
                 <button
                     type="button"
                     class={`settings-group-crest${member.id === model.space.id ? " selected" : ""}`}
-                    title={member.settings.name}
                     aria-label={member.settings.name}
                     aria-current={member.id === model.space.id || undefined}
                     data-testid={`space-group-crest-${member.id}`}
                     onclick={() => model.openSpace(member.id)}
                     oncontextmenu={(event) => model.openGroupMenu(event, member.id)}
+                    {@attach CommandTooltip.of(() => ({ title: member.settings.name }))}
                 >
                     <SpaceIdentityIcon
                         symbol={member.settings.symbol}
@@ -53,11 +54,11 @@
         <button
             type="button"
             class="settings-group-add"
-            title={model.newSubSpace}
             aria-label={model.newSubSpace}
             data-testid="space-group-add-sub-space"
             disabled={!model.offersAnother}
             onclick={() => model.addSubSpace()}
+            {@attach CommandTooltip.of(() => ({ title: model.newSubSpace }))}
         >
             <SymbolIcon name="plus" size={13} />
         </button>
@@ -124,9 +125,9 @@
         type="button"
         class="settings-space-menu"
         aria-label={model.labels.spaceActions.text}
-        title={model.labels.spaceActions.text}
         data-testid="space-settings-menu"
         onclick={(event) => model.openPageMenu(event)}
+        {@attach CommandTooltip.of(() => ({ title: model.labels.spaceActions.text }))}
     >
         <SymbolIcon name="ellipsis.circle" size={16} />
     </button>

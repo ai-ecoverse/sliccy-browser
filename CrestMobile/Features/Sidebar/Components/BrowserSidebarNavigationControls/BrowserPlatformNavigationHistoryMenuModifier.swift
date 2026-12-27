@@ -14,7 +14,6 @@ struct BrowserPlatformNavigationHistoryMenuModifier: ViewModifier {
             BrowserNavigationHistoryMenu(
                 items: items(), emptyTitle: emptyTitle, action: choose, showFullHistory: showFullHistory
             )
-            .tint(.primary)
         }
     }
 }

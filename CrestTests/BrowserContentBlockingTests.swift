@@ -175,6 +175,27 @@ final class BrowserContentBlockingTests: XCTestCase {
         }
     }
 
+    func testAFilterListUpdateKeepsTheRulesInForceUntilNewOnesCompile() async throws {
+        let store = try isolatedRuleListStore()
+        defer { store.remove() }
+        let inForce = try await BrowserContentRuleListCompiler.compile(
+            identifier: "com.pauldavis.crest.tests.in-force.\(UUID().uuidString)",
+            source: blockingRuleSource(matching: "tracker\\.js$"),
+            store: store.store
+        )
+        let rules = WebKitContentRules(provider: StubContentRuleListProvider(generations: [[inForce], nil]))
+        await rules.prepare()
+
+        rules.invalidate()
+        // A page built while the update compiles.
+        XCTAssertEqual(rules.ruleLists(for: .balanced), [inForce])
+        await rules.prepare()
+
+        // The update did not compile.
+        XCTAssertNotNil(rules.errorDescription)
+        XCTAssertEqual(rules.ruleLists(for: .balanced), [inForce])
+    }
+
     private func isolatedRuleListStore() throws -> IsolatedRuleListStore {
         try IsolatedRuleListStore()
     }
@@ -358,20 +379,23 @@ private struct TrackerDocuments {
 }
 
 /// Hands out one rule-list generation per request, standing in for the provider
-/// recompiling after a filter-list update.
+/// recompiling after a filter-list update. A nil generation does not compile.
 @MainActor
 private final class StubContentRuleListProvider: BrowserContentRuleListProviding {
-    private let generations: [[WKContentRuleList]]
+    private let generations: [[WKContentRuleList]?]
     private var requestCount = 0
 
-    init(generations: [[WKContentRuleList]]) {
+    init(generations: [[WKContentRuleList]?]) {
         precondition(!generations.isEmpty)
         self.generations = generations
     }
 
     func balancedRuleLists() async throws -> [WKContentRuleList] {
         defer { requestCount += 1 }
-        return generations[min(requestCount, generations.count - 1)]
+        guard let generation = generations[min(requestCount, generations.count - 1)] else {
+            throw BrowserContentBlockingError.compilationFailed
+        }
+        return generation
     }
 }
 

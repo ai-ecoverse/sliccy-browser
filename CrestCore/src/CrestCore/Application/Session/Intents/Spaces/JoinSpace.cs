@@ -23,8 +23,7 @@ public sealed record JoinSpace(Guid WorkspaceId, Guid SpaceId, Guid GroupSpaceId
         var target = basis.KnownSpace(workspace.Editable(basis, GroupSpaceId).Id);
         var primary = basis.GroupOf(target.Id)?.Primary ?? target;
         if (primary.Id == joining.Id || joining.PrimaryId == primary.Id) return new(basis, SyncStaging.Edit);
-        if (basis.Leads(joining.Id) || joining.ProfileId != joining.OwnProfileId && joining.PrimaryId is null)
-            throw new Rejected(new PrimaryCannotJoin(joining.Id));
+        if (basis.GroupOf(joining.Id)?.MayJoinAnother(joining) != true) throw new Rejected(new PrimaryCannotJoin(joining.Id));
         // The joining Space's lock, when only it had one, becomes the group's newest choice.
         var lockChoice = joining.Settings.RequiresAuthentication && !primary.Settings.RequiresAuthentication
             ? joining.Settings with { AccessPolicyModifiedAt = SpaceSettings.Chosen(primary.Settings.AccessPolicyModifiedAt, turn.Now) }
@@ -37,7 +36,7 @@ public sealed record JoinSpace(Guid WorkspaceId, Guid SpaceId, Guid GroupSpaceId
         spaces.Insert(last + 1, joined);
         var next = (basis with { Spaces = spaces }).Sharing(joined, GroupSetting.Lock);
         var pending = basis.DeletingSpaceIds;
-        return new(next with { Spaces = SpaceGroup.Regrouped(next.Spaces, pending) }, SyncStaging.Protection);
+        return new(next with { Spaces = new SpaceGroups(next.Spaces, pending).Regrouped() }, SyncStaging.Protection);
     }
 
     #endregion

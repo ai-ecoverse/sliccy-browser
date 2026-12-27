@@ -9,9 +9,13 @@ import SwiftUI
 ///
 /// The reset reserves a consistent slot beside the label. Showing or hiding it
 /// never moves the control, and its larger hit target stays clear of the text.
+///
+/// On touch a labeled row drops its control under a title too long for one
+/// line. A row that wraps its title keeps the control beside it instead.
 struct CrestSettingRow<Control: View>: View {
     private let title: LocalizedStringKey
     private let setting: CrestResettableSetting?
+    private let wrapsTitle: Bool
     private let control: Control
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -19,21 +23,45 @@ struct CrestSettingRow<Control: View>: View {
     init(
         _ title: LocalizedStringKey,
         setting: CrestResettableSetting? = nil,
+        wrapsTitle: Bool = false,
         @ViewBuilder control: () -> Control
     ) {
         self.title = title
         self.setting = setting
+        self.wrapsTitle = wrapsTitle
         self.control = control()
     }
 
     var body: some View {
+        row
+            .modifier(CrestSettingResetContextMenu(setting: setting))
+    }
+
+    @ViewBuilder
+    private var row: some View {
+        #if os(iOS)
+            if wrapsTitle {
+                HStack(spacing: CrestSettingRowMetrics.controlSpacing) {
+                    label
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    control
+                        .toggleStyle(.switch)
+                }
+            } else {
+                labeledRow
+            }
+        #else
+            labeledRow
+        #endif
+    }
+
+    private var labeledRow: some View {
         LabeledContent {
             control
                 .toggleStyle(.switch)
         } label: {
             label
         }
-        .modifier(CrestSettingResetContextMenu(setting: setting))
     }
 
     private var label: some View {

@@ -9,19 +9,27 @@ namespace CrestCore.Contracts;
 /// Finder" and "Show in Explorer" are each the platform's own. `All` is
 /// append-only, since a destination travels as its index.
 public sealed class DownloadDestination {
+    #region Types
+
+    /// Each Apple app hands a file to a part of its own system, so the one
+    /// place that does switches over the kind.
+    public enum Kinds { Open, Reveal, Preview, Share, SaveToFiles }
+
+    #endregion
+
     #region Static Variables
 
-    public static readonly DownloadDestination Open = new(name: "open", title: "Open",
+    public static readonly DownloadDestination Open = new(Kinds.Open, name: "open", title: "Open",
         symbol: "arrow.up.forward.square", request: downloadId => new OpenDownloadFile(downloadId));
-    public static readonly DownloadDestination RevealInFinder = new(name: "revealInFinder",
+    public static readonly DownloadDestination RevealInFinder = new(Kinds.Reveal, name: "revealInFinder",
         title: "Show in Finder", symbol: "magnifyingglass", request: downloadId => new RevealDownloadInFolder(downloadId));
-    public static readonly DownloadDestination QuickLook = new(name: "quickLook", title: "Quick Look",
+    public static readonly DownloadDestination QuickLook = new(Kinds.Preview, name: "quickLook", title: "Quick Look",
         symbol: "eye", request: downloadId => new ShowDownloadPreview(downloadId));
-    public static readonly DownloadDestination Share = new(name: "share", title: "Share…",
+    public static readonly DownloadDestination Share = new(Kinds.Share, name: "share", title: "Share…",
         symbol: "square.and.arrow.up", request: downloadId => new BeginDownloadShare(downloadId));
-    public static readonly DownloadDestination Files = new(name: "files", title: "Save to Files…",
+    public static readonly DownloadDestination Files = new(Kinds.SaveToFiles, name: "files", title: "Save to Files…",
         symbol: "folder.badge.plus", request: downloadId => new BeginDownloadSaveToFiles(downloadId));
-    public static readonly DownloadDestination RevealInExplorer = new(name: "revealInExplorer",
+    public static readonly DownloadDestination RevealInExplorer = new(Kinds.Reveal, name: "revealInExplorer",
         title: "Show in Explorer", symbol: "magnifyingglass", request: downloadId => new RevealDownloadInFolder(downloadId));
 
     public static IReadOnlyList<DownloadDestination> All { get; } =
@@ -31,6 +39,7 @@ public sealed class DownloadDestination {
 
     #region Variables
 
+    public Kinds Kind { get; }
     public string Name { get; }
 
     [Localized]
@@ -46,7 +55,8 @@ public sealed class DownloadDestination {
 
     #region Constructors
 
-    private DownloadDestination(string name, string title, string symbol, Func<Guid, PlatformAction> request) {
+    private DownloadDestination(Kinds kind, string name, string title, string symbol, Func<Guid, PlatformAction> request) {
+        Kind = kind;
         Name = name;
         Title = title;
         Symbol = symbol;
@@ -80,7 +90,7 @@ public sealed class DownloadDestination {
         new SymbolMenuIcon(Symbol), new DownloadDestinationChoice(subject.WorkspaceId, subject.SpaceId, subject.Download.Id, this));
 
     /// Asks the platform to take `subject`'s file here, while it can go here.
-    internal void Run(DownloadMenuSubject subject, MenuTurn turn) {
+    internal void Run(DownloadMenuSubject subject, CommandTurn turn) {
         if (IsOfferedFor(subject.Download, subject.Scope.Platform)) turn.Request(request(subject.Download.Id));
     }
 

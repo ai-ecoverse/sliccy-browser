@@ -7,6 +7,13 @@ protocol CorePromptChange: CoreChange {
     @MainActor func present(on host: any CorePromptHost)
 }
 
+extension CorePromptChange {
+    @MainActor func apply(to core: CrestCore, in batch: inout CoreChangeBatch) {
+        apply(to: core.state)
+        batch.note(self, as: (any CorePromptChange).self)
+    }
+}
+
 /// Shows the questions the core asks the person, and closes each once the
 /// core settles it. Each engine shows those its pages ask, the download
 /// prompts those about downloads, and the quit preparation the one about

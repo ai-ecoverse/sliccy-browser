@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record AppMenuChoice(AppMenuAction Action) : MenuChoice {
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) => Action.Run(new MenuBarSubject(turn.App, turn.Context), turn);
+    internal override void Perform(CommandTurn turn) => Action.Run(new CommandMenuSubject(turn.Place), turn);
 
     #endregion
 }

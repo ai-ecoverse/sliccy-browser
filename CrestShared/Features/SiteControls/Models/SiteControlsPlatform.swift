@@ -5,9 +5,6 @@ import SwiftUI
 /// How one of Site Controls' actions stands for the page now, as the platform
 /// that runs it says.
 struct SiteControlActionState: Equatable {
-    /// An action the page cannot run now, which a tile and More Actions show
-    /// dimmed.
-    static let unavailable = SiteControlActionState(isAvailable: false)
     /// An action the platform does not offer for the page at all, such as a
     /// move to another engine while only one is registered.
     static let notOffered = SiteControlActionState(isOffered: false, isAvailable: false)
@@ -22,8 +19,6 @@ struct SiteControlActionState: Equatable {
     /// What the platform calls the action now in place of its own title, such
     /// as the engine a page would move to; nil for its own.
     var title: LocalizedStringResource?
-    /// What a tile calls the action now in place of its short title.
-    var shortTitle: LocalizedStringResource?
 }
 
 /// Developer Mode while it is on for the page, which waits under the actions
@@ -76,11 +71,9 @@ protocol SiteControlsPlatform: AnyObject {
     /// Runs `action` on the page.
     func run(_ action: SiteControlAction)
     /// Whether `command` can run on the page now.
-    func canRun(_ command: ShortcutCommand) -> Bool
+    func canRun(_ command: BrowserCommand) -> Bool
     /// Runs `command` on the page, as its menu item or keys do.
-    func run(_ command: ShortcutCommand)
-    /// The keys `command` runs by on this device, as the person set them.
-    func shortcut(for command: ShortcutCommand) -> BrowserShortcut?
+    func run(_ command: BrowserCommand)
 
     /// Opens the page's address in `space`, as a Quick Window there.
     func openPage(in space: SpaceModel)

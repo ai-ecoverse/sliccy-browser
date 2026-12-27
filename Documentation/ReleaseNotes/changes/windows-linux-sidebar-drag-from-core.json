@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "windows-linux-tab-dropped-on-tab-makes-split-or-folder",
+      "category": "improved",
+      "message": "On Windows and Linux, a tab dragged onto another tab in the sidebar shows where to let go to open the two side by side or put them in a new folder.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "windows-linux-sidebar-drag-from-core",
+      "category": "internal",
+      "message": "The Windows and Linux sidebar asks the core where a dragged tab or folder lands and what makes room for it, as the Apple apps do.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "sidebar-drop-part-names-from-core",
+      "category": "internal",
+      "message": "The core names what dropping a tab on another tab makes, and holds the measures of the parts shown there."
+    }
+  ]
+}

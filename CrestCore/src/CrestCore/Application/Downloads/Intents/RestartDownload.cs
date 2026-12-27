@@ -12,10 +12,10 @@ public sealed record RestartDownload(Guid DownloadId) : DownloadIntent {
 
     /// A download the site's choices blocked is replayed by its engine as the
     /// person's own download, under the same name.
-    internal override void Before(EngineDownloads engineDownloads, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Before(EngineDownloads engineDownloads, CoreTurn turn) {
         if (engineDownloads.Tracking(DownloadId) is not { IsLive: true, IsBlocked: true } download) return;
         download.IsBlocked = false;
-        issue(download.Engine, new ApproveEngineDownload(download.ProfileId, download.EngineId, download.ApprovalToken ?? ""));
+        turn.Issue(download.Engine, new ApproveEngineDownload(download.ProfileId, download.EngineId, download.ApprovalToken ?? ""));
         download.ApprovalToken = null;
     }
 

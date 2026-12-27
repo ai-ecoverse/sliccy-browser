@@ -1,4 +1,3 @@
-using CrestCore.Application;
 using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
@@ -8,14 +7,11 @@ namespace CrestCore.Contracts;
 /// alias cannot get around turning translation off; a blank source changes
 /// nothing.
 public sealed record SetTranslationRule(Guid WorkspaceId, string SourceLanguage, string TargetLanguage, bool IsEnabled)
-    : SessionIntent(WorkspaceId) {
-    #region Actions - Session
+    : AppPreferenceIntent(WorkspaceId) {
+    #region Actions - Changing
 
-    internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
-        workspace.RequirePreferenceOwner();
-        return workspace.Preferred(turn.Basis, (turn.Basis.AppPreferences ?? AppPreferences.Default)
-            .WithTranslationRule(SourceLanguage, TargetLanguage, IsEnabled));
-    }
+    internal override AppPreferences Changed(AppPreferences preferences) =>
+        preferences.WithTranslationRule(SourceLanguage, TargetLanguage, IsEnabled);
 
     #endregion
 }

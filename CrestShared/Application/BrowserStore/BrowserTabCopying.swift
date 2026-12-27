@@ -25,4 +25,12 @@ struct BrowserTabCopySources {
         self.space = BrowserSpaceRuntimeAssignment(space: space)
         tabs = Dictionary(uniqueKeysWithValues: space.tabs.models.map { ($0.id, $0.value) })
     }
+
+    /// The tabs `space` keeps in its archive now, which come back as copies
+    /// where they can't come back as themselves.
+    @MainActor
+    init(archivedIn space: SpaceModel) {
+        self.space = BrowserSpaceRuntimeAssignment(space: space)
+        tabs = Dictionary(space.archive.entries.map { ($0.tab.id, $0.tab) }, uniquingKeysWith: { _, latest in latest })
+    }
 }

@@ -12,10 +12,10 @@ public sealed record RemoveDownload(Guid DownloadId) : DownloadIntent {
 
     /// A download its engine no longer runs, or one the site's choices
     /// blocked, leaves the engine's list.
-    internal override void Before(EngineDownloads engineDownloads, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Before(EngineDownloads engineDownloads, CoreTurn turn) {
         if (engineDownloads.Tracking(DownloadId) is not { } download || download.IsLive && !download.IsBlocked) return;
-        issue(download.Engine, new RemoveEngineDownload(download.ProfileId, download.EngineId));
-        engineDownloads.End(download, changes);
+        turn.Issue(download.Engine, new RemoveEngineDownload(download.ProfileId, download.EngineId));
+        engineDownloads.End(download, turn.Changes);
     }
 
     #endregion

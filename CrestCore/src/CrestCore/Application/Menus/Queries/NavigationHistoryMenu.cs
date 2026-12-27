@@ -29,9 +29,9 @@ public sealed record NavigationHistoryMenu(Guid WindowId, Guid PageId, HistoryMe
         if (entries.Count == 0) menu.Add(new MenuNoteRow(Direction.EmptyLabel.Plain(), PageIcon));
         menu.Add(entries.Select(entry => new MenuActionRow(new MenuLiteralTitle(entry.Title), PageIcon,
             new HistoryEntryChoice(PageId, entry.Id))));
-        var context = new CommandContext(WindowId, PageId, InterfaceLayoutDirection.LeftToRight);
+        var subject = new CommandMenuSubject(new(app, new CommandContext(WindowId, PageId, InterfaceLayoutDirection.LeftToRight)));
         return menu.Separator()
-            .Add(MenuCommandChoice.Row(app, context, ShortcutCommand.ShowHistory, MenuLabel.ShowFullHistory.Plain()))
+            .Add(subject.Row(BrowserCommand.ShowHistory, MenuLabel.ShowFullHistory.Plain()))
             .Build();
     }
 

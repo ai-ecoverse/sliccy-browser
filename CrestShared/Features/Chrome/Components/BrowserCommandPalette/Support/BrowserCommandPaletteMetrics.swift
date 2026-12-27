@@ -27,6 +27,9 @@ enum BrowserCommandPaletteMetrics {
     static let searchFieldMinimumHeight: CGFloat = 68
 
     static let resultContentPadding: CGFloat = 14
+    /// The narrowest results whose rows say in words what pressing one does.
+    /// Narrower ones leave that room to the titles.
+    static let wordedActionMinimumWidth: CGFloat = 340
     /// The least height of the row of search provider chips beside the field,
     /// which a larger text size makes taller.
     static let providerChipRowHeight: CGFloat = 44
@@ -36,20 +39,15 @@ enum BrowserCommandPaletteMetrics {
     static let chipIconPlateSize: CGFloat = 20
     static let resultHeaderSpacing: CGFloat = 6
 
-    static let selectedRowOpacity = 0.22
-    static let selectedRowBorderOpacity = 0.45
-    static let restingRowOpacity = 0.045
+    static let selectedRowOpacity = DesignOpacity.paletteAccent.alpha
+    static let selectedRowBorderOpacity = DesignOpacity.paletteAccentBorder.alpha
+    static let restingRowOpacity = DesignOpacity.paletteRow.alpha
 
     static let rowIconContainerSize: CGFloat = 34
     static let rowFaviconSize: CGFloat = 20
     static let rowSymbolPointSize: CGFloat = 16
     static let intentSymbolPointSize: CGFloat = 18
     static let rowIconBackgroundOpacity = 0.08
-
-    static let shortcutHorizontalPadding: CGFloat = 6
-    static let shortcutMinimumHeight: CGFloat = 20
-    static let shortcutCornerRadius: CGFloat = 5
-    static let shortcutBackgroundOpacity = 0.07
 
     static let scrimOpacity = 0.18
 }

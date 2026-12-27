@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// A measured reorderable row. Frames are reported in global coordinates so rows
 /// in different branches of the sidebar can be compared against one pointer.
@@ -28,63 +29,36 @@ struct BrowserSidebarReorderRow: Equatable, Sendable {
     let frame: CGRect
     /// Member frames can start a lift; their container remains the insertion slot.
     var parentItemID: BrowserSidebarReorderItemID? = nil
+    /// The strip of the layout that drew the row, or nil for a sidebar's.
+    var holder: UUID? = nil
+    /// How the row's holder lays it out, or nil for as its section stands
+    /// in a sidebar.
+    var arrangement: CarryArrangement? = nil
 
     var usesGridOrdering: Bool {
         section.usesGridOrdering
     }
 
-    // MARK: - Actions - Ordering
+    /// How the row's holder lays it out.
+    var carryArrangement: CarryArrangement { arrangement ?? section.arrangement }
 
-    /// Index the dragged item would occupy within `orderedRows`, excluding
-    /// itself. Lists compare against row midpoints; the pinned grid compares
-    /// against cell centers so a sideways drag reorders within a row.
-    static func insertionIndex(
-        at point: CGPoint,
-        orderedRows: [BrowserSidebarReorderRow],
-        excluding draggedID: BrowserSidebarReorderItemID?
-    ) -> Int {
-        let candidates = orderedRows.filter { $0.id != draggedID }
-        var index = 0
-        for row in candidates {
-            guard row.isPassed(by: point) else { break }
-            index += 1
-        }
-        return index
+    // MARK: - Actions - Moving
+
+    /// The same row, drawn at `frame`.
+    func placed(at frame: CGRect) -> Self {
+        Self(
+            id: id, space: space, section: section, frame: frame, parentItemID: parentItemID, holder: holder,
+            arrangement: arrangement)
     }
 
-    /// The row the dragged item should be inserted before, or `nil` to append.
-    static func insertionAnchor(
-        index: Int,
-        orderedRows: [BrowserSidebarReorderRow],
-        excluding draggedID: BrowserSidebarReorderItemID?
-    ) -> BrowserSidebarReorderItemID? {
-        let candidates = orderedRows.filter { $0.id != draggedID }
-        guard index < candidates.count else { return nil }
-        return candidates[index].id
-    }
+    // MARK: - Actions - Carrying
 
-    /// Reading order: down the list, and left-to-right within a grid row.
-    func precedes(_ other: BrowserSidebarReorderRow) -> Bool {
-        let lhsY = frame.minY
-        let rhsY = other.frame.minY
-        if usesGridOrdering, lhsY == rhsY {
-            return frame.minX < other.frame.minX
-        }
-        return lhsY < rhsY
-    }
-
-    /// Whether the pointer has moved beyond this row in reading order.
-    ///
-    /// A grid cell is only compared horizontally once the pointer is on that
-    /// cell's own line; comparing against its center on both axes at once would
-    /// treat every cell on the line as passed as soon as the pointer dipped
-    /// below the line's middle, which makes leftward moves impossible.
-    private func isPassed(by point: CGPoint) -> Bool {
-        guard usesGridOrdering else {
-            return point.y > frame.midY
-        }
-        if point.y > frame.maxY { return true }
-        if point.y < frame.minY { return false }
-        return point.x > frame.midX
+    /// The row as the core reads it: in view where `shown`, and scrolling in
+    /// the region `scrollRegionID` names, or still for nil.
+    func carryRow(shown: Bool, scrollRegionID: UUID?) -> CarryRow {
+        CarryRow(
+            key: id.key, spaceID: space.spaceID, section: section.carrySection, frame: LayoutFrame(frame),
+            parent: parentItemID?.key, scrollRegionID: scrollRegionID, shown: shown, holder: holder,
+            arrangement: carryArrangement)
     }
 }

@@ -28,6 +28,10 @@ struct BrowserFindBar: View {
     let isPageActive: Bool
 
     @FocusState private var focusedField: BrowserFindBarField?
+    #if os(iOS)
+        /// The last ask for find the query field answered.
+        @State private var answeredRequest: Int?
+    #endif
 
     var body: some View {
         HStack(spacing: metrics.itemSpacing) {
@@ -36,7 +40,7 @@ struct BrowserFindBar: View {
             BrowserFindMatchStatus(state: port.matchState(), matches: port.matches(), metrics: metrics)
 
             control(
-                .previousMatch,
+                .previousMatch, command: .findPrevious,
                 systemImage: "chevron.up",
                 isEnabled: !query.isEmpty
             ) {
@@ -44,7 +48,7 @@ struct BrowserFindBar: View {
             }
 
             control(
-                .nextMatch,
+                .nextMatch, command: .findNext,
                 systemImage: "chevron.down",
                 isEnabled: !query.isEmpty
             ) {
@@ -71,6 +75,13 @@ struct BrowserFindBar: View {
             )
         ) {
             guard isPageActive, port.focusesQueryField() else { return }
+            #if os(iOS)
+                // A split's other card keeps its bar on screen. A tap that comes
+                // back to that card is meant for its page, which then keeps the
+                // keyboard.
+                guard answeredRequest != port.focusRequest() else { return }
+                answeredRequest = port.focusRequest()
+            #endif
             // The returning NSViewRepresentable finishes its AppKit focus
             // replay during layout. Resume afterward so the page-owned chrome,
             // not the reattached WebKit view, remains authoritative.
@@ -113,11 +124,13 @@ struct BrowserFindBar: View {
             .accessibilityIdentifier("find-field")
     }
 
-    /// One of the bar's three glyph controls, claiming a hit target only where
+    /// One of the bar's three glyph controls, named with the keys of `command`
+    /// where one does the same, and claiming a hit target only where
     /// the shell's profile asks for one.
     @ViewBuilder
     private func control(
         _ label: FindLabel,
+        command: BrowserCommand? = nil,
         systemImage: String,
         isEnabled: Bool = true,
         action: @escaping () -> Void
@@ -125,13 +138,16 @@ struct BrowserFindBar: View {
         let button = Button(String(localized: label.text), systemImage: systemImage, action: action)
             .disabled(!isEnabled)
 
-        if let controlSize = metrics.controlSize {
-            button
-                .frame(width: controlSize.width, height: controlSize.height)
-                .contentShape(.rect)
-        } else {
-            button
+        Group {
+            if let controlSize = metrics.controlSize {
+                button
+                    .frame(width: controlSize.width, height: controlSize.height)
+                    .contentShape(.rect)
+            } else {
+                button
+            }
         }
+        .commandHelp(command, titled: String(localized: label.text))
     }
 
     private var metrics: BrowserFindBarMetrics {

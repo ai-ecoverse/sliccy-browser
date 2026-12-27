@@ -23,22 +23,11 @@ struct BrowserSidebarCardSurface<Backdrop: View>: ViewModifier {
     let showsBorder: Bool
     /// How much of its shadow the card casts, from none to all of it.
     let lift: Double
-    /// Whether a card that has just docked still wears its backdrop while
-    /// the docked sidebar settles: the page slides out from under it then,
-    /// and the backdrop keeps the page from showing through the sidebar. Its
-    /// rim and shadow fade as it settles.
-    let isSettling: Bool
     let cornerRadius: CGFloat
     let backdrop: Backdrop
 
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: isFloating ? cornerRadius : 0, style: .continuous)
-    }
-
-    /// Whether the card's backdrop, rim and shadow are on it: while it floats
-    /// or hides, and while it settles into the docked sidebar.
-    private var wearsCard: Bool {
-        isFloating || isSettling
     }
 
     /// How far inside the card's edge the shape casting its shadow stops, so
@@ -58,14 +47,13 @@ struct BrowserSidebarCardSurface<Backdrop: View>: ViewModifier {
 
     init(
         isFloating: Bool = true, showsShadow: Bool, showsBorder: Bool = true, lift: Double = 1,
-        isSettling: Bool = false, cornerRadius: CGFloat = BrowserSidebarPresentation.floatingCardCornerRadius,
+        cornerRadius: CGFloat = BrowserSidebarPresentation.floatingCardCornerRadius,
         @ViewBuilder backdrop: () -> Backdrop
     ) {
         self.isFloating = isFloating
         self.showsShadow = showsShadow
         self.showsBorder = showsBorder
         self.lift = lift
-        self.isSettling = isSettling
         self.cornerRadius = cornerRadius
         self.backdrop = backdrop()
     }
@@ -75,7 +63,7 @@ struct BrowserSidebarCardSurface<Backdrop: View>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background {
-                if wearsCard {
+                if isFloating {
                     // On at once when a docked sidebar lifts into a card, so
                     // the page sliding in under it never shows through; once
                     // docked, it fades into the window's own backdrop. It
@@ -100,25 +88,21 @@ struct BrowserSidebarCardSurface<Backdrop: View>: ViewModifier {
                 }
             #endif
             .background {
-                if wearsCard, showsShadow {
-                    // The shape casting the shadow fades with it as the card
-                    // docks, so it is gone before the backdrop over it is.
+                if isFloating, showsShadow {
                     shape
                         .inset(by: Self.shadowBackingInset)
                         .fill(Self.shadowBackingColor)
-                        .opacity(isFloating ? 1 : 0)
-                        .crestElevation(.floatingSidebar, scale: isFloating ? lift : 0)
+                        .crestElevation(.floatingSidebar, scale: lift)
                         .allowsHitTesting(false)
                 }
             }
             .overlay {
-                if wearsCard, showsBorder {
+                if isFloating, showsBorder {
                     shape
                         .strokeBorder(
                             .primary.opacity(BrowserRootMetrics.floatingSidebarBorderOpacity),
                             lineWidth: BrowserRootMetrics.floatingSidebarBorderWidth
                         )
-                        .opacity(isFloating ? 1 : 0)
                         .allowsHitTesting(false)
                 }
             }

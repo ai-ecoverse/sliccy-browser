@@ -57,9 +57,9 @@ EMBLEM_KEYS = frozenset({
 # then record the new hash here.
 REPLACED = {
     "CrestShared/DesignSystem/Tokens/CrestColor/CrestBrandPalette.swift":
-        "7ad58903ad0cfc1b2cca5db67e780a19d33f0456bf2166b377ff84ace1b38320",
+        "8144393a258e1a789448cd2982484e6f4180c94ffcfda68168bd089b5ce107e0",
     "CrestShared/DesignSystem/Tokens/CrestBrandTheme.swift":
-        "ae63897d74ec17c62532e95f33fda4e321e573b4278f9b40ee1e3869eeeb9e16",
+        "71dba8d9a5b24c9bf5ac51e178e3738005c6919141c498ddbe0e498fbe15ac1c",
     "CrestShared/DesignSystem/Tokens/CrestDisplayFace/CrestDisplayFace.swift":
         "397697fd490f293845e2a854ccb400d4e1d844776e2e9333ab6ca37b8e795c8a",
     "CrestShared/Features/Tabs/TabFaviconView/Components/CrestStartPageMark/CrestStartPageMark.swift":

@@ -21,7 +21,7 @@ struct BrowserSidebarPageAccess {
     let containsResidentPageMatching: @MainActor (BrowserTabRuntimeAssignment) -> Bool
 
     /// The accent a site's own theme color contributes to its favicon.
-    let siteThemeIconAccent: @MainActor (BrowserTabRuntimeAssignment) -> BrowserTabIconAccent?
+    let siteThemeIconAccent: @MainActor (BrowserTabRuntimeAssignment) -> TabIconAccent?
 
     /// Bumped by the store whenever residency changes. Read it to make a view
     /// depend on residency, which is otherwise invisible to Observation.
@@ -33,20 +33,6 @@ struct BrowserSidebarPageAccess {
     /// Takes every presented page off screen without evicting it, which is what
     /// a Space returning to its locked state needs.
     let deactivatePagePresentation: @MainActor () -> Void
-
-    /// Releases the tabs' resident pages and the window's Peeks over them, if
-    /// the Space and profile still own them. Saved and pinned tabs' pages and
-    /// every Peek are asked once whether they may go, and one that stays keeps
-    /// all of them. The last closure runs only after a successful unload.
-    let unloadPages: @MainActor ([UUID], BrowserSpaceRuntimeAssignment, @escaping @MainActor () -> Void) -> Void
-
-    /// Asks a resident page for a fresh favicon. Returns `nil` when the tab has
-    /// no page, has moved, or the page cannot produce one.
-    let pullFavicon:
-        @MainActor (
-            UUID,
-            BrowserSpaceRuntimeAssignment
-        ) async -> (data: Data, iconAccent: BrowserTabIconAccent?)?
 
     /// Shared across both shells already, so the sidebar holds the real thing
     /// rather than a closure over it.
@@ -88,10 +74,7 @@ extension BrowserSidebarPageAccess {
     /// The owner is captured rather than read once: every closure goes back to
     /// it at call time, which is what keeps a row's residency and favicon
     /// reads inside Observation's tracking.
-    init(
-        pages: some BrowserPageOwner, browser: BrowserStore, spaceAccess: BrowserSpaceAccessController,
-        selectPages: (@MainActor () -> Void)? = nil
-    ) {
+    init(pages: some BrowserPageOwner, selectPages: (@MainActor () -> Void)? = nil) {
         self.init(
             containsResidentPage: { tabID in
                 pages.containsResidentPage(for: tabID) || pages.nativeTabs.tabIDs.contains(tabID)
@@ -105,36 +88,6 @@ extension BrowserSidebarPageAccess {
             residencyRevision: { pages.residencyRevision &+ pages.nativeTabs.residencyRevision },
             selectPages: selectPages ?? { pages.select(at: .now) },
             deactivatePagePresentation: { pages.deactivatePagePresentation() },
-            unloadPages: { tabIDs, assignment, didUnload in
-                guard let space = browser.spaceModel(matching: assignment) else { return }
-                let tabs = tabIDs.compactMap { space.shownTab($0) }
-                let open = tabs.filter { !$0.placement.isDurable }
-                    .map { BrowserTabRuntimeAssignment(tabID: $0.id, in: assignment) }
-                let durable = tabs.filter(\.placement.isDurable)
-                    .map { BrowserTabRuntimeAssignment(tabID: $0.id, in: assignment) }
-                let unloadOpen: @MainActor () -> Void = {
-                    for tab in open { pages.unloadPage(for: tab.tabID, matching: assignment) }
-                    didUnload()
-                }
-                if durable.isEmpty {
-                    browser.performPageDismissal(of: [], unloading: open) {
-                        unloadOpen()
-                        return true
-                    }
-                } else {
-                    BrowserDurableTabCloseAction(browser: browser, spaceAccess: spaceAccess)
-                        .perform(durable, unloading: open) { closed in
-                            guard closed else { return }
-                            // Selecting loads the tab the window shows, so the
-                            // open tabs unload after it.
-                            pages.select(at: .now)
-                            unloadOpen()
-                        }
-                }
-            },
-            pullFavicon: { tabID, assignment in
-                await pages.pullFavicon(for: tabID, matching: assignment)
-            },
             downloadCenter: pages.downloadCenter,
             mediaSession: { assignment in
                 pages.mediaSession(matching: assignment)

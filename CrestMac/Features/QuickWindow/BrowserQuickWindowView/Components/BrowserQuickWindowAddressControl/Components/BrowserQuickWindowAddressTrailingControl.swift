@@ -20,7 +20,7 @@ struct BrowserQuickWindowAddressTrailingControl: View {
                     isLoading: page.live.isLoading,
                     isDeveloperMode: page.isDeveloperModeEnabled,
                     reloadOrStop: reloadOrStop,
-                    reload: { page.performReload(.standard) },
+                    reload: { page.reload() },
                     reloadFromOrigin: { page.performReload(.fromOrigin) },
                     clearCookiesAndReload: { await page.clearSiteData(.siteData) },
                     reloadControlSize: BrowserQuickWindowLayout.reloadControlSize,

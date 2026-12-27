@@ -54,8 +54,7 @@ struct BrowserAgentsSettingsPane: View {
         guard let workspace = core.state.workspaces.values.first(where: { $0.kind.keepsAppPreferences }) else {
             return []
         }
-        let deleting = Set(workspace.spaceDeletions.map(\.spaceID))
-        return workspace.spaces.models.filter { !deleting.contains($0.id) }
+        return workspace.spaces.models.filter { !$0.isDeleting }
     }
 
     // MARK: - Actions - Presentation

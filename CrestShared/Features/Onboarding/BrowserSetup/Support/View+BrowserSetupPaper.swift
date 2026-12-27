@@ -7,7 +7,7 @@ extension View {
     func browserSetupPaperContent(
         wearing look: SpaceBranding? = nil, over appearance: ColorScheme = BrowserSetupPaper.colorScheme
     ) -> some View {
-        environment(\.colorScheme, look?.colorScheme(over: appearance) ?? BrowserSetupPaper.colorScheme)
+        environment(\.colorScheme, look?.paint.colorScheme(over: appearance) ?? BrowserSetupPaper.colorScheme)
             .environment(\.liesOnBrowserSetupPaper, look == nil)
     }
 

@@ -44,6 +44,14 @@ struct BrowserSidebarWidgetVerticalPageControl: UIViewRepresentable {
         pageControl.hidesForSinglePage = true
     }
 
+    /// As tall as its dots, or as the deck where that is shorter: the control
+    /// then shows the dots around the current one, rather than reach past the
+    /// deck over the rows and buttons beside it.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView pageControl: UIPageControl, context: Context) -> CGSize? {
+        let size = pageControl.intrinsicContentSize
+        return CGSize(width: size.width, height: min(size.height, proposal.height ?? size.height))
+    }
+
     @MainActor
     final class Coordinator: NSObject {
         var selectPage: (Int) -> Void

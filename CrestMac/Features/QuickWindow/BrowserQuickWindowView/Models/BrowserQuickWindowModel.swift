@@ -55,9 +55,9 @@ final class BrowserQuickWindowModel {
         self.preferences = preferences
         self.requestLifecycle = requestLifecycle
         activityClock = BrowserTransientActivityClock()
-        browser.core.engines.observeRecords(self) { [weak self] in self?.recordActivity(after: $0) }
-        browser.core.followClosedTransientPages(self) { [weak self] in self?.pageClosed($0) }
-        browser.core.followStartedDownloads(self) { [weak self] in self?.downloadStarted($0) }
+        browser.core.follow(Engines.PageRecords.self, owner: self) { [weak self] in self?.recordActivity(after: $0) }
+        browser.core.follow(TransientPageClosed.self, owner: self) { [weak self] in self?.pageClosed($0) }
+        browser.core.follow(DownloadStarted.self, owner: self) { [weak self] in self?.downloadStarted($0) }
     }
 
     init(
@@ -238,9 +238,11 @@ final class BrowserQuickWindowModel {
     }
 
     @discardableResult
-    func promote(to assignment: BrowserSpaceRuntimeAssignment) -> Bool {
+    func promote(
+        to assignment: BrowserSpaceRuntimeAssignment, in destination: BrowserQuickWindowBrowsingContext? = nil
+    ) -> Bool {
         activityClock.recordActivity(restartsTimerImmediately: true)
-        guard isCurrentRequest, !wasPromoted, let pages else { return false }
+        guard isCurrentRequest, !wasPromoted, let destinationPages = destination?.pages ?? pages else { return false }
         let url = currentSnapshot?.url ?? presentedRequest.initialURL
         let movesSpace = assignment != presentedRequest.assignment
         // A page memory pressure took back comes back to be kept.
@@ -248,12 +250,12 @@ final class BrowserQuickWindowModel {
         guard
             let outcome = BrowserTransientPagePromotion(
                 page: pageLease?.page?.corePage, url: url, destinationAssignment: assignment,
-                supportsLiveAdoption: supportsLivePagePromotion
+                supportsLiveAdoption: destination?.supportsLivePagePromotion ?? supportsLivePagePromotion
             ).perform(
-                in: browser, isLocked: spaceAccess.isLocked,
+                in: destination?.browser ?? browser, isLocked: spaceAccess.isLocked,
                 adoptPage: { [pageLease] tabID, space in
                     guard let pageLease else { return false }
-                    return pages.adoptTransientPage(pageLease, as: tabID, in: space)
+                    return destinationPages.adoptTransientPage(pageLease, as: tabID, in: space)
                 })
         else { return false }
         if movesSpace, let url {
@@ -261,7 +263,7 @@ final class BrowserQuickWindowModel {
         }
         wasPromoted = true
         if outcome != .adoptedLivePage { pageLease?.release() }
-        pages.select()
+        destinationPages.select()
         return true
     }
 

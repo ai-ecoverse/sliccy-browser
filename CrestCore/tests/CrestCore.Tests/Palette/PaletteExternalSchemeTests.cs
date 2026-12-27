@@ -2,9 +2,11 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PaletteFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class PaletteExternalSchemeTests {
     #region Actions - External URL schemes
 
     /// A registered custom URL scheme leads the palette with an external

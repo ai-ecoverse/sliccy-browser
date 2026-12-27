@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "card-drag-follows-finger",
+      "category": "fixed",
+      "message": "On iPhone and iPad, dragging a tab in the Grid or Deck look moves the other cards out of the way as you go, instead of only after you hold still. Pause on the middle of a card to make a split or a folder with it.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "stack-drag-targets-stay",
+      "category": "fixed",
+      "message": "On iPhone and iPad, the split and folder choices in the Stack look no longer flicker while you hold a Split View over a card.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

@@ -41,6 +41,19 @@ public sealed record SessionState(
         init => field = [.. value];
     } = [.. SpaceDeletions];
 
+    /// The groups the Spaces form, in order.
+    [Resolved]
+    public IReadOnlyList<SpaceGroupState> SpaceGroups => [.. Groups.Select(group => group.Published(IsPrivate))];
+
+    /// Whether the session is a private workspace's, whose Spaces never share.
+    /// The workspace says so as it opens, and nothing stores it.
+    internal bool IsPrivate { get; init; }
+
+    /// The Spaces this process may not show, which the workspace says as it
+    /// publishes the session, and nothing stores; null for a session no
+    /// workspace publishes.
+    internal IReadOnlySet<Guid>? LockedSpaceIds { get; init; }
+
     #endregion
 
     #region Actions - Spaces
@@ -76,8 +89,8 @@ public sealed record SessionState(
     /// The Spaces this device is deleting, which every rule leaves as they are.
     internal HashSet<Guid> DeletingSpaceIds => [.. SpaceDeletions.Select(deletion => deletion.SpaceId)];
 
-    /// The groups of the Spaces, in order; see `SpaceGroup`.
-    internal IReadOnlyList<SpaceGroup> Groups => SpaceGroup.Of(Spaces, DeletingSpaceIds);
+    /// The groups of the Spaces, in order; see `SpaceGroups`.
+    internal IReadOnlyList<SpaceGroup> Groups => new SpaceGroups(Spaces, DeletingSpaceIds).All;
 
     /// The session with `edited` in place of its Space, and `setting` copied
     /// from it to every other Space of its group; see `GroupSetting`.
@@ -101,34 +114,31 @@ public sealed record SessionState(
     internal SessionState HandingOver(SpaceGroup group, SpaceState successor, DateTimeOffset now) {
         var handed = Replacing([.. group.HandedTo(successor, now)]);
         HashSet<Guid> pending = [.. DeletingSpaceIds, group.Primary.Id];
-        return handed with { Spaces = SpaceGroup.Regrouped(handed.Spaces, pending) };
+        return handed with { Spaces = new SpaceGroups(handed.Spaces, pending).Regrouped() };
     }
 
     /// The group that holds the Space `spaceId` names, or null when none does.
     internal SpaceGroup? GroupOf(Guid spaceId) => Groups.FirstOrDefault(group => group.Members.Any(member => member.Id == spaceId));
 
-    /// The order of every Space with `spaceId` moved one place by `step`,
-    /// back for -1 and on for +1, or null when it cannot move that way, as the
-    /// Mac's `BrowserSpaceOrderActions` moves it: a primary moves its whole
-    /// group past the next group, a Sub-Space moves among its group's other
-    /// Sub-Spaces, and a Space being deleted moves nowhere and keeps its place
-    /// at the end.
-    internal IReadOnlyList<Guid>? MovedSpaceOrder(Guid spaceId, int step) {
+    /// The order of every Space with `spaceId` moved one place in `direction`,
+    /// or null when it cannot move that way: a primary moves its whole group
+    /// past the next group, a Sub-Space moves among its group's other
+    /// Sub-Spaces, and a Space being deleted moves nowhere, at the end unless
+    /// it still leads its group.
+    internal IReadOnlyList<Guid>? MovedSpaceOrder(Guid spaceId, AdjacentDirection direction) {
         if (PendingDeletion(spaceId) is not null) return null;
         var groups = Groups.Select(group => group.Members.Select(member => member.Id).ToList()).ToList();
         int groupIndex = groups.FindIndex(group => group.Contains(spaceId));
         if (groupIndex < 0) return null;
         int member = groups[groupIndex].IndexOf(spaceId);
         if (member > 0) {
-            int target = member + step;
-            if (target <= 0 || target >= groups[groupIndex].Count) return null;
+            if (direction.Within(member, groups[groupIndex].Count) is not (> 0 and var target)) return null;
             (groups[groupIndex][member], groups[groupIndex][target]) = (groups[groupIndex][target], groups[groupIndex][member]);
         } else {
-            int target = groupIndex + step;
-            if (target < 0 || target >= groups.Count) return null;
+            if (direction.Within(groupIndex, groups.Count) is not { } target) return null;
             (groups[groupIndex], groups[target]) = (groups[target], groups[groupIndex]);
         }
-        return [.. groups.SelectMany(group => group), .. Spaces.Select(space => space.Id).Where(id => PendingDeletion(id) is not null)];
+        return [.. groups.SelectMany(group => group).Union(Spaces.Select(space => space.Id))];
     }
 
     /// `spaces` in runs of consecutive Spaces that share a group, in the order
@@ -194,14 +204,20 @@ public sealed record SessionState(
         return view.ViewsPinsOf is null ? null : new(view.Tabs, view.Sidebar);
     }
 
-    /// A Space's stored records and, when it shares pins, its sidebar view.
-    internal SpaceState Presenting(SpaceState space) =>
-        SharedPinsOf(space) is { } pins ? space with { PublishedSharedPins = pins } : space;
+    /// Whether this process may not show `space`, and whether this device is
+    /// deleting it. Until a workspace says which Spaces are locked, one that
+    /// asks for authentication is.
+    internal SpaceAvailability Availability(SpaceState space) =>
+        new(LockedSpaceIds?.Contains(space.Id) ?? space.Settings.RequiresAuthentication, PendingDeletion(space.Id) is not null);
 
-    /// The workspace snapshot a reader opens, with each shared sidebar ready
-    /// to display.
-    internal SessionState Presented() => Spaces.Any(space => space.PinOwnerId is not null)
-        ? this with { Spaces = [.. Spaces.Select(Presenting)] } : this;
+    /// A Space's stored records, whether it may be shown and, when it shares
+    /// pins, its sidebar view.
+    internal SpaceState Presenting(SpaceState space) =>
+        space with { PublishedAvailability = Availability(space), PublishedSharedPins = SharedPinsOf(space) };
+
+    /// The workspace snapshot a reader opens, with each Space's availability
+    /// and shared sidebar ready to display.
+    internal SessionState Presented() => this with { Spaces = [.. Spaces.Select(Presenting)] };
 
     /// The Space that keeps what `space` records, such as the visits its pages
     /// make: the primary of its group, which owns the group's records, or the

@@ -31,6 +31,14 @@ final class CorePage {
     /// The core's model of the page, until the page is gone.
     var state: PageStateModel? { core?.state.pages[id] }
 
+    /// Whether the page can ask the person something: not once it's released,
+    /// and as the core published its Space.
+    var canAskQuestions: Bool {
+        guard !isReleased else { return false }
+        guard let core, let state else { return true }
+        return core.state.space(state.spaceID, in: state.workspaceID)?.isLocked != true
+    }
+
     /// What the page shows now as the core holds it: its engine's latest
     /// report and why its latest navigation failed. Blank until the core
     /// holds the page.
@@ -76,7 +84,7 @@ final class CorePage {
     /// Calls `handler` with each site zoom a profile keeps that changed, for
     /// as long as `owner` lives.
     func followSiteZoom(_ owner: AnyObject, _ handler: @escaping @MainActor (SiteZoomChanged) -> Void) {
-        core?.followSiteZoom(owner, handler)
+        core?.follow(SiteZoomChanged.self, owner: owner, handler)
     }
 
     // MARK: - Actions - Engines
@@ -194,6 +202,13 @@ final class CorePage {
     func discardStagedLink(_ link: BrowserEngineNavigation) {
         guard link.sourcePageID == id else { return }
         _ = try? core?.send(DiscardStagedLink(sourcePageID: id, stagedLinkID: link.linkID))
+    }
+
+    /// Tells the core the person picked the row of the engine's menu that opens
+    /// the link to `url` in a new tab, so the tab the engine opens for it goes
+    /// where links open even when the engine doesn't name this page for it.
+    func pickMenuLink(_ url: URL) {
+        _ = try? core?.send(PickMenuLink(pageID: id, url: url.absoluteString))
     }
 
     /// How this page's still-waiting question is presented.

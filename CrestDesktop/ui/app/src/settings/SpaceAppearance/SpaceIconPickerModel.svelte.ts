@@ -118,7 +118,7 @@ export class SpaceIconPickerModel {
 
     /** Applies the starter house the person selected. */
     public apply(house: SpaceHouse): void {
-        void this.props.editor.applyHouse(house);
+        this.props.editor.applyHouse(house);
     }
 
     // #endregion

@@ -4,8 +4,8 @@ namespace CrestCore.Contracts;
 /// profile's downloads: unseen count, aggregate transferring progress, danger
 /// tint, the Downloads destination's dynamic symbol, how many downloads there
 /// are, and how many finished unseen, which the button adds to its
-/// accessibility value. Matches the Mac's `Sequence+DownloadBadge`,
-/// `BrowserUtilityFanDestinationButton` and `BrowserSidebarLibraryButton`.
+/// accessibility value. Matches the Mac's `Sequence+DownloadBadge` and
+/// `BrowserSidebarLibraryButton`.
 ///
 /// The Library button stacks the finished files nobody has looked at yet,
 /// `StackedIds`, the latest begun on top, in place of its icon. A pause over

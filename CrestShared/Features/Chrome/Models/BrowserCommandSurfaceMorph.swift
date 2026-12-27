@@ -18,7 +18,7 @@ struct BrowserCommandSurfaceMorph: Hashable, Sendable {
 
     /// The spring of ``animation``, for a window's stage that plays the
     /// palette's arrival and departure itself.
-    static let spring = Spring.smooth(duration: CrestMotion.sidebarMorphTransition)
+    static let spring = CrestMotion.sidebarMorphSpring
 
     /// A fade that runs as the frame starts to move: the field letting go and
     /// the palette's surface taking over on open, the palette's contents

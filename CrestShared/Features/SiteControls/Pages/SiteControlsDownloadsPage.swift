@@ -35,7 +35,7 @@ struct SiteControlsDownloadsPage: View {
                     model.platform.dismiss()
                     model.platform.run(.showDownloads)
                 } trailing: {
-                    EmptyView()
+                    CrestCommandKeys(command: .showDownloads)
                 }
                 .accessibilityIdentifier("site-control-show-all-downloads")
             }

@@ -77,17 +77,6 @@ final class BrowserNativeTabStore {
         if runtimes.removeValue(forKey: tabID) != nil { residencyRevision &+= 1 }
     }
 
-    @discardableResult
-    func remove(tabID: UUID, matching assignment: BrowserSpaceRuntimeAssignment) -> Bool {
-        guard
-            contains(
-                BrowserTabRuntimeAssignment(
-                    tabID: tabID, spaceID: assignment.spaceID, profileID: assignment.profileID))
-        else { return false }
-        remove(tabID)
-        return true
-    }
-
     func remove(in spaceID: UUID) {
         for id in tabIDs(in: spaceID) { remove(id) }
     }

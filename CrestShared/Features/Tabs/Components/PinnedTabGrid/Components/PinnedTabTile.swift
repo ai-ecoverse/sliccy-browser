@@ -32,6 +32,7 @@ struct PinnedTabTile: View {
         let isShared = context?.isSharedAsTab(tab.id) ?? false
         let multiSelection = context?.browser.tabMultiSelection
         let showsRejection = !reduceMotion && multiSelection?.rejectedPinnedIDs.contains(tab.id) == true
+        let isPicking = context?.isPicking == true
         PinnedTabSelectionButton(
             tab: tab,
             favicons: grid.favicons,
@@ -39,8 +40,8 @@ struct PinnedTabTile: View {
             isSelected: isSelected,
             isLoaded: loaded,
             siteTheme: tab.iconMode.followsPage
-                ? (grid.siteThemeAccent(runtimeAssignment) ?? tab.iconTint)
-                : tab.iconTint,
+                ? (grid.siteThemeAccent(runtimeAssignment) ?? tab.iconAccent)
+                : tab.iconAccent,
             select: {
                 guard isCurrentAndUnlocked else { return }
                 // The touch-up that ends a lift also reaches this button;
@@ -49,7 +50,7 @@ struct PinnedTabTile: View {
                 grid.select(runtimeAssignment)
             },
             isMultiSelected: context.map { BrowserSidebarSelection.showsSelected(.tab(tab.id), in: $0) } ?? false,
-            branding: context.map(\.space.settings.look),
+            ownAccent: context?.space.settings.paint.primary,
             statusSource: statusSource,
             iconCustomization: iconCustomization
         )
@@ -95,9 +96,9 @@ struct PinnedTabTile: View {
         }
         .simultaneousGesture(
             TapGesture(count: 2).onEnded {
-                guard tab.placement == .pinned, tab.supportsSavedLocationEditing, isCurrentAndUnlocked else {
-                    return
-                }
+                guard tab.placement == .pinned, tab.supportsSavedLocationEditing, isCurrentAndUnlocked,
+                    context?.isPicking != true
+                else { return }
                 context?.restoreSavedLocation?(tab.id)
             }
         )
@@ -107,15 +108,13 @@ struct PinnedTabTile: View {
                 context?.unload(tab.id)
             }
         )
-        .modifier(
-            PinnedTabDragModifier(
-                tab: tab,
-                favicons: grid.favicons,
-                assignment: assignment,
-                dragState: grid.dragState,
-                reorder: reorder,
-                isSelected: isSelected
-            )
+        .browserTabDraggable(
+            tab: tab,
+            favicons: grid.favicons,
+            profileID: assignment.profileID,
+            spaceID: assignment.spaceID,
+            reorder: reorder,
+            isTabSelected: isSelected
         )
         .modifier(
             BrowserTabContextMenu(
@@ -123,19 +122,27 @@ struct PinnedTabTile: View {
                 isEnabled: grid.capabilities.supportsOrganization && context != nil
             ) {
                 if let context {
-                    PinnedTabOrganizationMenu(
-                        tab: tab,
-                        context: context,
-                        assignment: runtimeAssignment,
-                        isLoaded: loaded,
-                        dragState: grid.dragState,
-                        renameTab: renameTab,
-                        changeIcon: beginChangingIcon
-                    )
+                    BrowserSidebarMenu(
+                        subject: .tab(tab.id), context: context,
+                        assignment: BrowserSpaceRuntimeAssignment(
+                            spaceID: runtimeAssignment.spaceID, profileID: runtimeAssignment.profileID),
+                        editing: BrowserSidebarMenuEditing(rename: renameTab, changeIcon: beginChangingIcon))
                 }
             }
         )
-        .modifier(BrowserTabStatusBadgeHost(tab: statusSource, anchor: .tile))
+        // The circle takes the status badge's corner while the sidebar picks.
+        .modifier(BrowserTabStatusBadgeHost(tab: isPicking ? nil : statusSource, anchor: .tile))
+        .overlay(alignment: .topTrailing) {
+            if isPicking {
+                BrowserTabPickMark(
+                    isPicked: context?.picks(.tab(tab.id)) == true, size: BrowserTabPickMark.tileSize
+                )
+                .padding(CrestSpacing.extraExtraSmall)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .transition(.opacity)
+            }
+        }
         .animation(
             CrestMotion.contentState.unlessReducingMotion(reduceMotion),
             value: loaded

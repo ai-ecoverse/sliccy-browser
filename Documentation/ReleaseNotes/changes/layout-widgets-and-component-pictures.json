@@ -1,0 +1,28 @@
+{
+  "entries": [
+    {
+      "id": "widget-look-chevrons",
+      "category": "fixed",
+      "message": "The chevron on a sidebar widget points down to collapse it and up to expand it, and the widget's title fades out under the chevron instead of running into it.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "widget-artwork-placeholder",
+      "category": "fixed",
+      "message": "Now Playing shows the same placeholder for missing artwork in its compact and full sizes.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-component-pictures",
+      "category": "improved",
+      "message": "Customize Layout shows each component once, as it looks in the sidebar, instead of two pictures side by side.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

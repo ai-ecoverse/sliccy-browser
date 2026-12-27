@@ -26,13 +26,15 @@ struct MobileBrowserLivePageView: View {
     /// Keeps the page out of VoiceOver's reach while it waits out of sight.
     var hidesFromAccessibility = false
 
+    @Environment(\.mobilePageIsCovered) private var isCovered
+
     var body: some View {
         MobileBrowserWebView(
             page: page,
             viewport: viewport,
             handleInteraction: handleInteraction,
             requestFocus: requestFocus,
-            hidesFromAccessibility: hidesFromAccessibility
+            hidesFromAccessibility: hidesFromAccessibility || isCovered
         )
         // Keep the document color behind WebKit; docked bars own their native
         // background independently of the page's theme.
@@ -69,13 +71,16 @@ struct MobileBrowserLivePageView: View {
                 committedNavigationCount: page.committedNavigationCount
             ) ? 1 : 0
         )
-        // Every edge: the host reaches the side safe areas too, so the frame
+        // Not the sides: the swipe stage already spans them, so the frame
         // insets are what keep the page clear of them, once, and the page's
-        // color fills the side column behind the system's controls.
+        // color fills the side column behind the system's controls. A host
+        // that reached through them itself would reach past the display as a
+        // swipe carries it over, and lay the page out anew at every step.
         .ignoresSafeArea(
             .container,
-            edges: viewport.obscuresSystemSafeAreas ? .all : []
+            edges: viewport.obscuresSystemSafeAreas ? .vertical : []
         )
+        .safeAreaPadding(.top, viewport.obscuresSystemSafeAreas ? 0 : viewport.topChromeHeight)
         .safeAreaPadding(.bottom, viewport.obscuresSystemSafeAreas ? 0 : viewport.bottomChromeHeight)
     }
 }

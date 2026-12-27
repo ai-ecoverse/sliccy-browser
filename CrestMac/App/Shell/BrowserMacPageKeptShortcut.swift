@@ -22,7 +22,7 @@ final class BrowserMacPageKeptShortcut {
     /// the page view it went to. A press that reaches another page, such as
     /// after switching tabs, is that page's first press.
     private struct Press {
-        let command: ShortcutCommand
+        let command: BrowserCommand
         let shortcut: BrowserShortcut
         let timestamp: TimeInterval
         weak var receiver: NSResponder?
@@ -41,7 +41,7 @@ final class BrowserMacPageKeptShortcut {
 
     /// Whether `event` presses again the keys a page kept, so `command` runs
     /// now and the page never sees this press.
-    func isSecondPress(_ event: NSEvent, of command: ShortcutCommand, shortcut: BrowserShortcut) -> Bool {
+    func isSecondPress(_ event: NSEvent, of command: BrowserCommand, shortcut: BrowserShortcut) -> Bool {
         guard let press, press.timestamp != event.timestamp, !event.isARepeat, press.command == command,
             press.shortcut == shortcut, let receiver = press.receiver, receiver === event.window?.firstResponder,
             event.timestamp - press.timestamp <= Self.secondPressWindow
@@ -56,15 +56,15 @@ final class BrowserMacPageKeptShortcut {
     /// window says how to run the command instead. Keys typed after a press
     /// that opens the palette wait for the page's answer: the palette takes
     /// them if the page lets the press go, and the page if it keeps it.
-    func pageSees(_ event: NSEvent, of command: ShortcutCommand, shortcut: BrowserShortcut) {
+    func pageSees(_ event: NSEvent, of command: BrowserCommand, shortcut: BrowserShortcut) {
         guard press?.timestamp != event.timestamp, !event.isARepeat else { return }
         forget()
         let pressed = Press(
             command: command, shortcut: shortcut, timestamp: event.timestamp, receiver: event.window?.firstResponder)
         press = pressed
         let window = event.window
-        if BrowserMacCommand.of(command)?.managesPalette == true {
-            BrowserCommandPaletteTypeahead.awaitPage(in: window)
+        if command.managesPalette {
+            BrowserCommandPaletteTypeahead.awaitPage(for: event)
         }
         Task { [weak self] in
             try? await Task.sleep(for: Self.hintDelay)

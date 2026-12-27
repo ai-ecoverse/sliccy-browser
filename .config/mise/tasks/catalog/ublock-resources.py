@@ -14,8 +14,8 @@ with uBlock Origin's licence and a pointer to its source, once per tag; a
 release that holds anything else is never replaced. Node.js runs the
 generator.
 
-The core names the release in `FilterLibrary.ResourcesRelease` and pins the
-asset's digest in `FilterLibrary.ResourcesSHA256`, refusing any other bytes; a
+The core names the release in `FilterCopies.ResourcesRelease` and pins the
+asset's digest in `FilterCopies.ResourcesSHA256`, refusing any other bytes; a
 new uBlock Origin release, or a change to the generator, changes the lock and
 both constants in one reviewed commit.
 """
@@ -35,7 +35,7 @@ REPOSITORY = Path(__file__).resolve().parents[4]
 GITHUB_REPOSITORY = "crest-browser/Crest"
 
 LOCK = REPOSITORY / "CrestCore/native/ContentFilter/ublock-resources.lock.json"
-LIBRARY = REPOSITORY / "CrestCore/src/CrestCore/Application/ContentBlocking/FilterLibrary.cs"
+LIBRARY = REPOSITORY / "CrestCore/src/CrestCore/Application/ContentBlocking/FilterCopies.cs"
 
 GENERATE = r"""
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -117,9 +117,9 @@ def check_core(lock: dict):
     the lock records, refusing any other."""
     library = LIBRARY.read_text()
     if f'ResourcesRelease = "{lock["tag"]}"' not in library:
-        raise SystemExit(f"FilterLibrary.ResourcesRelease does not name {lock['tag']}; update both together.")
+        raise SystemExit(f"FilterCopies.ResourcesRelease does not name {lock['tag']}; update both together.")
     if f'ResourcesSHA256 = "{lock["assetSHA256"]}"' not in library:
-        raise SystemExit("FilterLibrary.ResourcesSHA256 does not pin the lock's asset digest; update both together.")
+        raise SystemExit("FilterCopies.ResourcesSHA256 does not pin the lock's asset digest; update both together.")
 
 
 def fetch_source(lock: dict, folder: Path) -> Path:

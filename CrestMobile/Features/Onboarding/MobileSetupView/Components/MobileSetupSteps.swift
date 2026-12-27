@@ -101,7 +101,7 @@ struct MobileSetupSteps: View {
         ZStack {
             BrowserSetupPaper()
             if let wornLook {
-                BrowserSpaceBannerBackground(branding: wornLook)
+                BrowserSpaceBannerBackground(look: wornLook.painted)
                     .transition(.opacity)
             }
         }

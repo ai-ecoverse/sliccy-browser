@@ -28,15 +28,15 @@ final class BrowserTabPreviewState {
     // MARK: - Static Variables
 
     /// How long a tab is rested on before its card shows, while no card does.
-    static let restDelay: Duration = .milliseconds(500)
+    static let restDelay = Duration.milliseconds(DesignMotion.previewRestMilliseconds)
     /// How long another tab is rested on, while a card shows, before the
     /// card moves to it.
-    static let moveDelay: Duration = .milliseconds(120)
+    static let moveDelay = Duration.milliseconds(DesignMotion.previewMoveMilliseconds)
     /// How long a tab the pointer crosses while heading for the card is
     /// rested on before the card moves to it.
-    static let aimDelay: Duration = .milliseconds(350)
+    static let aimDelay = Duration.milliseconds(DesignMotion.previewAimMilliseconds)
     /// How long a card stays after the pointer leaves its tab and the card.
-    static let leaveDelay: Duration = .milliseconds(150)
+    static let leaveDelay = Duration.milliseconds(DesignMotion.previewLeaveMilliseconds)
     /// How often a tab whose row the pointer isn't on yet looks again for the
     /// pointer coming onto it, at first.
     static let pointerCheckInterval: Duration = .milliseconds(100)
@@ -91,6 +91,9 @@ final class BrowserTabPreviewState {
     /// Where the pointer was as the sidebar showed, until it moves. A row the
     /// sidebar brought under it hasn't been rested on.
     @ObservationIgnored private var parkedPointer: CGPoint?
+    /// Where each side whose rows and tiles report here stands in the window,
+    /// by the view that says so.
+    @ObservationIgnored private var columns: [ObjectIdentifier: CGRect] = [:]
 
     /// Whether a card shows or one is on its way, which a click or a key in
     /// the window takes down.
@@ -114,6 +117,14 @@ final class BrowserTabPreviewState {
     /// search leaves the keyboard with what they were typing in.
     var isTyping: Bool {
         lastKeyPress.map { Date().timeIntervalSince($0) < Self.typingPause } ?? false
+    }
+
+    /// The side a row or tile at `frame` stands in, whose edge toward the
+    /// page its card leans on: the one that holds its middle, or nil where
+    /// none does, as for a bar's.
+    func column(holding frame: CGRect) -> CGRect? {
+        let middle = CGPoint(x: frame.midX, y: frame.midY)
+        return columns.values.first { $0.contains(middle) }
     }
 
     // MARK: - Initializers
@@ -140,6 +151,12 @@ final class BrowserTabPreviewState {
         isSidebarShown = isShown
         parkedPointer = isShown ? pointerLocation?() : nil
         if !isShown { dismiss() }
+    }
+
+    /// The side `holder` draws, whose rows and tiles report here, stands at
+    /// `column` in the window, or no longer stands for nil.
+    func set(column: CGRect?, by holder: AnyObject) {
+        columns[ObjectIdentifier(holder)] = column
     }
 
     // MARK: - Actions - Resting

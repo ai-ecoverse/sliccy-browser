@@ -9,14 +9,14 @@ public sealed record SiteDataRead(Guid ReadingId, IReadOnlyList<StoredSite> Site
 
     /// One engine answered its part of a reading; an answer from another
     /// engine, or to a reading nobody waits on, changes nothing.
-    internal override void Route(CrestApp app, Engine engine, ChangeFeed changes) {
-        var readings = app.SiteDataReads;
+    internal override void Run(CoreTurn turn, Engine engine) {
+        var readings = turn.App.SiteDataReads;
         if (!readings.ByReading.TryGetValue(ReadingId, out var reading) || !ReferenceEquals(reading.Waiting[ReadingId], engine)) return;
         readings.ByReading.Remove(ReadingId);
         reading.Waiting.Remove(ReadingId);
         reading.Complete &= Read;
         SiteDataReads.Add(reading, Sites);
-        if (reading.Waiting.Count == 0) SiteDataReads.Finish(reading, app.Device, changes);
+        if (reading.Waiting.Count == 0) SiteDataReads.Finish(reading, turn);
     }
 
     #endregion

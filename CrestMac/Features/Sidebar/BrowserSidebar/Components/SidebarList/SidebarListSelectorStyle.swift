@@ -31,10 +31,10 @@ struct SidebarListSelectorStyle: Equatable {
         let appearance = BrowserDeviceAppearanceStore.shared.tabs
         let style = appearance.selectedTabStyle
         let accent = tileAccent ?? Self.accent(of: context, presentation: environment.sidebarSpacePresentation)
-        let materialScheme = CrestSurfaceTone.shownScheme(
+        let materialScheme = SurfaceTone.shownScheme(
             over: environment.colorScheme, window: environment.deviceColorScheme)
         let rowEdge = BrowserTabAppearanceSurface.selectedRowEdge(
-            appearance: appearance, style: style, accent: accent, showsBorder: appearance.borders == .all,
+            appearance: appearance, style: style, accent: accent, showsBorder: appearance.borders.bordersEveryTab,
             materialScheme: materialScheme, contrast: environment.colorSchemeContrast)
         edge = (tileAccent ?? rowEdge).resolve(in: environment)
         let width = tileAccent == nil ? 1 : CrestLayout.pinnedAccentBorderWidth
@@ -59,7 +59,7 @@ struct SidebarListSelectorStyle: Equatable {
                     radius: CrestInteractiveSurfaceMetrics.selectedShadowRadius,
                     yOffset: CrestInteractiveSurfaceMetrics.selectedShadowYOffset)
             }
-        let glowStrength = BrowserTabAppearance.intensity(appearance.pinGlow) * BrowserTabSelectionGlow.strength
+        let glowStrength = AppearanceNumber.pinGlow.bounded(appearance.pinGlow) * BrowserTabSelectionGlow.strength
         glow =
             glowStrength > 0
             ? Halo(
@@ -100,8 +100,8 @@ struct SidebarListSelectorStyle: Equatable {
     /// The accent a row in `context`'s Space draws its selection with.
     @MainActor
     static func accent(of context: BrowserSidebarListContext, presentation: SidebarSpacePresentation?) -> Color {
-        let branding = presentation?.branding ?? context.space.settings.look
-        return (BrowserDeviceAppearanceStore.shared.tabs.color ?? branding.primaryColor).color
+        let own = presentation?.accent ?? context.space.settings.paint.primary
+        return (BrowserDeviceAppearanceStore.shared.tabs.color ?? own).color
     }
 }
 

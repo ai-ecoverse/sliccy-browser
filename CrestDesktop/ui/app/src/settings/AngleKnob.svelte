@@ -1,6 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
+    import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { AngleKnobModel } from "./AngleKnobModel.svelte";
     import type { ColorFillDraft } from "./ColorFillDraft.svelte";
@@ -15,7 +16,6 @@
     role="slider"
     tabindex={0}
     aria-label={AngleKnobModel.title}
-    title={AngleKnobModel.title}
     aria-valuemin={0}
     aria-valuemax={359}
     aria-valuenow={knob.wholeDegrees}
@@ -25,6 +25,7 @@
     onpointermove={(event) => knob.drag(event)}
     onpointerup={(event) => knob.release(event)}
     onpointercancel={() => knob.cancel()}
+    {@attach CommandTooltip.of(() => ({ title: AngleKnobModel.title }))}
 >
     {#each AngleKnobModel.ticks as index (index)}
         <span class="angle-knob-tick" style:transform={knob.tickTransform(index)}></span>

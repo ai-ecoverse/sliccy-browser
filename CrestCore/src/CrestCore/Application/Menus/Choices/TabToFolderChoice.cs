@@ -18,8 +18,8 @@ public sealed record TabToFolderChoice(Guid WorkspaceId, Guid SpaceId, Guid TabI
 
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) {
-        if (TabMenuSubject.Of(turn.App, WorkspaceId, turn.WindowId, SpaceId, TabId, turn.Context.LayoutDirection) is not { } subject
+    internal override void Perform(CommandTurn turn) {
+        if (TabMenuSubject.Of(turn.App, WorkspaceId, turn.WindowId, SpaceId, TabId, turn.Place.Context.LayoutDirection) is not { } subject
             || subject.Scope.Space.Folders.FirstOrDefault(folder => folder.Id == FolderId) is not { } folder
             || !Allows(subject, folder)) {
             return;

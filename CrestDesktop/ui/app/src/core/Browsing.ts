@@ -1,16 +1,18 @@
 import {
     type AnswerOfPageRequest,
     type Change,
-    OpenAddress,
     OpenTab,
     type PageRequest,
+    type PageState,
     ReloadPage,
     StepHistory,
     StopLoading,
+    TabOpening,
     TabPlacement,
 } from "@crest/contracts";
 
 import type { Session } from "../Session";
+import { SpaceAccess } from "../spaces/SpaceAccess";
 
 /**
  * What a person does with the window's pages and tabs. History moves and tab
@@ -34,6 +36,18 @@ export class Browsing {
     /** The pages and tabs of `session`'s window. */
     public constructor(session: Session) {
         this.session = session;
+    }
+
+    // #endregion
+
+    // #region Actions - Access
+
+    /** Whether `page` stands in a locked Space, which shows none of its pages, so nothing acts on it. */
+    public hides(page: PageState): boolean {
+        const { core, coreVersion, state } = this.session;
+        void coreVersion;
+        const space = state.workspaces.get(page.workspaceId)?.spaces.get(page.spaceId);
+        return space !== undefined && SpaceAccess.shared.isLocked(core, space);
     }
 
     // #endregion
@@ -87,24 +101,7 @@ export class Browsing {
                 placement: TabPlacement.current,
                 afterTabId: null,
                 shows: true,
-                placesAsNewTab: true,
-                savesInSavedFolder: false,
-            }),
-        );
-    }
-
-    /** Opens an address in the shown Space, reusing its shown Start Page as the Mac's openExternalURL does. */
-    public openAddress(address: string): void {
-        const spaceId = this.shownSpaceId;
-        if (!spaceId) return;
-        void this.session.core.sendQuietly(
-            OpenAddress({
-                workspaceId: this.session.workspaceId,
-                windowId: this.session.windowId,
-                spaceId,
-                tabId: crypto.randomUUID(),
-                address,
-                placesAsNewTab: false,
+                opening: TabOpening.link,
             }),
         );
     }

@@ -60,6 +60,8 @@ struct MobileBrowserPreviewFixture {
                 keepsProfilesInMemory: true,
                 contentRuleLists: BrowserContentRuleListProvider(core: browser.core, ruleListStore: nil)),
             isDefault: true)
+        _ = try? browser.core.send(AdoptBarLayout())
+        _ = try? browser.core.send(AdoptTouchLayout(hasSystemColumn: MobileFoldingDevice.shared.folds))
         let pages = MobileBrowserPageStore(
             browser: browser,
             workspaceKind: .private,

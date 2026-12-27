@@ -21,11 +21,9 @@ extension SetupLook {
     // MARK: - Actions - Looks
 
     /// `branding` in this look: the sidebar mode and icon style the core
-    /// gives the look, keeping its colors, crest and texture.
+    /// gives the look, keeping its colors, crest and texture. A core that
+    /// cannot answer keeps it as it is.
     func applying(to branding: SpaceBranding) -> SpaceBranding {
-        var look = branding
-        look.themeMode = themeMode
-        look.iconStyle = iconStyle
-        return look.normalized()
+        (try? CrestCore.answer(LookInSetup(look: branding, setup: self))) ?? branding
     }
 }

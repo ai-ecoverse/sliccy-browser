@@ -2,6 +2,8 @@ using System.Text.Json.Nodes;
 
 using CrestCore.Contracts;
 
+using Key = CrestCore.Application.BrowserDataFile.Key;
+
 namespace CrestCore.Application;
 
 /// A folder as a Crest browser-data file keeps it. A file from before
@@ -13,12 +15,12 @@ internal sealed record BrowserDataFolder(Guid Id, TabPlacement Location, string 
     #region Actions - Reading
 
     public static BrowserDataFolder Read(BrowserDataValue value) {
-        var location = value.OptionalText("location") is { } spelling
+        var location = value.OptionalText(Key.Location) is { } spelling
             ? TabPlacement.Named(spelling) is { HoldsFolders: true } holder ? holder : throw BrowserDataValue.Invalid()
             : TabPlacement.Saved;
-        return new(value.Identity("id"), location, value.Text("title"), value.Text("symbol"),
-            value.OptionalColor("color") ?? FolderState.DefaultColor, value.OptionalIdentity("parentID"),
-            value.OptionalFlag("isCollapsed") ?? false, value.OptionalIdentity("orderAnchorTabID"), value.OptionalFlag("isGroup") ?? false);
+        return new(value.Identity(Key.Id), location, value.Text(Key.Title), value.Text(Key.Symbol),
+            value.OptionalColor(Key.Color) ?? FolderState.DefaultColor, value.OptionalIdentity(Key.ParentId),
+            value.OptionalFlag(Key.IsCollapsed) ?? false, value.OptionalIdentity(Key.OrderAnchorTabId), value.OptionalFlag(Key.IsGroup) ?? false);
     }
 
     /// The folder a Space keeps, with its new identity and parent. Throws
@@ -41,16 +43,16 @@ internal sealed record BrowserDataFolder(Guid Id, TabPlacement Location, string 
 
     public JsonObject Write() {
         var value = new JsonObject {
-            ["id"] = BrowserDataFile.Identity(Id),
-            ["location"] = Location.Name,
-            ["title"] = Title,
-            ["symbol"] = Symbol,
-            ["color"] = BrowserDataFile.Color(Color)
+            [Key.Id] = BrowserDataFile.Identity(Id),
+            [Key.Location] = Location.Name,
+            [Key.Title] = Title,
+            [Key.Symbol] = Symbol,
+            [Key.Color] = BrowserDataFile.Color(Color)
         };
-        if (ParentId is { } parent) value["parentID"] = BrowserDataFile.Identity(parent);
-        value["isCollapsed"] = IsCollapsed;
-        if (OrderAnchorTabId is { } anchor) value["orderAnchorTabID"] = BrowserDataFile.Identity(anchor);
-        if (IsGroup) value["isGroup"] = true;
+        if (ParentId is { } parent) value[Key.ParentId] = BrowserDataFile.Identity(parent);
+        value[Key.IsCollapsed] = IsCollapsed;
+        if (OrderAnchorTabId is { } anchor) value[Key.OrderAnchorTabId] = BrowserDataFile.Identity(anchor);
+        if (IsGroup) value[Key.IsGroup] = true;
         return value;
     }
 

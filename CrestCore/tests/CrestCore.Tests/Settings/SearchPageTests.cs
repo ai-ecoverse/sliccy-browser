@@ -2,94 +2,15 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SettingsFixtures;
+
 namespace CrestCore.Tests;
 
-/// The Search page the core describes: which groups and rows each platform
-/// offers in order, the layout's segmented choice, that every row's commit
-/// changes its own value and no other, the order of the palette's sections,
-/// and the question asked before the palette forgets what it learned.
-public sealed partial class BrowserContractsTests {
-    #region Actions - Search Rows Each Platform Offers
-
-    [Fact]
-    public void MacSearchPageOffersTheMacsRowsInOrder() {
-        using var device = SettingsDevice(DevicePlatform.Desktop);
-
-        var search = SettingsPage(device, SettingsDestination.Search);
-        AssertLayout([
-            (SettingsSection.Search, [
-                SettingsItem.DefaultSearch, SettingsItem.PrivateSearch, SettingsItem.SearchSuggestions, SettingsItem.TabToSearchProviders,
-                SettingsItem.SpaceToSearchProviders
-            ]),
-            (SettingsSection.Results, [
-                SettingsItem.ResultsLayout, SettingsItem.ShowsTopHit, SettingsItem.PrefersOpenTabs, SettingsItem.ShowsMatchReasons
-            ]),
-            (SettingsSection.PaletteSections, [SettingsItem.PaletteSections, SettingsItem.ResetPaletteSectionOrder]),
-            (SettingsSection.AlsoShow, [
-                SettingsItem.ShowsSettingsPages, SettingsItem.ShowsScopeFilters, SettingsItem.ShowsCalculator, SettingsItem.ShowsPasteAndGo
-            ]),
-            (SettingsSection.Typing, [
-                SettingsItem.PrefersSitesOverSearch, SettingsItem.CompletesInline, SettingsItem.LearnsChoices, SettingsItem.ClearLearnedChoices
-            ]),
-            (SettingsSection.SearchProviders, [SettingsItem.SearchProviders])
-        ], search);
-        Assert.Equal(new SettingsFootnoteText(SettingsFootnote.DefaultSearchPerDevice), Section(search, SettingsSection.Search).Footer);
-        Assert.Equal(new SettingsFootnoteText(SettingsFootnote.DragsPaletteSections), Section(search, SettingsSection.PaletteSections).Footer);
-        Assert.Equal(new SettingsFootnoteText(SettingsFootnote.LearnedChoicesStay), Section(search, SettingsSection.Typing).Footer);
-        Assert.Null(Section(search, SettingsSection.SearchProviders).Title);
-    }
-
-    [Fact]
-    public void IPhoneAndIPadSearchPageOffersTheirRowsInOrder() {
-        using var device = SettingsDevice(DevicePlatform.Mobile);
-
-        var search = SettingsPage(device, SettingsDestination.Search);
-        AssertLayout([
-            (SettingsSection.Search, [
-                SettingsItem.DefaultSearch, SettingsItem.PrivateSearch, SettingsItem.SearchSuggestions, SettingsItem.TabToSearchProviders,
-                SettingsItem.SpaceToSearchProviders
-            ]),
-            (SettingsSection.Results, [
-                SettingsItem.ResultsLayout, SettingsItem.ShowsTopHit, SettingsItem.PrefersOpenTabs, SettingsItem.ShowsMatchReasons
-            ]),
-            (SettingsSection.PaletteSections, [SettingsItem.PaletteSections, SettingsItem.ResetPaletteSectionOrder]),
-            (SettingsSection.AlsoShow, [SettingsItem.ShowsSettingsPages, SettingsItem.ShowsScopeFilters, SettingsItem.ShowsCalculator]),
-            (SettingsSection.Typing, [
-                SettingsItem.PrefersSitesOverSearch, SettingsItem.CompletesInline, SettingsItem.LearnsChoices, SettingsItem.ClearLearnedChoices
-            ]),
-            (SettingsSection.SearchProviders, [SettingsItem.SearchProviders])
-        ], search);
-        Assert.Equal(new SettingsFootnoteText(SettingsFootnote.DragsPaletteSections), Section(search, SettingsSection.PaletteSections).Footer);
-    }
-
-    [Fact]
-    public void WindowsSearchPageOffersOnlyTheRowsItsInterfaceHasBuilt() {
-        using var device = SettingsDevice(DevicePlatform.Windows);
-
-        var search = SettingsPage(device, SettingsDestination.Search);
-        AssertLayout([
-            (SettingsSection.Search, [
-                SettingsItem.DefaultSearch, SettingsItem.PrivateSearch, SettingsItem.SearchSuggestions, SettingsItem.TabToSearchProviders,
-                SettingsItem.SpaceToSearchProviders
-            ]),
-            (SettingsSection.Results, [
-                SettingsItem.ResultsLayout, SettingsItem.ShowsTopHit, SettingsItem.PrefersOpenTabs, SettingsItem.ShowsMatchReasons
-            ]),
-            (SettingsSection.PaletteSections, [SettingsItem.PaletteSections, SettingsItem.ResetPaletteSectionOrder]),
-            (SettingsSection.AlsoShow, [
-                SettingsItem.ShowsSettingsPages, SettingsItem.ShowsScopeFilters, SettingsItem.ShowsCalculator, SettingsItem.ShowsPasteAndGo
-            ]),
-            (SettingsSection.Typing, [
-                SettingsItem.PrefersSitesOverSearch, SettingsItem.CompletesInline, SettingsItem.LearnsChoices, SettingsItem.ClearLearnedChoices
-            ]),
-            (SettingsSection.SearchProviders, [SettingsItem.SearchProviders])
-        ], search);
-        Assert.Equal(new SettingsFootnoteText(SettingsFootnote.MovesPaletteSectionsWithArrows),
-            Section(search, SettingsSection.PaletteSections).Footer);
-    }
-
-    #endregion
-
+/// The Search page the core describes: the layout's segmented choice, that
+/// every row's commit changes its own value and no other, the order of the
+/// palette's sections, and the question asked before the palette forgets what
+/// it learned.
+public sealed class SearchPageTests {
     #region Actions - Search Controls
 
     [Fact]
@@ -119,7 +40,7 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Theory]
-    [MemberData(nameof(SettingsPlatforms))]
+    [MemberData(nameof(SettingsPlatforms), MemberType = typeof(SettingsFixtures))]
     public void EveryCommitOnTheSearchPageChangesItsOwnRowAndNoOther(string platformName) {
         using var device = SettingsDevice(DevicePlatform.Named(platformName)!);
         var rows = SearchRows(device).Where(row => SearchChoices(row.Control) is not null);

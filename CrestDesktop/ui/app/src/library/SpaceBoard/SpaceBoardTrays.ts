@@ -1,4 +1,4 @@
-import type { SpaceBoardCarry, SpaceBoardDrag } from "./SpaceBoardDrag.svelte";
+import type { SpaceBoardDrag } from "./SpaceBoardDrag.svelte";
 
 /**
  * Which cards lie on a group's card, as the board lays them out now, as the
@@ -16,34 +16,22 @@ export class SpaceBoardTrays {
     /** Where each Space stands in the order the board lays out. */
     private readonly places: ReadonlyMap<string, number>;
 
-    private readonly carry: SpaceBoardCarry | null;
-
-    /** The primary of the group the carried Space would join, or null. */
-    private readonly joining: string | null;
-
     // #endregion
 
     // #region Constructors
 
-    public constructor(
-        groups: readonly (readonly string[])[],
-        carry: SpaceBoardCarry | null,
-        joining: string | null,
-        order: readonly string[],
-    ) {
+    /** The groups as the card `drag` carries leaves them, on a board laid out in `order`. */
+    public constructor(groups: readonly (readonly string[])[], drag: SpaceBoardDrag, order: readonly string[]) {
+        const { carried, joins, isOut } = drag;
         this.groups = groups.map((group) => {
-            if (!carry) return group;
-            if (joining !== null && group[0] === joining) return [...group, carry.liftedId];
-            if (!(carry.isOut || joining !== null) || carry.group?.[0] !== group[0]) return group;
-            return group.filter((id) => id !== carry.liftedId);
+            if (group[0] === joins) return [...group, ...carried];
+            return isOut ? group.filter((id) => !carried.includes(id)) : group;
         });
         const places = new Map<string, number>();
         order.forEach((id, index) => {
             if (!places.has(id)) places.set(id, index);
         });
         this.places = places;
-        this.carry = carry;
-        this.joining = joining;
     }
 
     // #endregion
@@ -58,8 +46,9 @@ export class SpaceBoardTrays {
 
     /** How far a carried Sub-Space is pulled past the group of `spaceId`, or all the way where a carried Space would join it. */
     public strain(spaceId: string, drag: SpaceBoardDrag): number {
-        if (this.joining === spaceId) return 1;
-        return this.carry?.group?.[0] === spaceId && !this.carry.isOut ? drag.groupStrain : 0;
+        if (drag.joins === spaceId) return 1;
+        const group = this.groups.find((candidate) => candidate[0] === spaceId);
+        return group?.some((id) => drag.carried.includes(id)) ? drag.strain : 0;
     }
 
     /**

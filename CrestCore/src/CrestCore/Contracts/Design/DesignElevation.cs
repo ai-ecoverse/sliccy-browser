@@ -20,9 +20,12 @@ public sealed class DesignElevation {
     public static readonly DesignElevation FloatingSidebar = new("floatingSidebar", 0.3, 28, 8, x: 8,
         staysUnderReducedTransparency: false);
     public static readonly DesignElevation Window = new("window", 0.42, 30, 18, color: DesignBrandPalette.Ink.Color);
+    public static readonly DesignElevation LiftedPiece = new("liftedPiece", 0.28, 14, 6);
+    public static readonly DesignElevation Grabber = new("grabber", 0.38, 1, 0.75);
 
     public static IReadOnlyList<DesignElevation> All { get; } = [
-        Control, Lifted, Handle, HeldHandle, Card, Panel, Dragged, Page, FloatingPage, FloatingSidebar, Window
+        Control, Lifted, Handle, HeldHandle, Card, Panel, Dragged, Page, FloatingPage, FloatingSidebar, Window,
+        LiftedPiece, Grabber
     ];
 
     #endregion

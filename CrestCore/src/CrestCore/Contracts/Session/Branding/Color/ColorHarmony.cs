@@ -1,17 +1,16 @@
 namespace CrestCore.Contracts;
 
-/// Where Crest puts the colors it adds to a gradient, as the Mac's `CrestColorHarmony`, worked
-/// in OKLCH so a hue turn keeps the lightness the eye sees. Each added color turns 45° on from the last,
-/// whichever way keeps its colors vivid and clear of mud; it steps lighter from a dark or middling color
-/// and darker from a near-white one, leaning toward where its hue is most vivid, never so far that the
-/// text over the gradient reads under 4.5:1; and it is vivid enough to show within what sRGB holds, a
-/// muted color keeping muted partners and a gray keeping gray ones.
+/// Where Crest puts the colors it adds to a gradient, as people's color preferences and curated gradients
+/// measure pleasing ones, worked in OKLCH so a hue turn keeps the lightness the eye sees. Each added color
+/// turns 45° on from the last, whichever way keeps its colors vivid and clear of mud; it steps lighter from a
+/// dark or middling color and darker from a near-white one, leaning toward where its hue is most vivid, never
+/// so far that the text over the gradient reads under 4.5:1; and it is vivid enough to show within what sRGB
+/// holds, a muted color keeping muted partners and a gray keeping gray ones.
 internal sealed class ColorHarmony {
     #region Types
 
-    /// A color the harmony placed, as the Mac's `CrestColorHarmony.Placed`: its lightness and
-    /// chroma as settled, before a color holds them within range, its hue in degrees, and the way its
-    /// lightness went, 1 lighter or −1 darker.
+    /// A color the harmony placed: its lightness and chroma as settled, before a color holds them within
+    /// range, its hue in degrees, and the way its lightness went, 1 lighter or −1 darker.
     private readonly record struct HarmonyPlacement(double Lightness, double Chroma, double Degrees, double Direction) {
         /// The placed color as the eye measures it.
         internal PerceptualColor Perceived => new(Lightness, Chroma, Degrees / 360);

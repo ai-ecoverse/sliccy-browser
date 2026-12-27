@@ -1,10 +1,9 @@
 namespace CrestCore.Contracts;
 
 /// How the Space switcher shows every Space: its icon, or a plain dot whose
-/// shade says which Space is shown and which share its group, as the Mac's
-/// `BrowserSpaceIconDisplay`. The device store spells a display as its
-/// `Name`, so a name never changes, and a display travels as its index in
-/// `All`, so `All` is append-only.
+/// shade says which Space is shown and which share its group. The device store
+/// spells a display as its `Name`, so a name never changes, and a display
+/// travels as its index in `All`, so `All` is append-only.
 public sealed class SpaceIconDisplay {
     #region Static Variables
 

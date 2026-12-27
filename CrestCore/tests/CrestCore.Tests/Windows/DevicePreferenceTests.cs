@@ -2,13 +2,15 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// How pages start, where each Space's downloads go and whether the device
 /// syncs with iCloud are device state: the device store keeps them, each
 /// carried once from what an installed release kept in its defaults and never
 /// read from there again.
-public sealed partial class BrowserContractsTests {
+public sealed class DevicePreferenceTests {
     private static PagePreferences Pages(IReadOnlyList<Change> changes) =>
         Assert.Single(changes.OfType<PagePreferencesChanged>()).Preferences;
 

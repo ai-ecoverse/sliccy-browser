@@ -72,6 +72,7 @@ export class LibraryTileView implements UtilityListRowVisitor<UtilityView> {
     public downloadUtilityRow(row: DownloadUtilityRow): UtilityView {
         return UtilityView.of(DownloadTile, {
             row,
+            session: this.session,
             downloads: this.downloads,
             menus: new DownloadRowMenus(this.session, this.space, this.menus),
         });

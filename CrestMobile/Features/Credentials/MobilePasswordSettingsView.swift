@@ -11,6 +11,7 @@ struct MobilePasswordSettingsView: View {
     let spaceAccess: BrowserSpaceAccessController
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.mobileWindowAnchor) private var windowAnchor
     @State private var searchText = ""
 
     var body: some View {
@@ -36,7 +37,9 @@ struct MobilePasswordSettingsView: View {
 
     /// Set Up Code reads a QR code with the camera, where the device has one.
     private var codeScanning: BrowserCodeScanning {
-        BrowserCodeScanning(
-            scanWithCamera: MobileCodeCameraScanner.isAvailable ? { await MobileCodeCameraScanner.scan() } : nil)
+        let presenter = MobileBrowserDialogPresenter(in: windowAnchor)
+        return BrowserCodeScanning(
+            scanWithCamera: MobileCodeCameraScanner.isAvailable
+                ? { await MobileCodeCameraScanner.scan(over: presenter) } : nil)
     }
 }

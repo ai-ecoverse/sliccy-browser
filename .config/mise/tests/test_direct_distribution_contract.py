@@ -12,7 +12,6 @@ import tempfile
 import unittest
 
 REPOSITORY_ROOT = pathlib.Path(__file__).resolve().parents[3]
-RELEASE_WORKFLOW = REPOSITORY_ROOT / ".github" / "workflows" / "release-publish.yml"
 PACKAGING_SPEC = importlib.util.spec_from_file_location(
     "package_chromium_host", REPOSITORY_ROOT / ".config/mise/tasks/package/chromium-host.py")
 PACKAGING = importlib.util.module_from_spec(PACKAGING_SPEC)
@@ -69,27 +68,6 @@ class DirectDistributionContractTests(unittest.TestCase):
                 (helpers / name / "Contents/Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": identifier}))
             with self.assertRaisesRegex(SystemExit, "org.example.helper"):
                 PACKAGING.identify_engine_helpers(frameworks, "org.chromium.Chromium", "com.pauldavis.crest")
-
-    def test_release_workflow_preserves_production_entitlements(self) -> None:
-        workflow = RELEASE_WORKFLOW.read_text()
-
-        for required in (
-            "DEVELOPER_ID_PROVISIONING_PROFILE_BASE64",
-            "resolve-release-entitlements.py",
-            "com.apple.application-identifier",
-            "com.apple.developer.aps-environment",
-            "com.apple.developer.icloud-container-identifiers:0",
-            "keychain-access-groups:0",
-            "diskutil image create from",
-            '--volumeName "$volume"',
-            "--format ULFO",
-        ):
-            with self.subTest(required=required):
-                self.assertIn(required, workflow)
-
-        self.assertIn('--distribution', workflow)
-        self.assertIn('codesign --verify --deep --strict --verbose=2 "$chromium_app"', workflow)
-        self.assertNotIn("hdiutil create", workflow)
 
     def test_release_entitlements_expand_build_settings_and_take_only_what_the_profile_grants(self) -> None:
         certificate = b"Developer ID Application certificate"

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { symbolNames } from "../../symbols";
 
@@ -49,9 +50,9 @@
             <button
                 type="button"
                 class={`forge-card symbol-choice${name === current ? " selected" : ""}`}
-                title={name}
                 aria-label={name}
                 onclick={() => onChoose(name)}
+                {@attach CommandTooltip.of(() => ({ title: name }))}
             >
                 <SymbolIcon {name} size={24} />
                 <span>{name.replace(/\./g, " ")}</span>

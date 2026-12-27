@@ -28,7 +28,6 @@ struct LiveBrowserOnboardingImportReader: BrowserOnboardingImportReading {
         try Task.checkCancellation()
 
         return BrowserOnboardingImportReadOutput(
-            payload: payload,
             imported: imported.spaces,
             passwordCandidates: passwordCandidates,
             extensions: imported.extensions,

@@ -14,7 +14,7 @@ struct BrowserGroupHeaderTitle: View {
             .modifier(BrowserGroupNameFont())
             .foregroundStyle(
                 tintsTitle
-                    ? folder.displayColor.folderTitleColor(onDarkBackground: colorScheme == .dark).color
+                    ? folder.displayColor.folderInk(over: colorScheme).title.color
                     : .secondary
             )
             .lineLimit(1)

@@ -28,7 +28,7 @@ struct SpaceSidebarUtilityContent: View {
     var searchFocusRequest = 0
     var consumeSearchFocusRequest: @MainActor (Int, BrowserUtilitySurface) -> Bool = { _, _ in false }
 
-    @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
+    private let appearance = BrowserDeviceAppearanceStore.shared
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -85,6 +85,6 @@ struct SpaceSidebarUtilityContent: View {
     /// The accent the Space's tabs wear, which the picker's chosen view lies
     /// on.
     private var tabAccent: Color {
-        (appearance.tabs.color ?? presentation?.branding.primaryColor ?? SpaceBranding.fallbackColor).color
+        (appearance.tabs.color ?? presentation?.accent ?? SpaceBranding.fallbackColor).color
     }
 }

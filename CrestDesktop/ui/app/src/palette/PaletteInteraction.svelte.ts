@@ -1,5 +1,6 @@
 import {
     type AddressCompletion,
+    type BrowserCommand,
     type CommandPageFacts,
     type CommitPalettePick,
     type Intent,
@@ -36,7 +37,6 @@ import {
     type RememberPalettePick,
     type SearchProvider,
     type SettingsDestination,
-    type ShortcutCommand,
     type ShortcutModifiers,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
@@ -63,7 +63,7 @@ export interface PaletteHost {
     /** Puts the model away when it is the window overlay. */
     dismissModel(model: PaletteInteraction): void;
     /** Runs a command through the window and reports acceptance. */
-    runCommand(command: ShortcutCommand): Promise<boolean>;
+    runCommand(command: BrowserCommand): Promise<boolean>;
     /** Requests the Settings page through the window and reports acceptance. */
     openSettings(destination: SettingsDestination): boolean;
     /** Copies a literal answer through the window clipboard. */

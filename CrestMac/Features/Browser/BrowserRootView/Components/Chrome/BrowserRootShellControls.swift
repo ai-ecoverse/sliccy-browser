@@ -37,8 +37,13 @@ struct BrowserRootShellControls: View {
             // through the sidebar's edge however fast it went.
             .overlay {
                 if revealMetrics.revealsOnHover {
-                    BrowserCollapsedSidebarHoverTracker(
-                        stripWidth: revealPointerWidth, edge: sidebarEdge,
+                    BrowserEdgeRevealTracker(
+                        strip: revealPointerWidth, edge: sidebarEdge == .leading ? .leading : .trailing,
+                        revealDelay: {
+                            .milliseconds(
+                                AppearanceNumber.sidebarRevealDelay.bounded(
+                                    BrowserDeviceAppearanceStore.shared.sidebarRevealDelay))
+                        },
                         onHoverChange: collapsedSidebarHoverChanged
                     )
                 }
@@ -63,17 +68,20 @@ struct BrowserRootShellControls: View {
             width: model.sidebarWidthBinding,
             onResizeEnded: commitSidebarWidth,
             edge: sidebarEdge,
-            reachesIntoSidebar: (sidebarEdge == .leading) != (layoutDirection == .leftToRight)
+            reachesIntoSidebar: (sidebarEdge == .leading) != (layoutDirection == .leftToRight),
+            floor: model.sidebarFloor,
+            hitFloor: model.sidebarHitFloor
         )
+        // Towards the trailing edge, as SwiftUI mirrors an offset itself.
         .offset(
-            x: layoutDirection.leadingOffset(
-                (cardInset + model.sidebarWidth - BrowserRootMetrics.sidebarResizeHandleOffset)
-                    * (sidebarEdge == .leading ? 1 : -1)))
+            x: (cardInset + model.sidebarWidth - BrowserRootMetrics.sidebarResizeHandleOffset)
+                * (sidebarEdge == .leading ? 1 : -1))
     }
 
     /// How wide the collapsed sidebar's reveal strip is, as Settings sets it.
     private var revealPointerWidth: CGFloat {
-        SidebarRevealWidthPreference.width(BrowserDeviceAppearanceStore.shared.sidebarRevealWidth)
+        CGFloat(
+            AppearanceNumber.sidebarRevealWidth.bounded(BrowserDeviceAppearanceStore.shared.sidebarRevealWidth))
     }
 
     private var interactionCapabilities: BrowserInteractionCapabilities {

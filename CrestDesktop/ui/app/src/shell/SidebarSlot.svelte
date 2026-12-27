@@ -1,5 +1,6 @@
 <script lang="ts">
     import SidebarResizeHandle from "./SidebarResizeHandle.svelte";
+    import { SidebarResizeModel } from "./SidebarResizeModel.svelte";
     import { SidebarSlotModel, type SidebarSlotProps } from "./SidebarSlotModel.svelte";
     import { SpaceBanner } from "./SpaceBanner";
     import { WindowFrameState } from "./WindowFrameState";
@@ -21,13 +22,24 @@
     <SidebarResizeHandle
         appearance={props.appearance}
         bind:grip={model.grip}
-        width={props.width}
-        center={model.resizeCenter}
+        width={props.layout.sidebarWidth}
+        edge={model.resizeEdge}
         floating={model.isFloating}
-        onResize={props.onResize}
-        onResizeEnded={props.onResizeEnded}
+        onResize={(width) => props.layout.resizeSidebar(width)}
+        onResizeEnded={(width) => props.layout.commitSidebarWidth(width)}
         onLeave={(event) => model.left(event)}
     />
+{/if}
+{#if model.showsResizeHandle}
+    <!-- The grip's region, after the page area's: its drag area would
+       otherwise lie over half the grip and move the window from there. -->
+    <div
+        class={["sidebar-resize-region", { floating: model.isFloating }]}
+        style:--handle-edge={model.resizeEdge}
+        style:width="{SidebarResizeModel.hitWidth}px"
+        aria-hidden="true"
+        {@attach model.edgePortal()}
+    ></div>
 {/if}
 <!-- The strip along the leading edge, and beside a card the inset between
      it and the window's edge, which counts as the card, both in the edge's host.
@@ -83,8 +95,9 @@
 <div
     bind:this={model.slot}
     class={model.slotClass}
+    class:awaiting-retreat={model.awaitsRetreat}
     class:tracking-retreat={model.tracksRetreat}
-    inert={props.presentation.isCollapsed}
+    inert={props.layout.sidebar.isCollapsed}
     onmouseleave={(event) => model.left(event)}
 >
     <div class="sidebar-card-dressing" aria-hidden="true">

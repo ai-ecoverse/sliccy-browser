@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 /// Space's profile in every workspace that shows it, lives only as long as the
 /// process, and is never saved or synced. The platform presents the
 /// authentication prompt itself.
-public abstract record SpaceAccessIntent : Intent {
+public abstract record SpaceAccessIntent : TurnIntent {
     #region Abstract Methods
 
     /// Runs the intent on the grants, publishing the access of every Space
@@ -18,7 +18,7 @@ public abstract record SpaceAccessIntent : Intent {
 
     #region Actions - Routing
 
-    internal sealed override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(changes => app.Access.Handle(this, changes));
+    internal sealed override void Run(CoreTurn turn) => turn.App.Access.Handle(this, turn.Changes);
 
     #endregion
 }

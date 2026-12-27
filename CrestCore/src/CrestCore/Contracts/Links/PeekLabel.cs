@@ -8,9 +8,6 @@ public sealed class PeekLabel {
     /// The action that closes Peek.
     public static readonly PeekLabel Close = new(name: "close", text: "Close Peek");
 
-    /// The close button’s help, with the Windows shortcut.
-    public static readonly PeekLabel CloseHelp = new(name: "closeHelp", text: "Close Peek (Esc or Ctrl+W)");
-
     /// The action that keeps the page as a tab.
     public static readonly PeekLabel OpenIn = new(name: "openIn", text: "Open In…");
 
@@ -36,7 +33,7 @@ public sealed class PeekLabel {
     public static readonly PeekLabel OpeningPage = new(name: "openingPage", text: "Opening page…");
 
     /// Every label, in the order their wire tags count.
-    public static IReadOnlyList<PeekLabel> All { get; } = [Close, CloseHelp, OpenIn, OpenInSpace, ChooseDestinationSpace,
+    public static IReadOnlyList<PeekLabel> All { get; } = [Close, OpenIn, OpenInSpace, ChooseDestinationSpace,
         OpenInAnotherSpace, Source, UnnamedSource, OpeningHost, OpeningPage];
 
     #endregion

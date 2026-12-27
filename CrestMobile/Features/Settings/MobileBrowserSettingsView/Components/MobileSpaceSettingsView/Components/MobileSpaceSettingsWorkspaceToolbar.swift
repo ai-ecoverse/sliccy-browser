@@ -75,6 +75,7 @@ struct MobileSpaceSettingsWorkspaceToolbar: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
             }
+            .crestMenuActionLabelStyle()
         } label: {
             HStack(spacing: CrestSpacing.extraSmall) {
                 if let space = selectedSpaceID.flatMap({ browser.spaceModel($0) }) {

@@ -161,7 +161,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
     private var timeline: NSView?
     private var controls: [NSView] { [top, transport, timeline].compactMap(\.self) }
     private var frameAppearance: BrowserDeviceAppearanceStore.PictureInPictureAppearance
-    private var borderWidth: CGFloat { frameAppearance.borderWidth }
+    private var borderWidth: CGFloat { frameAppearance.borderWidth.rounded() }
     private var refreshPending = false
     private weak var video: NSView?
     private var aspect: CGFloat
@@ -202,14 +202,17 @@ final class BrowserPictureInPictureWindow: NSPanel {
         let appearance = BrowserDeviceAppearanceStore.shared.pictureInPictureAppearance
         self.aspect = aspect
         frameAppearance = appearance
-        let border = appearance.borderWidth * 2
-        let width = min(
-            restingFrame?.width ?? Self.initialWidth, workArea.width, (workArea.height - border) * aspect + border)
-        let size = CGSize(width: width, height: (width - border) / aspect + border)
+        let border = appearance.borderWidth.rounded() * 2
+        let maxWidth = max(1, floor(min(workArea.width, (workArea.height - border) * aspect + border)))
+        let width = min(max(1, (restingFrame?.width ?? Self.initialWidth).rounded()), maxWidth)
+        let maxHeight = max(1, floor(workArea.height))
+        let height = min(maxHeight, max(1, floor((width - border) / aspect + border + 0.5)))
+        let size = CGSize(width: width, height: height)
         let start =
             restingFrame?.origin
             ?? CGPoint(
-                x: workArea.maxX - size.width - Self.inset, y: workArea.minY + Self.inset)
+                x: (workArea.maxX - size.width - Self.inset).rounded(),
+                y: (workArea.minY + Self.inset).rounded())
         destination = Self.contained(CGRect(origin: start, size: size), in: workArea)
         super.init(
             contentRect: destination, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -331,7 +334,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
             Task { @MainActor in self?.observeAppearance() }
         }
         guard appearance != frameAppearance else { return }
-        let change = (appearance.borderWidth - borderWidth) * 2
+        let change = (appearance.borderWidth.rounded() - borderWidth) * 2
         frameAppearance = appearance
         if change != 0, let visible = screen?.visibleFrame {
             let previous = restingFrame
@@ -339,7 +342,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
             destination = Self.resized(
                 previous, to: previous.width + change, in: visible,
                 horizontal: anchor.horizontal, vertical: anchor.vertical,
-                borderWidth: borderWidth, aspect: aspect, backingScale: backingScaleFactor)
+                borderWidth: borderWidth, aspect: aspect)
             retargetOrApplyDestination()
         }
         layoutContent()
@@ -358,7 +361,15 @@ final class BrowserPictureInPictureWindow: NSPanel {
             backdrop.frame = bounds
         }
         let insetVideoFrame = bounds.insetBy(dx: borderWidth, dy: borderWidth)
-        let videoFrame = insetVideoFrame.isNull ? .zero : insetVideoFrame
+        let videoFrame =
+            insetVideoFrame.isNull
+            ? .zero
+            : CGRect(
+                x: insetVideoFrame.minX.rounded(),
+                y: insetVideoFrame.minY.rounded(),
+                width: max(0, insetVideoFrame.width.rounded()),
+                height: max(0, insetVideoFrame.height.rounded())
+            )
         if videoContainer.frame != videoFrame {
             videoContainer.frame = videoFrame
         }
@@ -385,7 +396,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
             destination = Self.resized(
                 previous, to: previous.width, in: visible,
                 horizontal: anchor.horizontal, vertical: anchor.vertical,
-                borderWidth: borderWidth, aspect: aspect, backingScale: backingScaleFactor)
+                borderWidth: borderWidth, aspect: aspect)
             retargetOrApplyDestination()
         }
     }
@@ -523,9 +534,10 @@ final class BrowserPictureInPictureWindow: NSPanel {
     // MARK: - Actions - Frame Animation
 
     private func applyFrameWithoutActions(_ rect: CGRect) {
+        let aligned = Self.wholePointFrame(rect)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        setFrame(rect, display: true)
+        setFrame(aligned, display: true)
         layoutContent()
         CATransaction.commit()
     }
@@ -534,16 +546,17 @@ final class BrowserPictureInPictureWindow: NSPanel {
         to target: CGRect, duration: CFTimeInterval, completion: @escaping @MainActor () -> Void = {}
     ) {
         cancelFrameAnimation()
-        destination = target
+        let alignedTarget = Self.wholePointFrame(target)
+        destination = alignedTarget
         let start = frame
         let reducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        if reducesMotion || duration <= 0 || Self.framesNearlyEqual(start, target) {
-            applyFrameWithoutActions(target)
+        if reducesMotion || duration <= 0 || Self.framesNearlyEqual(start, alignedTarget) {
+            applyFrameWithoutActions(alignedTarget)
             completion()
             return
         }
         frameAnimation = FrameAnimation(
-            from: start, to: target, startTime: CACurrentMediaTime(), duration: duration, completion: completion)
+            from: start, to: alignedTarget, startTime: CACurrentMediaTime(), duration: duration, completion: completion)
         let proxy = DisplayLinkTarget(window: self)
         let link = displayLink(target: proxy, selector: #selector(DisplayLinkTarget.step(_:)))
         link.add(to: .main, forMode: .common)
@@ -560,13 +573,10 @@ final class BrowserPictureInPictureWindow: NSPanel {
         // Smooth ease-out quartic curve: snappy start, silky 120 Hz deceleration,
         // and no overshoot past display edges.
         let eased = 1 - pow(1 - progress, 4)
-        let current = CGRect(
-            x: animation.from.minX + (animation.to.minX - animation.from.minX) * eased,
-            y: animation.from.minY + (animation.to.minY - animation.from.minY) * eased,
-            width: animation.from.width + (animation.to.width - animation.from.width) * eased,
-            height: animation.from.height + (animation.to.height - animation.from.height) * eased
-        )
-        applyFrameWithoutActions(current)
+        let current = Self.interpolatedFrame(from: animation.from, to: animation.to, progress: eased)
+        if current != frame {
+            applyFrameWithoutActions(current)
+        }
         if progress >= 1 {
             let completion = animation.completion
             cancelFrameAnimation()
@@ -665,12 +675,12 @@ final class BrowserPictureInPictureWindow: NSPanel {
             let rect = Self.resized(
                 drag.original, to: drag.original.width + delta, in: drag.visibleFrame,
                 horizontal: drag.horizontalEdge, vertical: drag.verticalEdge,
-                borderWidth: borderWidth, aspect: aspect, backingScale: backingScaleFactor)
+                borderWidth: borderWidth, aspect: aspect)
             if rect != frame {
                 applyFrameWithoutActions(rect)
             }
         } else {
-            setFrameOrigin(CGPoint(x: drag.original.minX + dx, y: drag.original.minY + dy))
+            setFrameOrigin(CGPoint(x: (drag.original.minX + dx).rounded(), y: (drag.original.minY + dy).rounded()))
         }
     }
 
@@ -690,11 +700,11 @@ final class BrowserPictureInPictureWindow: NSPanel {
                 let reconciled = Self.resized(
                     frame, to: frame.width, in: drag.visibleFrame,
                     horizontal: drag.horizontalEdge, vertical: drag.verticalEdge,
-                    borderWidth: borderWidth, aspect: aspect, backingScale: backingScaleFactor)
+                    borderWidth: borderWidth, aspect: aspect)
                 destination = reconciled
                 if reconciled != frame { applyFrameWithoutActions(reconciled) }
             } else {
-                // Live resize already keeps the frame aspect-locked, pixel-aligned,
+                // Live resize already keeps the frame aspect-locked, whole-point-aligned,
                 // and clamped to its anchored edges; leave it exactly where released.
                 destination = frame
             }
@@ -708,7 +718,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
         let dropped = drag.original.offsetBy(dx: mouse.x - drag.start.x, dy: mouse.y - drag.start.y)
         let settled = Self.resized(
             dropped, to: dropped.width, in: visible,
-            borderWidth: borderWidth, aspect: aspect, backingScale: backingScaleFactor)
+            borderWidth: borderWidth, aspect: aspect)
         guard let velocity = drag.flick(at: sample) else {
             if Self.framesNearlyEqual(frame, settled) {
                 destination = settled
@@ -756,10 +766,9 @@ final class BrowserPictureInPictureWindow: NSPanel {
     static func resized(
         _ frame: CGRect, to width: CGFloat, in bounds: CGRect,
         horizontal: CGFloat = 0, vertical: CGFloat = 0,
-        borderWidth: CGFloat, aspect: CGFloat, backingScale: CGFloat = 1
+        borderWidth: CGFloat, aspect: CGFloat
     ) -> CGRect {
-        let scale = max(1, backingScale)
-        let border = borderWidth * 2
+        let border = borderWidth.rounded() * 2
         let availableWidth: CGFloat =
             if horizontal < 0 {
                 min(bounds.width, max(0, min(frame.maxX, bounds.maxX) - bounds.minX))
@@ -777,17 +786,20 @@ final class BrowserPictureInPictureWindow: NSPanel {
                 bounds.height
             }
 
+        // Keep window dimensions on whole points so QuartzCore's flipped
+        // autoresizing layer never accumulates ceil() drift on fractional steps.
         let screenMaximum = min(bounds.width, (bounds.height - border) * aspect + border)
         let anchoredMaximum = min(availableWidth, (availableHeight - border) * aspect + border)
         let maximum = max(border + 1, min(screenMaximum, anchoredMaximum))
         let minimum = min(Self.minimumWidth, maximum)
-        let alignedMaximum = max(minimum, floor(maximum * scale) / scale)
-        let alignedMinimum = min(alignedMaximum, ceil(minimum * scale) / scale)
+        let alignedMaximum = max(1, floor(maximum))
+        let alignedMinimum = min(alignedMaximum, ceil(minimum))
 
         let rawWidth = min(max(alignedMinimum, width), alignedMaximum)
-        let w = min(max(alignedMinimum, round(rawWidth * scale) / scale), alignedMaximum)
+        let w = min(max(alignedMinimum, rawWidth.rounded()), alignedMaximum)
         let rawHeight = (w - border) / aspect + border
-        let h = min(availableHeight, max(1, floor(rawHeight * scale + 0.5) / scale))
+        let maxHeight = max(1, floor(availableHeight))
+        let h = min(maxHeight, max(1, floor(rawHeight + 0.5)))
 
         let x: CGFloat =
             if horizontal < 0 {
@@ -795,7 +807,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
             } else if horizontal > 0 {
                 frame.minX
             } else {
-                round((frame.midX - w / 2) * scale) / scale
+                (frame.midX - w / 2).rounded()
             }
         let y: CGFloat =
             if vertical < 0 {
@@ -803,7 +815,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
             } else if vertical > 0 {
                 frame.minY
             } else {
-                round((frame.midY - h / 2) * scale) / scale
+                (frame.midY - h / 2).rounded()
             }
         return Self.contained(CGRect(x: x, y: y, width: w, height: h), in: bounds)
     }
@@ -832,17 +844,48 @@ final class BrowserPictureInPictureWindow: NSPanel {
     }
 
     private static func framesNearlyEqual(_ a: CGRect, _ b: CGRect) -> Bool {
-        abs(a.minX - b.minX) < 0.5
-            && abs(a.minY - b.minY) < 0.5
+        abs(a.minX - b.minX) <= 0.5
+            && abs(a.minY - b.minY) <= 0.5
             && abs(a.width - b.width) < 0.5
             && abs(a.height - b.height) < 0.5
     }
 
+    /// Rounds `rect`'s dimensions to whole points while keeping its center
+    /// aligned, so the hosted video layer never receives fractional bounds.
+    private static func wholePointFrame(_ rect: CGRect) -> CGRect {
+        let width = max(1, rect.width.rounded())
+        let height = max(1, rect.height.rounded())
+        let x = rect.width == width ? rect.minX : (rect.midX - width / 2).rounded()
+        let y = rect.height == height ? rect.minY : (rect.midY - height / 2).rounded()
+        return CGRect(x: x, y: y, width: width, height: height)
+    }
+
+    /// Interpolates between `from` and `to` at `progress`, keeping dimensions on
+    /// whole points so the hosted video surface never receives fractional bounds
+    /// during animation.
+    static func interpolatedFrame(from: CGRect, to: CGRect, progress: CGFloat) -> CGRect {
+        let clamped = min(max(progress, 0), 1)
+        if clamped >= 1 {
+            return wholePointFrame(to)
+        }
+        let width = max(1, (from.width + (to.width - from.width) * clamped).rounded())
+        let height = max(1, (from.height + (to.height - from.height) * clamped).rounded())
+        let midX = from.midX + (to.midX - from.midX) * clamped
+        let midY = from.midY + (to.midY - from.midY) * clamped
+        return CGRect(
+            x: (midX - width / 2).rounded(),
+            y: (midY - height / 2).rounded(),
+            width: width,
+            height: height
+        )
+    }
+
     static func contained(_ rect: CGRect, in bounds: CGRect) -> CGRect {
-        CGRect(
-            x: max(bounds.minX, min(rect.minX, bounds.maxX - rect.width)),
-            y: max(bounds.minY, min(rect.minY, bounds.maxY - rect.height)),
-            width: rect.width, height: rect.height)
+        let aligned = wholePointFrame(rect)
+        return CGRect(
+            x: max(bounds.minX, min(aligned.minX, bounds.maxX - aligned.width)),
+            y: max(bounds.minY, min(aligned.minY, bounds.maxY - aligned.height)),
+            width: aligned.width, height: aligned.height)
     }
 
     private static func aspect(of size: CGSize) -> CGFloat {

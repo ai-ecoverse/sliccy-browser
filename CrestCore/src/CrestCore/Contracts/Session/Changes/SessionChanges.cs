@@ -8,6 +8,9 @@ namespace CrestCore.Contracts;
 public sealed record WorkspaceChanged(Guid WorkspaceId, Guid? DefaultSpaceId, bool IsDisposableSeed,
     IReadOnlyList<SpaceDeletionState> SpaceDeletions) : Change;
 
+/// The groups a workspace's Spaces form now read as these, in order.
+public sealed record SpaceGroupsChanged(Guid WorkspaceId, IReadOnlyList<SpaceGroupState> Groups) : Change;
+
 /// A workspace left this device, and its windows with it.
 public sealed record WorkspaceClosed(Guid WorkspaceId) : Change;
 
@@ -77,12 +80,6 @@ public enum TabSavedImageChange {
 /// it never wears the page it left. The platform keeps the image with the tab's
 /// own and never syncs it.
 public sealed record TabSavedImageChanged(Guid WorkspaceId, Guid TabId, TabSavedImageChange Change, string? FaviconUrl) : Change;
-
-/// The saved or pinned tab `TabId` put its page away, as window `WindowId`
-/// asked. The platform that hosts the tab's page for that window lets it go,
-/// keeping what brings it back when `KeepsState`; otherwise the tab returned
-/// to its saved address and nothing of its page is kept.
-public sealed record TabPagePutAway(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId, bool KeepsState) : Change;
 
 /// An import placed these tabs, open or archived, each from a tab of the Spaces
 /// it brought, so each wears the image its importer holds for the tab it came

@@ -16,6 +16,7 @@ import {
     ObserveAudioSpectrum,
     type PageLoadingChanged,
     type PageNavigationCommitted,
+    type PageNavigationFailed,
     type PageNavigationStarted,
     type PageRendererGone,
     type PageState,
@@ -91,6 +92,8 @@ export class PageMediaSessions extends EnginePresentationResponder<CrestCore> {
     private readonly audioStates = new SvelteMap<string, PageAudio>();
     private readonly themes = new SvelteMap<string, BrandColor | null>();
     private readonly documents = new Map<string, IssuedDocument>();
+    /** The pages where a navigation that would replace the document began and may still commit. */
+    private readonly leaving = new Set<string>();
     private readonly pageSequences = new Map<string, bigint>();
     private readonly lastSequences = new Map<string, bigint>();
     private readonly sequenceOrder: string[] = [];
@@ -180,17 +183,28 @@ export class PageMediaSessions extends EnginePresentationResponder<CrestCore> {
 
     // #region Actions - Engine reports
 
+    /** The document plays on until another replaces it: a download, an empty answer or a stopped load never does. */
     public override pageNavigationStarted(report: PageNavigationStarted): void {
-        this.invalidate(report.pageId);
+        this.leaving.add(report.pageId);
         this.themes.delete(report.pageId);
     }
 
     public override pageNavigationCommitted(report: PageNavigationCommitted, core: CrestCore): void {
+        if (this.leaving.has(report.pageId)) this.invalidate(report.pageId);
         this.issue(core, report.pageId, report.url);
     }
 
-    /** A finished load asks for the document's state again, as the Mac's `didFinishNavigation` does. */
+    /** The engine's error page took the document's place. */
+    public override pageNavigationFailed(report: PageNavigationFailed): void {
+        this.invalidate(report.pageId);
+    }
+
+    /**
+     * A finished load asks for the document's state again, as the Mac's `didFinishNavigation` does. One that ended
+     * without a commit leaves the document in place, so a move within it later doesn't end its session.
+     */
     public override pageLoadingChanged(report: PageLoadingChanged, core: CrestCore): void {
+        if (!report.isLoading) this.leaving.delete(report.pageId);
         const issued = this.documents.get(report.pageId);
         if (report.isLoading || !issued) return;
         void core
@@ -234,6 +248,7 @@ export class PageMediaSessions extends EnginePresentationResponder<CrestCore> {
             this.retire(this.identity(pageId, issued.document));
             this.documents.delete(pageId);
         }
+        this.leaving.delete(pageId);
         this.sessions.delete(pageId);
         this.audioStates.delete(pageId);
     }

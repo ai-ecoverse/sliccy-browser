@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { LibraryChip } from "@crest/contracts";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import { ChromeButtonPress } from "../../shell/ChromeButtonPress";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { LibraryFiltersModel } from "./LibraryFiltersModel.svelte";
@@ -20,19 +21,19 @@
     <button
         type="button"
         class="chrome-button library-chip-title"
-        title={model.title(chip)}
         onclick={(event) => model.open(event.currentTarget, chip)}
         {@attach ChromeButtonPress.surface}
+        {@attach CommandTooltip.of(() => ({ title: model.title(chip) }))}
     >
         <SymbolIcon name={chip.field.symbol} size={12} /><span>{model.title(chip)}</span>
     </button>
     <button
         type="button"
         class="chrome-button library-chip-remove"
-        title={LibraryFiltersModel.remove}
         aria-label={model.removeLabel(chip)}
         onclick={() => model.remove(chip)}
         {@attach ChromeButtonPress.surface}
+        {@attach CommandTooltip.of(() => ({ title: LibraryFiltersModel.remove }))}
     >
         <SymbolIcon name="xmark" size={10} strokeWidth={2.5} />
     </button>

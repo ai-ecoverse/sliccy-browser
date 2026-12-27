@@ -9,7 +9,7 @@ namespace CrestCore.Contracts;
 public sealed record HoldAutomationTab(Guid TabId, bool Held) : AutomationIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) => device.HoldForAutomation(TabId, Held);
+    internal override void Apply(Device device, CoreTurn turn) => device.HoldForAutomation(TabId, Held);
 
     #endregion
 }

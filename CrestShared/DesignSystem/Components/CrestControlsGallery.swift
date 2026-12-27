@@ -30,6 +30,7 @@
                 VStack(alignment: .leading, spacing: CrestSpacing.section) {
                     buttons
                     fields
+                    keys
                     segmented
                     cards
                     spacePickers
@@ -106,6 +107,27 @@
                     .textFieldStyle(.plain)
                     .crestFieldSurface(isFocused: false)
                     .disabled(true)
+            }
+        }
+
+        private var keys: some View {
+            section("Shortcut keys") {
+                let caps = [
+                    KeyCap(text: "⇧", name: .shift), KeyCap(text: "⌘", name: .command), KeyCap(text: "Y", name: nil),
+                ]
+                HStack(spacing: CrestSpacing.medium) {
+                    CrestKeyCaps(caps: caps)
+                    CrestKeyCaps(caps: caps, size: .compact)
+                    CrestKeyCaps(caps: caps).disabled(true)
+                    Button("Tooltip") {}
+                        .buttonStyle(.crestSecondary)
+                        .commandHelp(.showHistory)
+                    Button("Tooltip") {}
+                        .buttonStyle(.crestSecondary)
+                        .disabled(true)
+                        .commandHelp(.showHistory, reason: "Why the control is off")
+                }
+                .environment(\.browserShortcuts, BrowserShortcutStore())
             }
         }
 

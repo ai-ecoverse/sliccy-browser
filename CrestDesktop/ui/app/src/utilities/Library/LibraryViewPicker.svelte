@@ -1,7 +1,9 @@
 <script lang="ts">
-    import type { UtilitySurface } from "@crest/contracts";
+    import { UtilitySurface } from "@crest/contracts";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
+    import { UtilityCommands } from "../UtilityCommands";
     import type { UtilityPresentation } from "../UtilityPresentation.svelte";
     import { LibraryText } from "./LibraryText";
     import "./library.css";
@@ -35,14 +37,19 @@
     <span class="library-view-glide" aria-hidden="true"><span class="row-selection"></span></span>
     {#each presentation.libraryViews as view (view.name)}
         {@const selected = view === surface}
+        <!-- The Library's own keys close it whichever view it shows, so All names none. -->
         <button
             type="button"
             class={["library-view-segment", selected && "selected"]}
             data-testid={`library-view-${view.name}`}
             aria-label={view.libraryViewTitle}
             aria-pressed={selected}
-            title={view.libraryViewTitle}
             onclick={() => presentation.present(view)}
+            {@attach CommandTooltip.of(() => ({
+                command: UtilityCommands.showing(view),
+                title: view.libraryViewTitle,
+                showsKeys: !selected && view !== UtilitySurface.library,
+            }))}
         >
             <SymbolIcon name={view.symbol} size={16} />
         </button>

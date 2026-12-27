@@ -12,7 +12,7 @@ public sealed record DecideSitePermission(Guid SpaceId, SiteOrigin Origin, SiteP
     SitePermissionDecision Decision) : SitePermissionIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         var (keeps, locked) = device.ChoiceScope(SpaceId);
         if (locked) throw new Rejected(new SpaceLocked(SpaceId));
         var groups = device.PermissionGroups();

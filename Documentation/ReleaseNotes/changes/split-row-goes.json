@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "split-row-goes",
+      "category": "fixed",
+      "message": "After a split comes apart or a folder leaves the Mac's sidebar, a Command-click on the row now in its place picks that row, instead of a tab that used to be there.",
+      "platforms": ["mac"]
+    }
+  ]
+}

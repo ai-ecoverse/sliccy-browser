@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The fold of a display held partly closed like a book, as iPhone Duo can be,
-/// where it divides the window into two sides.
+/// The fold of a display held partly closed, as iPhone Duo can be, where it
+/// divides the window into two halves: side by side while the device is held
+/// like a book, or one over the other while it stands like a laptop.
 ///
-/// The sidebar and the pages keep to one side or the other while it lasts. The
+/// The sidebar and the pages keep to one half or the other while it lasts. The
 /// system says where the fold is and how much room around it to leave; nothing
 /// laid out around it is saved, so opening the device flat brings back the
 /// layout the person chose.
@@ -14,10 +15,14 @@ struct MobileBrowserFold: Equatable, Sendable {
     /// coordinate space.
     let frame: CGRect
 
+    /// Whether the fold runs across the window, dividing it into an upper and a
+    /// lower half, rather than down it.
+    var runsAcross: Bool { frame.width > frame.height }
+
     // MARK: - Actions - Reading
 
-    /// The fold dividing the view `proxy` measures into a left and a right
-    /// side, or nil while the display is flat, has no fold, or folds across.
+    /// The fold dividing the view `proxy` measures, down it or across it, or
+    /// nil while the display is flat or has no fold.
     static func dividing(_ proxy: GeometryProxy) -> MobileBrowserFold? {
         #if canImport(SwiftUICore, _version: 8.0.85) && !os(visionOS)
             if #available(iOS 27.1, *) {
@@ -25,7 +30,7 @@ struct MobileBrowserFold: Equatable, Sendable {
                 return
                     proxy
                     .reservedRegions(kind: .division, layoutDirectionBehavior: .fixed)
-                    .first { $0.isActive && $0.frame.height > $0.frame.width }
+                    .first { $0.isActive && $0.frame.size != .zero }
                     .map { MobileBrowserFold(frame: $0.frame.offsetBy(dx: origin.x, dy: origin.y)) }
             }
         #endif
@@ -44,29 +49,38 @@ struct MobileBrowserFold: Equatable, Sendable {
 
     // MARK: - Actions - Layout
 
-    /// Where the fold crosses `container`, a global frame, measured from the
-    /// container's leading edge in `direction`.
-    func span(
+    /// Where an upright fold crosses `container`, a global frame, measured from
+    /// the container's leading edge in `direction`, or nil for one that runs
+    /// across.
+    func columnSpan(
         across container: CGRect,
         direction: LayoutDirection
-    ) -> ClosedRange<CGFloat> {
+    ) -> ClosedRange<CGFloat>? {
+        guard !runsAcross else { return nil }
         let lower = frame.minX - container.minX
         let upper = frame.maxX - container.minX
         guard direction == .rightToLeft else { return lower...upper }
         return (container.width - upper)...(container.width - lower)
     }
 
+    /// Where a fold that runs across crosses `container`, a global frame,
+    /// measured from the container's top, or nil for an upright one.
+    func rowSpan(down container: CGRect) -> ClosedRange<CGFloat>? {
+        guard runsAcross else { return nil }
+        return (frame.minY - container.minY)...(frame.maxY - container.minY)
+    }
+
     /// Column fractions for `memberCount` pages across `container` that put
     /// the boundary nearest the middle in the fold: as many pages before it as
-    /// after, the extra one going first.
+    /// after, the extra one going first. Nil where the pages keep their own, as
+    /// they do over or under a fold that runs across.
     func columnFractions(
         memberCount: Int,
         across container: CGRect,
         direction: LayoutDirection,
         gap: CGFloat
     ) -> [Double]? {
-        guard memberCount > 1 else { return nil }
-        let middle = span(across: container, direction: direction)
+        guard memberCount > 1, let middle = columnSpan(across: container, direction: direction) else { return nil }
         let foldCenter = (middle.lowerBound + middle.upperBound) / 2
         let available = container.width - gap * CGFloat(memberCount - 1)
         guard available > 0, foldCenter > 0, foldCenter < container.width else { return nil }

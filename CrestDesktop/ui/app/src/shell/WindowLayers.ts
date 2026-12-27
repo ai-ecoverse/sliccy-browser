@@ -1,14 +1,9 @@
-import type { PageState } from "@crest/contracts";
-
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { RecentTabHold } from "../switcher/RecentTabHold.svelte";
 import type { TabPictures } from "../switcher/TabPictures";
-import type { DeveloperPageModel } from "./DeveloperTools/DeveloperPageModel.svelte";
-import { DeveloperTools } from "./DeveloperTools/DeveloperTools";
 import type { WindowQuestions } from "./questions/WindowQuestions.svelte";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import type { WindowChromeLayout } from "./WindowChromeLayout.svelte";
-import type { WindowPeek } from "./WindowPeek.svelte";
 import type { WindowSpaceState } from "./WindowSpaceState.svelte";
 
 /** Coordinates drawing when the window's independent overlays meet. */
@@ -18,7 +13,7 @@ export class WindowLayers {
     /** The window's context, including whether a shell hosts it. */
     private readonly projection: WindowSpaceState;
 
-    /** The sidebar's current placement and the location of the address bar. */
+    /** The sidebar's current placement. */
     private readonly layout: WindowChromeLayout;
 
     /** The sidebar's pending dialog. */
@@ -32,9 +27,6 @@ export class WindowLayers {
 
     /** The switcher that holds the window's keyboard. */
     private readonly recentTabs: RecentTabHold;
-
-    /** The Peek that can cover the window's toolbar. */
-    private readonly peek: WindowPeek;
 
     /** Pictures the sidebar's previews can show. */
     public readonly pictures: TabPictures;
@@ -55,16 +47,6 @@ export class WindowLayers {
         return !this.palette.isOpen && !!this.projection.session.shell;
     }
 
-    /** Whether one toolbar serves this Space's entire page area. */
-    public get showsPageToolbar(): boolean {
-        return this.hasWindowAddress && !this.peek.coversToolbar;
-    }
-
-    /** Whether the top address bar shares the title band with the window controls. */
-    public get hasWindowAddress(): boolean {
-        return this.layout.topAddress && this.projection.cards.tabIds.length < 2;
-    }
-
     // #endregion
 
     // #region Constructors
@@ -77,7 +59,6 @@ export class WindowLayers {
         questions: WindowQuestions,
         palette: WindowPalette,
         recentTabs: RecentTabHold,
-        peek: WindowPeek,
         pictures: TabPictures,
     ) {
         this.projection = projection;
@@ -86,17 +67,7 @@ export class WindowLayers {
         this.questions = questions;
         this.palette = palette;
         this.recentTabs = recentTabs;
-        this.peek = peek;
         this.pictures = pictures;
-    }
-
-    // #endregion
-
-    // #region Actions - Address Bar
-
-    /** The Top address row borrows the developer model from the page it serves. */
-    public developerPage(page: PageState | null): DeveloperPageModel | null {
-        return page ? DeveloperTools.of(this.projection.session).visiblePage(page.id) : null;
     }
 
     // #endregion

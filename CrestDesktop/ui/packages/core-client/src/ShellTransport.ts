@@ -539,6 +539,11 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         );
     }
 
+    /** Asks for where the pointer is over the window's caption, which only a title bar that hides needs. */
+    public trackCaptionPointer(enabled: boolean): Promise<CoreReply> {
+        return this.channel.callOne(ShellRequest.trackCaptionPointer, String(enabled));
+    }
+
     /** Lets Windows see the interface's maximize button as part of its native caption. */
     public maximizeButtonBounds(bounds: DOMRectReadOnly | null): Promise<CoreReply> {
         const coordinates = bounds ? [bounds.x, bounds.y, bounds.width, bounds.height].map(String) : [];

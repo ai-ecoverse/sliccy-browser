@@ -1,0 +1,33 @@
+{
+  "entries": [
+    {
+      "id": "desktop-window-layouts",
+      "category": "new",
+      "message": "Choose how your window is laid out in Settings › Appearance: everything in the sidebar, the address field across the top, tabs in a strip, a rail of icons, buttons along the bottom, or a sidebar that hides.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "desktop-layout-editor",
+      "category": "new",
+      "message": "Arrange the window yourself with Customize Layout: drag buttons, tabs, the address field and Spaces to any edge, resize them, and undo what you don't like.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "desktop-page-only",
+      "category": "new",
+      "message": "Show Page Only, in the command palette, hides the sidebar and every bar until you point at its edge of the window.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "desktop-hide-title-bar",
+      "category": "new",
+      "message": "Hide the title bar in Settings › Appearance to give pages the full height of the window. Point at the top edge or press F8 to bring it back. Thanks to Lucas (@saurL).",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "locked-space-page-addresses",
+      "category": "fixed",
+      "message": "Locked Spaces keep page addresses hidden."
+    }
+  ]
+}

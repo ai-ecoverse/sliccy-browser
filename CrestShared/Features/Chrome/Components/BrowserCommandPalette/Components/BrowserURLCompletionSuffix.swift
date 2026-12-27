@@ -6,8 +6,13 @@ struct BrowserURLCompletionSuffix: View {
 
     /// How strongly the suggested rest of the address reads, and how bright
     /// the shimmer that crosses it gets at its peak.
-    nonisolated private static let restingOpacity = 0.65
-    nonisolated private static let shimmerPeakOpacity = 0.95
+    nonisolated private static let restingOpacity = DesignOpacity.completionRest.alpha
+    nonisolated private static let shimmerPeakOpacity = DesignOpacity.completionPeak.alpha
+    /// The pause before each pass of the shimmer, and how long it crosses.
+    nonisolated private static let sweep =
+        Animation
+        .linear(duration: Double(DesignMotion.completionSweepMilliseconds) / 1000)
+        .delay(Double(DesignMotion.completionHoldMilliseconds) / 1000)
 
     // MARK: - Variables
 
@@ -38,9 +43,7 @@ struct BrowserURLCompletionSuffix: View {
                             )
                         )
                     } animation: { @Sendable sweepsRight in
-                        sweepsRight
-                            ? .linear(duration: 1.6).delay(2.4)
-                            : .linear(duration: 0)
+                        sweepsRight ? Self.sweep : .linear(duration: 0)
                     }
                 }
             }

@@ -29,3 +29,5 @@ On Mac, open **Settings → Privacy** and choose the Space under **Spaces**; its
 ## Clear browsing data
 
 Below Website data, **Clear browsing data** removes what the Space browsed within a time range, from **Last Hour** to **All Time**. Choose any of **History**, **Cookies and Site Data**, and **Cached Images and Files**, then **Clear…**. Clearing history in a Space that syncs removes it from your other devices too.
+
+On iPhone and iPad, clearing any of these also deletes the pictures of pages that tab cards show for the Space. Clearing one site deletes only the pictures of its pages. Crest takes a new picture the next time you open the tab.

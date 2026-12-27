@@ -1,12 +1,4 @@
-import {
-    type CommandPageFacts,
-    type Intent,
-    NumberedSelectionTarget,
-    PerformCommand,
-    PerformSiteControlAction,
-    ShortcutCommand,
-    type SiteControlAction,
-} from "@crest/contracts";
+import { BrowserCommand, type CommandPageFacts, type Intent, PerformCommand } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
 import { ShortcutKeys } from "../core/ShortcutKeys";
@@ -17,6 +9,7 @@ import { SpacePager } from "../spaces/SpacePager";
 import type { RecentTabHold } from "../switcher/RecentTabHold.svelte";
 import type { WindowClipboard } from "../WindowClipboard";
 import type { HeldModifiers } from "./HeldModifiers.svelte";
+import type { EdgeReveal } from "./Layout/EdgeReveal.svelte";
 import { SidebarCommand } from "./Sidebar/SidebarCommand";
 import type { WindowAppMenu } from "./WindowAppMenu.svelte";
 import type { WindowCommandContext } from "./WindowCommandContext";
@@ -30,8 +23,8 @@ import type { WindowPeek } from "./WindowPeek.svelte";
  * commits what it changes and asks the window for what only the window can
  * do. The window keeps only what is its own and the core never sees: the
  * sidebar selection takes the keys it answers first, the held-key recent-tab
- * switcher takes its presses, Close puts away the palette or a Peek in front
- * before the tab, and any other command puts the palette away before it runs.
+ * switcher takes its presses, and a command puts the palette away before it
+ * runs. It says what stands in front of the tab, which Close closes first.
  */
 export class WindowCommands {
     // #region Static Variables
@@ -52,6 +45,9 @@ export class WindowCommands {
 
     /** The window's command palette, which lists and runs these commands. */
     public readonly palette: WindowPalette;
+
+    /** The strip along the window's top, which may hide with the window's buttons; none before the window draws its layout. */
+    public topEdge: EdgeReveal | null = null;
 
     /** What the current page offers the core's command palette. */
     public get pageFacts(): CommandPageFacts | null {
@@ -101,7 +97,7 @@ export class WindowCommands {
      * started asks for its Space as it lands; a command run before then asks
      * at once, and runs once the window shows that Space.
      */
-    public run(command: ShortcutCommand, keys: ShortcutKeys | null = null): void {
+    public run(command: BrowserCommand, keys: ShortcutKeys | null = null): void {
         const shows = SpacePager.shared.commitNow();
         if (shows) {
             void shows.then(() => this.perform(command, keys, false));
@@ -111,13 +107,8 @@ export class WindowCommands {
     }
 
     /** Runs a picked command through the same owner and reports the core's acceptance. */
-    public runFromPalette(command: ShortcutCommand): Promise<boolean> {
+    public runFromPalette(command: BrowserCommand): Promise<boolean> {
         return this.perform(command, null, true);
-    }
-
-    /** Runs a Site Controls action on the page the window's page commands act on. */
-    public performSiteControl(action: SiteControlAction): void {
-        void this.send(PerformSiteControlAction({ action, context: this.context.current(), target: null }));
     }
 
     /** Shows the shown Space's Settings, as Ctrl+, does. */
@@ -137,59 +128,27 @@ export class WindowCommands {
         this.peek.closeFromKeyboard();
     }
 
-    private async perform(command: ShortcutCommand, keys: ShortcutKeys | null, fromPalette: boolean): Promise<boolean> {
+    private async perform(command: BrowserCommand, keys: ShortcutKeys | null, fromPalette: boolean): Promise<boolean> {
         if (!window.dispatchEvent(new SidebarCommand(command, this.selectionKey(command)))) return false;
         if (this.recentTabs.press(command, keys)) {
             this.palette.dismiss();
             return false;
         }
-        if (this.putsAwayWhatIsInFront(command, fromPalette)) return false;
+        // Close takes the picks in front of the tab first, so it waits to know them.
+        if (command === BrowserCommand.closeTabOrWindow && !(await this.context.settled())) return false;
+        const context = !fromPalette && this.palette.isOpen ? this.context.behindPalette() : this.context.current();
         if (!fromPalette && !command.managesPalette) this.palette.dismiss();
-        const windowBefore = this.session.state.windows.get(this.session.windowId);
-        const spaceBefore = windowBefore?.shownSpaceId;
         const pager = SpacePager.shared;
         const destination = command.spaceDirection ? pager.noteStep(command.spaceDirection) : null;
         if (destination) pager.lead(destination);
-        const accepted = await this.send(PerformCommand({ command, context: this.context.current() }));
+        const accepted = await this.send(PerformCommand({ command, context: { ...context, fromKeys: keys !== null } }));
         if (!accepted && destination) pager.abandon(destination);
-        const windowAfter = this.session.state.windows.get(this.session.windowId);
-        const spaceAfter = windowAfter?.shownSpaceId;
-        if (accepted && keys && spaceAfter && spaceAfter !== spaceBefore && this.isSpaceShortcut(command))
-            this.context.revealSidebarForSpaceShortcut();
-        if (
-            accepted &&
-            spaceAfter &&
-            spaceAfter === spaceBefore &&
-            (command === ShortcutCommand.nextTab || command === ShortcutCommand.previousTab)
-        ) {
-            const tabBefore = windowBefore?.shownTabs.find((shown) => shown.spaceId === spaceBefore)?.tabId;
-            const tabAfter = windowAfter.shownTabs.find((shown) => shown.spaceId === spaceAfter)?.tabId;
-            if (tabAfter && tabAfter !== tabBefore) await this.context.revealSidebarTab(spaceAfter, tabAfter);
-        }
         return accepted;
-    }
-
-    private isSpaceShortcut(command: ShortcutCommand): boolean {
-        return command.selects === NumberedSelectionTarget.space || command.spaceDirection !== null;
-    }
-
-    /**
-     * Close puts away what stands in front of the tab first, as the Mac's
-     * closeTabOrWindow does: an open palette, then a Peek over the tab. Neither
-     * is the core's, so the core's rule for the tab comes after.
-     */
-    private putsAwayWhatIsInFront(command: ShortcutCommand, fromPalette: boolean): boolean {
-        if (command !== ShortcutCommand.closeTabOrWindow) return false;
-        if (!fromPalette && this.palette.isOpen) {
-            this.palette.dismiss();
-            return true;
-        }
-        return this.peek.closeFromKeyboard();
     }
 
     /** The keys `command` is bound to, which the sidebar selection answers before any command. */
     private selectionKey(
-        command: ShortcutCommand,
+        command: BrowserCommand,
     ): { code: number; control: boolean; shift: boolean; alt: boolean } | null {
         const bound = this.session.core.state.shortcuts?.bindings.find((binding) => binding.command === command)?.keys;
         const keys = bound ? new ShortcutKeys(bound) : null;

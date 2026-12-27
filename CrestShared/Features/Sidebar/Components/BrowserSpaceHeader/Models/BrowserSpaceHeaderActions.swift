@@ -5,6 +5,16 @@ struct BrowserSpaceHeaderActions {
     /// Opens a new tab in this Space.
     let openNewTab: () -> Void
 
+    /// Reopens the tab this Space closed last and shows it.
+    let reopenClosedTab: () -> Void
+
+    /// Whether this Space has a closed tab to reopen, asked as the menu opens.
+    let canReopenClosedTab: () -> Bool
+
+    /// Starts picking this Space's tabs in a mode of its own. Nil where the
+    /// shell picks them with keys.
+    var selectTabs: (() -> Void)?
+
     /// Opens another window on the same session. Gated a second time at the
     /// menu on `\.supportsMultipleWindows`, because a scene can be configured
     /// for a single window even where the shell knows how to open more.

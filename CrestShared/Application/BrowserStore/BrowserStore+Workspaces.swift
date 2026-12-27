@@ -20,7 +20,7 @@ extension BrowserStore {
         else { return nil }
         return BrowserStore(
             opening: BrowserWindowOpening(id: id),
-            credentialVault: credentialVault,
+            credentialVault: passwords.credentialVault,
             workspaceKind: workspaceKind,
             family: workspaceFamily,
             linkPreferences: linkPreferences,

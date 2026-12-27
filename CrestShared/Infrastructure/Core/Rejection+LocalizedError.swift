@@ -15,18 +15,24 @@ extension Rejection: LocalizedError {
 
     // MARK: - Variables
 
+    /// The rule's own words. A layout with no room for another pin says so as
+    /// the menu row that takes Pin's place does, since a Space may hold more.
+    private var words: LocalizedStringResource? {
+        pinnedTabsFull?.inLayout == true ? MenuLabel.pinnedTabsIsFull.text : message
+    }
+
     var errorDescription: String? {
-        message.map { String(localized: $0) }
+        words.map { String(localized: $0) }
     }
 
     /// What the person is told: the rule's own words, or `unexplained`.
     var explanation: String {
-        String(localized: message ?? Self.unexplained)
+        String(localized: words ?? Self.unexplained)
     }
 
     /// What the person is told of a refused move or batch of tabs: the
     /// rule's own words, or `unplaceable`.
     var placementExplanation: String {
-        String(localized: message ?? Self.unplaceable)
+        String(localized: words ?? Self.unplaceable)
     }
 }

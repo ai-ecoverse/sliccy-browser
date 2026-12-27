@@ -6,13 +6,15 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// The session change feed: every accepted state reaches a reader as the
 /// changes that take it from the state before, derived by comparing the two,
 /// so a reader that applies them by the rules each change documents holds the
 /// core's state, and applying a batch twice changes nothing.
-public sealed partial class BrowserContractsTests {
+public sealed class SessionChangesTests {
     /// Applies the session changes of one workspace the way a platform's read
     /// model does, by the rules each change record documents.
     private sealed class SessionReader(Guid workspace, SessionState opened) {
@@ -139,10 +141,6 @@ public sealed partial class BrowserContractsTests {
         }
     }
 
-    /// The maximal stored-session fixture.
-    private static JsonNode MaximalDocument() => JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Session",
-        "Fixtures", "maximal-session.json")))!;
-
     /// Every command the recorded script runs, from the windows it names,
     /// reaches a reader that started from the opened workspace as changes
     /// that reproduce the core's state after each commit; applying each batch
@@ -222,7 +220,8 @@ public sealed partial class BrowserContractsTests {
 
         var changes = SessionChanges.Publish(workspace, session, next);
 
-        var change = Assert.IsType<SpacesChanged>(Assert.Single(changes));
+        Assert.Equal([typeof(SpacesChanged), typeof(SpaceGroupsChanged)], changes.Select(published => published.GetType()));
+        var change = (SpacesChanged)changes[0];
         Assert.Equal([second.Id], change.Removed);
         Assert.Null(change.Order);
         var reader = new SessionReader(workspace, session);
@@ -250,7 +249,7 @@ public sealed partial class BrowserContractsTests {
             RestoresTabs: true));
         var opened = Guid.NewGuid();
         authority.Handle(new OpenTab(workspace, window, space.Id, opened, new TabContent("https://opened.example/", null, "Opened"),
-            TabPlacement.Current, AfterTabId: null, Shows: true), DateTimeOffset.UtcNow, new TestIds());
+            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside), DateTimeOffset.UtcNow, new TestIds());
 
         var answered = app.Send(new ShowTab(window, space.Id, space.Tabs[0].Id));
 

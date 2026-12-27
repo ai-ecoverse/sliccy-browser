@@ -308,8 +308,10 @@ internal static class SwiftEmitter {
             foreach (string kind in Enum.GetNames(kinds.Type)) code.Append($"        case {Local(kind)}\n");
             code.Append("    }\n\n");
         }
+        // A primitive names its type, so a whole-valued double stays a Double.
         foreach (var constant in set.Constants)
-            code.Append($"    static let {Local(constant.Name)} = {Literal(constant.Type, constant.Value, MemberIndent)}\n");
+            code.Append($"    static let {Local(constant.Name)}{(constant.Type is PrimitiveField ? $": {TypeName(constant.Type)}" : "")} = "
+                + $"{Literal(constant.Type, constant.Value, MemberIndent)}\n");
         if (set.Constants.Count > 0) code.Append('\n');
         if (!set.IsOpen) code.Append("    let tag: Int\n");
         foreach (var property in properties)
@@ -1238,6 +1240,7 @@ internal static class SwiftEmitter {
         (PrimitiveField, double number) => DoubleLiteral(number),
         (PrimitiveField, TimeSpan duration) => DoubleLiteral(duration.TotalSeconds),
         (PrimitiveField, string text) => StringLiteral(text),
+        (PrimitiveField, Guid id) => $"UUID(uuid: ({string.Join(", ", id.ToByteArray(bigEndian: true).Select(part => $"0x{part:X2}"))}))",
         (SetField, SetMemberReference reference) => $"{reference.Set.Name}.{Local(reference.Member)}",
         (KindsField, Enum kind) => $".{Local(kind.ToString())}",
         (EnumField item, Enum member) => EnumLiteral(item, member),

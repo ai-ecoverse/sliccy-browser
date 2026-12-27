@@ -60,21 +60,29 @@ public sealed partial class NativeSessionAuthority {
     /// publishes it, all before this returns; a failed stage or save leaves
     /// the session, the journal and the file as they were.
     private void SaveStaged(NativeSessionReplacement reserved, SessionState previous, SyncStaging staging) {
-        NativeSyncTransaction? staged;
+        var staged = StageAndSave(reserved, previous, staging);
+        reserved.Commit();
+        staged?.Owner.AnnounceStaged();
+    }
+
+    /// Saves a state reserved from `previous` with the journal it stages, and
+    /// answers that journal, which commits with the reservation, or null when
+    /// none stages it. A failed stage or save ends the reservation and leaves
+    /// the session, the journal and the file as they were. No lock is held
+    /// while the file is written, and other writers stay excluded by the
+    /// reservation.
+    private NativeSyncTransaction? StageAndSave(NativeSessionReplacement reserved, SessionState previous, SyncStaging staging) {
+        NativeSyncTransaction? staged = null;
         try {
             staged = StageWithSave(previous, reserved.Session, staging);
             if (staged is not null) reserved.BindSync(staged);
+            storage?.Save(reserved.Session, reserved.Revision, staged?.Journal, reserved.Checkpoint);
+            return staged;
         } catch {
             reserved.Dispose();
-            throw;
-        }
-        try {
-            SaveAndCommit(reserved);
-        } catch {
             staged?.Dispose();
             throw;
         }
-        staged?.Owner.AnnounceStaged();
     }
 
     /// The sealed journal `next`, made from `previous`, stages with its save,
@@ -93,18 +101,6 @@ public sealed partial class NativeSessionAuthority {
         lock (Gate) target = sync;
         if (target is null || staging is null || next.DisposableSeedMarker is not null || next.Equals(previous)) return;
         target.Queue(previous, next, staging);
-    }
-
-    /// Saves a reserved state, then publishes it. No lock is held while the
-    /// file is written, and other writers stay excluded by the reservation.
-    private void SaveAndCommit(NativeSessionReplacement reserved) {
-        try {
-            storage?.Save(reserved.Session, reserved.Revision, reserved.SyncTransaction?.Journal, reserved.Checkpoint);
-        } catch {
-            reserved.Dispose();
-            throw;
-        }
-        reserved.Commit();
     }
 
     /// Reserves `next`, an intent's state, while it is saved: other writers

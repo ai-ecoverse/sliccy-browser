@@ -9,27 +9,19 @@ using CrestCore.Tests.Session;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SetupFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
-    private static JsonNode GuardedSession(bool withOpenSecondSpace = false) {
-        var session = SavedSession().Document["session"]!;
-        session["spaces"]![0]!["accessPolicy"] = "deviceOwnerAuthentication";
-        if (withOpenSecondSpace)
-            session["spaces"]!.AsArray().Add(SavedSession().Document["session"]!["spaces"]![0]!.DeepClone());
-        return session;
-    }
-    private static SpaceAccessAssignment Identity(JsonNode session) => new(
-        Guid.Parse(session["spaces"]![0]!["id"]!["rawValue"]!.GetValue<string>()),
-        Guid.Parse(session["spaces"]![0]!["profile"]!["id"]!.GetValue<string>()));
+public sealed class SpaceLockGateTests {
     private static void Grant(SpaceAccessAuthority access, SpaceAccessAssignment identity) {
         var request = Guid.NewGuid();
         Assert.Equal([identity], access.Begin([identity], true, request));
         access.Finish(identity.Space, request, authenticated: true);
     }
-
-    private static void Unlock(Func<Intent, IReadOnlyList<Change>> send, Guid workspace, Guid space) =>
-        TestGrants.Unlock(send, workspace, space);
 
     [Fact]
     public void LockedSpaceCommandsAreRejectedBeforePreparationUntilAGrantExistsAndAgainAfterRelocking() {

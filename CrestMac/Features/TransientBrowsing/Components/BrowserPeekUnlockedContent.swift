@@ -76,7 +76,7 @@ struct BrowserPeekUnlockedContent: View {
                 pages: pages,
                 spaceAccess: model.spaceAccess
             )
-            .environment(\.spaceChromeAccent, model.spaceModel?.settings.look.primaryColor.color)
+            .environment(\.spaceChromeAccent, model.spaceModel?.settings.paint.primary.color)
         }
     }
 

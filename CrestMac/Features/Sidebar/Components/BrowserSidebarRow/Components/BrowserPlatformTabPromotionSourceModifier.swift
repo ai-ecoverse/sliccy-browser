@@ -11,6 +11,7 @@ struct BrowserPlatformTabPromotionSourceModifier: ViewModifier {
     var namespace: Namespace.ID?
     var usesNativeNavigationTransition = false
     var isEnabled = true
+    var outset: CGFloat = 0
 
     func body(content: Content) -> some View {
         content

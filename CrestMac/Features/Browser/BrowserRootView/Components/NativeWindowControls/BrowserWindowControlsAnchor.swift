@@ -27,6 +27,9 @@ final class BrowserWindowControlsAnchor {
     /// Whether the shell's stage is sliding the card between places, while
     /// the buttons wait off it.
     private(set) var isSliding = false
+    /// Whether the card is tucked away off the window, as a bar that hides
+    /// is, so the buttons hide until it shows again.
+    private(set) var isTucked = false
 
     /// The card's top edge, from its left end to its right, in its window's
     /// coordinates. The buttons ride at whichever end AppKit puts them at
@@ -43,6 +46,14 @@ final class BrowserWindowControlsAnchor {
     }
 
     // MARK: - Mutators
+
+    /// Tucks the card that carries the buttons away off the window, the
+    /// buttons with it, or brings it back.
+    func tuck(_ tucked: Bool) {
+        guard tucked != isTucked else { return }
+        isTucked = tucked
+        markerMoved()
+    }
 
     /// Puts the card's layer `slide` across the window from its views, still
     /// `isSliding` or come to rest. The buttons wait out a slide, so only its

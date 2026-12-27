@@ -23,7 +23,7 @@ public sealed partial class NativeSessionAuthority {
         }
         if (applied is not { } result) return [];
         QueueStage(result.Previous, result.Next, SyncStaging.PageReport);
-        return [.. SessionChanges.Publish(workspace, result.Previous, result.Next), .. result.Events.Changes(workspace),
+        return [.. Changes(result.Previous, result.Next), .. result.Events.Changes(workspace),
             .. edit.Announced(workspace)];
     }
 
@@ -48,8 +48,9 @@ public sealed partial class NativeSessionAuthority {
         SessionState next;
         SessionTabEvents events;
         try {
-            var now = Stamp(edit.At);
+            var now = StoredSessionCodec.Stamp(edit.At);
             if (edit.Apply(original, now) is not { } edited) return null;
+            edited.Space = PlacingFilledStartPages(session, original, edited.Space, now);
             events = new SessionTabEvents([], edited.Favicon,
                 SavedImages: edited.SavedImage is { } saved ? [saved] : null);
             var keeper = session.RecordsOwner(original);

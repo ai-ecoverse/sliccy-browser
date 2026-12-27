@@ -12,7 +12,7 @@ public sealed record NavigationFinished(Guid PageId, string Url, string Title) :
     #region Actions - Pages
 
     /// The record waits while a transaction holds the workspace's session.
-    internal override void Apply(Pages pages, Page page, PageTurn turn) {
+    internal override void Apply(Pages pages, Page page, CoreTurn turn) {
         var now = pages.Clock.Now;
         if (page.Finish(Url, Title, now))
             pages.Edit(page, new NavigationRecord(page.Id, page.SpaceId, now, page.TabId, Url, Title, page.Icon, pages.Ids.Next(),

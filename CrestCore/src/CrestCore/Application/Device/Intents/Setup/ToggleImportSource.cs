@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record ToggleImportSource(ImportSource Source) : SetupFlowIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseFlow(turn.Changes, (flow, _) => Toggled(Device.Idle(flow)));
 
     /// `flow` with `Source` chosen or left out. Any review or failure goes,

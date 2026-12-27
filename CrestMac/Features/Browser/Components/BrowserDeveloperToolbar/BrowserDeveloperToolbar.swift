@@ -1,10 +1,5 @@
 import SwiftUI
 
-extension EnvironmentValues {
-    /// The main window's Top bar carries the toolbar for a lone page.
-    @Entry var windowBarHostsDeveloperToolbar = false
-}
-
 struct BrowserDeveloperToolbar: View {
     // MARK: - Variables
 
@@ -12,7 +7,6 @@ struct BrowserDeveloperToolbar: View {
     let browser: BrowserStore
     let pages: BrowserPagePool
     let permissionCenter: BrowserSitePermissionCenter
-    var isInWindowBar = false
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var address = ""
@@ -29,25 +23,11 @@ struct BrowserDeveloperToolbar: View {
 
     // MARK: - Actions - Drawing
 
-    @ViewBuilder
     private var toolbar: some View {
-        if isInWindowBar {
+        BrowserPageToolbarSurface(label: "Developer Toolbar", identifier: "developer-toolbar") {
             controls
-                .browserAddressFieldSurface(
-                    progress: 0,
-                    progressProvider: { [page] in page.estimatedProgress },
-                    isLoading: page.live.isLoading,
-                    isEditing: false
-                )
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel("Developer Toolbar")
-                .accessibilityIdentifier("developer-toolbar")
-        } else {
-            BrowserPageToolbarSurface(label: "Developer Toolbar", identifier: "developer-toolbar") {
-                controls
-            } background: {
-                BrowserDeveloperToolbarBackground(isOpaque: reduceTransparency)
-            }
+        } background: {
+            BrowserDeveloperToolbarBackground(isOpaque: reduceTransparency)
         }
     }
 
@@ -72,8 +52,9 @@ struct BrowserDeveloperToolbar: View {
     private var actionControls: some View {
         HStack(spacing: BrowserDeveloperToolbarMetrics.itemSpacing) {
             BrowserDeveloperToolbarButton(
-                label: "Copy Link",
+                label: "Copy Page Link",
                 systemImage: "link",
+                command: .copyPageLink,
                 action: page.copyDeveloperPageLink
             )
             BrowserDeveloperToolbarDivider()
@@ -89,7 +70,7 @@ struct BrowserDeveloperToolbar: View {
     private var overflowMenu: some View {
         Menu {
             Group {
-                Button("Copy Link", systemImage: "link", action: page.copyDeveloperPageLink)
+                Button("Copy Page Link", systemImage: "link", action: page.copyDeveloperPageLink)
                 Menu("Capture Window", systemImage: "rectangle.inset.filled") {
                     Group {
                         Button("Capture in Portrait Mode", systemImage: "rectangle.portrait.on.rectangle.portrait") {

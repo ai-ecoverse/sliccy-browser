@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "tab-closing-in-core",
+      "category": "internal",
+      "message": "The Apple apps send one plain intent to close, clear, delete or put away tabs, and the core asks their pages first, as it already did for the desktop shell.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

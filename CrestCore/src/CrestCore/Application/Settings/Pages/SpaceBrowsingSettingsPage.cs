@@ -9,7 +9,8 @@ namespace CrestCore.Application;
 /// archives tabs nobody uses and the way to archive them now
 /// (`BrowserSpaceBrowsingSection`); the way into Autofill; whether its
 /// group's Spaces show their own pinned tabs (`BrowserSpaceGroupPinnedTabsSection`);
-/// and where its downloads go (`BrowserSpaceDownloadsSection`).
+/// and where its downloads go (`BrowserSpaceDownloadsSection`). Autofill and
+/// downloads are only on a page of the Space's own.
 internal sealed class SpaceBrowsingSettingsPage() : SettingsPageDescription(Sections) {
     #region Static Variables
 
@@ -21,24 +22,31 @@ internal sealed class SpaceBrowsingSettingsPage() : SettingsPageDescription(Sect
                 title: (context, choice) => choice is null
                     ? new SettingsLabelNamedText(SettingsLabel.DefaultNamed, new SettingsLiteralText(DefaultSearch(context).Title))
                     : new SettingsLiteralText(choice.Title),
-                choosing: (context, choice) => new SetSpaceSearch(context.WorkspaceId, context.Space.Id, choice, ChosenSuggestions(context))),
+                choosing: (context, choice) => new SetSpaceSearch(context.WorkspaceId, context.Space.Id, choice, ChosenSuggestions(context)),
+                provider: (context, choice) => choice ?? DefaultSearch(context)),
             new MenuChoiceRowDescription<SpaceSuggestionChoice>(SettingsItem.SpaceSearchSuggestions,
                 options: _ => SpaceSuggestionChoice.All,
                 isSelected: (context, choice) => choice.Enabled == ChosenSuggestions(context),
                 title: (context, choice) => choice.Title(context.Search),
                 choosing: (context, choice) => new SetSpaceSearch(context.WorkspaceId, context.Space.Id, ChosenSearch(context),
-                    choice.Enabled)),
+                    choice.Enabled)) {
+                Style = SettingsRowStyle.SpaceChoice
+            },
             new MenuChoiceRowDescription<CurrentTabCleanup>(SettingsItem.CurrentTabCleanup,
                 options: _ => CurrentTabCleanup.All,
                 isSelected: (context, cleanup) => Browsing(context).CurrentTabCleanup == cleanup,
                 title: cleanup => new SettingsCurrentTabCleanupText(cleanup),
                 choosing: (context, cleanup) => new SetBrowsingPreferences(context.WorkspaceId, context.Space.Id, cleanup,
-                    Browsing(context).ContentBlocking, Browsing(context).DataRetention)),
+                    Browsing(context).ContentBlocking, Browsing(context).DataRetention)) {
+                Style = SettingsRowStyle.SpaceChoice
+            },
             new ActionRowDescription(SettingsItem.ArchiveCurrentTabsNow,
                 context => new SettingsImmediateCommit(new CleanUpCurrentTabs(context.WorkspaceId, context.Space.Id)),
                 enabled: context => Browsing(context).CurrentTabCleanup.Lifetime is not null)
         ], footnotes: [SettingsFootnote.SearchSuggestionsSendTyping]),
-        new(SettingsSection.SpaceAutofill, [new DestinationRowDescription(SettingsItem.SpaceAutofill, () => SettingsDestination.Passwords)]),
+        new(SettingsSection.SpaceAutofill, [
+            new DestinationRowDescription(SettingsItem.SpaceAutofill, () => SettingsDestination.Passwords, showsSymbol: true)
+        ], offered: context => context.SpacesHavePages),
         new(SettingsSection.SpacePinnedTabs, [
             new SwitchRowDescription(SettingsItem.SeparatePinnedTabs,
                 isOn: context => context.Space.Settings.SeparatesPinnedTabs,
@@ -49,9 +57,8 @@ internal sealed class SpaceBrowsingSettingsPage() : SettingsPageDescription(Sect
                 isOn: context => context.SpaceDownloads.AsksWhereToSave,
                 setting: (context, on) => new SetSpaceDownloads(context.SpaceDownloads with { AsksWhereToSave = on }),
                 offered: context => context.Platform.Downloads.AsksWhereToSave),
-            new SurfaceRowDescription(SettingsItem.DownloadLocation, SettingsSurface.DownloadLocation,
-                offered: context => context.Platform.Downloads.ChoosesSpaceFolder)
-        ])
+            new SurfaceRowDescription(SettingsItem.DownloadLocation, SettingsSurface.DownloadLocation)
+        ], offered: context => context.SpacesHavePages)
     ];
 
     #endregion

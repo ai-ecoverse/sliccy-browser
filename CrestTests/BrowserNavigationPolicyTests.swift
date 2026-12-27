@@ -104,6 +104,58 @@ final class BrowserExternalSchemeCoordinatorTests: XCTestCase {
         )
     }
 
+    func testWithdrawnQuestionCountsAsCancelled() async throws {
+        let harness = Harness(response: .openAndRemember)
+        let mailURL = try XCTUnwrap(URL(string: "mailto:person@example.com"))
+        harness.whileAsking = { $0.coordinator.withdrawQuestions() }
+
+        await harness.coordinator.resolve(
+            destinationURL: mailURL, trigger: .explicitUserNavigation, origin: harness.origin)
+
+        XCTAssertEqual(harness.withdrawnCount, 1)
+        XCTAssertTrue(harness.opened.isEmpty, "A withdrawn question must count as cancelled.")
+
+        // An answer that arrives once the page can no longer ask.
+        harness.whileAsking = { $0.canAsk = false }
+        await harness.coordinator.resolve(
+            destinationURL: mailURL, trigger: .explicitUserNavigation, origin: harness.origin)
+
+        XCTAssertTrue(harness.opened.isEmpty)
+        XCTAssertNotEqual(
+            harness.permissionCenter.decision(
+                for: .externalApplications, origin: harness.origin, detail: "mailto", in: harness.spaceID),
+            .grantPersistently)
+
+        // A page that can't ask stays silent.
+        await harness.coordinator.resolve(destinationURL: mailURL, trigger: .scripted, origin: harness.origin)
+        XCTAssertEqual(harness.promptCount, 2)
+    }
+
+    func testQuestionClosesOnlyWhenThePageLeavesItsSite() async throws {
+        let mailURL = try XCTUnwrap(URL(string: "mailto:person@example.com"))
+        for (next, opens) in [("https://www.example.com/next", true), ("https://example.org/", false)] {
+            let harness = Harness(response: .open)
+            let nextURL = try XCTUnwrap(URL(string: next))
+            harness.coordinator.pageCommitted(at: URL(string: "https://app.example.com/start"))
+            harness.whileAsking = { $0.coordinator.pageCommitted(at: nextURL) }
+
+            await harness.coordinator.resolve(
+                destinationURL: mailURL, trigger: .explicitUserNavigation, origin: harness.origin)
+
+            XCTAssertEqual(harness.opened, opens ? [mailURL] : [], next)
+            XCTAssertEqual(harness.withdrawnCount, opens ? 0 : 1, next)
+        }
+    }
+
+    func testReleasedPageCannotAsk() {
+        let page = CorePage(core: CrestCore())
+        XCTAssertTrue(page.canAskQuestions)
+
+        page.release(keepingState: true)
+
+        XCTAssertFalse(page.canAskQuestions)
+    }
+
     @MainActor
     private final class Harness {
         let spaceID = UUID()
@@ -112,22 +164,34 @@ final class BrowserExternalSchemeCoordinatorTests: XCTestCase {
         let coordinator: BrowserExternalSchemeCoordinator
         private(set) var opened: [URL] = []
         private(set) var promptCount = 0
+        private(set) var withdrawnCount = 0
+        var canAsk = true
+        /// Runs while a question waits, before its answer arrives.
+        var whileAsking: (Harness) -> Void = { _ in }
 
         init(response: BrowserExternalSchemePromptResponse) {
             var recordOpen: (URL) -> Void = { _ in }
-            var recordPrompt: () -> Void = {}
+            var recordPrompt: (BrowserPromptDismissal) -> Void = { _ in }
+            var readCanAsk: () -> Bool = { true }
             coordinator = BrowserExternalSchemeCoordinator(
                 spaceID: spaceID,
                 spaceName: "Work",
                 permissionCenter: permissionCenter,
-                prompt: { _, _, _ in
-                    recordPrompt()
+                canAsk: { readCanAsk() },
+                prompt: { _, _, _, dismissal in
+                    recordPrompt(dismissal)
                     return response
                 },
                 opensExternalURL: { recordOpen($0) }
             )
             recordOpen = { [weak self] url in self?.opened.append(url) }
-            recordPrompt = { [weak self] in self?.promptCount += 1 }
+            readCanAsk = { [weak self] in self?.canAsk == true }
+            recordPrompt = { [weak self] dismissal in
+                guard let self else { return }
+                promptCount += 1
+                dismissal.attach { [weak self] in self?.withdrawnCount += 1 }
+                whileAsking(self)
+            }
         }
     }
 }

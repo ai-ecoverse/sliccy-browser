@@ -1,11 +1,6 @@
 import SwiftUI
 
 struct BrowserWebContentView: View {
-    // MARK: - Static Variables
-
-    /// How long a developer capture's confirmation stays on screen.
-    private static let developerFeedbackDuration: Duration = .seconds(1.6)
-
     // MARK: - Variables
 
     let page: BrowserPage
@@ -21,7 +16,6 @@ struct BrowserWebContentView: View {
     @Environment(\.browserWebFocusRestorationGate)
     private var browserFocusRestorationGate
     @Environment(\.browserWebFocusWindow) private var focusWindow
-    @Environment(\.windowBarHostsDeveloperToolbar) private var windowBarHostsDeveloperToolbar
 
     var body: some View {
         VStack(spacing: 0) {
@@ -35,7 +29,7 @@ struct BrowserWebContentView: View {
                     page: page,
                     browser: browser,
                     pagePresentation: pagePresentation,
-                    isPageActive: isQuickWindowPage || pages.commandPage === page,
+                    isPageActive: isPageActive,
                     focusRestorationGate: focusRestorationGate,
                     tabPlacement: { pages.shareTabPlacement(ofPage: $0, from: page) },
                     offersPage: { pages.offersToShare($0, from: page) },
@@ -53,7 +47,7 @@ struct BrowserWebContentView: View {
                 if isShownPage, !page.readerModeState.isActive, page.translation.showsToolbar {
                     BrowserTranslationToolbar(translation: page.translation)
                 }
-                if page.isDeveloperModeEnabled, !windowBarHostsDeveloperToolbar {
+                if page.isDeveloperModeEnabled {
                     BrowserDeveloperToolbar(
                         page: page, browser: browser, pages: pages,
                         permissionCenter: pages.permissionCenter
@@ -69,10 +63,13 @@ struct BrowserWebContentView: View {
                 isReaderActive: page.readerModeState.isActive
             )
         )
-        .onChange(of: page.developerCaptureFeedbackRevision) { _, revision in
-            dismissDeveloperFeedback(after: revision)
+        .transformEnvironment(\.commandKeysActHere) { [isPageActive] actHere in
+            if !isPageActive { actHere = false }
         }
     }
+
+    /// Whether the window's page commands act on this page.
+    private var isPageActive: Bool { isQuickWindowPage || pages.commandPage === page }
 
     /// Shows the tab at the other end of the page's tab sharing, as clicking
     /// it in the sidebar does, when Crest knows it.
@@ -128,14 +125,5 @@ struct BrowserWebContentView: View {
         if isQuickWindowPage { return true }
         guard pages.activePage === page, let space = browser.shownSpace else { return false }
         return space.id == page.spaceID && space.profileID == page.profileID
-    }
-
-    private func dismissDeveloperFeedback(after revision: Int) {
-        guard revision > 0 else { return }
-        Task { @MainActor in
-            try? await Task.sleep(for: Self.developerFeedbackDuration)
-            guard page.developerCaptureFeedbackRevision == revision else { return }
-            page.dismissDeveloperCaptureFeedback()
-        }
     }
 }

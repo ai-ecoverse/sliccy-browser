@@ -1,17 +1,12 @@
-using CrestCore.Application;
-
 namespace CrestCore.Contracts;
 
 /// Chooses whether the command palette keeps its rows under a header for
 /// their kind or blends them into one ranked list.
-public sealed record ChoosePaletteLayout(Guid WorkspaceId, PaletteLayout Layout) : SessionIntent(WorkspaceId) {
-    #region Actions - Session
+public sealed record ChoosePaletteLayout(Guid WorkspaceId, PaletteLayout Layout) : AppPreferenceIntent(WorkspaceId) {
+    #region Actions - Changing
 
-    internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
-        workspace.RequirePreferenceOwner();
-        var preferences = workspace.Preferences(turn.Basis);
-        return workspace.Preferred(turn.Basis, preferences with { Palette = preferences.Palette with { Layout = Layout } });
-    }
+    internal override AppPreferences Changed(AppPreferences preferences) =>
+        preferences with { Palette = preferences.Palette with { Layout = Layout } };
 
     #endregion
 }

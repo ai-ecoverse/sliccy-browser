@@ -1,18 +1,17 @@
 <script lang="ts" module>
     import type { PageState, SpaceState } from "@crest/contracts";
 
-    import type { Browsing } from "../../core/Browsing";
     import type { Downloads } from "../../Downloads.svelte";
     import type { Session } from "../../Session";
     import type { TabPictures } from "../../switcher/TabPictures";
     import type { UtilityPresentation as WindowUtilities } from "../../utilities/UtilityPresentation.svelte";
+    import type { LayoutPieces } from "../Layout/LayoutPieces.svelte";
     import type { SidebarMenus as WindowSidebarMenus } from "./SidebarMenus";
     import type { PracticeSidebar, WindowSidebar } from "./WindowSidebar.svelte";
 
     interface SidebarProps {
         readonly previews?: { pictures: TabPictures; enabled: boolean };
         readonly session: Session;
-        readonly browsing: Browsing;
         readonly space: SpaceState;
         readonly spaces: readonly SpaceState[];
         readonly shownTabId: string | null;
@@ -21,9 +20,6 @@
         readonly page: PageState | null;
         /** Each tab's live page in this window, by tab. */
         readonly pagesByTab: ReadonlyMap<string, string>;
-        /** Whether the navigation buttons head the sidebar, as on the Mac, rather than the window's title bar. */
-        readonly showsNavigation: boolean;
-        readonly addressInSidebar?: boolean;
         /** The window's downloads, inside Crest's own window; none in development. */
         readonly downloads: Downloads | null;
         /** The window's sidebar as the rest of the window reaches it, or the practice window's own. */
@@ -32,10 +28,10 @@
         readonly sidebarMenus: WindowSidebarMenus;
         /** The window's utility lists; the practice's sidebar opens none. */
         readonly utilityPresentation?: WindowUtilities;
-        /** Whether the sidebar is docked beside the page rather than floating over it. */
-        readonly docked: boolean;
-        /** Floats a docked sidebar over the page, or docks a floating one. */
-        readonly onToggleDock: () => void;
+        /** What the window's layout stands in the sidebar round the Space's own pieces; the practice has none. */
+        readonly pieces?: LayoutPieces;
+        /** Whether the Space's tabs stand side by side across a bar, rather than down a side. */
+        readonly isAcross?: boolean;
         /** The Getting Started practice this sidebar serves, if it is the practice's rather than the window's. */
         readonly practice?: PracticeSidebar;
     }
@@ -46,23 +42,17 @@
 
     import { SidebarChromeLabel } from "@crest/contracts";
 
-    import { Presence } from "../../animation/Presence";
     import SpacePageStrip from "../../spaces/SpacePageStrip.svelte";
-    import SpaceSwitcher from "../../spaces/SpaceSwitcher.svelte";
-    import LibraryButton from "../../utilities/Library/LibraryButton.svelte";
     import LibraryCornerLayer from "../../utilities/Library/LibraryCornerLayer.svelte";
-    import { LibraryCornerState } from "../../utilities/Library/LibraryCornerState.svelte";
-    import LibrarySearch from "../../utilities/Library/LibrarySearch.svelte";
-    import { ChromeBarTransition } from "../ChromeBarTransition";
-    import ChromeButton from "../ChromeButton.svelte";
-    import NavigationButtons from "../NavigationButtons.svelte";
+    import { LayoutItems } from "../Layout/LayoutItems";
+    import LayoutSideLinesView from "../Layout/LayoutSideLinesView.svelte";
+    import LayoutSideTitle from "../Layout/LayoutSideTitle.svelte";
     import { ColorPicker, EmojiPicker, Popover } from "../pickers";
-    import SidebarWidgets from "../SidebarWidgets/SidebarWidgets.svelte";
     import TabPreviewLayer from "../TabPreview.svelte";
     import LiftPreview from "./LiftPreview.svelte";
-    import PageAddress from "./PageAddress.svelte";
     import { SidebarModel } from "./SidebarModel.svelte";
     import SidebarSpacePage from "./SidebarSpacePage.svelte";
+    import { SidebarWindowDrag } from "./SidebarWindowDrag";
     import TabRow from "./TabRow.svelte";
 
     /**
@@ -72,26 +62,30 @@
      */
     let {
         session,
-        browsing,
         space,
         spaces,
         shownTabId,
         shownTabs,
         page,
         pagesByTab,
-        addressInSidebar = true,
-        showsNavigation,
         downloads,
         windowSidebar,
         sidebarMenus,
         utilityPresentation,
-        docked,
-        onToggleDock,
+        pieces,
+        isAcross = false,
         practice,
         previews,
     }: SidebarProps = $props();
 
+    const side = $derived(isAcross ? null : (pieces?.layout.side ?? null));
     const outlineId = $props.id();
+    /** Moves the window from the tabs' empty room: always in a strip, and in a sidebar while the title bar hides. */
+    const windowDrag = new SidebarWindowDrag({
+        get shell() {
+            return isAcross || pieces?.layout.titleBarHides ? session.shell : null;
+        },
+    });
     const scrollPositions = new Map<string, number>();
     const model = new SidebarModel(
         untrack(() => session),
@@ -117,8 +111,17 @@
             get pagesByTab() {
                 return pagesByTab;
             },
-            get docked() {
-                return docked;
+            get pieces() {
+                return pieces ?? null;
+            },
+            get side() {
+                return side;
+            },
+            get libraryStandsAlone() {
+                return pieces?.libraryStandsAlone ?? false;
+            },
+            get libraryHeadsWithSearch() {
+                return (pieces?.layout.placement?.librarySearch ?? null) === null;
             },
             get practice() {
                 return practice;
@@ -128,18 +131,8 @@
             },
         },
     );
-    const corner =
-        model.utilities &&
-        new LibraryCornerState(
-            untrack(() => session),
-            model.utilities,
-            model.menus.presenter,
-            {
-                get downloads() {
-                    return downloads;
-                },
-            },
-        );
+    /** The row along the window's top, which moves the window. */
+    const titleRow = $derived(side && LayoutItems.titleRow(side));
 </script>
 
 <!-- One Space's page of the sidebar, as the Mac's BrowserSidebarSpacePage: its pins, its header and its tabs. -->
@@ -154,6 +147,7 @@
         {downloads}
         {scrollPositions}
         {outlineId}
+        {windowDrag}
     />
 {/snippet}
 
@@ -161,7 +155,7 @@
     bind:this={model.owner.element}
     aria-label={SidebarChromeLabel.tabs.text}
     tabindex="-1"
-    class={`sidebar${practice ? " practice-sidebar" : ""}`}
+    class={["sidebar", practice && "practice-sidebar", isAcross && "across", side?.form.isRail && "rail"]}
     style:--sidebar-corner-radius="{session.appearance.current.cornerRadius}px"
     style:--sidebar-drop-room={model.lift && `${model.lift.room}px`}
 >
@@ -169,37 +163,8 @@
         <!-- The practice has one Space, and no Space strip to slide. -->
         <div class="space-pages"><div class="space-page">{@render renderPage(space, true)}</div></div>
     {/if}
-    {#if !practice && showsNavigation}
-        <div class="sidebar-toolbar" transition:ChromeBarTransition.sidebar={session.appearance.current.sidebarOnRight}>
-            <span class="window-drag"></span>
-            <NavigationButtons {browsing} menus={model.menus.presenter} windowId={session.windowId} {page} />
-        </div>
-    {/if}
-    {#if !practice && addressInSidebar}
-        <div
-            class="address-area address-stack"
-            transition:ChromeBarTransition.sidebar={session.appearance.current.sidebarOnRight}
-        >
-            <!-- The Library's search takes the address field's place, as tall as it, so the pages under it
-             keep their place while they slide, as the Mac's sidebar chrome swaps them. -->
-            {#if model.utilities?.surface}
-                <div class="address-layer" transition:Presence.transition={model.addressSwap}>
-                    <LibrarySearch presentation={model.utilities} {space} />
-                </div>
-            {:else}
-                <div class="address-layer" transition:Presence.transition={model.addressSwap}>
-                    <PageAddress
-                        {session}
-                        menus={model.menus.presenter}
-                        {browsing}
-                        {space}
-                        worn={model.wornSpace}
-                        {page}
-                        tab={model.shownTab}
-                    />
-                </div>
-            {/if}
-        </div>
+    {#if pieces && side}
+        <LayoutSideLinesView items={titleRow ? side.parts.head.slice(1) : side.parts.head} {side} {pieces} />
     {/if}
 
     {#if !practice}
@@ -212,29 +177,10 @@
         />
     {/if}
 
-    {#if model.utilities && corner}
-        {@const utilities = model.utilities}
-        <SidebarWidgets {session} />
-        <!-- The Library button keeps to the switcher's corner at the window's edge, as the Mac's outer
-         corner does, and the dock toggle to the page side. -->
-        {#snippet libraryButton()}
-            <LibraryButton presentation={utilities} menus={model.menus.presenter} {corner} />
-        {/snippet}
-        {#snippet dockButton()}
-            <ChromeButton symbol={model.dockButtonSymbol} label={model.dockButtonLabel} onClick={onToggleDock} />
-        {/snippet}
-        <SpaceSwitcher
-            {spaces}
-            selectedId={space.id}
-            appearance={session.appearance}
-            paints={session.paints}
-            onSelect={(spaceId) => model.selectSpace(spaceId)}
-            onReorder={(spaceIds) => model.reorderSpaces(spaceIds)}
-            onCrestMenu={(spaceId, event) => model.spaceCrestContextMenu(spaceId, event)}
-            leading={session.appearance.current.sidebarOnRight ? dockButton : libraryButton}
-            trailing={session.appearance.current.sidebarOnRight ? libraryButton : dockButton}
-        />
-        <LibraryCornerLayer {corner} />
+    {#if pieces && side}
+        <LayoutSideLinesView items={side.parts.foot} {side} {pieces} />
+        {#if pieces.sidebarHoldsLibrary}<LibraryCornerLayer corner={pieces.corner} />{/if}
+        <LayoutSideTitle {side} {pieces} />
     {/if}
     {#if model.owner.folderLook?.choosesColor && model.lookedFolder}
         <Popover
@@ -318,13 +264,13 @@
                 inSplit={false}
                 selected={tab.id === shownTabId}
                 renaming={false}
-                row={null}
+                rowId={null}
                 marked={false}
                 held={false}
                 announcedSelected={tab.id === shownTabId}
                 lifted={false}
                 insertsBefore={false}
-                aimedAround={false}
+                drop={null}
                 onPress={(event) => model.pressPreviewRow(tab.id, event)}
                 canActivate={(event) => model.activatesRow(event)}
                 onSelect={(event) => model.activatePreviewRow(tab.id, event)}

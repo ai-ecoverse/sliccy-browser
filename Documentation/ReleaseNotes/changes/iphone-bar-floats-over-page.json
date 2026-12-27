@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "iphone-bar-floats-over-page",
+      "category": "fixed",
+      "message": "On iPhone and iPad, pages always run on under the bar’s glass, where some sites used to be cut off in a straight line above it.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

@@ -47,8 +47,7 @@ internal sealed class Prompts(Device device, Pages pages) {
     /// Applies an engine's prompt report. A question from a page the core does
     /// not host on that engine is declined at once, and a permission request
     /// the Space's choices answer is answered without asking.
-    public void Report(PromptEvent report, Engine engine, ChangeFeed changes, Action<Engine, EngineCommand> issue) =>
-        report.Apply(this, engine, changes, issue);
+    public void Report(PromptEvent report, Engine engine, CoreTurn turn) => report.Apply(this, engine, turn);
 
     /// Answers whether a question waits on the person now. A repeated report
     /// changes nothing; a question from a page the core does not host on that
@@ -58,22 +57,28 @@ internal sealed class Prompts(Device device, Pages pages) {
     /// now; a question no page asks belongs to `owner`, or to nobody. Its
     /// window describes it with `describe`.
     internal bool Raised(Engine engine, Guid promptId, Guid? pageId, PromptQuestion question, EngineCommand declining,
-        Action<Engine, EngineCommand> issue, Func<PromptContext, PromptSurface> describe, Func<Page, EngineCommand?>? answered = null,
+        CoreTurn turn, Func<PromptContext, PromptSurface> describe, Func<Page, EngineCommand?>? answered = null,
         PromptOwner? owner = null, bool asksToLeavePage = false) {
         if (waiting.ContainsKey(promptId)) return false;
         var page = Asking(pageId);
         if (pageId is not null && (page is null || !ReferenceEquals(page.Engine, engine))) {
-            issue(engine, declining);
+            turn.Issue(engine, declining);
             return false;
         }
         if (page is not null && answered?.Invoke(page) is { } answer) {
-            issue(engine, answer);
+            turn.Issue(engine, answer);
             return false;
         }
         waiting[promptId] = page is null
             ? new(engine, pageId, question, owner, declining, describe, Address: null, asksToLeavePage)
             : new(engine, pageId, question, PromptOwner.Of(page), declining, describe, page.DocumentAddress ?? page.Live.Url, asksToLeavePage);
         return true;
+    }
+
+    /// The page `pageId` names goes on loading what `server`, which now asks
+    /// for a sign-in, refused it.
+    internal void ResumeRefusedLoad(Guid pageId, Uri server, ChangeFeed changes) {
+        if (Asking(pageId) is { } page) pages.Update(page, changes, () => page.ResumeRefusedLoad(server));
     }
 
     /// The next prompt's place among every prompt asked.
@@ -92,13 +97,11 @@ internal sealed class Prompts(Device device, Pages pages) {
     /// engine's binding retired settles, since no engine waits. Elsewhere such
     /// a prompt goes on waiting as it always has, and belongs where its page
     /// lives now.
-    public void Prune(ChangeFeed changes, Action<Engine, EngineCommand> issue) {
-        ArgumentNullException.ThrowIfNull(changes);
-        ArgumentNullException.ThrowIfNull(issue);
+    public void Prune(CoreTurn turn) {
         foreach (var (id, prompt) in waiting.ToArray()) {
             if (prompt.PageId is null) continue;
             if (Asking(prompt.PageId) is not { } page || !ReferenceEquals(page.Engine, prompt.Engine)) {
-                Settle(id, changes);
+                Settle(id, turn.Changes);
                 continue;
             }
             if (prompt.Owner is not { } owner || !Stranded(prompt, owner, page)) continue;
@@ -106,8 +109,8 @@ internal sealed class Prompts(Device device, Pages pages) {
                 if (!owner.StillHolds(page)) waiting[id] = prompt with { Owner = PromptOwner.Of(page) };
                 continue;
             }
-            Settle(id, changes);
-            issue(prompt.Engine, prompt.Declining);
+            Settle(id, turn.Changes);
+            turn.Issue(prompt.Engine, prompt.Declining);
         }
     }
 
@@ -137,11 +140,10 @@ internal sealed class Prompts(Device device, Pages pages) {
     /// Settles the prompt `promptId` names, which asks a `TQuestion`, and
     /// hands the engine that asked `settlement`. Refused as
     /// `Prompt<TQuestion>` refuses.
-    internal void Answer<TQuestion>(Guid promptId, EngineCommand settlement, ChangeFeed changes,
-        Action<Engine, EngineCommand> issue) where TQuestion : PromptQuestion {
+    internal void Answer<TQuestion>(Guid promptId, EngineCommand settlement, CoreTurn turn) where TQuestion : PromptQuestion {
         var (prompt, _) = Prompt<TQuestion>(promptId);
-        Settle(promptId, changes);
-        issue(prompt.Engine, settlement);
+        Settle(promptId, turn.Changes);
+        turn.Issue(prompt.Engine, settlement);
     }
 
     #endregion

@@ -142,6 +142,18 @@ final class BrowserPagePermissionController {
         for waiting in callbacks { waiting.callback(response) }
     }
 
+    /// Answers `request` as the person chose, for as long as they chose.
+    func answer(_ request: Request, allows: Bool, remembers: Bool) {
+        let response: BrowserSitePermissionPromptResponse =
+            switch (allows, remembers) {
+            case (true, true): .grantPersistently
+            case (true, false): .allowOnce
+            case (false, true): .denyPersistently
+            case (false, false): .denyOnce
+            }
+        resolve(request.id, response: response)
+    }
+
     func response(
         to permission: SitePermission,
         origin: SiteOrigin,

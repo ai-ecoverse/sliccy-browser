@@ -49,7 +49,11 @@ Rules match the website's scheme, host and port. A rule for `example.com` does n
 
 Protected video plays in WebKit, with Apple's FairPlay. Netflix, Disney+, Max and Prime Video open in WebKit unless you choose an engine for them.
 
-When a page in Chromium asks for Widevine or PlayReady protected video, Crest automatically switches to WebKit to play it with FairPlay, unless you have explicitly chosen an engine for that website. A video player the page embeds from another website does not switch it; choose **Page → Open Page in WebKit** instead. The switch checks for unsaved work first. Choosing **Stay on Page** keeps the page in Chromium and leaves its website rule unchanged; repeated requests from that document do not prompt again. After an allowed move, the website opens in WebKit on later visits. Select **Move Back** to return it to Chromium, or remove its rule in Settings. Playback still depends on the site's support for FairPlay.
+When a page in Chromium asks for Widevine or PlayReady protected video, the page stays in Chromium and Crest offers **Open in WebKit**, which can play it with FairPlay. Some websites ask only to find out what your browser can play, so ignore the offer if nothing is missing. Crest offers it once for each website in a tab, and not for a website you have chosen an engine for. A video player the page embeds from another website makes no offer; choose **Page → Open Page in WebKit** instead.
+
+Choosing **Open in WebKit** checks for unsaved work first, then saves a rule so the website opens in WebKit on later visits. Each engine keeps its own sign-ins, so you may need to sign in again there. Playback still depends on the site's support for FairPlay.
+
+Earlier versions of Crest moved these pages to WebKit by themselves and saved a rule for the website. If a website still opens in WebKit and you didn't choose that, remove its rule under **Crest Settings → Engines → Website rules**.
 
 ## After updating from a WebKit-only Crest
 
@@ -64,7 +68,7 @@ Extensions installed in earlier versions do not carry over. Install them again f
 | Chrome Web Store extensions | Yes | No |
 | Reader | No | Yes |
 | Built-in ad and tracker blocking | Yes | Yes |
-| Protected video | No. Pages that ask for Widevine or PlayReady switch to WebKit | FairPlay, when the website supports it |
+| Protected video | No. Crest offers WebKit when a page asks for Widevine or PlayReady | FairPlay, when the website supports it |
 | Third-party cookies | Allowed, except in private windows | Limited by WebKit's tracking prevention |
 | Find in Page | Shows the number of matches | Shows whether there is a match |
 | Save Web Archive | `.mhtml` file | `.webarchive` file |

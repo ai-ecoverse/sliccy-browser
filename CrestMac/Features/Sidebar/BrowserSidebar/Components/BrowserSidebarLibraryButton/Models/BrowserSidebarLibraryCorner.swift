@@ -18,10 +18,10 @@ struct BrowserSidebarLibraryCorner {
 
     /// The finished files nobody has looked at that are still on disk, newest
     /// first. A file moved or deleted since never lies on the pile.
-    let stacked: [DownloadState]
+    let stacked: [DownloadRowPresentation]
     /// The downloads the button's list shows, nearest the button first: the
     /// piled files, then the newest others, whatever their phase.
-    let listed: [DownloadState]
+    let listed: [DownloadRowPresentation]
 
     private let downloadCenter: BrowserDownloadCenter
     private let actions: BrowserUtilityListActions
@@ -42,8 +42,8 @@ struct BrowserSidebarLibraryCorner {
             return
         }
         assignment = BrowserSpaceRuntimeAssignment(space: space)
-        stacked = badge.stackedIDs.compactMap(downloadCenter.item).filter { $0.finishedFileURL != nil }
-        listed = badge.listedIDs.compactMap(downloadCenter.item)
+        stacked = badge.stackedIDs.compactMap(downloadCenter.row).filter { $0.download.finishedFileURL != nil }
+        listed = badge.listedIDs.compactMap(downloadCenter.row)
     }
 
     // MARK: - Actions - Badge
@@ -60,7 +60,7 @@ struct BrowserSidebarLibraryCorner {
     /// Opens the file in the app the system gives it, and marks it seen.
     func openFile(_ file: DownloadState) {
         guard let assignment else { return }
-        actions.performDownloadAction(.open(file.id, .open), assignment)
+        actions.openDownload(file.id, .open, assignment)
         acknowledge(file)
     }
 

@@ -53,6 +53,10 @@ actor InMemoryCredentialVault: CredentialVault {
         credentialsBySpace[spaceID]?[id]
     }
 
+    func credentials(in spaceID: UUID) -> [BrowserCredential] {
+        Array(credentialsBySpace[spaceID, default: [:]].values)
+    }
+
     func save(_ credential: BrowserCredential, in spaceID: UUID) throws {
         guard credential.descriptor.spaceID == spaceID else {
             throw CredentialVaultError.spaceMismatch(
@@ -101,6 +105,10 @@ actor InMemoryCredentialVault: CredentialVault {
 
     func extras(id: UUID, in spaceID: UUID) -> BrowserCredentialExtras? {
         extrasBySpace[spaceID]?[id]
+    }
+
+    func extras(in spaceID: UUID) -> [UUID: BrowserCredentialExtras] {
+        extrasBySpace[spaceID, default: [:]]
     }
 
     func saveExtras(_ extras: BrowserCredentialExtras, for descriptor: CredentialDescriptor, in spaceID: UUID) throws {

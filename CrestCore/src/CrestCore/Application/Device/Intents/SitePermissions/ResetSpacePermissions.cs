@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record ResetSpacePermissions(Guid SpaceId) : SitePermissionIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         var groups = device.PermissionGroups();
         lock (device.Gate) {
             var kept = device.KeptPermissions.ResetSpace(groups(SpaceId));

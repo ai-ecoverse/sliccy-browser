@@ -4,14 +4,12 @@ import WebKit
 // MARK: - Actions - Leases
 
 extension BrowserPageHost {
-    /// A lease on a page the core opens in `space` for a transient request
-    /// presenting as `presentation`, which loads `url` and rebuilds its page
-    /// from `makePage` after memory pressure, blocking as `contentBlockingPolicy`
-    /// says. Only the first page replays `engineNavigation`. Nil when the core
-    /// refuses the page.
+    /// A lease on the page `makePage` opens for a transient request, which
+    /// loads `url` and rebuilds its page from `makePage` after memory pressure,
+    /// blocking as `contentBlockingPolicy` says. Only the first page replays
+    /// `engineNavigation`. Nil when the core refuses the page.
     func makeTransientPageLease(
-        url: URL, in space: SpaceModel, presentation: TransientPresentation,
-        engineNavigation: BrowserEngineNavigation?, contentBlockingPolicy: ContentBlockingPolicy,
+        url: URL, engineNavigation: BrowserEngineNavigation?, contentBlockingPolicy: ContentBlockingPolicy,
         balancedContentRuleLists: [WKContentRuleList],
         onUserActivity: @escaping () -> Void, onDownloadOnlyNavigation: (() -> Void)?,
         paletteFallbackInput: String? = nil,

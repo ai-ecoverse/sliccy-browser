@@ -2,9 +2,9 @@ import Foundation
 
 extension BrowserSidebarNavigationPort {
     /// Binds the navigation controls to the one page `page` answers at call
-    /// time, as a Quick Window shows: it trades its page for another when it
-    /// changes Space, so the page is read, never captured. Every navigation
-    /// first runs `recordActivity`.
+    /// time, such as a Peek, or the one a Quick Window shows: it trades its
+    /// page for another when it changes Space, so the page is read, never
+    /// captured. Every navigation first runs `recordActivity`.
     init(
         page: @escaping () -> BrowserPage?, recordActivity: @escaping () -> Void = {},
         showHistory: @escaping () -> Void
@@ -40,7 +40,7 @@ extension BrowserSidebarNavigationPort {
             },
             reload: {
                 recordActivity()
-                page()?.performReload(.standard)
+                page()?.reload()
             },
             reloadFromOrigin: {
                 recordActivity()

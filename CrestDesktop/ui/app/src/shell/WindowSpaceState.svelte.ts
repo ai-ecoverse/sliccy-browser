@@ -215,13 +215,16 @@ export class WindowSpaceState {
 
     // #region Actions - Space entry
 
-    /** Shows a Start Page on entry instead of opening a remembered unloaded web tab. */
+    /**
+     * Shows a Start Page on entry instead of opening a remembered unloaded web
+     * tab. A tab the window came to the Space for opens.
+     */
     private enter(entered: string | null): void {
         const { space, session } = this;
         const previous = this.enteredSpace;
         this.enteredSpace = entered;
         if (!space || previous === null || previous === space.id) return;
-        if (this.tab?.surface !== TabSurface.webPage || this.page) return;
+        if (this.window?.cameForTab || this.tab?.surface !== TabSurface.webPage || this.page) return;
         const spaceId = space.id;
         this.enteringSpace.current = spaceId;
         void session.core

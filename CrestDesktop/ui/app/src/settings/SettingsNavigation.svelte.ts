@@ -189,7 +189,9 @@ export class SettingsNavigation implements SettingsPageNavigator {
         const spaceId = "spaceId" in selection ? selection.spaceId : null;
         if (!spaceId || tab !== SettingsSpaceTab.appearance) return null;
         const space = this.session.core.state.space(this.session.workspaceId, spaceId);
-        return space ? PreparedAnswer.ask(this.session.core, LookChoices({ look: space.settings.look })) : null;
+        return space
+            ? PreparedAnswer.ask(this.session.core, LookChoices({ look: space.settings.look, step: null }))
+            : null;
     }
 
     /** Takes a request the window made of this tab, once, as the Mac's tab takes a newer request only. */

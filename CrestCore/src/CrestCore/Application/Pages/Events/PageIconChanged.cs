@@ -11,7 +11,7 @@ public sealed record PageIconChanged(Guid PageId, string Url, TabIconAccent? Acc
 
     /// An icon for a recorded document goes to the page's tab, which waits
     /// while a transaction holds the workspace's session.
-    internal override void Apply(Pages pages, Page page, PageTurn turn) {
+    internal override void Apply(Pages pages, Page page, CoreTurn turn) {
         if (page.ShowIcon(new(Url, Accent)) && page.TabId is { } tabId)
             pages.Edit(page, new IconAdoption(page.Id, page.SpaceId, pages.Clock.Now, tabId, page.Icon!), turn.Changes);
     }

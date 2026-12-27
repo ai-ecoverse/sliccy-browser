@@ -18,7 +18,15 @@ public sealed record EngineAlreadyRegistered(EngineKind Kind) : Rejection;
 
 /// The engine does not support `Capability`: one every engine must support to
 /// register, or one the intent needs, such as `extensions`.
-public sealed record EngineLacksCapability(EngineKind Kind, EngineCapability Capability) : Rejection;
+public sealed record EngineLacksCapability(EngineKind Kind, EngineCapability Capability) : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "This page’s engine can’t do this.";
+
+    #endregion
+}
 
 /// No registered engine can host a new page: none is the default.
 public sealed record EngineNotRegistered : Rejection;

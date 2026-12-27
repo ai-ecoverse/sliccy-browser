@@ -76,10 +76,10 @@ private struct BrowserMacDownloadFlightIcon: View {
             .task {
                 await Task.yield()
                 guard !Task.isCancelled else { return }
-                withAnimation(.easeOut(duration: 0.14), completionCriteria: .logicallyComplete) {
+                withAnimation(CrestMotion.downloadFlightAppearance, completionCriteria: .logicallyComplete) {
                     appearance = 1
                 } completion: {
-                    withAnimation(.easeInOut(duration: 0.78).delay(0.1), completionCriteria: .logicallyComplete) {
+                    withAnimation(CrestMotion.downloadFlightTravel, completionCriteria: .logicallyComplete) {
                         progress = 1
                     } completion: {
                         arrive()

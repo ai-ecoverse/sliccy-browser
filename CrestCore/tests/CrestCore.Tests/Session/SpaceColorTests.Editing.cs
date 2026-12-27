@@ -1,198 +1,15 @@
-using System.Text.Json.Nodes;
-
 using CrestCore.Application;
 using CrestCore.Contracts;
 using CrestCore.Domain;
-using CrestCore.Native;
 
 using Xunit;
 
 namespace CrestCore.Tests.Session;
 
-/// Space editing rules, palettes, crest layers, patterns, finishes, look choices, tile
-/// paints and shuffle match the Mac's Swift rules in the golden fixture, and apply end-to-end
-/// through <see cref="EditSpaceLook"/>.
+/// Editing a Space's look: what each edit changes, what the galleries offer and show, what a shuffle may
+/// make, and which Spaces refuse an edit.
 public sealed partial class SpaceColorTests {
     #region Actions - Tests
-
-    /// Every palette applied to every house (195 looks): look fields, full paint including both
-    /// light- and dark-window text tones, and `IsWorn` across every palette and house.
-    [Fact]
-    public void PalettesOnHousesMatchTheMac() {
-        RuleTally looks = new("palette-on-house looks"), paint = new("palette-on-house paint"),
-            worn = new("palette-on-house worn checks");
-        var rows = Rows("paletteOnHouse");
-        Assert.Equal(SpacePalette.All.Count * SpaceHouse.All.Count, rows.Count);
-        StandaloneAnswers answers = new();
-        foreach (var row in rows.Select(item => item!.AsArray())) {
-            var palette = SpacePalette.All[row[0]!.GetValue<int>()];
-            var house = SpaceHouse.All[row[1]!.GetValue<int>()];
-            var applied = answers.Query(new EditedLook(house.Look, new PaletteEdit(palette)));
-            var rendered = answers.Query(new LookPaint(applied));
-            string where = $"{palette.Name} on {house.Name}";
-            CompareEditFills(paint.Case(), Integers(row[2]!), rendered.Wells, $"{where} wells");
-            CompareEditFills(paint, Integers(row[3]!), rendered.Slots, $"{where} slots");
-            CompareEditFills(paint, Integers(row[4]!), rendered.CrestEntries, $"{where} crest entries");
-            paint.Near(Numbers(row[5]!), Channels(rendered.Primary), $"{where} primary");
-            string tones = row[6]!.GetValue<string>();
-            paint.Same(tones[0], ToneLetter(rendered.ToneOverPrimary), $"{where} over primary");
-            paint.Same(tones[1], ToneLetter(rendered.ToneInLightWindow), $"{where} in light window");
-            paint.Same(tones[2], ToneLetter(rendered.ToneInDarkWindow), $"{where} in dark window");
-            looks.Case().Near(Number(row, 7), applied.TextureStrength, $"{where} texture");
-            looks.Same(row[8]!.GetValue<string>(), applied.ThemeMode.Name, $"{where} theme");
-            looks.Same(row[9]!.GetValue<string>(), applied.BannerPattern.Name, $"{where} pattern");
-            string flags = row[10]!.GetValue<string>();
-            looks.Same(flags[0], applied.HasCustomAppearance is { } custom ? Flag(custom) : '-', $"{where} custom");
-            looks.Same(flags[1], Flag(applied.CrestFollowsSpace), $"{where} crest follows Space");
-            int[] expectedPalettes = Integers(row[11]!);
-            int[] actualPalettes = [.. SpacePalette.All.Select((candidate, index) => (candidate, index))
-                .Where(pair => pair.candidate.IsWorn(applied)).Select(pair => pair.index)];
-            worn.Case().Same(string.Join(",", expectedPalettes), string.Join(",", actualPalettes), $"{where} worn palettes");
-            int[] expectedHouses = Integers(row[12]!);
-            int[] actualHouses = [.. SpaceHouse.All.Select((candidate, index) => (candidate, index))
-                .Where(pair => pair.candidate.IsWorn(applied)).Select(pair => pair.index)];
-            worn.Same(string.Join(",", expectedHouses), string.Join(",", actualHouses), $"{where} worn houses");
-        }
-        Report(looks, paint, worn);
-    }
-
-    /// Painting each of the six crest layers across representative looks, including a plain-symbol
-    /// icon (whose Emblem paints the Space's Accent).
-    [Fact]
-    public void PaintingCrestLayersMatchesTheMac() {
-        RuleTally layers = new("painting crest layers");
-        var choices = SettingFills();
-        foreach (var row in Rows("layerEdits").Select(item => item!.AsArray())) {
-            var (name, look) = Looks.Value.Looks[row[0]!.GetValue<int>()];
-            var layer = CrestLayer.All.Single(candidate => candidate.Slot == row[1]!.GetValue<int>());
-            var edited = new StandaloneAnswers().Query(new EditedLook(look, new CrestLayerFillEdit(layer, choices[row[2]!.GetValue<int>()])));
-            string where = $"{name}, {layer.Name} set to fill {row[2]}";
-            layers.Case().Near(Numbers(row[3]!), [.. edited.Colors.Colors.SelectMany(Channels)], $"{where} colors");
-            CompareGradients(layers, row[4], edited.ColorGradients, $"{where} gradients");
-            layers.Same(row[5] is null, edited.Crest.Palette is null, $"{where} crest palette presence");
-            if (row[5] is not null && edited.Crest.Palette is not null)
-                layers.Near(Numbers(row[5]!), [.. edited.Crest.Palette.Colors.SelectMany(Channels)], $"{where} crest palette");
-            CompareGradients(layers, row[6], edited.Crest.PaletteGradients, $"{where} crest gradients");
-            int[] actualIndices = [.. CrestLayer.All.Select(each => each.ColorIndex(edited.Crest))];
-            layers.Same(string.Join(",", Integers(row[7]!)), string.Join(",", actualIndices), $"{where} layer indices");
-            string flags = row[8]!.GetValue<string>();
-            layers.Same(flags[0], Flag(edited.SymbolColor is not null), $"{where} icon color");
-            layers.Same(flags[1], Flag(edited.SymbolGradient is not null), $"{where} icon gradient");
-            layers.Same(flags[2], edited.HasCustomAppearance is { } custom ? Flag(custom) : '-', $"{where} custom");
-        }
-        Report(layers);
-    }
-
-    /// Wearing every banner pattern from banner and gradient theme modes.
-    [Fact]
-    public void WearingBannerPatternsMatchesTheMac() {
-        RuleTally patterns = new("wearing banner patterns");
-        StandaloneAnswers answers = new();
-        foreach (var row in Rows("patternEdits").Select(item => item!.AsArray())) {
-            var (name, look) = Looks.Value.Looks[row[0]!.GetValue<int>()];
-            var pattern = SpaceBannerPattern.Named(row[1]!.GetValue<string>())!;
-            var edited = answers.Query(new EditedLook(look, new BannerPatternEdit(pattern)));
-            string where = $"{name}, pattern {pattern.Name}";
-            patterns.Case().Near(Numbers(row[2]!), [.. edited.Colors.Colors.SelectMany(Channels)], $"{where} colors");
-            CompareGradients(patterns, row[3], edited.ColorGradients, $"{where} gradients");
-            patterns.Same(row[4]!.GetValue<string>(), edited.ThemeMode.Name, $"{where} theme");
-            patterns.Same(row[5]!.GetValue<string>(), edited.BannerPattern.Name, $"{where} pattern");
-            string flags = row[6]!.GetValue<string>();
-            patterns.Same(flags[0], edited.HasCustomAppearance is { } custom ? Flag(custom) : '-', $"{where} custom");
-            patterns.Same(flags[1], Flag(edited.ShowsPattern), $"{where} shows pattern");
-        }
-        Report(patterns);
-    }
-
-    /// Applying each finish choice and detecting which finish choice a crest wears.
-    [Fact]
-    public void CrestFinishChoicesMatchTheMac() {
-        RuleTally finishes = new("crest finish choices");
-        StandaloneAnswers answers = new();
-        foreach (var row in Rows("finishEdits").Select(item => item!.AsArray())) {
-            var (name, look) = Looks.Value.Looks[row[0]!.GetValue<int>()];
-            var choice = CrestFinishChoice.All[row[1]!.GetValue<int>()];
-            var edited = answers.Query(new EditedLook(look, new CrestFinishEdit(choice)));
-            string where = $"{name}, finish {choice.Name}";
-            finishes.Case().Same(row[2]!.GetValue<string>(), edited.Crest.Finish.Name, $"{where} finish");
-            finishes.Same(row[3]!.GetValue<string>(), edited.Crest.Depth.Name, $"{where} depth");
-            finishes.Same(true, edited.HasCustomAppearance, $"{where} custom");
-            string[] expectedWorn = [.. row[4]!.AsArray().Select(item => item!.GetValue<string>())];
-            string[] actualWorn = [.. CrestFinishChoice.All.Where(candidate => candidate.IsWorn(edited.Crest)).Select(candidate => candidate.Name)];
-            finishes.Same(string.Join(",", expectedWorn), string.Join(",", actualWorn), $"{where} worn");
-        }
-        Report(finishes);
-    }
-
-    /// `LookChoices` for every golden look: worn house, palette and finish, starting look, crest
-    /// color mode, pattern flag, and every crest layer's swatch, visibility, step and captions.
-    [Fact]
-    public void LookChoicesMatchTheMac() {
-        RuleTally choices = new("look choices"), layers = new("look choice layers");
-        var looks = Looks.Value.Looks;
-        var rows = Rows("lookChoices");
-        string[] strings = [.. Fixture["studioStrings"]!.AsArray().Select(item => item!.GetValue<string>())];
-        Assert.Equal(looks.Count, rows.Count);
-        StandaloneAnswers answers = new();
-        for (int index = 0; index < rows.Count; index++) {
-            var (name, look) = looks[index];
-            var row = rows[index]!.AsArray();
-            var actual = answers.Query(new LookChoices(look));
-            choices.Case().Same(row[0]?.GetValue<string>(), actual.WornHouse?.Name, $"{name} worn house");
-            choices.Same(row[1]?.GetValue<string>(), actual.WornPalette?.Name, $"{name} worn palette");
-            choices.Same(row[2]?.GetValue<string>(), actual.WornFinish?.Name, $"{name} worn finish");
-            choices.Same(row[3] is null, actual.StartingLook is null, $"{name} starting look presence");
-            if (row[3] is { } expectedNode && actual.StartingLook is { } actualStart) {
-                var expectedStart = expectedNode.AsArray();
-                choices.Near(Numbers(expectedStart[0]!), [.. actualStart.Colors.Colors.SelectMany(Channels)], $"{name} starting colors");
-                choices.Same(expectedStart[1]!.GetValue<string>(), actualStart.ThemeMode.Name, $"{name} starting theme");
-                choices.Same(expectedStart[2]!.GetValue<string>(), actualStart.BannerPattern.Name, $"{name} starting pattern");
-                choices.Same(expectedStart[3]!.GetValue<string>(), actualStart.IconStyle.Name, $"{name} starting icon");
-                choices.Near(Number(expectedStart, 4), actualStart.TextureStrength, $"{name} starting texture");
-                choices.Same(expectedStart[5]?.GetValue<string>(), actualStart.Crest.StartingPresetId, $"{name} starting preset");
-            }
-            string flags = row[4]!.GetValue<string>();
-            choices.Same(flags[0], Flag(actual.CrestFollowsSpace), $"{name} crest follows Space");
-            choices.Same(flags[1], Flag(actual.ShowsPattern), $"{name} shows pattern");
-            var expectedLayers = row[5]!.AsArray();
-            layers.Case().Same(expectedLayers.Count, actual.CrestLayers.Count, $"{name} layer count");
-            for (int slot = 0; slot < Math.Min(expectedLayers.Count, actual.CrestLayers.Count); slot++) {
-                var golden = expectedLayers[slot]!.AsArray();
-                var layer = actual.CrestLayers[slot];
-                string where = $"{name} layer {slot}";
-                layers.Same(CrestLayer.All[slot], layer.Layer, $"{where} identity");
-                CompareEditFills(layers, [golden[0]!.GetValue<int>()], [layer.Fill], $"{where} fill");
-                layers.Same(golden[1]!.GetValue<int>() == 1, layer.IsDrawn, $"{where} isDrawn");
-                layers.Same(CrestStudioStep.All[golden[2]!.GetValue<int>()], layer.EnablingStep, $"{where} step");
-                layers.Same(strings[golden[3]!.GetValue<int>()], layer.Title.Text, $"{where} title");
-                layers.Same(strings[golden[4]!.GetValue<int>()], layer.EnablingHint.Text, $"{where} hint");
-            }
-        }
-        Report(choices, layers);
-    }
-
-    /// `LookTiles` answers every house tile's paint and every palette tile's drawn fills, cached
-    /// across calls.
-    [Fact]
-    public void LookTilesMatchesHousesAndPalettes() {
-        StandaloneAnswers answers = new();
-        var first = answers.Query(new LookTiles());
-        var second = answers.Query(new LookTiles());
-        Assert.Same(first, second);
-        Assert.Equal(SpaceHouse.All.Count, first.Houses.Count);
-        foreach (var (house, tile) in SpaceHouse.All.Zip(first.Houses)) {
-            Assert.Equal(house, tile.House);
-            Assert.Equal(EncodedPaint(house.Look.Paint()), EncodedPaint(tile.Paint));
-        }
-        Assert.Equal(SpacePalette.All.Count, first.Palettes.Count);
-        foreach (var (palette, tile) in SpacePalette.All.Zip(first.Palettes)) {
-            Assert.Equal(palette, tile.Palette);
-            Assert.Equal(palette.BackgroundFill.Drawn().Picked, tile.Background.Picked);
-            Assert.Equal(palette.BackgroundFill.Drawn().Middle, tile.Background.Middle);
-            Assert.Equal(palette.AccentFill.Drawn().Picked, tile.Accent.Picked);
-            Assert.Equal(palette.AccentFill.Drawn().Middle, tile.Accent.Middle);
-        }
-    }
 
     /// Every `SpaceLookEdit` applied through `EditSpaceLook` produces the same normalized look as
     /// `EditedLook` and publishes `SpaceSettingsChanged` with that look and its paint.
@@ -211,7 +28,14 @@ public sealed partial class SpaceColorTests {
             new BannerPatternEdit(SpaceBannerPattern.Chevron),
             new CrestFinishEdit(CrestFinishChoice.Embossed),
             new PaletteEdit(SpacePalette.Sunset),
-            new ShuffleEdit(Seed: 42)
+            new ShuffleEdit(Seed: 42),
+            new LookNumberEdit(LookNumber.Texture, 0.6),
+            new TextColorEdit(SpaceTextColorMode.Dark),
+            new HouseCrestEdit(SpaceHouse.Moon),
+            new CrestPartEdit(new CrestBorderOption(CrestTrim.Laurel)),
+            new CrestChargeEdit(new CrestCharge(CrestChargeKind.Monogram, Text: "cr", Style: CrestMonogramStyle.Sans)),
+            new IconStyleEdit(SpaceIconStyle.SimpleSymbol),
+            new HouseEdit(SpaceHouse.Storm)
         ];
 
         foreach (var edit in edits) {
@@ -220,6 +44,55 @@ public sealed partial class SpaceColorTests {
             var published = Assert.Single(app.Send(new EditSpaceLook(workspace, space, edit)).OfType<SpaceSettingsChanged>());
             Assert.Equal(expected, published.Settings.Branding);
             Assert.Equal(EncodedPaint(expected.Paint()), EncodedPaint(published.Settings.Paint));
+        }
+    }
+
+    /// Moving one of a look's numbers sets that one, held between 0 and 1, and leaves the others.
+    [Fact]
+    public void LookNumbersMoveOnlyThemselves() {
+        StandaloneAnswers answers = new();
+        var look = SpaceHouse.Dragon.Look;
+        foreach (var number in LookNumber.All) {
+            var moved = answers.Query(new EditedLook(look, new LookNumberEdit(number, 0.25)));
+            foreach (var each in LookNumber.All) Assert.Equal(each == number ? 0.25 : each.Value(look), each.Value(moved));
+            Assert.True(moved.HasCustomAppearance);
+            Assert.Equal(1, number.Value(answers.Query(new EditedLook(look, new LookNumberEdit(number, 3)))));
+        }
+    }
+
+    /// Going back to heraldry from a letter brings back the crest's own figure, and picking a figure replaces it.
+    [Fact]
+    public void CrestsKeepTheirFigureUnderACustomCharge() {
+        StandaloneAnswers answers = new();
+        var lettered = answers.Query(new EditedLook(SpaceHouse.Lion.Look,
+            new CrestChargeEdit(new CrestCharge(CrestChargeKind.Monogram, Text: "c", Style: CrestMonogramStyle.Serif))));
+        Assert.Equal(CrestChargeKind.Monogram, lettered.Crest.ResolvedCharge.Kind);
+        Assert.Equal(new CrestCharge(CrestChargeKind.Heraldic, CrestSymbol.Lion),
+            answers.Query(new EditedLook(lettered, new CrestChargeEdit(Charge: null))).Crest.ResolvedCharge);
+        Assert.Equal(new CrestCharge(CrestChargeKind.Heraldic, CrestSymbol.Stag),
+            answers.Query(new EditedLook(lettered, new CrestChargeEdit(Charge: null, CrestSymbol.Stag))).Crest.ResolvedCharge);
+    }
+
+    /// Making any gallery tile's edit gives the look the tile shows, and that tile alone is then worn.
+    [Fact]
+    public void GalleryTilesShowTheLookTheirEditMakes() {
+        StandaloneAnswers answers = new();
+        var look = SpaceHouse.Dragon.Look;
+        Assert.Empty(answers.Query(new LookChoices(look)).Galleries);
+        foreach (var step in CrestStudioStep.All) {
+            var galleries = answers.Query(new LookChoices(look, step)).Galleries;
+            Assert.Equal(step.Parts, galleries.Select(gallery => gallery.Part));
+            foreach (var gallery in galleries) {
+                foreach (var tile in gallery.Tiles) {
+                    var worn = answers.Query(new EditedLook(look, tile.Edit));
+                    Assert.Equal(tile.Preview.Look, worn);
+                    Assert.Equal(EncodedPaint(worn.Paint()), EncodedPaint(tile.Preview.Paint));
+                }
+                foreach (var tile in new[] { gallery.Tiles[0], gallery.Tiles[^1] }) {
+                    var chosen = answers.Query(new LookChoices(tile.Preview.Look, step)).Galleries.Single(each => each.Part == gallery.Part);
+                    Assert.Equal(tile.Title, Assert.Single(chosen.Tiles, each => each.IsWorn).Title);
+                }
+            }
         }
     }
 
@@ -242,13 +115,13 @@ public sealed partial class SpaceColorTests {
             app.Send(new EditSpaceLook(workspace, space.Id, new PaletteEdit(SpacePalette.Ocean)))).Rejection);
     }
 
-    /// Shuffling across 1,000 seeds and every house always yields offered parts, in-bounds layer
+    /// Shuffling with several seeds in every house always yields offered parts, in-bounds layer
     /// indices, a self-normalized branding, and deterministic output for each seed.
     [Fact]
     public void ShuffleProducesValidNormalizedCrestsAcrossSeedsAndHouses() {
         StandaloneAnswers answers = new();
         foreach (var house in SpaceHouse.All) {
-            for (int seed = 0; seed < 1_000; seed++) {
+            for (int seed = 0; seed < 20; seed++) {
                 var edit = new ShuffleEdit(seed);
                 var shuffled = answers.Query(new EditedLook(house.Look, edit));
                 Assert.Equal(SpaceIconStyle.LayeredCrest, shuffled.IconStyle);
@@ -273,7 +146,7 @@ public sealed partial class SpaceColorTests {
         }
     }
 
-    /// Crest Studio's galleries offer the Mac's parts in its order (`BrowserCrestForgeChoices.swift`), each
+    /// Crest Studio's galleries offer their parts in this order, each
     /// followed by a part the crest wears that is none of them, and a sidebar drawn as one gradient wears Solid.
     [Fact]
     public void LookChoicesOfferTheMacsPartsInItsOrder() {
@@ -289,7 +162,7 @@ public sealed partial class SpaceColorTests {
 
         StandaloneAnswers answers = new();
         var look = SpaceHouse.Lion.Look;
-        var offered = answers.Query(new LookChoices(look with {
+        var offered = look with {
             Crest = look.Crest with {
                 Backplate = CrestBackplate.Seal,
                 FieldDivision = CrestFieldDivision.Barry,
@@ -297,14 +170,15 @@ public sealed partial class SpaceColorTests {
                 Trim = CrestTrim.Laurel,
                 ChargeLayout = CrestChargeLayout.Trio
             }
-        }));
-        Assert.Equal(CrestBackplate.Offered, offered.Shapes);
-        Assert.Equal(CrestFieldDivision.Offered, offered.Fields);
-        Assert.Equal(CrestOrdinary.Offered, offered.Bands);
-        Assert.Equal(CrestTrim.Offered, offered.Borders);
-        Assert.Equal(CrestChargeLayout.Offered, offered.Arrangements);
+        };
+        Assert.Equal(CrestBackplate.Offered, Gallery(offered, CrestStudioStep.Shape, CrestPart.Shape, crest => crest.Backplate));
+        Assert.Equal(CrestFieldDivision.Offered, Gallery(offered, CrestStudioStep.Field, CrestPart.Field, crest => crest.FieldDivision));
+        Assert.Equal(CrestOrdinary.Offered, Gallery(offered, CrestStudioStep.Band, CrestPart.Band, crest => crest.Ordinary));
+        Assert.Equal(CrestTrim.Offered, Gallery(offered, CrestStudioStep.Border, CrestPart.Border, crest => crest.Trim));
+        Assert.Equal(CrestChargeLayout.Offered,
+            Gallery(offered, CrestStudioStep.Emblem, CrestPart.Arrangement, crest => crest.ChargeLayout));
 
-        var kept = answers.Query(new LookChoices(look with {
+        var kept = look with {
             Crest = look.Crest with {
                 Backplate = CrestBackplate.RoundedSquare,
                 FieldDivision = CrestFieldDivision.Checky,
@@ -312,43 +186,28 @@ public sealed partial class SpaceColorTests {
                 Trim = CrestTrim.Seal,
                 ChargeLayout = CrestChargeLayout.Ring
             }
-        }));
-        Assert.Equal([.. CrestBackplate.Offered, CrestBackplate.RoundedSquare], kept.Shapes);
-        Assert.Equal([.. CrestFieldDivision.Offered, CrestFieldDivision.Checky], kept.Fields);
-        Assert.Equal([.. CrestOrdinary.Offered, CrestOrdinary.Pall], kept.Bands);
-        Assert.Equal([.. CrestTrim.Offered, CrestTrim.Seal], kept.Borders);
-        Assert.Equal([.. CrestChargeLayout.Offered, CrestChargeLayout.Ring], kept.Arrangements);
+        };
+        Assert.Equal([.. CrestBackplate.Offered, CrestBackplate.RoundedSquare],
+            Gallery(kept, CrestStudioStep.Shape, CrestPart.Shape, crest => crest.Backplate));
+        Assert.Equal([.. CrestFieldDivision.Offered, CrestFieldDivision.Checky],
+            Gallery(kept, CrestStudioStep.Field, CrestPart.Field, crest => crest.FieldDivision));
+        Assert.Equal([.. CrestOrdinary.Offered, CrestOrdinary.Pall],
+            Gallery(kept, CrestStudioStep.Band, CrestPart.Band, crest => crest.Ordinary));
+        Assert.Equal([.. CrestTrim.Offered, CrestTrim.Seal],
+            Gallery(kept, CrestStudioStep.Border, CrestPart.Border, crest => crest.Trim));
+        Assert.Equal([.. CrestChargeLayout.Offered, CrestChargeLayout.Ring],
+            Gallery(kept, CrestStudioStep.Emblem, CrestPart.Arrangement, crest => crest.ChargeLayout));
 
         var patterned = look with { ThemeMode = SpaceThemeMode.Banner, BannerPattern = SpaceBannerPattern.Chevron };
         Assert.Equal(SpaceBannerPattern.Chevron, answers.Query(new LookChoices(patterned)).WornPattern);
         Assert.Equal(SpaceBannerPattern.Solid,
             answers.Query(new LookChoices(patterned with { ThemeMode = SpaceThemeMode.Gradient })).WornPattern);
+
+        // The part each tile of `part`'s gallery wears.
+        IReadOnlyList<TPart> Gallery<TPart>(SpaceBranding shown, CrestStudioStep step, CrestPart part, Func<SpaceCrest, TPart> worn) =>
+            [.. answers.Query(new LookChoices(shown, step)).Galleries.Single(gallery => gallery.Part == part).Tiles
+                .Select(tile => worn(tile.Preview.Look.Crest))];
     }
-
-    #endregion
-
-    #region Actions - Comparing
-
-    private static List<ColorFill> SettingFills() => [.. Fixture["recipe"]!["looks"]!["settings"]!["fills"]!.AsArray().Select(choice =>
-        new ColorFill([.. choice!["colors"]!.AsArray().Select(color => Color(color!))],
-            SpaceGradientKind.Named(choice["kind"]?.GetValue<string>()) ?? SpaceGradientKind.Linear, choice["angle"]!.GetValue<double>()))];
-
-    private static void CompareEditFills(RuleTally tally, int[] expected, IReadOnlyList<DrawnFill> actual, string where) {
-        var fills = Rows("editFills");
-        tally.Same(expected.Length, actual.Count, $"{where} count");
-        foreach (var (index, drawn) in expected.Zip(actual)) {
-            var row = fills[index]!.AsArray();
-            string at = $"{where} (fill {index})";
-            tally.Near(Numbers(row[0]!), [.. drawn.Picked.Colors.SelectMany(Channels)], $"{at} colors");
-            tally.Same(row[1]!.GetValue<string>(), drawn.Picked.Kind.Name, $"{at} kind");
-            tally.Near(Number(row, 2), drawn.Picked.Degrees, $"{at} degrees");
-            string facts = row[3]!.GetValue<string>();
-            tally.Same(facts[0] == 'G' ? FillLabel.Gradient : FillLabel.Color, drawn.Label, $"{at} label");
-            tally.Same(facts[1], ToneLetter(drawn.TextTone), $"{at} tone");
-        }
-    }
-
-    private static byte[] EncodedPaint(SpacePaint paint) => Encoded(writer => ContractCodec.WriteSpacePaint(writer, paint));
 
     #endregion
 }

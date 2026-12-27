@@ -14,7 +14,7 @@ struct BrowserSidebarNavigationHistoryControl: View {
         .accessibilityLabel(Text(direction.accessibilityLabel))
         .accessibilityIdentifier(direction.accessibilityIdentifier)
         .disabled(!direction.isAvailable(port))
-        .help(Text(direction.tooltip))
+        .commandHelp(direction.command)
         .modifier(
             BrowserPlatformNavigationHistoryMenuModifier(
                 items: { direction.history(port) },

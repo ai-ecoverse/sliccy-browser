@@ -2,10 +2,9 @@ import Foundation
 
 enum CredentialVaultError: Error, Equatable, Sendable {
     case invalidOrigin
-    case insecureOrigin
     case missingSpace
-    case unavailableInPrivateBrowsing
-    case credentialManagerDisabled
+    /// The core, or a private window's vault, refuses the use.
+    case refused(CredentialRefusal)
     case staleSaveCandidate
     case spaceMismatch(expected: UUID, actual: UUID)
     case malformedStoredCredential
@@ -15,13 +14,4 @@ enum CredentialVaultError: Error, Equatable, Sendable {
     case preferenceUpdateFailed
     /// The portable core could not answer a save decision. Nothing is saved.
     case saveDecisionUnavailable
-
-    // MARK: - Initializers
-
-    /// The error a use the core refused for `refusal` throws.
-    init(_ refusal: CredentialRefusal) {
-        self =
-            refusal == .privateBrowsing
-            ? .unavailableInPrivateBrowsing : refusal == .managerOff ? .credentialManagerDisabled : .insecureOrigin
-    }
 }

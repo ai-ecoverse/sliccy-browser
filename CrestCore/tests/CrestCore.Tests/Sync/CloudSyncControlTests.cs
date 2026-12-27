@@ -3,13 +3,18 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
 /// What iCloud sync does next on this device: how a start checks the
 /// entitlement, the account, the seed and a waiting account decision, when an
 /// account change waits for the person and what their choice applies, when a
 /// sync or a pull counts as a success, and when a failed launch is retried.
-public sealed partial class BrowserContractsTests {
+public sealed class CloudSyncControlTests {
     /// A core with iCloud sync configured and on, its transport state opened.
     private static CrestApp SyncingApp(bool awaitsAccountDecision = false, bool canReachCloud = true) {
         var app = new CrestApp();

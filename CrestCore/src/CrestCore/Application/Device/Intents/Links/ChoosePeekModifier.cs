@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record ChoosePeekModifier(LinkPeekModifier Modifier) : LinkIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseLinks(turn.Changes, links => links with { PeekModifier = Modifier });
 
     #endregion

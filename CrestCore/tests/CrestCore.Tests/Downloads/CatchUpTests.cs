@@ -4,6 +4,10 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.DownloadFixtures;
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// A read model that starts after the app hears what it missed: the engines
@@ -14,7 +18,7 @@ namespace CrestCore.Tests;
 /// window whose interface loads again shows the pages its engine still holds),
 /// every download the core keeps, in its order, then the questions still
 /// waiting on the person, each until it settles.
-public sealed partial class BrowserContractsTests {
+public sealed class CatchUpTests {
     [Fact]
     public void ALateReadModelCatchesUpOnWhatTheDeviceHoldsAndTheQuestionsStillWaiting() {
         var (app, engine, _, page, workspace, _, space, _) = LivePage();
@@ -29,25 +33,27 @@ public sealed partial class BrowserContractsTests {
         app.Report(engine, new EngineDownloadChanged(Transfer(profile, page, EngineDownloadState.AwaitingApproval,
             warning: EngineDownloadWarning.DangerousFile, token: "danger:file")));
         var asked = app.Drain();
-        var record = asked.OfType<DownloadUpdated>().Last().Download;
+        var record = asked.OfType<DownloadUpdated>().Last().Row.Download;
         var approval = asked.OfType<DownloadApprovalAsked>().Single();
 
         var caught = app.Query(new CatchUp()).Changes;
         Assert.Equal(engine.Kind, Assert.Single(Assert.IsType<EnginesChanged>(caught[0]).Roster.Engines).Kind);
         Assert.Contains(Assert.IsType<ShortcutsChanged>(caught[1]).Bindings,
-            binding => binding.Command == ShortcutCommand.NewTab && binding.Keys is not null);
+            binding => binding.Command == BrowserCommand.NewTab && binding.Keys is not null);
         Assert.NotEmpty(Assert.IsType<SearchCatalogChanged>(caught[2]).Providers);
         Assert.Equal(1.25, Assert.IsType<PagePreferencesChanged>(caught[3]).Preferences.DefaultZoom);
         Assert.Equal(["b", "a"], Assert.IsType<SiteControlExtensionOrderChanged>(caught[4]).Order.ExtensionIds);
         Assert.Equal(folder, Assert.Single(Assert.IsType<DownloadPreferencesChanged>(caught[5]).Spaces));
         Assert.Equal(page, Assert.IsType<PageOpened>(caught[6]).Page.Id);
-        Assert.Equal(new Change[] { new DownloadUpdated(record, 0), approval }, caught.Skip(7));
+        var updated = Assert.IsType<DownloadUpdated>(caught[7]);
+        Assert.Equal((record, 0), (updated.Row.Download, updated.Position));
+        Assert.Equal(approval, Assert.Single(caught.Skip(8)));
 
         // Once the person answers, the question no longer waits; the download stays.
         app.Send(new AnswerDownloadApproval(approval.PromptId, Approved: false));
         caught = app.Query(new CatchUp()).Changes;
         Assert.DoesNotContain(caught, change => change is DownloadApprovalAsked);
-        Assert.Equal(record.Id, Assert.IsType<DownloadUpdated>(Assert.Single(caught.Skip(7))).Download.Id);
+        Assert.Equal(record.Id, Assert.IsType<DownloadUpdated>(Assert.Single(caught.Skip(7))).Row.Download.Id);
     }
 
     [Fact]

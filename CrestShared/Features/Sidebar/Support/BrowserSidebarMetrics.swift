@@ -65,7 +65,7 @@ enum BrowserSidebarMetrics {
     @MainActor
     static var containerBottomPadding: CGFloat {
         let separation = BrowserSidebarDensity.current.rowSeparation(
-            hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders == .all)
+            hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders.bordersEveryTab)
         return max(0, containerPadding - CGFloat(separation) / 2)
     }
 
@@ -76,14 +76,8 @@ enum BrowserSidebarMetrics {
     @MainActor
     static func layerCornerRadius(depth: Int = 0) -> CGFloat {
         layerCornerRadius(
-            depth: depth, userRadius: BrowserDeviceAppearanceStore.shared.sidebarCornerRadius,
-            capsuleRadius: capsuleRadius(tabScale: BrowserDeviceAppearanceStore.shared.tabScale))
-    }
-
-    /// The corner radius of a layer drawn inside `depth` containers, for a
-    /// corner radius setting of `userRadius`, at the default row height.
-    static func layerCornerRadius(depth: Int, userRadius: Double) -> CGFloat {
-        layerCornerRadius(depth: depth, userRadius: userRadius, capsuleRadius: capsuleRadius(tabScale: 1))
+            depth: depth, userRadius: BrowserDeviceAppearanceStore.shared.cornerRadius,
+            capsuleRadius: capsuleRadius(tabScale: BrowserDeviceAppearanceStore.shared.tabSize))
     }
 
     /// The corner radius of a layer drawn inside `depth` containers.

@@ -1,5 +1,6 @@
 <script lang="ts">
     import { AppModel } from "./AppModel.svelte";
+    import TooltipLayer from "./keys/TooltipLayer.svelte";
     import QuickWindow from "./quick-window/QuickWindow.svelte";
     import SessionRecoveryView from "./recovery/SessionRecoveryView.svelte";
     import SetupWindow from "./setup/SetupWindow.svelte";
@@ -30,3 +31,4 @@
         <div class="window-loading"></div>
     {/if}
 {/if}
+<TooltipLayer />

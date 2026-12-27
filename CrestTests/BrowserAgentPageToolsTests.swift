@@ -344,7 +344,7 @@ final class BrowserAgentPageToolsTests: XCTestCase {
         XCTAssertFalse(text.contains("utm_source"))
 
         let pinned = try await automation.openTab(address, in: fixture.space.id, shows: false)
-        fixture.application.browser.pinTab(pinned.tabID)
+        XCTAssertTrue(try fixture.application.browser.togglePin(pinned.tabID))
         do {
             try await automation.closeTab(pinned.tabID)
             XCTFail("A shortcut closed a pinned tab.")

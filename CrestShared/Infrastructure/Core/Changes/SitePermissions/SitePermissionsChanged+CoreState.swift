@@ -1,6 +1,6 @@
 import Foundation
 
-extension SitePermissionsChanged {
+extension SitePermissionsChanged: FollowedChange {
     /// A Space that keeps no choices leaves the map. Every change advances the
     /// revision, since a session choice changes decisions without changing a
     /// kept record.
@@ -12,6 +12,6 @@ extension SitePermissionsChanged {
     @MainActor func apply(to core: CrestCore, in batch: inout CoreChangeBatch) {
         batch.notificationAccessChanged = true
         apply(to: core.state)
-        batch.permissionChanges.append(self)
+        batch.note(self, as: Self.self)
     }
 }

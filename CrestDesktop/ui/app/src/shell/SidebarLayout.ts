@@ -70,12 +70,17 @@ export class SidebarLayout {
         };
     }
 
+    /** The narrowest a pinned tile stands at the tab size `scale`. */
+    public static minimumPinWidth(scale: number): number {
+        return Math.max(SidebarLayout.minimumTileWidth, SidebarLayout.baseTileWidth * scale);
+    }
+
     /**
      * Computes balanced pinned-tile columns for the available `width`, matching
      * the Mac's `BrowserPinnedTabReorderLayout`.
      */
     public static pinColumns(count: number, width: number, scale: number, spacing: number, preferred: number): number {
-        const minimumWidth = Math.max(SidebarLayout.minimumTileWidth, SidebarLayout.baseTileWidth * scale);
+        const minimumWidth = SidebarLayout.minimumPinWidth(scale);
         const fitting = Math.max(1, Math.floor((width + spacing) / (minimumWidth + spacing)));
         const capacity = Math.min(
             fitting,

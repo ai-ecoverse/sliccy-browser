@@ -54,8 +54,8 @@ open in **WebKit** instead, which adds Reader, whole-page translation, built-in
 content blocking, and FairPlay video. Chromium leaves protected video to
 WebKit: Netflix, Disney+, Max and Prime Video open in WebKit, and any other
 page that asks for Widevine or PlayReady video, itself or from a frame of its
-own site, switches to WebKit automatically, respecting any unsaved-changes
-prompt before moving it. Choose the default engine and
+own site, stays in Chromium and offers to open in WebKit. Choose the default
+engine and
 per-website rules in **Settings → Engines**. iPhone and iPad use WebKit. The
 [engine guide](https://crestbrowser.com/guides/engines/) lists what each engine
 supports.

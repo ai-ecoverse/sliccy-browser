@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record SetHighFrameRate(bool Allowed) : DevicePreferenceIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.RevisePages(turn.Changes, pages => pages with { AllowsHighFrameRate = Allowed });
 
     #endregion

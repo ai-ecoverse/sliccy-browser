@@ -11,6 +11,7 @@ struct BrowserSettingsCoreDestination: View {
     var wrapsForm = true
 
     @Environment(\.browserSidebarWidgetRuntime) private var sidebarWidgets
+    @Environment(\.deviceFolds) private var deviceFolds
 
     // MARK: - Actions - Drawing
 
@@ -30,9 +31,21 @@ struct BrowserSettingsCoreDestination: View {
             openSpace: openSpace,
             wrapsForm: wrapsForm
         )
+        // A page asks its question once, so learning that the device folds
+        // asks again.
+        .id(deviceFolds)
     }
 
     private var systemFeatures: [OperatingSystemFeature] {
-        BrowserPageTranslation.canTranslateAutomatically ? [.automaticTranslation] : []
+        var features: [OperatingSystemFeature] = []
+        if BrowserPageTranslation.canTranslateAutomatically { features.append(.automaticTranslation) }
+        if deviceFolds { features.append(.foldingDisplay) }
+        return features
     }
+}
+
+extension EnvironmentValues {
+    /// Whether the device folds, and so has an outer display with settings of
+    /// its own.
+    @Entry var deviceFolds = false
 }

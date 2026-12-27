@@ -19,7 +19,7 @@ import SwiftUI
 /// presentation that put it there, and the content area shows one Space at a
 /// time: switching Space leaves the Space just left still holding cards in the
 /// registry, at the very rectangle the new one now occupies. What the drag makes
-/// of that is `BrowserSidebarReorderState.SplitCard.space`.
+/// of that is `BrowserSidebarReorderGeometry.SplitCard.space`.
 ///
 /// Registration is owner-stamped because the two layouts swap places mid-drag
 /// and SwiftUI runs the departing view's `onDisappear` after the arriving one
@@ -58,11 +58,11 @@ struct BrowserSplitDropCardFrameModifier: ViewModifier {
 
     private func register() {
         if let registeredTabID, registeredTabID != tabID {
-            state.removeSplitCardFrame(for: registeredTabID, owner: identity)
+            state.geometry.removeSplitCardFrame(for: registeredTabID, owner: identity)
             self.registeredTabID = nil
         }
         guard let tabID, let assignment, !frame.isEmpty else { return }
-        state.register(
+        state.geometry.register(
             splitCardFrame: frame,
             for: tabID,
             in: assignment,
@@ -73,7 +73,7 @@ struct BrowserSplitDropCardFrameModifier: ViewModifier {
 
     private func unregister() {
         guard let registeredTabID else { return }
-        state.removeSplitCardFrame(for: registeredTabID, owner: identity)
+        state.geometry.removeSplitCardFrame(for: registeredTabID, owner: identity)
         self.registeredTabID = nil
     }
 }

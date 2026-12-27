@@ -8,14 +8,21 @@ import SwiftUI
 /// the appearance are the same machinery for a sidebar row and for a Split View
 /// card, and only the art differs. Each case is that feature's own preview,
 /// unchanged by being drawn somewhere else.
+///
+/// The canvas counts from the panel's left edge, so it is placed left to right
+/// in every language, and each preview gets the ambient direction back.
 struct BrowserDragPreviewWindowFloatingContent: View {
     let presentation: BrowserDragPreviewWindowPresentation
 
+    @Environment(\.layoutDirection) private var layoutDirection
+
     var body: some View {
         preview
+            .environment(\.layoutDirection, layoutDirection)
             .frame(width: presentation.canvasFrame.width, height: presentation.canvasFrame.height)
             .offset(x: presentation.canvasFrame.minX, y: presentation.canvasFrame.minY)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .environment(\.layoutDirection, .leftToRight)
     }
 
     @ViewBuilder

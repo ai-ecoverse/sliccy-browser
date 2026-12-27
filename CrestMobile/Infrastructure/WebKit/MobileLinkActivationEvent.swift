@@ -84,7 +84,6 @@ struct MobileLinkActivationEvent {
             sourceTabID: context.tabID,
             sourceTitle: context.title,
             spaceAssignment: context.assignment,
-            trigger: .longPress,
             sourcePresentation: sourcePresentation
         )
     }

@@ -10,15 +10,16 @@ public sealed record BeforeUnloadAnswered(Guid PageId, bool Proceeds) : EngineEv
     /// allowed when the page asks to stay. An answer the preparation no longer
     /// waits for, or from an engine that no longer hosts the page, changes
     /// nothing.
-    internal override void Route(CrestApp app, Engine engine, ChangeFeed changes) {
+    internal override void Run(CoreTurn turn, Engine engine) {
+        var app = turn.App;
         var preparations = app.ClosePreparations;
         if (preparations.Underway is not { } underway || underway.Awaiting != PageId
             || app.Pages.Hosted(PageId) is { } page && !ReferenceEquals(page.Engine, engine))
             return;
         underway.Awaiting = null;
-        if (Proceeds) preparations.Advance(changes, app.Issue);
-        else preparations.Finish(allowed: false, changes);
-        app.AfterPageReport(changes);
+        if (Proceeds) preparations.Advance(turn);
+        else preparations.Finish(allowed: false, turn);
+        app.AfterPageReport(turn);
     }
 
     #endregion

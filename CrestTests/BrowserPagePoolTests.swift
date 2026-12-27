@@ -51,7 +51,7 @@ final class BrowserPagePoolTests: XCTestCase {
         XCTAssertEqual(
             scriptSources.sorted(),
             [
-                BrowserPictureInPictureScript.source,
+                BrowserPictureInPictureContentBridge.source,
                 WebKitMediaActivityBridge.source,
                 BrowserFirstPaintContentBridge.source,
                 BrowserLinkHoverContentBridge.source,

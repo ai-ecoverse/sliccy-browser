@@ -8,12 +8,15 @@ struct SidebarSpacePresentation: Equatable {
     let assignment: BrowserSpaceRuntimeAssignment
     let isUnlocked: Bool
     let branding: SpaceBranding
+    /// What the look's selected tabs wear.
+    let accent: BrandColor
 
     @MainActor
     init(space: SpaceModel, isUnlocked: Bool) {
         assignment = BrowserSpaceRuntimeAssignment(spaceID: space.id, profileID: space.profileID)
         self.isUnlocked = isUnlocked
         branding = space.settings.look
+        accent = space.settings.paint.primary
     }
 
     func isAvailable(matching assignment: BrowserSpaceRuntimeAssignment) -> Bool {

@@ -84,6 +84,7 @@ struct BrowserSetupSpacesPage: View {
                     Image(systemName: "arrow.turn.down.right")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.tertiary)
+                        .flipsForRightToLeftLayoutDirection(true)
                         .accessibilityHidden(true)
                 }
                 BrowserSpaceIdentityIcon(

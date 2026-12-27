@@ -21,7 +21,8 @@ public sealed record ClearLibrary(Guid WorkspaceId, Guid SpaceId, UtilitySurface
         var records = Reviewed(Selection.Downloads);
         var ids = app.Downloads.Ledger.Items.Where(item => item.ProfileId == space.ProfileId && !item.Phase.IsLive
             && records.Contains((item.Id, item.CreatedAt.ToUnixTimeMilliseconds()))).Select(item => item.Id).ToArray();
-        foreach (var id in ids) new RemoveDownload(id).Run(app, changes);
+        var turn = new CoreTurn(app, changes);
+        foreach (var id in ids) turn.Commit(new RemoveDownload(id));
     }
 
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {

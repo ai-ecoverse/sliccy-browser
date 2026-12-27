@@ -1,15 +1,10 @@
-using CrestCore.Application;
-
 namespace CrestCore.Contracts;
 
 /// Chooses where a saved tab opens after it is closed.
-public sealed record ChooseSavedTabClose(Guid WorkspaceId, SavedTabClosePolicy Policy) : SessionIntent(WorkspaceId) {
-    #region Actions - Session
+public sealed record ChooseSavedTabClose(Guid WorkspaceId, SavedTabClosePolicy Policy) : AppPreferenceIntent(WorkspaceId) {
+    #region Actions - Changing
 
-    internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
-        workspace.RequirePreferenceOwner();
-        return workspace.Preferred(turn.Basis, workspace.Preferences(turn.Basis) with { SavedTabClose = Policy });
-    }
+    internal override AppPreferences Changed(AppPreferences preferences) => preferences with { SavedTabClose = Policy };
 
     #endregion
 }

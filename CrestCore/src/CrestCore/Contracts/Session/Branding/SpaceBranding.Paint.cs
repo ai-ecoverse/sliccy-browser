@@ -1,8 +1,7 @@
 namespace CrestCore.Contracts;
 
-/// A Space's look as every window draws it, as the Mac's `SpaceBranding+Colors` and
-/// `SpaceBranding+ColorScheme`: its wells, slots and crest entries as drawn fills, the colors its
-/// sidebar paints, and the tone its text reads in over a light and a dark window.
+/// A Space's look as every window draws it: its wells, slots and crest entries as drawn fills, the
+/// colors its sidebar paints, and the tone its text reads in over a light and a dark window.
 public sealed partial record SpaceBranding {
     #region Variables
 
@@ -19,6 +18,9 @@ public sealed partial record SpaceBranding {
         }
     }
 
+    /// The colors the sidebar's text lies over: those it paints, or Crest's indigo for a palette with none.
+    private IReadOnlyList<BrandColor> TextGround => PaintedColors is { Count: > 0 } painted ? painted : [DefaultColor];
+
     #endregion
 
     #region Actions - Text
@@ -27,10 +29,13 @@ public sealed partial record SpaceBranding {
     /// `window`, unless the text color mode keeps one.
     internal SpaceTextTone TextTone(SpaceTextTone window) {
         ArgumentNullException.ThrowIfNull(window);
-        if (TextColorMode.Forced(window) is { } forced) return forced;
-        var painted = PaintedColors;
-        return new ColorPalette(painted.Count == 0 ? [DefaultColor] : painted).TextTone(BannerStrength, ReadabilityFade, window);
+        return TextColorMode.Forced(window) ?? new ColorPalette(TextGround).TextTone(BannerStrength, ReadabilityFade, window);
     }
+
+    /// Whether a plain icon in <paramref name="icon"/> can be told from the colors the sidebar paints, over a
+    /// window whose own text reads `window`. One that can't takes the text's tone.
+    private bool ShowsIcon(ColorFill icon, SpaceTextTone window) =>
+        new ColorPalette(TextGround).Shows(icon, TextTone(window), BannerStrength, ReadabilityFade, window);
 
     #endregion
 
@@ -53,16 +58,25 @@ public sealed partial record SpaceBranding {
 
     #region Actions - Paint
 
-    /// Everything a drawing of this look needs.
-    internal SpacePaint Paint() => new(
+    /// Everything a drawing of this look needs. A Space's icon stays as chosen however far a window dims its
+    /// colors, so a dimmed look is given the chosen look's Accent as <paramref name="icon"/>; without one the
+    /// icon wears this look's own.
+    internal SpacePaint Paint(ColorFill? icon = null) => new(
         Wells: [.. SpaceWell.All.Select(well => well.Fill(this).Drawn())],
-        Slots: [.. Enumerable.Range(0, Colors.Colors.Count).Select(slot => SlotFill(slot).Drawn())],
+        Slots: [.. Enumerable.Range(0, Math.Max(Colors.Colors.Count, 1)).Select(slot => SlotFill(slot).Drawn())],
         CrestEntries: [.. Enumerable.Range(0, Crest.LayerColorCount(Colors)).Select(entry => CrestEntryFill(entry).Drawn())],
+        SidebarColors: TextGround,
         Primary: PrimaryColor,
         ToneOverPrimary: PrimaryColor.TextTone,
         ToneInLightWindow: TextTone(SpaceTextTone.Dark),
         ToneInDarkWindow: TextTone(SpaceTextTone.Light),
-        Charge: Crest.ResolvedCharge);
+        IconShowsInLightWindow: ShowsIcon(icon ?? AccentFill, SpaceTextTone.Dark),
+        IconShowsInDarkWindow: ShowsIcon(icon ?? AccentFill, SpaceTextTone.Light),
+        Charge: Crest.ResolvedCharge,
+        Banner: [.. BannerSetting.All.Select(setting => setting.Over(this))]);
+
+    /// This look with its paint, its icon in <paramref name="icon"/> where that is not its own.
+    internal PaintedLook Painted(ColorFill? icon = null) => new(this, Paint(icon));
 
     #endregion
 }

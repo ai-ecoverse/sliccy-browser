@@ -1,21 +1,20 @@
 import type { Snippet } from "svelte";
 import { innerHeight, innerWidth } from "svelte/reactivity/window";
 
-import { DesignLayout } from "@crest/contracts";
-import { entranceScale, motion, spacing } from "@crest/design";
+import { DesignLayout, DesignSpacing } from "@crest/contracts";
+import { entranceScale, motion } from "@crest/design";
 
 import type { Presence } from "../animation/Presence";
 import { Timed } from "../animation/Timed";
-import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
+import type { PreviewPlace } from "./PreviewPlace";
 import type { PreviewState } from "./PreviewState.svelte";
 
 // #region Types
 
 /** The preview and row geometry a card rests against. */
 export interface PreviewSurfaceProps {
-    readonly appearance: WindowAppearance;
     readonly state: PreviewState;
-    readonly row: DOMRect;
+    readonly place: PreviewPlace;
     readonly edge: number;
     readonly parent?: PreviewState;
     readonly children: Snippet;
@@ -55,7 +54,6 @@ export class PreviewSurfaceModel {
     public readonly origin: string;
 
     private readonly width: number;
-    private readonly opensTrailing: boolean;
 
     /** The entrance pose and timing when the preview appears. */
     public get entrance(): Parameters<typeof Presence.transition>[1] {
@@ -84,30 +82,28 @@ export class PreviewSurfaceModel {
         this.element = $state<HTMLDivElement>();
         this.height = $state(PreviewSurfaceModel.estimatedHeight);
         this.width = $derived(
-            Math.min(this.preferredWidth, Math.max(0, (innerWidth.current ?? 0) - spacing.small * 2)),
+            Math.min(this.preferredWidth, Math.max(0, (innerWidth.current ?? 0) - DesignSpacing.small.points * 2)),
         );
-        this.opensTrailing = $derived(!this.slot.appearance.current.sidebarOnRight);
+        const gap = DesignSpacing.small.points;
         this.left = $derived(
             Math.max(
-                spacing.small,
+                gap,
                 Math.min(
-                    this.opensTrailing ? this.slot.edge + spacing.small : this.slot.edge - this.width - spacing.small,
-                    (innerWidth.current ?? 0) - this.width - spacing.small,
+                    this.slot.place.left(this.width, gap, this.slot.edge),
+                    (innerWidth.current ?? 0) - this.width - gap,
                 ),
             ),
         );
         this.top = $derived(
             Math.max(
-                spacing.small,
+                gap,
                 Math.min(
-                    this.slot.row.top - PreviewSurfaceModel.rise,
-                    (innerHeight.current ?? 0) - this.height - spacing.small,
+                    this.slot.place.top(this.height, gap, PreviewSurfaceModel.rise),
+                    (innerHeight.current ?? 0) - this.height - gap,
                 ),
             ),
         );
-        this.origin = $derived(
-            `${this.opensTrailing ? "0%" : "100%"} ${Math.max(0, Math.min(this.slot.row.top + this.slot.row.height / 2 - this.top, this.height))}px`,
-        );
+        this.origin = $derived(this.slot.place.origin(this.left, this.top, this.width, this.height, gap));
         $effect(() => {
             const card = this.element;
             this.slot.state.card = card;

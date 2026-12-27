@@ -18,7 +18,7 @@ public sealed record FolderToSpaceChoice(Guid WorkspaceId, Guid SpaceId, Guid Fo
 
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (FolderMenuSubject.Of(turn.App, WorkspaceId, turn.WindowId, SpaceId, FolderId) is not { } subject
             || !subject.Scope.Destinations.Any(run => run.Any(space => space.Id == DestinationSpaceId))) {
             return;

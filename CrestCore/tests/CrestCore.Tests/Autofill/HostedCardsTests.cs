@@ -5,9 +5,11 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.LoginFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class HostedCardsTests {
     #region Actions - Hosted payment cards
 
     [Fact]
@@ -36,7 +38,7 @@ public sealed partial class BrowserContractsTests {
 
         Assert.False(cards.Capture(page with { HasTrustedInput = false }, facts, report));
         Assert.True(cards.Capture(page, facts, report));
-        var save = Assert.IsType<CardChoice>(cards.SaveOffer(page));
+        var save = Assert.IsType<AutofillChoice>(cards.SaveOffer(page));
         Assert.DoesNotContain("4242424242424242", save.Detail, StringComparison.Ordinal);
         Assert.Equal(LoginVaultStatus.Success, cards.Save(page, save.Handle, dismiss: false));
         Assert.False(cards.Capture(page, facts, report));
@@ -45,16 +47,16 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(LoginVaultStatus.Success, reopened.ReadCards(out var summaries));
         var summary = Assert.Single(summaries);
         Assert.Equal("4242", summary.LastFour);
-        Assert.Equal(LoginVaultStatus.Success, reopened.ReadCard(summary.Id, summary.Revision, out var record));
+        Assert.Equal(LoginVaultStatus.Success, reopened.Read(VaultAutofillKind.Card, summary.Id, summary.Revision, out var record));
         var card = Assert.IsType<CardRecord>(record);
         Assert.Null(card.SecurityCode);
-        Assert.Equal(LoginVaultStatus.BadRecord, vault.SaveCard(card with { Number = "4242424242424243" }, summary.Revision));
+        Assert.Equal(LoginVaultStatus.BadRecord, vault.Save(VaultAutofillKind.Card, card with { Number = "4242424242424243" }, summary.Revision));
         var billing = new AddressRecord(Guid.NewGuid(), "Fixture", "", "", "", "", ["12 Imaginary Lane"], "Example City",
             "", "00000", "US", "", "");
-        Assert.Equal(LoginVaultStatus.StaleRevision, vault.SaveCard(card with { BillingAddressId = billing.Id }, summary.Revision));
-        Assert.Equal(LoginVaultStatus.Success, vault.SaveAddress(billing, 0));
-        Assert.Equal(LoginVaultStatus.Success, vault.SaveCard(card with { BillingAddressId = billing.Id }, summary.Revision));
-        Assert.Equal(LoginVaultStatus.Success, reopened.ReadCard(summary.Id, summary.Revision + 1, out record));
+        Assert.Equal(LoginVaultStatus.StaleRevision, vault.Save(VaultAutofillKind.Card, card with { BillingAddressId = billing.Id }, summary.Revision));
+        Assert.Equal(LoginVaultStatus.Success, vault.Save(VaultAutofillKind.Address, billing, 0));
+        Assert.Equal(LoginVaultStatus.Success, vault.Save(VaultAutofillKind.Card, card with { BillingAddressId = billing.Id }, summary.Revision));
+        Assert.Equal(LoginVaultStatus.Success, reopened.Read(VaultAutofillKind.Card, summary.Id, summary.Revision + 1, out record));
         Assert.Equal(billing.Id, record?.BillingAddressId);
         Assert.Equal(LoginVaultStatus.Success, reopened.ReadAddresses(out var addresses));
         Assert.Equal(billing.Id, Assert.Single(addresses).Record.Id);
@@ -72,7 +74,7 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(LoginVaultStatus.StaleRevision, cards.Fill(navigated, offered.Handle, verified: true, UnexpectedFill));
 
         offered = Assert.Single(cards.OfferFill(navigated, target, focus));
-        Assert.Equal(LoginVaultStatus.Success, vault.SaveCard(card with { Cardholder = "Edited fixture", BillingAddressId = billing.Id },
+        Assert.Equal(LoginVaultStatus.Success, vault.Save(VaultAutofillKind.Card, card with { Cardholder = "Edited fixture", BillingAddressId = billing.Id },
             summary.Revision + 1));
         Assert.Equal(LoginVaultStatus.StaleRevision, cards.Fill(navigated, offered.Handle, verified: true, UnexpectedFill));
 

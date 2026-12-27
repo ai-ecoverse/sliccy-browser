@@ -37,6 +37,11 @@ internal abstract class SyncPayloadType {
     /// `SyncPayload.AddedField`.
     public virtual IReadOnlyList<SyncPayload.AddedField> Added => [];
 
+    /// Whether `value` holds a field that a session of the synced fields
+    /// `version` could not; see `StoredSessionCodec.SyncedFieldsVersion`.
+    public virtual bool HoldsAdded(JsonObject value, int version) =>
+        Added.Any(field => field.Since > version && value[field.Name] is not null);
+
     #endregion
 
     #region Constructors
@@ -187,19 +192,11 @@ internal abstract class SyncPayloadType {
             .ToDictionary(n => SyncJson.Identity(n![StoredSessionCodec.Key.Id]), n => n!.AsObject());
         return new JsonArray(preferred.Select(n => {
             var group = n!.DeepClone().AsObject();
-            if (fallback.TryGetValue(SyncJson.Identity(group[StoredSessionCodec.Key.Id]), out var older)) {
-                LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.TitleModifiedAt, StoredSessionCodec.Key.CustomTitle);
-                LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.IconModifiedAt, StoredSessionCodec.Key.CustomIconSymbol);
-                LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.TintModifiedAt, StoredSessionCodec.Key.Tint);
-                LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.CollapseModifiedAt, StoredSessionCodec.Key.IsCollapsed);
-            }
+            if (fallback.TryGetValue(SyncJson.Identity(group[StoredSessionCodec.Key.Id]), out var older))
+                foreach (var choice in SplitChoice.All) LatestFields(group, n.AsObject(), older, choice.ClockKey, choice.ValueKey);
             return (JsonNode)group;
         }).ToArray());
     }
-
-    /// Whether every device can take a tab that `tab`, a tab's value, holds.
-    private static bool PortableTab(JsonNode tab) => SyncedAddress.IncludesTab(tab[StoredSessionCodec.Key.Url]?.GetValue<string>(),
-        tab[StoredSessionCodec.Key.NativeContent] is not null, tab[StoredSessionCodec.Key.SavedUrl]?.GetValue<string>());
 
     /// Whether `preferences` syncs a value placed where `value[member]` says:
     /// the current tabs, or the saved structure.
@@ -213,6 +210,9 @@ internal abstract class SyncPayloadType {
 
     private sealed class SpaceType() : SyncPayloadType(SyncRecordKind.Space, SpacePayload.Read) {
         public override bool SyncsUnder(JsonNode preferences, JsonObject value) => true;
+
+        public override bool HoldsAdded(JsonObject value, int version) => value[StoredSessionCodec.Key.SplitGroups] is JsonArray groups
+            && groups.Any(group => group is not null && SplitGroupPayload.HoldsAdded(group, version));
 
         /// A Space merges each choice someone made with a clock to its later
         /// side, and its splits' metadata field by field.
@@ -293,7 +293,7 @@ internal abstract class SyncPayloadType {
         public override bool SyncsUnder(JsonNode preferences, JsonObject value) =>
             SyncsPlaced(preferences, value, StoredSessionCodec.Key.Placement);
 
-        public override bool IsPortable(JsonObject value) => PortableTab(value);
+        public override bool IsPortable(JsonObject value) => NativeSyncProjection.PortableTab(value);
 
         public override JsonNode? ParentFolder(JsonObject value) =>
             TabPlacement.Named(value[StoredSessionCodec.Key.Placement]!.GetValue<string>())?.HoldsFolders != false
@@ -349,7 +349,7 @@ internal abstract class SyncPayloadType {
 
         public override JsonObject Subject(JsonObject value) => value[StoredSessionCodec.Key.Tab]!.AsObject();
 
-        public override bool IsPortable(JsonObject value) => PortableTab(Subject(value));
+        public override bool IsPortable(JsonObject value) => NativeSyncProjection.PortableTab(Subject(value));
 
         public override JsonObject Holding(JsonNode tab) => new() { [StoredSessionCodec.Key.Tab] = tab.DeepClone() };
     }

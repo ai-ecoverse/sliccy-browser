@@ -7,6 +7,8 @@ import WebKit
 /// may have changed, and reads what its credential bridge posts.
 @MainActor
 protocol WebKitPageHosting: BrowserPromptPresenting {
+    var navigationReporter: EnginePageReporter? { get }
+
     /// The binding is about to load `url` in the page as the app's own load,
     /// or to bring the page's history back there: the page shows itself
     /// heading to `url`, and lets that navigation reach what only the app may

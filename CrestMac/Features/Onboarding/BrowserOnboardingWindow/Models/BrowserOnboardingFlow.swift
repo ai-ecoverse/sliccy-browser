@@ -350,20 +350,6 @@ final class BrowserOnboardingFlow {
 
     // MARK: - Actions - Reviewing
 
-    func setIncluded(_ tabID: UUID, _ isIncluded: Bool, in sourceSpaceID: UUID) {
-        setIncluded([tabID], isIncluded, in: sourceSpaceID)
-    }
-
-    func setIncluded(_ tabIDs: Set<UUID>, _ isIncluded: Bool, in sourceSpaceID: UUID) {
-        send(IncludeImportTabs(sourceSpaceID: sourceSpaceID, tabIDs: Array(tabIDs), included: isIncluded))
-    }
-
-    /// Brings the reviewed Space `sourceSpaceID` in on its own rather than in
-    /// a group with the Spaces it shared a session with.
-    func separate(_ sourceSpaceID: UUID) {
-        send(SeparateImportSpace(sourceSpaceID: sourceSpaceID))
-    }
-
     /// The reviewed Spaces that come into one group with `review`, in the
     /// review's order, as the import forms and joins groups. Empty when
     /// `review` does not come in.
@@ -413,11 +399,6 @@ final class BrowserOnboardingFlow {
 
     func duplicateDestinationName(for review: BrowserImportSpaceReview) -> String? {
         review.destinationSpaceID.flatMap { browser.spaceModel($0)?.settings.name }
-    }
-
-    /// The workspace's Spaces, which a reviewed Space may join.
-    var destinationSpaces: [SpaceModel] {
-        browser.workspaceModel?.spaces.models ?? []
     }
 
     // MARK: - Actions - Importing
@@ -541,14 +522,5 @@ final class BrowserOnboardingFlow {
         isChoosingDataAccess = false
         commitTask?.cancel()
         commitTask = nil
-    }
-
-    private func abandonImportPreparation() {
-        if isReading || isChoosingDataAccess {
-            operationGeneration &+= 1
-            importReadCoordinator.cancel()
-            isChoosingDataAccess = false
-        }
-        if state?.phase == .reading { send(CancelImportRead()) }
     }
 }

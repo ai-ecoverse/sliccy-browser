@@ -2,6 +2,7 @@
     import type { FolderState } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import FolderArtwork from "../FolderArtwork.svelte";
     import { PreviewState } from "../PreviewState.svelte";
@@ -31,7 +32,6 @@
         renaming,
         marked,
         held,
-        lifted,
         insertsBefore,
         aimedInto,
         onPress,
@@ -53,8 +53,6 @@
         /** Whether the row draws itself selected for tab actions, and whether the selection holds it. */
         marked: boolean;
         held: boolean;
-        /** Whether a lift carries this folder now. */
-        lifted: boolean;
         /** Whether a lift would land just above this row. */
         insertsBefore: boolean;
         /** Whether a lift aims to drop inside this collapsed folder. */
@@ -92,14 +90,13 @@
     aria-label={folder.title}
     aria-expanded={expanded}
     aria-owns={branch}
-    class={`sidebar-row folder-row${folder.isGroup ? " group-row" : ""}${hasTabsToClose ? " has-close-all" : ""}${marked ? " unit-selected" : ""}${lifted ? " lifted" : ""}${insertsBefore ? " drop-before" : ""}${aimedInto ? " drop-into" : ""}`}
+    class={`sidebar-row folder-row${folder.isGroup ? " group-row" : ""}${hasTabsToClose ? " has-close-all" : ""}${marked ? " unit-selected" : ""}${insertsBefore ? " drop-before" : ""}${aimedInto ? " drop-into" : ""}`}
     style={SidebarRowMotion.placement(depth, false)}
     style:--folder-tint={model.tint}
     data-row={folder.id}
     data-before-folder={folder.id}
     data-folder={folder.id}
     data-collapsed={String(!expanded)}
-    data-location={folder.location.name}
     {@attach elements.mount(SidebarItem.folder(folder.id))}
     aria-selected={held}
     {...renaming ? {} : PreviewState.shared.rowEvents(folder.id, "folder")}
@@ -108,14 +105,13 @@
     onkeydown={(event) => model.keyDown(event)}
     oncontextmenu={onContextMenu}
 >
-    {#if !folder.isGroup}
-        <FolderArtwork
-            symbol={folder.displaySymbol}
-            color={folder.displayColor}
-            tone={folder.inkTone}
-            expanded={!!expanded}
-        />
-    {/if}
+    <!-- A group's artwork shows only in a strip or down a rail, where its name has little room or none. -->
+    <FolderArtwork
+        symbol={folder.displaySymbol}
+        color={folder.displayColor}
+        tone={folder.inkTone}
+        expanded={!!expanded}
+    />
     {#if renaming}
         <RenameField initial={folder.title} placeholder={model.renamePlaceholder} onDone={onRenamed} />
     {:else}
@@ -130,9 +126,9 @@
             class="row-close folder-close-all"
             data-roving-action
             aria-label={model.closeName}
-            title={model.closing.tooltip}
             onpointerdown={(event) => model.stopRowGesture(event)}
             onclick={(event) => model.closeClicked(event)}
+            {@attach CommandTooltip.of(() => ({ title: model.closing.tooltip }))}
         >
             <SymbolIcon name={model.closing.symbol} role={glyphs.rowClose} />
         </button>
@@ -144,9 +140,9 @@
             data-roving-action
             aria-haspopup="menu"
             aria-label={model.actionsLabel}
-            title={model.actionsLabel}
             onpointerdown={(event) => model.stopRowGesture(event)}
             onclick={(event) => model.openActions(event)}
+            {@attach CommandTooltip.of(() => ({ title: model.actionsLabel }))}
         >
             <SymbolIcon name="ellipsis" role={glyphs.rowClose} />
         </button>

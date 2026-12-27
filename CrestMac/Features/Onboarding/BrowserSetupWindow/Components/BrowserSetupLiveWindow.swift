@@ -48,6 +48,7 @@ struct BrowserSetupLiveWindow: View {
             pages: copy.pages,
             chrome: copy.chrome,
             transientBrowsing: copy.transientBrowsing,
+            spaceSettingsPresentation: copy.spaceSettingsPresentation,
             initialSidebarWidth: Double(BrowserChromeLayout.sidebarIdealWidth),
             persistSidebarWidth: { _ in }
         )

@@ -39,6 +39,14 @@ extension BrowserStore {
         return BrowserTabRuntimeAssignment(tabID: tab.id, spaceID: space.id, profileID: space.profileID)
     }
 
+    /// Whether this window went to the Space it shows for the tab it shows
+    /// there, as for a link sent to that Space or a tab it followed. That tab
+    /// opens, while a Space entered for itself shows a Start Page in place of
+    /// a tab with no page.
+    var cameForTab: Bool {
+        windowModel?.cameForTab == true
+    }
+
     // MARK: - Actions - Reading
 
     /// Whether this window lays every Space it can show out over its pages,
@@ -81,18 +89,17 @@ extension BrowserStore {
 
     /// The Spaces this device is deleting, here or in the core.
     var deletingSpaceIDs: Set<UUID> {
-        family.locallyDeletingSpaceIDs.union(workspaceModel?.spaceDeletions.map(\.spaceID) ?? [])
+        family.locallyDeletingSpaceIDs.union(spaceModels.filter(\.isDeleting).map(\.id))
     }
 
     /// Whether this device is deleting the Space, here or in the core.
     func isDeleting(_ spaceID: UUID) -> Bool {
-        family.locallyDeletingSpaceIDs.contains(spaceID)
-            || workspaceModel?.spaceDeletions.contains { $0.spaceID == spaceID } == true
+        family.locallyDeletingSpaceIDs.contains(spaceID) || spaceModel(spaceID)?.isDeleting == true
     }
 
     /// Whether this window can run `command` now by what it shows. Commands
     /// that act on a page also ask the page's engine.
-    func allows(_ command: ShortcutCommand) -> Bool {
+    func allows(_ command: BrowserCommand) -> Bool {
         windowModel?.unavailableCommands.contains(command) == false
     }
 }

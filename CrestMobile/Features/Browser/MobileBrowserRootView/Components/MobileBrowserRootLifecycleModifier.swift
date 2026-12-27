@@ -124,6 +124,11 @@ struct MobileBrowserRootLifecycleModifier: ViewModifier {
             .onChange(of: model.lockedSpaceIDs, initial: true) { _, spaceIDs in
                 model.relockProtectedSpaces(spaceIDs)
             }
+            // The page leaves for the tab list, whose card of it shows it as
+            // it was left.
+            .onChange(of: model.navigation.compactShowsPage) { _, showsPage in
+                if !showsPage { model.pages.tabPictures.captureLeaving() }
+            }
     }
 
     private func synchronizeSelection(

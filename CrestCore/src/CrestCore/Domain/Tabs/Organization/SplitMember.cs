@@ -35,6 +35,16 @@ public readonly record struct SplitMember(Guid? Group, TabPlacement Placement, G
         return result;
     }
 
+    /// The split each of `arriving`, tabs an import places after `existing`,
+    /// joins: the one it asks for, where enough of that split's tabs still sit
+    /// together to show as one, or null for a tab left on its own.
+    public static IReadOnlyList<Guid?> Joining(IReadOnlyList<SplitMember> existing, IReadOnlyList<SplitMember> arriving) {
+        var repaired = Repair([.. existing, .. arriving]).Skip(existing.Count).ToArray();
+        var held = repaired.OfType<Guid>().CountBy(group => group).Where(count => count.Value >= SplitGroupState.MinimumMembers)
+            .Select(count => count.Key).ToHashSet();
+        return [.. repaired.Select(group => group is { } joined && held.Contains(joined) ? group : null)];
+    }
+
     /// An imported Space must already hold well-formed split runs. Repair
     /// would quietly rewrite a malformed archive; the import is refused
     /// instead, with `InvalidImport`.

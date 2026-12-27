@@ -7,8 +7,7 @@ struct BrowserGettingStartedTabAdapter: View {
 
     var body: some View {
         BrowserGettingStartedView(
-            state: runtime.model(BrowserGettingStartedState.self) { BrowserGettingStartedState() },
-            openURL: openURL
+            state: runtime.model(BrowserGettingStartedState.self) { BrowserGettingStartedState() }
         )
     }
 }

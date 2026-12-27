@@ -10,7 +10,7 @@
 
 <TabIconFace
     icon={icon.current}
-    symbol={props.tab.symbol}
+    symbol={icon.symbol}
     guide={icon.isGuide}
     size={props.size ?? 16}
     hidden={props.hidden}

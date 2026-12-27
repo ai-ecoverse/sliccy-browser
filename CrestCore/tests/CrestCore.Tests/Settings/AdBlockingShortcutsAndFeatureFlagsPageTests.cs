@@ -3,50 +3,18 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SettingsFixtures;
+
 namespace CrestCore.Tests;
 
 /// The Ad Blocking, Shortcuts and Feature Flags pages the core describes:
-/// which groups and rows each platform and engine offers in order, how
-/// blocking off disables every row below the level, how customizing a filter
-/// list puts Customized beside the level and gives its row a reset, and what
-/// every commit and validation query sends.
-public sealed partial class BrowserContractsTests {
+/// how blocking off disables every row below the level, how customizing a
+/// filter list puts Customized beside the level and gives its row a reset,
+/// which surfaces each platform and engine offers, and what every commit and
+/// validation query sends.
+public sealed class AdBlockingShortcutsAndFeatureFlagsPageTests {
     #region Actions - Ad Blocking
-
-    [Theory]
-    [MemberData(nameof(SettingsPlatforms))]
-    public void AdBlockingPageOffersItsSectionsInOrderWithPlatformFootnotes(string platformName) {
-        var platform = DevicePlatform.Named(platformName)!;
-        using var device = SettingsDevice(platform);
-
-        var page = SettingsPage(device, SettingsDestination.AdBlocking);
-
-        AssertLayout([
-            (SettingsSection.ContentBlockingLevel, [SettingsItem.ContentBlockingLevel]),
-            (SettingsSection.AdsAndTrackers, [SettingsItem.AdsAndTrackersFilterLists]),
-            (SettingsSection.RegionalFilterLists, [SettingsItem.RegionalFilterLists]),
-            (SettingsSection.AnnoyancesFilterLists, [SettingsItem.AnnoyancesFilterLists]),
-            (SettingsSection.FilterListUpdates, [SettingsItem.FilterListUpdates]),
-            (SettingsSection.CustomFilterLists, [SettingsItem.CustomFilterLists]),
-            (SettingsSection.CustomFilters, [SettingsItem.CustomFilters]),
-            (SettingsSection.BlockingSites, [SettingsItem.BlockingSites])
-        ], page);
-        Assert.Equal(new SettingsContentBlockingLevelSummaryText(ContentBlockingLevel.Balanced),
-            Section(page, SettingsSection.ContentBlockingLevel).Footer);
-        Assert.Null(Row(page, SettingsItem.ContentBlockingLevel).Subtitle);
-        Assert.Equal(new SettingsFootnoteText(SettingsFootnote.CustomFilterListsSubscribe),
-            Section(page, SettingsSection.CustomFilterLists).Footer);
-        Assert.Equal(
-            new SettingsFootnoteText(platform == DevicePlatform.Windows
-                ? SettingsFootnote.CustomFiltersPlain
-                : SettingsFootnote.CustomFiltersWithBlockElement),
-            Section(page, SettingsSection.CustomFilters).Footer);
-        Assert.Equal(
-            new SettingsFootnoteText(platform == DevicePlatform.Windows
-                ? SettingsFootnote.BlockingSitesFromSiteControls
-                : SettingsFootnote.BlockingSitesFromPageMenu),
-            Section(page, SettingsSection.BlockingSites).Footer);
-    }
 
     [Fact]
     public void AdBlockingLevelCommitsChangeLevelAndDisableRowsBelowWhenOff() {
@@ -80,19 +48,20 @@ public sealed partial class BrowserContractsTests {
     public void CustomizingAFilterListNotesCustomizedOnTheLevelWhoseResetChoosesTheLevelAgain() {
         using var device = SettingsDevice(DevicePlatform.Windows);
         var level = Row(SettingsPage(device, SettingsDestination.AdBlocking), SettingsItem.ContentBlockingLevel);
-        Assert.Equal((null, null), (level.Note, level.Reset));
+        var note = new SettingsRowNote(new SettingsLabelText(SettingsLabel.Customized), Applies: false, KeepsRoom: true);
+        Assert.Equal((note, null), (level.Note, level.Reset));
 
         device.Send(new SetFilterList(FilterList.EasyList, IsOn: false));
         var customized = Row(SettingsPage(device, SettingsDestination.AdBlocking), SettingsItem.ContentBlockingLevel);
 
-        Assert.Equal(new SettingsLabelText(SettingsLabel.Customized), customized.Note);
+        Assert.Equal(note with { Applies = true }, customized.Note);
         Assert.Null(customized.Subtitle);
         var resetIntent = Assert.IsType<SettingsImmediateCommit>(customized.Reset).Intent;
         Assert.Equal(new SetContentBlockingLevel(ContentBlockingLevel.Balanced), resetIntent);
 
         device.Send(resetIntent);
         var restored = Row(SettingsPage(device, SettingsDestination.AdBlocking), SettingsItem.ContentBlockingLevel);
-        Assert.Equal((null, null), (restored.Note, restored.Reset));
+        Assert.Equal((note, null), (restored.Note, restored.Reset));
     }
 
     [Fact]
@@ -131,37 +100,18 @@ public sealed partial class BrowserContractsTests {
         Assert.Empty(SettingsPage(mobile, SettingsDestination.Shortcuts).Sections);
     }
 
+    /// The Windows key's shortcuts are the system's, and ⌃ is a key like any other on a Mac.
     [Fact]
-    public void CheckingShortcutAssignmentReturnsImmediateCommitConfirmationOrWarning() {
+    public void AShortcutNeverHoldsTheWindowsKey() {
+        var keys = new KeyCombination("4", IsSpecialKey: false, ShortcutModifiers.Command | ShortcutModifiers.Control);
         using var windows = SettingsDevice(DevicePlatform.Windows);
-
-        // Free chord returns an immediate AssignShortcut commit.
-        var freeKeys = new KeyCombination("r", IsSpecialKey: false, ShortcutModifiers.Option | ShortcutModifiers.Shift);
-        var accepted = Assert.IsType<ShortcutAssignmentAccepted>(
-            windows.Query(new CheckShortcutAssignment(ShortcutCommand.ReloadPage, freeKeys, "Alt+Shift+R")));
-        var assign = Assert.IsType<SettingsImmediateCommit>(accepted.Commit);
-        Assert.Equal(new AssignShortcut(ShortcutCommand.ReloadPage, freeKeys), assign.Intent);
-
-        // Chord held by another command returns a confirmed ReassignShortcut commit.
-        var newTabKeys = new KeyCombination("t", IsSpecialKey: false, ShortcutModifiers.Command);
-        var conflict = Assert.IsType<ShortcutAssignmentAccepted>(
-            windows.Query(new CheckShortcutAssignment(ShortcutCommand.ReloadPage, newTabKeys, "Ctrl+T")));
-        var confirm = Assert.IsType<SettingsConfirmedCommit>(conflict.Commit);
-        Assert.Equal(new ReassignShortcut(ShortcutCommand.ReloadPage, newTabKeys), confirm.Intent);
-        Assert.Equal(new SettingsLabelText(SettingsLabel.ShortcutAlreadyInUse), confirm.Title);
-        Assert.Equal(new SettingsLabelText(SettingsLabel.ReplaceExistingShortcut), confirm.ConfirmTitle);
-
-        // Unusable chord (or Windows key on Windows) returns the platform's warning.
-        var winKey = new KeyCombination("r", IsSpecialKey: false, ShortcutModifiers.Control);
-        var rejectedWindows = Assert.IsType<ShortcutAssignmentRejected>(
-            windows.Query(new CheckShortcutAssignment(ShortcutCommand.ReloadPage, winKey, "Win+R")));
-        Assert.Equal(new SettingsLabelText(SettingsLabel.InvalidShortcutWithCtrl), rejectedWindows.Message);
+        Assert.Equal(new InvalidShortcut(keys), Assert.Throws<Rejected>(() =>
+            windows.Send(new AssignShortcut(BrowserCommand.ReloadPage, keys))).Rejection);
+        Assert.IsType<InvalidShortcut>(Assert.Throws<Rejected>(() =>
+            windows.Send(new AssignNumberedShortcuts(NumberedSelectionTarget.Tab, keys.Modifiers, TakesKeys: true))).Rejection);
 
         using var mac = SettingsDevice(DevicePlatform.Desktop);
-        var plainKey = new KeyCombination("r", IsSpecialKey: false, ShortcutModifiers.None);
-        var rejectedMac = Assert.IsType<ShortcutAssignmentRejected>(
-            mac.Query(new CheckShortcutAssignment(ShortcutCommand.ReloadPage, plainKey, "R")));
-        Assert.Equal(new SettingsLabelText(SettingsLabel.InvalidShortcutWithCommand), rejectedMac.Message);
+        mac.Send(new ReassignShortcut(BrowserCommand.ReloadPage, keys));
     }
 
     #endregion

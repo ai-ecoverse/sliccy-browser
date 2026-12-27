@@ -12,12 +12,19 @@ extension MobileBrowserRootContent {
         return model.isPaletteSourceAvailable(source)
     }
 
+    /// Whether a wide window shows its address field, in a bar or in a
+    /// presented sidebar that holds it.
+    private var isAddressOnScreen: Bool {
+        guard let placement = model.windowLayout.current else { return navigation.regularSidebarIsPresented }
+        return placement.showsAddress || navigation.regularSidebarIsPresented && placement.sidebarHoldsAddress
+    }
+
     /// Which side of the field-to-palette morph holds the shared identity.
     /// Only the regular sidebar sits beside the overlay palette.
     var commandPaletteHandoff: BrowserCommandPaletteHandoff {
         .resolve(
             isPaletteShown: isCommandPaletteShown,
-            isFieldOnScreen: navigation.regularSidebarIsPresented,
+            isFieldOnScreen: isAddressOnScreen,
             animates: BrowserCommandSurfaceMorph.animatesCommandPalette(reduceMotion: reduceMotion)
         )
     }

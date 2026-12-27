@@ -89,11 +89,13 @@ struct BrowserDownloadThumbnail: View {
 
     // MARK: - Variables
 
-    let download: DownloadState
+    let row: DownloadRowPresentation
     let style: Style
 
     @Environment(\.displayScale) private var displayScale
     @State private var picture: Picture?
+
+    private var download: DownloadState { row.download }
 
     var body: some View {
         content
@@ -141,7 +143,7 @@ struct BrowserDownloadThumbnail: View {
                 .frame(width: style.iconSize, height: style.iconSize)
                 .transition(.opacity)
         } else {
-            BrowserDownloadStatusIcon(item: download)
+            BrowserDownloadStatusIcon(row: row)
                 .font(.system(size: style.glyphSize, weight: .medium))
                 .foregroundStyle(.secondary)
                 .frame(width: style.iconSize, height: style.iconSize)

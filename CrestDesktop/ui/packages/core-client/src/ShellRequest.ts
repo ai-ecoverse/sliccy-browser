@@ -34,6 +34,7 @@ export class ShellRequest {
     public static readonly configurePageSpelling = new ShellRequest("configurePageSpelling");
     public static readonly pageZoom = new ShellRequest("pageZoom");
     public static readonly window = new ShellRequest("window");
+    public static readonly trackCaptionPointer = new ShellRequest("trackCaptionPointer");
     public static readonly maximizeButtonBounds = new ShellRequest("maximizeButtonBounds");
     public static readonly taskbarProgress = new ShellRequest("taskbarProgress");
     public static readonly taskbarCommands = new ShellRequest("taskbarCommands");
@@ -113,6 +114,7 @@ export class ShellRequest {
         ShellRequest.pageZoom,
         ShellRequest.window,
         ShellRequest.maximizeButtonBounds,
+        ShellRequest.trackCaptionPointer,
         ShellRequest.taskbarProgress,
         ShellRequest.taskbarCommands,
         ShellRequest.downloadDestination,

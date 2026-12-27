@@ -52,14 +52,14 @@ public sealed class SetupSpaceMenuAction {
     private readonly Func<SetupSpaceMenuSubject, bool> offers;
 
     /// What choosing the row does, in the turn it was chosen in.
-    private readonly Action<SetupSpaceMenuSubject, MenuTurn> perform;
+    private readonly Action<SetupSpaceMenuSubject, CommandTurn> perform;
 
     #endregion
 
     #region Constructors
 
     private SetupSpaceMenuAction(string name, MenuLabel label, string symbol, Func<SetupSpaceMenuSubject, bool> offers,
-        Action<SetupSpaceMenuSubject, MenuTurn> perform, bool isDestructive = false) {
+        Action<SetupSpaceMenuSubject, CommandTurn> perform, bool isDestructive = false) {
         Name = name;
         Label = label;
         Symbol = symbol;
@@ -98,7 +98,7 @@ public sealed class SetupSpaceMenuAction {
         : null;
 
     /// Does what choosing the row asks, when `subject`'s menu still holds it.
-    internal void Run(SetupSpaceMenuSubject subject, MenuTurn turn) {
+    internal void Run(SetupSpaceMenuSubject subject, CommandTurn turn) {
         if (offers(subject)) perform(subject, turn);
     }
 

@@ -8,7 +8,7 @@ struct BrowserExtensionInstallSpacesPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CrestSpacing.large) {
-            Button("Back", systemImage: "chevron.left", action: goBack)
+            Button("Back", systemImage: "chevron.backward", action: goBack)
             Text("Install in Other Spaces")
                 .font(.title2.bold())
             Text("This extension will be installed in \(primarySpaceName). Select any additional Spaces below.")

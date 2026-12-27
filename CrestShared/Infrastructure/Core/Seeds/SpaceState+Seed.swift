@@ -62,11 +62,4 @@ extension SpaceState.Seed {
         draft.settings.name = name
         return draft
     }
-
-    // MARK: - Actions - Reading
-
-    /// The tab the seed holds open with this identity.
-    func tab(id: UUID) -> TabState.Seed? {
-        tabs.first { $0.id == id }
-    }
 }

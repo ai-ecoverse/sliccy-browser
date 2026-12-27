@@ -14,7 +14,7 @@ public sealed record StageLink(Guid PageId, Guid SourcePageId, Guid StagedLinkId
     /// same engine and profile as its source that has loaded nothing yet can
     /// take the link, whether or not its engine created it already; the
     /// engine checks the link still applies when the page loads.
-    internal override void Apply(Pages pages, PageTurn turn) {
+    internal override void Apply(Pages pages, CoreTurn turn) {
         var page = pages.Known(PageId);
         var source = pages.Known(SourcePageId);
         if (!ReferenceEquals(page.Engine, source.Engine) || page.ProfileId != source.ProfileId || !page.AwaitsFirstLoad)

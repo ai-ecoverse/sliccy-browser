@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record SetSearchProviderEnabled(BuiltInSearchProvider Provider, bool IsEnabled) : SearchCatalogIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseSearchCatalog(turn.Changes, catalog => catalog.Enabling(Provider, IsEnabled));
 
     #endregion

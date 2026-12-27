@@ -2,10 +2,10 @@ import SwiftUI
 
 /// The one place every Look and Feel choice on this device goes back at once.
 struct BrowserLookAndFeelResetFooter: View {
-    /// What this shell puts back alongside the shared choices: window
-    /// transparency and Space page motion on the desktop, the app icon on both.
-    var resetAppearance: (() -> Void)? = nil
-    var resetPlatformChoices: () -> Void = {}
+    /// Puts back every appearance choice the core keeps.
+    let resetAppearance: () -> Void
+    /// Puts back the app icon, which the platform keeps.
+    let resetAppIcon: () -> Void
 
     @State private var confirmsReset = false
 
@@ -16,6 +16,7 @@ struct BrowserLookAndFeelResetFooter: View {
                 Button("Reset All…") { confirmsReset = true }
                     .accessibilityIdentifier("reset-look-and-feel")
             }
+            .crestFormRowButtons()
             .confirmationDialog(
                 "Reset all Look and Feel settings?",
                 isPresented: $confirmsReset,
@@ -32,10 +33,7 @@ struct BrowserLookAndFeelResetFooter: View {
     }
 
     private func reset() {
-        if let resetAppearance { resetAppearance() } else { BrowserLookAndFeelDefaults.resetAll() }
-        resetPlatformChoices()
-        // A platform choice kept in the store, such as the sidebar's hover
-        // area, is written at once too.
-        BrowserDeviceAppearanceStore.shared.saveNow()
+        resetAppearance()
+        resetAppIcon()
     }
 }

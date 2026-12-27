@@ -29,18 +29,20 @@ public sealed record TidyTabs(Guid WorkspaceId, Guid SpaceId, IReadOnlyList<Tidy
             foreach (var topic in Topics) {
                 var title = NativeSessionAuthority.FolderTitle(topic.Title);
                 var name = FolderState.MatchKey(title);
+                var isNew = false;
                 if (!groupsByName.TryGetValue(name, out var groupId)) {
                     if (edited.Folders.FirstOrDefault(folder => folder.TakesTidyTopic(name)) is { } made) {
                         groupId = made.Id;
                         edited.CollapseFolder(groupId, collapsed: false, turn.Now);
                     } else {
                         groupId = turn.Ids.Next();
+                        isNew = true;
                         edited.AddFolder(groupId, title, TabPlacement.Current, isGroup: true, madeByTidy: true);
                         edited.SetFolderColor(groupId, FolderState.DefaultColor);
                     }
                     if (name.Length > 0) groupsByName[name] = groupId;
                 }
-                edited.FileTabs(topic.TabIds, TabPlacement.Current, groupId, turn.Now);
+                edited.FileTabs(topic.TabIds, TabPlacement.Current, groupId, turn.Now, isNew: isNew);
             }
         });
 

@@ -9,7 +9,7 @@ public sealed record StagedLinkUnavailable(Guid PageId) : PageEvent(PageId) {
     #region Actions - Pages
 
     /// The page stops heading there and shows what it had.
-    internal override void Apply(Pages pages, Page page, PageTurn turn) => pages.Update(page, turn.Changes, page.CancelLoad);
+    internal override void Apply(Pages pages, Page page, CoreTurn turn) => pages.Update(page, turn.Changes, page.CancelLoad);
 
     #endregion
 }

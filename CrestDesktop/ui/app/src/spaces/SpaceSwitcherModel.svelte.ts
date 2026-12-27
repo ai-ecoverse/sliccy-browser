@@ -1,7 +1,7 @@
 import { type Snippet, untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 
-import { SpacePickerLabel, type SpaceState } from "@crest/contracts";
+import { BrowserCommand, NumberedSelectionTarget, SpacePickerLabel, type SpaceState } from "@crest/contracts";
 import { motion as tokens } from "@crest/design";
 
 import { Timed } from "../animation/Timed";
@@ -217,6 +217,13 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
         return space.id === this.restingId;
     }
 
+    /** The command that shows the Space at `index` by its number, or null past the last number. */
+    public selecting(index: number): BrowserCommand | null {
+        const isSelecting = ({ selects, number }: BrowserCommand): boolean =>
+            selects === NumberedSelectionTarget.space && number === index + 1;
+        return BrowserCommand.all.find(isSelecting) ?? null;
+    }
+
     /** The Mac's value and hint for a Space's accessible segment. */
     public description(locked: boolean, selected: boolean): string {
         const label = selected
@@ -280,12 +287,12 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
 
     // #region Actions - Track layout
 
-    /** BrowserSpaceIconSizing.automatic: the largest step from 1 down to 0.3 at which every Space fits. */
+    /** SpaceIconSizing.automatic, as the Mac fits them: the largest step from 1 down to half size at which every Space fits. */
     private fittedScale(baseWidth: number, count: number, width: number, appearance: WindowAppearance): number {
         if (!appearance.current.spaceIconSizing.fitsStrip && !appearance.current.shownSpaceIcons.showsDots)
             return appearance.current.spaceIconScale;
         let narrowest = { scale: 1, width: Infinity };
-        for (let percent = 100; percent >= 30; percent -= 5) {
+        for (let percent = 100; percent >= 50; percent -= 5) {
             const candidate = new SpacePickerMetrics(baseWidth, percent / 100).contentWidth(count);
             if (candidate <= width) return percent / 100;
             if (candidate < narrowest.width) narrowest = { scale: percent / 100, width: candidate };
@@ -296,7 +303,9 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
     /** The width the picker has between the utilities, reserving the larger side on both so it stays centred. */
     private pickerViewportWidth(available: number, leading: number, trailing: number): number {
         const reservation = (width: number): number => (width > 0 ? width + SpaceSwitcherModel.stripSpacing : 0);
-        const content = Math.max(0, available - 2 * SpaceSwitcherModel.stripHorizontalInset);
+        // Alone in its row's room, the picker takes all of it.
+        const inset = leading > 0 || trailing > 0 ? SpaceSwitcherModel.stripHorizontalInset : 0;
+        const content = Math.max(0, available - 2 * inset);
         return Math.max(0, content - 2 * Math.max(reservation(leading), reservation(trailing)));
     }
 

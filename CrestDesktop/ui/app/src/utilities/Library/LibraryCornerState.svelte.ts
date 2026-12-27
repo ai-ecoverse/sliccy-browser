@@ -2,31 +2,28 @@ import { tick, untrack } from "svelte";
 
 import {
     AcknowledgeDownload,
+    DesignSpacing,
     type DownloadBadgeState,
     DownloadDestination,
+    type DownloadRowPresentation,
     type DownloadState,
-    type DownloadUtilityRow,
-    UtilityFilter,
-    type UtilityList,
+    LayoutEdge,
     UtilitySurface,
 } from "@crest/contracts";
-import { motion as tokens, spacing } from "@crest/design";
+import { motion as tokens } from "@crest/design";
 
 import type { Timing } from "../../animation/MotionTypes";
 import { Timed } from "../../animation/Timed";
-import { CoreAnswer } from "../../core/CoreAnswer.svelte";
 import type { Downloads } from "../../Downloads.svelte";
 import type { Session } from "../../Session";
 import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresenter";
 import { DownloadRowMenus } from "../../shell/DownloadsPanel/DownloadRowMenus";
 import { SpaceAccess } from "../../spaces/SpaceAccess";
-import { UtilityListModel } from "../UtilityListModel.svelte";
 import type { UtilityPresentation } from "../UtilityPresentation.svelte";
 import { BadgeAppearance } from "./BadgeAppearance";
 import { DownloadFilesOnDisk } from "./DownloadFilesOnDisk.svelte";
 import type { DownloadHand } from "./DownloadPickUp.svelte";
 import { DownloadThumbnailStyle } from "./DownloadThumbnailStyle";
-import { LibraryCornerRows } from "./LibraryCornerRows";
 import { LibraryFlyoutPresentation } from "./LibraryFlyoutPresentation.svelte";
 
 // #region Types
@@ -67,9 +64,8 @@ interface PileMoment {
  * seen (`AcknowledgeDownload`), so the next new file comes to the top of the
  * pile. Each piled file is one picture wherever it goes: it rises out of the
  * pile into its row as the list opens, growing and straightening, and
- * settles back as the list closes. The rows' words are the core's, from the
- * Space's Downloads list (`UtilityList`), asked while there is a pile or the
- * pointer comes to the button.
+ * settles back as the list closes. Each file and row is drawn from the row
+ * its download's latest change carried.
  */
 export class LibraryCornerState {
     // #region Static Variables
@@ -89,13 +85,16 @@ export class LibraryCornerState {
     ];
 
     /** The room between the list and the button it stands above. */
-    private static readonly gap = spacing.extraSmall;
+    private static readonly gap = DesignSpacing.extraSmall.points;
 
     /** The room between the list's edge and its rows, as a sidebar layer holds its rows. */
-    private static readonly inset = spacing.extraSmall;
+    private static readonly inset = DesignSpacing.extraSmall.points;
 
     /** How far the list's edges lie in from the sidebar's, as its other layers do. */
-    private static readonly margin = spacing.small;
+    private static readonly margin = DesignSpacing.small.points;
+
+    /** How wide the list is where no sidebar gives it its width: a standard sidebar's layers. */
+    private static readonly listWidth = LayoutEdge.standardSideWidth - 2 * LibraryCornerState.margin;
 
     /** The badge's return once the files have settled back onto the pile. */
     private static readonly badgeReturn = {
@@ -111,7 +110,6 @@ export class LibraryCornerState {
     private readonly presentation: UtilityPresentation;
     private readonly menus: CoreMenuPresenter;
     private readonly source: LibraryCornerSource;
-    private readonly rowsAnswer: CoreAnswer<UtilityList>;
     private readonly filesOnDisk: DownloadFilesOnDisk;
     private readonly placeElements = new Map<string, HTMLElement>();
     private readonly pictureElements = new Map<string, HTMLElement>();
@@ -121,13 +119,14 @@ export class LibraryCornerState {
     private moment: PileMoment | null = null;
     private frame = $state.raw<DOMRectReadOnly | null>(null);
     private room = $state(0);
-    private lastRowHeight = $state(0);
+    private roomAcross = $state(0);
+    private nearRowHeight = $state(0);
+    /** Whether the corner lies over the whole window, its button in a bar, rather than over the sidebar. */
+    private spansWindow = $state(false);
     private measuredPlaces = $state.raw<ReadonlyMap<string, DOMRectReadOnly>>(new Map());
 
     /** Whether the list of recent downloads shows, and what the hand is doing with the corner's files. */
     public readonly flyout = new LibraryFlyoutPresentation();
-
-    private readonly spaceId = $derived.by(() => this.presentation.space?.id ?? null);
 
     private readonly isLocked = $derived.by(() => {
         const space = this.presentation.space;
@@ -152,22 +151,20 @@ export class LibraryCornerState {
     /** Whether the button has downloads to list when the pointer rests on it. */
     public readonly listsDownloads = $derived(this.listedIds.length > 0);
 
-    private readonly wantsRows = $derived(
-        this.hasPile || (this.listsDownloads && (this.flyout.isOnButton || this.flyout.isShown)),
-    );
+    /** The piled files, newest first. */
+    public readonly stacked: readonly DownloadRowPresentation[] = $derived(this.rowsFor(this.stackedIds));
 
-    /** The core's row for each download of the shown Space, by id. */
-    private readonly rowsById = $derived.by(() =>
-        LibraryCornerRows.of(
-            this.rowsAnswer.answeredQuestion?.spaceId === this.spaceId ? this.rowsAnswer.current : null,
-        ),
-    );
+    /** Whether the list hangs under the button, in the top half of what the corner lies over, rather than above it. */
+    public readonly opensDown: boolean = $derived.by(() => {
+        const frame = this.frame;
+        return frame !== null && frame.y + frame.height / 2 < this.room / 2;
+    });
 
-    /** The piled files whose rows the core has given, newest first. */
-    public readonly stacked: readonly DownloadUtilityRow[] = $derived(this.rowsFor(this.stackedIds));
-
-    /** The rows of the list from the top, so the file nearest the button stands lowest. */
-    public readonly rows: readonly DownloadUtilityRow[] = $derived(this.rowsFor(this.listedIds).reverse());
+    /** The rows of the list from the top, the newest file nearest the button. */
+    public readonly rows: readonly DownloadRowPresentation[] = $derived.by(() => {
+        const newestFirst = this.rowsFor(this.listedIds);
+        return this.opensDown ? newestFirst : newestFirst.reverse();
+    });
 
     /** What the rows' words are laid out by, in the shown Space. */
     public readonly rowMenus: DownloadRowMenus | null = $derived.by(() => {
@@ -201,13 +198,38 @@ export class LibraryCornerState {
         return this.frame;
     }
 
-    /** How far up from the layer's bottom the list's bottom lies. */
-    public get listBottom(): number {
+    /** How far down from the layer's top a list that hangs under the button starts, or null for one above it. */
+    public get listTop(): number | null {
         const frame = this.frame;
+        if (!frame || !this.opensDown) return null;
+        const { gap, inset, margin } = LibraryCornerState;
+        return this.hasPile
+            ? Math.max(frame.y + frame.height / 2 - this.nearRowHeight / 2 - inset, margin)
+            : frame.y + frame.height + gap;
+    }
+
+    /** Where a list over the window starts across it, about its button, or null for one as wide as the sidebar. */
+    public get listLeft(): number | null {
+        const frame = this.frame;
+        if (!frame || !this.spansWindow) return null;
+        const { margin, listWidth } = LibraryCornerState;
+        const start = frame.x + frame.width / 2 - listWidth / 2;
+        return Math.max(margin, Math.min(start, this.roomAcross - listWidth - margin));
+    }
+
+    /** How wide the list is over the window, or null for one as wide as the sidebar. */
+    public get listWidth(): number | null {
+        return this.spansWindow ? LibraryCornerState.listWidth : null;
+    }
+
+    /** How far up from the layer's bottom a list above the button ends, or null for one under it. */
+    public get listBottom(): number | null {
+        const frame = this.frame;
+        if (this.opensDown) return null;
         if (!frame) return 0;
         const { gap, inset, margin } = LibraryCornerState;
         const bottom = this.hasPile
-            ? Math.min(frame.y + frame.height / 2 + this.lastRowHeight / 2 + inset, this.room - margin)
+            ? Math.min(frame.y + frame.height / 2 + this.nearRowHeight / 2 + inset, this.room - margin)
             : frame.y - gap;
         return Math.max(0, this.room - bottom);
     }
@@ -300,7 +322,6 @@ export class LibraryCornerState {
         this.presentation = presentation;
         this.menus = menus;
         this.source = source;
-        this.rowsAnswer = new CoreAnswer(session, () => this.rowsQuestion());
         const unseen = (): readonly string[] => this.unseenIds;
         const flyout = this.flyout;
         this.filesOnDisk = new DownloadFilesOnDisk({
@@ -379,24 +400,18 @@ export class LibraryCornerState {
     }
 
     /** Whether `row`'s file lies on the pile, which draws its picture over its row. */
-    public isPiled(row: DownloadUtilityRow): boolean {
-        return this.stackedIds.includes(row.id);
+    public isPiled(row: DownloadRowPresentation): boolean {
+        return this.stackedIds.includes(row.download.id);
     }
 
     private download(downloadId: string | undefined): DownloadState | null {
         if (downloadId === undefined) return null;
-        this.session.coreVersion;
-        return this.session.core.state.downloads.find((download) => download.id === downloadId) ?? null;
+        return this.session.state.downloadRows.get(downloadId)?.download ?? null;
     }
 
-    private rowsFor(ids: readonly string[]): DownloadUtilityRow[] {
-        return ids.flatMap((id) => this.rowsById.get(id) ?? []);
-    }
-
-    private rowsQuestion(): UtilityList | null {
-        const spaceId = this.spaceId;
-        if (spaceId === null || !this.wantsRows) return null;
-        return UtilityListModel.question(this.session, spaceId, UtilitySurface.downloads, UtilityFilter.everything, "");
+    private rowsFor(ids: readonly string[]): DownloadRowPresentation[] {
+        const rows = this.session.state.downloadRows;
+        return ids.flatMap((id) => rows.get(id) ?? []);
     }
 
     // #endregion
@@ -430,6 +445,7 @@ export class LibraryCornerState {
     /** Lays the corner over `layer`, the sidebar it covers, measuring where the button lies in it as either moves. */
     public attachLayer(layer: HTMLElement): () => void {
         this.layer = layer;
+        this.spansWindow = layer.closest(".sidebar") === null;
         $effect(() => {
             const button = this.presentation.triggerButton;
             const observer = new ResizeObserver(() => this.measure());
@@ -499,8 +515,9 @@ export class LibraryCornerState {
         if (!frame || frame.x !== x || frame.y !== y || frame.width !== width || frame.height !== height)
             this.frame = new DOMRectReadOnly(x, y, width, height);
         this.room = origin.height;
+        this.roomAcross = origin.width;
         const rows = this.list?.querySelectorAll<HTMLElement>("[data-library-flyout-row]");
-        this.lastRowHeight = rows?.[rows.length - 1]?.offsetHeight ?? 0;
+        this.nearRowHeight = rows?.[this.opensDown ? 0 : rows.length - 1]?.offsetHeight ?? 0;
         const places = new Map<string, DOMRectReadOnly>();
         for (const [id, place] of this.placeElements) {
             if (!place.isConnected) continue;

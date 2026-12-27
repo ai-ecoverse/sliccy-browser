@@ -19,33 +19,31 @@ public sealed record DeveloperCaptureMenu(CommandContext Context, bool OffersIma
 
     #region Actions - Answering
 
-    internal override MenuAnswer Answer(CrestApp app) {
-        var run = CommandExecution.Create(app, Context, new ChangeFeed());
-        return new(Rows(run, OffersImageClipboard));
-    }
+    internal override MenuAnswer Answer(CrestApp app) =>
+        new(Rows(new CommandPlace(app, Context), OffersImageClipboard));
 
     internal static DeveloperCaptureControl? Control(DevicePlatform platform) =>
         platform.SupportsDeveloperToolbar && platform.Pages.SupportsFullPageCapture ? Window : null;
 
-    internal static MenuSubmenuRow? Submenu(CommandExecution run, bool offersImageClipboard) {
-        if (Control(run.App.Device.Platform) is not { } control) return null;
-        var rows = Rows(run, offersImageClipboard);
+    internal static MenuSubmenuRow? Submenu(CommandPlace place, bool offersImageClipboard) {
+        if (Control(place.App.Device.Platform) is not { } control) return null;
+        var rows = Rows(place, offersImageClipboard);
         return new(new MenuLiteralTitle(control.Title), new SymbolMenuIcon(control.Symbol), rows,
             IsEnabled: rows.Any(row => row.IsEnabled));
     }
 
-    private static IReadOnlyList<MenuActionRow> Rows(CommandExecution run, bool offersImageClipboard) {
-        if (Control(run.App.Device.Platform) is null) return [];
-        bool canCapture = PageFor(run) is not null;
+    private static IReadOnlyList<MenuActionRow> Rows(CommandPlace place, bool offersImageClipboard) {
+        if (Control(place.App.Device.Platform) is null) return [];
+        bool canCapture = PageFor(place) is not null;
         return [.. DeveloperCaptureAction.All
             .Where(action => action.IsOffered(offersImageClipboard))
             .Select(action => action.Row(canCapture))];
     }
 
-    internal static CommandPage? PageFor(CommandExecution run) {
-        var platform = run.App.Device.Platform;
-        if (Control(platform) is null || run.IsShownSpaceLocked
-            || run.CommandPage is not { } page || !page.Supports(EngineCapability.FullPageCapture)) return null;
+    internal static CommandPage? PageFor(CommandPlace place) {
+        var platform = place.App.Device.Platform;
+        if (Control(platform) is null || place.IsShownSpaceLocked
+            || place.CommandPage is not { } page || !page.Supports(EngineCapability.FullPageCapture)) return null;
         bool hasSubject = page.Live.Failure is not null
             ? platform.Pages.SupportsFailureCapture
             : page is { HasDocument: true, Live.Url: not null };

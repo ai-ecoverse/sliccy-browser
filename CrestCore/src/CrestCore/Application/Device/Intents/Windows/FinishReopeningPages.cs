@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record FinishReopeningPages : WindowIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) => device.FinishReopeningPages();
+    internal override void Apply(Device device, CoreTurn turn) => device.FinishReopeningPages();
 
     #endregion
 }

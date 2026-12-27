@@ -1,10 +1,10 @@
 import {
+    BrowserCommand,
     CollapseFolder,
     ExpandSavedTabs,
     FolderMenuChoice,
     type FolderState,
     PagePhase,
-    ShortcutCommand,
     ShowTab,
     SidebarChromeLabel,
     type SpaceState,
@@ -63,14 +63,15 @@ export class SpaceBoardCardSidebar implements SidebarPageOwner, SidebarPageHost 
     private readonly text = TextFormat.shared;
 
     public readonly utilities = null;
+    public readonly libraryHeadsWithSearch = false;
 
     /** A new tab would take the person out of the Space manager (Mac `capabilities.opensNewTabs = false`). */
     public readonly opensNewTabs = false;
 
-    /** The pinned extensions act on the page the window shows, which the board covers. */
-    public readonly showsExtensions = false;
-
     public readonly captionsSavedTabs = false;
+
+    /** A card keeps the Space's own pieces in their usual order, whatever the window's layout does with them. */
+    public readonly layout = null;
 
     public readonly extensionPageKey = "";
 
@@ -87,7 +88,7 @@ export class SpaceBoardCardSidebar implements SidebarPageOwner, SidebarPageHost 
     }
 
     public get newTabLabel(): string {
-        return ShortcutCommand.newTab.title;
+        return BrowserCommand.newTab.title;
     }
 
     public get savedCaption(): string {
@@ -139,24 +140,6 @@ export class SpaceBoardCardSidebar implements SidebarPageOwner, SidebarPageHost 
         return SpaceAccess.shared.isLocked(this.session.core, this.card());
     });
 
-    /** The folders, and the folders inside them, that the board's lift carries from this card. */
-    private readonly liftedFolders = $derived.by(() => {
-        const lift = this.input.drag.lift;
-        const carried = lift?.item.carried;
-        const found = new Set<string>(carried ? carried.folderIds : lift?.item.kind.opensList ? [lift.item.id] : []);
-        const folders = this.card().folders;
-        for (let grew = found.size > 0; grew;) {
-            grew = false;
-            for (const folder of folders) {
-                if (folder.parentId && found.has(folder.parentId) && !found.has(folder.id)) {
-                    found.add(folder.id);
-                    grew = true;
-                }
-            }
-        }
-        return found;
-    });
-
     // #endregion
 
     // #region Constructors
@@ -188,11 +171,10 @@ export class SpaceBoardCardSidebar implements SidebarPageOwner, SidebarPageHost 
             this.rows,
             true,
             cards,
-            this.input.drag.lift,
+            this.input.drag.current,
             renames ? this.owner.renamedTab : null,
             renames ? this.owner.renamedFolder : null,
             this.input.shaken,
-            this.liftedFolders,
             space.settings.isSavedTabsExpanded,
             false,
             false,
@@ -219,16 +201,14 @@ export class SpaceBoardCardSidebar implements SidebarPageOwner, SidebarPageHost 
         return isShown;
     }
 
-    /** Whether `tabId` is carried by the board's lift. */
-    public isLifted(tabId: string): boolean {
-        const lift = this.input.drag.lift;
-        const carried = lift?.item.carried;
-        return carried ? carried.tabIds.includes(tabId) : !!lift && !lift.item.kind.opensList && lift.item.id === tabId;
+    /** Whether the board's lift takes the row out of its list. */
+    public isLifted(rowId: string): boolean {
+        return this.input.drag.hides(rowId);
     }
 
     /** Whether the board's lift aims at the gap in this card's list, its own Space's when the gap names none. */
     public isGapAt(section: TabPlacement, folderId: string | null, beforeRow: string | null): boolean {
-        const gap = this.input.drag.lift?.aim?.gap;
+        const gap = this.input.drag.current?.gap;
         if (!gap || gap.section !== section || gap.folderId !== folderId || gap.beforeRowId !== beforeRow) return false;
         return (gap.spaceId ?? this.input.drag.liftedSpaceId) === this.space.id;
     }

@@ -24,21 +24,23 @@ final class BrowserCommandPaletteTypeahead {
     // MARK: - Variables
 
     private weak var window: NSWindow?
-    /// Whether the keys wait on a focused page's answer to a shortcut that
-    /// opens the palette, rather than on a palette that is opening.
-    private var awaitsPage: Bool
+    /// The press the page may return to the menu, until a palette opens.
+    private var pendingShortcut: TimeInterval?
     private var held: [NSEvent] = []
     private var monitor: Any?
     private var patienceTask: Task<Void, Never>?
 
     // MARK: - Initializers
 
-    private init(window: NSWindow, awaitsPage: Bool) {
+    private init(window: NSWindow, pendingShortcut: TimeInterval?) {
         self.window = window
-        self.awaitsPage = awaitsPage
+        self.pendingShortcut = pendingShortcut
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) {
             [weak self] event in
             guard let self, let window = self.window, event.window === window else { return event }
+            // WebKit sends the original press through the event loop again.
+            // Holding it behind the typing would prevent the menu from opening the palette.
+            if event.type == .keyDown, event.timestamp == self.pendingShortcut { return event }
             held.append(event)
             return nil
         }
@@ -50,19 +52,18 @@ final class BrowserCommandPaletteTypeahead {
     /// Holds the keys typed into `window` from now on, as its palette opens,
     /// keeping any it already holds.
     static func hold(in window: NSWindow?) {
-        take(window, awaitingPage: false)
+        take(window, pendingShortcut: nil)
     }
 
-    /// Holds the keys typed into `window` from now on, while its focused page
-    /// decides whether it keeps a shortcut that would open the palette.
-    static func awaitPage(in window: NSWindow?) {
-        take(window, awaitingPage: true)
+    /// Holds keys typed after `event` until the focused page answers it.
+    static func awaitPage(for event: NSEvent) {
+        take(event.window, pendingShortcut: event.timestamp)
     }
 
     /// Lets the page in `window` have the keys typed since it kept the
     /// shortcut, unless a palette is on its way there all the same.
     static func pageKept(in window: NSWindow?) {
-        guard let holding, holding.window === window, holding.awaitsPage else { return }
+        guard let holding, holding.window === window, holding.pendingShortcut != nil else { return }
         release()
     }
 
@@ -85,14 +86,14 @@ final class BrowserCommandPaletteTypeahead {
 
     /// Holds keys for `window`, carrying on with those it already holds. Once
     /// a palette is on its way, the keys wait for it, whatever the page says.
-    private static func take(_ window: NSWindow?, awaitingPage: Bool) {
+    private static func take(_ window: NSWindow?, pendingShortcut: TimeInterval?) {
         if let holding, let window, holding.window === window {
-            holding.awaitsPage = holding.awaitsPage && awaitingPage
+            if holding.pendingShortcut != nil { holding.pendingShortcut = pendingShortcut }
             holding.waitPatiently()
             return
         }
         release()
-        holding = window.map { BrowserCommandPaletteTypeahead(window: $0, awaitsPage: awaitingPage) }
+        holding = window.map { BrowserCommandPaletteTypeahead(window: $0, pendingShortcut: pendingShortcut) }
     }
 
     /// Lets go of the keys if nothing takes them in time.

@@ -3,6 +3,7 @@
 
     import type { SettingsRow } from "@crest/contracts";
 
+    import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import type { Session } from "../Session";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { Button, Switch } from "./controls";
@@ -34,8 +35,8 @@
                 class="settings-icon-button"
                 disabled={!row.isEnabled}
                 aria-label={customLists.removeLabel(state)}
-                title={customLists.removeLabel(state)}
                 onclick={() => customLists.remove(state)}
+                {@attach CommandTooltip.of(() => ({ title: customLists.removeLabel(state) }))}
             >
                 <SymbolIcon name="minus.circle" size={15} />
             </button>

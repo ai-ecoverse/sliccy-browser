@@ -1,8 +1,10 @@
-using CrestCore.Application;
 using CrestCore.Contracts;
 using CrestCore.Domain;
 
 using Xunit;
+
+using static CrestCore.Tests.DownloadFixtures;
+using static CrestCore.Tests.PageFixtures;
 
 namespace CrestCore.Tests;
 
@@ -11,24 +13,7 @@ namespace CrestCore.Tests;
 /// goes and keeping a file the core or the engine warned about are prompts, the
 /// person's row actions reach the engine, and a record's name never carries
 /// characters that disguise the file.
-public sealed partial class BrowserContractsTests {
-    private static EngineDownload Transfer(Guid profile, Guid? page, EngineDownloadState state = EngineDownloadState.Preparing,
-        long received = 0, long total = 100, EngineDownloadWarning? warning = null, string token = "",
-        EngineDownloadInterruption? interruption = null, string? detail = null) =>
-        new("7", profile, page, "report.pdf", Path: null, received, total, new DateTimeOffset(2026, 9, 25, 0, 0, 0, TimeSpan.Zero),
-            Restored: false, Paused: false, state, warning, interruption, detail, token);
-
-    /// The engine asking where `download`'s file goes, with the platform's
-    /// facts about a file named `name` that it declares as `mime`.
-    private static EngineDownloadDestinationRequested Destination(Guid prompt, EngineDownload download, string name,
-        string? mime = null, bool userInitiated = true) =>
-        new(prompt, download, name, ForcesPrompt: false,
-            new DownloadRiskFacts(name, name, mime, ExtensionRunsCode: false, MimeTypeRunsCode: false, TypesRelated: null),
-            userInitiated, SourceHost: "files.example");
-
-    private static Guid ProfileOf(CrestApp app, Guid workspace, Guid space) =>
-        app.Workspace(workspace).Current.Spaces.First(candidate => candidate.Id == space).ProfileId;
-
+public sealed class EngineDownloadTests {
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -40,7 +25,7 @@ public sealed partial class BrowserContractsTests {
             warning: locksSpace ? null : EngineDownloadWarning.PolicyBlocked,
             interruption: EngineDownloadInterruption.Network) with { CanResume = true };
         app.Report(engine, new EngineDownloadChanged(transfer));
-        var record = app.Drain().OfType<DownloadUpdated>().Last().Download;
+        var record = app.Drain().OfType<DownloadUpdated>().Last().Row.Download;
         if (locksSpace) {
             app.Send(new SetSpaceAccess(workspace, space, SpaceAccessPolicy.DeviceOwnerAuthentication));
             app.Send(new LockSpace(space));
@@ -75,7 +60,7 @@ public sealed partial class BrowserContractsTests {
         var profile = ProfileOf(app, workspace, space);
         app.Report(engine, new EngineDownloadChanged(Transfer(profile, page, EngineDownloadState.Failed, total: 0)));
         var lost = app.Drain();
-        var record = lost.OfType<DownloadUpdated>().Last().Download;
+        var record = lost.OfType<DownloadUpdated>().Last().Row.Download;
         Assert.Equal((DownloadPhase.Failed, DownloadFailure.NotStarted), (record.Phase, record.Failure));
         Assert.DoesNotContain(lost, change => change is DownloadStarted);
 
@@ -87,11 +72,11 @@ public sealed partial class BrowserContractsTests {
             Assert.Equal(new CancelEngineDownload(profile, "7"), binding.Commands[^1]);
             return;
         }
-        var started = late.OfType<DownloadUpdated>().Last().Download;
+        var started = late.OfType<DownloadUpdated>().Last().Row.Download;
         Assert.Equal((record.Id, DownloadPhase.Preparing, (DownloadFailure?)null), (started.Id, started.Phase, started.Failure));
         Assert.Contains(new DownloadStarted(record.Id, page), late);
         app.Report(engine, new EngineDownloadChanged(Transfer(profile, page, EngineDownloadState.Finished, received: 100)));
-        Assert.Equal(DownloadPhase.Finished, app.Drain().OfType<DownloadUpdated>().Last().Download.Phase);
+        Assert.Equal(DownloadPhase.Finished, app.Drain().OfType<DownloadUpdated>().Last().Row.Download.Phase);
     }
 
     [Fact]
@@ -103,7 +88,7 @@ public sealed partial class BrowserContractsTests {
         app.Report(engine, new EngineDownloadChanged(Transfer(profile, page, EngineDownloadState.AwaitingApproval,
             warning: EngineDownloadWarning.DangerousFile, token: "danger:file")));
         var asked = app.Drain();
-        var record = asked.OfType<DownloadUpdated>().Last().Download;
+        var record = asked.OfType<DownloadUpdated>().Last().Row.Download;
         Assert.Equal(DownloadPhase.AwaitingApproval, record.Phase);
         var approval = Assert.IsType<DownloadApprovalAsked>(asked[^1]);
         Assert.Equal((record.Id, "report.pdf", DownloadWarning.DangerousFile),
@@ -138,13 +123,13 @@ public sealed partial class BrowserContractsTests {
             (approval.SpaceId, approval.Filename, approval.Warning, approval.SourceHost));
         Assert.DoesNotContain(asked, change => change is DownloadDestinationAsked);
         Assert.Equal(DownloadRiskReason.ExecutableOrInstaller,
-            Assert.Single(asked.OfType<DownloadUpdated>().Last().Download.Risk!.Reasons));
+            Assert.Single(asked.OfType<DownloadUpdated>().Last().Row.Download.Risk!.Reasons));
 
         // Declining it cancels it on its engine without asking where it goes.
         var declined = app.Send(new AnswerDownloadApproval(approval.PromptId, Approved: false));
         Assert.Equal(new SettleDownloadDestination(prompt, Path: null), binding.Commands[^1]);
         Assert.DoesNotContain(declined, change => change is DownloadDestinationAsked);
-        var canceled = declined.OfType<DownloadUpdated>().Last().Download;
+        var canceled = declined.OfType<DownloadUpdated>().Last().Row.Download;
         Assert.Equal((DownloadPhase.Canceled, "Canceled before downloading a potentially dangerous file."),
             (canceled.Phase, canceled.Message));
     }
@@ -187,6 +172,35 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(DownloadRiskReason.ExecutableOrInstaller, Assert.Single(insecure.Reasons));
     }
 
+    /// A finished download is announced once, only while no Space of its
+    /// profile is private or locked, and never when it is from an earlier run.
+    /// Where a notice belongs to its window, the windows on that Space say it.
+    [Fact]
+    public void AFinishedDownloadIsAnnouncedOnceAndNeverForALockedPrivateOrRestoredFile() {
+        var fixture = SessionFixtures.SavedSession();
+        foreach (var (platform, kind, locks, restored) in new (DevicePlatform, WorkspaceKind, bool, bool)[] {
+            (DevicePlatform.Desktop, WorkspaceKind.Persistent, false, false), (DevicePlatform.Windows, WorkspaceKind.Persistent, false, false),
+            (DevicePlatform.Desktop, WorkspaceKind.Persistent, true, false), (DevicePlatform.Windows, WorkspaceKind.Persistent, true, false),
+            (DevicePlatform.Desktop, WorkspaceKind.Private, false, false), (DevicePlatform.Windows, WorkspaceKind.Private, false, false),
+            (DevicePlatform.Desktop, WorkspaceKind.Persistent, false, true), (DevicePlatform.Windows, WorkspaceKind.Persistent, false, true)
+        }) {
+            var (app, _, _, workspace, window) = PageHost(fixture.Document["session"]!.DeepClone(), kind, platform);
+            using var disposal = app;
+            var file = Guid.NewGuid();
+            app.Send(new BeginDownload(file, ProfileOf(app, workspace, fixture.Space), "report.pdf",
+                restored ? DateTimeOffset.UnixEpoch : DateTimeOffset.UtcNow.AddMinutes(1), IsAcknowledged: restored));
+            app.Send(new SetDownloadDestination(file, "file:///downloads/report.pdf", "report.pdf"));
+            if (locks) {
+                app.Send(new SetSpaceAccess(workspace, fixture.Space, SpaceAccessPolicy.DeviceOwnerAuthentication));
+                app.Send(new LockSpace(fixture.Space));
+            }
+            PlatformActionRequested[] expected = locks || restored || kind == WorkspaceKind.Private ? []
+                : [new(platform == DevicePlatform.Windows ? window : null, new AnnounceFinishedDownload(file, OffersOpen: true))];
+            Assert.Equal(expected, app.Send(new FinishDownload(file, 100)).OfType<PlatformActionRequested>());
+            Assert.Empty(app.Send(new FinishDownload(file, 100)).OfType<PlatformActionRequested>());
+        }
+    }
+
     /// Choosing an action on a download's row, from its menu or its own
     /// button, names the Space, the download and the action, and the core does
     /// what the action does as the download stands:
@@ -206,7 +220,7 @@ public sealed partial class BrowserContractsTests {
         string saved = Path.Combine(Path.GetTempPath(), "report.pdf");
         app.Report(engine, new EngineDownloadChanged(Transfer(profile, page, EngineDownloadState.Downloading, received: 40)
             with { Path = saved, CanPause = true }));
-        var transfer = app.Drain().OfType<DownloadUpdated>().Last().Download;
+        var transfer = app.Drain().OfType<DownloadUpdated>().Last().Row.Download;
         int issued = binding.Commands.Count;
         Assert.DoesNotContain(Choose(transfer.Id, DownloadRowAction.Remove), change => change is DownloadsRemoved);
         Assert.Empty(Choose(transfer.Id, DownloadRowAction.Resume).OfType<DownloadUpdated>());
@@ -214,7 +228,7 @@ public sealed partial class BrowserContractsTests {
 
         Choose(transfer.Id, DownloadRowAction.Pause);
         Assert.Equal(new PauseEngineDownload(profile, "7"), binding.Commands[^1]);
-        var canceled = Choose(transfer.Id, DownloadRowAction.Cancel).OfType<DownloadUpdated>().Single().Download;
+        var canceled = Choose(transfer.Id, DownloadRowAction.Cancel).OfType<DownloadUpdated>().Single().Row.Download;
         Assert.Equal((DownloadPhase.Canceled, "Canceled."), (canceled.Phase, canceled.Message));
         Assert.Equal(new CancelEngineDownload(profile, "7"), binding.Commands[^1]);
         Assert.Equal([transfer.Id], Choose(transfer.Id, DownloadRowAction.Remove).OfType<DownloadsRemoved>().Single().DownloadIds);
@@ -222,7 +236,7 @@ public sealed partial class BrowserContractsTests {
 
         app.Report(engine, new EngineDownloadChanged(Transfer(profile, page, EngineDownloadState.Failed,
             interruption: EngineDownloadInterruption.Network) with { DownloadId = "8", CanResume = true }));
-        var failed = app.Drain().OfType<DownloadUpdated>().Last().Download;
+        var failed = app.Drain().OfType<DownloadUpdated>().Last().Row.Download;
         Choose(failed.Id, DownloadRowAction.Resume);
         Assert.Equal(new ResumeEngineDownload(profile, "8"), binding.Commands[^1]);
 
@@ -230,7 +244,7 @@ public sealed partial class BrowserContractsTests {
         app.Send(new BeginDownload(blocked, profile, "automatic.pdf", DateTimeOffset.UnixEpoch, IsAcknowledged: false));
         app.Send(new BlockAutomaticDownload(blocked));
         Assert.Equal(DownloadPhase.Preparing,
-            Choose(blocked, DownloadRowAction.Retry).OfType<DownloadUpdated>().Single().Download.Phase);
+            Choose(blocked, DownloadRowAction.Retry).OfType<DownloadUpdated>().Single().Row.Download.Phase);
 
         var finished = Guid.NewGuid();
         app.Send(new BeginDownload(finished, profile, "done.pdf", DateTimeOffset.UnixEpoch, IsAcknowledged: false));

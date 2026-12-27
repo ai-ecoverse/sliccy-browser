@@ -1,6 +1,9 @@
 import AppKit
 import SwiftUI
 
+/// Closes a Crest popover as its window's command palette opens, which it would
+/// lie over, unless it asks the person something.
+///
 /// Keeps a Crest popover open while the system Colors panel is editing a color
 /// well inside it. A popover closes when the person clicks outside it, and the
 /// panel is outside it, so typing a hex value there put the popover and its
@@ -8,9 +11,23 @@ import SwiftUI
 /// a click in its own window; once the panel closes, or for any popover whose
 /// well it isn't editing, a click anywhere outside closes it as before.
 struct CrestPlatformPopoverModifier: ViewModifier {
+    @Environment(\.browserWindowCommands) private var windowCommands
+    @Environment(\.crestPopoverAwaitsAnswer) private var awaitsAnswer
+    @Environment(\.dismiss) private var dismiss
+
     func body(content: Content) -> some View {
-        content.background { ColorsPanelHold() }
+        content
+            .background { ColorsPanelHold() }
+            .onChange(of: windowCommands?.actions.chrome.isCommandPalettePresented == true) { _, isPresented in
+                if isPresented, !awaitsAnswer { dismiss() }
+            }
     }
+}
+
+extension EnvironmentValues {
+    /// Whether a Crest popover opened from here asks the person something that
+    /// closing it would answer for them, so only they close it.
+    @Entry var crestPopoverAwaitsAnswer = false
 }
 
 /// Finds the popover its view is shown in and follows the Colors panel.

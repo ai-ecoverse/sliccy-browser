@@ -48,7 +48,7 @@ export class SpaceWellFill extends EditedFill {
     // #region Actions - Editing
 
     public commit(fill: ColorFill): void {
-        this.editor.editDragging(WellFillEdit({ well: this.well, fill }));
+        this.editor.editDragging(WellFillEdit({ well: this.well, fill }), this.well);
     }
 
     public changeTexture(textureStrength: number): void {

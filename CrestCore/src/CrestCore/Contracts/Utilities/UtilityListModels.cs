@@ -45,13 +45,9 @@ public sealed record HistoryUtilityRow(
     UtilityText TileSubtitle) : UtilityListRow(Id, Date);
 
 /// A download in the Downloads list or the Library, as its presentation
-/// shows it. As a Library tile a finished file gives its size and the time it
-/// started, and one still arriving where it stands (`TileSubtitle`).
-public sealed record DownloadUtilityRow(
-    Guid Id,
-    DateTimeOffset Date,
-    DownloadRowPresentation Presentation,
-    UtilityText TileSubtitle) : UtilityListRow(Id, Date);
+/// shows it.
+public sealed record DownloadUtilityRow(Guid Id, DateTimeOffset Date, DownloadRowPresentation Presentation)
+    : UtilityListRow(Id, Date);
 
 #endregion
 

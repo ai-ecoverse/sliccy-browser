@@ -1459,6 +1459,10 @@ void DesktopHost::FrameStateChanged(DesktopFrame* frame, const base::DictValue& 
   }
 }
 
+void DesktopHost::FrameInputChanged(DesktopFrame* frame, const base::DictValue& state) {
+  if (DesktopBridge* bridge = BridgeFor(frame)) bridge->WindowState(state);
+}
+
 void DesktopHost::BringForward(DesktopFrame* frame) {
   views::Widget* widget = frame->widget();
   if (widget->IsMinimized()) widget->Restore();

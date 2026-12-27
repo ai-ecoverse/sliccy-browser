@@ -16,11 +16,12 @@ struct BrowserFolderKind {
         showsArtwork: true, holdsFolders: true, keepsLoadedTabsWhenClosed: true, asksBeforeDeleting: true,
         spokenName: { "\($0) folder" }, collapseHint: "Collapses this folder", expandHint: "Expands this folder",
         actionsTitle: "Folder actions", namePrompt: "Folder Name", colorTitle: "Folder Color",
+        archivedLabel: .folderArchived,
         removeTitle: "Remove from Folder", renameTitle: "Rename Folder", colorMenuTitle: "Folder Color…",
         convertTitle: "Convert to Group", convertSymbol: "rectangle.stack", saveTitle: "Move to Saved Tabs",
         deleteTitle: "Delete Folder", deleteSymbol: "trash", deleteRole: .destructive,
-        showsTabCounts: \.foldersShowTabCounts, showsHighlights: \.foldersAlwaysVisible,
-        showsBorders: \.foldersShowBorders, tintsTitle: \.foldersTintTitle)
+        showsTabCounts: \.folders.showsTabCounts, showsHighlights: \.folders.alwaysVisible,
+        showsBorders: \.folders.showsBorders, tintsTitle: \.folders.tintsTitle)
 
     /// A group: its name alone, open tabs only, closing to its header and the
     /// tab the window shows, and gone at once when ungrouped, since its tabs
@@ -29,11 +30,12 @@ struct BrowserFolderKind {
         showsArtwork: false, holdsFolders: false, keepsLoadedTabsWhenClosed: false, asksBeforeDeleting: false,
         spokenName: { "\($0) group" }, collapseHint: "Collapses this group", expandHint: "Expands this group",
         actionsTitle: "Group actions", namePrompt: "Group Name", colorTitle: "Group Color",
+        archivedLabel: .groupArchived,
         removeTitle: "Remove from Group", renameTitle: "Rename Group", colorMenuTitle: "Group Color…",
         convertTitle: "Convert to Folder", convertSymbol: "folder", saveTitle: "Move to Saved Tabs as Folder",
         deleteTitle: "Ungroup", deleteSymbol: "rectangle.stack.badge.minus", deleteRole: nil,
-        showsTabCounts: \.groupsShowTabCounts, showsHighlights: \.groupsAlwaysVisible,
-        showsBorders: \.groupsShowBorders, tintsTitle: \.groupsTintTitle)
+        showsTabCounts: \.groups.showsTabCounts, showsHighlights: \.groups.alwaysVisible,
+        showsBorders: \.groups.showsBorders, tintsTitle: \.groups.tintsTitle)
 
     // MARK: - Variables
 
@@ -56,6 +58,8 @@ struct BrowserFolderKind {
     let namePrompt: LocalizedStringKey
     /// The title of the popover that chooses its color.
     let colorTitle: LocalizedStringKey
+    /// What the window says once the open tabs it holds are archived together.
+    let archivedLabel: MenuLabel
     /// The tab menu item that takes a tab out of it.
     let removeTitle: LocalizedStringKey
     /// Its own menu's items: renaming it, choosing its color, turning it into
@@ -69,10 +73,10 @@ struct BrowserFolderKind {
     let deleteSymbol: String
     let deleteRole: ButtonRole?
     /// The appearance choices that draw it, on this device.
-    let showsTabCounts: ReferenceWritableKeyPath<BrowserDeviceAppearanceStore, Bool>
-    let showsHighlights: ReferenceWritableKeyPath<BrowserDeviceAppearanceStore, Bool>
-    let showsBorders: ReferenceWritableKeyPath<BrowserDeviceAppearanceStore, Bool>
-    let tintsTitle: ReferenceWritableKeyPath<BrowserDeviceAppearanceStore, Bool>
+    let showsTabCounts: KeyPath<BrowserDeviceAppearanceStore, Bool>
+    let showsHighlights: KeyPath<BrowserDeviceAppearanceStore, Bool>
+    let showsBorders: KeyPath<BrowserDeviceAppearanceStore, Bool>
+    let tintsTitle: KeyPath<BrowserDeviceAppearanceStore, Bool>
 
     // MARK: - Actions - Presentation
 

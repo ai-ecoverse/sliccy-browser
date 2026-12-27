@@ -57,7 +57,15 @@ public sealed record AlreadyInSplit(Guid TabId) : Rejection;
 public sealed record InvalidSplitIcon(Guid GroupId) : Rejection;
 
 /// Stepping the tab `Offset` members along its split would move nothing.
-public sealed record NoSplitStep(Guid TabId, int Offset) : Rejection;
+public sealed record NoSplitStep(Guid TabId, int Offset) : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "This tab is at that end of its split.";
+
+    #endregion
+}
 
 /// The tabs would land between two members of a split they do not belong to.
 public sealed record SplitBoundary : Rejection;

@@ -17,6 +17,11 @@ internal sealed class TabsSettingsPage() : SettingsPageDescription(Sections) {
                 isSelected: (context, position) => context.Preferences.NewTabPosition == position,
                 title: position => new SettingsNewTabPositionText(position),
                 choosing: (context, position) => new ChooseNewTabPosition(context.PreferencesWorkspaceId, position)),
+            new MenuChoiceRowDescription<NewTabPosition>(SettingsItem.LinkTabPosition,
+                options: _ => NewTabPosition.All,
+                isSelected: (context, position) => context.Preferences.PositionForLinks == position,
+                title: position => new SettingsNewTabPositionText(position),
+                choosing: (context, position) => new ChooseLinkTabPosition(context.PreferencesWorkspaceId, position)),
             new SwitchRowDescription(SettingsItem.NewTabsJoinFolder, AppPreferenceSwitch.NewTabsJoinFolder)
         ]),
         new(SettingsSection.PinnedAndSavedTabs, [
@@ -24,8 +29,7 @@ internal sealed class TabsSettingsPage() : SettingsPageDescription(Sections) {
                 options: _ => SavedTabClosePolicy.All,
                 isSelected: (context, policy) => context.Preferences.PinnedTabClose == policy,
                 title: policy => new SettingsClosePolicyText(policy),
-                choosing: (context, policy) => new ChoosePinnedTabClose(context.PreferencesWorkspaceId, policy),
-                offered: context => context.Platform.Tabs.SupportsSeparatePinnedTabClose),
+                choosing: (context, policy) => new ChoosePinnedTabClose(context.PreferencesWorkspaceId, policy)),
             new MenuChoiceRowDescription<SavedTabClosePolicy>(SettingsItem.SavedTabClose,
                 options: _ => SavedTabClosePolicy.All,
                 isSelected: (context, policy) => context.Preferences.SavedTabClose == policy,
@@ -51,8 +55,7 @@ internal sealed class TabsSettingsPage() : SettingsPageDescription(Sections) {
                     restoring: context => new SetAppPreferenceSwitch(
                         context.PreferencesWorkspaceId, AppPreferenceSwitch.ShowsNowPlaying, true))
             }
-        ],
-            offered: context => context.Platform.Sidebar.SupportsWidgets)
+        ])
     ];
 
     #endregion

@@ -27,7 +27,8 @@ struct BrowserPeekDestinationMenu: View {
                 .frame(width: style.menuWidth, height: style.height)
                 .contentShape(.rect)
         }
-        .crestMenuActionLabelStyle()
+        .labelStyle(.titleAndIcon)
+        .menuOrder(.fixed)
         .menuIndicator(.hidden)
         .accessibilityLabel("Choose Destination Space")
         .accessibilityValue(Text(selectedSpace?.name ?? "Space"))

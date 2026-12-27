@@ -1,6 +1,7 @@
-import { NativeView, type TabState, TabSurface } from "@crest/contracts";
+import { NativeView, TabIconMode, type TabState, TabSurface } from "@crest/contracts";
 import { ShellTransport } from "@crest/core-client";
 
+import { EmojiIcon } from "./appearance/EmojiIcon";
 import type { Session } from "./Session";
 import { TabIconImage } from "./TabIconImage.svelte";
 import { TabIconImages } from "./TabIconImages";
@@ -44,6 +45,11 @@ export class TabIconPresentation {
         return this.developmentIcon(tab.url);
     }
 
+    /** What stands in for the image while there is none. */
+    public get symbol(): string {
+        return TabIconPresentation.symbolOf(this.input.tab);
+    }
+
     // #endregion
 
     // #region Constructors
@@ -52,6 +58,20 @@ export class TabIconPresentation {
     public constructor(input: TabIconInput) {
         this.input = input;
         this.image = new TabIconImage(input);
+    }
+
+    // #endregion
+
+    // #region Actions - Symbols
+
+    /**
+     * What stands in for `tab`'s image: its emoji, or the globe on a web page,
+     * whose tab can still name the symbol of what it showed before, such as a
+     * Start Page. Anything else names its own.
+     */
+    public static symbolOf(tab: TabState): string {
+        const isPlainPage = tab.surface === TabSurface.webPage && !EmojiIcon.parse(tab.symbol);
+        return isPlainPage ? TabIconMode.webSymbol : tab.symbol;
     }
 
     // #endregion

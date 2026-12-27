@@ -5,14 +5,6 @@ using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
-#region Types
-
-/// What one engine download report needs: where it publishes what it changed,
-/// where it hands the engine commands it causes, and the time it happens at.
-internal sealed record EngineDownloadTurn(ChangeFeed Changes, Action<Engine, EngineCommand> Issue, DateTimeOffset Now);
-
-#endregion
-
 /// The downloads engines run, in the core's download ledger. Each belongs to
 /// the Space its page lives in, or else the one Space its profile belongs to; a
 /// download no Space the person may see can hold is cancelled. The core judges
@@ -23,7 +15,7 @@ internal sealed record EngineDownloadTurn(ChangeFeed Changes, Action<Engine, Eng
 /// The person's row actions reach the engine as commands. Nothing here is
 /// saved or synced, and a download's source is kept only as its host, only
 /// while the engine runs it.
-internal sealed class EngineDownloads(Downloads downloads, Device device, Pages pages, IIdSource ids) {
+internal sealed class EngineDownloads(Downloads downloads, Device device, Pages pages) {
     #region Types
 
     /// One engine download the ledger records.
@@ -94,15 +86,12 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     /// An engine asked to cancel a download has not yet reported it stopped.
     internal bool AnyStopping => byDownload.Values.Any(download => download.Stopping);
 
-    /// Where the identities of new records come from.
-    internal IIdSource Ids => ids;
-
     #endregion
 
     #region Actions - Reports
 
     /// Applies what `engine` reported about one of its downloads.
-    public void Report(EngineDownloadEvent report, Engine engine, EngineDownloadTurn turn) => report.Apply(this, engine, turn);
+    public void Report(EngineDownloadEvent report, Engine engine, CoreTurn turn) => report.Apply(this, engine, turn);
 
     /// Asks where the file `requested` is about goes, for Space `space`. Its
     /// window describes it as the platform's own chooser, which asks the
@@ -128,11 +117,11 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
 
     /// The record of an engine download, begun on its first report in the
     /// Space it belongs to; null for one no Space can hold.
-    internal Tracked? Track(Engine engine, EngineDownload reported, ChangeFeed changes, DateTimeOffset now) {
+    internal Tracked? Track(Engine engine, EngineDownload reported, CoreTurn turn) {
         var key = (engine, reported.ProfileId, reported.DownloadId);
         if (tracked.TryGetValue(key, out var known)) return known;
         if (SpaceOf(reported) is null) return null;
-        var download = new Tracked(engine, reported.ProfileId, reported.DownloadId, ids.Next()) {
+        var download = new Tracked(engine, reported.ProfileId, reported.DownloadId, turn.Ids.Next()) {
             Owner = OwnerOf(reported),
             NeverStarted = EngineDownloadStage.NeverStarted(reported)
         };
@@ -140,8 +129,8 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
         byDownload[download.DownloadId] = download;
         // A download the engine restored from an earlier run is already known to the person.
         Record(new BeginDownload(download.DownloadId, reported.ProfileId, DownloadFilename.Safe(reported.Filename),
-            reported.StartedAt == default ? now : reported.StartedAt, reported.Restored), changes);
-        if (!download.NeverStarted) PublishStart(download, reported, changes);
+            reported.StartedAt == default ? turn.Now : reported.StartedAt, reported.Restored), turn.Changes);
+        if (!download.NeverStarted) PublishStart(download, reported, turn.Changes);
         return download;
     }
 
@@ -172,8 +161,7 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     /// cancels is cancelled on its engine, one they clear leaves the engine's
     /// list, one they retry after the site's choices blocked it is replayed,
     /// and deleting a profile's data cancels and clears each of its downloads.
-    public void Before(DownloadIntent intent, ChangeFeed changes, Action<Engine, EngineCommand> issue) =>
-        intent.Before(this, changes, issue);
+    public void Before(DownloadIntent intent, CoreTurn turn) => intent.Before(this, turn);
 
     #endregion
 
@@ -183,12 +171,12 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     /// quit. One an engine runs is cancelled there, and its record ends when
     /// the engine reports it stopped, as one the engine cancelled itself does;
     /// a live record no engine runs any longer ends here.
-    internal void StopAll(ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal void StopAll(CoreTurn turn) {
         foreach (var record in downloads.Ledger.Items.Where(item => item.Phase.IsLive).ToArray()) {
             if (Tracking(record.Id) is { IsLive: true, IsBlocked: false } download)
-                Cancel(download, issue);
+                Cancel(download, turn);
             else
-                Record(new CancelDownload(record.Id, CanceledMessage), changes);
+                Record(new CancelDownload(record.Id, CanceledMessage), turn.Changes);
         }
     }
 
@@ -281,9 +269,9 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
 
     /// Asks the engine that runs `download` to cancel it. It stays stopping
     /// until the engine reports it no longer runs it, which a quit waits for.
-    internal void Cancel(Tracked download, Action<Engine, EngineCommand> issue) {
+    internal void Cancel(Tracked download, CoreTurn turn) {
         download.Stopping = true;
-        issue(download.Engine, new CancelEngineDownload(download.ProfileId, download.EngineId));
+        turn.Issue(download.Engine, new CancelEngineDownload(download.ProfileId, download.EngineId));
     }
 
     /// The download ended: what it asked no longer waits, and later reports

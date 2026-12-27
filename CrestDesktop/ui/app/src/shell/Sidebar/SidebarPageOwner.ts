@@ -1,11 +1,23 @@
-import type { FolderState, SpaceState, TabState } from "@crest/contracts";
+import type { FolderState, LayoutEdgePlacement, SpaceState, TabState } from "@crest/contracts";
 
 import type { UtilityPresentation } from "../../utilities/UtilityPresentation.svelte";
+import type { LayoutPieces } from "../Layout/LayoutPieces.svelte";
 import type { SidebarInput } from "./SidebarInput.svelte";
 import type { SidebarMenus } from "./SidebarMenus";
 import type { SidebarModel } from "./SidebarModel.svelte";
 import type { SidebarPageView } from "./SidebarPageView";
 import type { WindowSidebar } from "./WindowSidebar.svelte";
+
+// #region Types
+
+/** How the window's layout stands a Space's own pieces: down the side that holds its tabs, or across a bar. */
+export interface SidebarPageLayout {
+    readonly pieces: LayoutPieces;
+    /** The side the page stands in, or null across a bar. */
+    readonly side: LayoutEdgePlacement | null;
+}
+
+// #endregion
 
 /**
  * What one Space's page of the sidebar reads and acts through, as the Mac's
@@ -22,10 +34,12 @@ export interface SidebarPageOwner {
     readonly input: SidebarInput;
     /** The utility lists an open one of which takes the page, or null where none opens. */
     readonly utilities: UtilityPresentation | null;
+    /** Whether the Library heads its list with its search, where the page has no address field above it. */
+    readonly libraryHeadsWithSearch: boolean;
     /** Whether the page offers a new tab, which a card of the Space manager leaves out (Mac `opensNewTabs`). */
     readonly opensNewTabs: boolean;
-    /** Whether the page shows the pinned extensions, which act on the page the window shows. */
-    readonly showsExtensions: boolean;
+    /** Where the window's layout stands the Space's own pieces, or null for a page that keeps them in their usual order. */
+    readonly layout: SidebarPageLayout | null;
     /** Whether the page names its saved tabs under a caption, as the practice does, instead of the Space's header. */
     readonly captionsSavedTabs: boolean;
     readonly newTabLabel: string;

@@ -9,7 +9,7 @@ namespace CrestCore.Application;
 /// accepted, so the state an edit makes is checked only for what the edit
 /// changed. A workspace holds a session only when every Space, profile, tab and
 /// Space deletion has an identity, no two Spaces share an identity or a profile
-/// of their own, the Spaces' groups break no rule of `SpaceGroup`, no two tabs
+/// of their own, the Spaces' groups break no rule of `SpaceGroups`, no two tabs
 /// share an identity, and each Space deletion names a Space the session holds,
 /// with its own profile, once.
 ///
@@ -82,7 +82,7 @@ internal sealed class SessionIdentities {
             foreach (var tab in space.Tabs)
                 if (!tabs.Add(tab.Id)) return SessionFlaw.DuplicateTab;
         }
-        return SpaceGroup.Flaw(value.Spaces, Deleting(value)) ?? DeletionFlaw(value);
+        return new SpaceGroups(value.Spaces, Deleting(value)).Flaw() ?? DeletionFlaw(value);
     }
 
     #endregion
@@ -167,7 +167,7 @@ internal sealed class SessionIdentities {
         var deletionsChanged = !ReferenceEquals(basis.SpaceDeletions, next.SpaceDeletions)
             && !basis.SpaceDeletions.SequenceEqual(next.SpaceDeletions);
         // A deletion under way takes its Space out of the groups' rules.
-        if (deletionsChanged && !headersChanged && SpaceGroup.Flaw(next.Spaces, Deleting(next)) is not null) return null;
+        if (deletionsChanged && !headersChanged && new SpaceGroups(next.Spaces, Deleting(next)).Flaw() is not null) return null;
         if ((headersChanged || deletionsChanged) && DeletionFlaw(next) is not null) return null;
         // Every identity the basis holds is unique, and every one the edit kept
         // stays: an identity it put in must be new, or one it took out.
@@ -211,7 +211,7 @@ internal sealed class SessionIdentities {
             if (!ids.Add(space.Id)) return SessionFlaw.DuplicateSpace;
             if (!profiles.Add(space.OwnProfileId)) return SessionFlaw.SharedProfile;
         }
-        return SpaceGroup.Flaw(value.Spaces, Deleting(value));
+        return new SpaceGroups(value.Spaces, Deleting(value)).Flaw();
     }
 
     /// The Spaces whose deletion is under way.

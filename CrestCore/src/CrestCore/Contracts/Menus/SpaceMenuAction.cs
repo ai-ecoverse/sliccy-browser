@@ -48,7 +48,7 @@ public sealed partial class SpaceMenuAction {
     private readonly Func<MenuSpace, MenuTitle> title;
 
     /// What choosing the row does, in the turn it was chosen in.
-    private readonly Action<MenuSpace, MenuTurn> perform;
+    private readonly Action<MenuSpace, CommandTurn> perform;
 
     #endregion
 
@@ -65,7 +65,7 @@ public sealed partial class SpaceMenuAction {
     }
 
     private SpaceMenuAction(string name, MenuLabel label, string symbol, Func<MenuSpace, bool> offers, Func<MenuSpace, bool> allows,
-        Action<MenuSpace, MenuTurn> perform, Func<MenuSpace, MenuTitle>? title = null, bool isDestructive = false,
+        Action<MenuSpace, CommandTurn> perform, Func<MenuSpace, MenuTitle>? title = null, bool isDestructive = false,
         bool announces = false) {
         Name = name;
         Label = label;
@@ -107,7 +107,7 @@ public sealed partial class SpaceMenuAction {
 
     /// Does what choosing the row asks, when `scope`'s menu still holds it
     /// enabled, or, for a row that announces, says why the core refuses it.
-    internal void Run(MenuSpace scope, MenuTurn turn) {
+    internal void Run(MenuSpace scope, CommandTurn turn) {
         if (offers(scope) && (announces || allows(scope))) perform(scope, turn);
     }
 
@@ -122,7 +122,7 @@ public sealed partial class SpaceMenuAction {
     /// the intent it committed. A refusal is announced when `announces`.
     private static SpaceMenuAction Committing<TIntent>(string name, MenuLabel label, string symbol,
         Func<MenuSpace, IIdSource, TIntent> intent, Func<MenuSpace, bool> offers, Func<MenuSpace, bool>? enables = null,
-        Action<MenuSpace, MenuTurn, TIntent>? then = null, bool announces = false, Func<MenuSpace, MenuTitle>? title = null)
+        Action<MenuSpace, CommandTurn, TIntent>? then = null, bool announces = false, Func<MenuSpace, MenuTitle>? title = null)
         where TIntent : SessionIntent {
         var enabled = enables ?? (_ => true);
         return new(name, label, symbol, offers, scope => enabled(scope) && scope.Allows(intent(scope, MenuSpace.CheckIds)),
@@ -144,23 +144,17 @@ public sealed partial class SpaceMenuAction {
     /// it was chosen in, enabled when `enables` holds, doing nothing when
     /// `action` returns null.
     private static SpaceMenuAction Requesting(string name, MenuLabel label, string symbol,
-        Func<MenuSpace, MenuTurn, PlatformAction?> action, Func<MenuSpace, bool> offers, Func<MenuSpace, bool>? enables = null,
+        Func<MenuSpace, CommandTurn, PlatformAction?> action, Func<MenuSpace, bool> offers, Func<MenuSpace, bool>? enables = null,
         Func<MenuSpace, MenuTitle>? title = null, bool isDestructive = false) =>
         new(name, label, symbol, offers, enables ?? (_ => true), (scope, turn) => {
             if (action(scope, turn) is { } requested) turn.Request(requested);
         }, title, isDestructive);
 
-    /// A row that moves the Space one place by `step` in the workspace's
-    /// order, enabled while it can move that way.
-    private static SpaceMenuAction Reordering(string name, MenuLabel label, string symbol, int step,
+    /// A row that moves the Space one place in the workspace's order, enabled
+    /// while it can move that way.
+    private static SpaceMenuAction Moving(string name, MenuLabel label, string symbol, AdjacentDirection direction,
         Func<MenuSpace, bool> offers) =>
-        new(name, label, symbol, offers,
-            scope => scope.Session.MovedSpaceOrder(scope.Space.Id, step) is { } order
-                && scope.Allows(new ReorderSpaces(scope.WorkspaceId, order)),
-            (scope, turn) => {
-                if (scope.Session.MovedSpaceOrder(scope.Space.Id, step) is { } order)
-                    turn.TryCommit(new ReorderSpaces(scope.WorkspaceId, order), announces: false);
-            });
+        Committing(name, label, symbol, (scope, _) => new MoveSpace(scope.WorkspaceId, scope.Space.Id, direction), offers);
 
     /// Whether the sidebar shows the Space's own actions: it stays and is
     /// unlocked.

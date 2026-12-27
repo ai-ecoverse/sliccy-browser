@@ -3,7 +3,7 @@ import SwiftUI
 struct BrowserSpaceSymbolArtworkIdentity: Equatable, Sendable {
     private enum Artwork: Equatable, Sendable {
         case crest(SpaceCrest, colors: ColorPalette, gradients: PaletteGradients?)
-        case symbol(fill: CrestColorFill)
+        case symbol(fill: ColorFill)
         case emoji
     }
 
@@ -16,7 +16,7 @@ struct BrowserSpaceSymbolArtworkIdentity: Equatable, Sendable {
     let displayScale: CGFloat
 
     init(
-        branding: SpaceBranding,
+        look: PaintedLook,
         symbol: String,
         requiresAuthentication: Bool,
         size: CGFloat,
@@ -24,6 +24,7 @@ struct BrowserSpaceSymbolArtworkIdentity: Equatable, Sendable {
         colorScheme: ColorScheme,
         displayScale: CGFloat
     ) {
+        let branding = look.look
         if branding.iconStyle == .layeredCrest {
             var crest = branding.crest
             crest.startingPresetID = nil
@@ -32,7 +33,7 @@ struct BrowserSpaceSymbolArtworkIdentity: Equatable, Sendable {
         } else if BrowserIconSymbol.emoji(from: symbol) != nil {
             artwork = .emoji
         } else {
-            artwork = .symbol(fill: branding.accentFill)
+            artwork = .symbol(fill: look.paint.fill(of: .accent).picked)
         }
         self.symbol = symbol
         self.requiresAuthentication = requiresAuthentication

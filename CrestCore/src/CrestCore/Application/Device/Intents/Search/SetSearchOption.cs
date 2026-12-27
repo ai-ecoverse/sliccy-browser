@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record SetSearchOption(BuiltInSearchProvider Provider, SearchProviderOption Option, string? Value) : SearchCatalogIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseSearchCatalog(turn.Changes, catalog => catalog.Setting(Provider, Option, Value));
 
     #endregion

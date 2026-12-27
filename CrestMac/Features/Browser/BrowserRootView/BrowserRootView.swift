@@ -18,8 +18,7 @@ struct BrowserRootView: View {
         transientBrowsing: BrowserTransientBrowsingCoordinator,
         spaceAccess: BrowserSpaceAccessController = BrowserSpaceAccessController(),
         windowState: BrowserWindowStateStore? = nil,
-        spaceSettingsPresentation: BrowserSpaceSettingsPresentationState =
-            BrowserSpaceSettingsPresentationState(),
+        spaceSettingsPresentation: BrowserSpaceSettingsPresentationState,
         startupBehavior: StartupBehavior = .showStartPage,
         shortcuts: BrowserShortcutStore? = nil,
         initialSidebarWidth: Double? = nil,
@@ -75,6 +74,7 @@ struct BrowserRootView: View {
         // window publishes the host that owns its row.
         .modifier(BrowserExtensionSidePanelRegistration(host: model.extensionSidePanel, pages: model.pages))
         .modifier(BrowserPopupWindowPresentation(pages: model.pages))
+        .modifier(BrowserRootLiftEscape(model: model))
         .modifier(BrowserRootWindowTitle(model: model))
         .modifier(BrowserRootWindowCommands(model: model, shortcuts: shortcuts))
     }
@@ -130,6 +130,7 @@ private struct BrowserRootWindowTitle: ViewModifier {
             windowState: BrowserRootPreviewFixture.makeWindowState(
                 browser: browser
             ),
+            spaceSettingsPresentation: BrowserSpaceSettingsPresentationState(),
             initialSidebarWidth: Double(BrowserChromeLayout.sidebarIdealWidth),
             persistSidebarWidth: { _ in }
         )
@@ -148,6 +149,7 @@ private struct BrowserRootWindowTitle: ViewModifier {
             windowState: BrowserRootPreviewFixture.makeWindowState(
                 browser: browser
             ),
+            spaceSettingsPresentation: BrowserSpaceSettingsPresentationState(),
             initialSidebarWidth: Double(BrowserChromeLayout.sidebarIdealWidth),
             persistSidebarWidth: { _ in }
         )
@@ -166,6 +168,7 @@ private struct BrowserRootWindowTitle: ViewModifier {
             windowState: BrowserRootPreviewFixture.makeWindowState(
                 browser: browser
             ),
+            spaceSettingsPresentation: BrowserSpaceSettingsPresentationState(),
             initialSidebarWidth: Double(BrowserChromeLayout.sidebarIdealWidth),
             persistSidebarWidth: { _ in }
         )

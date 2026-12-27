@@ -4,6 +4,7 @@ struct BrowserSyncSettingsView: View {
     let browser: BrowserStore
     @Bindable var cloudSync: BrowserCloudSyncController
 
+    @Environment(\.browserInteractionCapabilities) private var capabilities
     @State private var confirmsUsingDevice = false
     @State private var confirmsUsingICloud = false
     @State private var confirmsPullingFromICloud = false
@@ -71,16 +72,10 @@ struct BrowserSyncSettingsView: View {
                         "iCloud",
                         value: "\(conflict.cloudSpaceCount) Spaces, \(conflict.cloudRecordCount) records"
                     )
-                    HStack(spacing: CrestSpacing.medium) {
-                        Button("Use This Device") {
-                            confirmsUsingDevice = true
-                        }
-                        .accessibilityHint("Replaces the Crest content in iCloud with this device’s content")
-
-                        Button("Use iCloud") {
-                            confirmsUsingICloud = true
-                        }
-                        .accessibilityHint("Replaces this device’s Crest content with the iCloud copy")
+                    if capabilities.supportsTouch {
+                        conflictButtons
+                    } else {
+                        HStack(spacing: CrestSpacing.medium) { conflictButtons }
                     }
                 } header: {
                     Text("Choose which copy to keep")
@@ -97,6 +92,7 @@ struct BrowserSyncSettingsView: View {
                     Button("Show…") { showsDiagnostics = true }
                         .accessibilityIdentifier("icloud-sync-diagnostics")
                 }
+                .crestFormRowButtons()
             }
         }
         .sheet(isPresented: $showsDiagnostics) {
@@ -141,6 +137,20 @@ struct BrowserSyncSettingsView: View {
             Text(
                 "Crest will replace the synced Spaces and browser content on this device with the current iCloud copy.")
         }
+    }
+
+    /// The two copies a person can keep, each asking before it replaces the
+    /// other. On touch each takes a row of its own, as Sync Now does.
+    @ViewBuilder private var conflictButtons: some View {
+        Button("Use This Device") {
+            confirmsUsingDevice = true
+        }
+        .accessibilityHint("Replaces the Crest content in iCloud with this device’s content")
+
+        Button("Use iCloud") {
+            confirmsUsingICloud = true
+        }
+        .accessibilityHint("Replaces this device’s Crest content with the iCloud copy")
     }
 
     private var canSyncNow: Bool {

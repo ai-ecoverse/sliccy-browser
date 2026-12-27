@@ -1,8 +1,9 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { DesignGlyph, PeekLabel, ShortcutCommand } from "@crest/contracts";
+    import { BrowserCommand, DesignGlyph, PeekLabel } from "@crest/contracts";
 
+    import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import { CommandPalette } from "../palette/CommandPalette";
     import type { Session } from "../Session";
     import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
@@ -11,12 +12,14 @@
     import FullscreenDisclosure from "../shell/FullscreenDisclosure.svelte";
     import NavigationButtons from "../shell/NavigationButtons.svelte";
     import Notices from "../shell/Notices.svelte";
+    import { NoticesModel } from "../shell/NoticesModel.svelte";
     import QuestionSheets from "../shell/questions/QuestionSheets.svelte";
     import ShareSourcePicker from "../shell/ScreenSharing/ShareSourcePicker.svelte";
     import AddressField from "../shell/Sidebar/AddressField.svelte";
     import { SpaceBanner } from "../shell/SpaceBanner";
     import { SurfaceFocus } from "../shell/SurfaceFocus";
     import WindowControls from "../shell/WindowControls.svelte";
+    import SpaceAccessView from "../spaces/SpaceAccessView.svelte";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { QuickWindowModel } from "./QuickWindowModel.svelte";
@@ -32,6 +35,14 @@
         untrack(() => session),
         untrack(() => menuLayer),
     );
+    const notices = new NoticesModel({
+        get shell() {
+            return model.shell;
+        },
+        get core() {
+            return session.core;
+        },
+    });
     const space = $derived(model.space);
     const palette = $derived(model.palette.model);
 </script>
@@ -42,7 +53,7 @@
     class="quick-window"
     class:page-fullscreen={model.fullscreen.active}
     role="dialog"
-    aria-label={ShortcutCommand.newQuickWindow.title}
+    aria-label={BrowserCommand.newQuickWindow.title}
     tabindex="-1"
     {@attach SurfaceFocus.hold(false)}
     class:reads-light={model.readsLight}
@@ -85,9 +96,9 @@
         >
             <button
                 class="peek-open-in"
-                title={model.destinationHelp}
                 disabled={!model.canKeep}
                 onclick={() => model.keepHere()}
+                {@attach CommandTooltip.of(() => ({ title: model.destinationHelp }))}
             >
                 {#if space}
                     <SpaceIdentityIcon
@@ -95,6 +106,7 @@
                         branding={space.settings.look}
                         paint={space.settings.paint}
                         size={DesignGlyph.paletteIntent.size}
+                        takesTextColor
                     />
                 {:else}
                     <SymbolIcon name="square.grid.2x2" size={DesignGlyph.paletteIntent.size} />
@@ -108,9 +120,9 @@
                     aria-haspopup="menu"
                     aria-label={PeekLabel.chooseDestinationSpace.text}
                     {...{ "aria-description": model.destination }}
-                    title={PeekLabel.openInAnotherSpace.text}
                     disabled={!model.canKeep}
                     onclick={(event) => model.chooseDestination(event.currentTarget)}
+                    {@attach CommandTooltip.of(() => ({ title: PeekLabel.openInAnotherSpace.text }))}
                 >
                     <SymbolIcon name="chevron.down" size={DesignGlyph.menuAccessory.size} />
                 </button>
@@ -119,7 +131,17 @@
         <WindowControls shell={model.shell} />
     </header>
     <div class="quick-page" bind:this={model.pageHost}>
-        {#if model.pageId}
+        {#if model.isLocked && space}
+            <SpaceAccessView
+                {session}
+                menus={model.menus}
+                {space}
+                spaces={[]}
+                passive={false}
+                overlay
+                onUnlock={() => void model.unlock()}
+            />
+        {:else if model.pageId}
             {#key model.pageId}
                 <DeveloperPage
                     {session}
@@ -137,7 +159,7 @@
                 </DeveloperPage>
             {/key}
         {/if}
-        {#if model.still.image}
+        {#if model.still.image && !model.isLocked}
             <img class="quick-still" src={model.still.image.url} alt="" draggable={false} />
         {/if}
         {#if model.shareSources.offer}
@@ -153,7 +175,7 @@
     </div>
     <QuestionSheets questions={model.questions} />
     <div class="quick-overlay">
-        <Notices shell={model.shell} core={session.core} />
+        <Notices model={notices} />
     </div>
     {#if palette}
         <CommandPalette
@@ -269,6 +291,11 @@
             outline: var(--keyboard-focus-width) solid Highlight;
             outline-offset: calc(-1 * var(--keyboard-focus-width));
         }
+    }
+
+    /* A locked Space's window has no page for its lock screen to lie over. */
+    .quick-page :global(.space-access.overlay) {
+        background: linear-gradient(var(--access-tint), var(--access-tint)), var(--access-surface);
     }
 
     .quick-still {

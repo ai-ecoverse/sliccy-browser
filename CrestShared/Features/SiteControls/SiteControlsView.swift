@@ -47,8 +47,9 @@ struct SiteControlsView<ExtensionTiles: View, ExtensionsPage: View>: View {
         .frame(width: metrics.width, alignment: .top)
         // The root takes the height its content needs, up to the room the
         // popover has, and a page the root's, so the popover fits what it
-        // shows with nothing left over.
-        .fixedSize(horizontal: false, vertical: metrics.keepsRootHeight)
+        // shows with nothing left over. Where nothing says how much room that
+        // is, the popover offers it.
+        .fixedSize(horizontal: false, vertical: metrics.keepsRootHeight && maxHeight.isFinite)
         // An action being dragged follows the pointer as its tile, over
         // everything Site Controls show.
         .coordinateSpace(SiteControlsModel.space)

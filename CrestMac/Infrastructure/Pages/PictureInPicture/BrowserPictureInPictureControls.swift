@@ -33,7 +33,8 @@ enum BrowserPictureInPictureControls {
         }
     }
 
-    /// Skip back, play or pause, and skip forward.
+    /// Skip back, play or pause, and skip forward, from left to right whichever
+    /// way the interface reads.
     struct Transport: View {
         // MARK: - Static Variables
 
@@ -64,6 +65,7 @@ enum BrowserPictureInPictureControls {
                         action: { actions.skip(BrowserPictureInPicturePlayback.skipInterval) })
                 }
             }
+            .environment(\.layoutDirection, .leftToRight)
             .padding(CrestSpacing.extraSmall)
             .crestGlass(in: Capsule())
             .environment(\.colorScheme, .dark)
@@ -72,7 +74,8 @@ enum BrowserPictureInPictureControls {
     }
 
     /// Where the video stands, how long it runs and what remains, with a bar
-    /// that moves within it; a live video shows that it is live instead.
+    /// that moves within it, from left to right whichever way the interface
+    /// reads; a live video shows that it is live instead.
     struct Timeline: View {
         // MARK: - Static Variables
 
@@ -120,6 +123,7 @@ enum BrowserPictureInPictureControls {
                         scrubber(elapsed: elapsed, duration: duration)
                     }
                 }
+                .environment(\.layoutDirection, .leftToRight)
             }
         }
 
@@ -202,7 +206,7 @@ private struct BrowserPictureInPictureScrubber: View {
             let width = max(geometry.size.width, 1)
             let shown = min(max(fraction, 0), 1)
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.25)).frame(height: Self.track)
+                Capsule().fill(.white.opacity(CrestOpacity.progressTrack)).frame(height: Self.track)
                 Capsule().fill(.white).frame(width: shown * width, height: Self.track)
                 Circle()
                     .fill(.white)

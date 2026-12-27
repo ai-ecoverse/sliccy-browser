@@ -169,10 +169,31 @@ extension MobileBrowserPage: WKUIDelegate {
         refreshMediaActivity()
     }
 
+    /// WebKit asks a page's beforeunload question only through this SPI;
+    /// without it a page with unsaved text would close or leave silently. It
+    /// covers ordinary navigations as well as a close the page's engine asked
+    /// to prepare.
+    @objc(_webView:runBeforeUnloadConfirmPanelWithMessage:initiatedByFrame:completionHandler:)
+    func webView(
+        _ webView: WKWebView,
+        runBeforeUnloadConfirmPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping @MainActor @Sendable (Bool) -> Void
+    ) {
+        let engine = webKitEngine
+        engine?.beforeUnloadPanelWillAppear()
+        askScriptDialog(.beforeUnload, message: message, defaultText: nil, frame: frame) { [weak self] leaving, _ in
+            completionHandler(leaving)
+            engine?.beforeUnloadPanelDidFinish(leaving: leaving)
+            if !leaving { self?.navigationReporter?.stayed() }
+        }
+    }
+
     /// The page's script asked to close its window, as `window.close()` does,
     /// once its document agreed to go. The core decides, as it does for every
     /// engine: only a page another page opened closes what owns it.
     func webViewDidClose(_ webView: WKWebView) {
+        if webKitEngine?.webViewDidClose() == true { return }
         corePage.report(PageCloseRequested(pageID: corePage.id))
     }
 

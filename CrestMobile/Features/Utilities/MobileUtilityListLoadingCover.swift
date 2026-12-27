@@ -10,8 +10,6 @@ import SwiftUI
 struct MobileUtilityListLoadingCover: ViewModifier {
     // MARK: - Static Variables
 
-    /// How long one pass of the band down the list takes.
-    private static let passDuration: TimeInterval = 1.32
     /// The band's strength along the strip it is drawn on, which is twice as
     /// tall as the list: clear at both ends, strongest at its middle.
     private static let bandStops: [(location: CGFloat, strength: Double)] = [
@@ -53,7 +51,7 @@ struct MobileUtilityListLoadingCover: ViewModifier {
                     strip.offset(y: offset * height)
                 } keyframes: { _ in
                     MoveKeyframe(-2)
-                    LinearKeyframe(1, duration: Self.passDuration, timingCurve: .easeInOut)
+                    LinearKeyframe(1, duration: CrestMotion.loadingShimmerTransition, timingCurve: .easeInOut)
                 }
         }
         .clipped()

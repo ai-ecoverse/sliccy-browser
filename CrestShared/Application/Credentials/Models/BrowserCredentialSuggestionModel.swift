@@ -44,7 +44,7 @@ final class BrowserCredentialSuggestionModel {
         phase = .loading
 
         let task = Task { @MainActor in
-            try await loader.credentialSuggestions(for: request.origin, in: spaceID)
+            try await loader.passwords.credentialSuggestions(for: request.origin, in: spaceID)
         }
         activeTask = task
 

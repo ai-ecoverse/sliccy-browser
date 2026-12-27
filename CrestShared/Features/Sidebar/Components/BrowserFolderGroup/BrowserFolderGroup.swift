@@ -33,12 +33,19 @@ struct BrowserFolderGroup: View {
     /// The tabs a collapsed folder around this one keeps on screen, which this
     /// folder shows the way to in place of its contents.
     var inheritedKeptTabIDs: Set<UUID>? = nil
+    /// Whether the folder draws only the name and menu that stand over it
+    /// while it is open over its list.
+    private let headsOpenGroup: Bool
 
     @Environment(\.sidebarSpacePresentation) private var spacePresentation
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverEnabled
     @Environment(\.accessibilitySwitchControlEnabled) private var isSwitchControlEnabled
     @Environment(\.sidebarListClipsFolders) private var listClipsFolders
+    /// The card the folder draws itself as, where its list stands its tabs as
+    /// cards. What it holds then shows only as the card opens.
+    @Environment(\.browserTabCard) private var card
+    @Environment(\.browserOpenTabsCards) private var openTabsCards
     /// Whether the folder still holds back what it holds, which it does only
     /// from when it is first drawn until its turn comes.
     @State private var holdsContents: Bool
@@ -63,7 +70,7 @@ struct BrowserFolderGroup: View {
     }
 
     private var isReceivingLanding: Bool {
-        sidebarInteraction.sidebarReorderState.holdsLandingHeight(
+        sidebarInteraction.sidebarReorderState.landing.holdsHeight(
             for: BrowserFolderRuntimeAssignment(
                 folderID: folder.id, spaceID: context.space.id, profileID: context.space.profileID)
         )
@@ -110,7 +117,7 @@ struct BrowserFolderGroup: View {
             collapsedTabVisibility: Binding(
                 get: { collapsedTabVisibility }, set: { collapsedTabVisibility = $0 }),
             folderColor: folderColorBinding,
-            beginCreatingChild: beginCreatingChild,
+            nameNestedFolder: nameNestedFolder,
             beginRenaming: beginRenaming,
             toggleExpansion: toggleExpansion,
             closeAllTabs: closeAllTabs,
@@ -124,15 +131,17 @@ struct BrowserFolderGroup: View {
     // MARK: - Initializers
 
     /// A folder that `defersContents` holds back what it holds when it is
-    /// first drawn, as one far down a list that has just opened does.
+    /// first drawn, as one far down a list that has just opened does. One that
+    /// `headsOpenGroup` draws only the name and menu over its open panel.
     init(
         folder: FolderStateModel, depth: Int, context: BrowserSidebarListContext,
-        inheritedKeptTabIDs: Set<UUID>? = nil, defersContents: Bool = false
+        inheritedKeptTabIDs: Set<UUID>? = nil, defersContents: Bool = false, headsOpenGroup: Bool = false
     ) {
         self.folder = folder
         self.depth = depth
         self.context = context
         self.inheritedKeptTabIDs = inheritedKeptTabIDs
+        self.headsOpenGroup = headsOpenGroup
         _holdsContents = State(initialValue: defersContents)
     }
 
@@ -141,10 +150,64 @@ struct BrowserFolderGroup: View {
     var body: some View {
         let configuration = self.configuration
         let interaction = self.interaction
+        Group {
+            if headsOpenGroup {
+                BrowserOpenGroupHeading(configuration: configuration, interaction: interaction)
+            } else if card != nil {
+                tabCard(configuration: configuration, interaction: interaction)
+            } else {
+                section(configuration: configuration, interaction: interaction)
+            }
+        }
+        .environment(\.browserInteractionCapabilities, context.capabilities)
+        .onChange(of: configuration.folderRuntimeAssignment) { _, _ in
+            clearUnavailableDeferredActions()
+        }
+        .onChange(of: isReceivingLanding, initial: true) { _, isReceivingLanding in
+            if isReceivingLanding { holdsContents = false }
+        }
+        .modifier(
+            SidebarSpaceRoleCleanupModifier(
+                isAvailable: configuration.isAvailableForDisplay,
+                hasPendingActions: hasPendingActions,
+                cancel: clearUnavailableDeferredActions
+            )
+        )
+        .task { await releaseContents() }
+        // Opened inside a closed folder only lasts while that folder stays
+        // closed around it, including when the folder draws itself again
+        // after leaving the screen.
+        .onChange(of: inheritedKeptTabIDs == nil, initial: true) { _, drawsItself in
+            if drawsItself { collapsedTabVisibility.closedFolderAroundOpened() }
+        }
+        .padding(.vertical, card == nil && !headsOpenGroup ? BrowserSidebarMetrics.containerSpacing : 0)
+    }
+
+    /// The folder as one card among the open tabs' cards. A drop on it goes
+    /// into the folder, as on the title of a closed one.
+    private func tabCard(
+        configuration: BrowserFolderGroupConfiguration, interaction: BrowserFolderGroupInteractionContext
+    ) -> some View {
+        BrowserFolderGroupSurface(configuration: configuration, interaction: interaction)
+            .browserSidebarReorderZone(
+                .folder(folder.id),
+                state: sidebarInteraction.sidebarReorderState,
+                // A grid of cards tells the edges of a card from its middle
+                // itself, and takes a drag into the group by the middle.
+                isActive: openTabsCards?.carry.holdsCards != true
+            )
+            .modifier(BrowserFolderReorderContainer(configuration: configuration))
+    }
+
+    /// The folder as a section of the list: its header, and the rows it holds
+    /// while it is open.
+    private func section(
+        configuration: BrowserFolderGroupConfiguration, interaction: BrowserFolderGroupInteractionContext
+    ) -> some View {
         let showsAllContents = configuration.showsAllContents
         let keptTabIDs = configuration.keptTabIDs(for: collapsedTabVisibility)
         let clips = !listClipsFolders || depth > 0
-        VStack(spacing: 0) {
+        return VStack(spacing: 0) {
             BrowserFolderGroupSurface(configuration: configuration, interaction: interaction)
                 // Only the title of a closed folder, out to the edges of its
                 // surface, takes a drop inside it: the tabs it keeps below
@@ -169,13 +232,12 @@ struct BrowserFolderGroup: View {
                             identity: BrowserFolderContentsReveal(progress: 1, clips: clips)))
             }
         }
-        .environment(\.browserInteractionCapabilities, context.capabilities)
         .modifier(
             BrowserFolderSectionSurface(
                 color: folder.displayColor,
                 kind: folder.kind,
                 intensity: configuration.displayBranding?.folderColorIntensity ?? 0,
-                textColorMode: configuration.displayBranding?.shownTextColorMode ?? .automatic,
+                textColorMode: configuration.displayBranding?.textColorMode ?? .automatic,
                 depth: depth,
                 isSelected: BrowserSidebarSelection.showsSelected(.folder(folder.id), in: context),
                 folderID: folder.id, reorder: sidebarInteraction.sidebarReorderState)
@@ -188,27 +250,6 @@ struct BrowserFolderGroup: View {
         .modifier(
             BrowserFolderReorderReservation(configuration: configuration)
         )
-        .onChange(of: configuration.folderRuntimeAssignment) { _, _ in
-            clearUnavailableDeferredActions()
-        }
-        .onChange(of: isReceivingLanding, initial: true) { _, isReceivingLanding in
-            if isReceivingLanding { holdsContents = false }
-        }
-        .modifier(
-            SidebarSpaceRoleCleanupModifier(
-                isAvailable: configuration.isAvailableForDisplay,
-                hasPendingActions: hasPendingActions,
-                cancel: clearUnavailableDeferredActions
-            )
-        )
-        .task { await releaseContents() }
-        // Opened inside a closed folder only lasts while that folder stays
-        // closed around it, including when the folder draws itself again
-        // after leaving the screen.
-        .onChange(of: inheritedKeptTabIDs == nil, initial: true) { _, drawsItself in
-            if drawsItself { collapsedTabVisibility.closedFolderAroundOpened() }
-        }
-        .padding(.vertical, BrowserSidebarMetrics.containerSpacing)
     }
 
     /// Whether a rename, an icon or colour choice, or a deletion is under way,
@@ -259,38 +300,17 @@ struct BrowserFolderGroup: View {
 
     // MARK: - Actions - Organization
 
-    private func beginCreatingChild() {
+    private func nameNestedFolder(_ childID: UUID) {
         guard configuration.isCurrentAndUnlocked else { return }
-        guard
-            let childID = context.browser.addFolder(
-                parentID: folder.id,
-                matching: configuration.assignment
-            )
-        else {
-            return
+        if inheritedKeptTabIDs != nil {
+            context.browser.expandFolders(around: folder.id, matching: configuration.assignment)
         }
-        if inheritedKeptTabIDs != nil { expandFoldersAround() }
         isExpanded.wrappedValue = true
         sidebarInteraction.editingFolderRequest = BrowserFolderRuntimeAssignment(
             folderID: childID,
             spaceID: configuration.spaceID,
             profileID: configuration.profileID
         )
-    }
-
-    /// Opens every collapsed folder that holds this one. A folder drawn on a
-    /// collapsed folder's way to its kept tabs shows only that way, so a child
-    /// made here would stay hidden, and its title could never start editing,
-    /// until the folders around it open.
-    private func expandFoldersAround() {
-        var parentID = folder.parentID
-        var visited: Set<UUID> = []
-        while let id = parentID, visited.insert(id).inserted, let parent = context.space.folders.model(id) {
-            if parent.isCollapsed {
-                context.browser.setFolderCollapsed(id, matching: configuration.assignment, isCollapsed: false)
-            }
-            parentID = parent.parentID
-        }
     }
 
     private func beginRenaming() {
@@ -319,20 +339,22 @@ struct BrowserFolderGroup: View {
         }
     }
 
-    /// Closes what the folder holds to close, then closes the folder: a
-    /// saved folder's loaded tabs unload as their rows' unload control does,
-    /// and stay saved, and a group's or an open folder's tabs close together,
-    /// as a selection of them does.
+    /// Closes what the folder holds to close. A saved folder closes, and its
+    /// loaded tabs unload as their rows' unload control does, and stay saved.
+    /// A group's or an open folder's tabs are archived together, as the
+    /// folder's menu does, and it stays open meanwhile, so that Undo brings it
+    /// back open.
     private func closeAllTabs() {
         guard configuration.isCurrentAndUnlocked, configuration.hasTabsToClose else { return }
-        if configuration.isShownOpen { toggleExpansion() }
         if folder.location.isDurable {
+            if configuration.isShownOpen { toggleExpansion() }
             context.unload(configuration.loadedFolderTabIDs)
-        } else if let request = BrowserSidebarSelection.capture(
-            configuration.folderTabIDs.map { .tab($0) }, in: context.space, of: context.browser)
-        {
-            _ = BrowserTabBatchActions(browser: context.browser, spaceAccess: context.spaceAccess)
-                .perform(context.browser.closing(request), for: request)
+        } else {
+            let row = FolderMenuChoice(
+                workspaceID: context.browser.family.workspaceID, spaceID: context.space.id, folderID: folder.id,
+                action: .archiveTabs)
+            context.browser.choose(
+                .folderMenuChoice(row), matching: BrowserSpaceRuntimeAssignment(space: context.space))
         }
     }
 
@@ -480,7 +502,7 @@ extension BrowserFolderGroup: @MainActor Equatable {
     /// as SwiftUI compares a view's inputs: a list that redraws leaves them be.
     static func == (lhs: BrowserFolderGroup, rhs: BrowserFolderGroup) -> Bool {
         lhs.folder === rhs.folder && lhs.depth == rhs.depth && lhs.context == rhs.context
-            && lhs.inheritedKeptTabIDs == rhs.inheritedKeptTabIDs
+            && lhs.inheritedKeptTabIDs == rhs.inheritedKeptTabIDs && lhs.headsOpenGroup == rhs.headsOpenGroup
     }
 }
 

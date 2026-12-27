@@ -3,6 +3,8 @@ using System.Text.Json.Nodes;
 using CrestCore.Contracts;
 using CrestCore.Domain;
 
+using Key = CrestCore.Application.BrowserDataFile.Key;
+
 namespace CrestCore.Application;
 
 /// One address of a Space's history as a Crest browser-data file keeps it,
@@ -18,8 +20,8 @@ internal sealed record BrowserDataHistoryEntry(string Url, string Title, DateTim
 
     #region Actions - Reading
 
-    public static BrowserDataHistoryEntry Read(BrowserDataValue value) => new(value.Text("url"), value.Text("title"),
-        value.Date("firstVisitedAt"), value.Date("lastVisitedAt"), value.Integer("visitCount"));
+    public static BrowserDataHistoryEntry Read(BrowserDataValue value) => new(value.Text(Key.Url), value.Text(Key.Title),
+        value.Date(Key.FirstVisitedAt), value.Date(Key.LastVisitedAt), value.Integer(Key.VisitCount));
 
     /// The entries a Space keeps: each address once, its visits counted
     /// together, first and latest visit kept, and the title of its latest
@@ -68,11 +70,11 @@ internal sealed record BrowserDataHistoryEntry(string Url, string Title, DateTim
     }
 
     public JsonObject Write() => new() {
-        ["url"] = Url,
-        ["title"] = Title,
-        ["firstVisitedAt"] = ImportDate.UnixMilliseconds(FirstVisitedAt),
-        ["lastVisitedAt"] = ImportDate.UnixMilliseconds(LastVisitedAt),
-        ["visitCount"] = VisitCount
+        [Key.Url] = Url,
+        [Key.Title] = Title,
+        [Key.FirstVisitedAt] = ImportDate.UnixMilliseconds(FirstVisitedAt),
+        [Key.LastVisitedAt] = ImportDate.UnixMilliseconds(LastVisitedAt),
+        [Key.VisitCount] = VisitCount
     };
 
     #endregion

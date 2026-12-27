@@ -37,10 +37,10 @@ internal sealed class CloudSyncControl {
     internal bool CanReachCloud { get; set; }
     internal CloudAccountState Account { get; set; } = CloudAccountState.Checking;
     internal CloudSyncPhase Phase { get; set; } = CloudSyncPhase.Checking;
-    internal CloudSyncProblem? Problem { get; set; }
-    internal string? FailureMessage { get; set; }
+    internal CloudSyncProblem? Problem { get; private set; }
+    internal string? FailureMessage { get; private set; }
     internal DateTimeOffset? LastAttemptAt { get; set; }
-    internal DateTimeOffset? LastSuccessAt { get; set; }
+    internal DateTimeOffset? LastSuccessAt { get; private set; }
     internal int LastFetched { get; set; }
     internal int LastUploaded { get; set; }
     internal int Skipped { get; set; }
@@ -52,16 +52,16 @@ internal sealed class CloudSyncControl {
     /// The platform holds a transport, started or starting.
     internal bool IsTransportLive { get; set; }
     /// A start, sync, pull or choice is under way.
-    internal bool IsRunning { get; set; }
+    internal bool IsRunning { get; private set; }
     /// A sync was asked for while one was under way, which may have sent
     /// before the edits that asked for it were staged. A failure, turning
     /// sync off and an account change drop it.
-    internal bool FollowUpRequested { get; set; }
+    internal bool FollowUpRequested { get; private set; }
     internal bool AccountRestartRequested { get; set; }
     /// The current start; results for an earlier one are stale.
-    internal long Attempt { get; set; }
+    internal long Attempt { get; private set; }
     internal bool RetryScheduled { get; set; }
-    internal int RetryAttempts { get; set; }
+    internal int RetryAttempts { get; private set; }
 
     #endregion
 
@@ -101,9 +101,7 @@ internal sealed class CloudSyncControl {
         IsRunning = true;
         Attempt++;
         if (!CanReachCloud) {
-            Phase = CloudSyncPhase.Failed;
-            Problem = CloudSyncProblem.NotConfigured;
-            FailureMessage = null;
+            Fail(CloudSyncProblem.NotConfigured);
             Account = CloudAccountState.CouldNotDetermine;
             return Finish();
         }
@@ -142,11 +140,42 @@ internal sealed class CloudSyncControl {
             return [];
         }
         if (!IsTransportLive) return Start();
+        return Begin(CloudSyncStepKind.SyncTransport);
+    }
+
+    #endregion
+
+    #region Actions - Transitions
+
+    /// Begins the work `kind` names for the current start, which runs until
+    /// `Finish`.
+    internal List<CloudSyncStep> Begin(CloudSyncStepKind kind, bool usesCloud = false) {
         IsRunning = true;
         LastAttemptAt = Clock.Now;
         Phase = CloudSyncPhase.Syncing;
-        return [Step(CloudSyncStepKind.SyncTransport)];
+        return [new(kind, Attempt, usesCloud)];
     }
+
+    /// Makes every result still on its way stale: whatever begins next belongs
+    /// to a start of its own.
+    internal void Supersede() => Attempt++;
+
+    /// Drops the transport and what waited on it, its start superseded, and
+    /// answers whether one was live. With `restarts`, sync starts again once
+    /// nothing is under way.
+    internal bool Drop(bool restarts) {
+        bool wasLive = IsTransportLive;
+        Supersede();
+        IsTransportLive = false;
+        Conflict = null;
+        AccountRestartRequested = restarts;
+        FollowUpRequested = false;
+        Rest();
+        return wasLive;
+    }
+
+    /// Shows sync as it is before a start tells more.
+    internal void Rest() => Phase = IsEnabled ? CloudSyncPhase.Checking : CloudSyncPhase.Disabled;
 
     #endregion
 
@@ -156,26 +185,29 @@ internal sealed class CloudSyncControl {
     /// edits could not be staged or saved meanwhile.
     internal List<CloudSyncStep> RecordSuccess(bool localChangesUnsaved) {
         if (localChangesUnsaved) {
-            Phase = CloudSyncPhase.Failed;
-            Problem = CloudSyncProblem.LocalChangesUnsaved;
-            FailureMessage = null;
+            Fail(CloudSyncProblem.LocalChangesUnsaved);
             return [];
         }
         LastSuccessAt = Clock.Now;
-        Phase = CloudSyncPhase.Ready;
-        ClearFailure();
-        RetryAttempts = 0;
-        return CancelRetry();
+        return Recover();
+    }
+
+    /// A batch the running transport moved counts as a success, whatever a
+    /// sync still under way comes to.
+    internal List<CloudSyncStep> RecordBatch() {
+        LastSuccessAt = Clock.Now;
+        return ClearRecoveredFailure();
     }
 
     /// Activity from a transport the system scheduler retried proves that
     /// it recovered, so an earlier error must not stay.
-    internal List<CloudSyncStep> ClearRecoveredFailure() {
-        if (IsRunning || !HasError) return [];
+    internal List<CloudSyncStep> ClearRecoveredFailure() => IsRunning || !HasError ? [] : Recover();
+
+    /// Sync works: no failure stands, and none is retried.
+    private List<CloudSyncStep> Recover() {
         Phase = CloudSyncPhase.Ready;
         ClearFailure();
-        RetryAttempts = 0;
-        return CancelRetry();
+        return ForgetRetries();
     }
 
     /// Fails the sync for `message`. A sync asked for while it ran waits for
@@ -185,6 +217,13 @@ internal sealed class CloudSyncControl {
         Problem = null;
         Phase = CloudSyncPhase.Failed;
         FollowUpRequested = false;
+    }
+
+    /// Fails the sync for `problem`, which says its own words.
+    internal void Fail(CloudSyncProblem problem) {
+        Phase = CloudSyncPhase.Failed;
+        Problem = problem;
+        FailureMessage = null;
     }
 
     internal void ClearFailure() {
@@ -232,6 +271,12 @@ internal sealed class CloudSyncControl {
         RetryAttempts++;
         RetryScheduled = true;
         return [Step(CloudSyncStepKind.ScheduleRetry)];
+    }
+
+    /// Counts retries from none again, and cancels the one that waits.
+    internal List<CloudSyncStep> ForgetRetries() {
+        RetryAttempts = 0;
+        return CancelRetry();
     }
 
     internal List<CloudSyncStep> CancelRetry() {

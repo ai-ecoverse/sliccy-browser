@@ -3,6 +3,7 @@
 
     import type { ExtensionAction, SpaceState } from "@crest/contracts";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import type { Session } from "../../Session";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
@@ -65,22 +66,23 @@
             ),
     );
     const drag = extensions.drag;
+    const preview = $derived(drag.preview);
     const { reflow } = SiteExtensionDrag;
 </script>
 
 {#if extensions.ordered.length || install}
-    <div class={["site-extensions-grid", drag.isDragging && "dragging"]} data-site-extensions>
-        {#each extensions.shown as action (action.id)}
+    <div class={["site-extensions-grid", preview && "dragging"]} data-site-extensions>
+        {#each drag.shown as action (action.id)}
             {@const pin = extensions.pinTitle(action)}
-            <div class={["site-extension", drag.carries(action.id) && "gap"]} animate:reflow>
+            <div class={["site-extension", preview?.tile.id === action.id && "gap"]} data-site-extension animate:reflow>
                 <button
                     type="button"
                     class={["site-extension-action", !action.enabled && "unavailable"]}
                     aria-label={action.name}
-                    title={action.name}
-                    onpointerdown={(event) => drag.begin(event, action.id, extensions.order)}
+                    onpointerdown={(event) => drag.begin(event, action)}
                     onclick={(event) => extensions.run(event, action)}
                     oncontextmenu={(event) => extensions.menu(event, action)}
+                    {@attach CommandTooltip.of(() => ({ title: action.name }))}
                 >
                     <ActionArtwork {action} size={18} />
                 </button>
@@ -88,8 +90,8 @@
                     type="button"
                     class={["site-extension-pin", action.pinned && "pinned"]}
                     aria-label={pin}
-                    title={pin}
                     onclick={() => void extensions.pin(action)}
+                    {@attach CommandTooltip.of(() => ({ title: pin }))}
                 >
                     <SymbolIcon name={action.pinned ? "pin.fill" : "pin"} size={9} />
                 </button>
@@ -100,20 +102,20 @@
                 type="button"
                 class="site-extension-action"
                 aria-label={install.title}
-                title={install.title}
                 onclick={install.run}
+                {@attach CommandTooltip.of(() => ({ title: install.title }))}
             >
                 <SymbolIcon name="plus.app" size={16} />
             </button>
         {/if}
-        {#if extensions.preview}
+        {#if preview}
             <div
                 class="site-extension-action lift"
                 aria-hidden="true"
-                style:width={drag.previewWidth}
-                style:translate={drag.previewTranslate}
+                style:width={`${preview.frame.width}px`}
+                style:translate={`${preview.frame.x}px ${preview.frame.y}px`}
             >
-                <ActionArtwork action={extensions.preview} size={18} />
+                <ActionArtwork action={preview.tile} size={18} />
             </div>
         {/if}
     </div>

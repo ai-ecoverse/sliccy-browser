@@ -80,8 +80,8 @@
         height: 100%;
         display: flex;
         flex-direction: column;
-        background: light-dark(rgb(var(--crest-canvas-light)), rgb(var(--crest-canvas-dark)));
-        color: light-dark(rgb(var(--crest-text-display-light)), rgb(var(--crest-text-display-dark)));
+        background: var(--crest-canvas);
+        color: var(--crest-text-display);
         font: var(--crest-type-body);
     }
 
@@ -111,11 +111,11 @@
     }
 
     .error {
-        color: light-dark(rgb(var(--crest-danger-light)), rgb(var(--crest-danger-dark)));
+        color: var(--crest-danger);
     }
 
     .recovery-button {
-        min-height: var(--crest-menu-row-height);
+        min-height: var(--crest-layout-menu-row-height);
         padding-inline: var(--crest-space-medium);
         border-radius: var(--crest-radius-compact);
         background: color-mix(in srgb, currentColor calc(var(--crest-opacity-chrome-surface) * 100%), transparent);
@@ -124,7 +124,7 @@
     }
 
     .recovery-button.prominent {
-        background: light-dark(rgb(var(--crest-action-light)), rgb(var(--crest-action-dark)));
+        background: var(--crest-action);
         color: var(--crest-paper);
     }
 

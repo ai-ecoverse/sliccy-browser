@@ -9,11 +9,11 @@ public sealed record ResumeDownload(Guid DownloadId) : DownloadIntent {
 
     internal override void Apply(Downloads downloads, ChangeFeed changes) { }
 
-    internal override void Before(EngineDownloads engineDownloads, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Before(EngineDownloads engineDownloads, CoreTurn turn) {
         if (engineDownloads.Tracking(DownloadId) is not { ResumeRequested: false } download
             || engineDownloads.Controllable(download) is not { CanResume: true }) return;
         download.ResumeRequested = true;
-        issue(download.Engine, new ResumeEngineDownload(download.ProfileId, download.EngineId));
+        turn.Issue(download.Engine, new ResumeEngineDownload(download.ProfileId, download.EngineId));
     }
 
     #endregion

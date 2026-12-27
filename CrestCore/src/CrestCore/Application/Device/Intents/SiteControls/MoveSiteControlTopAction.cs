@@ -9,7 +9,7 @@ namespace CrestCore.Contracts;
 public sealed record MoveSiteControlTopAction(SiteControlAction Action, int Index) : DevicePreferenceIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseSiteControlTopActions(turn.Changes, actions => actions.Moving(Action, Index, device.Platform));
 
     #endregion

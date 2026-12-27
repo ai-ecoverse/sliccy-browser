@@ -7,10 +7,11 @@ namespace CrestCore.Contracts;
 public sealed class SidebarTabAction {
     #region Static Variables
 
-    public static readonly SidebarTabAction Close = new(name: "close", "xmark", tooltip: null,
+    public static readonly SidebarTabAction Close = new(name: "close", "xmark", MenuLabel.CloseTab,
         SidebarChromeLabel.CloseNamedTab, offers: (tab, _, _) => !tab.Placement.IsDurable,
         showsButton: _ => true, takesMiddleClick: true,
-        intent: (space, window, tab) => new CloseTab(space.WorkspaceId, window, space.Space.Id, tab.Id));
+        intent: (space, window, tab) => new CloseTab(space.WorkspaceId, window, space.Space.Id, tab.Id),
+        command: BrowserCommand.CloseTabOrWindow);
 
     public static readonly SidebarTabAction Unload = new(name: "unload", "minus", MenuLabel.UnloadTab,
         SidebarChromeLabel.UnloadNamedTab, offers: (tab, loaded, _) => tab.Placement.IsDurable && loaded,
@@ -35,11 +36,14 @@ public sealed class SidebarTabAction {
     /// The SF Symbol a row uses for the action.
     public string Symbol { get; }
 
-    /// The button's help, when the Mac supplies it.
-    public MenuLabel? Tooltip { get; }
+    /// The button's help.
+    public MenuLabel Tooltip { get; }
 
     /// The button's accessible label, with the tab's displayed title as its argument.
     public SidebarChromeLabel AccessibleLabel { get; }
+
+    /// The command that does the same to the tab the window shows, or null for one no command does.
+    public BrowserCommand? Command { get; }
 
     private readonly Func<TabState, bool, AppPreferences, bool> offers;
     private readonly Func<TabState, bool> showsButton;
@@ -50,9 +54,10 @@ public sealed class SidebarTabAction {
 
     #region Constructors
 
-    private SidebarTabAction(string name, string symbol, MenuLabel? tooltip, SidebarChromeLabel accessibleLabel,
+    private SidebarTabAction(string name, string symbol, MenuLabel tooltip, SidebarChromeLabel accessibleLabel,
         Func<TabState, bool, AppPreferences, bool> offers, Func<TabState, bool> showsButton, bool takesMiddleClick,
-        Func<MenuSpace, Guid, TabState, SessionIntent> intent) {
+        Func<MenuSpace, Guid, TabState, SessionIntent> intent,
+        BrowserCommand? command = null) {
         Name = name;
         Symbol = symbol;
         Tooltip = tooltip;
@@ -61,6 +66,7 @@ public sealed class SidebarTabAction {
         this.showsButton = showsButton;
         this.takesMiddleClick = takesMiddleClick;
         this.intent = intent;
+        Command = command;
     }
 
     #endregion
@@ -76,7 +82,7 @@ public sealed class SidebarTabAction {
     internal SidebarTabAction? MiddleClick() => takesMiddleClick ? this : null;
 
     /// Rechecks the action against the current tab before applying it.
-    internal void Run(MenuTurn turn, MenuSpace space, Guid windowId, TabState tab, bool loaded, bool middleClick) {
+    internal void Run(CommandTurn turn, MenuSpace space, Guid windowId, TabState tab, bool loaded, bool middleClick) {
         if (!(middleClick ? takesMiddleClick : showsButton(tab))
             || !offers(tab, loaded, space.Workspace.Preferences(space.Session))) return;
         turn.TryCommit(intent(space, windowId, tab), announces: false);

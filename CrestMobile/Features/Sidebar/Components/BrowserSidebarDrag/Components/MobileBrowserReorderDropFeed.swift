@@ -22,7 +22,6 @@ struct MobileBrowserReorderDropFeed: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .contentShape(.rect)
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: BrowserSidebarReorderSpace.globalSpace)
             } action: { frame in
@@ -37,9 +36,15 @@ struct MobileBrowserReorderDropFeed: ViewModifier {
                     ),
                     origin: origin
                 )
+                .ignoresSafeArea(.container, edges: .bottom)
                 // A committed drop must not intercept the next tap.
                 .allowsHitTesting(sidebarInteraction.sidebarReorderState.hasLiftInFlight)
                 .accessibilityHidden(true)
+            }
+            .onChange(of: sidebarInteraction.sidebarReorderState.isDragging) { _, isDragging in
+                // The system makes a row's menu ready for the touch that then
+                // carries the row, and never tells that it went.
+                if isDragging { sidebarInteraction.forgetRowMenu() }
             }
     }
 }

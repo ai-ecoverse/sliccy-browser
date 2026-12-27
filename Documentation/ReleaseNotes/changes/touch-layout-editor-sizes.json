@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "touch-layout-editor-sizes",
+      "category": "new",
+      "message": "On iPad and an open iPhone Duo, Customize Layout sizes pieces as the Mac does: drag a piece's edges and corners, stand pieces side by side, and drag the line between two that share a bar.",
+      "platforms": ["ios"]
+    },
+    {
+      "id": "touch-layout-editor-settings",
+      "category": "new",
+      "message": "Tapping a piece in Customize Layout on iPad and an open iPhone Duo offers the Mac's settings for it, including groups of buttons and the buttons in the address field.",
+      "platforms": ["ios"]
+    }
+  ]
+}

@@ -17,6 +17,8 @@ struct SiteControlsWaitingItem: View {
         var primary: Button?
         let identifier: String
         var rememberLabel: String?
+        /// What a card that brings the item up says aloud.
+        var announcement = ""
 
         /// A button the item offers.
         struct Button {
@@ -26,16 +28,16 @@ struct SiteControlsWaitingItem: View {
             let accessibilityLabel: Text
             var accessibilityHint: Text?
             var identifier: String?
-            let action: @MainActor () -> Void
+            var action: @MainActor () -> Void
         }
 
         /// What waits on the person for `model`'s page, the most urgent
         /// first, or nil while nothing does.
         init?(model: SiteControlsModel) {
             if let request = model.page.sitePermissionRequests.current {
-                self.init(permission: request, model: model)
+                self.init(permission: request, page: model.page) { model.answer(request, allows: $0) }
             } else if let notice = model.page.blockedPopupNotice {
-                self.init(popup: notice, model: model)
+                self.init(popup: notice, page: model.page)
             } else if let developerMode = model.platform.developerMode {
                 self.init(developerMode: developerMode)
             } else {
@@ -43,10 +45,14 @@ struct SiteControlsWaitingItem: View {
             }
         }
 
-        private init(permission request: BrowserPagePermissionController.Request, model: SiteControlsModel) {
+        /// What `request` asks on `page`, whose answer `answer` takes.
+        init(
+            permission request: BrowserPagePermissionController.Request, page: BrowserPlatformPage,
+            answer: @escaping @MainActor (_ allows: Bool) -> Void
+        ) {
             let site = request.origin.displayName
             let permission = String(localized: request.permission.title)
-            let prompt = request.promptID.flatMap(model.page.corePage.promptSurface)
+            let prompt = request.promptID.flatMap(page.corePage.promptSurface)
             let prepared: AnchoredPermissionPrompt?
             if case .anchoredPermissionPrompt(let permission) = prompt {
                 prepared = permission
@@ -57,41 +63,48 @@ struct SiteControlsWaitingItem: View {
             let allow = display?.actions.first { $0.move.permissionGrant == true }
             let decline = display?.actions.first { $0.move.permissionGrant == false }
             symbol = prepared?.symbol ?? request.permission.symbol
-            title = Text(verbatim: display?.title ?? String(localized: request.permission.question))
+            let question = display?.title ?? String(localized: request.permission.question)
+            title = Text(verbatim: question)
             let fallbackDetail =
                 request.origin == request.topLevelOrigin
                 ? site : PromptLabel.permissionFrame.formatted(site, request.topLevelOrigin.displayName)
-            detail = Text(verbatim: display?.paragraphs.first ?? fallbackDetail)
+            let asker = display?.paragraphs.first ?? fallbackDetail
+            detail = Text(verbatim: asker)
+            announcement = "\(question) \(asker)"
             deny = Button(
                 title: decline?.title ?? String(localized: PromptLabel.deny.text), isPrimary: false,
                 accessibilityLabel: Text(
                     verbatim: decline?.accessibilityTitle ?? PromptLabel.denyPermission.formatted(site, permission)),
                 identifier: "site-permission-deny"
-            ) { model.answer(request, allows: false) }
+            ) { answer(false) }
             primary = Button(
                 title: allow?.title ?? String(localized: PromptLabel.allow.text),
                 accessibilityLabel: Text(
                     verbatim: allow?.accessibilityTitle ?? PromptLabel.allowPermission.formatted(site, permission)),
                 identifier: "site-permission-allow"
-            ) { model.answer(request, allows: true) }
+            ) { answer(true) }
             rememberLabel = prepared?.rememberLabel ?? PromptLabel.rememberPermission.formatted(request.spaceName)
             identifier = "site-permission-request"
         }
 
-        private init(popup notice: BrowserBlockedPopupNotice, model: SiteControlsModel) {
+        /// The pop-up `page` had blocked, and allowing its site's from now on.
+        init(popup notice: BrowserBlockedPopupNotice, page: BrowserPlatformPage) {
             let words = try? CrestCore.answer(PopupPresentation(status: notice.status, origin: notice.origin))
             symbol = words?.symbol ?? notice.status.panelSymbol
-            title = Text(verbatim: words?.title ?? String(localized: notice.status.heading))
-            detail = Text(verbatim: words?.guidance ?? notice.guidance)
+            let heading = words?.title ?? String(localized: notice.status.heading)
+            let guidance = words?.guidance ?? notice.guidance
+            title = Text(verbatim: heading)
+            detail = Text(verbatim: guidance)
+            announcement = "\(heading) \(guidance)"
             if let words, let title = words.allowTitle, let label = words.allowAccessibilityTitle {
-                let document = model.page.blockedPopupState.documentIdentifier
-                let space = model.page.spaceID
+                let document = page.blockedPopupState.documentIdentifier
+                let space = page.spaceID
                 primary = Button(
                     title: title, accessibilityLabel: Text(verbatim: label),
                     accessibilityHint: words.allowHint.map { Text(verbatim: $0) },
                     identifier: "allow-blocked-automatic-popups"
                 ) {
-                    model.page.allowAutomaticPopupsForBlockedSite(
+                    page.allowAutomaticPopupsForBlockedSite(
                         shownFor: notice.origin, document: document, space: space)
                 }
             }
@@ -134,10 +147,10 @@ struct SiteControlsWaitingItem: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let deny = content.deny {
-                    button(deny)
+                    SiteControlsWaitingButton(button: deny)
                 }
                 if let primary = content.primary {
-                    button(primary)
+                    SiteControlsWaitingButton(button: primary)
                 }
             }
             if let rememberLabel = content.rememberLabel {
@@ -160,8 +173,13 @@ struct SiteControlsWaitingItem: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(content.identifier)
     }
+}
 
-    private func button(_ button: Content.Button) -> some View {
+/// A button of an item that waits, as wide as its title.
+struct SiteControlsWaitingButton: View {
+    let button: SiteControlsWaitingItem.Content.Button
+
+    var body: some View {
         Button(button.title, action: button.action)
             .buttonStyle(button.isPrimary ? CrestButtonStyle.crestPrimary : CrestButtonStyle.crestSecondary)
             .controlSize(.small)

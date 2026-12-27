@@ -4,6 +4,8 @@ struct MobileBrowserSidebarBottomChromeLayout<Content: View>: View {
     let configuration: MobileBrowserSidebarContentConfiguration
     let content: Content
 
+    @Environment(\.mobileSideArrangement) private var arrangement
+
     init(
         configuration: MobileBrowserSidebarContentConfiguration,
         @ViewBuilder content: () -> Content
@@ -20,12 +22,15 @@ struct MobileBrowserSidebarBottomChromeLayout<Content: View>: View {
                         // A top layer over every Space of every profile: mounted
                         // beside the pager and never keyed to the selected Space,
                         // so a Space switch cannot unmount or recreate the deck.
-                        if BrowserSidebarWidgetHost.isShown(
-                            sidebarIsPresented:
-                                configuration.sidebarIsPresented,
-                            isPrivateBrowsing: configuration.context.browser
-                                .isPrivateBrowsing
-                        ) {
+                        // A layout of the window's own says where it stands.
+                        if arrangement == nil,
+                            BrowserSidebarWidgetHost.isShown(
+                                sidebarIsPresented:
+                                    configuration.sidebarIsPresented,
+                                isPrivateBrowsing: configuration.context.browser
+                                    .isPrivateBrowsing
+                            )
+                        {
                             BrowserSidebarWidgetHost(
                                 capabilities: [
                                     .persistentSidebar,
@@ -40,6 +45,14 @@ struct MobileBrowserSidebarBottomChromeLayout<Content: View>: View {
                             configuration: configuration
                         )
                     }
+                    // A lift held over these controls is still at the foot of
+                    // the list beneath them, which scrolls on under it.
+                    .modifier(
+                        MobileBrowserReorderDropFeed(
+                            browser: configuration.context.browser,
+                            spaceAccess: configuration.context.spaceAccess
+                        )
+                    )
                 }
         } else {
             content

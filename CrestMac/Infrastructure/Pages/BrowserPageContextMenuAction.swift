@@ -101,7 +101,7 @@ struct BrowserPageContextMenuAction {
             page.openPeek(
                 BrowserPeekRequest(
                     url: linkURL, sourceTabID: context.tabID, sourceTitle: context.title,
-                    spaceAssignment: context.assignment, trigger: .contextMenu))
+                    spaceAssignment: context.assignment))
             return true
         }
     }
@@ -182,6 +182,43 @@ struct BrowserPageContextMenu {
         }
     }
 
+    /// The engine's own row that opens the menu's link in a new tab, which
+    /// Crest's item stands in for. It tells the core which link the person
+    /// picked, so the tab goes where they open links, before the engine runs
+    /// its row, which keeps the link's referrer and opener.
+    @MainActor
+    private final class NewTabRow: NSObject {
+        let link: URL
+        let engineItem: NSMenuItem
+        weak var host: BrowserPage?
+
+        init(opening link: URL, with engineItem: NSMenuItem, host: BrowserPage) {
+            self.link = link
+            self.engineItem = engineItem
+            self.host = host
+        }
+
+        /// The item the menu shows in place of the engine's.
+        func item() -> NSMenuItem {
+            let item = NSMenuItem(
+                title: engineItem.title, action: #selector(run(_:)), keyEquivalent: engineItem.keyEquivalent)
+            item.keyEquivalentModifierMask = engineItem.keyEquivalentModifierMask
+            item.identifier = engineItem.identifier
+            item.show(engineItem.image)
+            item.isEnabled = engineItem.isEnabled
+            item.target = self
+            // The menu item keeps its row alive.
+            item.representedObject = self
+            return item
+        }
+
+        @objc(runNewTabRow:) func run(_ sender: NSMenuItem) {
+            guard let action = engineItem.action else { return }
+            host?.corePage.pickMenuLink(link)
+            NSApp.sendAction(action, to: engineItem.target, from: engineItem)
+        }
+    }
+
     // MARK: - Variables
 
     let actions: [BrowserPageContextMenuAction]
@@ -194,15 +231,16 @@ struct BrowserPageContextMenu {
     /// Puts the rows ahead of what `menu` holds, with a separator between,
     /// after `newTab`, the engine's own row that opens the link in a new tab
     /// of the page's Space, which leads the menu wherever the engine put it.
-    func insert(into menu: NSMenu, leading newTab: NSMenuItem? = nil) {
+    /// `link` is the link it opens, when the page reported it.
+    func insert(into menu: NSMenu, leading newTab: NSMenuItem? = nil, opening link: URL? = nil) {
         var items: [NSMenuItem] = []
         if let newTab, host.opensLinksInCurrentSpace, menu.index(of: newTab) >= 0 {
             menu.removeItem(newTab)
             // An engine's row may come without an icon of its own.
             if newTab.image == nil {
-                newTab.image = NSImage(systemSymbolName: "plus.square.on.square", accessibilityDescription: nil)
+                newTab.show(symbol: "plus.square.on.square")
             }
-            items.append(newTab)
+            items.append(link.map { NewTabRow(opening: $0, with: newTab, host: host).item() } ?? newTab)
         }
         var spaces: NSMenu?
         var previousSpace: BrowserPageContextMenuAction?
@@ -213,7 +251,7 @@ struct BrowserPageContextMenu {
             }
             if spaces == nil {
                 let group = NSMenuItem(title: String(localized: "Open Link in"), action: nil, keyEquivalent: "")
-                group.image = NSImage(systemSymbolName: "square.stack.3d.up", accessibilityDescription: nil)
+                group.show(symbol: "square.stack.3d.up")
                 group.submenu = NSMenu()
                 spaces = group.submenu
                 items.append(group)
@@ -254,9 +292,9 @@ struct BrowserPageContextMenu {
         item.target = row
         // The menu item keeps its row alive.
         item.representedObject = row
-        item.image =
+        item.show(
             action.space.flatMap { BrowserSpaceSymbolArtworkRenderer.shared.menuImage(for: $0) }
-            ?? NSImage(systemSymbolName: action.symbolName, accessibilityDescription: nil)
+                ?? NSImage(systemSymbolName: action.symbolName, accessibilityDescription: nil))
         return item
     }
 }

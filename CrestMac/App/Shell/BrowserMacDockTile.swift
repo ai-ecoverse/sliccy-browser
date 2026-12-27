@@ -33,7 +33,7 @@ final class BrowserMacDockTile {
 
     /// Where the icon choice is kept. A composition whose Dock plug-in reads
     /// another domain names it before the tile starts.
-    var defaults = BrowserFolderAppearancePreference.defaults
+    var defaults = BrowserChromeAppearancePreference.defaults
     private let view = BrowserMacDockTileView()
     /// The read model whose downloads the tile shows.
     private weak var state: CoreState?
@@ -85,7 +85,7 @@ final class BrowserMacDockTile {
 
     /// Keeps every icon to `appearance`, or lets it follow the system's, and
     /// tells the Dock tile plug-in.
-    func keep(_ appearance: BrowserAppearanceMode) {
+    func keep(_ appearance: AppearanceMode) {
         defaults.set(appearance.name, forKey: BrowserMacAppIconAssets.appearancePreferenceKey)
         announce()
     }

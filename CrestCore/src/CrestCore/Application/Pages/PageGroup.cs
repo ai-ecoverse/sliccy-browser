@@ -138,7 +138,8 @@ internal sealed class PageGroup {
     /// folder; a folder the person deleted, whose tabs stay open at the top
     /// level, takes every page out of the group. Answers whether the group is still
     /// followed.
-    public bool Reconcile(Pages pages, Action<Engine, EngineCommand> issue) {
+    internal bool Reconcile(CoreTurn turn) {
+        var pages = turn.Pages;
         if (!Located(pages)) return false;
         if (WorkspaceId is not { } workspaceId) return true;
         if (pages.Device.Attached(workspaceId) is not { } workspace) {
@@ -157,19 +158,19 @@ internal sealed class PageGroup {
             showsFolder = false;
             var deleted = space.Tabs.Any(tab => filedTabIds.Contains(tab.Id) && !tab.Placement.IsDurable
                 && tab.FolderId is null);
-            Ask(pages, issue, live, heldCollapsed, deleted ? [] : kept);
+            Ask(turn, live, heldCollapsed, deleted ? [] : kept);
             return !deleted && kept.Count > 0;
         }
         var tabs = space.Tabs.Where(tab => tab.FolderId == Id).ToList();
         if (tabs.Count == 0) {
             try {
-                workspace.Handle(new DeleteFolder(workspaceId, SpaceId, Id), pages.Clock.Now, pages.Ids, pages);
+                workspace.Handle(new DeleteFolder(workspaceId, SpaceId, Id), turn.Now, turn.Ids, pages);
             } catch (Rejected) {
                 // The Space was locked or is being deleted meanwhile.
                 return true;
             }
             showsFolder = false;
-            Ask(pages, issue, live, heldCollapsed, kept);
+            Ask(turn, live, heldCollapsed, kept);
             return kept.Count > 0;
         }
         filedTabIds = tabs.Select(tab => tab.Id).ToHashSet();
@@ -178,19 +179,19 @@ internal sealed class PageGroup {
         (folderTitle, folderColor, seesFolder) = (folder.Title, folder.Color, true);
         var held = tabs.SelectMany(tab => pages.All.Where(page => page.TabId == tab.Id && live.Contains(page.Id)))
             .Select(page => page.Id).ToList();
-        Ask(pages, issue, live, folder.IsCollapsed, [.. held, .. kept.Where(page => !held.Contains(page))]);
+        Ask(turn, live, folder.IsCollapsed, [.. held, .. kept.Where(page => !held.Contains(page))]);
         return true;
     }
 
     /// Issues `GroupPages` when the group should differ from what it holds,
     /// counting only its pages that are still live. A group with no live page
     /// asked for and none held has nothing to change.
-    private void Ask(Pages pages, Action<Engine, EngineCommand> issue, HashSet<Guid> live, bool collapsed, IReadOnlyList<Guid> asking) {
+    private void Ask(CoreTurn turn, HashSet<Guid> live, bool collapsed, IReadOnlyList<Guid> asking) {
         var holding = heldPageIds.Where(live.Contains).ToHashSet();
-        if (asking.Count == 0 && holding.Count == 0 || pages.Engines.Registered(Engine) is not { } engine) return;
+        if (asking.Count == 0 && holding.Count == 0 || turn.Pages.Engines.Registered(Engine) is not { } engine) return;
         if (wantedTitle == heldTitle && wantedColor == heldColor && collapsed == heldCollapsed && holding.SetEquals(asking)) return;
         (heldPageIds, heldTitle, heldColor, heldCollapsed) = (asking, wantedTitle, wantedColor, collapsed);
-        issue(engine, new GroupPages(Id, wantedTitle, wantedColor, collapsed, asking));
+        turn.Issue(engine, new GroupPages(Id, wantedTitle, wantedColor, collapsed, asking));
     }
 
     /// The pages went with the workspace that hosted them, and the engine's

@@ -26,8 +26,13 @@ struct BrowserSpaceAccessPolicySection: View {
                 .accessibilityIdentifier("private-space-toggle")
 
                 if isUpdating {
-                    ProgressView("Updating Space protection…")
-                        .controlSize(.small)
+                    HStack(spacing: CrestSpacing.small) {
+                        ProgressView()
+                            .controlSize(.small)
+                            .accessibilityHidden(true)
+                        Text("Updating Space protection…")
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
             } header: {

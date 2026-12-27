@@ -10,6 +10,7 @@ struct CrestButtonSurface: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.controlSize) private var controlSize
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var isHovering = false
 
     /// Whether the button is the one large call to action of a page, as
@@ -22,8 +23,8 @@ struct CrestButtonSurface: View {
 
     /// The title's type at the button's size.
     private var titleFont: Font {
-        if isLarge { return CrestTypography.largeButtonTitle }
-        return isCompact ? CrestTypography.compactButtonTitle : CrestTypography.buttonTitle
+        if isLarge { return CrestTypography.largeButtonTitle(at: textSize) }
+        return isCompact ? CrestTypography.compactButtonTitle(at: textSize) : CrestTypography.buttonTitle(at: textSize)
     }
 
     // MARK: - Actions - Sizing

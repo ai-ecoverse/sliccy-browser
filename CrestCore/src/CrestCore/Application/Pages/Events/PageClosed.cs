@@ -12,14 +12,14 @@ public sealed record PageClosed(Guid PageId, PageRestoreState? RestoreState) : P
 
     /// What a page closed keeping its state hands back goes to its tab, though
     /// the core let the page go when it asked the engine to close it.
-    internal override void Apply(Pages pages, Engine engine, PageTurn turn) {
+    internal override void Apply(Pages pages, Engine engine, CoreTurn turn) {
         pages.KeepRestoreState(PageId, engine, RestoreState);
         base.Apply(pages, engine, turn);
     }
 
     /// A page the core still hosts closed on its engine's own authority, so
     /// what owns it closes, once: a repeated report finds the page closed.
-    internal override void Apply(Pages pages, Page page, PageTurn turn) {
+    internal override void Apply(Pages pages, Page page, CoreTurn turn) {
         if (!page.Phase.HoldsEnginePage) return;
         pages.Enter(page, PagePhase.Closed, turn.Changes);
         pages.CloseOwner(page, turn);

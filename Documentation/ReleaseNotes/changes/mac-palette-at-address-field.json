@@ -1,0 +1,36 @@
+{
+  "entries": [
+    {
+      "id": "mac-palette-at-address-field",
+      "category": "improved",
+      "message": "With the address field in a bar along the top or bottom of the window, the command palette opens right at the field again. New Tab Palette in Customize Layout makes New Tab open there too.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "mac-layout-without-address-field",
+      "category": "improved",
+      "message": "A customized layout can leave out the address field. The command palette then opens in the middle of the window, and a site's permission requests and blocked pop-ups show at the top of its page.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "mac-hover-field-buttons-stay",
+      "category": "fixed",
+      "message": "A button in the address field that shows on hover stays while its menu or popover is open.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "mac-hover-site-controls-requests",
+      "category": "fixed",
+      "message": "Site Controls set to show on hover come out when a site asks for permission. Before, the request went away after a moment without being seen.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

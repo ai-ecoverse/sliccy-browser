@@ -6,10 +6,49 @@ import WebKit
 /// history stays with its engine rather than leaking WKBackForwardListItem to UI.
 @Observable @MainActor
 final class BrowserWebKitPageEngine: BrowserPageEngine {
+    // MARK: - Types
+
+    private struct HistoryStep {
+        let origin: BrowserPageNavigationHistory
+        let destination: WKBackForwardListItem
+    }
+
+    private struct HistoryTraversal {
+        let navigation: WKNavigation
+        let step: HistoryStep
+        var isProvisional = false
+        var stopRequested = false
+        var pinnedOriginOnStop = false
+        var retryAfterStop: UUID?
+    }
+
+    /// The history a stopped step left on screen, which WebKit's own place in
+    /// its list may not say.
+    private struct StoppedHistory {
+        let origin: BrowserPageNavigationHistory
+        let destination: WKBackForwardListItem
+        /// WebKit's current item when the step stopped. Between sites WebKit
+        /// can still name the step before this one.
+        let current: WKBackForwardListItem?
+
+        /// Whether `item`, WebKit's current one, only says where a step was
+        /// going when it stopped.
+        func wasLeft(at item: WKBackForwardListItem?) -> Bool { item === destination || item === current }
+    }
+
+    // MARK: - Variables
+
     let registration = BrowserEngineRegistration.webKit
     let webView: WKWebView
     var history = BrowserPageNavigationHistory()
     var nativeView: BrowserEngineView { webView }
+    var currentURL: URL? { webView.url }
+    /// The page's history as the core keeps it, brought up to date with
+    /// WebKit's own list first.
+    var reportedHistory: (entries: [PageHistoryEntry], current: Int)? {
+        synchronizeHistory()
+        return (stoppedHistory?.origin ?? history).reported
+    }
     /// WebKit reports its native video presentation only to the UI delegate,
     /// which covers PiP entered from its own controls and cross-origin frames.
     /// The page that owns the delegate forwards the callback here.
@@ -24,16 +63,22 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
     /// Whether the current history restore should trigger a fresh reload once
     /// its restored entry commits, so unloaded tabs refresh cached content.
     @ObservationIgnored private var reloadsAfterRestore = false
-    #if os(macOS)
-        @ObservationIgnored private var closeCompletion: (@MainActor (Bool) -> Void)?
-        @ObservationIgnored private var closeTimeout: Task<Void, Never>?
-    #endif
-
-    init(webView: WKWebView) { self.webView = webView }
+    @ObservationIgnored private var historyTraversal: HistoryTraversal?
+    @ObservationIgnored private var stoppedHistory: StoppedHistory?
+    /// WebKit can report a stopped load's failure before its replacement starts.
+    @ObservationIgnored private weak var supersededStoppedNavigation: WKNavigation?
+    @ObservationIgnored private var closeCompletion: (@MainActor (Bool) -> Void)?
+    @ObservationIgnored private var closeTimeout: Task<Void, Never>?
 
     /// The binding's page this port serves, which stages links through the
     /// core.
     @ObservationIgnored weak var enginePage: WebKitEnginePage?
+
+    // MARK: - Initializers
+
+    init(webView: WKWebView) { self.webView = webView }
+
+    // MARK: - Actions - Navigation
 
     /// The link the core staged as the page's first load, through the
     /// binding, which its first load of that address replays.
@@ -60,6 +105,7 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
     /// which leaves the web view with no current entry.
     func restoreHistory(_ state: Data) -> Bool {
         // Supplements describe the list being replaced.
+        clearHistoryTraversal()
         history = BrowserPageNavigationHistory()
         // A page restored from saved history misses WebKit's navigate event
         // on moves back to its restored entries; the bridge replays them.
@@ -117,22 +163,23 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
         reloadsAfterRestore = false
     }
 
-    var currentURL: URL? { webView.url }
-
     @discardableResult
     func synchronizeHistory() -> URL? {
-        history.synchronize(with: webView.backForwardList)
-        return webView.backForwardList.currentItem?.url
-    }
-
-    /// The page's history as the core keeps it, brought up to date with
-    /// WebKit's own list first.
-    var reportedHistory: (entries: [PageHistoryEntry], current: Int)? {
-        history.synchronize(with: webView.backForwardList)
-        return history.reported
+        let list = webView.backForwardList
+        if let stoppedHistory,
+            stoppedHistory.wasLeft(at: list.currentItem)
+                || (historyTraversal?.pinnedOriginOnStop == true
+                    && list.currentItem === stoppedHistory.origin.currentItem)
+        {
+            return stoppedHistory.origin.currentItem?.url
+        }
+        stoppedHistory = nil
+        history.synchronize(with: list)
+        return list.currentItem?.url
     }
 
     func load(_ request: URLRequest) {
+        retireHistoryTraversal()
         reloadsAfterRestore = false
         enginePage?.host?.navigationRequested(to: request.url)
         if let staged = stagedRequest {
@@ -156,15 +203,123 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
     /// when the page no longer keeps it.
     func goToHistoryEntry(_ entryID: UUID) -> Bool {
         reloadsAfterRestore = false
-        history.synchronize(with: webView.backForwardList)
-        // WebKit starts nothing for an item it no longer keeps.
-        guard let item = history.item(entryID), webView.go(to: item) != nil else { return false }
+        synchronizeHistory()
+        let shown = stoppedHistory?.origin ?? history
+        let provisionalStep = historyTraversal.flatMap { $0.isProvisional ? $0.step : nil }
+        let origin = provisionalStep?.origin ?? shown
+        guard let item = shown.item(entryID) else { return false }
+        if let traversal = historyTraversal, traversal.pinnedOriginOnStop, stoppedHistory != nil,
+            traversal.step.destination === item
+        {
+            // The first request for this exact item is still ending. Keep the
+            // core's selection and let the cancellation callback replay it.
+            historyTraversal?.retryAfterStop = entryID
+            return true
+        }
+        let previousStop = historyTraversal.flatMap { $0.stopRequested ? $0.navigation : nil }
+        historyTraversal?.retryAfterStop = nil
+        guard let navigation = webView.go(to: item) else { return false }
+        if let previousStop { supersededStoppedNavigation = previousStop }
+        historyTraversal = HistoryTraversal(
+            navigation: navigation, step: HistoryStep(origin: origin, destination: item))
         enginePage?.host?.navigationRequested(to: item.url)
         return true
     }
+
     func reload(bypassingCache: Bool) {
+        retireHistoryTraversal()
         if bypassingCache { webView.reloadFromOrigin() } else { webView.reload() }
     }
+
+    func stopLoading() {
+        historyTraversal?.stopRequested = true
+        historyTraversal?.retryAfterStop = nil
+        let provisional = historyTraversal.flatMap { $0.isProvisional ? $0.step : nil }
+        if let provisional {
+            historyTraversal?.pinnedOriginOnStop = true
+            pinStoppedHistory(provisional)
+        }
+        // Stop can deliver a cancellation or a commit on this stack. Publish
+        // the resulting cursor before the next Back or Forward can reach the core.
+        webView.stopLoading()
+        if provisional != nil { enginePage?.host?.navigationReporter?.reportHistory() }
+    }
+
+    func navigationDidStart(_ navigation: WKNavigation?) {
+        if historyTraversal?.navigation === navigation {
+            historyTraversal?.isProvisional = true
+            // WebKit's place is the new step's from here on.
+            stoppedHistory = nil
+        } else {
+            retireHistoryTraversal()
+        }
+    }
+
+    /// Brings the history up to date with the document `navigation`
+    /// committed. Answers whether it replaces the history a stopped step
+    /// left, which the core must hear before this turn ends.
+    func documentDidCommit(_ navigation: WKNavigation?) -> Bool {
+        let isTraversal = historyTraversal.map { $0.navigation === navigation } ?? false
+        let hadStoppedHistory = stoppedHistory != nil || historyTraversal?.pinnedOriginOnStop == true
+        retireHistoryTraversal()
+        if !isTraversal, reloadsStoppedOrigin { return false }
+        stoppedHistory = nil
+        history.documentDidCommit(in: webView.backForwardList)
+        return hadStoppedHistory
+    }
+
+    /// Whether the document that committed is the one a stopped step left on
+    /// screen, loaded again. After a step to another site stops, WebKit goes
+    /// on naming the page it never showed, even once this one reloads.
+    private var reloadsStoppedOrigin: Bool {
+        guard let stoppedHistory, stoppedHistory.wasLeft(at: webView.backForwardList.currentItem) else { return false }
+        return webView.url == stoppedHistory.origin.currentItem?.url && webView.url != stoppedHistory.destination.url
+    }
+
+    func clearHistoryTraversal() {
+        retireHistoryTraversal()
+        stoppedHistory = nil
+    }
+
+    private func retireHistoryTraversal() {
+        if let historyTraversal, historyTraversal.stopRequested {
+            supersededStoppedNavigation = historyTraversal.navigation
+        }
+        historyTraversal = nil
+    }
+
+    func isSupersededStoppedNavigation(_ navigation: WKNavigation?) -> Bool {
+        guard let navigation else { return false }
+        return supersededStoppedNavigation === navigation
+    }
+
+    /// Finishes the stopped traversal after the host has reported its failure.
+    /// A retry can now use the same item even while it is the native cursor.
+    func provisionalNavigationFailed(_ navigation: WKNavigation?, error: any Error) {
+        guard let traversal = historyTraversal, traversal.navigation === navigation else { return }
+        historyTraversal = nil
+        guard traversal.stopRequested else { return }
+        let failure = error as NSError
+        let cancelled = failure.domain == NSURLErrorDomain && failure.code == URLError.Code.cancelled.rawValue
+        guard cancelled else { return }
+        if !traversal.pinnedOriginOnStop { pinStoppedHistory(traversal.step) }
+        let current = webView.backForwardList.currentItem
+        if let retry = traversal.retryAfterStop,
+            stoppedHistory?.wasLeft(at: current) == true || current === traversal.step.origin.currentItem
+        {
+            _ = goToHistoryEntry(retry)
+        }
+        enginePage?.host?.navigationReporter?.reportHistory()
+    }
+
+    private func pinStoppedHistory(_ step: HistoryStep) {
+        history = step.origin
+        stoppedHistory = StoppedHistory(
+            origin: step.origin, destination: step.destination, current: webView.backForwardList.currentItem)
+    }
+
+    // MARK: - Actions - Media
+
     func mediaActivity() async -> PageMediaActivity? {
         let state = await withCheckedContinuation { continuation in
             webView.requestMediaPlaybackState { continuation.resume(returning: $0) }
@@ -185,32 +340,56 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
         knownMediaActivity = activity
         return true
     }
-    #if os(macOS)
-        /// Asks the page's beforeunload handlers whether it may close. WebKit runs
-        /// them for an embedder close only through `_tryClose`, which answers
-        /// immediately when no document in the process needs the event, and
-        /// otherwise ends in `webViewDidClose` or a beforeunload panel the person
-        /// can decline. Approval leaves the page alive; the caller releases it.
-        func prepareToClose(completion: @escaping @MainActor (Bool) -> Void) {
-            let selector = NSSelectorFromString("_tryClose")
-            guard closeCompletion == nil else {
-                completion(false)
-                return
-            }
-            guard webView.responds(to: selector) else {
-                completion(true)
-                return
-            }
-            typealias TryClose = @convention(c) (AnyObject, Selector) -> Bool
-            let tryClose = unsafeBitCast(webView.method(for: selector), to: TryClose.self)
-            if tryClose(webView, selector) {
-                completion(true)
-                return
-            }
-            closeCompletion = completion
-            scheduleCloseTimeout()
-        }
 
+    // MARK: - Actions - Closing
+
+    /// Asks the page's beforeunload handlers whether it may close. WebKit runs
+    /// them for an embedder close only through `_tryClose`, which answers
+    /// immediately when no document in the process needs the event, and
+    /// otherwise ends in `webViewDidClose` or a beforeunload panel the person
+    /// can decline. Approval leaves the page alive; the caller releases it.
+    func prepareToClose(completion: @escaping @MainActor (Bool) -> Void) {
+        guard closeCompletion == nil else {
+            completion(false)
+            return
+        }
+        closeCompletion = completion
+        #if os(iOS)
+            wakeToClose()
+        #else
+            tryClose()
+        #endif
+    }
+
+    #if os(iOS)
+        /// Wakes the page's process, then asks. iOS suspends the process of a
+        /// page out of view, as every page is under the tab list, and WebKit
+        /// takes one that says nothing for a moment to agree to close. A page
+        /// that doesn't wake in a second is asked anyway.
+        private func wakeToClose() {
+            closeTimeout?.cancel()
+            let wake = Task { @MainActor [weak self] in
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                self?.tryClose()
+            }
+            closeTimeout = wake
+            webView.evaluateJavaScript("0") { [weak self] _, _ in
+                guard !wake.isCancelled, self?.closeTimeout == wake else { return }
+                wake.cancel()
+                self?.tryClose()
+            }
+        }
+    #endif
+
+    private func tryClose() {
+        let selector = NSSelectorFromString("_tryClose")
+        guard webView.responds(to: selector) else { return finishClose(true) }
+        typealias TryClose = @convention(c) (AnyObject, Selector) -> Bool
+        let tryClose = unsafeBitCast(webView.method(for: selector), to: TryClose.self)
+        if tryClose(webView, selector) { finishClose(true) } else { scheduleCloseTimeout() }
+    }
+
+    #if os(macOS)
         /// Closes WebKit's page once its owner has let it go, so nothing loads,
         /// commits or plays in it again, whoever still holds the web view. A page
         /// left open keeps running its scripts, and WebKit commits a navigation
@@ -228,42 +407,42 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
                 unsafeBitCast(webView.method(for: selector), to: Close.self)(webView, selector)
             }
         }
-
-        /// The person is deciding; a prompt has no time limit.
-        func beforeUnloadPanelWillAppear() { closeTimeout?.cancel() }
-
-        /// Staying ends the close here: WebKit sends nothing more. Leaving still
-        /// waits for WebKit's close callback.
-        func beforeUnloadPanelDidFinish(leaving: Bool) {
-            guard closeCompletion != nil else { return }
-            if leaving { scheduleCloseTimeout() } else { finishClose(false) }
-        }
-
-        /// Returns true when the callback answers this port's own close request,
-        /// so it must not be treated as the page calling `window.close()`.
-        func webViewDidClose() -> Bool {
-            guard closeCompletion != nil else { return false }
-            finishClose(true)
-            return true
-        }
-
-        // WebKit already closes after its own short timeout when the web process
-        // does not answer; this only guards against a callback that never comes.
-        private func scheduleCloseTimeout() {
-            closeTimeout?.cancel()
-            closeTimeout = Task { @MainActor [weak self] in
-                do { try await Task.sleep(for: .seconds(3)) } catch { return }
-                self?.finishClose(true)
-            }
-        }
-
-        private func finishClose(_ allowed: Bool) {
-            closeTimeout?.cancel()
-            closeTimeout = nil
-            let completion = closeCompletion
-            closeCompletion = nil
-            completion?(allowed)
-        }
     #endif
+
+    /// The person is deciding; a prompt has no time limit.
+    func beforeUnloadPanelWillAppear() { closeTimeout?.cancel() }
+
+    /// Staying ends the close here: WebKit sends nothing more. Leaving still
+    /// waits for WebKit's close callback.
+    func beforeUnloadPanelDidFinish(leaving: Bool) {
+        guard closeCompletion != nil else { return }
+        if leaving { scheduleCloseTimeout() } else { finishClose(false) }
+    }
+
+    /// Returns true when the callback answers this port's own close request,
+    /// so it must not be treated as the page calling `window.close()`.
+    func webViewDidClose() -> Bool {
+        guard closeCompletion != nil else { return false }
+        finishClose(true)
+        return true
+    }
+
+    // WebKit already closes after its own short timeout when the web process
+    // does not answer; this only guards against a callback that never comes.
+    private func scheduleCloseTimeout() {
+        closeTimeout?.cancel()
+        closeTimeout = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(3)) } catch { return }
+            self?.finishClose(true)
+        }
+    }
+
+    private func finishClose(_ allowed: Bool) {
+        closeTimeout?.cancel()
+        closeTimeout = nil
+        let completion = closeCompletion
+        closeCompletion = nil
+        completion?(allowed)
+    }
 
 }

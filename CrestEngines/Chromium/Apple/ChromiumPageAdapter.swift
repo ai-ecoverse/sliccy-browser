@@ -68,8 +68,8 @@
             store: BrowserMediaSessionStore
         ) -> BrowserMediaSessionPageCoordinator? {
             BrowserMediaSessionPageCoordinator(
-                transport: native, endpoint: page, store: store,
-                owner: page.mediaSessionOwner, fallbackTitle: page.mediaSessionFallbackTitle)
+                transport: native, page: page.corePage, store: store,
+                owner: page.mediaSessionOwner, ownerTitle: page.mediaSessionOwnerTitle)
         }
 
         func attach(to page: BrowserPage, allowsCredentialAccess: Bool) {

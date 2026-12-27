@@ -149,6 +149,16 @@ internal sealed partial class Device {
         lock (gate) return Frontmost(workspaceId, stacked) is { } window ? (window.Id, window.ShownSpaceId) : null;
     }
 
+    /// The frontmost of `stacked` that the device has open over the
+    /// persistent session and that shows `spaceId`, or null when none does.
+    internal Guid? FrontWindowShowing(Guid spaceId, IReadOnlyList<Guid> stacked) {
+        ArgumentNullException.ThrowIfNull(stacked);
+        if (Persistent() is not (var workspaceId, _)) return null;
+        lock (gate)
+            return stacked.Select(id => open.GetValueOrDefault(id)).OfType<Window>()
+                .FirstOrDefault(window => window.WorkspaceId == workspaceId && window.ShownSpaceId == spaceId)?.Id;
+    }
+
     /// The frontmost of `stacked` that the device has open over `workspaceId`,
     /// or null when none is.
     internal Guid? FrontWindowOver(Guid workspaceId, IReadOnlyList<Guid> stacked) {

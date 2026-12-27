@@ -5,7 +5,7 @@ struct BrowserPictureInPictureSettingsPreview: View {
 
     let previewSpace: SpaceModel?
 
-    @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
+    private let appearance = BrowserDeviceAppearanceStore.shared
 
     // MARK: - Actions - Drawing
 

@@ -12,7 +12,7 @@ namespace CrestCore.Contracts;
 public sealed record AdoptLinkPreferences(byte[]? Preferences) : LinkIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         lock (device.Gate) {
             Adopt(device);
             turn.Changes.Publish(new LinkPreferencesChanged(device.Links));

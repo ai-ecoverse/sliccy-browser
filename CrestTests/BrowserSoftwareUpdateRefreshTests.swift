@@ -54,7 +54,6 @@ final class BrowserSoftwareUpdateRefreshTests: XCTestCase {
 @MainActor
 private final class TestSoftwareUpdateChecker: BrowserSoftwareUpdateChecking {
     var automaticallyChecksForUpdates = false
-    var automaticallyDownloadsUpdates = false
     var sessionInProgress = false
     var canCheckForUpdates = true
     var lastUpdateCheckDate: Date?

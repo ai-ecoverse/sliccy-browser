@@ -4,6 +4,7 @@
     import { PaletteLabel, type PaletteScope, type SearchProvider, SidebarChromeLabel } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { PaletteInteraction } from "../PaletteInteraction.svelte";
     import type { PaletteListView } from "./PaletteListView";
@@ -37,8 +38,8 @@
         type="button"
         class="palette-chip-close"
         onclick={() => model.leaveScope()}
-        title={model.fieldText.leaveSearchTitle ?? undefined}
         aria-label={model.fieldText.leaveSearchLabel ?? undefined}
+        {@attach CommandTooltip.of(() => ({ title: model.fieldText.leaveSearchTitle ?? undefined }))}
     >
         <SymbolIcon name="xmark" size={glyphs.badge.size} />
     </button>
@@ -62,7 +63,7 @@
 
 {#snippet providerOffer(view: PaletteOffer)}
     {#if view.provider}
-        <span class="palette-offer" title={view.provider.tabHint}>
+        <span class="palette-offer" {@attach CommandTooltip.of(() => ({ title: view.provider?.tabHint }))}>
             {@render providerPill(view.provider.provider, false)}
             {@render tabHint()}
         </span>
@@ -82,10 +83,10 @@
     <button
         type="button"
         class="palette-offer"
-        title={PaletteLabel.acceptCompletionHelp.text}
         aria-label={PaletteLabel.acceptCompletion.text}
         onmousedown={(event) => event.preventDefault()}
         onclick={() => model.acceptCompletion()}
+        {@attach CommandTooltip.of(() => ({ title: PaletteLabel.acceptCompletionHelp.text }))}
     >
         {@render tabHint()}
     </button>
@@ -129,9 +130,9 @@
         <button
             type="button"
             class="palette-close"
-            title={PaletteLabel.close.text}
             aria-label={PaletteLabel.close.text}
             onclick={() => model.dismiss()}
+            {@attach CommandTooltip.of(() => ({ title: PaletteLabel.close.text }))}
         >
             <SymbolIcon name="xmark" size={glyphs.menu.size} />
         </button>

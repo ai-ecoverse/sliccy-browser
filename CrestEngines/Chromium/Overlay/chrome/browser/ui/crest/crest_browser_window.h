@@ -193,6 +193,7 @@ class CrestModalDialogHost : public web_modal::WebContentsModalDialogHost {
   gfx::NativeView GetHostView() const override;
   gfx::Point GetDialogPosition(const gfx::Size& size) override;
   gfx::Size GetMaximumDialogSize() override;
+  void DidShowDialog(gfx::NativeWindow dialog) override;
   void AddObserver(web_modal::ModalDialogHostObserver* observer) override;
   void RemoveObserver(web_modal::ModalDialogHostObserver* observer) override;
 

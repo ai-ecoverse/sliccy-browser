@@ -10,9 +10,9 @@ public sealed record DeleteProfileData(Guid RequestId, Guid ProfileId, bool Ephe
     #region Actions - Data deletion
 
     /// Until every engine erases it again, the profile's data is not known gone.
-    internal override void Apply(DataDeletions deletions, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Apply(DataDeletions deletions, CoreTurn turn) {
         deletions.ErasedProfiles.Remove(ProfileId);
-        deletions.Start(new(RequestId, ProfileId), erasure => new EraseProfileData(ProfileId, Ephemeral, erasure), changes, issue);
+        deletions.Start(new(RequestId, ProfileId), erasure => new EraseProfileData(ProfileId, Ephemeral, erasure), turn);
     }
 
     #endregion

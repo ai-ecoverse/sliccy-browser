@@ -11,7 +11,7 @@ struct BrowserSearchProviderRow: View {
     @Binding var isExpanded: Bool
     let edit: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.browserInteractionCapabilities) private var capabilities
     @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
@@ -80,26 +80,33 @@ struct BrowserSearchProviderRow: View {
     }
 
     private func toggleExpanded() {
-        withAnimation(
-            Animation.snappy(duration: CrestMotion.disclosureTransition).unlessReducingMotion(reduceMotion)
-        ) {
-            isExpanded.toggle()
-        }
+        CrestMotion.perform(.disclosure) { isExpanded.toggle() }
     }
 
     // MARK: - Actions
 
-    private var actions: some View {
-        HStack(spacing: CrestSpacing.small) {
-            Button(provider.builtIn == nil ? "Edit…" : "Edit Shortcuts…", action: edit)
-                .accessibilityIdentifier("edit-search-provider-\(provider.name)")
-            if let id = provider.customID {
-                Button("Remove", role: .destructive) { catalog.remove(id) }
-                    .accessibilityIdentifier("remove-search-provider-\(provider.name)")
+    @ViewBuilder private var actions: some View {
+        // A touch form row takes every tap in it, so each button keeps a
+        // row of its own there.
+        if capabilities.supportsTouch {
+            actionButtons
+                .padding(.leading, BrowserSearchProviderOptionRowMetrics.indent)
+        } else {
+            HStack(spacing: CrestSpacing.small) {
+                actionButtons
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            .padding(.leading, BrowserSearchProviderOptionRowMetrics.indent)
         }
-        .padding(.leading, BrowserSearchProviderOptionRowMetrics.indent)
+    }
+
+    @ViewBuilder private var actionButtons: some View {
+        Button(provider.builtIn == nil ? "Edit…" : "Edit Shortcuts…", action: edit)
+            .accessibilityIdentifier("edit-search-provider-\(provider.name)")
+        if let id = provider.customID {
+            Button("Remove", role: .destructive) { catalog.remove(id) }
+                .accessibilityIdentifier("remove-search-provider-\(provider.name)")
+        }
     }
 
     private func enabled(_ builtIn: BuiltInSearchProvider) -> Binding<Bool> {

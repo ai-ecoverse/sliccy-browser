@@ -10,7 +10,7 @@ namespace CrestCore.Contracts;
 /// in the Space's profile, of all time, in memory alone for a private
 /// window's. The platform names the request, so it can say how it went.
 /// Refused with `UnknownWorkspace` or `UnknownSpace`.
-[RefreshedBy(typeof(SpaceSettingsChanged), typeof(SpacesChanged), typeof(WorkspaceChanged))]
+[RefreshedBy(typeof(SpaceSettingsChanged), typeof(SpacesChanged), typeof(WorkspaceChanged), typeof(WorkspaceClosed))]
 public sealed record WebsiteDataRemoval(Guid WorkspaceId, Guid SpaceId, Guid RequestId) : Query<SettingsConfirmedCommit> {
     #region Actions - Answering
 

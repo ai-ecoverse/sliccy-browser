@@ -6,7 +6,7 @@ namespace CrestCore.Contracts;
 public sealed record ChooseSpaceIconDisplay(SpaceIconDisplay Display) : DeviceAppearanceIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseAppearance(turn.Changes, appearance => appearance with { SpaceIcons = Display });
 
     #endregion

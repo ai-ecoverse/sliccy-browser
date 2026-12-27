@@ -16,6 +16,14 @@ enum BrowserDragPreviewWindowContent: Equatable {
     case splitCardLift(BrowserSplitCardLiftPreviewContent)
     case extensionTileLift(BrowserExtensionTileLiftFloatingPreview.Content)
 
+    /// The parts a carried tab floats out of a row too short for them, and
+    /// whether the person asks for less motion, while a sidebar lift
+    /// travels.
+    var floatingParts: (parts: BrowserSidebarTabDrop.Highlight?, reducesMotion: Bool) {
+        guard case .sidebarLift(let sidebar) = self else { return (nil, false) }
+        return (sidebar.lift.floatingParts, sidebar.reduceMotion)
+    }
+
     /// A conservative envelope in the source window's top-left coordinates.
     /// Cover both ends of a morph so resizing the native panel cannot clip the
     /// animation, including a selection gathering from its original row offsets.

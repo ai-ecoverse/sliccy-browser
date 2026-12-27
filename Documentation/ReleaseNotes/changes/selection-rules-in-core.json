@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "selection-rules-in-core",
+      "category": "internal",
+      "message": "The core holds one set of rules for what a click, a range or an arrow key picks in the sidebar, in place of one in the Apple apps and another in the desktop shell."
+    },
+    {
+      "id": "selection-forgets-closed-tab",
+      "category": "fixed",
+      "message": "In the Windows and Linux sidebar, a Shift-click or Ctrl-click no longer starts from a tab you clicked earlier that is no longer in the list.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

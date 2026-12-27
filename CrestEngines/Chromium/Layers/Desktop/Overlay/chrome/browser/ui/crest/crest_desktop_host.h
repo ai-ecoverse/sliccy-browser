@@ -207,6 +207,10 @@ class DesktopHost : public EngineBinding::Shell {
   bool RequestClose(DesktopFrame* frame);
   // Tells `frame`'s interface what its window buttons now draw from.
   void FrameStateChanged(DesktopFrame* frame, const base::DictValue& state);
+  // Tells `frame`'s interface about the pointer over its caption, or a move
+  // of the window. Neither says the window was left, so its sign-in offers
+  // stay.
+  void FrameInputChanged(DesktopFrame* frame, const base::DictValue& state);
   // Brings `frame` in front of the others, restored, as a launch does.
   void BringForward(DesktopFrame* frame);
   // Brings every Crest window in front of other apps' windows, keeping their

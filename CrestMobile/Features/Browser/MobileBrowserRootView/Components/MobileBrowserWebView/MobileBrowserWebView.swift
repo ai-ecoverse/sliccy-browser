@@ -4,7 +4,7 @@ import UIKit
 struct MobileBrowserWebView: UIViewRepresentable {
     let page: MobileBrowserPage
     var viewport = MobileBrowserPageViewport.inline
-    /// Observes page taps without taking them away from WebKit.
+    /// Observes the page's taps and drags without taking them away from WebKit.
     var handleInteraction: (() -> Void)?
     /// An unfocused split card's request to become the focused one.
     ///
@@ -27,36 +27,33 @@ struct MobileBrowserWebView: UIViewRepresentable {
         let host = MobileBrowserWebHostView()
         host.configureViewport(viewport)
         host.attach(page.webView)
-        hideFromAccessibility(host)
+        host.hidesFromAccessibility = hidesFromAccessibility
         if context.coordinator.dismissFocusRecognizer.view == nil {
             host.addGestureRecognizer(
                 context.coordinator.dismissFocusRecognizer
             )
+            host.addGestureRecognizer(context.coordinator.dragRecognizer)
         }
         context.coordinator.handleInteraction = handleInteraction
         context.coordinator.historySwipe.install(on: host)
         context.coordinator.historySwipe.page = page
-        page.historySwipe = context.coordinator.historySwipe
         installFocusRecognizerIfNeeded(on: host, coordinator: context.coordinator)
         return host
     }
 
     func updateUIView(_ host: MobileBrowserWebHostView, context: Context) {
-        host.configureViewport(viewport)
+        if host.movesPageAcrossSideToolbar(for: viewport) {
+            // The frame is set once inside the animation, so the page hears of
+            // one new size and never lays out for the frames between.
+            context.animate { host.configureViewport(viewport) }
+        } else {
+            host.configureViewport(viewport)
+        }
         host.attach(page.webView)
-        hideFromAccessibility(host)
+        host.hidesFromAccessibility = hidesFromAccessibility
         context.coordinator.handleInteraction = handleInteraction
         context.coordinator.historySwipe.page = page
-        page.historySwipe = context.coordinator.historySwipe
         installFocusRecognizerIfNeeded(on: host, coordinator: context.coordinator)
-    }
-
-    /// Hides the page from VoiceOver, or shows it again, on the host and the
-    /// web view both: the web view moves between hosts as a swipe lands, and
-    /// WebKit's content answers VoiceOver through it, not through the host.
-    private func hideFromAccessibility(_ host: MobileBrowserWebHostView) {
-        host.accessibilityElementsHidden = hidesFromAccessibility
-        page.webView.accessibilityElementsHidden = hidesFromAccessibility
     }
 
     private func installFocusRecognizerIfNeeded(

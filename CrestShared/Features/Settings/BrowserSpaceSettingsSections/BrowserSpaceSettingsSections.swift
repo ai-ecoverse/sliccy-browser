@@ -25,8 +25,7 @@ struct BrowserSpaceSettingsSections: View {
                 previewSpace: nil, widgetRuntime: nil,
                 browser: browser, space: space, dismissKeyboard: dismissKeyboard
             ),
-            wrapsForm: false,
-            hidesSpaceBrowsingLinks: true
+            wrapsForm: false
         )
         .id(space.id)
 

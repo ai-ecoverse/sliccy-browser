@@ -32,10 +32,6 @@ struct BrowserSoftwareUpdatePhase: Hashable, Identifiable, Sendable {
 
     // MARK: - Static Variables
 
-    private static let waitingSymbol = "arrow.trianglehead.2.clockwise.rotate.90"
-    private static let installSymbol = "arrow.trianglehead.2.clockwise.rotate.90.circle.fill"
-    private static let settledSymbol = "checkmark.circle.fill"
-
     /// While the updater works, the card and the window offer to cancel.
     private static let cancellableCardActions: CardOffer = { snapshot in
         snapshot.allowsCancellation ? [.cancelUpdate] : []
@@ -100,14 +96,14 @@ struct BrowserSoftwareUpdatePhase: Hashable, Identifiable, Sendable {
         })
     static let downloading = BrowserSoftwareUpdatePhase(
         step: .downloading, statusLabel: "Downloading",
-        symbol: "arrow.down.circle.fill", showsMessage: false, isTransferring: true, isWorking: true,
+        showsMessage: false, isTransferring: true, isWorking: true,
         isHideable: true, cardActions: cancellableCardActions, windowButtons: cancellableWindowButtons)
     static let extracting = BrowserSoftwareUpdatePhase(
         step: .extracting, statusLabel: "Preparing",
         showsMessage: false, isTransferring: true, isWorking: true, isHideable: true)
     static let readyToInstall = BrowserSoftwareUpdatePhase(
         step: .readyToInstall, statusLabel: "Ready to install",
-        symbol: installSymbol, isHideable: true,
+        isHideable: true,
         cardActions: { snapshot in
             var actions: Set<BrowserSidebarWidgetAction> = []
             if snapshot.allowsInstallAndRelaunch {
@@ -122,7 +118,7 @@ struct BrowserSoftwareUpdatePhase: Hashable, Identifiable, Sendable {
         })
     static let installing = BrowserSoftwareUpdatePhase(
         step: .installing, statusLabel: "Installing",
-        symbol: installSymbol, isWorking: true, isHideable: true,
+        isWorking: true, isHideable: true,
         cardActions: { snapshot in
             snapshot.allowsInstallationRetry ? [.retryUpdateInstallation] : []
         },
@@ -133,14 +129,13 @@ struct BrowserSoftwareUpdatePhase: Hashable, Identifiable, Sendable {
         })
     static let upToDate = BrowserSoftwareUpdatePhase(
         step: .upToDate, statusLabel: "Up to date",
-        symbol: settledSymbol, cardActions: settledCardActions, windowButtons: settledWindowButtons)
+        cardActions: settledCardActions, windowButtons: settledWindowButtons)
     static let failed = BrowserSoftwareUpdatePhase(
         step: .failed, statusLabel: "Update error",
-        symbol: "exclamationmark.triangle.fill", cardActions: settledCardActions,
-        windowButtons: settledWindowButtons)
+        cardActions: settledCardActions, windowButtons: settledWindowButtons)
     static let installed = BrowserSoftwareUpdatePhase(
         step: .installed, statusLabel: "Installed",
-        symbol: settledSymbol, cardActions: settledCardActions, windowButtons: settledWindowButtons)
+        cardActions: settledCardActions, windowButtons: settledWindowButtons)
     /// Updates can't run in this build at all.
     static let unavailable = BrowserSoftwareUpdatePhase(
         step: .unavailable, statusLabel: "Unavailable")
@@ -166,8 +161,6 @@ struct BrowserSoftwareUpdatePhase: Hashable, Identifiable, Sendable {
 
     /// The status of a release offered only on the website, where it differs.
     let informationOnlyStatusLabel: LocalizedStringResource?
-
-    let symbol: String
 
     /// Whether the card shows the update's message under the phase. A phase
     /// whose progress says enough leaves it out.
@@ -199,7 +192,7 @@ struct BrowserSoftwareUpdatePhase: Hashable, Identifiable, Sendable {
     private init(
         step: UpdateStep, statusLabel: LocalizedStringResource,
         informationOnlyStatusLabel: LocalizedStringResource? = nil, isTitledByUpdate: Bool = false,
-        symbol: String = BrowserSoftwareUpdatePhase.waitingSymbol, showsMessage: Bool = true,
+        showsMessage: Bool = true,
         isTransferring: Bool = false, isWorking: Bool = false, isHideable: Bool = false,
         cardActions: @escaping CardOffer = { _ in [] },
         windowButtons: @escaping WindowOffer = { _ in nil }
@@ -208,7 +201,6 @@ struct BrowserSoftwareUpdatePhase: Hashable, Identifiable, Sendable {
         self.isTitledByUpdate = isTitledByUpdate
         self.statusLabel = statusLabel
         self.informationOnlyStatusLabel = informationOnlyStatusLabel
-        self.symbol = symbol
         self.showsMessage = showsMessage
         self.isTransferring = isTransferring
         self.isWorking = isWorking

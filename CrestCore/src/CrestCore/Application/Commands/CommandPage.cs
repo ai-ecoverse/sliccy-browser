@@ -68,15 +68,15 @@ internal sealed class CommandPage {
 
     /// Produces a Super Copy `CopiedLink` for this page, or null when it has no
     /// document address.
-    internal CopiedLink? CopiedLink(CommandExecution run) =>
-        HasDocument && DocumentAddress is { } address ? run.MakeCopiedLink(address, page.Live.Title) : null;
+    internal CopiedLink? CopiedLink(CrestApp app) =>
+        HasDocument && DocumentAddress is { } address ? Contracts.CopiedLink.FromUrl(app, address, page.Live.Title) : null;
 
     /// The zoom factor this page currently shows: the host's live zoom when
     /// finite, else the profile's saved zoom for its site, else `defaultZoom`.
-    internal double CurrentZoom(CommandExecution run, double defaultZoom) {
+    internal double CurrentZoom(CrestApp app, double defaultZoom) {
         if (facts?.CurrentZoom is { } live && double.IsFinite(live)) return live;
-        if (DocumentAddress is { } address && run.App.Pages.Shown(page) is { } space
-            && run.App.Device.SiteZoom(page, space, address).Factor is { } saved) {
+        if (DocumentAddress is { } address && app.Pages.Shown(page) is { } space
+            && app.Device.SiteZoom(page, space, address).Factor is { } saved) {
             return saved;
         }
         return defaultZoom;
@@ -88,34 +88,33 @@ internal sealed class CommandPage {
 
     /// Turns content blocking off or back on for this page's web origin in its
     /// Space and requests a reload.
-    internal void ToggleContentBlocking(CommandExecution run) {
+    internal void ToggleContentBlocking(CommandTurn turn) {
         if (!HasDocument || !Supports(EngineCapability.ContentBlocking)) return;
         if (WebOrigin is not { } origin) return;
-        if (!run.App.Device.Blocks(page.SpaceId, origin: null)) return;
-        if (run.App.Pages.Shown(page) is null) return;
-        bool blocks = run.App.Device.Blocks(page.SpaceId, origin);
-        run.App.Device.SetBlocking(page.SpaceId, origin, !blocks, run.Changes);
-        run.Request(new ReloadHostPage(page.Id));
+        if (!turn.App.Device.Blocks(page.SpaceId, origin: null)) return;
+        if (turn.App.Pages.Shown(page) is null) return;
+        bool blocks = turn.App.Device.Blocks(page.SpaceId, origin);
+        turn.App.Device.SetBlocking(page.SpaceId, origin, !blocks, turn.Changes);
+        turn.Request(new ReloadHostPage(page.Id));
     }
 
-    /// Removes the person's element-hiding filters for this page's site and
-    /// requests a reload when any rule was removed.
-    internal void ShowBlockedElements(CommandExecution run) {
+    /// Removes the person's element-hiding filters for this page's site and,
+    /// when any rule was removed, requests a reload once the filters its engine
+    /// uses are without it.
+    internal void ShowBlockedElements(CommandTurn turn) {
         if (!Supports(EngineCapability.ContentBlocking)) return;
         if (SiteAddress is not { } address || WebOriginOf(address) is null) return;
-        if (!new UnblockElements(address).RemoveFilters(run.App)) return;
-        run.Changes.Publish(new FilterListsChanged(run.App.Filters.States()));
-        run.Request(new ReloadHostPage(page.Id));
+        if (!new UnblockElements(turn.NextId(), address, Engine.Kind).Commit(turn.App)) return;
+        turn.Changes.Publish(new FilterListsChanged(turn.App.Filters.States()));
+        turn.App.Filters.AnnounceOnceUpdated(new PlatformActionRequested(turn.WindowId, new ReloadHostPage(page.Id)), Engine.Kind);
     }
 
     /// Erases `category` for this page's site in its profile and requests an
-    /// origin reload.
-    internal void ClearSiteData(BrowsingDataCategory category, CommandExecution run) {
+    /// origin reload. While a locked Space holds the profile it does neither.
+    internal void ClearSiteData(BrowsingDataCategory category, CommandTurn turn) {
         if (!category.ClearsBySite || SiteHost is not { } host) return;
-        if (run.App.Device.LockedSpace(page.ProfileId) is not null) return;
-        var intent = new DeleteSiteData(run.NextId(), page.ProfileId, run.IsPrivate, [host], [category]);
-        run.CommitDataDeletion(intent);
-        run.Request(new ReloadHostPageFromOrigin(page.Id));
+        var intent = new DeleteSiteData(turn.NextId(), page.ProfileId, turn.Place.IsPrivate, [host], [category]);
+        if (turn.TryCommit(intent, announces: false)) turn.Request(new ReloadHostPageFromOrigin(page.Id));
     }
 
     private static SiteOrigin? WebOriginOf(string address) =>

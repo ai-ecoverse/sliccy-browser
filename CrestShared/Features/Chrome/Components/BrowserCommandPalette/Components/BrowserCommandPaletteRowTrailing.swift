@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What a row says at its end: where Return opens it while the person holds
-/// modifier keys, else its command's shortcut, its kind in the blended
+/// modifier keys, else its command's keys, its kind in the blended
 /// layout, or what activating it does.
 struct BrowserCommandPaletteRowTrailing: View {
     let model: BrowserCommandPaletteModel
@@ -9,6 +9,9 @@ struct BrowserCommandPaletteRowTrailing: View {
     var isSelected = false
     var selectedOpening: PaletteOpening = .here
     var namesKind = false
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.browserCommandPaletteWordsActions) private var wordsActions
 
     @ViewBuilder
     var body: some View {
@@ -18,37 +21,25 @@ struct BrowserCommandPaletteRowTrailing: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .transition(.blurReplace)
-            } else if let command = row.command,
-                let chord = model.commands?.shortcut(command)
-            {
-                Text(verbatim: chord.displayString)
-                    .font(.caption.weight(.medium).monospaced())
-                    .foregroundStyle(.secondary)
-                    .padding(
-                        .horizontal,
-                        BrowserCommandPaletteMetrics.shortcutHorizontalPadding
-                    )
-                    .frame(minHeight: BrowserCommandPaletteMetrics.shortcutMinimumHeight)
-                    .background(
-                        .primary.opacity(
-                            BrowserCommandPaletteMetrics.shortcutBackgroundOpacity
-                        ),
-                        in: .rect(
-                            cornerRadius: BrowserCommandPaletteMetrics.shortcutCornerRadius
-                        )
-                    )
-                    .accessibilityLabel(Text(verbatim: chord.spokenDescription))
+            } else if let caps = model.keyCaps(for: row) {
+                CrestKeyCaps(caps: caps)
             } else if namesKind {
                 Text(row.kind.label)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else if let action = row.kind.action {
-                Text(action)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                if wordsActions {
+                    Text(action)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Color.clear
+                        .frame(width: 0, height: 0)
+                        .accessibilityLabel(Text(action))
+                }
             }
         }
-        .animation(.snappy(duration: CrestMotion.hoverTransition), value: selectedOpening)
+        .animation(CrestMotion.paletteOpening.unlessReducingMotion(reduceMotion), value: selectedOpening)
     }
 }
 

@@ -15,6 +15,6 @@ extension BrowserPage {
         downloadCenter.presentFeedback(
             BrowserDownloadFeedbackEvent(
                 id: started.downloadID, profileID: profileID, spaceID: spaceID,
-                filename: downloadCenter.item(started.downloadID)?.filename ?? "download", source: source))
+                fileKind: downloadCenter.fileKind(of: started.downloadID), source: source))
     }
 }

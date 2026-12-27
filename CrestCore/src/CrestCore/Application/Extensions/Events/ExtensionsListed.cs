@@ -7,8 +7,8 @@ namespace CrestCore.Contracts;
 public sealed record ExtensionsListed(Guid ProfileId, IReadOnlyList<InstalledExtension> Extensions) : ExtensionEvent {
     #region Actions - Extensions
 
-    internal override void Apply(Extensions extensions, Engine engine, ChangeFeed changes, Action<Engine, EngineCommand> issue) =>
-        extensions.Record(engine, ProfileId, Extensions, changes);
+    internal override void Apply(Extensions extensions, Engine engine, CoreTurn turn) =>
+        extensions.Record(engine, ProfileId, Extensions, turn.Changes);
 
     #endregion
 }

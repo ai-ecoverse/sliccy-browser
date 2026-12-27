@@ -1,7 +1,7 @@
 <script lang="ts">
     import {
+        BrowserCommand,
         SetupLabel,
-        ShortcutCommand,
         SidebarLabel,
         SiteControlAction,
         type SpaceState,
@@ -70,6 +70,7 @@
                                             branding={look}
                                             paint={space.settings.paint}
                                             size={22}
+                                            takesTextColor={paints.iconTakesTextColor(space)}
                                         />
                                     </span>
                                 </span>
@@ -85,7 +86,7 @@
                             <section class="tab-section current-tabs">
                                 <span class="sidebar-row new-tab-row">
                                     <span class="row-glyph"><SymbolIcon name="plus" size={14} /></span>
-                                    <span class="row-title">{ShortcutCommand.newTab.title}</span>
+                                    <span class="row-title">{BrowserCommand.newTab.title}</span>
                                 </span>
                             </section>
                         </div>
@@ -127,14 +128,14 @@
             <div class="title-bar-navigation">
                 <ChromeButton
                     symbol="chevron.left"
-                    label={ShortcutCommand.back.title}
+                    label={BrowserCommand.back.title}
                     disabled
                     className="navigation-button"
                     size={23}
                 />
                 <ChromeButton
                     symbol="chevron.right"
-                    label={ShortcutCommand.forward.title}
+                    label={BrowserCommand.forward.title}
                     disabled
                     className="navigation-button"
                     size={23}

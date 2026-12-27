@@ -19,6 +19,7 @@
     disabled={!row.isEnabled}
     onclick={() => page.open(control.destination)}
 >
+    {#if control.symbol}<SymbolIcon name={control.symbol} size={14} />{/if}
     <span class="settings-row-text">
         <span class="settings-row-title">{row.title}</span>
         {#if row.subtitle}<span class="settings-row-subtitle">{row.subtitle}</span>{/if}

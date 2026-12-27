@@ -134,6 +134,9 @@ class DesktopFrame : public views::WidgetDelegate,
   void Adopt(std::string window);
   // Begins keeping placement once the core has opened this ordinary window.
   void RestoreBrowserPlacement();
+  // Moves the window with the pointer, from a drag the interface recognized
+  // outside its draggable regions.
+  void BeginMove();
   views::Widget* widget() const { return widget_.get(); }
   // The view the interface draws in, which its coordinates are relative to.
   views::WebView* web_view() const { return web_view_; }
@@ -157,6 +160,8 @@ class DesktopFrame : public views::WidgetDelegate,
 
   // The maximize button in interface coordinates, empty when hidden.
   void SetMaximizeButtonBounds(gfx::Rect bounds);
+  // Whether the interface hears where the pointer is over the caption.
+  void SetTrackCaptionPointer(bool enabled);
   // Presents a system backdrop where the OS and its settings allow it.
   void SetWindowMaterial(WindowMaterial material, bool dark);
   // The aggregate of all active downloads, with no percentage when unknown.
@@ -236,6 +241,9 @@ class DesktopFrame : public views::WidgetDelegate,
   void SaveBrowserPlacement();
   // Tells the interface when what State() answers changed.
   void ReportState();
+  // Tells the interface where the pointer is over the caption and whether the
+  // window is being moved or sized.
+  void ReportFrameInput();
   // Loads the interface again, for the window this frame is now, when its
   // renderer is still gone.
   void RestoreInterface();
@@ -257,6 +265,8 @@ class DesktopFrame : public views::WidgetDelegate,
   raw_ptr<DesktopClientView> client_view_ = nullptr;
   raw_ptr<views::WebView> web_view_ = nullptr;
   std::string reported_state_;
+  // Whether the window was the one in use when ReportState() last reported.
+  bool reported_active_ = false;
   raw_ptr<const Browser> fullscreen_browser_ = nullptr;
   base::WeakPtr<content::WebContents> fullscreen_contents_;
   std::string fullscreen_page_;

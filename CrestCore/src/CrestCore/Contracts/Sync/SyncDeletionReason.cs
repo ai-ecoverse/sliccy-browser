@@ -28,8 +28,7 @@ public sealed class SyncDeletionReason {
     public bool IsExplicit { get; }
 
     /// A rule removed it for its age as the deleting device knew it, which a
-    /// device that was away may have judged from an old copy. The core's own
-    /// rule, which no platform reads.
+    /// device that was away may have judged from an old copy.
     internal bool IsCleanup { get; }
 
     #endregion

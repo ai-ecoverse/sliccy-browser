@@ -20,7 +20,7 @@ public sealed record SwitchSpaceChoice(Guid WorkspaceId, Guid SpaceId) : MenuCho
 
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (turn.WindowId is { } windowId) turn.Commit(new ShowSpace(windowId, SpaceId));
     }
 

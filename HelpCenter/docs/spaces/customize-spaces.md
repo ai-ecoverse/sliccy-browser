@@ -38,9 +38,11 @@ On iPhone, More Customization lists the crest's steps, each showing what it has 
 
 ## Customize the browser around your Spaces
 
-Open **Settings → Appearance** for device-wide appearance: a left- or right-side sidebar, borderless pages, tab shape and scale, pinned-tab layout, address-field colors, and a default page zoom from **50% to 300%**. Selected tabs, pins, and the address field follow the current Space’s color; turn off **Follow Space accent** to pick a custom color instead. Presets and a live preview help you find a starting point; each changed setting has its own reset.
+Open **Settings → Appearance** for device-wide appearance: borderless pages, tab shape and scale, address-field colors, and a default page zoom from **50% to 300%**. Selected tabs, pins, and the address field follow the current Space’s color; turn off **Follow Space accent** to pick a custom color instead. Presets and a live preview help you find a starting point; each changed setting has its own reset.
 
-Choose an app icon palette here too. These controls change the browser on this device; a Space’s identity belongs to that Space and stays on its own Appearance page.
+On Mac, where the sidebar and the address bar stand, how pinned tabs fill their rows, and the window's spacing and corners are part of its layout. See [Customize the window's layout](../customize-layout/).
+
+Choose an app icon palette in Appearance too. These controls change the browser on this device; a Space’s identity belongs to that Space and stays on its own Appearance page.
 
 ## Add and arrange Spaces
 

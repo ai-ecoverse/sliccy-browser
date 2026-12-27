@@ -23,7 +23,7 @@ struct BrowserLibraryViewPicker: View {
     /// The Space picker's track for this shell, with corners as round as
     /// the tabs'.
     private var style: CrestSpaceIconPickerStyle {
-        capabilities.libraryControlTrack.rounded(CGFloat(BrowserDeviceAppearanceStore.shared.sidebarCornerRadius))
+        capabilities.libraryControlTrack.rounded(CGFloat(BrowserDeviceAppearanceStore.shared.cornerRadius))
     }
 
     var body: some View {
@@ -91,7 +91,11 @@ struct BrowserLibraryViewPicker: View {
             BrowserLibraryViewSegmentStyle(isSelected: isSelected, accent: accent, cornerRadius: cornerRadius)
         )
         .anchorPreference(key: BrowserLibraryViewFrames.self, value: .bounds) { [view: $0] }
-        .help(Text(title(of: view)))
+        // The Library's own keys close it whichever view it shows, so All
+        // names none.
+        .commandHelp(
+            isSelected || view == .library ? nil : view.command, titled: String(localized: title(of: view))
+        )
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("library-view-\(view.name)")
     }

@@ -11,17 +11,18 @@ namespace CrestCore.Contracts;
 /// Refused before anything is cleared with `UnknownSpace`, `SpaceLocked`, or
 /// whatever the history's clearing is refused with.
 public sealed record ClearSpaceBrowsingData(Guid WorkspaceId, Guid SpaceId, Guid RequestId, BrowsingDataRange Range,
-    IReadOnlyList<BrowsingDataCategory> Categories) : Intent {
+    IReadOnlyList<BrowsingDataCategory> Categories) : TurnIntent {
     #region Actions - Routing
 
-    internal override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(changes => {
+    internal override void Run(CoreTurn turn) {
+        var app = turn.App;
         var workspace = app.Device.Workspace(WorkspaceId);
         var space = workspace.Current.Space(SpaceId) ?? throw new Rejected(new UnknownSpace(SpaceId));
         var deletion = new DeleteBrowsingData(RequestId, space.ProfileId, workspace.Kind.IsPrivate, Range, Categories);
         deletion.Guard(app.Device);
-        if (Categories.Any(category => category.ClearsHistory)) new ClearHistory(WorkspaceId, SpaceId, Range).Commit(app, changes);
-        app.DataDeletions.Handle(deletion, changes, app.Issue);
-    });
+        if (Categories.Any(category => category.ClearsHistory)) new ClearHistory(WorkspaceId, SpaceId, Range).Commit(app, turn.Changes);
+        app.DataDeletions.Handle(deletion, turn);
+    }
 
     #endregion
 }

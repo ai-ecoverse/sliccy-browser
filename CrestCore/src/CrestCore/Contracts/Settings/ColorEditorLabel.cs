@@ -20,8 +20,11 @@ public sealed class ColorEditorLabel {
     /// The slider for the background's texture strength.
     public static readonly ColorEditorLabel Texture = new(name: "texture", text: "Texture");
 
+    /// The name of a color with no hue to speak of, which `NearestHue` finds none for.
+    public static readonly ColorEditorLabel Gray = new(name: "gray", text: "Gray");
+
     public static IReadOnlyList<ColorEditorLabel> All { get; } = [
-        ColorNumber, Direction, Degrees, Brightness, Texture
+        ColorNumber, Direction, Degrees, Brightness, Texture, Gray
     ];
 
     #endregion

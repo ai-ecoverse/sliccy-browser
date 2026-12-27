@@ -4,8 +4,6 @@ import SwiftUI
 @MainActor
 final class BrowserNativeScrollState {
     var offset: CGFloat = 0
-    var listRow: Int?
-    var listRowOffset: CGFloat = 0
 }
 
 private struct BrowserNativeScrollRestoration: ViewModifier {

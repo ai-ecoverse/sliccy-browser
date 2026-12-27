@@ -1,4 +1,4 @@
-import { ExternalLocalDocument, OpenTab, TabPlacement } from "@crest/contracts";
+import { ExternalLocalDocument, OpenTab, TabOpening, TabPlacement } from "@crest/contracts";
 import type { CrestCore, ShellFileFilter } from "@crest/core-client";
 
 import type { Session } from "./Session";
@@ -72,8 +72,7 @@ export class LocalDocuments {
                     placement: TabPlacement.current,
                     afterTabId,
                     shows: true,
-                    placesAsNewTab: false,
-                    savesInSavedFolder: false,
+                    opening: TabOpening.beside,
                 }),
             );
             if (opened) afterTabId = tabId;

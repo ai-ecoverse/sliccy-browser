@@ -26,7 +26,8 @@ extension BrowserSidebarNavigationPort {
             },
             showHistory: showHistory,
             isLoading: { pageActions?.activePage?.live.isLoading == true },
-            hasActivePage: { pageActions?.isAvailable == true },
+            // A Start Page is a page of its own with nothing to load again.
+            hasActivePage: { pageActions?.activeURL != nil || pageActions?.activePage?.live.isLoading == true },
             activeURL: { pageActions?.activeURL },
             reloadOrStop: { pageActions?.reloadOrStop() },
             reload: { pageActions?.reload() },

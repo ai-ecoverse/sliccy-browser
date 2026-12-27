@@ -498,6 +498,10 @@ gfx::Size CrestModalDialogHost::GetMaximumDialogSize() {
   return widget ? widget->GetClientAreaBoundsInScreen().size() : gfx::Size(1200, 760);
 }
 
+// Crest's window is a views::Widget here, so Views places the dialog and
+// attaches it.
+void CrestModalDialogHost::DidShowDialog(gfx::NativeWindow dialog) {}
+
 void CrestModalDialogHost::AddObserver(web_modal::ModalDialogHostObserver* observer) {
   observers_.AddObserver(observer);
 }

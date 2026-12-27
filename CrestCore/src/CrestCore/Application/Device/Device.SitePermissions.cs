@@ -26,7 +26,7 @@ internal sealed partial class Device {
     #region Actions - Site permission intents
 
     /// Runs one site permission intent, publishing each Space it changed.
-    public void Handle(SitePermissionIntent intent, DeviceTurn turn) => intent.Apply(this, turn);
+    public void Handle(SitePermissionIntent intent, CoreTurn turn) => intent.Apply(this, turn);
 
     #endregion
 

@@ -5,9 +5,17 @@ import SwiftUI
 /// Place it behind the chrome's controls, and before any safe-area change, so
 /// it covers the strip under the title bar.
 struct BrowserWindowTitleBarSurface: NSViewRepresentable {
+    /// Whether the chrome is the layout's, so its menu opens the layout
+    /// editor in a window that has one.
+    var customizesLayout = true
+
+    @Environment(\.browserWindowCommands) private var windowCommands
+
     func makeNSView(context: Context) -> BrowserWindowTitleBarSurfaceView {
         BrowserWindowTitleBarSurfaceView()
     }
 
-    func updateNSView(_ nsView: BrowserWindowTitleBarSurfaceView, context: Context) {}
+    func updateNSView(_ nsView: BrowserWindowTitleBarSurfaceView, context: Context) {
+        nsView.layoutCommands = customizesLayout ? windowCommands : nil
+    }
 }

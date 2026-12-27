@@ -10,7 +10,7 @@ public sealed record BeginReopeningPages : WindowIntent {
     #region Actions - Device
 
     /// Refused with `SaveFailed` when the device store cannot be written.
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         try {
             device.BeginReopeningPages();
         } catch (StorageException error) {

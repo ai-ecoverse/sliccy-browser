@@ -7,7 +7,7 @@ public sealed record SiteControlPermissionChoice(SiteControlTarget Target, SiteP
     #region Actions - Choosing
 
     /// Validates the page against the choosing window and the menu's captured site before applying the choice.
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (turn.WindowId != Target.WindowId || Choice.SpaceId != Target.SpaceId || Choice.Origin != Target.Origin
             || Choice.Detail is not null || !Choice.Permission.Platforms.Contains(turn.App.Device.Platform))
             throw new Rejected(new UnknownPage(Target.PageId));

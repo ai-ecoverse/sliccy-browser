@@ -1,4 +1,4 @@
-import { type PageContentMenuAnswer, PreparedCopiedLink } from "@crest/contracts";
+import { type PageContentMenuAnswer, PickMenuLink, PreparedCopiedLink } from "@crest/contracts";
 import { type ShellPageMenu, ShellPageMenuRole, type ShellPageMenuRow, type ShellTransport } from "@crest/core-client";
 
 import type { Session } from "../../Session";
@@ -87,12 +87,18 @@ export class EnginePageMenu {
     /**
      * The person chose `row`, one of the engine's: the engine runs it, or,
      * for a row that copies an address, closes its menu while Crest copies
-     * the address as Super Copy leaves it.
+     * the address as Super Copy leaves it. The core hears of a link the row
+     * opens in a new tab before the engine opens it, so the tab goes where
+     * links open even when the engine doesn't name this page for it.
      */
     public choose(row: EnginePageMenuRow): void {
         const copies = row.row.role?.copies;
         if (!copies) {
-            this.answer(row.row.token);
+            const url = row.row.role?.opensLink?.(this.menu.params);
+            this.answer(
+                row.row.token,
+                url ? this.session.core.sendQuietly(PickMenuLink({ pageId: this.menu.page, url })) : null,
+            );
             return;
         }
         this.answer(null);
@@ -109,10 +115,17 @@ export class EnginePageMenu {
         this.answer(null);
     }
 
-    private answer(choice: string | null): void {
+    /** Tells the engine how the menu ended, once the core has heard what it needs `first`, if anything. */
+    private answer(choice: string | null, first: Promise<unknown> | null = null): void {
         if (this.answered) return;
         this.answered = true;
-        void this.shell.pageMenu(this.menu.token, choice).catch(() => undefined);
+        void this.tell(choice, first).catch(() => undefined);
+    }
+
+    /** The engine runs the row even when the core could not hear of it. */
+    private async tell(choice: string | null, first: Promise<unknown> | null): Promise<void> {
+        await first?.catch(() => undefined);
+        await this.shell.pageMenu(this.menu.token, choice);
     }
 
     // #endregion

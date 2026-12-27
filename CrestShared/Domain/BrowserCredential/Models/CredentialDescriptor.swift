@@ -114,6 +114,20 @@ struct CredentialDescriptor: Codable, Equatable, Identifiable, Sendable {
         if !sites.isEmpty { try container.encode(sites, forKey: .sites) }
         try container.encodeIfPresent(passwordChangedAt, forKey: .passwordChangedAt)
     }
+
+    // MARK: - Actions - Dates
+
+    /// Records that the login signed in at `date`. Nothing it saves changed.
+    mutating func used(at date: Date) {
+        lastUsedAt = date
+    }
+
+    /// Records that what the login saves changed at `date`, its password too
+    /// when `changesPassword`.
+    mutating func changed(at date: Date, changesPassword: Bool) {
+        updatedAt = date
+        if changesPassword { passwordChangedAt = date }
+    }
 }
 
 // MARK: - Types

@@ -9,8 +9,8 @@ namespace CrestCore.Contracts;
 /// unless `LeavesSplits` takes it out. In a section that holds no folders,
 /// such as the pinned tabs, the tabs move one by one, refused with
 /// `CannotPinSplit` for a split member that stays in its split and with
-/// `PinnedTabsFull` when the section cannot hold them all. Saved with the sync
-/// journal before the intent returns.
+/// `PinnedTabsFull` when the section, or the window's layout, cannot hold them
+/// all. Saved with the sync journal before the intent returns.
 public sealed record FileTabs(Guid WorkspaceId, Guid WindowId, Guid SpaceId, TabSelection Selection, TabPlacement Placement,
     Guid? FolderId, Guid? BeforeTabId, Guid? BeforeFolderId, bool LeavesSplits) : SessionIntent(WorkspaceId) {
     #region Actions - Session
@@ -20,8 +20,10 @@ public sealed record FileTabs(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Tab
     /// leave split metadata no tab uses, which goes with them.
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
         var batch = workspace.Selecting(turn.Basis, WindowId, SpaceId, Selection);
+        int pinned = batch.Edited.PinnedCount;
         batch.Edited.FileSelected(batch.Selected, Placement, FolderId, BeforeTabId, BeforeFolderId,
             LeavesSplits, turn.Now);
+        workspace.RequirePinRoom(WindowId, pinned, batch.Edited);
         return batch.Result(turn.Basis, SyncStaging.Batch);
     }
 

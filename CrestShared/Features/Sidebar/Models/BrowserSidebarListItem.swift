@@ -63,11 +63,7 @@ struct BrowserSidebarListItem: Identifiable, Equatable {
         of list: SidebarListModel, in space: SpaceModel, keeping kept: Set<UUID>? = nil
     ) -> [BrowserSidebarListItem] {
         var items: [BrowserSidebarListItem] = []
-        for row in list.rows {
-            if let kept {
-                let tabIDs = row.kind.opensList ? space.tabIDs(inFolder: row.id) : row.members
-                guard !kept.isDisjoint(with: tabIDs) else { continue }
-            }
+        for row in space.rows(of: list, keeping: kept) {
             let content: Content?
             if row.kind.opensList {
                 content = space.folders.model(row.id).map(Content.folder)

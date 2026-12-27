@@ -1,11 +1,11 @@
 import {
+    type BrowserCommand,
     ClearPageSiteData,
     type CopiedLink,
     PerformCommand,
     PerformSiteControlAction,
     ReloadPage,
     SettingsDestination,
-    type ShortcutCommand,
     type SiteBlockingReading,
     type SiteControlActionReading,
     type SiteControlDataAction,
@@ -53,7 +53,7 @@ export class SiteControlPanelActions {
     }
 
     /** Runs a command belonging to the current page's controls. */
-    public command(command: ShortcutCommand, target: SiteControlTarget, closes = false): void {
+    public command(command: BrowserCommand, target: SiteControlTarget, closes = false): void {
         const core = this.session.core;
         const context = this.popover.context(target.pageId);
         if (!context || !new AcceptedSiteAction(core, target).isCurrent) return;

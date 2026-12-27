@@ -73,10 +73,9 @@ public static class NativeSyncEvaluator {
     internal static TabPlacement Placement(JsonNode payload)
         => TabPlacement.Named(Text(payload, StoredSessionCodec.Key.Placement)) ?? throw new BrowserRuleException(BrowserRule.InvalidSyncPlacement);
 
-    /// Why the tab `archive`, an archived tab's value, holds was archived. A
-    /// reason this build does not know counts as a close.
+    /// Why the tab `archive`, an archived tab's value, holds was archived.
     internal static ArchiveReason ArchivedFor(JsonObject archive) =>
-        ArchiveReason.Named(Text(archive, StoredSessionCodec.Key.Reason)) ?? ArchiveReason.Closed;
+        ArchiveReason.Known(Text(archive, StoredSessionCodec.Key.Reason));
 
     /// The record `first` and `second`, two versions of one record, resolve
     /// to: the winner's, with the fields each side last changed, and each
@@ -106,11 +105,7 @@ public static class NativeSyncEvaluator {
 
     /// `records` with each tab that also stands archived kept on the side that
     /// wins: the open tab, or its archive record.
-    internal static JsonArray Reconcile(IEnumerable<JsonObject> records) =>
-        new([.. ReconcileRecords(records).Select(record => record.DeepClone())]);
-
-    /// `records` reconciled without cloning, for read-only materialization.
-    internal static IReadOnlyList<JsonObject> ReconcileRecords(IEnumerable<JsonObject> records) {
+    internal static IReadOnlyList<JsonObject> Reconcile(IEnumerable<JsonObject> records) {
         var byId = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
         foreach (var node in records) {
             var record = new SyncJournalRecord(node);

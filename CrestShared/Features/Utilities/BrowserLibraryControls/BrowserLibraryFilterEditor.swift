@@ -183,7 +183,7 @@ struct BrowserLibraryFilterEditor: View {
             .padding(.horizontal, metrics.glassIconSize + CrestSpacing.medium)
             HStack {
                 if back {
-                    SiteControlsGlassIconButton(title: "Back", symbol: "chevron.left", action: goBack)
+                    SiteControlsGlassIconButton(title: "Back", symbol: "chevron.backward", action: goBack)
                         .keyboardShortcut(.cancelAction)
                         .accessibilityIdentifier("library-filter-back")
                 }

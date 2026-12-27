@@ -4,6 +4,7 @@
     import { entranceScale, motion as tokens } from "@crest/design";
 
     import { Presence } from "../../animation/Presence";
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresenter";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { UtilityPresentation } from "../UtilityPresentation.svelte";
@@ -46,7 +47,6 @@
     aria-label={button.ariaLabel}
     {...{ "aria-description": button.ariaDescription }}
     aria-expanded={button.ariaExpanded}
-    title={button.help}
     data-testid="library-button"
     style:transform={button.transformStyle}
     onclick={() => button.activate()}
@@ -57,6 +57,7 @@
     onkeyup={(event) => button.handleKeyUp(event)}
     onblur={() => button.handleBlur()}
     oncontextmenu={(event) => button.handleContextMenu(event)}
+    {@attach CommandTooltip.of(() => ({ title: button.help }))}
 >
     {#if button.showsSymbol}
         <span

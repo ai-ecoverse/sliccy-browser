@@ -15,7 +15,7 @@ struct BrowserQuickWindowPageContent: View {
                     pages: pages,
                     isQuickWindowPage: true
                 )
-                .environment(\.spaceChromeAccent, model.spaceModel?.settings.look.primaryColor.color)
+                .environment(\.spaceChromeAccent, model.spaceModel?.settings.paint.primary.color)
             } else if model.pageLease?.wasReleasedForMemoryPressure == true {
                 BrowserQuickWindowReleasedPageView(
                     reduceTransparency: reduceTransparency,

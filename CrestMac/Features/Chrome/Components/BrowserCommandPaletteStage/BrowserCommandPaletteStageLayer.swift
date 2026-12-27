@@ -28,6 +28,9 @@ struct BrowserCommandPaletteStageLayer<Palette: View>: View {
     /// one centered over the window; one grown out of an address field has
     /// none.
     let dimsWindow: Bool
+    /// Whether the card comes up into place from below, as one over a field
+    /// at the window's bottom does, rather than down from above.
+    var comesFromBelow = false
     let dismiss: () -> Void
     /// The palette opened for a mode, given how it closes: through the stage
     /// first.
@@ -49,6 +52,7 @@ struct BrowserCommandPaletteStageLayer<Palette: View>: View {
                     palette: mode.map { palette($0, closeThroughStage) },
                     handle: handle,
                     scrim: dimsWindow ? scrim : nil,
+                    comesFromBelow: comesFromBelow,
                     spring: BrowserCommandSurfaceMorph.commandPaletteSpring(reduceMotion: reduceMotion),
                     dismiss: closeThroughStage,
                     didLeave: { isUp = false }

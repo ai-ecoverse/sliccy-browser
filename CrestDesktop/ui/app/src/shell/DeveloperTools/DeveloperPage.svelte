@@ -16,9 +16,9 @@
         session,
         pageId,
         active,
+        keysActHere = true,
         showsFailure = false,
         failure = null,
-        toolbarInAddressBar = false,
         commands,
         menus,
         surface,
@@ -26,9 +26,10 @@
         session: Session;
         pageId: string;
         active: boolean;
+        /** Whether the window's keys act on the page. */
+        keysActHere?: boolean;
         showsFailure?: boolean;
         failure?: PageFailureSubject | null;
-        toolbarInAddressBar?: boolean;
         commands: { forPage(pageId: string): CommandContext };
         menus: CoreMenuPresenter;
         surface: Snippet<[boolean]>;
@@ -54,8 +55,8 @@
 </script>
 
 <div class="developer-page">
-    {#if model.visible && !toolbarInAddressBar}
-        <DeveloperToolbar {model} />
+    {#if model.visible}
+        <DeveloperToolbar {model} {keysActHere} />
     {/if}
     <div class="developer-available" bind:clientWidth={model.availableWidth} bind:clientHeight={model.availableHeight}>
         <div class="developer-surface" style={model.surfaceStyle}>
@@ -72,7 +73,12 @@
             <div class="developer-inspected-page" style={model.inspector.pageStyle}>
                 {@render surface(!!model.viewport)}
                 {#if failure}
-                    <PageFailureView subject={failure} passive={false} bind:element={model.failureElement} />
+                    <PageFailureView
+                        subject={failure}
+                        passive={false}
+                        {keysActHere}
+                        bind:element={model.failureElement}
+                    />
                 {/if}
                 {#if model.commandSelection}
                     <RegionCaptureOverlay page={model} />

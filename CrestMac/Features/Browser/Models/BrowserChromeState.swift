@@ -4,11 +4,12 @@ import SwiftUI
 
 // MARK: - Types
 
-/// A page of Site Controls a command asked to show for one page.
+/// Site Controls a command asked to show for one page.
 struct BrowserSiteControlsRequest: Equatable {
     /// The page whose Site Controls open.
     let page: ObjectIdentifier
-    let destination: SiteControlsPage
+    /// The page of Site Controls they open on, or nil for their root.
+    let destination: SiteControlsPage?
     /// Tells two requests for the same page apart, so asking again opens it
     /// again.
     let id = UUID()
@@ -46,11 +47,29 @@ final class BrowserChromeState {
         }
     }
     @ObservationIgnored private var revealsSidebarOverFullscreenPageStorage = false
+    /// Whether the window is on its way out of full screen, until its toolbar
+    /// shows again. AppKit closes every popover a window shows as its toolbar
+    /// does, so none opens on its own before then.
+    var isLeavingFullScreen: Bool {
+        get { observed(\.isLeavingFullScreenStorage, as: \.isLeavingFullScreen) }
+        set { publish(newValue, into: \.isLeavingFullScreenStorage, as: \.isLeavingFullScreen) }
+    }
+    @ObservationIgnored private var isLeavingFullScreenStorage = false
     private(set) var commandPaletteMode: BrowserCommandPaletteMode? {
         get { observed(\.commandPaletteModeStorage, as: \.commandPaletteMode) }
         set { publish(newValue, into: \.commandPaletteModeStorage, as: \.commandPaletteMode) }
     }
     @ObservationIgnored private var commandPaletteModeStorage: BrowserCommandPaletteMode?
+    /// Where the address field stands in a bar of the window.
+    let addressFieldPlace = BrowserLayoutFieldPlace()
+    /// Whether the palette was opened at the address field in its bar, rather
+    /// than over the window's middle. It stays as it opened, whatever hides
+    /// or comes out meanwhile.
+    private(set) var paletteStandsAtField: Bool {
+        get { observed(\.paletteStandsAtFieldStorage, as: \.paletteStandsAtField) }
+        set { publish(newValue, into: \.paletteStandsAtFieldStorage, as: \.paletteStandsAtField) }
+    }
+    @ObservationIgnored private var paletteStandsAtFieldStorage = false
     private(set) var addressFocusRequest = 0
     /// The page of Site Controls a command asked to show, such as Show QR
     /// Code, which the Site Controls of the page it names open on.
@@ -70,6 +89,45 @@ final class BrowserChromeState {
         }
     }
     @ObservationIgnored private var recentTabsStorage: RecentTabSwitcherModel?
+    /// The layout editor laid over the window while it is open, or nil.
+    private(set) var layoutEditor: BrowserLayoutEditorSession? {
+        get { observed(\.layoutEditorStorage, as: \.layoutEditor) }
+        set {
+            guard layoutEditorStorage !== newValue else { return }
+            layoutEditorStorage = newValue
+            withMutation(keyPath: \.layoutEditor) {}
+        }
+    }
+    @ObservationIgnored private var layoutEditorStorage: BrowserLayoutEditorSession?
+    /// Whether the Library's flyout from a customized layout's bar stands
+    /// over the page, so the bars take the presses there. Read at each hit.
+    @ObservationIgnored var isBarFlyoutShown = false
+    /// Which side of a customized layout has a list out over the page.
+    @ObservationIgnored let sideFlyouts = BrowserShellStageSideFlyouts()
+    /// Whether anything of a customized layout's stands over the page and
+    /// takes the presses there. Read at each hit.
+    var isLayoutFlyoutShown: Bool { isBarFlyoutShown || sideFlyouts.isShown }
+    /// What brings out each side and bar of the layout that hides until
+    /// pointed at.
+    private let edgeReveals = Dictionary(
+        LayoutEdge.all.map { ($0, BrowserLayoutEdgeReveal()) }, uniquingKeysWith: { first, _ in first })
+    /// Whether the window shows its page only: the sidebar and every side
+    /// and bar of a customized layout hide until the pointer reaches them.
+    private(set) var showsPageOnly: Bool {
+        get { observed(\.showsPageOnlyStorage, as: \.showsPageOnly) }
+        set { publish(newValue, into: \.showsPageOnlyStorage, as: \.showsPageOnly) }
+    }
+    @ObservationIgnored private var showsPageOnlyStorage = false
+    /// Whether the sidebar was docked when the window began showing its
+    /// page only, so it docks again when it ends.
+    @ObservationIgnored private var pageOnlyDocksSidebar = false
+    /// How big the window's content stands, which the core places the
+    /// window's layout for.
+    var windowSize: CGSize {
+        get { observed(\.windowSizeStorage, as: \.windowSize) }
+        set { publish(newValue, into: \.windowSizeStorage, as: \.windowSize) }
+    }
+    @ObservationIgnored private var windowSizeStorage = CGSize.zero
 
     var isCommandPalettePresented: Bool {
         commandPaletteMode != nil
@@ -97,6 +155,20 @@ final class BrowserChromeState {
 
     func showSidebar() {
         columnVisibility = .all
+    }
+
+    /// Shows the page only, hiding the sidebar and every side and bar until
+    /// the pointer reaches it, or brings them back as they were.
+    func togglePageOnly() {
+        if showsPageOnly {
+            showsPageOnly = false
+            if pageOnlyDocksSidebar { showSidebar() }
+            pageOnlyDocksSidebar = false
+        } else {
+            pageOnlyDocksSidebar = columnVisibility != .detailOnly
+            showsPageOnly = true
+            hideSidebar()
+        }
     }
 
     /// Brings `surface` up in the sidebar. Every route to History, Archive and
@@ -129,7 +201,34 @@ final class BrowserChromeState {
 
     func handleWebContentInteraction() {
         guard columnVisibility != .detailOnly || !isFloatingSidebarPresented else { return }
-        utilityPresentation.handleInteraction(.webContent)
+        utilityPresentation.dismiss()
+    }
+
+    // MARK: - Actions - Hiding Edges
+
+    /// What brings out the side or bar along `edge` while it hides.
+    func reveal(along edge: LayoutEdge) -> BrowserLayoutEdgeReveal {
+        edgeReveals[edge, default: BrowserLayoutEdgeReveal()]
+    }
+
+    // MARK: - Actions - Layout Editor
+
+    /// Lays the layout editor over the window, editing the layout `core`
+    /// keeps, or takes it away while it shows.
+    func toggleLayoutEditor(with core: CrestCore) {
+        if layoutEditor == nil { openLayoutEditor(with: core) } else { closeLayoutEditor() }
+    }
+
+    func openLayoutEditor(with core: CrestCore) {
+        guard layoutEditor == nil else { return }
+        dismissCommandPalette()
+        utilityPresentation.dismiss()
+        layoutEditor = BrowserLayoutEditorSession(core: core)
+    }
+
+    func closeLayoutEditor() {
+        layoutEditor?.end()
+        layoutEditor = nil
     }
 
     // MARK: - Actions - Command Palette
@@ -156,6 +255,9 @@ final class BrowserChromeState {
     /// person types from now on until its field takes the keyboard.
     private func open(_ mode: BrowserCommandPaletteMode) {
         if commandPaletteMode != mode { BrowserCommandPaletteTypeahead.hold(in: NSApp.keyWindow) }
+        paletteStandsAtField =
+            mode.opensAtField(forNewTab: BrowserDeviceAppearanceStore.shared.address.opensNewTabAtField)
+            && addressFieldPlace.isInView(of: windowSize)
         commandPaletteMode = mode
     }
 
@@ -173,6 +275,12 @@ final class BrowserChromeState {
         startPageFocusRequest &+= 1
     }
 
+    /// Whether the palette is open at the address field of the bar along
+    /// `edge`, which it keeps out while it is.
+    func holdsPalette(along edge: LayoutEdge) -> Bool {
+        isCommandPalettePresented && paletteStandsAtField && addressFieldPlace.place?.edge == edge
+    }
+
     /// Asks the window to show its hidden sidebar for a moment, after a
     /// shortcut moved it to another Space.
     func requestSpaceShortcutSidebar() {
@@ -186,17 +294,24 @@ final class BrowserChromeState {
 
     // MARK: - Actions - Site Controls
 
-    /// Asks the Site Controls of `page` to open on `destination`.
-    func requestSiteControls(_ destination: SiteControlsPage, for page: BrowserPage) {
+    /// Asks the Site Controls of `page` to open on `destination`, or on their
+    /// root.
+    func requestSiteControls(_ destination: SiteControlsPage? = nil, for page: BrowserPage) {
         siteControlsRequest = BrowserSiteControlsRequest(page: ObjectIdentifier(page), destination: destination)
     }
 
-    /// The page of Site Controls asked for `page`, which only its Site
-    /// Controls take, once; nil when none was asked for it.
-    func takeSiteControlsRequest(for page: BrowserPage) -> SiteControlsPage? {
+    /// Whether a command asked for the Site Controls of `page` and they
+    /// haven't opened yet.
+    func asksForSiteControls(of page: BrowserPage) -> Bool {
+        siteControlsRequest?.page == ObjectIdentifier(page)
+    }
+
+    /// What a command asked of the Site Controls of `page`, which only they
+    /// take, once; nil when nothing was asked of them.
+    func takeSiteControlsRequest(for page: BrowserPage) -> BrowserSiteControlsRequest? {
         guard let request = siteControlsRequest, request.page == ObjectIdentifier(page) else { return nil }
         siteControlsRequest = nil
-        return request.destination
+        return request
     }
 
     // MARK: - Actions - Notices

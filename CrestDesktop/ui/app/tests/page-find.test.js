@@ -55,7 +55,7 @@ test("navigation clears only its page and retires searches waiting on the native
     const another = window.read("another");
     navigating.search("old");
     another.search("other");
-    window.finished({ pageId: "another", matches: 2, activeMatch: 1 });
+    window.findFinished({ pageId: "another", matches: 2, activeMatch: 1 });
 
     window.presented(PageNavigationStarted({ pageId: "navigating" }));
     assert.equal(navigating.presented, false);
@@ -65,7 +65,7 @@ test("navigation clears only its page and retires searches waiting on the native
     window.presented(PageNavigationCommitted({ pageId: "navigating", url: live.url, isLoading: true }));
     window.present("navigating");
     navigating.search("fresh");
-    window.finished({ pageId: "navigating", matches: 0, activeMatch: 0 });
+    window.findFinished({ pageId: "navigating", matches: 0, activeMatch: 0 });
 
     assert.deepEqual(requests, [
         ["navigating", "old"],
@@ -78,7 +78,7 @@ test("navigation clears only its page and retires searches waiting on the native
     assert.deepEqual(requests.at(-1), ["navigating", "fresh"]);
     assert.equal(requests.length, 4);
 
-    window.finished({ pageId: "navigating", matches: 3, activeMatch: 1 });
+    window.findFinished({ pageId: "navigating", matches: 3, activeMatch: 1 });
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepEqual(navigating.reading.count, { total: 3, ordinal: 1 });
     assert.deepEqual(another.reading.count, { total: 2, ordinal: 1 });

@@ -51,24 +51,24 @@
         data-testid={guide.actionTestId(action)}
         onclick={() => guide.perform(action)}
     >
-        <SymbolIcon name={guide.actionSymbol(action)} size={13} />{guide.actionTitle(action)}
+        <SymbolIcon name={action.symbol} size={13} />{action.title}
     </button>
 {/snippet}
 
 {#snippet actions()}
     {#if guide.groupsLessonActions}
         <span class="guide-actions-group">
-            {#each guide.lessonActions as action (action.name)}
+            {#each guide.lesson.actions as action (action.name)}
                 {@render actionButton(action)}
             {/each}
         </span>
     {:else}
-        {#each guide.lessonActions as action (action.name)}
+        {#each guide.lesson.actions as action (action.name)}
             {@render actionButton(action)}
         {/each}
     {/if}
-    {#if guide.lessonHint}
-        <span class="guide-hint">{guide.lessonHint}</span>
+    {#if guide.lesson.pointerHint}
+        <span class="guide-hint">{guide.lesson.pointerHint}</span>
     {/if}
 {/snippet}
 
@@ -125,7 +125,10 @@
             {/each}
         </div>
 
-        <div class="guide-stage" style:height="{layout.stageHeight(guide.chapter)}px">
+        <div
+            class={["guide-stage", layout.isOverhung(guide.chapter) && "overhung"]}
+            style:height="{layout.stageHeight(guide.chapter)}px"
+        >
             {#if guide.chapter.showsLessons}
                 <div
                     class="guide-instructions"
@@ -142,7 +145,7 @@
                             <span class="guide-caps">{guide.tryItLabel}</span>
                             <span class="guide-count">{guide.lesson.number} / {guide.lessonsCount}</span>
                         </div>
-                        <h2>{guide.lessonTitle}</h2>
+                        <h2>{guide.lesson.title}</h2>
                         <p>{guide.lessonDetail}</p>
                         <Fits wide={lessonRow} narrow={lessonStack} />
                     </div>

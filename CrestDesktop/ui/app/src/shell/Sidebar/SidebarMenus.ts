@@ -15,7 +15,7 @@ import {
 
 import { residentNativeTabs } from "../../native-tabs";
 import type { Session } from "../../Session";
-import type { CoreMenuPresenter, MenuQuestion } from "../ContextMenu/CoreMenuPresenter";
+import type { CoreMenuPresenter, MenuQuestion, PendingMenuQuestion } from "../ContextMenu/CoreMenuPresenter";
 import { PageTabSharing } from "../TabStatus/PageTabSharing.svelte";
 import { SidebarItem } from "./SidebarItem";
 import type { WindowSidebar } from "./WindowSidebar.svelte";
@@ -26,7 +26,7 @@ import type { WindowSidebar } from "./WindowSidebar.svelte";
  * the Space header's actions and the empty area's. A row the engaged
  * selection holds offers the selection's menu instead of its own, as the
  * Mac's right click does; a row it does not hold lets the selection go and
- * offers its own. This is the one place that choice is made.
+ * offers its own, whose Add to Selection has it back. This is the one place that choice is made.
  */
 export class SidebarMenus {
     // #region Variables
@@ -57,18 +57,28 @@ export class SidebarMenus {
         const layoutDirection = this.presenter.layoutDirection;
         const isShared = PageTabSharing.shared.tabTakesPart(this.session, tabId);
         const isNativeResident = residentNativeTabs.has(tabId);
+        const surface = null;
         this.row(
             event,
             spaceId,
             SidebarItem.tab(tabId),
-            TabContextMenu({ workspaceId, windowId, spaceId, tabId, layoutDirection, isShared, isNativeResident }),
+            TabContextMenu({
+                workspaceId,
+                windowId,
+                spaceId,
+                tabId,
+                layoutDirection,
+                isShared,
+                isNativeResident,
+                surface,
+            }),
         );
     }
 
     /** The folder or group menu from its header's ellipsis. */
     public folderActions(anchor: Element, spaceId: string, folderId: string): void {
         const { workspaceId, windowId } = this.session;
-        const own = FolderContextMenu({ workspaceId, windowId, spaceId, folderId });
+        const own = FolderContextMenu({ workspaceId, windowId, spaceId, folderId, surface: null });
         this.presenter.openBelow(anchor, this.rowQuestion(spaceId, SidebarItem.folder(folderId), own));
     }
 
@@ -79,7 +89,7 @@ export class SidebarMenus {
             event,
             spaceId,
             SidebarItem.folder(folderId),
-            FolderContextMenu({ workspaceId, windowId, spaceId, folderId }),
+            FolderContextMenu({ workspaceId, windowId, spaceId, folderId, surface: null }),
         );
     }
 
@@ -89,23 +99,24 @@ export class SidebarMenus {
      */
     public splitGroup(event: MouseEvent, spaceId: string, groupId: string, firstMemberId: string): void {
         const { workspaceId, windowId } = this.session;
-        const question = SplitGroupContextMenu({ workspaceId, windowId, spaceId, groupId });
+        const question = SplitGroupContextMenu({ workspaceId, windowId, spaceId, groupId, surface: null });
         this.row(event, spaceId, SidebarItem.tab(firstMemberId), question);
     }
 
     /** The split's own menu, from the button at the end of its header. */
     public splitGroupActions(anchor: Element, spaceId: string, groupId: string, firstMemberId: string): void {
         const { workspaceId, windowId } = this.session;
-        const own = SplitGroupContextMenu({ workspaceId, windowId, spaceId, groupId });
+        const own = SplitGroupContextMenu({ workspaceId, windowId, spaceId, groupId, surface: null });
         this.presenter.openBelow(anchor, this.rowQuestion(spaceId, SidebarItem.tab(firstMemberId), own));
     }
 
     /** The Space header's actions, from the button beside its name. */
     public spaceActions(anchor: Element, spaceId: string): void {
-        const { workspaceId, windowId } = this.session;
+        const { workspaceId } = this.session;
+        const context = this.presenter.commandContext;
         this.presenter.openBelow(
             anchor,
-            SpaceHeaderMenu({ workspaceId, windowId, spaceId, tidyIsReady: false, canTidy: false }),
+            SpaceHeaderMenu({ workspaceId, spaceId, context, tidyIsReady: false, canTidy: false }),
         );
     }
 
@@ -118,8 +129,9 @@ export class SidebarMenus {
     /** The menu of the sidebar's empty area, right-clicked on the area itself rather than a row in it. */
     public background(event: MouseEvent, spaceId: string): void {
         if (event.target !== event.currentTarget) return;
-        const { workspaceId, windowId } = this.session;
-        this.presenter.openAt(event, SidebarBackgroundMenu({ workspaceId, windowId, spaceId }));
+        const { workspaceId } = this.session;
+        const context = this.presenter.commandContext;
+        this.presenter.openAt(event, SidebarBackgroundMenu({ workspaceId, spaceId, context }));
     }
 
     /**
@@ -131,9 +143,17 @@ export class SidebarMenus {
         this.presenter.openAt(event, this.rowQuestion(spaceId, item, own));
     }
 
-    private rowQuestion(spaceId: string, item: string, own: MenuQuestion): MenuQuestion {
-        const picked = this.sidebar.selection.pickedWith(item);
-        if (!picked) this.sidebar.selection.clear();
+    private rowQuestion(spaceId: string, item: string, own: MenuQuestion): PendingMenuQuestion {
+        const { selection } = this.sidebar;
+        if (selection.isPicking) {
+            // The menu offers what the person picked last, and none opens over picks made after it was asked for.
+            const expected = selection.revision;
+            return selection
+                .settled()
+                .then(() => (selection.changedSince(expected) ? null : this.rowQuestion(spaceId, item, own)));
+        }
+        const picked = selection.pickedWith(item);
+        if (!picked) selection.release();
         return picked ? this.selectionQuestion(spaceId, picked) : own;
     }
 
@@ -147,6 +167,7 @@ export class SidebarMenus {
             spaceId,
             tabIds: named.filter(({ kind }) => !kind.opensList).map(({ id }) => id),
             folderIds: named.filter(({ kind }) => kind.opensList).map(({ id }) => id),
+            surface: null,
         });
     }
 

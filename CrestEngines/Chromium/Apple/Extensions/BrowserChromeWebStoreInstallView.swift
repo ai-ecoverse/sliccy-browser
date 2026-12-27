@@ -23,7 +23,7 @@ struct BrowserChromeWebStoreInstallView: View {
                             .font(.title3.weight(.semibold))
                         if model.question != nil {
                             Label("Verified Chrome Web Store package", systemImage: "checkmark.seal.fill")
-                                .font(.caption).foregroundStyle(.green)
+                                .font(.caption).foregroundStyle(CrestColor.success)
                         }
                     }
                     Spacer(minLength: CrestSpacing.medium)
@@ -42,9 +42,10 @@ struct BrowserChromeWebStoreInstallView: View {
                         "\(model.questionName ?? "Extension") is ready in \(model.space.name).",
                         systemImage: "checkmark.circle.fill"
                     )
-                    .foregroundStyle(.green)
+                    .foregroundStyle(CrestColor.success)
                     if model.installedCount > 1 {
-                        Text("Installed in \(model.installedCount - 1) additional Spaces.").font(.callout)
+                        Text("Installed in ^[\(model.installedCount - 1) additional Space](inflect: true).")
+                            .font(.callout)
                     }
                 } else if let question = model.question {
                     VStack(alignment: .leading, spacing: CrestSpacing.medium) {
@@ -86,7 +87,7 @@ struct BrowserChromeWebStoreInstallView: View {
                 }
                 if let failure = model.failure {
                     Label(failure, systemImage: "exclamationmark.triangle.fill")
-                        .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                        .font(.callout).foregroundStyle(CrestColor.warning).fixedSize(horizontal: false, vertical: true)
                     if model.installedCount > 0 {
                         Text("Installed in \(model.installedCount) Spaces before this error.").font(.caption)
                     }

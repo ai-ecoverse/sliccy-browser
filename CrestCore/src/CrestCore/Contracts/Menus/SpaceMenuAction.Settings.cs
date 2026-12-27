@@ -20,28 +20,28 @@ public sealed partial class SpaceMenuAction {
     public static readonly SpaceMenuAction EditCrest = Requesting(name: "editCrest", MenuLabel.EditCrest, symbol: "paintpalette",
         scope => new OpenSpaceAppearance(scope.Space.Id), offers: scope => !scope.IsLocked);
 
-    public static readonly SpaceMenuAction MoveUp = Reordering(name: "moveUp", MenuLabel.MoveUp, symbol: "arrow.up", step: -1,
+    public static readonly SpaceMenuAction MoveUp = Moving(name: "moveUp", MenuLabel.MoveUp, symbol: "arrow.up", AdjacentDirection.Previous,
         offers: _ => true);
 
-    public static readonly SpaceMenuAction MoveDown = Reordering(name: "moveDown", MenuLabel.MoveDown, symbol: "arrow.down",
-        step: 1, offers: _ => true);
+    public static readonly SpaceMenuAction MoveDown = Moving(name: "moveDown", MenuLabel.MoveDown, symbol: "arrow.down",
+        AdjacentDirection.Next, offers: _ => true);
 
     /// Moves a Sub-Space one place toward its group's primary, from its crest.
-    public static readonly SpaceMenuAction MoveLeft = Reordering(name: "moveLeft", MenuLabel.MoveLeft, symbol: "arrow.left",
-        step: -1, offers: IsSubSpace);
+    public static readonly SpaceMenuAction MoveLeft = Moving(name: "moveLeft", MenuLabel.MoveLeft, symbol: "arrow.left",
+        AdjacentDirection.Previous, offers: IsSubSpace);
 
-    public static readonly SpaceMenuAction MoveRight = Reordering(name: "moveRight", MenuLabel.MoveRight, symbol: "arrow.right",
-        step: 1, offers: IsSubSpace);
+    public static readonly SpaceMenuAction MoveRight = Moving(name: "moveRight", MenuLabel.MoveRight, symbol: "arrow.right",
+        AdjacentDirection.Next, offers: IsSubSpace);
 
     /// Moves a Space one place to the left in the sidebar's Space switcher,
     /// moving a whole group for a primary or within the group for a Sub-Space.
-    public static readonly SpaceMenuAction MovePickerLeft = Reordering(name: "movePickerLeft", MenuLabel.MoveLeft,
-        symbol: "arrow.left", step: -1, offers: _ => true);
+    public static readonly SpaceMenuAction MovePickerLeft = Moving(name: "movePickerLeft", MenuLabel.MoveLeft,
+        symbol: "arrow.left", AdjacentDirection.Previous, offers: _ => true);
 
     /// Moves a Space one place to the right in the sidebar's Space switcher,
     /// moving a whole group for a primary or within the group for a Sub-Space.
-    public static readonly SpaceMenuAction MovePickerRight = Reordering(name: "movePickerRight", MenuLabel.MoveRight,
-        symbol: "arrow.right", step: 1, offers: _ => true);
+    public static readonly SpaceMenuAction MovePickerRight = Moving(name: "movePickerRight", MenuLabel.MoveRight,
+        symbol: "arrow.right", AdjacentDirection.Next, offers: _ => true);
 
     /// Starts a Sub-Space after this Space, sharing its sign-ins, and opens
     /// it on its settings page with its name ready to type, as Settings does.
@@ -115,7 +115,7 @@ public sealed partial class SpaceMenuAction {
     private static SetSpaceAccess ProtectionIntent(MenuSpace scope) =>
         new(scope.WorkspaceId, scope.Space.Id, SpaceAccessPolicy.DeviceOwnerAuthentication);
 
-    private static void Protect(MenuSpace scope, MenuTurn turn) {
+    private static void Protect(MenuSpace scope, CommandTurn turn) {
         var intent = ProtectionIntent(scope);
         if (scope.Platform.VerifiesSpaceProtection) {
             if (scope.Refusal(intent) is { } refusal) {
@@ -128,7 +128,7 @@ public sealed partial class SpaceMenuAction {
                 SpaceQuestionLabel.LockChangeFailed.WithName(space.Settings.Name), intent));
             return;
         }
-        if (turn.TryCommit(intent, announces: true)) turn.Commit(new LockSpace(scope.Space.Id));
+        turn.TryCommit(intent, announces: true);
     }
 
     #endregion

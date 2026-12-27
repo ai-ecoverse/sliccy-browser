@@ -6,10 +6,11 @@ import Observation
 final class BrowserSoftwareUpdateModel {
     // MARK: - Static Variables
 
-    private static let readyMessage = "The update is ready. Crest will relaunch to finish installing it."
-    private static let automaticReadyMessage =
+    private static let readyMessage: LocalizedStringResource =
+        "The update is ready. Crest will relaunch to finish installing it."
+    private static let automaticReadyMessage: LocalizedStringResource =
         "The update is ready. Restart Crest now, or quit normally to install it the next time Crest opens."
-    private static let waitingToQuitMessage = "Waiting for Crest to quit before installing…"
+    private static let waitingToQuitMessage: LocalizedStringResource = "Waiting for Crest to quit before installing…"
 
     // MARK: - Variables
 
@@ -18,7 +19,7 @@ final class BrowserSoftwareUpdateModel {
     private(set) var updateVersion: String?
     private(set) var updateBuild: String?
     private(set) var informationURL: URL?
-    private(set) var message: String?
+    private(set) var message: LocalizedStringResource?
     private(set) var progress: Double?
     private(set) var isInformationOnly = false
     private(set) var isAutomaticUpdate = false
@@ -60,7 +61,7 @@ final class BrowserSoftwareUpdateModel {
     var snapshot: BrowserSoftwareUpdateWidgetSnapshot {
         BrowserSoftwareUpdateWidgetSnapshot(
             phase: phase,
-            title: updateTitle ?? "Crest Update",
+            title: updateTitle ?? String(localized: "Crest Update"),
             version: updateVersion,
             build: updateBuild,
             informationURL: informationURL,
@@ -111,7 +112,7 @@ final class BrowserSoftwareUpdateModel {
     }
 
     func presentNoUpdate(
-        message: String,
+        message: LocalizedStringResource,
         acknowledgement: @escaping () -> Void
     ) {
         resetCallbacks()
@@ -122,7 +123,7 @@ final class BrowserSoftwareUpdateModel {
     }
 
     func presentError(
-        message: String,
+        message: LocalizedStringResource,
         acknowledgement: @escaping () -> Void
     ) {
         resetCallbacks()
@@ -268,7 +269,7 @@ final class BrowserSoftwareUpdateModel {
         title: String,
         version: String?,
         build: String,
-        message: String
+        message: LocalizedStringResource
     ) {
         resetCallbacks()
         phase = .failed

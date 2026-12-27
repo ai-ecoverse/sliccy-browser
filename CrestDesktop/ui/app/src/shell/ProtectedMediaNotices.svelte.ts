@@ -8,8 +8,8 @@ import type { WindowSpaceState } from "./WindowSpaceState.svelte";
 /**
  * Says when a page shown in this window, or in its Peek, asks for protected
  * video that no engine on this device can play, which the core publishes as
- * `ProtectedMediaUnplayable` once per document. The Mac never hears it: a page
- * there moves to an engine that plays protected media.
+ * `ProtectedMediaUnplayable` once per document. The Mac never hears it: it
+ * offers an engine that plays protected media instead.
  */
 export class ProtectedMediaNotices extends ChangeResponder<void, boolean> {
     // #region Static Variables

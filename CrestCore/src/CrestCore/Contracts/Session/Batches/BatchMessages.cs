@@ -41,7 +41,7 @@ public sealed record CurrentTabsOnly(Guid TabId) : Rejection {
     /// What the person is told.
     [Localized]
     public string Message =>
-        "Archive applies to current tabs. Use Unload Pages to close saved or pinned pages, or Delete Tabs to remove their saved entries.";
+        "Saved and pinned tabs stay in the sidebar. Use Unload Pages to close their pages, or Delete Tabs to remove them.";
 
     #endregion
 }
@@ -69,7 +69,7 @@ public sealed record SelectionChanged : Rejection {
     #endregion
 }
 
-/// The selection holds folders, which only filing and keeping pages loaded act on.
+/// The selection holds folders, and the action is one on tabs alone.
 public sealed record SelectionHoldsFolders : Rejection {
     #region Variables
 

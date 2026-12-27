@@ -8,7 +8,7 @@ public sealed record SitePermissionChoice(Guid SpaceId, SiteOrigin Origin, SiteP
     SitePermissionMenuAction Action) : MenuChoice {
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) => Action.Run(new(SpaceId, Origin, Permission, Detail), turn);
+    internal override void Perform(CommandTurn turn) => Action.Run(new(SpaceId, Origin, Permission, Detail), turn);
 
     #endregion
 }

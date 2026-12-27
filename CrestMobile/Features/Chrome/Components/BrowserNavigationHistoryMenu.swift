@@ -30,7 +30,7 @@ struct BrowserNavigationHistoryMenu: View {
                 }
             }
             Divider()
-            Button("Show Full History", systemImage: ShortcutCommand.showHistory.symbol, action: showFullHistory)
+            Button("Show Full History", systemImage: BrowserCommand.showHistory.symbol, action: showFullHistory)
         }
         .crestMenuActionLabelStyle()
     }

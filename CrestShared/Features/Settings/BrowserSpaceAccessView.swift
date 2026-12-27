@@ -118,7 +118,7 @@ struct BrowserSpaceAccessView: View {
                     } label: {
                         Label("Switch Space", systemImage: "square.grid.2x2")
                     }
-                    .crestMenuActionLabelStyle()
+                    .labelStyle(.titleAndIcon)
                     .buttonStyle(.crestSecondary)
                     .accessibilityIdentifier("switch-private-space")
                 }
@@ -134,7 +134,7 @@ struct BrowserSpaceAccessView: View {
             } else {
                 Rectangle().fill(CrestBrandTheme.canvas)
             }
-            BrowserSpaceBannerBackground(branding: space.branding)
+            BrowserSpaceBannerBackground(look: space.look)
                 .opacity(
                     reduceTransparency
                         ? BrowserSpaceAccessLayout.opaqueBackgroundOpacity : BrowserSpaceAccessLayout.backgroundOpacity)

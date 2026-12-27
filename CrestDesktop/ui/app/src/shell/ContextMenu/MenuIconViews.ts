@@ -1,4 +1,5 @@
 import {
+    type FolderMenuIcon,
     type MenuIcon,
     type MenuIconVisitor,
     type SpaceCrestMenuIcon,
@@ -37,6 +38,10 @@ export class MenuIconViews implements MenuIconVisitor<MenuView> {
     }
 
     public tintedSymbolMenuIcon(icon: TintedSymbolMenuIcon): MenuView {
+        return MenuView.of(TintedSymbolMenuIconView, { icon });
+    }
+
+    public folderMenuIcon(icon: FolderMenuIcon): MenuView {
         return MenuView.of(TintedSymbolMenuIconView, { icon });
     }
 

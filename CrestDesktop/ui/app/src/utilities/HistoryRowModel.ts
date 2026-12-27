@@ -1,4 +1,4 @@
-import { type HistoryUtilityRow, OpenTab, type SpaceState, TabPlacement } from "@crest/contracts";
+import { type HistoryUtilityRow, OpenTab, type SpaceState, TabOpening, TabPlacement } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../Session";
@@ -7,7 +7,7 @@ import type { UtilityListModel } from "./UtilityListModel.svelte";
 /**
  * One visit's row in a Space's History list, as the Mac's
  * `BrowserUtilityListRow` draws a history entry: the core's row, and opening
- * its page in a new tab after the one the window shows in the Space.
+ * its page in a new tab where links open.
  */
 export class HistoryRowModel {
     // #region Variables
@@ -16,12 +16,6 @@ export class HistoryRowModel {
     public readonly row: HistoryUtilityRow;
     private readonly session: Session;
     private readonly space: SpaceState;
-
-    /** The tab the window shows in the Space, which the visit opens after. */
-    private get shownTabId(): string | null {
-        const shownTabs = this.session.core.state.windows.get(this.session.windowId)?.shownTabs ?? [];
-        return shownTabs.find((shown) => shown.spaceId === this.space.id)?.tabId ?? null;
-    }
 
     // #endregion
 
@@ -58,10 +52,9 @@ export class HistoryRowModel {
                     tabId: crypto.randomUUID(),
                     content: { address: this.row.historyEntry.url, view: null, title: null },
                     placement: TabPlacement.current,
-                    afterTabId: this.shownTabId,
+                    afterTabId: null,
                     shows: true,
-                    placesAsNewTab: false,
-                    savesInSavedFolder: false,
+                    opening: TabOpening.link,
                 }),
             )
             .catch((error: unknown) => {

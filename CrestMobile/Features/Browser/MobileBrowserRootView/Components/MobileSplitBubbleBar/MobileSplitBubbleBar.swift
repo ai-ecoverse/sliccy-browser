@@ -26,6 +26,9 @@ struct MobileSplitBubbleBar<Bar: View>: View {
     let swipe: MobileTabSwipe
     let favicons: FaviconAssets
     let profileID: UUID?
+    /// Whether every bubble gathers into the bar, as it does while the bar is
+    /// shrunk or arranged.
+    var isGathered = false
     /// Moves one card toward a bubble, as a swipe would.
     let step: (AdjacentDirection) -> Void
     @ViewBuilder let bar: Bar
@@ -42,10 +45,10 @@ struct MobileSplitBubbleBar<Bar: View>: View {
     var body: some View {
         let shown = isSplit ? shownIndex : nil
         let focus = shown.map(focus(from:)) ?? 0
-        let gathering = shown == nil ? 1 : gathering()
+        let gathering = shown == nil || isGathered ? 1 : gathering()
         let places = shown == nil ? [] : cards.indices.map { (CGFloat($0) - focus) * (1 - gathering) }
-        let leadingSlot = slot(reaching: focus, gathering: gathering)
-        let trailingSlot = slot(reaching: CGFloat(cards.count - 1) - focus, gathering: gathering)
+        let leadingSlot = Self.slot(reaching: focus, gathering: gathering)
+        let trailingSlot = Self.slot(reaching: CGFloat(cards.count - 1) - focus, gathering: gathering)
         GlassEffectContainer(spacing: Self.mergeSpacing) {
             HStack(spacing: 0) {
                 Color.clear.frame(width: leadingSlot, height: 0)
@@ -99,6 +102,18 @@ struct MobileSplitBubbleBar<Bar: View>: View {
         }
     }
 
+    // MARK: - Actions - Measuring
+
+    /// The most room the bubbles of a split of `count` cards ever rest in,
+    /// whichever card shows, so the bar's buttons stay as a swipe goes from
+    /// one card to the next.
+    static func restingRoom(for count: Int) -> CGFloat {
+        guard count >= SplitGroupState.minimumMembers else { return 0 }
+        return (0..<count).map { shown in
+            slot(reaching: CGFloat(shown), gathering: 0) + slot(reaching: CGFloat(count - 1 - shown), gathering: 0)
+        }.max() ?? 0
+    }
+
     // MARK: - Mutators
 
     private var isSplit: Bool {
@@ -137,9 +152,9 @@ struct MobileSplitBubbleBar<Bar: View>: View {
     /// The room one side keeps beside the bar for `cards` cards that way: a
     /// bubble's once there is one, growing to it as the first slides out, and
     /// the stack's peeks beyond it.
-    private func slot(reaching cards: CGFloat, gathering: CGFloat) -> CGFloat {
+    private static func slot(reaching cards: CGFloat, gathering: CGFloat) -> CGFloat {
         let bubble = (MobileSplitBubble.diameter + MobileSplitBubble.gap) * min(1, max(0, cards))
-        let stack = MobileSplitBubble.stackPeek * min(Self.deepestPeek, max(0, cards - 1))
+        let stack = MobileSplitBubble.stackPeek * min(deepestPeek, max(0, cards - 1))
         return (bubble + stack) * (1 - gathering)
     }
 }

@@ -10,9 +10,8 @@ import SwiftUI
 struct CrestColorWheel: View {
     // MARK: - Variables
 
-    @Binding var fill: CrestColorFill
+    @Binding var draft: FillDraft
     @Binding var selection: Int
-    @Binding var stops: CrestColorStops
     /// Whether moving the chosen handle moves the rest with it.
     let isLinked: Bool
     /// Whether a press is moving the chosen handle.
@@ -33,7 +32,8 @@ struct CrestColorWheel: View {
                     .equatable()
                     .frame(width: wheel.width, height: wheel.height)
                     .offset(x: wheel.minX, y: wheel.minY)
-                ForEach(Array(zip(stops.ids(of: fill), fill.colors).enumerated()), id: \.element.0) { index, element in
+                ForEach(Array(zip(draft.stops, draft.fill.colors).enumerated()), id: \.element.0.key) {
+                    index, element in
                     handle(element.1, isChosen: index == selection)
                         .position(location(of: CrestColorWheelPoint(element.1), in: wheel))
                         .zIndex(index == selection ? 1 : 0)
@@ -75,7 +75,7 @@ struct CrestColorWheel: View {
     /// The chosen color as the wheel reads it, whose lightness the wheel is
     /// drawn at.
     private var chosen: CrestColorWheelPoint {
-        CrestColorWheelPoint(fill.colors[min(selection, fill.colors.count - 1)])
+        CrestColorWheelPoint(draft.fill.colors[min(selection, draft.fill.colors.count - 1)])
     }
 
     /// The largest circle `size` holds, centered, inset so a handle on the
@@ -117,10 +117,10 @@ struct CrestColorWheel: View {
                 if springsToPress {
                     springsToPress = false
                     withAnimation(CrestMotion.colorPop.unlessReducingMotion(reduceMotion)) {
-                        stops.move(color, at: selection, in: &fill, linked: isLinked)
+                        draft.move(color, at: selection, linked: isLinked)
                     }
                 } else {
-                    stops.move(color, at: selection, in: &fill, linked: isLinked)
+                    draft.move(color, at: selection, linked: isLinked)
                 }
             }
             .onEnded { _ in isDragging = false }
@@ -130,21 +130,21 @@ struct CrestColorWheel: View {
     /// its vibrancy and lightness, as an assistive device adjusts it; linked,
     /// the rest turn with it.
     private func turn(_ index: Int, by turn: Double) {
-        guard fill.colors.indices.contains(index) else { return }
+        guard draft.fill.colors.indices.contains(index) else { return }
         selection = index
-        let point = CrestColorWheelPoint(fill.colors[index])
+        let point = CrestColorWheelPoint(draft.fill.colors[index])
         let turned = CrestColorWheelPoint(
             hue: (point.hue + turn + 1).truncatingRemainder(dividingBy: 1), vibrancy: point.vibrancy,
             lightness: point.lightness)
-        stops.move(turned.color, at: index, in: &fill, linked: isLinked)
+        draft.move(turned.color, at: index, linked: isLinked)
     }
 
     private func nearestHandle(to press: CGPoint, in wheel: CGRect) -> Int? {
         let distance = { (index: Int) in
-            let handle = location(of: CrestColorWheelPoint(fill.colors[index]), in: wheel)
+            let handle = location(of: CrestColorWheelPoint(draft.fill.colors[index]), in: wheel)
             return hypot(handle.x - press.x, handle.y - press.y)
         }
-        return fill.colors.indices
+        return draft.fill.colors.indices
             .filter { distance($0) < CrestColorWheelMetrics.reach }
             .min { distance($0) < distance($1) }
     }

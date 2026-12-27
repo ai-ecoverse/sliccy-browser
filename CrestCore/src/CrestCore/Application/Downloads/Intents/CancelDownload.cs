@@ -15,10 +15,10 @@ public sealed record CancelDownload(Guid DownloadId, string Message) : DownloadI
         downloads.Updated(downloads.Ledger.Cancel(DownloadId, Message), changes);
 
     /// A download its engine runs is cancelled there.
-    internal override void Before(EngineDownloads engineDownloads, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Before(EngineDownloads engineDownloads, CoreTurn turn) {
         if (engineDownloads.Tracking(DownloadId) is not { IsLive: true, IsBlocked: false } download) return;
-        engineDownloads.Cancel(download, issue);
-        engineDownloads.End(download, changes);
+        engineDownloads.Cancel(download, turn);
+        engineDownloads.End(download, turn.Changes);
     }
 
     #endregion

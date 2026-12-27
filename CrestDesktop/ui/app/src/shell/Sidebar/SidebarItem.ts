@@ -1,4 +1,4 @@
-import { SidebarRowKind } from "@crest/contracts";
+import { type CarryRowId, SidebarRowKind } from "@crest/contracts";
 
 /** The identity of a selectable tab or folder, as in the Mac's BrowserSelectionItemID. */
 export class SidebarItem {
@@ -18,6 +18,17 @@ export class SidebarItem {
     public static parts(key: string): { id: string; kind: SidebarRowKind } {
         const separator = key.indexOf(":");
         return { id: key.slice(separator + 1), kind: SidebarRowKind.all[Number(key.slice(0, separator))] };
+    }
+
+    /** The row the core knows a selection key as. */
+    public static row(key: string): CarryRowId {
+        const { kind, id } = SidebarItem.parts(key);
+        return { kind, id };
+    }
+
+    /** The selection key of a row the core names. */
+    public static of(row: CarryRowId): string {
+        return SidebarItem.key(row.kind, row.id);
     }
 
     private static key(kind: SidebarRowKind, id: string): string {

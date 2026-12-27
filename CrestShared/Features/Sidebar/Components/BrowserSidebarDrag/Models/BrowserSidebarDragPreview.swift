@@ -20,6 +20,14 @@ import Foundation
 /// produced it is still the only source of truth, and a host that renders this
 /// is a presentation of that state rather than a second copy of it.
 struct BrowserSidebarFloatingLift: Equatable, Sendable {
+    // MARK: - Static Variables
+
+    /// How far past the sidebar's leading edge a tile stays pinned to it, as
+    /// far as the core still aims a carry at the sidebar from outside it.
+    private static let overshoot = CGFloat(CarryArrangement.aimReach)
+
+    // MARK: - Variables
+
     /// What is being lifted, so the host can resolve its real row content — a
     /// tab, a folder, or a whole split group.
     let item: BrowserSidebarReorderItem
@@ -42,6 +50,12 @@ struct BrowserSidebarFloatingLift: Equatable, Sendable {
     var contentIndent: CGFloat = 0
     var landing: BrowserSidebarReorderLanding?
     var constraintMessage: String?
+    /// What letting go makes, named under the carried favicon, while the
+    /// lift lies over a part of a tab's row.
+    var dropPart: BrowserSidebarTabDrop.Part?
+    /// The parts of a tab's row too short for them, floated out of it, which
+    /// stand still in the window while the lift moves over them.
+    var floatingParts: BrowserSidebarTabDrop.Highlight?
 
     /// The Space profile the preview resolves favicons against.
     var profileID: UUID {
@@ -68,7 +82,7 @@ struct BrowserSidebarFloatingLift: Equatable, Sendable {
     var presentationPointer: CGPoint {
         guard shape == .pinnedTile, let sidebarBounds,
             pointer.x <= sidebarBounds.maxX,
-            pointer.x >= sidebarBounds.minX - BrowserSidebarReorderZone.slop
+            pointer.x >= sidebarBounds.minX - Self.overshoot
         else { return pointer }
         let leading = sidebarBounds.minX + 2
         let trailing = max(leading, sidebarBounds.maxX - pinnedTileSize.width - 2)

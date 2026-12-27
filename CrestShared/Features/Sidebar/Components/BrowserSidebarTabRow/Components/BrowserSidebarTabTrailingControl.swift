@@ -7,7 +7,10 @@ import SwiftUI
 /// unloaded saved tabs stay as they are.
 ///
 /// On a pointer row the control covers the title on hover. A touch row
-/// always keeps a separate place for the control.
+/// always keeps a separate place for the control, except a part of a split's
+/// one row, which has it only on the shown tab and offers it to VoiceOver on
+/// the rest. While the sidebar picks, the row's circle stands there instead,
+/// one for a whole split.
 struct BrowserSidebarTabTrailingControl: ViewModifier {
     // MARK: - Static Variables
 
@@ -35,10 +38,24 @@ struct BrowserSidebarTabTrailingControl: ViewModifier {
             reveal && configuration.tab.placement == .saved && !configuration.isLoaded
             && sidebarInteraction.holdsDelete(of: configuration.tab.id)
         let visible = reveal && !held && hasControl
+        let isPicking = configuration.context.isPicking
         if metrics.isAlwaysVisible {
             HStack(spacing: configuration.metrics.contentSpacing) {
                 content
-                control(isVisible: visible)
+                    .accessibilityActions {
+                        if visible, !isPicking, !configuration.showsTrailingControl,
+                            configuration.isAvailableForDisplay
+                        {
+                            leftOutAction
+                        }
+                    }
+                if isPicking {
+                    if !configuration.isSplitGroupMember {
+                        BrowserTabPickButton(item: .tab(configuration.tab.id), context: configuration.context)
+                    }
+                } else if configuration.showsTrailingControl {
+                    control(isVisible: visible)
+                }
             }
         } else {
             content
@@ -64,20 +81,37 @@ struct BrowserSidebarTabTrailingControl: ViewModifier {
             if offersDelete {
                 BrowserSidebarTabDeleteButton(
                     configuration: configuration,
-                    isVisible: isVisible
+                    isVisible: isVisible,
+                    delete: delete
                 )
             } else {
                 BrowserSidebarTabUnloadButton(
                     configuration: configuration,
                     isVisible: isVisible,
-                    unloaded: holdDelete
+                    unload: unload
                 )
             }
         } else {
             BrowserSidebarTabCloseButton(
                 configuration: configuration,
-                isVisible: isVisible
+                isVisible: isVisible,
+                close: close
             )
+        }
+    }
+
+    /// The control as a named action, for a part of a split's one row that
+    /// has no room for it or whose tab the window does not show.
+    @ViewBuilder
+    private var leftOutAction: some View {
+        if configuration.tab.placement == .saved {
+            if offersDelete {
+                Button("Delete Tab", action: delete)
+            } else {
+                Button("Unload Tab", action: unload)
+            }
+        } else {
+            Button("Close Tab", action: close)
         }
     }
 
@@ -100,27 +134,34 @@ struct BrowserSidebarTabTrailingControl: ViewModifier {
         !configuration.isLoaded && !BrowserAppPreferenceStore.shared.unloadedSavedTabsStay
     }
 
-    // MARK: - Actions - Delete
+    // MARK: - Actions - Putting Away
 
-    /// Keeps the delete control away for a moment after this row unloads its
-    /// tab.
-    private func holdDelete() {
+    private func close() {
+        configuration.context.closeTab(configuration.tab.id, matching: configuration.assignment)
+    }
+
+    /// Unloads the tab, and keeps the delete control away for a moment after.
+    private func unload() {
+        guard configuration.isCurrentAndUnlocked else { return }
+        configuration.context.unload(configuration.tab.id)
         sidebarInteraction.holdDelete(of: configuration.tab.id, for: Self.deleteHold)
+    }
+
+    private func delete() {
+        guard configuration.isCurrentAndUnlocked else { return }
+        configuration.browser.deleteTab(configuration.tab.id, matching: configuration.assignment)
     }
 }
 
 private struct BrowserSidebarTabCloseButton: View {
     @Environment(CrestCore.self) private var core: CrestCore?
+    @Environment(\.closeTabKeysCloseShownTab) private var keysCloseShownTab
     let configuration: BrowserSidebarTabRowConfiguration
     let isVisible: Bool
+    let close: () -> Void
 
     var body: some View {
-        Button {
-            configuration.context.closeTab(
-                configuration.tab.id,
-                matching: configuration.assignment
-            )
-        } label: {
+        Button(action: close) {
             BrowserSidebarTabTrailingControlLabel(
                 systemName: "xmark",
                 metrics: metrics
@@ -136,6 +177,10 @@ private struct BrowserSidebarTabCloseButton: View {
         )
         .disabled(!configuration.canClose || !configuration.isAvailableForDisplay)
         .allowsHitTesting(isVisible)
+        .commandHelp(
+            configuration.isSelected && keysCloseShownTab ? .closeTabOrWindow : nil,
+            titled: String(localized: "Close Tab")
+        )
         .accessibilityLabel("Close \(configuration.tab.shownTitle(in: configuration.isLoaded ? core?.state : nil))")
         #if os(macOS)
             .modifier(
@@ -156,15 +201,10 @@ private struct BrowserSidebarTabUnloadButton: View {
     @Environment(CrestCore.self) private var core: CrestCore?
     let configuration: BrowserSidebarTabRowConfiguration
     let isVisible: Bool
-    /// Called once the button has unloaded the tab.
-    let unloaded: () -> Void
+    let unload: () -> Void
 
     var body: some View {
-        Button {
-            guard configuration.isCurrentAndUnlocked else { return }
-            configuration.context.unload(configuration.tab.id)
-            unloaded()
-        } label: {
+        Button(action: unload) {
             BrowserSidebarTabTrailingControlLabel(
                 systemName: "minus",
                 metrics: metrics
@@ -187,15 +227,10 @@ private struct BrowserSidebarTabUnloadButton: View {
 private struct BrowserSidebarTabDeleteButton: View {
     let configuration: BrowserSidebarTabRowConfiguration
     let isVisible: Bool
+    let delete: () -> Void
 
     var body: some View {
-        Button {
-            guard configuration.isCurrentAndUnlocked else { return }
-            configuration.browser.deleteTab(
-                configuration.tab.id,
-                matching: configuration.assignment
-            )
-        } label: {
+        Button(action: delete) {
             BrowserSidebarTabTrailingControlLabel(
                 systemName: "xmark",
                 metrics: metrics

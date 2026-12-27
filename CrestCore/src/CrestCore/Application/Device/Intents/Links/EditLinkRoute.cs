@@ -17,7 +17,7 @@ public sealed record EditLinkRoute(Guid RouteId, bool? IsEnabled, LinkRouteMatch
 
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseLinks(turn.Changes, links => links.Editing(this));
 
     #endregion

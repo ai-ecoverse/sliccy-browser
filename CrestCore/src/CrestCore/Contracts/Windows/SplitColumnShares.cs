@@ -39,19 +39,6 @@ public sealed record SplitColumnShares(Guid GroupId, IReadOnlyList<double> Share
         return [.. fractions.Select(value => value / total)];
     }
 
-    /// Kept shares after making one equal share for a column inserted at
-    /// `index`, scaling existing shares proportionately to make room, matching
-    /// `BrowserSplitColumnLayout.fractionsInserting`.
-    internal static IReadOnlyList<double> Inserting(IReadOnlyList<double> shares, int index) {
-        ArgumentNullException.ThrowIfNull(shares);
-        if (shares.Count == 0) return [1.0];
-        var normalized = Normalized(shares);
-        double newcomer = 1.0 / (normalized.Count + 1);
-        List<double> result = [.. normalized.Select(value => value * (1.0 - newcomer))];
-        result.Insert(Math.Clamp(index, 0, result.Count), newcomer);
-        return result;
-    }
-
     /// Maps this group's resized shares from `previous` column ids to `current`
     /// column ids in the same window: each arriving column takes `1 / current.Count`
     /// and surviving columns share the remaining width in proportion to their

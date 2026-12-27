@@ -58,10 +58,6 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
         this.sidebar.clearSelection(action.spaceId, action.expectedRevision);
     }
 
-    public confirmClearHistory(action: Actions.ConfirmClearHistory): void {
-        this.sidebar.confirmClearHistory(action.spaceId);
-    }
-
     public confirmDeleteFolder(action: Actions.ConfirmDeleteFolder): void {
         this.sidebar.confirmDeleteFolder(action.spaceId, action.folderId);
     }
@@ -140,11 +136,11 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     public confirmSeparateSpace(_action: Actions.ConfirmSeparateSpace): void {}
 
-    public editSpaceCrest(_action: Actions.EditSpaceCrest): void {}
-
     public findNextInPage(_action: Actions.FindNextInPage): void {}
 
     public findPreviousInPage(_action: Actions.FindPreviousInPage): void {}
+
+    public announceFinishedDownload(_action: Actions.AnnounceFinishedDownload): void {}
 
     public openDownloadFile(_action: Actions.OpenDownloadFile): void {}
 
@@ -153,6 +149,16 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
     public openLocationPalette(_action: Actions.OpenLocationPalette): void {}
 
     public offerClearUndo(_action: Actions.OfferClearUndo): void {}
+
+    public dismissPalette(_action: Actions.DismissPalette): void {}
+
+    public closePeek(_action: Actions.ClosePeek): void {}
+
+    public closeSidebarSelection(_action: Actions.CloseSidebarSelection): void {}
+
+    public revealSidebarTab(_action: Actions.RevealSidebarTab): void {}
+
+    public showSpaceForShortcut(_action: Actions.ShowSpaceForShortcut): void {}
 
     public openNewTabPalette(_action: Actions.OpenNewTabPalette): void {}
 
@@ -198,7 +204,19 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     public toggleSidebar(_action: Actions.ToggleSidebar): void {}
 
+    public presentLayoutEditor(_action: Actions.PresentLayoutEditor): void {}
+
+    public togglePageOnly(_action: Actions.TogglePageOnly): void {}
+
+    public toggleLibrary(_action: Actions.ToggleLibrary): void {}
+
+    public presentSiteControls(_action: Actions.PresentSiteControls): void {}
+
+    public presentExtensions(_action: Actions.PresentExtensions): void {}
+
     public toggleUtility(_action: Actions.ToggleUtility): void {}
+
+    public returnHostTabToSavedAddress(_action: Actions.ReturnHostTabToSavedAddress): void {}
 
     public unloadHostTabs(_action: Actions.UnloadHostTabs): void {}
 

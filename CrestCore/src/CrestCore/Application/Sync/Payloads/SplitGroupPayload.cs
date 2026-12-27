@@ -5,7 +5,7 @@ using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
-/// One split's synced metadata: its name, emoji icon, tint and collapse, each
+/// One split's synced metadata: its name, emoji icon, tint, collapse and compactness, each
 /// with the clock of its last edit, so edits on different devices merge per
 /// field.
 internal sealed record SplitGroupPayload(
@@ -17,16 +17,22 @@ internal sealed record SplitGroupPayload(
     BrandColor? Tint,
     SyncTime? TintModifiedAt,
     bool IsCollapsed,
-    SyncTime? CollapseModifiedAt) {
+    SyncTime? CollapseModifiedAt,
+    bool? IsCompact,
+    SyncTime? CompactModifiedAt,
+    bool IsCollapsedToIcons,
+    SyncTime? IconCollapseModifiedAt) {
     #region Static Variables
 
     /// The members a split's metadata carries; a record keeps what a newer
     /// build writes beside them.
-    public static IReadOnlyList<string> Members { get; } = [
-        StoredSessionCodec.Key.Id, StoredSessionCodec.Key.CustomTitle, StoredSessionCodec.Key.TitleModifiedAt,
-        StoredSessionCodec.Key.CustomIconSymbol, StoredSessionCodec.Key.IconModifiedAt, StoredSessionCodec.Key.Tint,
-        StoredSessionCodec.Key.TintModifiedAt, StoredSessionCodec.Key.IsCollapsed, StoredSessionCodec.Key.CollapseModifiedAt
-    ];
+    public static IReadOnlyList<string> Members { get; } =
+        [StoredSessionCodec.Key.Id, .. SplitChoice.All.SelectMany(choice => new[] { choice.ValueKey, choice.ClockKey })];
+
+    /// The synced fields version from which the stored session keeps whether a
+    /// split is compact and whether it collapses to icons; see
+    /// `StoredSessionCodec.SyncedFieldsVersion`.
+    private const int CompactnessSince = 2;
 
     #endregion
 
@@ -41,7 +47,8 @@ internal sealed record SplitGroupPayload(
         var positions = new Dictionary<Guid, int>();
         foreach (var item in groups) {
             var candidate = Read(new SyncPayloadReader(item, form));
-            if (positions.TryGetValue(candidate.Id, out int position)) result[position] = candidate.Merged(result[position]);
+            if (positions.TryGetValue(candidate.Id, out int position))
+                result[position] = SplitChoice.All.Aggregate(candidate, (value, choice) => choice.Merged(value, result[position]));
             else {
                 positions[candidate.Id] = result.Count;
                 result.Add(candidate);
@@ -61,7 +68,11 @@ internal sealed record SplitGroupPayload(
             value.Value[StoredSessionCodec.Key.Tint] is { } tint ? SpacePayload.Color(tint) : null,
             value.OptionalTime(StoredSessionCodec.Key.TintModifiedAt)?.ToWholeMilliseconds(),
             value.OptionalFlag(StoredSessionCodec.Key.IsCollapsed) ?? false,
-            value.OptionalTime(StoredSessionCodec.Key.CollapseModifiedAt)?.ToWholeMilliseconds());
+            value.OptionalTime(StoredSessionCodec.Key.CollapseModifiedAt)?.ToWholeMilliseconds(),
+            value.OptionalFlag(StoredSessionCodec.Key.IsCompact),
+            value.OptionalTime(StoredSessionCodec.Key.CompactModifiedAt)?.ToWholeMilliseconds(),
+            value.OptionalFlag(StoredSessionCodec.Key.IsCollapsedToIcons) ?? false,
+            value.OptionalTime(StoredSessionCodec.Key.IconCollapseModifiedAt)?.ToWholeMilliseconds());
     }
 
     public JsonObject Encode(SyncPayloadForm form) {
@@ -74,31 +85,33 @@ internal sealed record SplitGroupPayload(
         if (TintModifiedAt is { } tinted) value[StoredSessionCodec.Key.TintModifiedAt] = form.Seconds(tinted);
         if (IsCollapsed) value[StoredSessionCodec.Key.IsCollapsed] = true;
         if (CollapseModifiedAt is { } collapsedAt) value[StoredSessionCodec.Key.CollapseModifiedAt] = form.Seconds(collapsedAt);
+        if (IsCompact is { } compact) value[StoredSessionCodec.Key.IsCompact] = compact;
+        if (CompactModifiedAt is { } compactedAt) value[StoredSessionCodec.Key.CompactModifiedAt] = form.Seconds(compactedAt);
+        if (IsCollapsedToIcons) value[StoredSessionCodec.Key.IsCollapsedToIcons] = true;
+        if (IconCollapseModifiedAt is { } iconCollapsedAt)
+            value[StoredSessionCodec.Key.IconCollapseModifiedAt] = form.Seconds(iconCollapsedAt);
         return value;
     }
 
-    /// This split, preferred, with each field `older` edited later.
-    private SplitGroupPayload Merged(SplitGroupPayload older) {
-        var titled = Later(TitleModifiedAt, older.TitleModifiedAt) ? older : this;
-        var iconed = Later(IconModifiedAt, older.IconModifiedAt) ? older : this;
-        var tinted = Later(TintModifiedAt, older.TintModifiedAt) ? older : this;
-        var collapsed = Later(CollapseModifiedAt, older.CollapseModifiedAt) ? older : this;
-        return this with {
-            CustomTitle = titled.CustomTitle,
-            TitleModifiedAt = titled.TitleModifiedAt,
-            CustomIconSymbol = iconed.CustomIconSymbol,
-            IconModifiedAt = iconed.IconModifiedAt,
-            Tint = tinted.Tint,
-            TintModifiedAt = tinted.TintModifiedAt,
-            IsCollapsed = collapsed.IsCollapsed,
-            CollapseModifiedAt = collapsed.CollapseModifiedAt
-        };
-    }
+    #endregion
 
-    /// Whether `fallback`'s edit is the later: it has a clock that `preferred`
-    /// lacks or a strictly later one.
-    private static bool Later(SyncTime? preferred, SyncTime? fallback) => fallback is { } other
-        && (preferred is not { } own || other.ReferenceSeconds > own.ReferenceSeconds);
+    #region Actions - Upgrading
+
+    /// Whether `group`, a split as a record holds it, has a field that a
+    /// session of the synced fields `version` could not hold.
+    public static bool HoldsAdded(JsonNode group, int version) => version < CompactnessSince
+        && (group[StoredSessionCodec.Key.CompactModifiedAt] ?? group[StoredSessionCodec.Key.IconCollapseModifiedAt]) is not null;
+
+    /// `held`, this split in a session of the synced fields `version`, with
+    /// what this record holds of the fields added since. Such a session may
+    /// still come from a build that kept them, with an edit its journal has
+    /// yet to stage, so the later edit of each stays.
+    public SplitGroupState Adopted(SplitGroupState held, int version) => version >= CompactnessSince ? held
+        : SplitGroupState.Merged([
+            new(Id, IsCompact: IsCompact, CompactModifiedAt: CompactModifiedAt?.Moment, IsCollapsedToIcons: IsCollapsedToIcons,
+                IconCollapseModifiedAt: IconCollapseModifiedAt?.Moment),
+            held
+        ]).Single();
 
     #endregion
 

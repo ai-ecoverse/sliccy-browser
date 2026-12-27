@@ -58,7 +58,8 @@ struct MobileBrowserSidebarSpaceContent: View {
                 showSettings: showSettings,
                 closePrivateBrowsing: configuration.closePrivateBrowsing,
                 compactPageIsFullyPresented:
-                    configuration.compactPageIsFullyPresented
+                    configuration.compactPageIsFullyPresented,
+                listIsOnScreen: configuration.listIsOnScreen
             )
         }
     }

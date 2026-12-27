@@ -1,4 +1,4 @@
-import type { ShortcutCommand } from "@crest/contracts";
+import type { BrowserCommand } from "@crest/contracts";
 
 // #region Types
 
@@ -24,7 +24,7 @@ export class SidebarCommand extends Event {
     // #region Variables
 
     /** The command the window is about to run. */
-    public readonly command: ShortcutCommand;
+    public readonly command: BrowserCommand;
 
     /** The command's chord on this device, if bound. */
     public readonly keys: SidebarKeyStroke | null;
@@ -34,7 +34,7 @@ export class SidebarCommand extends Event {
     // #region Constructors
 
     /** Creates an event a sidebar can cancel to take the command. */
-    public constructor(command: ShortcutCommand, keys: SidebarKeyStroke | null) {
+    public constructor(command: BrowserCommand, keys: SidebarKeyStroke | null) {
         super(SidebarCommand.eventName, { cancelable: true });
         this.command = command;
         this.keys = keys;

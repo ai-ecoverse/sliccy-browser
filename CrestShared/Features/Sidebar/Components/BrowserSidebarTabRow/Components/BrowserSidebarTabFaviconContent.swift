@@ -58,6 +58,7 @@ private struct BrowserSidebarTabFaviconColumn: ViewModifier {
             content
                 .font(.system(size: slot.glyphSize, weight: slot.glyphWeight))
                 .frame(width: slot.width)
+                .opacity(slot == .hidden ? 0 : 1)
         } else {
             content
         }

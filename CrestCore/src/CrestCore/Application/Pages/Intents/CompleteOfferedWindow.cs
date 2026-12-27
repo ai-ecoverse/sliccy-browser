@@ -6,7 +6,7 @@ namespace CrestCore.Contracts;
 public sealed record CompleteOfferedWindow(Guid PageId, Guid ShellWindowId) : PageIntent {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, PageTurn turn) {
+    internal override void Apply(Pages pages, CoreTurn turn) {
         var page = pages.Known(PageId);
         if (page.WindowHandoff?.Complete(ShellWindowId) == true) page.QuickWindowFrameId = ShellWindowId;
     }

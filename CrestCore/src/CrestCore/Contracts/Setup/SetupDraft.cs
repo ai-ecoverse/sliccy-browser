@@ -27,7 +27,7 @@ public sealed record SetupDraft(Guid WorkspaceId, IReadOnlyList<SetupDraftSpace>
         var existing = session.StayingSpaces.Select(SetupDraftSpace.Existing);
         if (session.DisposableSeedMarker is not null) existing = existing.Select(space => space.Restyled(look));
         var draft = new SetupDraft(workspaceId, [.. existing], OrderWasEdited: false);
-        return draft.Spaces.Count == 0 ? draft.Adding(nextId, look) : draft;
+        return draft.Spaces.Count == 0 ? draft.Adding(nextId(), nextId(), look) : draft;
     }
 
     /// The setup following the Spaces `session` keeps now: an existing Space
@@ -47,39 +47,43 @@ public sealed record SetupDraft(Guid WorkspaceId, IReadOnlyList<SetupDraftSpace>
 
     #region Actions - Editing
 
-    /// The setup with a new Space at its end, named for its place and wearing
-    /// the accents in turn, in `look`. Throws `Rejected` with
-    /// `SpaceLimitReached` when the setup holds as many Spaces as a workspace
-    /// may.
-    internal SetupDraft Adding(Func<Guid> nextId, SetupLook look) {
-        ArgumentNullException.ThrowIfNull(nextId);
+    /// The setup with the new Space `spaceId` at its end, keeping its data in
+    /// `profileId`, named for its place and wearing the accents in turn, in
+    /// `look`. Throws `Rejected` as `RequireRoom` does.
+    internal SetupDraft Adding(Guid spaceId, Guid profileId, SetupLook look) {
         ArgumentNullException.ThrowIfNull(look);
+        RequireRoom(spaceId);
         int count = Spaces.Count;
-        if (count >= SessionState.MaximumSpaces) throw new Rejected(new SpaceLimitReached(SessionState.MaximumSpaces));
         var accent = SpaceAccent.All[count % SpaceAccent.All.Count];
-        var space = new SetupDraftSpace(nextId(), nextId(), IsNew: true,
+        var space = new SetupDraftSpace(spaceId, profileId, IsNew: true,
             new($"Space {count + 1}", NewSpaceSymbol, accent, look.NewSpaceLook(accent)));
         return this with { Spaces = [.. Spaces, space] };
     }
 
-    /// The setup with a new Sub-Space of the Space `fromId`, sharing its
-    /// group's session, right after the group's last Space: named with the
-    /// next number of its Space's name, as "Work 2", and wearing that Space's
-    /// look. A setup that holds no such Space stays as it is. Throws `Rejected`
-    /// with `SpaceLimitReached` when the setup holds as many Spaces as a
-    /// workspace may.
-    internal SetupDraft AddingSubSpace(Guid fromId, Func<Guid> nextId) {
-        ArgumentNullException.ThrowIfNull(nextId);
+    /// The setup with `spaceId` as a new Sub-Space of the Space `fromId`,
+    /// sharing its group's session, right after the group's last Space: named
+    /// with the next number of its Space's name, as "Work 2", and wearing that
+    /// Space's look. A setup that holds no Space `fromId` stays as it is.
+    /// Throws `Rejected` as `RequireRoom` does.
+    internal SetupDraft AddingSubSpace(Guid spaceId, Guid profileId, Guid fromId) {
         if (Spaces.FirstOrDefault(space => space.SpaceId == fromId) is not { } from) return this;
-        if (Spaces.Count >= SessionState.MaximumSpaces) throw new Rejected(new SpaceLimitReached(SessionState.MaximumSpaces));
+        RequireRoom(spaceId);
         var primaryId = from.PrimaryId ?? from.SpaceId;
         var primary = Spaces.FirstOrDefault(space => space.SpaceId == primaryId) ?? from;
-        var space = new SetupDraftSpace(nextId(), nextId(), IsNew: true,
+        var space = new SetupDraftSpace(spaceId, profileId, IsNew: true,
             from.Customization with { Name = SpaceCustomization.NextName(primary.ShownName, Spaces.Select(space => space.ShownName)) }, primaryId);
         var spaces = Spaces.ToList();
         int last = spaces.FindLastIndex(candidate => candidate.SpaceId == primaryId || candidate.PrimaryId == primaryId);
         spaces.Insert(last + 1, space);
         return this with { Spaces = spaces };
+    }
+
+    /// Throws `Rejected` with `SpaceLimitReached` when the setup holds as many
+    /// Spaces as a workspace may, and with `SpaceAlreadyExists` when it holds
+    /// `spaceId`.
+    private void RequireRoom(Guid spaceId) {
+        if (Spaces.Count >= SessionState.MaximumSpaces) throw new Rejected(new SpaceLimitReached(SessionState.MaximumSpaces));
+        if (Spaces.Any(space => space.SpaceId == spaceId)) throw new Rejected(new SpaceAlreadyExists(spaceId));
     }
 
     /// The setup without the new Space `spaceId`, and without the new

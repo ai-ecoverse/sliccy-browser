@@ -92,13 +92,13 @@ public sealed record ScriptTextPrompt(PromptDisplay Display, string DefaultText)
 public sealed record SignInPrompt(PromptDisplay Display, PromptText UsernameLabel, PromptText PasswordLabel) : PromptSurface;
 
 /// A site's permission request, waiting in the Site Controls of the page
-/// `PageId` names, drawn with the SF Symbol `Symbol`. Its choice to remember
-/// the answer for the site in its Space is named `RememberLabel`, and starts
-/// chosen when `Remembers`, which the core answers true on purpose: the Mac
-/// starts the choice on and turns it on again after each answer
-/// (`CrestShared/Features/SiteControls/Models/SiteControlsModel.swift:86,334`),
-/// and the Mac is the specification here. Neither button is the default and
-/// neither answers Escape, so no key pressed in the page grants a permission.
+/// `PageId` names, or on a card over that page where the layout has no place
+/// to ask or the page is in full screen, drawn with the SF Symbol `Symbol`.
+/// Its choice to remember the answer for the site in its Space is named
+/// `RememberLabel`, and starts chosen when `Remembers`, which the core answers
+/// true on purpose: the Mac starts the choice on and turns it on again after
+/// each answer, and the Mac is the specification here. Neither button is the default and neither answers
+/// Escape, so no key pressed in the page grants a permission.
 /// `Dismissal` is the move taken when the person puts Site Controls away.
 public sealed record AnchoredPermissionPrompt(Guid PageId, PromptDisplay Display, string Symbol, PromptText RememberLabel,
     bool Remembers, PromptMove? Dismissal = null) : PromptSurface;

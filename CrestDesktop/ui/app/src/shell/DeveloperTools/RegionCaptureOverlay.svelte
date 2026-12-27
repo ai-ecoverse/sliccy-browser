@@ -45,7 +45,6 @@
         cursor: crosshair;
         touch-action: none;
         overflow: hidden;
-        outline: none;
         -webkit-app-region: no-drag;
     }
 

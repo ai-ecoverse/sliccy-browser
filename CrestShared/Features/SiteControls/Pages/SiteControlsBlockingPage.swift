@@ -25,6 +25,7 @@ struct SiteControlsBlockingPage: View {
                                 get: { blocking.blocks }, set: { _ in model.platform.run(.toggleContentBlocking) })
                         )
                         .disabled(!model.platform.canRun(.toggleContentBlocking))
+                        .commandHelp(.toggleContentBlocking, titled: String(localized: blocking.title))
                     }
                 }
             }
@@ -50,7 +51,7 @@ struct SiteControlsBlockingPage: View {
         return SiteControlsRow(title: Text(item.title), symbol: item.symbol) {
             model.run(action)
         } trailing: {
-            EmptyView()
+            CrestCommandKeys(command: action.command)
         }
         .disabled(!item.state.isAvailable)
     }

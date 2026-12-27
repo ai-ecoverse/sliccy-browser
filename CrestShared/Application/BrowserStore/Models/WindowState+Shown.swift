@@ -10,18 +10,4 @@ extension WindowState {
         shownTabs.first { $0.spaceID == spaceID }?.tabID
     }
 
-    /// A window that shows `spaceID`, on `tabs` in the Spaces they name, for a
-    /// preview no core window backs.
-    static func preview(showing spaceID: UUID, tabs: [UUID: UUID] = [:]) -> WindowState {
-        WindowState(
-            id: UUID(), workspaceID: UUID(), shownSpaceID: spaceID,
-            shownTabs: tabs.map { ShownTab(spaceID: $0.key, tabID: $0.value) },
-            splitColumnShares: [],
-            cards: tabs.map {
-                ShownCards(
-                    spaceID: $0.key, tabIDs: [$0.value], splitGroupID: nil, canClearOthers: false, focusedDeck: [],
-                    columnShares: [], heldUnloadedTabIDs: [])
-            },
-            unavailableCommands: [], showsSpaceManager: false)
-    }
 }

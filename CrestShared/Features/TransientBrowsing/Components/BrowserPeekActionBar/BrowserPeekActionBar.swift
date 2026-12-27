@@ -19,8 +19,7 @@ struct BrowserPeekActionBar: View {
 
     let spaces: [BrowserSpaceIdentity]
     let selectedSpaceID: UUID
-    let closeAccessibilityLabel: LocalizedStringKey
-    let closeHelp: LocalizedStringKey
+    let closeAccessibilityLabel: LocalizedStringResource
     let dismiss: () -> Void
     let openInSpace: (BrowserSpaceRuntimeAssignment) -> Void
     /// Opens the card's link menu; no "…" without one.
@@ -33,7 +32,6 @@ struct BrowserPeekActionBar: View {
             HStack(spacing: Self.controlSpacing) {
                 BrowserPeekCloseButton(
                     accessibilityLabel: closeAccessibilityLabel,
-                    help: closeHelp,
                     dismiss: dismiss
                 )
 

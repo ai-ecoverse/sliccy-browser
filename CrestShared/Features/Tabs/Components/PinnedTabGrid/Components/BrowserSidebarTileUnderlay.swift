@@ -20,12 +20,14 @@ import SwiftUI
             value.append(contentsOf: nextValue())
         }
 
-        @MainActor static func backgrounds(_ tiles: [Tile], reduceMotion: Bool) -> some View {
+        @MainActor static func backgrounds(
+            _ tiles: [Tile], reading direction: LayoutDirection, reduceMotion: Bool
+        ) -> some View {
             let appearance = BrowserDeviceAppearanceStore.shared.tabs
             let animation = CrestMotion.palette.unlessReducingMotion(reduceMotion)
             return GeometryReader { proxy in
                 ForEach(tiles) { tile in
-                    let rect = proxy[tile.bounds]
+                    let rect = proxy[tile.bounds].mirrored(in: proxy.size.width, reading: direction)
                     Color.clear
                         .frame(width: rect.width, height: rect.height)
                         .modifier(

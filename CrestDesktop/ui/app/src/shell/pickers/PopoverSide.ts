@@ -1,4 +1,4 @@
-import { radius, spacing } from "@crest/design";
+import { DesignRadius, DesignSpacing } from "@crest/contracts";
 
 // #region Types
 
@@ -54,7 +54,7 @@ export class PopoverSide {
     public static readonly reach = 13;
 
     /** The minimum spacing between the popover and the window's edge. */
-    public static readonly margin = spacing.small;
+    public static readonly margin = DesignSpacing.small.points;
 
     /** The panel sits under the anchor. */
     public static readonly below = new PopoverSide(true, true, undefined);
@@ -146,7 +146,7 @@ export class PopoverSide {
     }
 
     private static corner(foot: number): string | undefined {
-        return foot < radius.card ? `${Math.max(foot, 0)}px` : undefined;
+        return foot < DesignRadius.card.points ? `${Math.max(foot, 0)}px` : undefined;
     }
 
     // #endregion

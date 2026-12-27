@@ -6,7 +6,7 @@ namespace CrestCore.Contracts;
 public sealed record ChooseLibraryLayout(LibraryLayout Layout) : DeviceAppearanceIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseAppearance(turn.Changes, appearance => appearance with { LibraryLayout = Layout });
 
     #endregion

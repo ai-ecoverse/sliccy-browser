@@ -12,7 +12,10 @@ extension WKWebView: BrowserFindExecuting {
         native.backwards = configuration.backwards
         native.caseSensitive = configuration.caseSensitive
         native.wraps = true
-        find(query, configuration: native) { result in
+        find(query, configuration: native) { [weak self] result in
+            #if os(iOS)
+                if result.matchFound { self?.revealFoundMatch() }
+            #endif
             completion(BrowserFindResult(matchFound: result.matchFound))
         }
     }

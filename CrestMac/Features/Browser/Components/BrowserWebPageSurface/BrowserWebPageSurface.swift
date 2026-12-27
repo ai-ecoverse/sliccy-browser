@@ -26,6 +26,10 @@ struct BrowserWebPageSurface: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.browserMacWindows) private var windows
     @Environment(\.browserPagePresentationWindowID) private var windowID
+    @Environment(\.pagesAskForThemselves) private var asksForItself
+    /// How far down the page's top trailing corner a site's request reaches,
+    /// which an offer to save stands below.
+    @State private var requestDepth: CGFloat = 0
 
     /// The agent using the page's tab now, when one does.
     private var agent: AgentSessionState? {
@@ -115,8 +119,18 @@ struct BrowserWebPageSurface: View {
                 fillPort: credentialFillPort,
                 savePort: credentialSavePort,
                 browser: browser,
-                capabilities: capabilities
+                capabilities: capabilities,
+                cornerDepth: requestDepth
             )
+
+            if asksForItself {
+                BrowserPageSiteRequests(page: page, browser: browser, isPageActive: isPageActive) { requestDepth = $0 }
+            }
+
+            if page.isInFullscreenWindow {
+                BrowserFullscreenWindowPermission(page: page)
+                    .pagePermissionHost(page.sitePermissionRequests)
+            }
 
             if page.isRegionCapturePresented {
                 BrowserRegionCaptureOverlay(page: page)
@@ -135,11 +149,6 @@ struct BrowserWebPageSurface: View {
             } else if let offScreenShareRequest {
                 offScreenShareRequest
                     .zIndex(BrowserWebPageSurfaceMetrics.sharePickerZIndex)
-            }
-
-            if let feedback = page.developerCaptureFeedback {
-                BrowserDeveloperCaptureFeedbackView(feedback: feedback)
-                    .zIndex(BrowserWebPageSurfaceMetrics.feedbackZIndex)
             }
         }
         .animation(reduceMotion ? nil : CrestMotion.step, value: page.elementPicker.isActive)

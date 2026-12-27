@@ -12,7 +12,7 @@ public sealed record AdoptSetupCompletion(bool Completed) : SetupFlowIntent {
     /// Carries whether an installed release completed setup into the device
     /// store once, and publishes whether this device has. A device that keeps
     /// no file keeps what it is told for this run.
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         lock (device.Gate) {
             if (device.Storage is not { } target) device.SetupCompleted = Completed;
             else if (!device.Adopted.Contains(DeviceAdoption.SetupCompletion)) {

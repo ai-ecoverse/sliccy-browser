@@ -28,6 +28,9 @@ protocol CredentialVault: Sendable {
     func inventory(in spaceID: UUID) async throws -> CredentialInventory
 
     func credential(id: UUID, in spaceID: UUID) async throws -> BrowserCredential?
+    /// Every login the Space keeps that reads back, with its password, in no
+    /// order.
+    func credentials(in spaceID: UUID) async throws -> [BrowserCredential]
     func save(_ credential: BrowserCredential, in spaceID: UUID) async throws
     /// Replaces one Space's complete credential inventory as one logical mutation.
     /// Implementations restore the prior inventory if any replacement write fails.
@@ -41,6 +44,9 @@ protocol CredentialVault: Sendable {
     /// The notes and code the login `id` keeps beside its password, or nil
     /// when it keeps none.
     func extras(id: UUID, in spaceID: UUID) async throws -> BrowserCredentialExtras?
+    /// What each of the Space's logins keeps beside its password, by the
+    /// login's identity, leaving out what no longer reads back.
+    func extras(in spaceID: UUID) async throws -> [UUID: BrowserCredentialExtras]
     /// Keeps `extras` beside the password of the login `descriptor`
     /// describes, which must be saved; empty extras remove what it kept.
     func saveExtras(_ extras: BrowserCredentialExtras, for descriptor: CredentialDescriptor, in spaceID: UUID)

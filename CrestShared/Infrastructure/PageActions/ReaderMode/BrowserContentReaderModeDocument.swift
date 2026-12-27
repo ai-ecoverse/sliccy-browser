@@ -6,7 +6,6 @@ enum BrowserReaderModeAction: String, CaseIterable, Sendable {
     case availability
     case activate
     case deactivate
-    case snapshot
 }
 
 /// Engine-neutral Reader Mode bridge over any page whose main document can
@@ -58,43 +57,22 @@ final class BrowserContentReaderModeDocument: BrowserReaderModeDocument {
     }
 
     func readerModeIsAvailable() async throws -> Bool {
-        try await Self.isAvailable(evaluate: evaluate)
+        try await perform(.availability) as? Bool == true
     }
 
     func activateReaderMode() async throws {
-        try await Self.activate(evaluate: evaluate)
-    }
-
-    func deactivateReaderMode() async throws {
-        try await Self.deactivate(evaluate: evaluate)
-    }
-
-    static func isAvailable(evaluate: Evaluate) async throws -> Bool {
-        try await perform(.availability, evaluate: evaluate) as? Bool == true
-    }
-
-    static func activate(evaluate: Evaluate) async throws {
-        guard try await perform(.activate, evaluate: evaluate) as? Bool == true else {
+        guard try await perform(.activate) as? Bool == true else {
             throw BrowserReaderModeError.articleUnavailable
         }
     }
 
-    static func deactivate(evaluate: Evaluate) async throws {
-        guard try await perform(.deactivate, evaluate: evaluate) as? Bool == true else {
+    func deactivateReaderMode() async throws {
+        guard try await perform(.deactivate) as? Bool == true else {
             throw BrowserReaderModeError.presentationFailed
         }
     }
 
-    static func snapshot(evaluate: Evaluate) async throws -> BrowserReaderModeSnapshot {
-        try BrowserReaderModeSnapshotDecoder.decode(
-            try await perform(.snapshot, evaluate: evaluate)
-        )
-    }
-
-    private static func perform(
-        _ action: BrowserReaderModeAction,
-        evaluate: Evaluate
-    ) async throws -> Any? {
+    private func perform(_ action: BrowserReaderModeAction) async throws -> Any? {
         try await evaluate(
             BrowserReaderModeJavaScriptBridge.source,
             [

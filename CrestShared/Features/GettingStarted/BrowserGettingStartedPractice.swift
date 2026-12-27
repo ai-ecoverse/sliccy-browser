@@ -80,7 +80,8 @@ final class BrowserGettingStartedPractice {
             guard let practiceTab = PracticeTab.all.first(where: { $0.url == tab.url }) else { continue }
             identities[practiceTab] = tab.id
             if let icon = icon(of: practiceTab) {
-                browser.setTabFavicon(icon, iconAccent: nil, for: tab.id, in: space.id)
+                browser.setTabFavicon(
+                    icon, iconAccent: nil, for: tab.id, matching: BrowserSpaceRuntimeAssignment(space: space))
             }
         }
         return (browser, identities)
@@ -97,23 +98,13 @@ final class BrowserGettingStartedPractice {
         splitWidths.begin(fractions: Array(repeating: 1, count: max(1, ids.count)))
     }
 
-    func addFolder(nested: Bool) {
-        let parent =
-            space.folders.models.first { $0.title == "Weekends" && $0.parentID == nil }?.id
-            ?? browser.addFolder(title: "Weekends", in: space.id)
-        if nested, let parent, !space.folders.models.contains(where: { $0.parentID == parent }) {
-            _ = browser.addFolder(title: "Ideas", parentID: parent, in: space.id)
-        }
-    }
-
-    func makeSplit() {
-        guard let packingID = tabID(.packing), let trailID = tabID(.trail),
-            space.tabs.contains(packingID), space.tabs.contains(trailID)
-        else { return }
-        browser.selectTab(trailID)
-        _ = browser.addTabToSplit(
-            BrowserTabDragItem(tabID: packingID, spaceID: space.id, profileID: space.profileID), joining: trailID,
-            at: nil)
+    /// Performs one of the lessons' practice actions. A refusal, such as a tab
+    /// the person already deleted, changes nothing.
+    func perform(_ action: PracticeAction) {
+        browser.family.send(
+            PerformPracticeAction(
+                workspaceID: browser.family.workspaceID, windowID: browser.windowID, action: action),
+            from: browser)
     }
 
     /// The practice has no pages, so the example tab opens as a loaded page
@@ -150,8 +141,7 @@ final class BrowserGettingStartedPractice {
         BrowserSidebarPageAccess(
             containsResidentPage: { _ in true }, containsResidentPageMatching: { _ in true },
             siteThemeIconAccent: { _ in nil }, residencyRevision: { 0 }, selectPages: {},
-            deactivatePagePresentation: {}, unloadPages: { _, _, _ in }, pullFavicon: { _, _ in nil },
-            downloadCenter: downloads)
+            deactivatePagePresentation: {}, downloadCenter: downloads)
     }
 
     var tabActions: BrowserSidebarTabActions {

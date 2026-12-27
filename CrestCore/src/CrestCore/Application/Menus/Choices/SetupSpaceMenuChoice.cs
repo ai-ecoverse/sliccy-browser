@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record SetupSpaceMenuChoice(Guid WorkspaceId, Guid SpaceId, SetupSpaceMenuAction Action) : MenuChoice {
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (SetupSpaceMenuAction.Subject(turn.App, WorkspaceId, SpaceId) is { } subject) Action.Run(subject, turn);
     }
 

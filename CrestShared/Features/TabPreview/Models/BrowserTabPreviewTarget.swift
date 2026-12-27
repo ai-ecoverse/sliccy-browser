@@ -26,8 +26,12 @@ struct BrowserTabPreviewTarget {
     /// or the keyboard resting on it. Its card shows over a scrim, above or
     /// below the row, and stays until the person dismisses it.
     var isHeldByTouch = false
+    /// Whether the tile stands in a bar along the page's top or bottom, as
+    /// a bar's pins do. Its card opens off the bar, toward the page, where
+    /// beside the sidebar it would cover the bar.
+    var standsInBar = false
     /// The folder's own menu, which a held folder's card offers behind "…".
-    var folderMenu: BrowserFolderOrganizationMenu?
+    var folderMenu: BrowserSidebarMenu?
 
     /// The tab or folder in its Space.
     @MainActor var key: BrowserTabPreviewKey {

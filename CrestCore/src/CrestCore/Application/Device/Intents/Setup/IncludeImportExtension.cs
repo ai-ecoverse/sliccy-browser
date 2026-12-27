@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record IncludeImportExtension(Guid SourceSpaceId, string ExtensionId, bool Included) : SetupFlowIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) => device.ReviseFlow(turn.Changes, (flow, session) =>
+    internal override void Apply(Device device, CoreTurn turn) => device.ReviseFlow(turn.Changes, (flow, session) =>
         Device.Editing(flow, review => review.IncludingExtension(SourceSpaceId, ExtensionId, Included, session)));
 
     #endregion

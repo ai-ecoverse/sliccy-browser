@@ -29,7 +29,7 @@ final class BrowserLinkPullHandler {
         else { return false }
         let request = BrowserPeekRequest(
             url: url, sourceTabID: source.tabID, sourceTitle: source.title,
-            spaceAssignment: source.assignment, trigger: .linkDrag,
+            spaceAssignment: source.assignment,
             sourcePresentation: BrowserPeekSourcePresentation(
                 normalizedMinX: origin.x, normalizedMinY: origin.y,
                 normalizedWidth: 0, normalizedHeight: 0, label: label ?? source.title))

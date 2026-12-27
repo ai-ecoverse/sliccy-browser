@@ -1,7 +1,6 @@
 namespace CrestCore.Contracts;
 
-/// How a crest is finished: its surface and the shadow under it, chosen together, as the Mac's
-/// `BrowserCrestFinishChoice`.
+/// How a crest is finished: its surface and the shadow under it, chosen together.
 public sealed class CrestFinishChoice {
     #region Static Variables
 
@@ -47,15 +46,17 @@ public sealed class CrestFinishChoice {
 
     #region Actions - Looks
 
-    /// Whether `crest` is finished this way: its surface, and for a flat one, whether it casts a shadow,
-    /// as the Mac's `BrowserCrestFinishChoice.isWorn(by:)`.
+    /// The finish `crest` wears. Every surface a crest has is one of them, so a crest always wears one.
+    internal static CrestFinishChoice WornBy(SpaceCrest crest) => All.First(choice => choice.IsWorn(crest));
+
+    /// Whether `crest` is finished this way: its surface, and for a flat one, whether it casts a shadow.
     internal bool IsWorn(SpaceCrest crest) {
         ArgumentNullException.ThrowIfNull(crest);
         return crest.Finish == Finish
             && (Finish != CrestFinish.Flat || (crest.Depth == CrestDepth.None) == (Depth == CrestDepth.None));
     }
 
-    /// `crest` finished this way, as the Mac's `BrowserCrestFinishChoice.applying(to:)`.
+    /// `crest` finished this way.
     internal SpaceCrest Applying(SpaceCrest crest) {
         ArgumentNullException.ThrowIfNull(crest);
         return crest with { Finish = Finish, Depth = Depth };

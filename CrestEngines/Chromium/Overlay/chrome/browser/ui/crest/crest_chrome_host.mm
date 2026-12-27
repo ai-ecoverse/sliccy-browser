@@ -324,6 +324,8 @@ class ExtensionPopup final : public extensions::ExtensionView,
   static constexpr CGFloat kCornerRadius = 12;
   static constexpr CGFloat kAnchorGap = 6;
   static constexpr CGFloat kScreenMargin = 8;
+  // How far in from its window's edges a popup keeps, where it fits.
+  static constexpr CGFloat kWindowMargin = 8;
   static constexpr unsigned short kEscapeKeyCode = 53;
 
   // Whether a popup an extension opened itself may still show: while it
@@ -343,7 +345,9 @@ class ExtensionPopup final : public extensions::ExtensionView,
   }
 
   // Places the popup under the control it was opened from, flipping above it
-  // and sliding along the screen when there is not room below or beside it.
+  // when there is not room below. It slides along to stay inside its window
+  // where it fits, so one opened near the window's edge opens toward the
+  // window's room, then along the screen.
   void Position() {
     NSWindow* parent = anchor_view_.window;
     if (!window_ || !parent) return;
@@ -357,6 +361,10 @@ class ExtensionPopup final : public extensions::ExtensionView,
       if (above + content_size_.height <= NSMaxY(visible) - kScreenMargin) frame.origin.y = above;
       else frame.origin.y = NSMinY(visible) + kScreenMargin;
     }
+    const NSRect inside = parent.frame;
+    frame.origin.x = std::clamp(frame.origin.x, NSMinX(inside) + kWindowMargin,
+                                std::max(NSMinX(inside) + kWindowMargin,
+                                         NSMaxX(inside) - kWindowMargin - content_size_.width));
     frame.origin.x = std::clamp(frame.origin.x, NSMinX(visible) + kScreenMargin,
                                 std::max(NSMinX(visible) + kScreenMargin,
                                          NSMaxX(visible) - kScreenMargin - content_size_.width));

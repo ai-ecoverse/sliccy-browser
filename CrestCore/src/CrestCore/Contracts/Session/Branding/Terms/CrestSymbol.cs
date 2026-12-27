@@ -113,7 +113,7 @@ public sealed class CrestSymbol {
     public string? AssetName { get; }
 
     /// Whether the gallery offers the figure.
-    public bool IsOffered { get; }
+    internal bool IsOffered { get; }
 
     #endregion
 

@@ -1,6 +1,7 @@
 import { getContext, setContext, tick } from "svelte";
 
-import { motion as tokens, spacing, SpringMotion } from "@crest/design";
+import { DesignSpacing } from "@crest/contracts";
+import { motion as tokens, SpringMotion } from "@crest/design";
 
 import { Timed } from "../animation/Timed";
 import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
@@ -98,7 +99,7 @@ export class PaletteMorph {
             if (field) {
                 const box = field.getBoundingClientRect();
                 const areaBox = area.getBoundingClientRect();
-                const margin = spacing.small;
+                const margin = DesignSpacing.small.points;
                 const wanted = Math.max(box.width, PaletteListView.metrics.minimumInlineWidth);
                 const rtl = field.matches(":dir(rtl)");
                 const caption = field.closest(".quick-bar")?.querySelector(".window-controls")?.getBoundingClientRect();
@@ -195,17 +196,9 @@ export class PaletteMorph {
             : null;
     }
 
-    /** Finds the shown split, top or Quick Window address field. */
+    /** Finds the address field in a bar of the window's layout, or in a Quick Window. */
     private pageAddressField(): HTMLElement | null {
-        return (
-            this.visibleField(
-                ".space-content-page:not([inert]) .page-column.focused .split-address-toolbar .address-field:not(.accessories-only)",
-            ) ??
-            this.visibleField(
-                ".page-address-toolbar:not(.split-address-toolbar):not([inert]) .address-field:not(.accessories-only)",
-            ) ??
-            this.visibleField(".quick-address .address-field")
-        );
+        return this.visibleField(".layout-bar .address-field") ?? this.visibleField(".quick-address .address-field");
     }
 
     private addressField(): HTMLElement | null {

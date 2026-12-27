@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "appearance-preview-freeze",
+      "category": "fixed",
+      "message": "Crest no longer freezes when you open iPhone Duo with Settings on the Appearance page.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

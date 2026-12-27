@@ -12,7 +12,7 @@ extension LinkNavigationDecision {
         guard opensPeek, let destinationURL, let context else { return nil }
         return BrowserPeekRequest(
             url: destinationURL, sourceTabID: context.tabID, sourceTitle: context.title,
-            spaceAssignment: context.assignment, trigger: protectsSavedSite ? .protectedSavedSite : .modifierClick,
-            sourcePresentation: sourcePresentation, engineNavigation: engineNavigation)
+            spaceAssignment: context.assignment, sourcePresentation: sourcePresentation,
+            engineNavigation: engineNavigation)
     }
 }

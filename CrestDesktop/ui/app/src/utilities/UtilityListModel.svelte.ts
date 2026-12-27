@@ -135,11 +135,6 @@ export class UtilityListModel {
         return this.session.appearance.current.libraryLayout;
     }
 
-    /** Whether the search heads the list, where the address bar stands over the page rather than in the sidebar. */
-    public get showsSearch(): boolean {
-        return this.session.appearance.current.addressBarPlacement.showsBarInPageCards;
-    }
-
     /** The core's latest answer, while it is for the list shown, or else the one the list opened with. */
     private get currentAnswer(): UtilityListAnswer | null {
         const latest = this.answer.current;

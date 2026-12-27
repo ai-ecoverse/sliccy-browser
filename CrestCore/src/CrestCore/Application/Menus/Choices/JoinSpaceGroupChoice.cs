@@ -24,7 +24,7 @@ public sealed record JoinSpaceGroupChoice(Guid WorkspaceId, Guid SpaceId, Guid P
 
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (MenuSpace.Kept(turn.App, WorkspaceId, turn.WindowId, SpaceId) is not { IsPrivate: false } scope
             || scope.Session.Space(PrimaryId) is not { } primary || !Joins(scope, primary)) {
             return;

@@ -8,7 +8,7 @@ final class BrowserSettingsTabState {
     /// The page shown for a Space, kept as the selection moves between Spaces.
     var spaceTab = BrowserSpaceSettingsTab.appearance
     /// The Crest Studio step shown on a Space's Appearance page.
-    var forgeStep = BrowserCrestStudioStep.shape
+    var forgeStep = CrestStudioStep.shape
     /// The Space whose name is waiting to be put into editing.
     var renameSpaceID: UUID?
     /// The Space a person is dragging in Settings, from a group's crest row,

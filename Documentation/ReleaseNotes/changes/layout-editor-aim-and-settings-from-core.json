@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "layout-editor-aim-from-core",
+      "category": "internal",
+      "message": "Where a piece carried over the layout editor would land, the grip bands round it and the group it opens come from the shared core.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "layout-piece-settings-from-core",
+      "category": "internal",
+      "message": "The settings of the piece picked in the layout editor, their controls and what each change does come from the shared core.",
+      "platforms": ["mac"]
+    }
+  ]
+}

@@ -3,13 +3,15 @@ using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
-/// Forgets the person's choice for `Command`, which answers to its default
-/// again. Nothing else loses its chord.
-public sealed record ResetShortcut(ShortcutCommand Command) : ShortcutIntent {
+/// Forgets the person's choices for `Command`, which answers to its default
+/// again. Refused while another offered command answers to those keys, so
+/// nothing loses its chord and no two commands hold one, until the person
+/// confirms with `ReclaimShortcut`.
+public sealed record ResetShortcut(BrowserCommand Command) : ShortcutIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, ShortcutTurn turn) =>
-        device.ReviseShortcuts(turn, shortcuts => shortcuts.Resetting(Command));
+    internal override void Apply(Device device, CoreTurn turn) =>
+        device.ReviseShortcuts(turn, (shortcuts, catalog) => shortcuts.Resetting(Command, catalog));
 
     #endregion
 }

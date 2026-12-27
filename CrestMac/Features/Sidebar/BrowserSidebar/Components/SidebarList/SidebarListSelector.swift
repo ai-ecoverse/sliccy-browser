@@ -7,7 +7,9 @@ import SwiftUI
 /// selected appearance of each row to the part it covers. The rows stay
 /// in place unless a scroll gathers the selected row into the pill.
 /// Only a glide to or from a pinned tile crosses the header, above the
-/// pin backgrounds and below their icons.
+/// pin backgrounds and below their icons. Where a customized layout stands
+/// the tiles outside the list's side, the glide rises over the whole window
+/// and draws the tiles' icons over itself where it passes them.
 ///
 /// Core Animation moves it and changes its shape. The surface and the rows it
 /// carries are drawn once, at sizes that do not change, and the surface's
@@ -21,6 +23,17 @@ final class SidebarListSelector: NSView {
 
     private class Part: NSView {
         override var isFlipped: Bool { true }
+    }
+
+    /// Where the selector stands while it rises over the window: the list's
+    /// place there, laid out as the list is, taking no press of its own.
+    private final class Rise: NSView {
+        override var isFlipped: Bool { true }
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            let hit = super.hitTest(point)
+            return hit === self ? nil : hit
+        }
     }
 
     /// What the selection is made of over a tab: the surface under what it
@@ -39,6 +52,15 @@ final class SidebarListSelector: NSView {
         let lead: CGFloat
         /// Where the selection lies for the row.
         let place: SidebarListSelectorPose
+    }
+
+    /// The icons of pinned tiles that stand outside the list's side, which the
+    /// selection draws over its surface where it passes them while it rises
+    /// over the window, so it lies under them as under the sidebar's own.
+    struct TileIcons {
+        let picture: SidebarListHostedView<SidebarListSelectorTileIcons>
+        /// Where the tiles lie together, in the list's place.
+        let room: CGRect
     }
 
     /// One of the two views that draw what the selection carries, which
@@ -237,16 +259,17 @@ final class SidebarListSelector: NSView {
     /// How far the drawn surface stands out past the list, so its own edges
     /// never show.
     private static let groundOutset: CGFloat = 24
-    /// The soft end of what shows of the row, past the favicon once the
-    /// selection is the pill.
-    private static let fadeWidth: CGFloat = 16
-    /// How much of the way into the pill a press finds it.
-    private static let pressableCollapse: CGFloat = 0.5
 
     // MARK: - Variables
 
     /// The list under the selector, which scrolling over the pill moves.
     weak var scrollView: NSScrollView?
+    /// Whether a move to or from a pinned tile rises over the window, as the
+    /// tiles stand outside the list's side, past its edges and the page's.
+    var risesToTiles = false
+    /// The list the selector belongs to, while it stands over the window.
+    private weak var home: NSView?
+    private let rise = Rise()
     /// Told when the selection comes to rest after a move.
     var didArrive: (() -> Void)?
 
@@ -265,6 +288,12 @@ final class SidebarListSelector: NSView {
     private var press: NSHostingView<SidebarListHostedView<SidebarListSelectorPress>>?
 
     private var carriers = [Carrier(), Carrier()]
+    /// Draws the icons of tiles outside the list's side, where they lie,
+    /// while the selection rises over the window.
+    private let iconLayer = Part()
+    private var iconHost: NSHostingView<SidebarListHostedView<SidebarListSelectorTileIcons>>?
+    /// Where the icons the selection draws lie, in the list's place.
+    private var iconRoom: CGRect?
     /// While switching tabs, keep both rows in place under the moving clip.
     private(set) var holdsContent = false
     /// A glide interrupted on its way to or from a pin can still be above the list.
@@ -305,7 +334,7 @@ final class SidebarListSelector: NSView {
     }
 
     private var isPressable: Bool {
-        isShown && takesPresses && (resting?.collapse ?? 0) >= Self.pressableCollapse
+        isShown && takesPresses && (resting?.collapse ?? 0) >= SidebarListSelectorPose.pressableCollapse
     }
 
     /// The time on the motion's clock.
@@ -328,6 +357,9 @@ final class SidebarListSelector: NSView {
         glowLayer.mask = glowMask
         addSubview(body)
         for carrier in carriers { body.addSubview(carrier.view) }
+        iconLayer.wantsLayer = true
+        iconLayer.isHidden = true
+        body.addSubview(iconLayer)
     }
 
     @available(*, unavailable)
@@ -432,6 +464,24 @@ final class SidebarListSelector: NSView {
         ground = 0
     }
 
+    /// Draws `icons` over the surface where it passes them as it rises over
+    /// the window, or none.
+    func carry(tileIcons icons: TileIcons?) {
+        iconRoom = icons?.room
+        guard let icons else {
+            iconHost?.rootView = SidebarListHostedView(
+                content: SidebarListSelectorTileIcons(tiles: [], context: nil), environment: EnvironmentValues())
+            return
+        }
+        if let iconHost {
+            iconHost.rootView = icons.picture
+        } else {
+            let host = Self.host(icons.picture)
+            iconLayer.addSubview(host)
+            iconHost = host
+        }
+    }
+
     /// Draws the carried row at `size`, its favicon `lead` in, as the list
     /// gives its place.
     func fit(_ size: CGSize, lead: CGFloat, at place: SidebarListSelectorPose) {
@@ -504,7 +554,7 @@ final class SidebarListSelector: NSView {
         guard let free = pins.first(where: { shares[$0] == 0 }) else { return }
         ground = pins.first(where: { surfaces[$0]?.style == tile.style }) ?? free
         draw(tile, at: ground)
-        self.motion?.blend(to: ground, at: now, along: .smooth(duration: CrestMotion.selectionGlideTransition))
+        self.motion?.blend(to: ground, at: now, along: CrestMotion.selectionGlideSpring)
         render()
     }
 
@@ -517,6 +567,7 @@ final class SidebarListSelector: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for part in [halo, body] { part.setFrameOrigin(rest.frame.origin) }
+        if let iconRoom { iconLayer.setFrameOrigin(iconOrigin(of: iconRoom, in: rest)) }
         scrollContent(by: distance)
         CATransaction.commit()
     }
@@ -558,7 +609,39 @@ final class SidebarListSelector: NSView {
             stopPlaying()
             ground = 0
             isHidden = true
+            stand(overWindow: false)
         }
+    }
+
+    /// Stands the selector over the window, above the page and every side,
+    /// in the list's place there, or back in its list. Only what a move
+    /// plays from where it shows goes on across the change.
+    private func stand(overWindow: Bool) {
+        iconLayer.isHidden = !overWindow || iconRoom == nil
+        guard overWindow else {
+            guard superview === rise else { return }
+            if let home {
+                home.addSubview(self)
+                frame = home.bounds
+            } else {
+                removeFromSuperview()
+            }
+            rise.removeFromSuperview()
+            self.home = nil
+            return
+        }
+        guard let home = home ?? superview,
+            let lift = sequence(first: home, next: \.superview).lazy
+                .compactMap({ ($0 as? BrowserSelectionLifting)?.selectionLift }).first
+        else { return }
+        self.home = home
+        if rise.superview !== lift {
+            rise.wantsLayer = true
+            lift.addSubview(rise)
+        }
+        rise.frame = home.convert(home.bounds, to: lift)
+        if superview !== rise { rise.addSubview(self) }
+        frame = rise.bounds
     }
 
     /// Shows the selector at `opacity` from the frame being drawn, whatever
@@ -579,6 +662,7 @@ final class SidebarListSelector: NSView {
         for carrier in carriers {
             for layer in [carrier.view.layer, carrier.mask, carrier.host?.layer] { layer?.removeAllAnimations() }
         }
+        iconLayer.layer?.removeAllAnimations()
     }
 
     /// The time on the motion's clock at `now` on the media clock, and
@@ -613,6 +697,7 @@ final class SidebarListSelector: NSView {
         // The list's edges cut the selection off over its rows. On its way to
         // a pinned tile and back it shows over the header between them.
         let reachesTile = ground != 0 || crossesHeader || motion.changesSurface
+        stand(overWindow: reachesTile && risesToTiles)
         if reachesTile || !clipsToBounds { wear(restingShares) }
         clipsToBounds = !reachesTile || (motion.resting.collapse == 1 && motion.resting.frame.maxY <= 0)
         lay(at: motion.resting)
@@ -633,6 +718,7 @@ final class SidebarListSelector: NSView {
 
     private func arrive() {
         clipsToBounds = ground == 0
+        if ground == 0 { stand(overWindow: false) }
         if holdsContent, let motion {
             settleContent()
             CATransaction.begin()
@@ -656,6 +742,10 @@ final class SidebarListSelector: NSView {
             guard let host = carrier.host else { continue }
             host.frame = CGRect(origin: origin(of: carrier, in: shown), size: carrier.size)
             host.layer?.opacity = carrier.tabID == nil ? 0 : 1
+        }
+        if let iconRoom {
+            iconLayer.frame = CGRect(origin: iconOrigin(of: iconRoom, in: pose), size: iconRoom.size)
+            iconHost?.frame = iconLayer.bounds
         }
         press?.frame = CGRect(origin: pressOrigin(in: pose), size: pill.size)
         press?.layer?.opacity = pressOpacity(in: pose)
@@ -692,6 +782,12 @@ final class SidebarListSelector: NSView {
         if let press {
             reel.glide(press.layer, in: body, to: pressOrigin(in: rest)) { pressOrigin(in: poses[$0]) }
             reel.add("opacity", to: press.layer) { NSNumber(value: pressOpacity(in: poses[$0])) }
+        }
+        if let iconRoom, !iconLayer.isHidden {
+            // The icons stay where their tiles are, as the surface passes.
+            reel.glide(iconLayer.layer, in: body, to: iconOrigin(of: iconRoom, in: rest)) {
+                iconOrigin(of: iconRoom, in: poses[$0])
+            }
         }
         guard !holdsContent else {
             // Against the surface's own way, so it stays where its row is.
@@ -735,7 +831,7 @@ final class SidebarListSelector: NSView {
     /// surface's favicon is, and its middle at the surface's.
     private func origin(of carrier: Carrier, in pose: SidebarListSelectorPose) -> CGPoint {
         CGPoint(
-            x: x(ofLead: pose.lead - carrier.lead, width: carrier.size.width, in: pose),
+            x: x(ofLead: pose.contentOffset(ofLead: carrier.lead), width: carrier.size.width, in: pose),
             y: (pose.frame.height - carrier.size.height) / 2)
     }
 
@@ -751,6 +847,11 @@ final class SidebarListSelector: NSView {
         return CGPoint(x: shown.frame.minX - pose.frame.minX, y: shown.frame.minY - pose.frame.minY)
     }
 
+    /// Where icons lying in `room` begin in the surface at `pose`.
+    private func iconOrigin(of room: CGRect, in pose: SidebarListSelectorPose) -> CGPoint {
+        CGPoint(x: room.minX - pose.frame.minX, y: room.minY - pose.frame.minY)
+    }
+
     /// The arrow stays with the pill's favicon, whether that travels or not.
     private func pressOrigin(in pose: SidebarListSelectorPose) -> CGPoint {
         let shown = contentPose(of: carriers[0], in: pose)
@@ -760,11 +861,10 @@ final class SidebarListSelector: NSView {
             y: origin.y + (shown.frame.height - pill.size.height) / 2)
     }
 
-    /// The arrow comes in over the last half of the way into the pill, once
-    /// the title has left it room.
+    /// How much of the arrow shows where the pill's favicon is, whether that
+    /// travels or not.
     private func pressOpacity(in pose: SidebarListSelectorPose) -> Float {
-        let collapse = contentPose(of: carriers[0], in: pose).collapse
-        return Float(min(1, max(0, (collapse - Self.pressableCollapse) / (1 - Self.pressableCollapse))))
+        Float(contentPose(of: carriers[0], in: pose).arrowOpacity)
     }
 
     /// Lays the mask that shows all of a row's content over the row, and
@@ -772,8 +872,9 @@ final class SidebarListSelector: NSView {
     private func layMask(of carrier: Carrier, at pose: SidebarListSelectorPose) {
         let mask = carrier.mask
         let size = carrier.view.bounds.size
-        let width = size.width + Self.fadeWidth * 2
-        let solid = NSNumber(value: Double(1 - Self.fadeWidth / max(width, 1)))
+        let fadeWidth = SidebarListSelectorPose.fadeWidth
+        let width = size.width + fadeWidth * 2
+        let solid = NSNumber(value: Double(1 - fadeWidth / max(width, 1)))
         mask.locations = [0, solid, 1]
         mask.startPoint = CGPoint(x: isRightToLeft ? 1 : 0, y: 0.5)
         mask.endPoint = CGPoint(x: isRightToLeft ? 0 : 1, y: 0.5)
@@ -784,13 +885,8 @@ final class SidebarListSelector: NSView {
 
     private func contentMaskPosition(in pose: SidebarListSelectorPose) -> CGFloat {
         // As wide as the room every carrier has.
-        let width = bounds.width + Self.fadeWidth * 2
-        // Where the row's content has faded out, past the leading edge.
-        let wide = pose.frame.width + Self.fadeWidth
-        let narrow = pose.lead + pill.iconSize + Self.fadeWidth / 2
-        // The title leaves ahead of the arrow, which comes over the last half.
-        let share = min(1, pose.collapse / Self.pressableCollapse)
-        let end = wide + (narrow - wide) * (share * share * (3 - 2 * share))
+        let width = bounds.width + SidebarListSelectorPose.fadeWidth * 2
+        let end = pose.contentEnd(into: pill)
         return isRightToLeft ? pose.frame.width - end : end - width
     }
 
@@ -829,5 +925,44 @@ struct SidebarListSelectorRow: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .environment(\.sidebarLayerDepth, lead.layerDepth)
             .environment(\.sidebarRowContentIndent, lead.contentIndent)
+    }
+}
+
+/// The icons of pinned tiles outside the list's side, each where its tile
+/// lies in the room they share, as the tiles draw them.
+struct SidebarListSelectorTileIcons: View {
+    // MARK: - Types
+
+    struct Tile: Identifiable {
+        let tab: TabStateModel
+        /// Where the tile lies in the room.
+        let frame: CGRect
+
+        var id: UUID { tab.id }
+    }
+
+    // MARK: - Variables
+
+    let tiles: [Tile]
+    let context: BrowserSidebarListContext?
+
+    var body: some View {
+        let scale = BrowserSidebarDensity.current.contentScale
+        ZStack(alignment: .topLeading) {
+            if let context {
+                ForEach(tiles) { tile in
+                    TabStateFaviconView(
+                        tab: tile.tab, favicons: context.favicons, profileID: context.space.profileID,
+                        size: 19 * scale
+                    )
+                    .font(.system(size: 17 * scale, weight: .medium))
+                    .browserTabResidency(isLoaded: tile.tab.nativeContent != nil || context.isLoaded(tile.tab.id))
+                    .frame(width: tile.frame.width, height: tile.frame.height)
+                    .offset(x: tile.frame.minX, y: tile.frame.minY)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .allowsHitTesting(false)
     }
 }

@@ -167,8 +167,8 @@ internal sealed record StartPageAddressRecord(Guid PageId, Guid SpaceId, DateTim
         var index = IndexOf(space, TabId);
         if (index < 0) return null;
         var tab = BrowserTab.Restore(space.Tabs[index]);
-        if (tab.Content.IsWebPage || !Uri.TryCreate(Url, UriKind.Absolute, out var address)) return (space, null, null);
-        tab.ObserveAppearance(Url, address.Host.Length > 0 ? address.Host : Url);
+        if (tab.Content.IsWebPage || !Uri.TryCreate(Url, UriKind.Absolute, out _)) return (space, null, null);
+        tab.ObserveAppearance(Url, new WebAddress(Url).HostTitle);
         tab.BelongToShownAddressIfNone();
         return (Replacing(space, index, tab), null, null);
     }

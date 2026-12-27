@@ -1,4 +1,4 @@
-import type { DownloadState } from "@crest/contracts";
+import { type DownloadState, WindowChromeLabel } from "@crest/contracts";
 import type { ShellDownloadPicture, ShellFileDrop, ShellFileLift, ShellPictureSize } from "@crest/core-client";
 
 import { DownloadedFile } from "./DownloadedFile";
@@ -6,6 +6,8 @@ import { DownloadFolderPath } from "./DownloadFolderPath";
 import type { Session } from "./Session";
 import type { DestinationQuestion } from "./shell/prompts/PromptPlaces";
 import type { WindowPrompts } from "./shell/prompts/WindowPrompts.svelte";
+import { SpaceAccess } from "./spaces/SpaceAccess";
+import { WindowNotices } from "./WindowNotices";
 
 /**
  * What a person does with downloads and how destination prompts are answered,
@@ -75,6 +77,40 @@ export class Downloads {
     // #endregion
 
     // #region Actions - Intents
+
+    /**
+     * Says the download `downloadId` finished, by its name, with Open when
+     * `offersOpen`. A Space locked since the notice showed keeps its file.
+     * The notice is keyed by the download's profile, for the window to put
+     * away once it may no longer name that profile's files.
+     */
+    public announceFinished(downloadId: string, offersOpen: boolean): void {
+        const download = this.session.core.state.downloads.find((candidate) => candidate.id === downloadId);
+        if (!download) return;
+        WindowNotices.shared.post({
+            key: download.profileId,
+            message: WindowChromeLabel.downloadFinished.text.replace("{0}", () => download.filename),
+            symbol: "checkmark.circle.fill",
+            action: offersOpen
+                ? {
+                      title: WindowChromeLabel.openFinishedDownload.text,
+                      perform: () => {
+                          if (!this.isLocked(download.profileId)) this.openFile(downloadId);
+                      },
+                  }
+                : undefined,
+        });
+    }
+
+    /** Whether any Space browsing with the profile `profileId` is locked, which keeps its files from being named or opened. */
+    public isLocked(profileId: string): boolean {
+        void this.session.coreVersion;
+        const { core } = this.session;
+        return [...core.state.workspaces.values()]
+            .filter((workspace) => !workspace.kind.isPrivate)
+            .flatMap((workspace) => [...workspace.spaces.values()])
+            .some((space) => space.profileId === profileId && SpaceAccess.shared.isLocked(core, space));
+    }
 
     /** Opens the finished file of the download `downloadId`. */
     public openFile(downloadId: string): void {

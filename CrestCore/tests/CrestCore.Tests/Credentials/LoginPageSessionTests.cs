@@ -8,20 +8,11 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.LoginFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
-    #region Static Variables
-
-    private static readonly CredentialOrigin VaultLoginOrigin = new("https", "login.example", 443);
-    private static readonly LoginFormTarget VaultLoginTarget = new("form-1", 1);
-    private static readonly FormField VaultUsername = new(0, FormInputType.Text, "username", "", "", "", "",
-        true, true, true, null, null, null, "", []);
-    private static readonly FormField VaultPassword = new(1, FormInputType.Password, "current-password", "", "", "", "",
-        true, true, true, null, null, null, "", []);
-
-    #endregion
-
+public sealed class LoginPageSessionTests {
     #region Actions - Page vault
 
     [Fact]
@@ -325,6 +316,11 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(LoginVaultStatus.Success, host.Session.ReofferSave(context, completed, out var second));
         Assert.NotEqual(first.Handle, second!.Handle);
         Assert.Equal(LoginVaultStatus.Success, host.Session.NeverSave(context, second.Handle));
+        // The choice, and the page state that was already waiting, reach the interface.
+        var drained = host.App.Drain();
+        Assert.Contains(drained, change => change is PageChanged { Page.Id: var pageId } && pageId == context.PageId);
+        Assert.Contains(drained, change => change is SpaceSettingsChanged settings && settings.SpaceId == host.Space
+            && settings.Settings.CredentialPreferences.NeverSavedSites.Contains(VaultLoginOrigin));
         Assert.False(host.Session.HoldsSave(context));
         Assert.Equal(LoginVaultStatus.NoOffer, host.Session.Capture(context, VaultLoginTarget, submit, SyntheticLoginValue));
         Assert.Empty(host.Profile.Vault.Inventory([host.Space]).Entries);
@@ -523,82 +519,12 @@ public sealed partial class BrowserContractsTests {
         Assert.False(File.Exists(host.Profile.FilePath));
     }
 
-    private static CredentialFormFacts LoginFacts(CredentialCaptureEvent kind) =>
-        new(kind, VaultLoginOrigin, VaultLoginOrigin, true, true, [VaultUsername, VaultPassword], 1,
-            new(SubmitTrigger.FormSubmit, true, ""), false, false, true, true);
-
     private static ReadOnlySpan<byte> SyntheticLoginValue(int field) =>
         field == 0 ? "Test Login"u8 : "invented-login-password"u8;
-
-    private static LoginVaultStatus MustNotDeliver(LoginPageContext page, LoginFormTarget form, LoginFillFields fields,
-        string username, ReadOnlySpan<byte> password, LoginVaultRevision? _) => throw new InvalidOperationException("No value should be delivered.");
 
     #endregion
 
     #region Types
-
-    private sealed class LoginPageTestHost : IDisposable {
-        #region Variables
-
-        internal CrestApp App { get; }
-        internal LoginVaultProfile Profile { get; } = new();
-        internal Guid Workspace { get; }
-        internal Guid Window { get; } = Guid.NewGuid();
-        internal Guid Space { get; }
-        internal Guid OtherSpace { get; }
-        internal LoginPageSession Session { get; }
-        internal TestClock Clock { get; } = new(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero));
-        private readonly Engine engine;
-
-        #endregion
-
-        #region Constructors
-
-        internal LoginPageTestHost(WorkspaceKind kind) {
-            App = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows), Clock, new TestIds());
-            engine = App.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.Required, IsDefault: true),
-                new RecordingEngine().Run);
-            Workspace = kind.IsPrivate ? TestWorkspaces.Opened(App.Send(new OpenWorkspace(kind, Seed: null)))
-                : TestWorkspaces.Open(App, TwoSpaceSession(), kind);
-            var spaces = App.Workspace(Workspace).Current.Spaces;
-            Space = spaces[0].Id;
-            OtherSpace = spaces.Count > 1 ? spaces[1].Id : Guid.Empty;
-            foreach (var space in spaces) {
-                var enabled = space.Settings.CredentialPreferences with { IsEnabled = true };
-                App.Send(new SetCredentialPreferences(Workspace, space.Id, enabled));
-            }
-            App.Send(new OpenWindow(Window, Workspace, false, null, Space, [], RestoresTabs: true));
-            Session = new(App, Profile.Vault, Window);
-        }
-
-        #endregion
-
-        #region Actions - Pages
-
-        internal LoginPageContext OpenPage(Guid space, CredentialOrigin origin) {
-            App.Send(new ShowSpace(Window, space));
-            var (_, pageId) = ShowNewTab(App, engine, Clock, Workspace, Window, space, origin.Spelling);
-            return Navigate(new(Window, pageId, new("", true, "", "", 0, false, 0, 0), IsForeground: true,
-                HasPrivateCredentialChannel: true, PasswordsHandledElsewhere: false, HasTrustedInput: true,
-                new HashSet<SpaceAccessAssignment>()), origin, "first-document");
-        }
-
-        internal LoginPageContext Navigate(LoginPageContext context, CredentialOrigin origin, string documentId) {
-            App.Report(engine, new NavigationCommitted(context.PageId, origin.Spelling, SameDocument: false));
-            App.Report(engine, new PageStateChanged(context.PageId, Showing(origin.Spelling) with {
-                Security = PageSecurityFacts.Unknown with { CryptographicScheme = true, ConnectionJudged = true }
-            }));
-            return context with { Frame = new(documentId, true, origin.Scheme, origin.Host, origin.Port, false, 0, 0) };
-        }
-
-        public void Dispose() {
-            Session.Dispose();
-            App.Dispose();
-            Profile.Dispose();
-        }
-
-        #endregion
-    }
 
     #endregion
 }

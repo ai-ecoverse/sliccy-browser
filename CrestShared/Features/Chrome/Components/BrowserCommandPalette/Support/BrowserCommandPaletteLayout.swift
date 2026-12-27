@@ -47,7 +47,8 @@ enum BrowserCommandPaletteLayout {
     /// Where a palette grown out of `field` may lie in a space of `size`:
     /// on the field's leading edge, as wide as the field or the
     /// presentation's minimum, and no farther than the space's trailing edge,
-    /// or across the whole space for one as wide as it; and from the field's
+    /// or across the whole space for one as wide as it, or for one that turns
+    /// inward, ending where the field does; and from the field's
     /// top edge down to the bottom of the space, or for one listing upward,
     /// from its bottom edge up to the top, clear of the screen's safe area
     /// there as a Peek is. `field` and the region are physical frames, so in
@@ -61,7 +62,10 @@ enum BrowserCommandPaletteLayout {
         // How far in from the leading edge the field, and so the region,
         // starts.
         let fieldLeading = direction == .leftToRight ? field.minX : size.width - field.maxX
-        let leading = wanted >= size.width - margin * 2 ? margin : max(margin, fieldLeading)
+        var leading = wanted >= size.width - margin * 2 ? margin : max(margin, fieldLeading)
+        if presentation.turnsInward, leading + wanted > size.width - margin {
+            leading = max(margin, fieldLeading + field.width - wanted)
+        }
         let width = max(0, min(size.width - margin - leading, wanted))
         let minX = direction == .leftToRight ? leading : size.width - leading - width
         let minY =

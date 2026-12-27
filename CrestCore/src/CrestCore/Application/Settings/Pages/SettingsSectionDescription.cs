@@ -6,9 +6,10 @@ namespace CrestCore.Application;
 /// section, its rows in order, the notes under it, of which a group reads the
 /// first written for its platform, when this device offers the group, and
 /// whether it puts its rows back together with one Reset, as the Mac's
-/// `CrestSettingsGroup` does. A group none of whose rows is offered is
-/// absent; one that declares no rows is only its note, present while it has
-/// one, as the Mac's empty `Section` with a footer is.
+/// `CrestSettingsGroup` does, each of whose rows then keeps the place of its
+/// own. A group none of whose rows is offered is absent; one that declares no
+/// rows is only its note, present while it has one, as the Mac's empty
+/// `Section` with a footer is.
 internal sealed class SettingsSectionDescription {
     #region Variables
 
@@ -44,7 +45,8 @@ internal sealed class SettingsSectionDescription {
     /// the rows' order, done as one.
     internal SettingsPageSection? Section(SettingsPageContext context) {
         if (!offered(context)) return null;
-        IReadOnlyList<SettingsRow> shown = [.. rows.Select(row => row.Row(context)).OfType<SettingsRow>()];
+        var style = offersReset ? SettingsRowStyle.Resettable : SettingsRowStyle.Plain;
+        IReadOnlyList<SettingsRow> shown = [.. rows.Select(row => row.Row(context, style)).OfType<SettingsRow>()];
         var resolvedFooter = footer?.Invoke(context)
             ?? (footnotes.FirstOrDefault(note => note.ReadsOn(context.Platform)) is { } footnote
                 ? new SettingsFootnoteText(footnote)

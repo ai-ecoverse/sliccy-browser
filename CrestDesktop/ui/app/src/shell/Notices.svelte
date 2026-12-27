@@ -1,13 +1,10 @@
 <script lang="ts">
-    import { untrack } from "svelte";
-
     import { glyphs } from "@crest/design";
 
     import SymbolIcon from "../SymbolIcon.svelte";
-    import { type NoticeLayerSource, NoticesModel } from "./NoticesModel.svelte";
+    import type { NoticesModel } from "./NoticesModel.svelte";
 
-    let source: NoticeLayerSource = $props();
-    const model = untrack(() => new NoticesModel(source));
+    let { model }: { model: NoticesModel } = $props();
 </script>
 
 <div class="spoken-status" role="status">

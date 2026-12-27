@@ -4,7 +4,7 @@ extension BrowserPeekRequest: MobileBrowserTransientRequest {
     // MARK: - Variables
 
     var isQuickWindow: Bool { false }
-    var accessibilityLabel: String { "Peek from \(sourceTitle)" }
+    var accessibilityLabel: LocalizedStringResource { "Peek from \(sourceTitle)" }
     var accessibilityIdentifier: String { BrowserMobileAccessibilityID.peekOverlay }
     var previewSystemImage: String { "eye" }
 

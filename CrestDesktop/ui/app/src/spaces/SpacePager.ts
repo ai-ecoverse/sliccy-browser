@@ -176,10 +176,6 @@ export class SpacePager {
     public get frame(): PagerFrame {
         return this.currentFrame;
     }
-    /** Whether the window is tracking a swipe or running a settle. */
-    public get isMoving(): boolean {
-        return this.motion !== null;
-    }
 
     /**
      * The compositor samples this timeline while a settle is active.

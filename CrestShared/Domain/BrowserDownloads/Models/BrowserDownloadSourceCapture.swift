@@ -13,10 +13,6 @@ private struct BrowserDownloadActivationMessage: Decodable {
     let version: Int
     let kind: Kind
     let href: String
-    let minX: Double
-    let minY: Double
-    let width: Double
-    let height: Double
     let touchX: Double
     let touchY: Double
 }
@@ -29,25 +25,10 @@ struct BrowserDownloadSourceCapture: Equatable, Sendable {
     private static let maximumLinkLength = 4_096
 
     let destinationURL: URL
-    let normalizedSourceRect: CGRect
     let normalizedTouchPoint: CGPoint
 
-    init(
-        destinationURL: URL,
-        normalizedSourceRect: CGRect,
-        normalizedTouchPoint: CGPoint
-    ) {
+    init(destinationURL: URL, normalizedTouchPoint: CGPoint) {
         self.destinationURL = destinationURL
-        let minX = Self.normalized(normalizedSourceRect.minX)
-        let minY = Self.normalized(normalizedSourceRect.minY)
-        let width = min(Self.normalized(normalizedSourceRect.width), 1 - minX)
-        let height = min(Self.normalized(normalizedSourceRect.height), 1 - minY)
-        self.normalizedSourceRect = CGRect(
-            x: minX,
-            y: minY,
-            width: width,
-            height: height
-        )
         self.normalizedTouchPoint = CGPoint(
             x: Self.normalized(normalizedTouchPoint.x),
             y: Self.normalized(normalizedTouchPoint.y)
@@ -73,12 +54,6 @@ struct BrowserDownloadSourceCapture: Equatable, Sendable {
 
         self.init(
             destinationURL: destinationURL,
-            normalizedSourceRect: CGRect(
-                x: message.minX,
-                y: message.minY,
-                width: message.width,
-                height: message.height
-            ),
             normalizedTouchPoint: CGPoint(x: message.touchX, y: message.touchY)
         )
     }
@@ -127,10 +102,6 @@ struct BrowserDownloadSourceStore: Equatable, Sendable {
             })
         else { return nil }
         return entries.remove(at: index).capture
-    }
-
-    mutating func removeAll() {
-        entries.removeAll()
     }
 
     private mutating func removeExpired(uptime: TimeInterval) {

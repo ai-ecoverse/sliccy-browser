@@ -97,7 +97,7 @@ public sealed class CrestOrdinary {
     public static IReadOnlyList<CrestOrdinary> All { get; } =
         [None, Pale, Fess, Bend, Chevron, Cross, Saltire, Chief, Bordure, Pall, Pile, Canton, Roundel];
 
-    /// The bands More Customization offers, in the order its gallery shows them, as the Mac's `CrestOrdinary.offered`.
+    /// The bands More Customization offers, in the order its gallery shows them.
     internal static IReadOnlyList<CrestOrdinary> Offered { get; } = [None, Pale, Fess, Bend, Chevron, Cross, Saltire, Chief];
 
     #endregion

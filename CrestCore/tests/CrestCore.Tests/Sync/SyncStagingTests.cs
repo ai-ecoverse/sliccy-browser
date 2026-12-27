@@ -7,9 +7,12 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class SyncStagingTests {
     /// The time a test sets, which tells each reading the sync worker takes
     /// of it: the worker holds the session gate while it decides whether a
     /// stage is due, and not while it stages.
@@ -48,20 +51,6 @@ public sealed partial class BrowserContractsTests {
         public bool DecidesNext() => readings.TryTake(out bool deciding, TimeSpan.FromSeconds(10)) && deciding;
 
         #endregion
-    }
-
-    /// A persistent session that syncs, after its launch stage.
-    private static (NativeSessionAuthority Session, NativeSyncAuthority Sync) Syncing(JsonNode session) {
-        var owner = TestWorkspaces.Session(session);
-        return (owner, Syncing(owner));
-    }
-
-    /// A sync component `owner` stages into, with the launch stage run.
-    private static NativeSyncAuthority Syncing(NativeSessionAuthority owner) {
-        var sync = new NativeSyncAuthority(NativeSyncJournal.Fresh(Guid.NewGuid()));
-        owner.AttachSync(sync);
-        sync.Flush();
-        return sync;
     }
 
     /// Renames `tab` in the session's first Space through the session's own

@@ -9,7 +9,8 @@ namespace CrestCore.Application;
 /// for an edit no journal ever reads), what the window that issued it
 /// shows next, what it did that the two states cannot tell, the sweep it
 /// records, the Quick Window or Peek page it kept or archived, and the clear
-/// of a Space's open tabs it made, which a later intent may take back.
+/// it made of a Space's open tabs, or of several of them together, which a
+/// later intent may take back.
 internal sealed record SessionEdit(SessionState Next, SyncStaging? Staging, WindowFollowUp? FollowUp = null,
     SessionTabEvents? Events = null, NativeSessionAuthority.SweepMark? Sweep = null, Guid? Completes = null,
     NativeSessionAuthority.ClearMark? Clears = null);
@@ -40,7 +41,7 @@ public sealed partial class NativeSessionAuthority {
         ArgumentNullException.ThrowIfNull(intent);
         ArgumentNullException.ThrowIfNull(ids);
         try {
-            if (intent.MovedAcross(this, Stamp(now), commits: true)) return;
+            if (intent.MovedAcross(this, StoredSessionCodec.Stamp(now), commits: true)) return;
         } catch (StorageException error) {
             throw new Rejected(new SaveFailed(error.Reason));
         }
@@ -50,7 +51,7 @@ public sealed partial class NativeSessionAuthority {
         // The edit is accepted, or reserved while it is saved, under the lock
         // that computed it, so nothing else can commit in between.
         lock (Gate) {
-            edit = Edit(intent, Stamp(now), ids, pages);
+            edit = Edit(intent, StoredSessionCodec.Stamp(now), ids, pages);
             if (edit is null) return;
             if (edit.Sweep is { } sweep) lastSweep = sweep;
             previous = session;
@@ -87,7 +88,7 @@ public sealed partial class NativeSessionAuthority {
     internal void Check(SessionIntent intent, DateTimeOffset now, IIdSource ids, Pages? pages = null) {
         ArgumentNullException.ThrowIfNull(intent);
         ArgumentNullException.ThrowIfNull(ids);
-        if (!intent.MovedAcross(this, Stamp(now), commits: false)) lock (Gate) _ = Edit(intent, Stamp(now), ids, pages);
+        if (!intent.MovedAcross(this, StoredSessionCodec.Stamp(now), commits: false)) lock (Gate) _ = Edit(intent, StoredSessionCodec.Stamp(now), ids, pages);
     }
 
     /// Throws the `Rejected` that would refuse `intent` on `basis` at `now`,
@@ -96,7 +97,7 @@ public sealed partial class NativeSessionAuthority {
         ArgumentNullException.ThrowIfNull(basis);
         ArgumentNullException.ThrowIfNull(intent);
         ArgumentNullException.ThrowIfNull(ids);
-        if (!intent.MovedAcross(this, Stamp(now), commits: false)) lock (Gate) _ = Edit(basis, intent, Stamp(now), ids, pages);
+        if (!intent.MovedAcross(this, StoredSessionCodec.Stamp(now), commits: false)) lock (Gate) _ = Edit(basis, intent, StoredSessionCodec.Stamp(now), ids, pages);
     }
 
     /// The edit an intent makes to the accepted session, validated, or null
@@ -113,9 +114,9 @@ public sealed partial class NativeSessionAuthority {
         bool previewed = false) {
         var edit = intent.Edit(this, new SessionTurn(basis, now, ids, pages, previewed));
         if (edit is null) return null;
-        var cleared = edit.Next.ClearingEmptiedFolders(basis);
+        var next = Finished(basis, edit.Next, intent.ValidatesWholeSession);
         if (edit.Staging is { } staging) {
-            var emptied = cleared.FoldersGoneSince(edit.Next);
+            var emptied = next.FoldersGoneSince(edit.Next);
             staging = staging.Deleting(edit.Next.FoldersGoneSince(basis)).Emptying(emptied);
             // A folder the edit empties is marked with the edit's own save, so
             // a crash before a queued stage never leaves its record unmarked,
@@ -123,11 +124,19 @@ public sealed partial class NativeSessionAuthority {
             if (emptied.Count > 0) staging = staging with { Urgency = SyncUrgency.WithSave };
             edit = edit with { Staging = staging };
         }
-        edit = edit with { Next = cleared };
-        if (intent.ValidatesWholeSession) Validate(edit.Next);
-        else Validate(basis, edit.Next);
-        ValidateBorrowedSession(edit.Next);
-        return edit;
+        return edit with { Next = next };
+    }
+
+    /// `next`, an edit of `basis`, as this session takes it: without the
+    /// folders the edit emptied, and validated, whole when `validatesWhole`
+    /// and otherwise only where it changed. Throws `Rejected` naming the rule
+    /// it breaks. The caller holds the gate.
+    private SessionState Finished(SessionState basis, SessionState next, bool validatesWhole = false) {
+        var cleared = next.ClearingEmptiedFolders(basis);
+        if (validatesWhole) Validate(cleared);
+        else Validate(basis, cleared);
+        ValidateBorrowedSession(cleared);
+        return cleared;
     }
 
     /// The accepted session an intent edits. A borrowed Space takes its
@@ -137,13 +146,15 @@ public sealed partial class NativeSessionAuthority {
         if (released) throw new Rejected(new UnknownWorkspace(workspaceId));
         if (replacement is not null) throw new Rejected(new WorkspaceBusy(workspaceId));
         if (borrowedSource is not { } source) return session;
-        var original = source.session.Space(borrowedSpace);
-        if (source.released || original is null || original.ProfileId != borrowedProfile)
-            throw new Rejected(new UnknownSpace(borrowedSpace));
-        if (source.session.PendingDeletion(borrowedSpace) is not null) throw new Rejected(new SpaceBeingDeleted(borrowedSpace));
         var local = session.Spaces.Single();
-        var refreshed = BorrowedSpace(original, local);
+        var refreshed = BorrowedSpace(RequireLent(source), local);
         return refreshed == local ? session : session with { Spaces = [refreshed] };
+    }
+
+    /// An intent's work on the Space `spaceId` names, asked for in `windowId`.
+    internal SpaceEdit Editing(SessionState basis, Guid windowId, Guid spaceId) {
+        var space = Editable(basis, spaceId);
+        return new(space, Restoring(space), new(IssuingWindow(windowId)));
     }
 
     /// The Space an intent edits: one `basis` holds that is not being deleted,
@@ -156,6 +167,15 @@ public sealed partial class NativeSessionAuthority {
         if (!maintains && IsLockedUnderGate(space)) throw new Rejected(new SpaceLocked(spaceId));
         return basis.Viewed(space);
     }
+
+    /// `space` as the device that shows this session draws its sidebar, which
+    /// decides the tabs its windows go back to, or as it is stored for a
+    /// session no device shows; see `SpaceState.Drawn`.
+    internal SpaceState Drawn(SpaceState space) => device?.Drawn(space) ?? space;
+
+    /// The organization of `space` for an edit that may take the tab a window
+    /// shows, which then falls back among those the device draws.
+    internal BrowserTabCollection Restoring(SpaceState space) => BrowserTabCollection.Restore(space, Drawn(space));
 
     /// The Space `spaceId` names, as `Editable` reads it, then every other
     /// Space of its group that stays, as it is stored: those an edit of what
@@ -186,9 +206,6 @@ public sealed partial class NativeSessionAuthority {
     /// as the link preferences of the device that shows this session say, or
     /// as they start for a session no device shows.
     internal bool FollowsMovedTabs => device?.FollowsMovedTabs ?? LinkPreferences.Default.FollowsMovedTabs;
-
-    /// `now` as the session stores it, so the next load reads the same value.
-    private static DateTimeOffset Stamp(DateTimeOffset now) => StoredSessionCodec.Date(StoredSessionCodec.Seconds(now));
 
     #endregion
 }

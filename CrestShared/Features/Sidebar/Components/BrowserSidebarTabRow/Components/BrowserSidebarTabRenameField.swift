@@ -19,19 +19,19 @@ struct BrowserSidebarTabRenameField: View {
     let cancelTitleEditing: () -> Void
 
     @Environment(\.browserSidebarSelectionStage) private var selectionStage
+    @Environment(\.browserInteractionCapabilities) private var capabilities
 
     var body: some View {
         Label {
-            TextField("Tab Name", text: $draftTitle)
-                .textFieldStyle(.plain)
-                .browserSidebarRenameFocus(commit: commitTitle)
-                .submitLabel(.done)
-                .onSubmit(commitTitle)
-                .onKeyPress(.escape) {
-                    cancelTitleEditing()
-                    return .handled
-                }
-                .accessibilityIdentifier("tab-rename-field")
+            BrowserSidebarNameField(
+                prompt: "Tab Name", draft: $draftTitle, commit: commitTitle, cancel: cancelTitleEditing
+            )
+            .modifier(
+                BrowserSidebarDensityFont(
+                    scale: BrowserDeviceAppearanceStore.shared.tabSize, supportsTouch: capabilities.supportsTouch,
+                    sizeStep: metrics.titleSizeStep, weight: metrics.restingTitleWeight)
+            )
+            .accessibilityIdentifier("tab-rename-field")
         } icon: {
             BrowserSidebarTabFavicon(
                 tab: tab,

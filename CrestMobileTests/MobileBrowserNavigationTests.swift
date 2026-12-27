@@ -343,6 +343,8 @@ private final class RecordingMobileWebsiteDataStoreRemover:
 /// have changed.
 @MainActor
 private final class MediaActivityHost: WebKitPageHosting {
+    let navigationReporter: EnginePageReporter? = nil
+
     private(set) var mediaChanges = 0
 
     func ask(_ asked: ScriptDialogAsked, dismissal: BrowserPromptDismissal) {}

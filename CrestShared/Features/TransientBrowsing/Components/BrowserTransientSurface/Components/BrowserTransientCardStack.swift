@@ -95,7 +95,6 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage: 
             spaces: spaces,
             selectedSpaceID: selectedSpaceID,
             closeAccessibilityLabel: vocabulary.closeAccessibilityLabel,
-            closeHelp: vocabulary.closeHelp,
             dismiss: actions.dismiss,
             openInSpace: actions.promote,
             showLinkMenu: linkMenuOpener

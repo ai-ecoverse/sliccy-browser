@@ -23,7 +23,7 @@ namespace CrestCore.Contracts;
 /// in practice: a session core and a journal of up to about 4 MiB each and a
 /// full history of about 2 MiB a Space.
 [MessageLimit(MessageLimitAttribute.SessionBytes)]
-public sealed record AdoptLegacySession(LegacySession Installed, SessionState? Seed) : Intent {
+public sealed record AdoptLegacySession(LegacySession Installed, SessionState? Seed) : TurnIntent {
     #region Actions - App
 
     /// Gives a file that holds no session its first one, before returning:
@@ -53,7 +53,7 @@ public sealed record AdoptLegacySession(LegacySession Installed, SessionState? S
 
     #region Actions - Routing
 
-    internal override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(changes => Adopt(app, changes));
+    internal override void Run(CoreTurn turn) => Adopt(turn.App, turn.Changes);
 
     #endregion
 }

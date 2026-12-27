@@ -12,7 +12,7 @@ public sealed record ResizeSplitColumns(Guid WindowId, Guid GroupId, IReadOnlyLi
     IReadOnlyList<Guid>? ExpectedMembers = null) : WindowIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         var window = device.Opened(WindowId);
         var session = device.Workspace(window.WorkspaceId).Current;
         if (SplitColumnShares.Accepted(Shares) is null) throw new Rejected(new InvalidSplitColumnShares());

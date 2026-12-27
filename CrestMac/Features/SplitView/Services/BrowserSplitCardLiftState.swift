@@ -10,10 +10,9 @@ import Observation
 /// neither can see the other's gap.
 ///
 /// The state answers *what* is being carried and never *where it may go*: the
-/// slot arrives already resolved, from `BrowserSplitCardLift` measuring
-/// the pointer against the frames the row registered. Keeping resolution out
-/// here is what lets the whole geometry be exercised without a carry, and the
-/// whole carry be exercised without a window.
+/// slot arrives already resolved, from the core, which `BrowserSplitCardLift`
+/// asks with the pointer and the frames the row registered. Keeping resolution
+/// out of here is what lets the whole carry be exercised without a window.
 ///
 /// ## The whole state machine
 ///
@@ -108,7 +107,6 @@ final class BrowserSplitCardLiftState {
         lift = BrowserSplitCardLift(
             token: token,
             tabID: tabID,
-            originIndex: originIndex,
             cardSize: cardFrame.size,
             grabFraction: BrowserSplitCardLift.grabFraction(
                 pointer: pointer,

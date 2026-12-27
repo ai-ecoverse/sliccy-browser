@@ -20,42 +20,10 @@ enum BrowserSplitColumnLayout {
         return Array(repeating: 1 / Double(count), count: count)
     }
 
-    /// The slot a tab dragged over the content area would take among
-    /// `orderedCardFrames`, in `0...orderedCardFrames.count`. Pure geometry,
-    /// so a drop can be exercised without a live drag.
-    ///
-    /// The columns view lays cards out in reading order along one axis, so the
-    /// rule is the horizontal twin of `BrowserSidebarReorderRow.insertionIndex`:
-    /// the pointer has passed a card once it is beyond that card's midpoint,
-    /// and the index is how many cards it has passed.
-    ///
-    /// Only presented cards are measured. The drop placeholder registers no
-    /// frame of its own, and the cards it displaces provably keep the same
-    /// answer: inserting a placeholder at `index` moves every earlier card's
-    /// midpoint left and every later card's midpoint right, which is the
-    /// direction that reinforces the index the pointer already resolved. That
-    /// is what lets the placeholder appear without the layout it causes
-    /// changing the slot it appears in.
-    ///
-    /// A lone card is not a special case: the pointer resolves to `0` on its
-    /// leading half and `1` on its trailing half, which is exactly how a split
-    /// gets created out of a window presenting one tab.
-    static func insertionIndex(
-        at point: CGPoint,
-        orderedCardFrames: [CGRect]
-    ) -> Int {
-        var index = 0
-        for frame in orderedCardFrames {
-            guard point.x > frame.midX else { break }
-            index += 1
-        }
-        return index
-    }
-
-    /// Reading order for measured cards.
+    /// Measured cards from left to right.
     ///
     /// Sorting by leading edge rather than trusting a dictionary's iteration is
-    /// what keeps the index tied to what is on screen. It matches the ordering
+    /// what keeps neighbours next to each other. It matches the ordering
     /// `BrowserSidebarReorderRow` already uses for the pinned grid, including
     /// its indifference to layout direction.
     static func orderedCardFrames(_ frames: [CGRect]) -> [CGRect] {
@@ -152,6 +120,23 @@ enum BrowserSplitColumnLayout {
         }
 
         return distributingResidual(widths, across: available)
+    }
+
+    /// Whether `cardCount` cards stand one under another in a row that may
+    /// stack them: where the container can't seat each at `minimum` side by
+    /// side, and would cut the last one off.
+    ///
+    /// Only the width decides, so a keyboard that takes some of the row's height
+    /// never turns it.
+    static func stacks(
+        cardCount: Int,
+        containerWidth: CGFloat,
+        gap: CGFloat = BrowserSplitLayoutMetrics.interCardGap,
+        minimum: CGFloat = BrowserSplitLayoutMetrics.minimumCardWidth
+    ) -> Bool {
+        cardCount > 1
+            && availableWidth(containerWidth: containerWidth, columnCount: cardCount, gap: gap)
+                < minimum * CGFloat(cardCount)
     }
 
     /// The baseline a divider actually draws at this width, after flooring.

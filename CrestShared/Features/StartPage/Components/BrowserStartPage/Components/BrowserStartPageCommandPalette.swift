@@ -8,6 +8,10 @@ import SwiftUI
 ///
 /// It offers the window's commands only once something is typed: a page with
 /// an empty field suggests none.
+///
+/// It fades out while the window's own palette is open, which stands over it
+/// and would show its field and list through the glass, and back once that
+/// palette leaves.
 struct BrowserStartPageCommandPalette: View {
     let page: BrowserStartPage
 
@@ -17,6 +21,15 @@ struct BrowserStartPageCommandPalette: View {
         promotedPalette
             .accessibilityIdentifier("start-page-command-palette")
             .accessibilityHidden(page.isCommandPaletteObscured)
+            .animation(fade.unlessReducingMotion(reduceMotion)) {
+                $0.opacity(page.isCommandPaletteObscured ? 0 : 1)
+            }
+    }
+
+    /// The pace an address field fades at under the palette opening over it.
+    private var fade: Animation {
+        page.isCommandPaletteObscured
+            ? BrowserCommandSurfaceMorph.leadingFade : BrowserCommandSurfaceMorph.trailingFade
     }
 
     @ViewBuilder

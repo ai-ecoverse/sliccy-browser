@@ -16,9 +16,8 @@
 }
 
 :is(.crest-capsule-button, .setup-button).primary {
-    --button-action: light-dark(rgb(var(--crest-action-light)), rgb(var(--crest-action-dark)));
     --button-fill: 92%;
-    background: color-mix(in srgb, var(--button-action) var(--button-fill), transparent);
+    background: color-mix(in srgb, var(--crest-action) var(--button-fill), transparent);
     box-shadow: var(--capsule-elevation, var(--crest-elevation-control));
     color: white;
 }
@@ -58,6 +57,24 @@
 
 :is(.crest-capsule-button, .setup-button).secondary:active:not(:disabled) {
     --button-fill: 16%;
+}
+
+/* CrestButtonStyle's regular pills. */
+:is(.space-board-bar, .space-access) .crest-capsule-button {
+    gap: 6px;
+    min-height: 34px;
+    padding: 0 16px;
+    color: inherit;
+    font: var(--crest-type-button-title);
+}
+
+:is(.space-board-bar, .space-access) .crest-capsule-button.primary {
+    padding-inline: 18px;
+    color: white;
+}
+
+:is(.space-board-bar, .space-access) .crest-capsule-button:disabled {
+    opacity: var(--crest-opacity-disabled-control);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -754,6 +754,7 @@
     "automaticallyShowsDeveloperToolbar" : false,
     "showsRecentTabs" : false,
     "newTabPosition" : "bottom",
+    "linkTabPosition" : "afterCurrent",
     "newTabsJoinFolder" : true,
     "confirmsQuit" : true,
     "pinnedTabsAfterClosing" : "resumeLastLocation",

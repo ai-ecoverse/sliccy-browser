@@ -14,6 +14,7 @@ struct BrowserQuickWindowUnlockedContent: View {
     @Namespace private var commandSurfaceNamespace
 
     @Environment(BrowserChromeState.self) private var chrome: BrowserChromeState?
+    @Environment(\.browserMacWindows) private var windows
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
@@ -44,17 +45,19 @@ struct BrowserQuickWindowUnlockedContent: View {
                         browserChromeOwnsFocus: isAddressEditing || isPaletteShown, pageChromeOwnsFocus: false)
                 )
             if let downloadCenter = model.pages?.downloadCenter {
-                BrowserMacDownloadTrayLayer(tray: model.downloadTray, downloadCenter: downloadCenter)
-                    .padding(.top, BrowserQuickWindowLayout.toolbarHeight)
-                    // Keeps the cards inside the page surface's frame.
-                    .padding([.horizontal, .bottom], BrowserQuickWindowLayout.horizontalPadding)
+                BrowserMacDownloadTrayLayer(
+                    tray: model.downloadTray, downloadCenter: downloadCenter,
+                    accent: model.spaceModel?.settings.paint.primary.color ?? CrestBrandTheme.accent
+                )
+                .padding(.top, BrowserQuickWindowLayout.toolbarHeight)
+                // Keeps the cards inside the page surface's frame.
+                .padding([.horizontal, .bottom], BrowserQuickWindowLayout.horizontalPadding)
             }
             BrowserQuickWindowToolbar(
                 model: model,
                 addressText: $addressText,
                 isAddressEditing: $isAddressEditing,
                 addressFocusRequest: addressFocusRequest,
-                commandSurfaceNamespace: commandSurfaceNamespace,
                 commandPaletteHandoff: commandPaletteHandoff,
                 promote: promote
             )
@@ -67,7 +70,8 @@ struct BrowserQuickWindowUnlockedContent: View {
                         chrome: chrome,
                         fieldFrame: anchor.map { proxy[$0] },
                         morphNamespace: commandSurfaceNamespace,
-                        openBrowserWindow: openBrowserWindow
+                        openBrowserWindow: openBrowserWindow,
+                        closeWindow: dismiss
                     )
                 }
             }
@@ -123,8 +127,6 @@ struct BrowserQuickWindowUnlockedContent: View {
     }
 
     private func promote(_ assignment: BrowserSpaceRuntimeAssignment) {
-        guard model.promote(to: assignment) else { return }
-        openBrowserWindow()
-        dismiss()
+        windows?.promoteQuickWindow(model.presentedRequest.id, to: assignment)
     }
 }

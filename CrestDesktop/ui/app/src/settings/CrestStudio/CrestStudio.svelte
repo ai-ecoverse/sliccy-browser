@@ -9,13 +9,12 @@
     /**
      * The Crest section under More Customization, for a crest icon: the
      * Mac's step bar, Shape, Field, Band, Emblem, Border and Finish, over the
-     * step's gallery of crests wearing each choice, or for Emblem its source
-     * and arrangement (`CrestStudioModel`).
+     * step's gallery of crests wearing each choice, as the core paints them,
+     * or for Emblem its source and arrangement (`CrestStudioModel`).
      */
     let { editor }: { editor: SpaceAppearanceModel } = $props();
 
     const studio = $derived(editor.studio);
-    const choices = $derived(studio.choices);
 </script>
 
 <section class="settings-group" aria-label="Crest">
@@ -31,20 +30,20 @@
         </div>
     </div>
     <div class="settings-card">
-        {#if choices}
+        {#if studio.showsEmblem}
+            <CrestEmblem {editor} {studio} />
+        {:else}
             <div class="forge-gallery" data-testid="space-forge-gallery">
-                {#each choices as choice (choice.name)}
-                    <ChoiceTile title={choice.title} selected={choice.selected} onChoose={() => studio.choose(choice)}>
+                {#each studio.tiles as tile (tile.name)}
+                    <ChoiceTile title={tile.title} selected={tile.isWorn} onChoose={() => studio.choose(tile.edit)}>
                         <SpaceCrestIcon
-                            branding={choice.tile}
-                            paint={studio.tilePaint}
+                            branding={tile.preview.look}
+                            paint={tile.preview.paint}
                             size={CrestStudioModel.tileCrest}
                         />
                     </ChoiceTile>
                 {/each}
             </div>
-        {:else}
-            <CrestEmblem {editor} {studio} />
         {/if}
     </div>
 </section>

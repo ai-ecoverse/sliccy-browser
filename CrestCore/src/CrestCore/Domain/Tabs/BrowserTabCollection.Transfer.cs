@@ -30,12 +30,17 @@ public sealed partial class BrowserTabCollection {
         if (before == id) throw new Rejected(new InvalidFolderPlacement());
         bool Matches(BrowserTab tab) => tab.Placement == placement && tab.FolderId == folder;
         int insertion = before is { } anchor ? destination.tabs.FindIndex(t => t.Id == anchor && Matches(t)) : -1;
+        HashSet<Guid> foldersBefore = [];
+        if (insertion < 0 && folder is { } empty
+            && StandingPlace(new FolderTree(destination.folders), empty, destination.tabs) is var (standing, earlier))
+            (insertion, foldersBefore) = (standing, earlier);
         if (insertion < 0) {
             int last = destination.tabs.FindLastIndex(Matches);
             insertion = last >= 0 ? last + 1 : NextSection(destination.tabs, placement);
         }
         if (afterSelection && destination.tabs.FindIndex(t => t.Id == destinationSelection) is var origin && origin >= 0) {
             insertion = origin + 1;
+            foldersBefore = [];
             if (destination.tabs[origin].SplitGroupId is { } group)
                 while (insertion < destination.tabs.Count && destination.tabs[insertion].SplitGroupId == group) insertion++;
         }
@@ -43,6 +48,8 @@ public sealed partial class BrowserTabCollection {
         tabs.Remove(tab); folders.Clear(); folders.AddRange(ordered);
         tab.Place(placement, folder, now); tab.SetSplit(null); tab.MarkPosition(now);
         destination.tabs.Insert(insertion, tab);
+        var standingFolders = Standing(destination.folders, foldersBefore, id);
+        destination.folders.Clear(); destination.folders.AddRange(standingFolders);
         // Cross-Space organization retains a singleton's stored membership,
         // as checkpoint repair does for incomplete sync batches. A window
         // transfer explicitly detaches and normalizes its source run.

@@ -4,8 +4,10 @@ import SwiftUI
 /// The sidebar's tab list, on every shell: the saved run, the seam below it, and
 /// the current run.
 ///
-/// The list owns the order those three appear in and nothing else. It reads
-/// only whether the saved section is open; each section reads its own list, so
+/// The list owns the order those three appear in and nothing else. Over one
+/// line of cards the seam goes with the saved run, so the cards fill the list
+/// while that is collapsed. The list reads only whether the saved section is
+/// open; each section reads its own list, so
 /// a move, a collapse or another shown tab never redraws it. Each shell wraps
 /// it in its own scrolling chrome and drops this composition inside it.
 struct BrowserSidebarTabList: View {
@@ -18,17 +20,28 @@ struct BrowserSidebarTabList: View {
     var showsClearAction = false
     let openNewTab: () -> Void
 
+    @Environment(\.browserOpenTabsCards) private var cards
+
     var body: some View {
         let isSavedTabsExpanded = alwaysShowsSavedTabs || context.space.settings.isSavedTabsExpanded
+        let showsSeam = isSavedTabsExpanded || cards?.movesSideways != true
         if isSavedTabsExpanded {
             BrowserSavedTabsDropSection(context: context)
+                // Only the open tabs stand as cards.
+                .environment(\.browserOpenTabsCards, nil)
                 .transition(.opacity.combined(with: .move(edge: .top)))
         }
 
-        BrowserCurrentTabsSeam(
-            context: context, isSavedTabsExpanded: isSavedTabsExpanded, showsClearAction: showsClearAction)
+        if showsSeam {
+            BrowserCurrentTabsSeam(
+                context: context, isSavedTabsExpanded: isSavedTabsExpanded, showsClearAction: showsClearAction)
+        }
 
         BrowserCurrentTabsDropSection(context: context, openNewTab: openNewTab)
+            .background {
+                // What the seam keeps going goes on without it.
+                if !showsSeam { BrowserTidyBackgroundWork(context: context) }
+            }
     }
 }
 
@@ -58,7 +71,10 @@ struct BrowserCurrentTabsSeam: View {
             isTidying: TabTidying.shared.isTidying(in: context.space.id),
             tidyFailed: TabTidying.shared.hasFailed(in: context.space.id),
             tidy: { context.tabActions.startTidying() },
-            prepareTidy: { TabTidying.shared.prewarm() }
+            prepareTidy: { TabTidying.shared.prewarm() },
+            titleActions: context.titleActions,
+            isPrivateBrowsing: context.browser.isPrivateBrowsing,
+            isPicking: context.isPicking
         )
         .background { BrowserTidyBackgroundWork(context: context) }
     }

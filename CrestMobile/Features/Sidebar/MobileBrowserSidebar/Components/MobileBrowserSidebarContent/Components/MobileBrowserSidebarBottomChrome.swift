@@ -6,18 +6,34 @@ struct MobileBrowserSidebarBottomChrome: View {
     private static let height: CGFloat = 60
 
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
+    @Environment(MobileOpenFolder.self) private var openFolder
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.mobileSideArrangement) private var arrangement
+    @Environment(\.mobileCardsHalf) private var cardsHalf
     let configuration: MobileBrowserSidebarContentConfiguration
 
     private var sidebarOnRight: Bool { BrowserDeviceAppearanceStore.shared.sidebarOnRight }
 
     var body: some View {
-        if controlPlacement.movesControlsToToolbar {
+        if let arrangement {
+            MobileLayoutSidebarFoot(arrangement: arrangement, pickBar: pickBar, bottomInset: bottomInset)
+                .modifier(
+                    SpaceForegroundBlend(
+                        spaces: configuration.context.availableSpaces,
+                        selectedSpaceID: configuration.context.browser.shownSpace?.id))
+        } else if cardsHalf?.standsBelowPage == true {
+            foldedPickBar
+        } else if controlPlacement.movesControlsToToolbar {
             // The controls are toolbar items, so the chrome holds no room under
             // the tabs for them.
             Color.clear
                 .frame(height: 0)
                 .accessibilityHidden(true)
                 .toolbar { toolbarItems }
+                // The system's toolbar stands above an open tab group, whose
+                // ground covers the controls anywhere else.
+                .disabled(openFolder.isOpen)
         } else {
             capsule
         }
@@ -27,62 +43,109 @@ struct MobileBrowserSidebarBottomChrome: View {
     /// top bar after the page's.
     @ToolbarContentBuilder
     private var toolbarItems: some ToolbarContent {
-        if configuration.showsSidebarToggle {
-            ToolbarItem(placement: controlPlacement.spaceControlsPlacement) { sidebarToggle }
-                .collapsing(at: .navigation)
-        }
-        if showsNewTab {
-            ToolbarItem(placement: controlPlacement.spaceControlsPlacement) { newTabButton }
-                .collapsing(at: .newTab)
-        }
-        if showsSpaceActions {
-            MobileSpaceActionButtons(
-                browser: configuration.context.browser,
-                pages: configuration.pages,
-                configuration: configuration.spaceActionsConfiguration
-            )
-            .toolbarItems(placement: controlPlacement.spaceControlsPlacement)
+        if let pickBar {
+            pickBar.toolbarItems(placement: controlPlacement.spaceControlsPlacement)
+        } else {
+            if configuration.showsSidebarToggle {
+                ToolbarItem(placement: controlPlacement.spaceControlsPlacement) { sidebarToggle }
+                    .collapsing(at: .navigation)
+            }
+            if showsNewTab {
+                ToolbarItem(placement: controlPlacement.spaceControlsPlacement) { newTabButton }
+                    .collapsing(at: .newTab)
+            }
+            if showsSpaceActions {
+                MobileSpaceActionButtons(
+                    browser: configuration.context.browser,
+                    pages: configuration.pages,
+                    configuration: configuration.spaceActionsConfiguration
+                )
+                .toolbarItems(placement: controlPlacement.spaceControlsPlacement)
+            }
         }
     }
 
+    /// The buttons that act on what is picked, in place of the list's own
+    /// while the shown Space's rows are picked.
+    private var pickBar: MobileTabPickBar? {
+        guard let list = configuration.shownListContext, list.isPicking else { return nil }
+        return MobileTabPickBar(
+            context: list, sidebarInteraction: configuration.context.sidebarInteraction,
+            layoutDirection: layoutDirection)
+    }
+
+    /// What stands under the cards of a window that stands like a laptop. Its
+    /// controls are in the row over them, so only the buttons that act on what
+    /// is picked come here.
+    private var foldedPickBar: some View {
+        let pickBar = pickBar
+        return VStack(spacing: 0) {
+            if let pickBar {
+                pickBar
+                    .padding(.horizontal, CrestSpacing.medium)
+                    .frame(height: Self.height)
+                    .padding(.bottom, bottomInset)
+                    .modifier(
+                        SpaceForegroundBlend(
+                            spaces: configuration.context.availableSpaces,
+                            selectedSpaceID: configuration.context.browser.shownSpace?.id)
+                    )
+                    .transition(.opacity)
+            }
+        }
+        .animation(CrestMotion.contentState.unlessReducingMotion(reduceMotion), value: pickBar != nil)
+    }
+
     private var capsule: some View {
-        controls
-            .frame(height: Self.height)
-            .modifier(
-                SpaceForegroundBlend(
-                    spaces: configuration.context.availableSpaces,
-                    selectedSpaceID: configuration.context.browser.shownSpace?.id)
-            )
-            .padding(
-                .bottom,
-                configuration.sidebarIsDocked
-                    ? configuration.reservesBottomChromeInset
-                        ? 0
-                        : BrowserChromeLayout.pageFrameInset
-                    : MobileBrowserRootLayout.floatingSidebarBottomChromeInset
-            )
+        let pickBar = pickBar
+        return ZStack {
+            if let pickBar {
+                pickBar
+                    .padding(.horizontal, CrestSpacing.medium)
+                    .transition(.opacity)
+            } else {
+                controls
+                    .transition(.opacity)
+            }
+        }
+        .animation(CrestMotion.contentState.unlessReducingMotion(reduceMotion), value: pickBar != nil)
+        .frame(height: Self.height)
+        .modifier(
+            SpaceForegroundBlend(
+                spaces: configuration.context.availableSpaces,
+                selectedSpaceID: configuration.context.browser.shownSpace?.id)
+        )
+        .padding(.bottom, bottomInset)
+    }
+
+    /// How far the controls stand off the sidebar's bottom edge: as far as the
+    /// page beside a docked one does, or as a floating card's other chrome.
+    private var bottomInset: CGFloat {
+        guard configuration.sidebarIsDocked else { return MobileBrowserRootLayout.floatingSidebarBottomChromeInset }
+        return configuration.reservesBottomChromeInset ? 0 : BrowserChromeLayout.pageFrameInset
     }
 
     private var sidebarToggle: some View {
         Button(action: configuration.toggleSidebar) {
             MobileSpaceUtilityButtonLabel(
-                title: sidebarToggleTitle, systemImage: sidebarOnRight ? "sidebar.right" : "sidebar.left")
+                title: configuration.sidebarToggleAction.title,
+                systemImage: sidebarOnRight ? "sidebar.right" : "sidebar.left")
         }
-        .help(sidebarToggleTitle)
-        .accessibilityLabel(sidebarToggleTitle)
+        .commandHelp(.toggleSidebar, titled: String(localized: configuration.sidebarToggleAction.title))
+        .accessibilityLabel(Text(configuration.sidebarToggleAction.title))
         .accessibilityIdentifier(BrowserMobileAccessibilityID.sidebarToggle)
     }
 
     /// New Tab rides with the sidebar toggle, so a new tab is always a tap
     /// away whether or not the toggle is on.
     private var newTabButton: some View {
-        Button(action: configuration.openNewTab) {
-            MobileSpaceUtilityButtonLabel(title: "New Tab", systemImage: "plus")
-        }
-        .foregroundStyle(.primary)
-        .help("New Tab")
-        .accessibilityLabel("New Tab")
-        .accessibilityIdentifier(BrowserMobileAccessibilityID.sidebarNewTab)
+        MobileSpaceNewTabButton(
+            browser: configuration.context.browser,
+            spaceAccess: configuration.context.spaceAccess,
+            openNewTab: configuration.openNewTab,
+            reopen: configuration.context.utilityActions.restoreArchivedTab,
+            showArchive: { configuration.spaceActionsConfiguration.openLibraryList(.archive) }
+        )
     }
 
     /// Shown with the Space's own controls: a locked Space takes no new tab.
@@ -165,14 +228,5 @@ struct MobileBrowserSidebarBottomChrome: View {
     /// being off screen.
     private var holdsReservedSpace: Bool {
         configuration.reservesBottomChromeInset && !configuration.showsBottomSpaceSwitcher
-    }
-
-    private var sidebarToggleTitle: LocalizedStringKey {
-        if configuration.sidebarToggleUndocks {
-            return "Undock Sidebar"
-        }
-        return configuration.sidebarIsDocked
-            ? "Hide Sidebar"
-            : "Dock Sidebar"
     }
 }

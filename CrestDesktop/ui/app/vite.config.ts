@@ -31,7 +31,7 @@ const version =
         readFileSync(fileURLToPath(new URL("../../../Config/Version.xcconfig", import.meta.url)), "utf8"),
     )?.[1] ?? "";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
     plugins: [
         svelte(),
         {
@@ -45,7 +45,10 @@ export default defineConfig({
             },
         },
     ],
-    define: { __CREST_VERSION__: JSON.stringify(version) },
+    define: {
+        __CREST_VERSION__: JSON.stringify(version),
+        __CREST_PRODUCT__: JSON.stringify(mode === "production"),
+    },
     server: {
         port: 5173,
         strictPort: true,
@@ -64,4 +67,4 @@ export default defineConfig({
         },
     },
     build: { target: "chrome130", sourcemap: true, license: { fileName: "licenses/dependencies.md" } },
-});
+}));

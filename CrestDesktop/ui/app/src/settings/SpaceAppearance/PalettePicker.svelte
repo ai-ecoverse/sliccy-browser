@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { DrawnFill } from "@crest/contracts";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import FillDefinition from "../../spaces/FillDefinition.svelte";
     import { SvgFillPaint } from "../../spaces/SvgFillPaint";
     import FillDot from "./FillDot.svelte";
@@ -37,9 +38,9 @@
             class={["forge-card space-palette", worn && "selected"]}
             aria-label={tile.palette.title}
             aria-pressed={worn}
-            title={tile.palette.title}
             data-testid={`space-palette-${tile.palette.name}`}
             onclick={() => editor.choosePalette(tile.palette)}
+            {@attach CommandTooltip.of(() => ({ title: tile.palette.title }))}
         >
             {@render paletteSwatch(`palette-${uid}-${tile.palette.name}`, tile.background, tile.accent)}
             <span class="space-palette-title">{tile.palette.title}</span>

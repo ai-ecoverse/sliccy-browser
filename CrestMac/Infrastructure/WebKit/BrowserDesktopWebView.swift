@@ -232,13 +232,13 @@ final class BrowserDesktopWebView: WKWebView {
                 menuHost.contextMenuActions(linkURL: $0.linkURL, selectionText: $0.selectionText)
             } ?? [],
             host: menuHost, view: self
-        ).insert(into: menu, leading: newTab)
+        ).insert(into: menu, leading: newTab, opening: context?.linkURL)
         guard let context else { return }
         if context.isEditable, let paste = menu.webKitPasteItem {
             let item = NSMenuItem(
                 title: String(localized: "Paste and Match Style"), action: #selector(pasteAsPlainTextFromMenu(_:)),
                 keyEquivalent: "")
-            item.image = NSImage(systemSymbolName: "clipboard", accessibilityDescription: nil)
+            item.show(symbol: "clipboard")
             item.target = self
             item.isEnabled = paste.isEnabled
             menu.insertItem(item, at: menu.index(of: paste) + 1)

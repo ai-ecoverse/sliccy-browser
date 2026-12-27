@@ -62,6 +62,20 @@ internal sealed partial record SpacePayload(
 
     #endregion
 
+    #region Actions - Upgrading
+
+    /// Gives each split `session` still holds in the Space what this record
+    /// holds of the fields added to splits since `version`.
+    public override SessionState Adopted(SessionState session, int version) {
+        if (SplitGroups is not { Count: > 0 } recorded || session.Space(SpaceId) is not { } space) return session;
+        var groups = recorded.ToDictionary(group => group.Id);
+        return session.Replacing(space with {
+            SplitGroups = [.. space.SplitGroups.Select(held => groups.TryGetValue(held.Id, out var group) ? group.Adopted(held, version) : held)]
+        });
+    }
+
+    #endregion
+
     #region Actions - Coding
 
     /// The Space `value` holds. A Space without branding wears the branding its

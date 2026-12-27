@@ -8,13 +8,12 @@ struct BrowserShellStagePlacement: Equatable {
     let presentation: BrowserSidebarPresentation
     let width: CGFloat
     let edge: HorizontalEdge
-    let isApproachingDock: Bool
 
     // MARK: - Actions - Layout
 
     /// The width the page leaves the sidebar on its side.
     var reserve: CGFloat {
-        presentation.reservedWidth(for: width, whileApproachingDock: isApproachingDock)
+        presentation.reservedWidth(for: width)
     }
 
     /// The place the sidebar draws itself in here: where it shows, or, put

@@ -66,7 +66,7 @@ public sealed class CrestFieldDivision {
     public static IReadOnlyList<CrestFieldDivision> All { get; } =
         [Plain, PerPale, PerFess, PerBend, PerChevron, Quarterly, PerSaltire, Gyronny, Barry, Paly, Checky];
 
-    /// The divisions More Customization offers, in the order its gallery shows them, as the Mac's `CrestFieldDivision.offered`.
+    /// The divisions More Customization offers, in the order its gallery shows them.
     internal static IReadOnlyList<CrestFieldDivision> Offered { get; } = [Plain, PerPale, PerFess, PerBend, PerChevron, Quarterly, Barry];
 
     #endregion

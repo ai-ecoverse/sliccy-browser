@@ -1,10 +1,10 @@
 import SwiftUI
-import UIKit
 
 struct MobileSpaceSettingsView: View {
     @Environment(\.browserSettingsUsesLiveSidebar) private var usesLiveSidebar
     @Environment(\.browserSettingsSelectLiveSpace) private var liveSpaceSelection
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.mobileWindowAnchor) private var windowAnchor
     let browser: BrowserStore
     let spaceAccess: BrowserSpaceAccessController
     let dataDeleter: any BrowserSpaceDataDeleting
@@ -12,10 +12,10 @@ struct MobileSpaceSettingsView: View {
     @State private var selectedSpaceID: UUID?
     @State private var editorSection = BrowserSpaceEditorSection.appearance
     @State private var editingAppearanceSpace: SpaceModel?
-    @State private var forgeStep = BrowserCrestStudioStep.shape
+    @State private var forgeStep = CrestStudioStep.shape
     @State private var pendingGroupChange: BrowserSpaceGroupChange?
     @State private var pendingDeletion: BrowserSpaceDeletionRequest?
-    @State private var downloads = MobileSpaceDownloadSettingsModel()
+    @State private var downloads = BrowserSpaceDownloadSettingsModel()
 
     var body: some View {
         Group {
@@ -155,8 +155,8 @@ struct MobileSpaceSettingsView: View {
             space: space,
             spaceAccess: spaceAccess,
             dataDeleter: dataDeleter,
-            downloads: downloads.settings(for: space),
-            dismissKeyboard: dismissKeyboard)
+            downloads: downloads.settings(for: space, over: MobileBrowserDialogPresenter(in: windowAnchor)),
+            dismissKeyboard: { windowAnchor?.putKeyboardAway() })
     }
 
     private func selectEditedSpace(_ id: UUID?) {
@@ -187,19 +187,5 @@ struct MobileSpaceSettingsView: View {
 
     private func canReveal(_ space: SpaceModel) -> Bool {
         !spaceAccess.isLocked(space)
-    }
-
-    private func dismissKeyboard() {
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil
-        )
-        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
-            for window in scene.windows {
-                window.endEditing(true)
-            }
-        }
     }
 }

@@ -11,6 +11,11 @@ export class SurfaceFocus {
     private static readonly open: HTMLElement[] = [];
     private static readonly visible = "visible";
 
+    /** Whether a surface floats open, which answers Escape before what it floats over. */
+    public static get isOpen(): boolean {
+        return SurfaceFocus.open.some((element) => !element.inert);
+    }
+
     // #endregion
 
     // #region Actions - Focus
@@ -18,6 +23,12 @@ export class SurfaceFocus {
     /** Whether this surface can answer Escape before another surface above it. */
     public static isFront(element: HTMLElement): boolean {
         return SurfaceFocus.open.at(-1) === element && !element.ownerDocument.querySelector('[role="menu"]:focus');
+    }
+
+    /** Whether a surface floats over the one `selector` names, and answers Escape first. */
+    public static isOver(selector: string): boolean {
+        const front = SurfaceFocus.open.findLast((element) => !element.inert);
+        return front !== undefined && !front.matches(selector);
     }
 
     /** Holds focus for the mounted surface and returns it to the invoking control on dismissal. */

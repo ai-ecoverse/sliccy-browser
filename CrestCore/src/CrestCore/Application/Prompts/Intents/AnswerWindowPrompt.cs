@@ -11,15 +11,16 @@ namespace CrestCore.Contracts;
 /// waiting questions with `PromptNotInWindow`, questions that no longer wait
 /// with `UnknownPrompt`, and closed windows with `WindowNotOpen`. A refusal
 /// names only the prompt and the window.
-public sealed record AnswerWindowPrompt(Guid WindowId, PromptIntent Answer) : Intent {
+public sealed record AnswerWindowPrompt(Guid WindowId, PromptIntent Answer) : TurnIntent {
     #region Actions - Routing
 
-    internal override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(changes => {
+    internal override void Run(CoreTurn turn) {
+        var app = turn.App;
         var window = PromptWindow.Of(app, WindowId);
         if (!CanAnswer(app, window))
             throw new Rejected(new PromptNotInWindow(Answer.PromptId, WindowId));
-        Answer.Apply(app, changes);
-    });
+        Answer.Apply(turn);
+    }
 
     /// Whether `window` may answer the waiting question. A destination's
     /// chooser can finish after the owning window shows another Space.

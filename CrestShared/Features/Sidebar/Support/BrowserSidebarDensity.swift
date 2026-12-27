@@ -10,14 +10,8 @@ import CoreGraphics
 struct BrowserSidebarDensity: Equatable, Sendable {
     // MARK: - Static Variables
 
-    static let scaleRange: ClosedRange<Double> = 0.6...1.4
-    /// The steps the tab size moves in.
-    static let scaleStep = 0.1
     /// How far text and icons follow the size, as a share of how far rows do.
     private static let contentResponse = 0.5
-    /// The sizes the presets before the slider stored, which sit between its
-    /// steps, and the steps that now carry their names.
-    private static let presetSteps: [(stored: Double, step: Double)] = [(0.85, 0.8), (1.15, 1.2)]
     private static let pointerBodySize: CGFloat = 13
     private static let touchBodySize: CGFloat = 17
     private static let pointerCaptionSize: CGFloat = 10
@@ -35,19 +29,17 @@ struct BrowserSidebarDensity: Equatable, Sendable {
     /// The density the person chose: their tab size at their spacing.
     @MainActor static var current: BrowserSidebarDensity {
         let appearance = BrowserDeviceAppearanceStore.shared
-        return BrowserSidebarDensity(appearance.tabScale, spacing: appearance.sidebarSpacing)
+        return BrowserSidebarDensity(appearance.tabSize, spacing: appearance.sidebarSpacing)
     }
 
-    /// The setting as stored, before it is held to `scaleRange`.
+    /// The setting as stored, before it is held to the sizes tabs can take.
     let value: Double
     /// The room kept between rows and between pins.
-    let spacing: BrowserSidebarSpacing
+    let spacing: SidebarSpacing
 
-    /// The setting held to `scaleRange`, or 1 when it is not a number: the
-    /// factor rows and pins take.
-    var scale: Double {
-        value.isFinite ? min(max(value, Self.scaleRange.lowerBound), Self.scaleRange.upperBound) : 1
-    }
+    /// The setting held to the sizes tabs can take: the factor rows and pins
+    /// take.
+    var scale: Double { AppearanceNumber.tabSize.bounded(value) }
 
     /// The factor text and icons take, which moves half as far from 1 as
     /// ``scale``.
@@ -63,17 +55,9 @@ struct BrowserSidebarDensity: Equatable, Sendable {
 
     // MARK: - Initializers
 
-    init(_ value: Double, spacing: BrowserSidebarSpacing = .standard) {
+    init(_ value: Double, spacing: SidebarSpacing = .standard) {
         self.value = value
         self.spacing = spacing
-    }
-
-    // MARK: - Actions - Stored sizes
-
-    /// The size `stored` reads as: the step that took the name of a preset
-    /// the person chose before the slider, or else `stored` itself.
-    static func stepped(_ stored: Double) -> Double {
-        presetSteps.first { abs($0.stored - stored) < 0.005 }?.step ?? stored
     }
 
     // MARK: - Actions - Layout

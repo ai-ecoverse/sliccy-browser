@@ -23,7 +23,11 @@ struct BrowserSidebarTabLabelContent: View {
     var body: some View {
         Label {
             Text(tab.shownTitle(in: isLoaded ? core?.state : nil))
-                .modifier(BrowserSidebarDensityFont(scale: textScale, supportsTouch: capabilities.supportsTouch))
+                .modifier(
+                    BrowserSidebarDensityFont(
+                        scale: textScale, supportsTouch: capabilities.supportsTouch, sizeStep: metrics.titleSizeStep,
+                        weight: isSelected ? metrics.shownTitleWeight : metrics.restingTitleWeight)
+                )
                 .foregroundStyle(.primary)
                 .lineLimit(1)
                 .browserTabResidency(isLoaded: isLoaded)
@@ -39,7 +43,7 @@ struct BrowserSidebarTabLabelContent: View {
                     .modifier(BrowserSidebarFaviconPrimaryClickModifier(action: faviconPrimaryClick))
                 #endif
                 if tab.placement == .saved, tab.isAwayFromSavedAddress, let restoreSavedLocation {
-                    BrowserTabSavedLocationIndicator(restore: restoreSavedLocation)
+                    BrowserTabSavedLocationIndicator(isShown: isSelected, restore: restoreSavedLocation)
                         .browserTabResidency(isLoaded: isLoaded)
                 }
             }

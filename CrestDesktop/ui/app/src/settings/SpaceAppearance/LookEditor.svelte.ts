@@ -1,5 +1,6 @@
 import {
-    ApplyHouse,
+    HouseEdit,
+    IconStyleEdit,
     LookChoices,
     type LookChoicesAnswer,
     type LookTiles,
@@ -23,11 +24,10 @@ import type { Session } from "../../Session";
  * A look the appearance editor edits, as the Mac's BrowserCrestForge holds
  * one: a Space's, which changes through the core (`SpaceAppearanceModel`), or
  * Setup's draft of one, which is not a Space (`SetupLookEditor`). Every color
- * rule is the core's: an edit is a `SpaceLookEdit` the core makes, a house is
- * applied by the core (`ApplyHouse`), what the look wears and offers comes
- * from `LookChoices`, and the house and palette tiles from `LookTiles`, which
- * the window holds for its session. This object holds the look's choices and
- * hands the core each change.
+ * rule is the core's: an edit is a `SpaceLookEdit` the core makes, what the
+ * look wears and offers comes from `LookChoices`, and the house and palette
+ * tiles from `LookTiles`, which the window holds for its session. This object
+ * holds the look's choices and hands the core each change.
  * Construct it while a component initializes.
  */
 export abstract class LookEditor {
@@ -59,7 +59,7 @@ export abstract class LookEditor {
     /** A look edited through `session`'s core, starting from its choices asked before it showed (`prepared`), if any. */
     protected constructor(session: Session, prepared: PreparedAnswer<LookChoices> | null = null) {
         this.core = session.core;
-        this.choicesAnswer = new CoreAnswer(session, () => LookChoices({ look: this.look }), prepared);
+        this.choicesAnswer = new CoreAnswer(session, () => LookChoices({ look: this.look, step: null }), prepared);
         this.tilesAnswer = session.presentedCatalogs.looks;
     }
 
@@ -79,14 +79,15 @@ export abstract class LookEditor {
     /** Makes `edit` to the look at once, one step to undo. */
     public abstract edit(edit: SpaceLookEdit): void;
 
-    /** Makes `edit`, one of a drag's, at most once a frame; the drag is one step to undo. */
-    public abstract editDragging(edit: SpaceLookEdit): void;
+    /**
+     * Makes `edit`, one of the drag's `control` makes, at most once a frame,
+     * a newer one of the same control's taking its place; the drag is one step
+     * to undo.
+     */
+    public abstract editDragging(edit: SpaceLookEdit, control: object): void;
 
     /** Moves the look's texture to `textureStrength`, one of a drag's steps. */
     public abstract dragTexture(textureStrength: number): void;
-
-    /** Saves `look` whole, one step to undo. */
-    public abstract write(look: SpaceBranding): void;
 
     // #endregion
 
@@ -97,19 +98,14 @@ export abstract class LookEditor {
         this.edit(PaletteEdit({ palette }));
     }
 
-    /** Starts the look over from `house`, as the core applies a house, as its tile does. */
-    public async applyHouse(house: SpaceHouse): Promise<void> {
-        try {
-            const applied = await this.core.query(ApplyHouse({ branding: this.look, house }));
-            this.write(applied.branding);
-        } catch {
-            // A look the core refuses to apply a house to stays as it is.
-        }
+    /** Starts the look over from `house`, as its tile does. */
+    public applyHouse(house: SpaceHouse): void {
+        this.edit(HouseEdit({ house }));
     }
 
     /** Draws the look's icon as its crest again, as the icon picker's Crest does. */
     public wearCrest(): void {
-        this.write({ ...this.look, iconStyle: SpaceIconStyle.layeredCrest, hasCustomAppearance: true });
+        this.edit(IconStyleEdit({ style: SpaceIconStyle.layeredCrest }));
     }
 
     // #endregion

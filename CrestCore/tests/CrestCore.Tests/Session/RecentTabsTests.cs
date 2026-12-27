@@ -4,12 +4,18 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
-/// A window's recent tabs are the tabs it showed in the Space it shows, the
-/// shown one first, a split as one item, and the most recent tab commands
-/// follow them rather than the Space's synced last-activated times.
-public sealed partial class BrowserContractsTests {
+/// A window's recent tabs are the tabs it showed in the Space it shows and
+/// those the person or their page opened behind them, the shown one first, a
+/// split as one item, and the most recent tab commands follow them rather than
+/// the Space's synced last-activated times.
+public sealed class RecentTabsTests {
+    #region Actions - Recent Tabs
+
     private static Guid[] RecentFocus(TestDevice device, Guid window) =>
         [.. device.Query(new RecentTabs(window)).Items.Select(item => item.FocusedTabId)];
 
@@ -22,17 +28,6 @@ public sealed partial class BrowserContractsTests {
             device.Clock.Now = device.Clock.Now.AddSeconds(1);
             device.Send(new ShowTab(window, space, tab));
             Load(device, window, space, tab);
-        }
-    }
-
-    /// Loads `tab`'s page in `window`, unless it already has one or takes
-    /// none, as a Start Page does.
-    private static void Load(TestDevice device, Guid window, Guid space, Guid? tab) {
-        if (tab is not { } id) return;
-        try {
-            device.ShowPage(window, space, id, PageSnapshot.Blank);
-        } catch (Rejected) {
-            // The tab's page is already open, or it has none to open.
         }
     }
 
@@ -98,6 +93,82 @@ public sealed partial class BrowserContractsTests {
         Assert.NotEmpty(RecentFocus(device, window));
     }
 
+    /// A tab the person or their page opened behind the shown one counts as
+    /// used when it opened, even before its page loads, so the most recent tab
+    /// command walks such tabs, the latest first, and then returns to the page
+    /// they were opened from, in a Space of its own and in a group alike. One
+    /// software opened, or whose page went before anyone saw it, stays out.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ATabOpenedBehindIsUsedWhenItOpens(bool hasSubSpace) {
+        var f = new OrderSpace();
+        using var device = new TestDevice(f.Session);
+        if (hasSubSpace) device.Send(new JoinSpace(device.Workspace, f.Second, f.Space));
+        var window = device.Open(f.Space, (f.Space, f.C1));
+        var source = device.ShowPage(window, f.Space, f.C3, PageSnapshot.Blank);
+        ShowAll(device, window, f.Space, f.C2, f.C3);
+        var profile = device.Authority.Current.Space(f.Space)!.ProfileId;
+        Guid Behind(bool asked = true) {
+            var id = Guid.NewGuid();
+            device.Send(new OpenTab(device.Workspace, window, f.Space, id, new TabContent($"https://behind.example/{id}",
+                View: null, Title: null), TabPlacement.Current, AfterTabId: f.C3, Shows: false, asked ? TabOpening.Link : TabOpening.Beside));
+            return id;
+        }
+        PageState Offered(Guid? from) => Assert.Single(device.Report(new PageOffered(Guid.NewGuid(), profile, from, window,
+            SpaceId: null, "https://offered.example/", Foreground: false)).OfType<PageOpened>()).Page;
+        Guid Jump() {
+            device.Send(new ShowMostRecentTab(window));
+            var shown = Assert.NotNull(device.Tab(window, f.Space));
+            Load(device, window, f.Space, shown);
+            return shown;
+        }
+
+        // An agent's tab and an extension's stay out; one the page's own menu opened counts.
+        Load(device, window, f.Space, Behind(asked: false));
+        Offered(from: null);
+        Guid first = Behind(), second = Offered(source).TabId!.Value, third = Behind();
+        Assert.Equal([f.C3, third, second, first, f.C2], RecentFocus(device, window));
+        Assert.Equal([third, second, first, f.C3, first], [Jump(), Jump(), Jump(), Jump(), Jump()]);
+
+        // Tabs shown after one opened count as used later, until the walk reaches it.
+        ShowAll(device, window, f.Space, f.C3);
+        Guid fourth = Behind(), fifth = Behind();
+        ShowAll(device, window, f.Space, f.C2);
+        Assert.Equal([f.C2, fifth, fourth, f.C3, first], RecentFocus(device, window));
+        Assert.Equal([fifth, fourth, f.C3], [Jump(), Jump(), Jump()]);
+
+        // One unloaded, or saved and put away from another window, before it was seen leaves the list.
+        var unloaded = Offered(source);
+        device.Send(new ReleasePage(unloaded.Id, KeepsState: true));
+        var putAway = Behind();
+        device.Send(new MoveTab(device.Workspace, f.Space, putAway, TabPlacement.Saved, FolderId: null, BeforeTabId: null, LeavesSplit: false));
+        Assert.Equal([f.C3, putAway, fourth, fifth, f.C2], RecentFocus(device, window));
+        device.Send(new CloseTab(device.Workspace, device.Open(f.Space, (f.Space, f.C5)), f.Space, putAway));
+        Assert.Equal([f.C3, fourth, fifth, f.C2, first], RecentFocus(device, window));
+
+        // Arriving in a Space uses the tab it shows, and software in a page an agent works in, out of sight, opens for no one.
+        Guid sixth = Behind(), agents = Behind(asked: false), agent = Guid.NewGuid();
+        var worked = device.ShowPage(window, f.Space, agents, PageSnapshot.Blank);
+        foreach (var intent in new Intent[] { new SetAgents(true), new AllowAgentSpace(f.Space, true),
+            new ApproveAgent(new ApprovedAgent(AgentTests.Claude, "claude")), new BeginAgentSession(agent, AgentTests.Claude, "claude"),
+            new ClaimAgentTab(agent, agents) })
+            device.Send(intent);
+        device.Send(new ShowSpace(window, f.Second));
+        Load(device, window, f.Second, f.SecondTab);
+        device.Send(new ShowSpace(window, f.Space));
+        Offered(worked);
+        ShowAll(device, window, f.Space, f.C5);
+        Guid[] visited = hasSubSpace ? [f.SecondTab] : [];
+        Assert.Equal([f.C5, f.C3, .. visited, sixth], RecentFocus(device, window)[..(3 + visited.Length)]);
+
+        // A window that copies this one never used the tabs it shows out of sight.
+        ShowAll(device, window, f.Space, f.C2);
+        var copy = Guid.NewGuid();
+        device.Send(new OpenWindow(copy, device.Workspace, Saved: false, window, ShowingSpaceId: null, [], RestoresTabs: true));
+        Assert.NotEqual(f.SecondTab, RecentFocus(device, copy)[1]);
+    }
+
     /// Each window keeps its own list, whatever the other showed more recently.
     [Fact]
     public void EachWindowKeepsItsOwnRecentTabs() {
@@ -143,4 +214,5 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal([f.C3, f.C1], RecentFocus(device, first));
     }
 
+    #endregion
 }

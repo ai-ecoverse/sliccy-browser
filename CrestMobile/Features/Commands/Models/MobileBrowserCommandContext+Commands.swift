@@ -18,12 +18,14 @@ extension MobileBrowserCommandContext {
         )
     }
 
-    /// iPadOS does not let a reader rebind these yet, so the launcher shows the
-    /// command names without chords.
+    /// The palette's commands and actions in this window, each with the keys
+    /// the menu bar binds in `shortcuts`, or without any where it is nil, as
+    /// with no keyboard attached.
     @MainActor
-    var paletteRegistry: BrowserCommandPaletteCommandRegistry {
+    func paletteRegistry(shortcuts: BrowserShortcutStore?) -> BrowserCommandPaletteCommandRegistry {
         BrowserCommandPaletteCommandRegistry(
-            perform: performFromPalette,
+            keyCaps: { MobileBrowserCommand.bindsKeys(of: $0) ? shortcuts?.keyCaps(for: $0) ?? [] : [] },
+            perform: { perform($0) },
             openSettings: {
                 openSettings($0)
                 return true
@@ -46,14 +48,31 @@ extension MobileBrowserCommandContext {
         Task { await clearSiteData(category) }
     }
 
-    /// Runs `command` as the platform does, when it has an answer for it and
-    /// can run it now.
+    /// Whether the window can run `command` now, which the palette, the
+    /// hardware-keyboard menu and Site Controls all ask: the device offers it,
+    /// what the window shows allows it or the command says why it doesn't, and
+    /// so does the command itself.
     @MainActor
-    private func performFromPalette(_ command: ShortcutCommand) -> Bool {
-        guard isOffered(command), let action = MobileBrowserCommand.of(command), action.isAvailable(self) else {
-            return false
-        }
-        action.run(self)
+    func canPerform(_ command: BrowserCommand) -> Bool {
+        guard isOffered(command), let performed = MobileBrowserCommand.of(command), performed.isEnabled(self)
+        else { return false }
+        return performed.explainsRefusal || isAllowed(command)
+    }
+
+    /// Where the numbered `command` leads now, or nil while it would leave the
+    /// window as it is.
+    @MainActor
+    func selection(of command: BrowserCommand?) -> NumberedSelection? {
+        guard let command, opensPageFromTabViewer || isAllowed(command) else { return nil }
+        return numberedSelections[command]
+    }
+
+    /// Runs `command` as the platform does, when it can run now.
+    @MainActor
+    @discardableResult
+    func perform(_ command: BrowserCommand) -> Bool {
+        guard canPerform(command) else { return false }
+        MobileBrowserCommand.of(command)?.run(self)
         return true
     }
 }

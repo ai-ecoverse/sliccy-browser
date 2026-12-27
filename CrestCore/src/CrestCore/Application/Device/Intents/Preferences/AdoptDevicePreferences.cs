@@ -15,7 +15,7 @@ public sealed record AdoptDevicePreferences(double? DefaultPageZoom, string? Bac
     bool? SyncsWithICloud, IReadOnlyList<SpaceDownloadPreferences> Downloads) : DevicePreferenceIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         device.Adopt(this);
         turn.Changes.Publish(new PagePreferencesChanged(device.Pages));
         turn.Changes.Publish(new DownloadPreferencesChanged(device.Downloads));

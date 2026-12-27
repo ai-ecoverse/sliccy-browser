@@ -14,14 +14,14 @@ public sealed record DeleteSiteData(Guid RequestId, Guid ProfileId, bool Ephemer
     /// Refused with `InvalidSiteHost` for no host, or one that is blank or too
     /// long, and with `NoBrowsingDataCategory` for no category a site's data
     /// can be cleared by.
-    internal override void Apply(DataDeletions deletions, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Apply(DataDeletions deletions, CoreTurn turn) {
         var hosts = Hosts.Select(host => host.Trim().ToLowerInvariant()).Distinct().ToArray();
         if (hosts.Length == 0 || hosts.Any(host => host.Length is 0 or > SiteOrigin.MaximumDnsHostLength))
             throw new Rejected(new InvalidSiteHost());
         var categories = BrowsingDataCategory.All.Where(category => category.ClearsBySite && Categories.Contains(category)).ToArray();
         if (categories.Length == 0) throw new Rejected(new NoBrowsingDataCategory());
         deletions.Start(new(RequestId, profileId: null),
-            erasure => new EraseSiteData(ProfileId, Ephemeral, hosts, categories, erasure), changes, issue);
+            erasure => new EraseSiteData(ProfileId, Ephemeral, hosts, categories, erasure), turn);
     }
 
     #endregion
@@ -29,7 +29,7 @@ public sealed record DeleteSiteData(Guid RequestId, Guid ProfileId, bool Ephemer
     #region Actions - Access
 
     /// Refused with `SpaceLocked` while a locked Space holds the profile.
-    internal override void Guard(Device device) => device.RefuseLockedProfile(ProfileId);
+    internal override Rejection? Refusal(Device device) => device.ProfileRefusal(ProfileId);
 
     #endregion
 }

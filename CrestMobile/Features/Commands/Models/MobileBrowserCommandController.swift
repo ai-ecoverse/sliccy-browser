@@ -56,25 +56,11 @@ struct MobileBrowserCommandController {
 
     @discardableResult
     func dismissSelectedTab() -> UUID? {
-        guard let selectedTab = browser.shownTab, canDismissSelectedTab else { return nil }
-        // A saved or pinned tab puts its page away, which the page host
-        // follows once the core records it.
-        if selectedTab.placement.isDurable {
-            guard let space = browser.shownSpace,
-                BrowserDurableTabCloseAction(browser: browser, spaceAccess: spaceAccess).perform(
-                    BrowserTabRuntimeAssignment(
-                        tabID: selectedTab.id, spaceID: space.id, profileID: space.profileID
-                    ))
-            else { return nil }
-            synchronizePages()
-            return selectedTab.id
-        }
-        if selectedTab.surface == .startPage {
-            browser.closeTab(selectedTab.id)
-            synchronizePages()
-            return selectedTab.id
-        }
-        return archiveSelectedTab()
+        guard let tab = browser.shownTab, let space = browser.shownSpace, canDismissSelectedTab,
+            browser.closeTab(tab.id, in: space.id)
+        else { return nil }
+        synchronizePages()
+        return tab.id
     }
 
     @discardableResult
@@ -108,7 +94,7 @@ struct MobileBrowserCommandController {
     /// Collapses every open folder of the shown Space, with the sidebar's
     /// disclosure motion.
     func collapseAllFolders() {
-        withAnimation(CrestMotion.disclosure.unlessReducingMotion(UIAccessibility.isReduceMotionEnabled)) {
+        CrestMotion.perform(.disclosure) {
             _ = browser.collapseShownSpaceFolders(accessController: spaceAccess)
         }
     }
@@ -145,8 +131,10 @@ struct MobileBrowserCommandController {
     /// Shows the tab a numbered command leads to, in the Space this window shows.
     @discardableResult
     func selectNumberedTab(_ tabID: UUID) -> UUID? {
-        guard browser.shownSpace?.shownTab(tabID) != nil else { return nil }
-        return selectTab(tabID)
+        guard let space = browser.shownSpace, space.shownTab(tabID) != nil else { return nil }
+        browser.revealTab(tabID, in: space.id)
+        synchronizePages()
+        return tabID
     }
 
     @discardableResult

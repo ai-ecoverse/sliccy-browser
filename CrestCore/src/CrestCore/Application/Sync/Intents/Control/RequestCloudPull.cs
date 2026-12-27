@@ -12,10 +12,7 @@ public sealed record RequestCloudPull : CloudSyncControlIntent {
         if (!control.IsEnabled || control.Conflict is not null || control.IsRunning || control.Account != CloudAccountState.Available
             || !control.IsTransportLive)
             return [];
-        control.IsRunning = true;
-        control.LastAttemptAt = control.Clock.Now;
-        control.Phase = CloudSyncPhase.Syncing;
-        return [control.Step(CloudSyncStepKind.PullTransport)];
+        return control.Begin(CloudSyncStepKind.PullTransport);
     }
 
     #endregion

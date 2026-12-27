@@ -2,10 +2,10 @@ import SwiftUI
 import UIKit
 
 /// What one command does on iPhone and iPad, from the palette or a hardware
-/// keyboard: whether it can run now and what it runs. A command this list
-/// leaves out has no answer on the platform, such as another kind of window,
-/// the Web Inspector or the share and export sheets, and the palette never
-/// offers it.
+/// keyboard: whether the window and its page let it run and what it runs. A
+/// command this list leaves out has no answer on the platform, such as another
+/// kind of window, the Web Inspector or the share and export sheets, and the
+/// palette never offers it.
 @MainActor
 struct MobileBrowserCommand {
     // MARK: - Static Variables
@@ -21,7 +21,8 @@ struct MobileBrowserCommand {
     static let reloadFromOrigin = MobileBrowserCommand(
         .reloadFromOrigin, isEnabled: { $0.hasActivePage }, run: { $0.reloadFromOrigin() })
     static let toggleSelectedTabPinned = MobileBrowserCommand(
-        .toggleSelectedTabPinned, isEnabled: { $0.hasSelectedTab }, run: { $0.toggleSelectedTabPinned() })
+        .toggleSelectedTabPinned, explainsRefusal: true, isEnabled: { $0.hasSelectedTab },
+        run: { $0.toggleSelectedTabPinned() })
     static let toggleSelectedTabSaved = MobileBrowserCommand(
         .toggleSelectedTabSaved, isEnabled: { $0.canSaveSelectedTab }, run: { $0.toggleSelectedTabSaved() })
     static let duplicateTab = MobileBrowserCommand(
@@ -81,7 +82,7 @@ struct MobileBrowserCommand {
         .copyPageTitle, isEnabled: { $0.hasActivePage }, run: { $0.copyPageTitle() })
     static let openPageInPrivateWindow = MobileBrowserCommand(
         .openPageInPrivateWindow, menuTitle: { _ in "Open in Private Browsing" },
-        isAvailable: { !$0.isPrivateBrowsing }, isEnabled: { $0.hasActivePage && !$0.isPrivateBrowsing },
+        isEnabled: { $0.hasActivePage && !$0.isPrivateBrowsing },
         run: { $0.openPageInPrivateBrowsing() })
     static let printPage = MobileBrowserCommand(.printPage, isEnabled: { $0.hasActivePage }, run: { $0.printPage() })
     static let clearSiteCookies = MobileBrowserCommand(
@@ -92,8 +93,7 @@ struct MobileBrowserCommand {
     static let collapseAllFolders = MobileBrowserCommand(
         .collapseAllFolders, isEnabled: { $0.canCollapseAllFolders }, run: { $0.collapseAllFolders() })
     static let toggleTranslationToolbar = MobileBrowserCommand(
-        .toggleTranslationToolbar, isAvailable: { $0.canToggleTranslationToolbar },
-        isEnabled: { $0.canToggleTranslationToolbar },
+        .toggleTranslationToolbar, isEnabled: { $0.canToggleTranslationToolbar },
         run: { context in
             context.setTranslationToolbarVisible(!context.isTranslationToolbarVisible)
         })
@@ -120,20 +120,26 @@ struct MobileBrowserCommand {
         showDownloads,
     ]
 
+    /// The commands the menu runs itself, which the table leaves out.
+    private static let menuOwnKinds: Set<BrowserCommand.Kinds> = [
+        .newWindow, .newTab, .newPrivateWindow, .openLocation, .selectNumbered,
+    ]
+
     // MARK: - Variables
 
     /// The core's command this runs.
-    let command: ShortcutCommand
+    let command: BrowserCommand
 
     /// What the hardware-keyboard menu calls it in a window, when that is not
     /// the core's own title; the menu calls on it with no window as well.
     let menuTitle: @MainActor (MobileBrowserCommandContext?) -> LocalizedStringResource?
 
-    /// Whether a window can run it now, beyond what the core allows, which
-    /// decides whether the palette lists it.
-    let isAvailable: @MainActor (MobileBrowserCommandContext) -> Bool
+    /// Whether it runs even where the core does not allow it, so that the
+    /// core's refusal tells the person why.
+    let explainsRefusal: Bool
 
-    /// Whether the hardware-keyboard menu enables it in a window now.
+    /// Whether a window can run it now, beyond what the core allows. Ask
+    /// `MobileBrowserCommandContext.canPerform(_:)`, which joins the two.
     let isEnabled: @MainActor (MobileBrowserCommandContext) -> Bool
 
     /// Runs it in a window.
@@ -142,15 +148,15 @@ struct MobileBrowserCommand {
     // MARK: - Initializers
 
     private init(
-        _ command: ShortcutCommand,
+        _ command: BrowserCommand,
         menuTitle: @escaping @MainActor (MobileBrowserCommandContext?) -> LocalizedStringResource? = { _ in nil },
-        isAvailable: @escaping @MainActor (MobileBrowserCommandContext) -> Bool = { _ in true },
+        explainsRefusal: Bool = false,
         isEnabled: @escaping @MainActor (MobileBrowserCommandContext) -> Bool = { _ in true },
         run: @escaping @MainActor (MobileBrowserCommandContext) -> Void
     ) {
         self.command = command
         self.menuTitle = menuTitle
-        self.isAvailable = isAvailable
+        self.explainsRefusal = explainsRefusal
         self.isEnabled = isEnabled
         self.run = run
     }
@@ -158,7 +164,13 @@ struct MobileBrowserCommand {
     // MARK: - Actions - Lookup
 
     /// What `command` does on the platform, or nil for one it has no answer for.
-    static func of(_ command: ShortcutCommand) -> MobileBrowserCommand? {
+    static func of(_ command: BrowserCommand) -> MobileBrowserCommand? {
         all.first { $0.command == command }
+    }
+
+    /// Whether the hardware-keyboard menu binds `command`'s keys, so a control
+    /// that runs it can show them.
+    static func bindsKeys(of command: BrowserCommand) -> Bool {
+        of(command) != nil || menuOwnKinds.contains(command.kind)
     }
 }

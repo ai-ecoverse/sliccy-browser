@@ -4,7 +4,16 @@ import SwiftUI
 /// bottom edge, half the screen tall and pulled up for the rest, or on an
 /// iPad wide enough a popover under the control that opened them. They stay
 /// on the page they opened for and close when the window shows another.
+///
+/// The closed iPhone Duo keeps a strip down its side clear for the camera and
+/// the clock, for the whole height of a sheet. Site Controls take the strip's
+/// room while they stand below both, and give it back once pulled up to them.
 struct MobileSiteControlsContent: View {
+    // MARK: - Static Variables
+
+    /// How far down the closed iPhone Duo its camera and clock reach.
+    private static let cameraStripDepth: CGFloat = 160
+
     // MARK: - Types
 
     /// What Site Controls show of the window's commands and downloads, which
@@ -41,6 +50,13 @@ struct MobileSiteControlsContent: View {
     /// The model's platform, kept with it, so what waits for Site Controls to
     /// go away waits on the one the model runs.
     @State private var platform: MobileSiteControls
+    /// Whether the sheet's top edge stands below the camera and the clock.
+    @State private var isBelowCamera = true
+    @Environment(\.mobileBrowserIsOnClosedDisplay) private var isOnClosedDisplay
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Whether Site Controls run on over the strip beside the page.
+    private var fillsCameraStrip: Bool { usesSheet && isOnClosedDisplay && isBelowCamera }
 
     // MARK: - Actions - Drawing
 
@@ -48,6 +64,18 @@ struct MobileSiteControlsContent: View {
         SiteControlsView(model: model)
             .environment(\.siteControlsMetrics, usesSheet ? .sheet : .popover)
             .padding(.top, usesSheet ? CrestSpacing.small : 0)
+            .ignoresSafeArea(.container, edges: fillsCameraStrip ? .horizontal : [])
+            // A popover stands clear of the keyboard by itself. Once one has
+            // been up, iOS goes on keeping its room in every new popover.
+            .ignoresSafeArea(usesSheet ? [] : .keyboard)
+            .animation(CrestMotion.navigation.unlessReducingMotion(reduceMotion), value: fillsCameraStrip)
+            // Read from where the sheet is rather than from the height it
+            // settles at, so a drag up gives the strip back on the way.
+            .onGeometryChange(for: Bool.self) { proxy in
+                proxy.frame(in: .global).minY >= Self.cameraStripDepth
+            } action: { isBelowCamera in
+                self.isBelowCamera = isBelowCamera
+            }
             .presentationDetents(usesSheet ? [.medium, .large] : [.large])
             .presentationDragIndicator(usesSheet ? .visible : .hidden)
             // A swipe over the controls scrolls them rather than resizing

@@ -26,13 +26,15 @@ export interface PageAddressSource {
     readonly space: SpaceState;
     /**
      * The Space the field's chrome wears over a slide, whose lock hides the
-     * address as the slide sets off, as the Mac's SidebarChrome does; none
+     * address as the slide sets off, as the Mac's SpacePagerHeading does; none
      * where the field keeps to `space`.
      */
     readonly worn: SpaceState | undefined;
     readonly page: PageState | null;
     readonly tab: TabState | undefined;
     readonly focused: boolean;
+    /** Whether the page's Site Controls open here, rather than from a button elsewhere in the window. */
+    readonly holdsSite: boolean;
     readonly activate: (() => void) | undefined;
 }
 
@@ -89,7 +91,9 @@ export class PageAddressModel implements SiteControlsPopoverSource {
     });
 
     /** Whether Site Controls may currently open for this address field, memoized for the popover effect. */
-    private readonly canOpenSiteControls = $derived.by(() => this.source.focused && Boolean(this.siteControlPage));
+    private readonly canOpenSiteControls = $derived.by(
+        () => this.source.focused && this.source.holdsSite && Boolean(this.siteControlPage),
+    );
 
     /** The page exposed to `SiteControlsPopover` (`SiteControlsPopoverSource.page`). */
     public get page(): PageState | null {
@@ -130,13 +134,7 @@ export class PageAddressModel implements SiteControlsPopoverSource {
     /** The address this field shows, including a pending or failed navigation. */
     private get copyableUrl(): string | null {
         const page = this.source.page;
-        if (
-            !this.session.appearance.current.address.showsCopyUrlButton ||
-            this.shownLocked ||
-            page?.spaceId !== this.source.space.id
-        ) {
-            return null;
-        }
+        if (this.shownLocked || page?.spaceId !== this.source.space.id) return null;
         return this.address || null;
     }
 

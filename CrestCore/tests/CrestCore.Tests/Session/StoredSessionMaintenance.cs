@@ -10,12 +10,15 @@ namespace CrestCore.Tests.Session;
 internal static class StoredSessionMaintenance {
     #region Actions - Session maintenance
 
-    /// The repaired session and positional asset references: `{"session", "assets"}`.
-    internal static JsonObject Repair(JsonObject source, double now, JsonObject? emptySpace = null, IIdSource? ids = null) {
-        var repaired = NativeSessionMaintenance.Repair(StoredSessionCodec.DecodeSession(source), StoredSessionCodec.Date(now),
-            emptySpace is null ? null : StoredSessionCodec.DecodeSpace(emptySpace), ids ?? new SystemIdSource(), out var origins);
-        return NativeSessionMaintenance.Answer(repaired, origins);
-    }
+    /// `source` repaired, as stored JSON, with where each of its tabs' native
+    /// assets come from.
+    internal static JsonObject Repair(JsonObject source, double now, IIdSource ids, out IReadOnlyList<NativeSessionMaintenance.TabOrigin> origins) =>
+        StoredSessionCodec.Encode(NativeSessionMaintenance.Repair(StoredSessionCodec.DecodeSession(source), StoredSessionCodec.Date(now),
+            emptySpace: null, ids, out origins));
+
+    /// `source` repaired, as stored JSON.
+    internal static JsonObject Repair(JsonObject source, double now, IIdSource? ids = null) =>
+        Repair(source, now, ids ?? new SystemIdSource(), out _);
 
     /// `session` with the shared `records` applied, as stored JSON.
     internal static JsonObject Materialize(JsonObject session, JsonNode preferences, IReadOnlyList<JsonObject> records, double now,

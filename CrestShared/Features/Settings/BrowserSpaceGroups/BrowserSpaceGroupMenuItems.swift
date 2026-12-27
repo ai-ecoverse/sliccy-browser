@@ -27,11 +27,16 @@ struct BrowserSpaceGroupMenuItems: View {
             }
             .disabled(browser.isDeleting(space.id))
         }
-        if let separation = BrowserSpaceGroupChange.separating(space, in: browser) {
+        if browser.isSubSpace(space) {
             Button(
                 "Separate from “\(browser.primary(of: space).settings.name)”…",
                 systemImage: "rectangle.portrait.and.arrow.right"
-            ) { requestGroupChange(separation) }
+            ) {
+                if let separation = BrowserSpaceGroupChange.separating(space, in: browser) {
+                    requestGroupChange(separation)
+                }
+            }
+            .disabled(browser.isDeleting(space.id))
         }
         if browser.canJoinGroup(space), !browser.joinableGroups(for: space).isEmpty {
             Menu("Make Sub-Space of", systemImage: "square.on.square") {
@@ -51,7 +56,7 @@ struct BrowserSpaceGroupMenuItems: View {
 }
 
 /// The menu items that delete a Space, or a primary with its Sub-Spaces, each
-/// after the confirmation its request's plan describes.
+/// after the confirmation its request asks for.
 struct BrowserSpaceDeletionMenuItems: View {
     let browser: BrowserStore
     let space: SpaceModel
@@ -66,7 +71,7 @@ struct BrowserSpaceDeletionMenuItems: View {
             Button("Delete “\(space.settings.name)” and Its Sub-Spaces…", systemImage: "trash", role: .destructive) {
                 requestDeletion(BrowserSpaceDeletionRequest(spaceID: space.id, includesSubSpaces: true))
             }
-            .disabled(browser.groupMembers(of: space).count >= browser.spaceModels.count)
+            .disabled(space.groupMembers.count >= browser.spaceModels.count)
         }
     }
 }

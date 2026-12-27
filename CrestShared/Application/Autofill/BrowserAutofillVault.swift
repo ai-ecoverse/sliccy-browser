@@ -60,7 +60,7 @@ actor BrowserAutofillVault {
     // MARK: - Actions - Writing
 
     func save(_ item: CredentialKeychainItem, of kind: BrowserAutofillRecordKind) async throws {
-        guard isAvailable else { throw CredentialVaultError.unavailableInPrivateBrowsing }
+        guard isAvailable else { throw CredentialVaultError.refused(.privateBrowsing) }
         try await store.upsert(item, in: service(of: kind))
     }
 

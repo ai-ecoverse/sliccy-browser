@@ -4,7 +4,6 @@ import SwiftUI
 /// how many of it the crest carries. The stage paints it.
 struct BrowserCrestStudioEmblem: View {
     let context: BrowserCrestStudioContext
-    let symbol: String
     @State private var source: CrestChargeKind
     // The fields each emblem source edits, kept while another source is shown.
     @State var search = ""
@@ -15,9 +14,8 @@ struct BrowserCrestStudioEmblem: View {
     @State var monogramStyle = CrestMonogramStyle.serif
     @State var choosesEmoji = false
 
-    init(context: BrowserCrestStudioContext, symbol: String) {
+    init(context: BrowserCrestStudioContext) {
         self.context = context
-        self.symbol = symbol
         _source = State(initialValue: context.value.crest.resolvedCharge.kind)
     }
 
@@ -36,15 +34,35 @@ struct BrowserCrestStudioEmblem: View {
     }
 
     @ViewBuilder private var controls: some View {
-        let value = context.crest(\.charge)
-        CrestSettingRow("Source", setting: value.resettable("Emblem")) {
+        CrestSettingRow("Source", setting: context.charge.resettable("Emblem")) {
             Picker("Emblem source", selection: $source) {
                 ForEach(CrestChargeKind.all, id: \.self) { Text($0.title).tag($0) }
             }.labelsHidden().fixedSize()
         }
         sourceControls
         if source != .none {
-            context.picker("Arrangement", \.chargeLayout, options: CrestChargeLayout.offered)
+            arrangementPicker
+        }
+    }
+
+    private var arrangementPicker: some View {
+        let tiles = context.tiles(of: .arrangement)
+        return CrestSettingRow("Arrangement", setting: context.arrangement.resettable("Arrangement")) {
+            Picker(
+                "Arrangement",
+                selection: Binding(
+                    get: { tiles.first(where: \.isWorn)?.name },
+                    set: { name in
+                        guard let tile = tiles.first(where: { $0.name == name }) else { return }
+                        context.edit(tile.edit)
+                    })
+            ) {
+                ForEach(tiles, id: \.name) { Text($0.title).tag(Optional($0.name)) }
+            }
+            .labelsHidden()
+            #if os(macOS)
+                .fixedSize()
+            #endif
         }
     }
 
@@ -64,7 +82,7 @@ struct BrowserCrestStudioEmblem: View {
     }
 
     private func commitSource() {
-        context.crest(\.charge).binding.wrappedValue = source.studioSource.charge(in: self)
+        context.charge.binding.wrappedValue = source.studioSource.charge(in: self)
     }
 
     private func load(_ charge: CrestCharge) {
@@ -79,8 +97,8 @@ struct BrowserCrestStudioEmblem: View {
         Form {
             BrowserCrestStudioEmblem(
                 context: BrowserCrestStudioContext(
-                    branding: $branding, defaults: BrowserSpaceBrandingPreviewFixture.crestBranding, compact: false),
-                symbol: "crown.fill")
+                    branding: $branding, defaults: BrowserSpaceBrandingPreviewFixture.crestBranding,
+                    galleryLook: branding, step: .emblem))
         }.crestSettingsForm().frame(width: 480, height: 650)
     }
 #endif

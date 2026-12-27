@@ -55,9 +55,12 @@ struct BrowserLinkDestinationHost {
                 SelectionSearch(workspaceID: browser.family.workspaceID, spaceID: source.spaceID, text: text)),
             let url = search.url.flatMap(URL.init(string:))
         else { return nil }
-        return BrowserSelectionSearchDestination(url: url, engineTitle: search.engineTitle, source: source)
+        return BrowserSelectionSearchDestination(url: url, engineTitle: search.engineTitle)
     }
 
+    /// Opens `url`, picked from the menu of the page in `source`, in a shown tab
+    /// of `destination`, which the core places where links open.
+    /// Only a tab in the page's own Space names the page as its source.
     @discardableResult
     func openLink(
         _ url: URL,
@@ -68,13 +71,9 @@ struct BrowserLinkDestinationHost {
             canOpenLink(from: source), let browser, let spaceAccess,
             browser.unlockedSpace(matching: destination, accessController: spaceAccess) != nil
         else { return false }
-        guard let tabID = browser.openNewTab(url: url, matching: destination) else { return false }
-        if destination.spaceID != source.spaceID {
-            // Space entry must show this explicit opening, even before its page is resident.
-            browser.pendingMovedTabActivation = BrowserTabRuntimeAssignment(
-                tabID: tabID, spaceID: destination.spaceID, profileID: destination.profileID)
-        }
-        return true
+        return browser.openSessionTab(
+            .page(url), in: destination.spaceID,
+            insertingAfter: destination.spaceID == source.spaceID ? source.tabID : nil, opening: .link) != nil
     }
 }
 
@@ -82,5 +81,4 @@ struct BrowserSelectionSearchDestination: Equatable, Sendable {
     let url: URL
     /// The name of the engine that runs the search.
     let engineTitle: String
-    let source: BrowserTabRuntimeAssignment
 }

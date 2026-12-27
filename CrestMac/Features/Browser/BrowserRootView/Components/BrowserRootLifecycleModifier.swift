@@ -105,32 +105,24 @@ private struct BrowserRootPageMetadataObserver: ViewModifier {
 
 private struct BrowserRootSessionFollower: ViewModifier {
     let model: BrowserRootModel
-    /// Nil until the session is first followed, which is when each part of it
-    /// is first reconciled.
-    @State private var runtimeSessionProjection: BrowserRuntimeSessionProjection?
+    /// Nil until the session is first followed, which is when blocking is first
+    /// reconciled. Following the session already gives every page its tab's
+    /// icon and its Space's password preference.
+    @State private var contentBlockingState: BrowserContentBlockingSessionState?
 
     func body(content: Content) -> some View {
         content
             .onChange(of: model.browser.sessionRevision, initial: true) {
                 model.browser.followSession()
-                runtimeSessionProjection = model.pages.runtimeProjection
+                contentBlockingState = currentContentBlockingState
                 model.reconcilePages()
             }
             // Blocking holds for every Space alike, so the device's level
             // reaches the pages without any change to the session.
             .onChange(of: model.browser.core.state.contentBlockingPolicy) {
-                runtimeSessionProjection = model.pages.runtimeProjection
+                contentBlockingState = currentContentBlockingState
             }
-            .onChange(
-                of: runtimeSessionProjection?.tabIconState,
-                initial: true
-            ) { _, state in
-                if state != nil { model.reconcileTabIcons() }
-            }
-            .onChange(
-                of: runtimeSessionProjection?.contentBlockingState,
-                initial: true
-            ) { _, state in
+            .onChange(of: contentBlockingState, initial: true) { _, state in
                 if state != nil { model.reconcileContentBlocking() }
             }
             .onChange(of: model.browser.core.state.contentRuleLists) {
@@ -139,12 +131,11 @@ private struct BrowserRootSessionFollower: ViewModifier {
             .onChange(of: model.browser.core.state.blockingSites) {
                 model.reconcileContentBlocking()
             }
-            .onChange(
-                of: runtimeSessionProjection?.credentialAccessState,
-                initial: true
-            ) { _, state in
-                if state != nil { model.reconcileCredentialAccess() }
-            }
+    }
+
+    private var currentContentBlockingState: BrowserContentBlockingSessionState {
+        BrowserContentBlockingSessionState(
+            workspace: model.browser.workspaceModel, policy: model.browser.core.state.contentBlockingPolicy)
     }
 }
 
@@ -160,6 +151,12 @@ private struct BrowserRootChromeObserver: ViewModifier {
             .onChange(of: storedSidebarWidth) { _, width in
                 model.restoreSidebarWidth(CGFloat(width))
                 persistSidebarWidth(width)
+            }
+            .onChange(of: BrowserLayoutGrid.spacedGap) {
+                model.reportRoom()
+            }
+            .onChange(of: LayoutPinRows.current, initial: true) {
+                model.reportRoom()
             }
             .onChange(of: model.chrome.columnVisibility) {
                 model.columnVisibilityChanged(reduceMotion: reduceMotion)

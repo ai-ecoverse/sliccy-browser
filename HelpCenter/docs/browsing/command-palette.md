@@ -13,6 +13,8 @@ import HelpVideo from '@site/src/components/HelpVideo';
 
 Click the address display or press **Command-L**. On a page, the palette opens with the page's address selected, so what you type replaces it. The same palette can resolve a web address, search query, open tab, saved page, history entry, Space, settings page, or Crest command.
 
+On Mac, if your [layout](../spaces/customize-layout.md) has the address field in a bar along the top or bottom of the window, the palette opens right at the field: its results drop below a field at the top, and rise above one at the bottom. New Tab opens the palette in the middle of the window. To have it open at the field too, choose **View → Layout → Customize Layout…**, click the address field, and set **New Tab Palette** to **At the Field**.
+
 In a Quick Window on Mac, the palette opens from the Quick Window's address field: the address stays where it was, ready to edit, and the results drop below it. What you choose opens in the Quick Window, and a tab opens in the browser window. On iPhone, tap the address bar: the palette rises from the bar, with the best match just above it.
 
 ## Read the results

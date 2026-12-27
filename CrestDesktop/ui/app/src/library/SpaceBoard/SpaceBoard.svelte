@@ -7,6 +7,7 @@
     import type { BrowserWindowModel } from "../../shell/BrowserWindowModel.svelte";
     import ChromeButton from "../../shell/ChromeButton.svelte";
     import Notices from "../../shell/Notices.svelte";
+    import type { NoticesModel } from "../../shell/NoticesModel.svelte";
     import QuestionSheets from "../../shell/questions/QuestionSheets.svelte";
     import LiftPreview from "../../shell/Sidebar/LiftPreview.svelte";
     import SidebarDialogLayer from "../../shell/SidebarDialogs.svelte";
@@ -30,7 +31,7 @@
      * its card. It stays built once it has opened, out of sight, layout and
      * reach while it is closed.
      */
-    let { host }: { host: BrowserWindowModel } = $props();
+    let { host, notices }: { host: BrowserWindowModel; notices: NoticesModel } = $props();
     const state = untrack(() => host.spaceBoard);
     const board = untrack(
         () =>
@@ -223,7 +224,7 @@
             {/if}
             <ArtworkCreditsSheet questions={host.spaceQuestions} />
             <QuestionSheets questions={host.windowQuestions} />
-            <Notices shell={host.session.shell ?? host.session.engine?.shellStandIn ?? null} core={host.session.core} />
+            <Notices model={notices} />
         </div>
     {/if}
 </div>

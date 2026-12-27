@@ -33,6 +33,7 @@
         downloads,
         menus,
         live,
+        showsSearch,
     }: {
         session: Session;
         /** The window's Library: the view open, and the search and filter its Spaces share. */
@@ -43,6 +44,8 @@
         menus: CoreMenuPresenter;
         /** Whether the Space is the one the window shows, not a page beside it. */
         live: boolean;
+        /** Whether the search heads the list, where no address field gives it its place. */
+        showsSearch: boolean;
     } = $props();
 
     const list = new UtilityListModel(
@@ -66,7 +69,7 @@
     style:--library-well={well}
     onkeydown={(event) => list.dismissFromKey(event)}
 >
-    {#if list.showsSearch}
+    {#if showsSearch}
         <LibrarySearch {presentation} {space} />
     {/if}
     <LibraryPageTiles {session} />

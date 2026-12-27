@@ -111,11 +111,6 @@ final class BrowserUtilityPresentationState {
             dismiss()
         }
     }
-
-    func handleInteraction(_ interactionSurface: BrowserUtilityInteractionSurface) {
-        guard interactionSurface.dismissesUtilities else { return }
-        dismiss()
-    }
 }
 
 extension BrowserUtilityPresentationState: BrowserStoreFirstObservable {}

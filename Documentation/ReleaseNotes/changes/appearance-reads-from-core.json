@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "appearance-reads-from-core",
+      "category": "internal",
+      "message": "The Apple apps draw the device’s appearance straight from the shared core, which every appearance control now sends its choice to, and no longer keep, bound or save a copy of their own.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

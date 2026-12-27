@@ -71,7 +71,7 @@ public static unsafe partial class Exports {
             return CoreStatus.InvalidArgument;
         try {
             if (!Apps.TryGetValue(app, out var crest)) return CoreStatus.InvalidHandle;
-            var windowId = new Guid(new ReadOnlySpan<byte>(window, 16), bigEndian: true);
+            var windowId = LoginGuid(window);
             var path = Encoding.UTF8.GetString(new ReadOnlySpan<byte>(root, (int)rootLength));
             if (windowId == Guid.Empty || !Path.IsPathFullyQualified(path)) return CoreStatus.InvalidArgument;
             var sessions = crest.OpenHostedLogins(windowId, path);
@@ -97,31 +97,28 @@ public static unsafe partial class Exports {
         if (offer == null) return CoreStatus.InvalidArgument;
         *offer = default;
         if (reportLength > LoginPageReport.MaximumBytes || report == null && reportLength != 0) return CoreStatus.InvalidArgument;
-        if (!LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidHandle;
-        var body = new ReadOnlySpan<byte>(report, (int)reportLength).ToArray();
-        try {
-            var current = LoginContext(entry.Window, context, contextLength);
-            if (body.Length == 0) {
-                if (!entry.Window.Recheck(current)) return CoreStatus.Empty;
-            } else {
-                using var json = JsonDocument.Parse(body);
-                if (!entry.Window.Observe(current, json.RootElement, body)) return CoreStatus.Empty;
+        return OnLoginWindow(handle, window => {
+            var body = new ReadOnlySpan<byte>(report, (int)reportLength).ToArray();
+            try {
+                var current = LoginContext(window, context, contextLength);
+                if (body.Length == 0) {
+                    if (!window.Recheck(current)) return CoreStatus.Empty;
+                } else {
+                    using var json = JsonDocument.Parse(body);
+                    if (!window.Observe(current, json.RootElement, body)) return CoreStatus.Empty;
+                }
+                var answer = new WireWriter();
+                answer.WriteUInt64(window.OfferRevision);
+                answer.WriteString(window.HeldFormId);
+                answer.WriteString(window.Key);
+                answer.WriteBool(window.Offer?.Reoffer is not null);
+                answer.WriteString(JsonSerializer.Serialize(window.Offer, HostedLoginJson.Default.HostedLoginOffer));
+                *offer = Allocate(answer.WrittenSpan);
+                return CoreStatus.Ok;
+            } finally {
+                CryptographicOperations.ZeroMemory(body);
             }
-            var answer = new WireWriter();
-            answer.WriteUInt64(entry.Window.OfferRevision);
-            answer.WriteString(entry.Window.HeldFormId);
-            answer.WriteString(entry.Window.Key);
-            answer.WriteBool(entry.Window.Offer?.Reoffer is not null);
-            answer.WriteString(JsonSerializer.Serialize(entry.Window.Offer, HostedLoginJson.Default.HostedLoginOffer));
-            *offer = Allocate(answer.WrittenSpan);
-            return CoreStatus.Ok;
-        } catch (Exception error) when (error is WireFormatException or JsonException) {
-            return CoreStatus.InvalidMessage;
-        } catch {
-            return CoreStatus.InternalError;
-        } finally {
-            CryptographicOperations.ZeroMemory(body);
-        }
+        });
     }
 
     /// Receives only the opaque choice. Any fill values go directly to the synchronous native sink.
@@ -192,13 +189,12 @@ public static unsafe partial class Exports {
     }
 
     private static int ChooseHostedLogin(ulong handle, byte* context, nuint length, byte* choice, ReceiveHostedLogin sink,
-        AddressFillSink? addressSink = null, bool cardVerified = false) {
+        AutofillSink? autofillSink = null, bool cardVerified = false) {
         if (choice == null) return CoreStatus.InvalidArgument;
-        if (!LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidHandle;
-        try {
-            var contextValue = LoginContext(entry.Window, context, length);
-            var choiceId = new Guid(new ReadOnlySpan<byte>(choice, 16), bigEndian: true);
-            var status = entry.Window.Choose(contextValue, choiceId, (_, target, fields, username, secret, revision) => {
+        return OnLoginWindow(handle, window => {
+            var contextValue = LoginContext(window, context, length);
+            var choiceId = LoginGuid(choice);
+            var status = window.Choose(contextValue, choiceId, (_, target, fields, username, secret, revision) => {
                 byte[] formId = Encoding.UTF8.GetBytes(target.FormId);
                 byte[] account = Encoding.UTF8.GetBytes(username);
                 try {
@@ -219,46 +215,51 @@ public static unsafe partial class Exports {
                 } finally {
                     CryptographicOperations.ZeroMemory(account);
                 }
-            }, addressSink, cardVerified);
-            return status == LoginVaultStatus.Success ? CoreStatus.Ok : CoreStatus.Empty;
-        } catch (WireFormatException) {
-            return CoreStatus.InvalidMessage;
-        } catch {
-            return CoreStatus.InternalError;
-        }
+            }, autofillSink, cardVerified);
+            return ManagementReply(status);
+        });
     }
 
     /// The host addresses a successful renderer reply to the original window, document and saved login.
     [UnmanagedCallersOnly(EntryPoint = "crest_host_login_confirm_fill_v1", CallConvs = [typeof(CallConvCdecl)])]
     public static int HostLoginConfirmFill(ulong handle, byte* context, nuint length, byte* id, byte* owner, long revision) {
         if (id == null || owner == null || revision <= 0) return CoreStatus.InvalidArgument;
-        if (!LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidHandle;
-        try {
-            var version = new LoginVaultRevision(new Guid(new ReadOnlySpan<byte>(id, 16), bigEndian: true),
-                new Guid(new ReadOnlySpan<byte>(owner, 16), bigEndian: true), revision);
-            var status = entry.Window.ConfirmFill(LoginContext(entry.Window, context, length), version);
-            return status == LoginVaultStatus.Success ? CoreStatus.Ok : CoreStatus.Empty;
-        } catch (WireFormatException) {
-            return CoreStatus.InvalidMessage;
-        } catch {
-            return CoreStatus.InternalError;
-        }
+        return OnLoginWindow(handle, window => {
+            var version = new LoginVaultRevision(LoginGuid(id), LoginGuid(owner), revision);
+            return ManagementReply(window.ConfirmFill(LoginContext(window, context, length), version));
+        });
     }
 
     /// Clears a window session (0), starts navigation (1) or releases it (2).
     [UnmanagedCallersOnly(EntryPoint = "crest_host_login_lifecycle_v1", CallConvs = [typeof(CallConvCdecl)])]
     public static int HostLoginLifecycle(ulong handle, int change) {
-        try {
-            if (!LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidHandle;
+        return OnLoginWindow(handle, window => {
             switch (change) {
-                case 0: entry.Window.Clear(); break;
-                case 1: entry.Window.NavigationStarted(); break;
+                case 0: window.Clear(); break;
+                case 1: window.NavigationStarted(); break;
                 case 2:
-                    if (LoginWindows.TryRemove(handle, out entry)) entry.Window.Dispose();
+                    if (LoginWindows.TryRemove(handle, out _)) window.Dispose();
                     break;
                 default: return CoreStatus.InvalidArgument;
             }
             return CoreStatus.Ok;
+        });
+    }
+
+    #endregion
+
+    #region Actions - Windows
+
+    /// Answers an export with what `answer` makes of the window `handle`
+    /// names, `unknown` when it names none, and the status of what the host
+    /// sent or the core did wrong when that throws.
+    private static int OnLoginWindow(ulong handle, Func<HostedLoginWindow, int> answer, int unknown = CoreStatus.InvalidHandle) {
+        if (!LoginWindows.TryGetValue(handle, out var entry)) return unknown;
+        try {
+            return answer(entry.Window);
+        } catch (Exception error) when (error is WireFormatException or JsonException or FormatException or OverflowException
+            or DecoderFallbackException) {
+            return CoreStatus.InvalidMessage;
         } catch {
             return CoreStatus.InternalError;
         }

@@ -13,9 +13,9 @@ struct BrowserUtilityListRow: View {
         // or switching All <-> History <-> Archive updates labels in place
         // without tearing down and recreating 24 row subtrees.
         VStack(alignment: .leading, spacing: 0) {
-            if case .download(let download) = item {
+            if case .download(let row) = item {
                 BrowserUtilityDownloadRow(
-                    download: download,
+                    row: row,
                     assignment: assignment,
                     actions: actions
                 )
@@ -180,39 +180,35 @@ extension BrowserUtilityListRow: @MainActor Equatable {
 }
 
 private struct BrowserUtilityDownloadRow: View {
-    let download: DownloadState
+    let row: DownloadRowPresentation
     let assignment: BrowserSpaceRuntimeAssignment
     let actions: BrowserUtilityListActions
 
-    @Environment(\.browserFavicons) private var favicons
+    private var download: DownloadState { row.download }
 
     var body: some View {
         HStack(spacing: 0) {
-            if let primaryDestination {
-                Button {
-                    perform(.open(download.id, primaryDestination))
-                } label: {
+            Group {
+                if let primaryDestination = row.primaryDestination {
+                    Button {
+                        actions.openDownload(download.id, primaryDestination, assignment)
+                    } label: {
+                        label
+                    }
+                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity)
+                    .browserDownloadFilePickUp(row, style: .row) {
+                        actions.openDownload(download.id, primaryDestination, assignment)
+                    }
+                } else {
                     label
+                        .accessibilityElement(children: .ignore)
                 }
-                .buttonStyle(.plain)
-                .frame(maxWidth: .infinity)
-                .browserDownloadFilePickUp(download, style: .row) {
-                    perform(.open(download.id, primaryDestination))
-                }
-                .accessibilityLabel(Text(primaryDestination.title))
-                .accessibilityValue(Text(verbatim: accessibilitySummary))
-            } else {
-                label
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text(verbatim: download.filename))
-                    .accessibilityValue(Text(verbatim: accessibilitySummary))
             }
+            .accessibilityLabel(Text(verbatim: row.accessibilityLabel))
+            .accessibilityValue(Text(verbatim: row.accessibilitySummary))
 
-            BrowserDownloadRowAction(
-                item: download,
-                destinations: actions.downloadDestinations,
-                perform: perform
-            )
+            BrowserDownloadRowAction(row: row, assignment: assignment, actions: actions)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(
@@ -222,81 +218,19 @@ private struct BrowserUtilityDownloadRow: View {
 
     private var label: some View {
         BrowserDownloadRowLabel(
-            download: download,
-            picture: BrowserDownloadThumbnail(download: download, style: .row).browserDownloadPickUpPicture()
-                .browserLibraryBadge(.download(download))
+            row: row,
+            picture: BrowserDownloadThumbnail(row: row, style: .row).browserDownloadPickUpPicture()
+                .browserLibraryBadge(.download(row))
                 // A little larger than a page's icon, the picture stands
                 // centred in the same column, so every row's title lines up.
                 .frame(width: BrowserUtilityListMetrics.iconSize, height: BrowserUtilityListMetrics.iconSize))
     }
-
-    private var primaryDestination: BrowserUtilityDownloadDestination? {
-        BrowserUtilityDownloadDestination.primary(
-            for: download.phase,
-            among: actions.downloadDestinations
-        )
-    }
-
-    private func perform(_ action: BrowserUtilityDownloadAction) {
-        actions.performDownloadAction(action, assignment)
-    }
-
-    private var accessibilitySummary: String {
-        let presentation = BrowserDownloadRowPresentation.resolve(item: download)
-        var components = [presentation.statusText.resolvedForSearch()]
-        if presentation.showsTransferMetrics {
-            components.append(accessibilityTransferMetrics(presentation))
-        }
-        if let bytesPerSecond = presentation.bytesPerSecond {
-            let rate = Int64(bytesPerSecond.rounded()).formatted(
-                .byteCount(style: .file)
-            )
-            components.append(String(localized: "\(rate) per second"))
-        }
-        if let estimatedTimeRemaining = presentation.estimatedTimeRemaining {
-            components.append(
-                String(
-                    localized: "\(etaLabel(estimatedTimeRemaining)) remaining"
-                )
-            )
-        }
-        return components.joined(separator: ", ")
-    }
-
-    private func accessibilityTransferMetrics(
-        _ presentation: BrowserDownloadRowPresentation
-    ) -> String {
-        let received = presentation.bytesReceived.formatted(
-            .byteCount(style: .file)
-        )
-        guard let totalBytes = presentation.totalBytes else {
-            return String(localized: "\(received) downloaded")
-        }
-        let total = totalBytes.formatted(.byteCount(style: .file))
-        let progress = presentation.progress.formatted(
-            .percent.precision(.fractionLength(0))
-        )
-        return String(
-            localized: "\(received) of \(total), \(progress)"
-        )
-    }
-
-    private func etaLabel(_ seconds: TimeInterval) -> String {
-        Duration.seconds(seconds).formatted(
-            .units(
-                allowed: [.hours, .minutes, .seconds],
-                width: .abbreviated,
-                maximumUnitCount: 2
-            )
-        )
-    }
-
 }
 
 /// A download's row as the Library lists it: the file's picture, its name,
 /// and where its transfer stands.
 struct BrowserDownloadRowLabel<Picture: View>: View {
-    let download: DownloadState
+    let row: DownloadRowPresentation
     let picture: Picture
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -308,7 +242,7 @@ struct BrowserDownloadRowLabel<Picture: View>: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(download.filename)
+                Text(row.download.filename)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
 
@@ -330,86 +264,34 @@ struct BrowserDownloadRowLabel<Picture: View>: View {
 
     @ViewBuilder
     private var details: some View {
-        let presentation = BrowserDownloadRowPresentation.resolve(item: download)
-        switch presentation.layout(
-            availableWidth: availableWidth,
-            usesAccessibilityTextSize: dynamicTypeSize.isAccessibilitySize
-        ) {
-        case .singleLine:
-            primaryLine(presentation)
-        case .inline:
-            HStack(spacing: 6) {
-                primaryLine(presentation)
-                Text("·").foregroundStyle(.tertiary)
-                secondaryLine(presentation)
+        let primary = line(row.primaryText, needsAttention: row.primaryNeedsAttention)
+        if let secondaryText = row.secondaryText {
+            let secondary = line(secondaryText, needsAttention: row.secondaryNeedsAttention)
+            if row.allowsInlineLayout, !dynamicTypeSize.isAccessibilitySize,
+                availableWidth >= DownloadRowPresentation.inlineMinimumWidth
+            {
+                HStack(spacing: 6) {
+                    primary
+                    Text("·").foregroundStyle(.tertiary)
+                    secondary
+                }
+                .lineLimit(1)
+            } else {
+                VStack(alignment: .leading, spacing: CrestSpacing.extraExtraSmall) {
+                    primary
+                    secondary
+                }
             }
-            .lineLimit(1)
-        case .stacked:
-            VStack(alignment: .leading, spacing: CrestSpacing.extraExtraSmall) {
-                primaryLine(presentation)
-                secondaryLine(presentation)
-            }
+        } else {
+            primary
         }
     }
 
-    private func primaryLine(
-        _ presentation: BrowserDownloadRowPresentation
-    ) -> Text {
-        guard presentation.showsTransferMetrics else {
-            return styledStatus(presentation)
-        }
-        guard let totalBytes = presentation.totalBytes else {
-            return Text(
-                "\(presentation.bytesReceived, format: .byteCount(style: .file)) downloaded"
-            )
-            .foregroundStyle(.secondary)
-        }
-        return Text(
-            "\(presentation.bytesReceived, format: .byteCount(style: .file)) of \(totalBytes, format: .byteCount(style: .file)) · \(presentation.progress, format: .percent.precision(.fractionLength(0)))"
-        )
-        .foregroundStyle(.secondary)
-    }
-
-    private func secondaryLine(
-        _ presentation: BrowserDownloadRowPresentation
-    ) -> Text {
-        if let bytesPerSecond = presentation.bytesPerSecond {
-            if let estimatedTimeRemaining = presentation.estimatedTimeRemaining {
-                return Text(
-                    "\(Int64(bytesPerSecond.rounded()), format: .byteCount(style: .file))/s · \(etaLabel(estimatedTimeRemaining)) remaining"
-                )
-                .foregroundStyle(.secondary)
-            }
-            return Text(
-                "\(Int64(bytesPerSecond.rounded()), format: .byteCount(style: .file))/s"
-            )
-            .foregroundStyle(.secondary)
-        }
-        if let estimatedTimeRemaining = presentation.estimatedTimeRemaining {
-            return Text(
-                "\(etaLabel(estimatedTimeRemaining)) remaining"
-            )
-            .foregroundStyle(.secondary)
-        }
-        return styledStatus(presentation)
-    }
-
-    private func styledStatus(
-        _ presentation: BrowserDownloadRowPresentation
-    ) -> Text {
-        if presentation.statusNeedsAttention {
-            return presentation.statusText.view.foregroundStyle(CrestColor.danger)
-        }
-        return presentation.statusText.view.foregroundStyle(.secondary)
-    }
-
-    private func etaLabel(_ seconds: TimeInterval) -> String {
-        Duration.seconds(seconds).formatted(
-            .units(
-                allowed: [.hours, .minutes, .seconds],
-                width: .abbreviated,
-                maximumUnitCount: 2
-            )
-        )
+    /// One line of the details, shortened where the row is narrow. What went
+    /// wrong is read whole, and so is every line at the accessibility sizes.
+    private func line(_ text: String, needsAttention: Bool) -> some View {
+        Text(verbatim: text)
+            .foregroundStyle(needsAttention ? AnyShapeStyle(CrestColor.danger) : AnyShapeStyle(.secondary))
+            .lineLimit(needsAttention || dynamicTypeSize.isAccessibilitySize ? nil : 1)
     }
 }

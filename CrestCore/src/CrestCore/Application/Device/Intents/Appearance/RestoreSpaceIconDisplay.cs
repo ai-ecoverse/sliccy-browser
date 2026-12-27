@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record RestoreSpaceIconDisplay() : DeviceAppearanceIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseAppearance(turn.Changes, appearance => appearance with { SpaceIcons = DeviceAppearance.Default.SpaceIcons });
 
     #endregion

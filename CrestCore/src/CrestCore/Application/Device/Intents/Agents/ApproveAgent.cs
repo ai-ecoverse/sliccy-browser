@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record ApproveAgent(ApprovedAgent Agent) : AgentIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseAgents(turn.Changes, preferences => preferences.Approving(Agent));
 
     #endregion

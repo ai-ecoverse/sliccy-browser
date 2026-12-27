@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record SetSpaceDownloads(SpaceDownloadPreferences Preferences) : DevicePreferenceIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) => device.KeepDownloads(Preferences, turn.Changes);
+    internal override void Apply(Device device, CoreTurn turn) => device.KeepDownloads(Preferences, turn.Changes);
 
     #endregion
 }

@@ -21,6 +21,7 @@ struct BrowserFilterListUpdateSettingsSection: View {
                         .accessibilityIdentifier("ad-blocking-update-now")
                 }
             }
+            .crestFormRowButtons()
         }
         .onChange(of: lastUpdate) { requestedUpdate = nil }
     }

@@ -42,13 +42,13 @@ internal sealed partial class Device {
     #region Actions - Agent intents
 
     /// Runs one agent intent, publishing what it changed.
-    public void Handle(AgentIntent intent, DeviceTurn turn) {
+    public void Handle(AgentIntent intent, CoreTurn turn) {
         if (!platform.OffersAgents) throw new Rejected(new AgentsUnavailable());
         intent.Apply(this, turn);
     }
 
     /// Runs one automation intent, publishing what it changed.
-    public void Handle(AutomationIntent intent, DeviceTurn turn) {
+    public void Handle(AutomationIntent intent, CoreTurn turn) {
         if (!platform.OffersAutomations) throw new Rejected(new AutomationsUnavailable());
         intent.Apply(this, turn);
     }
@@ -245,6 +245,12 @@ internal sealed partial class Device {
             else automationHolds.Remove(tabId);
         }
     }
+
+    /// Whether only an agent works in the tab `tabId`: one uses it and no
+    /// window over the workspace shows it, so the person isn't using its page.
+    /// Called without the device lock, since it reads the session.
+    internal bool IsAgentsAlone(Guid workspaceId, Guid tabId) =>
+        HoldsForAgent(tabId) && !OnScreenTabs(workspaceId).Contains(tabId);
 
     /// The Spaces agents reach now, each with whether this process may show
     /// it, or null while agents are off or the person's own session is not

@@ -16,7 +16,7 @@ interface DecodedIcon {
 /**
  * Reads each favicon's colors from the core (`FaviconColors`) and caches them
  * by icon and site theme, matching the Mac's `BrowserFaviconPaletteLoader` and
- * `FaviconPaletteExtractor+ImageIO`. Decodes an icon into at most 64x64
+ * `FaviconColors+ImageIO`. Decodes an icon into at most 64x64
  * straight-alpha RGBA pixels, asks the core once per distinct pixel artwork and
  * theme, and never computes a color itself.
  */
@@ -29,7 +29,7 @@ export class FaviconColorReader {
     /** The fallback side when an image has no intrinsic dimensions, such as a viewBox-only SVG. */
     private static readonly defaultDimension = 32;
 
-    /** The longest side an icon is sampled at, matching `FaviconPaletteExtractor+ImageIO`'s `maximumSampleDimension`. */
+    /** The longest side an icon is sampled at, matching `FaviconColors+ImageIO`'s `maximumSampleDimension`. */
     private static readonly maximumDimension = 64;
 
     private static readonly empty: FaviconPalette = { ring: null, prominent: [] };
@@ -74,15 +74,6 @@ export class FaviconColorReader {
             return ring;
         }
         return this.rememberedRings.get(tabId) ?? null;
-    }
-
-    /**
-     * The CSS color a page's declared `siteTheme` gives the bars that show a
-     * tab's sound, or null while it gives none or is being answered.
-     */
-    public themeColorOf(siteTheme: TabIconAccent | null): string | null {
-        const ring = this.paletteFor(null, siteTheme)?.ring;
-        return ring ? FaviconColorReader.cssColor(ring) : null;
     }
 
     /**

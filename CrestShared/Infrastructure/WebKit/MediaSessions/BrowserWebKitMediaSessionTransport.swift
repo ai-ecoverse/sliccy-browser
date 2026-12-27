@@ -2,7 +2,7 @@ import Foundation
 import WebKit
 
 /// WebKit runs Crest's Media Session bridge in the page's own world and
-/// addresses it by the document identifier the coordinator issued.
+/// addresses it by the document identifier the core issued.
 @MainActor
 final class BrowserWebKitMediaSessionTransport: BrowserMediaSessionTransport {
     private(set) weak var webView: WKWebView?
@@ -10,8 +10,6 @@ final class BrowserWebKitMediaSessionTransport: BrowserMediaSessionTransport {
     init(webView: WKWebView) {
         self.webView = webView
     }
-
-    var mediaSessionLocation: String? { webView?.url?.absoluteString }
 
     func activateMediaSession(documentIdentifier: String) {
         call(

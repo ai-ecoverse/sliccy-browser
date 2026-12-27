@@ -45,7 +45,7 @@ public sealed partial class NativeSessionAuthority {
             if (original.ProfileId != profileId) throw new Rejected(new SpaceProfileChanged(spaceId));
             if (IsLockedUnderGate(original)) throw new Rejected(new SpaceLocked(spaceId));
             var borrowed = Alone(original) with { Folders = [], Tabs = [], SplitGroups = [], ArchivedTabs = [], History = [] };
-            return new(new([borrowed], original.Id, null, [], null), this, spaceId, profileId);
+            return new(new([borrowed], original.Id, null, [], null) { IsPrivate = session.IsPrivate }, this, spaceId, profileId);
         }
     }
 
@@ -85,14 +85,23 @@ public sealed partial class NativeSessionAuthority {
         }
     }
 
-    /// The Space `source` lends this session, as it holds it now, or null when
-    /// it closed, holds no such Space, holds it with another profile or is
-    /// deleting it. The caller holds the gate.
-    private SpaceState? Lent(NativeSessionAuthority source) {
-        var original = source.session.Space(borrowedSpace);
-        return source.released || original is null || original.ProfileId != borrowedProfile
-            || source.session.PendingDeletion(borrowedSpace) is not null ? null : original;
+    /// Why `source` no longer lends this session its Space, or null while it
+    /// does: `UnknownSpace` once it closed, holds no such Space or holds it
+    /// with another profile, and `SpaceBeingDeleted` while it deletes it. The
+    /// caller holds the gate.
+    private Rejection? Withheld(NativeSessionAuthority source) {
+        if (source.released || source.session.Space(borrowedSpace)?.ProfileId != borrowedProfile) return new UnknownSpace(borrowedSpace);
+        return source.session.PendingDeletion(borrowedSpace) is null ? null : new SpaceBeingDeleted(borrowedSpace);
     }
+
+    /// The Space `source` lends this session, as it holds it now, or null when
+    /// it no longer lends it. The caller holds the gate.
+    private SpaceState? Lent(NativeSessionAuthority source) => Withheld(source) is null ? source.session.Space(borrowedSpace) : null;
+
+    /// The Space `source` lends this session, as it holds it now, or the
+    /// refusal `Withheld` answers. The caller holds the gate.
+    private SpaceState RequireLent(NativeSessionAuthority source) =>
+        Withheld(source) is { } refusal ? throw new Rejected(refusal) : source.session.KnownSpace(borrowedSpace);
 
     /// `original` as a session that holds no other Space of its group shows
     /// it: a Sub-Space names no primary there, which the session could not
@@ -124,10 +133,7 @@ public sealed partial class NativeSessionAuthority {
     /// it never replaces it. Any other session always passes.
     private void ValidateBorrowedSession(SessionState value) {
         if (borrowedSource is not { } source) return;
-        if (source.released || source.session.Space(borrowedSpace) is not { } original
-            || original.ProfileId != borrowedProfile) throw new Rejected(new UnknownSpace(borrowedSpace));
-        if (source.session.PendingDeletion(borrowedSpace) is not null) throw new Rejected(new SpaceBeingDeleted(borrowedSpace));
-        if (!ShowsCurrent(original, value)) throw new Rejected(new BorrowedProfileRequiresOwner(workspaceId));
+        if (!ShowsCurrent(RequireLent(source), value)) throw new Rejected(new BorrowedProfileRequiresOwner(workspaceId));
     }
 
     /// Whether `value`, a state of a borrowed session, shows only its Space

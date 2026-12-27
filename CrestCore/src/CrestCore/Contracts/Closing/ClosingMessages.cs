@@ -10,6 +10,14 @@ public sealed record CloseReady(Guid RequestId, bool Allowed) : Change;
 /// A close preparation is now waiting on a page with a pending question.
 public sealed record ClosePageAsked(Guid PageId) : Change;
 
+/// The tabs `TabIds` of `WorkspaceId` closed once the core had asked their
+/// pages, so a platform that keeps its tabs' pages itself lets go of theirs in
+/// every window, with the Peeks over them. It follows what the session
+/// changed, in the same batch. A tab that stays and only puts its page away
+/// says `TabPagePutAway` instead, and where the core releases the pages itself
+/// this is never said.
+public sealed record TabPagesDismissed(Guid WorkspaceId, IReadOnlyList<Guid> TabIds) : Change;
+
 #endregion
 
 #region Rejections

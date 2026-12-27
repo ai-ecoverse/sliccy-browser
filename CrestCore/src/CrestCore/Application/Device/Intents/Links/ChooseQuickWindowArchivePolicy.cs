@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record ChooseQuickWindowArchivePolicy(QuickWindowArchivePolicy Policy) : LinkIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseLinks(turn.Changes, links => links with { ArchivePolicy = Policy });
 
     #endregion

@@ -27,30 +27,23 @@ public sealed record MoveFolderToSpace(Guid WorkspaceId, Guid WindowId, Guid Spa
     /// there.
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
         if (DestinationSpaceId == SpaceId) throw new Rejected(new AlreadyInSpace(SpaceId));
-        var space = workspace.Editable(turn.Basis, SpaceId);
+        var edit = workspace.Editing(turn.Basis, WindowId, SpaceId);
         var destination = workspace.Editable(turn.Basis, DestinationSpaceId);
-        var edited = BrowserTabCollection.Restore(space);
         var receiving = BrowserTabCollection.Restore(destination);
-        var moving = edited.TabsInFolder(FolderId).ToHashSet();
+        var moving = edit.Edited.TabsInFolder(FolderId).ToHashSet();
         // The edit sees only what it archives itself; the destination's own
         // archive is checked here, as a move to another window checks it.
         if (destination.ArchivedTabs.FirstOrDefault(archived => moving.Contains(archived.Tab.Id)) is { } held)
             throw new Rejected(new TabAlreadyExists(held.Tab.Id));
-        var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId));
-        var shown = followUp.Window?.Tab(space.Id);
-        var fallback = shown is { } active && moving.Contains(active)
-            ? followUp.FallbackAfterDismissing(space.Id, active, space.Tabs.Select(tab => tab.Id).Where(id => !moving.Contains(id)).ToHashSet())
-            : null;
-        var (next, moved, _) = edited.TransferFolderTo(receiving, FolderId, shown, fallback, turn.Ids, turn.Now);
-        edited.PruneSplitMetadata();
+        var (next, moved, _) = edit.Edited.TransferFolderTo(receiving, FolderId, edit.Shown, edit.FallbackWithout(moving), turn.Ids, turn.Now);
         receiving.PruneSplitMetadata();
-        followUp.ShowTab(space.Id, next);
-        if (workspace.FollowsMovedTabs && followUp.Follows && moved.Count > 0) {
-            var followed = shown is { } showed && moving.Contains(showed) ? showed : moved[0];
+        edit.FollowUp.ShowTab(SpaceId, next);
+        if (workspace.FollowsMovedTabs && edit.FollowUp.Follows && moved.Count > 0) {
+            var followed = edit.Shown is { } showed && moving.Contains(showed) ? showed : moved[0];
             receiving.Tab(followed).Activate(turn.Now);
-            followUp.ShowTab(destination.Id, followed).ShowSpace(destination.Id);
+            edit.FollowUp.ShowTab(destination.Id, followed).ShowSpace(destination.Id);
         }
-        return new(turn.Basis.Replacing(edited.Capture(space), receiving.Capture(destination)), SyncStaging.FolderMove, followUp);
+        return edit.Result(turn.Basis, SyncStaging.FolderMove, alsoEdited: receiving.Capture(destination));
     }
 
     #endregion

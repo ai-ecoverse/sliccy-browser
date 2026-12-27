@@ -28,6 +28,7 @@ import type { WindowExtensionPanels } from "./ExtensionActions/WindowExtensionPa
 import type { WindowExtensionPopups } from "./ExtensionActions/WindowExtensionPopups.svelte";
 import type { HostPages } from "./HostPages";
 import type { HostWindow } from "./HostWindow";
+import type { LayoutEditorState } from "./Layout/Editor/LayoutEditorState.svelte";
 import type { PageDocuments } from "./PageDocuments";
 import type { PageZoom } from "./PageZoom.svelte";
 import type { WindowReaderMode } from "./ReaderMode/WindowReaderMode.svelte";
@@ -35,6 +36,7 @@ import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import { AcceptedSiteAction } from "./SiteControl/AcceptedSiteAction";
 import type { SiteControlsRequests } from "./SiteControl/SiteControlsRequests.svelte";
 import { StandardMenuWork } from "./StandardMenuWork";
+import type { WindowChromeLayout } from "./WindowChromeLayout.svelte";
 import type { WindowContents } from "./WindowContents.svelte";
 import type { WindowEditing } from "./WindowEditing";
 import type { WindowGuide } from "./WindowGuide";
@@ -68,6 +70,8 @@ export interface WindowParts {
     readonly reader: WindowReaderMode;
     readonly editing: WindowEditing;
     readonly guide: WindowGuide;
+    readonly layoutEditor: LayoutEditorState;
+    readonly layout: WindowChromeLayout;
 }
 
 // #endregion
@@ -133,6 +137,14 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.window.requestClose();
     }
 
+    public dismissPalette(_action: Actions.DismissPalette): void {
+        this.parts.palette.dismiss();
+    }
+
+    public closePeek(_action: Actions.ClosePeek): void {
+        this.parts.peek.closeFromKeyboard();
+    }
+
     public openNewTabPalette(_action: Actions.OpenNewTabPalette): void {
         this.parts.palette.toggleNewTab();
     }
@@ -144,6 +156,23 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     public toggleSidebar(_action: Actions.ToggleSidebar): void {
         this.parts.sidebar.togglePresentation();
     }
+
+    public presentLayoutEditor(_action: Actions.PresentLayoutEditor): void {
+        this.parts.layoutEditor.toggle();
+    }
+
+    public togglePageOnly(_action: Actions.TogglePageOnly): void {
+        this.parts.layout.togglePageOnly();
+    }
+
+    public toggleLibrary(_action: Actions.ToggleLibrary): void {
+        this.parts.utilities.toggleLibrary();
+    }
+
+    /** The address field opens these two from its own buttons, so no command of the window's asks for them. */
+    public presentSiteControls(_action: Actions.PresentSiteControls): void {}
+
+    public presentExtensions(_action: Actions.PresentExtensions): void {}
 
     public toggleUtility(action: Actions.ToggleUtility): void {
         this.parts.utilities.toggle(action.surface);
@@ -232,7 +261,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public offerClearUndo(action: Actions.OfferClearUndo): void {
-        this.parts.clearUndo.offer(action.spaceId, action.clearId);
+        this.parts.clearUndo.offer(action.spaceId, action.clearId, action.message);
     }
 
     // #endregion
@@ -353,6 +382,10 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.pages.stopSharing(action.tabId);
     }
 
+    public returnHostTabToSavedAddress(action: Actions.ReturnHostTabToSavedAddress): void {
+        this.neverOffered(action);
+    }
+
     public unloadHostTabs(action: Actions.UnloadHostTabs): void {
         this.parts.pages.unload(action.tabIds);
     }
@@ -420,20 +453,12 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.sidebar.chooseSplitLook(action.spaceId, action.groupId, true);
     }
 
-    public editSpaceCrest(action: Actions.EditSpaceCrest): void {
-        if (!this.editInSpaceManager(action.spaceId, false)) this.parts.settings.openSpaceAppearance(action.spaceId);
-    }
-
     // #endregion
 
     // #region Actions - Confirmations
 
     public confirmDeleteFolder(action: Actions.ConfirmDeleteFolder): void {
         this.parts.sidebar.confirmDeleteFolder(action.spaceId, action.folderId);
-    }
-
-    public confirmClearHistory(action: Actions.ConfirmClearHistory): void {
-        this.parts.sidebar.confirmClearHistory(action.spaceId);
     }
 
     public confirmSeparateSpace(action: Actions.ConfirmSeparateSpace): void {
@@ -473,6 +498,18 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.sidebar.clearSelection(action.spaceId, action.expectedRevision);
     }
 
+    public closeSidebarSelection(_action: Actions.CloseSidebarSelection): void {
+        this.parts.sidebar.input?.closeSelection();
+    }
+
+    public revealSidebarTab(action: Actions.RevealSidebarTab): void {
+        void this.parts.sidebar.revealTab(action.spaceId, action.tabId);
+    }
+
+    public showSpaceForShortcut(_action: Actions.ShowSpaceForShortcut): void {
+        this.parts.sidebar.revealForSpaceShortcut();
+    }
+
     public addTabToSidebarSelection(action: Actions.AddTabToSidebarSelection): void {
         this.parts.sidebar.addTabToSelection(action.spaceId, action.tabId);
     }
@@ -488,6 +525,10 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     // #endregion
 
     // #region Actions - Downloads, Peek and Extensions
+
+    public announceFinishedDownload(action: Actions.AnnounceFinishedDownload): void {
+        this.parts.downloads.announceFinished(action.downloadId, action.offersOpen);
+    }
 
     public openDownloadFile(action: Actions.OpenDownloadFile): void {
         this.parts.downloads.openFile(action.downloadId);

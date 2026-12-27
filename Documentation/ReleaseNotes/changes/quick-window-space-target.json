@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "quick-window-space-target",
+      "category": "fixed",
+      "message": "Keeping a Quick Window as a tab brings forward the window already showing the chosen Space, without switching Spaces in another window. Thanks to Peppe Bergqvist (@peppelorum).",
+      "platforms": ["mac"]
+    }
+  ]
+}

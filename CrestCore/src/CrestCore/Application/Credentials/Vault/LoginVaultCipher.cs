@@ -79,57 +79,27 @@ internal sealed class LoginVaultCipher(AesGcm cipher, Guid vaultId) {
 
     #endregion
 
-    #region Actions - Addresses
+    #region Actions - Addresses and cards
 
-    internal byte[] SealAddress(LoginVaultRevision version, AddressRecord address) {
-        byte[] payload = JsonSerializer.SerializeToUtf8Bytes(address, AddressVaultJson.Default.AddressRecord);
+    internal byte[] Seal<TRecord>(VaultAutofillKind<TRecord> kind, LoginVaultRevision version, TRecord record) where TRecord : class {
+        byte[] payload = JsonSerializer.SerializeToUtf8Bytes(record, kind.Json);
         try {
-            return Seal(payload, version, LoginVaultRecordKind.Address, Schema);
+            return Seal(payload, version, kind.RecordKind, Schema);
         } finally {
             CryptographicOperations.ZeroMemory(payload);
         }
     }
 
-    internal AddressRecord? OpenAddress(LoginVaultRow row) {
-        if (row.Kind != LoginVaultRecordKind.Address || row.Schema != Schema || row.Version.Id == Guid.Empty
+    internal TRecord? Open<TRecord>(VaultAutofillKind<TRecord> kind, LoginVaultRow row) where TRecord : class {
+        if (row.Kind != kind.RecordKind || row.Schema != Schema || row.Version.Id == Guid.Empty
             || row.Version.Owner != Guid.Empty || row.Version.Revision <= 0
             || row.Envelope.Length is <= NonceBytes + TagBytes or > MaximumEnvelopeBytes)
             return null;
         byte[] payload = new byte[row.Envelope.Length - NonceBytes - TagBytes];
         try {
             if (!Open(row.Envelope, payload, row.Version, row.Kind, row.Schema)) return null;
-            var address = JsonSerializer.Deserialize(payload, AddressVaultJson.Default.AddressRecord);
-            return address?.Id == row.Version.Id ? address.Validated() : null;
-        } catch (Exception error) when (error is JsonException or Rejected) {
-            return null;
-        } finally {
-            CryptographicOperations.ZeroMemory(payload);
-        }
-    }
-
-    #endregion
-
-    #region Actions - Cards
-
-    internal byte[] SealCard(LoginVaultRevision version, CardRecord card) {
-        byte[] payload = JsonSerializer.SerializeToUtf8Bytes(card, CardVaultJson.Default.CardRecord);
-        try {
-            return Seal(payload, version, LoginVaultRecordKind.Card, Schema);
-        } finally {
-            CryptographicOperations.ZeroMemory(payload);
-        }
-    }
-
-    internal CardRecord? OpenCard(LoginVaultRow row) {
-        if (row.Kind != LoginVaultRecordKind.Card || row.Schema != Schema || row.Version.Id == Guid.Empty
-            || row.Version.Owner != Guid.Empty || row.Version.Revision <= 0
-            || row.Envelope.Length is <= NonceBytes + TagBytes or > MaximumEnvelopeBytes)
-            return null;
-        byte[] payload = new byte[row.Envelope.Length - NonceBytes - TagBytes];
-        try {
-            if (!Open(row.Envelope, payload, row.Version, row.Kind, row.Schema)) return null;
-            var card = JsonSerializer.Deserialize(payload, CardVaultJson.Default.CardRecord);
-            return card?.Id == row.Version.Id && card.SecurityCode is null ? card.Validated() : null;
+            return JsonSerializer.Deserialize(payload, kind.Json) is { } record && kind.Id(record) == row.Version.Id
+                ? kind.Opened(record) : null;
         } catch (Exception error) when (error is JsonException or Rejected) {
             return null;
         } finally {

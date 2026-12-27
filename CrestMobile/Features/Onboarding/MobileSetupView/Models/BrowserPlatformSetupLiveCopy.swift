@@ -15,11 +15,13 @@ struct BrowserPlatformSetupLiveCopy: Identifiable {
 
     // MARK: - Initializers
 
-    /// A copy over `store`, whose pages keep no website data.
+    /// A copy over `store`, whose pages keep no website data and whose bar and
+    /// layout are Crest's own.
     init(store: BrowserStore) {
         self.store = store
+        _ = try? store.core.send(AdoptBarLayout())
+        _ = try? store.core.send(AdoptTouchLayout(hasSystemColumn: MobileFoldingDevice.shared.folds))
         pages = MobileBrowserPageStore(browser: store, usesEphemeralWebsiteDataStores: true)
-        store.tabLinkProvider = pages
         store.tabCopying = pages
     }
 }

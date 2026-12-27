@@ -6,6 +6,11 @@ import WebKit
 final class BrowserPictureInPictureContentBridge: NSObject, WKScriptMessageHandler {
     static let shared = BrowserPictureInPictureContentBridge()
     static let contentWorld = WKContentWorld.world(name: "CrestPictureInPicture")
+    static let source = BrowserPageScript(
+        "picture-in-picture",
+        values: ["/*__CREST_MEDIA_PLAYER_POLICY__*/": BrowserPageScript.mediaPlayerPolicy.source]
+    ).source
+
     private let installedControllers = NSHashTable<WKUserContentController>.weakObjects()
     private let pages = NSMapTable<WKWebView, BrowserPictureInPicturePageController>.weakToWeakObjects()
 
@@ -15,7 +20,7 @@ final class BrowserPictureInPictureContentBridge: NSObject, WKScriptMessageHandl
         controller.add(self, contentWorld: Self.contentWorld, name: "crestPictureInPicture")
         controller.addUserScript(
             WKUserScript(
-                source: BrowserPictureInPictureScript.source, injectionTime: .atDocumentStart,
+                source: Self.source, injectionTime: .atDocumentStart,
                 forMainFrameOnly: false, in: Self.contentWorld
             ))
     }

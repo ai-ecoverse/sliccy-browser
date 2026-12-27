@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record SetLinkBehavior(LinkBehavior Behavior, bool IsOn) : LinkIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseLinks(turn.Changes, links => Behavior.Setting(links, IsOn));
 
     #endregion

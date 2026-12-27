@@ -95,11 +95,8 @@ struct BrowserSidebarPresentation: Hashable, Sendable {
         return max(0, windowCornerRadius - floatingCardInset)
     }
 
-    func reservedWidth(
-        for sidebarWidth: CGFloat,
-        whileApproachingDock: Bool = false
-    ) -> CGFloat {
-        reservesSidebarWidth || whileApproachingDock ? sidebarWidth : 0
+    func reservedWidth(for sidebarWidth: CGFloat) -> CGFloat {
+        reservesSidebarWidth ? sidebarWidth : 0
     }
 
     // MARK: - Actions - Toggle

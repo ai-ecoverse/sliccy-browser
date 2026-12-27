@@ -1,0 +1,602 @@
+/* The window's chrome as its layout gives it (WindowLayout): a side beside the
+   page, and bars along the page's top and bottom, with the window's own
+   buttons in the corner. The core says how much room each takes; the page
+   stands in what is left. */
+.browser-window.main-chrome {
+    /* With nothing over it, the page keeps the window's border. */
+    --page-top: max(var(--title-bar-height), calc(var(--window-inset) - var(--page-seam)));
+    padding-right: calc(var(--window-inset) + var(--far-side));
+    padding-bottom: calc(var(--window-inset) + var(--bottom-bar-height));
+    --sidebar-card-top: max(var(--sidebar-card-inset), var(--title-bar-height));
+}
+
+.browser-window.main-chrome.has-no-side {
+    grid-template-columns: 0 minmax(0, 1fr);
+    column-gap: 0;
+    padding-left: var(--window-inset);
+}
+
+.browser-window.main-chrome.sidebar-right {
+    padding-right: 0;
+    padding-left: calc(var(--window-inset) + var(--far-side));
+}
+
+.browser-window.main-chrome.sidebar-right:not(.sidebar-reserved) {
+    padding-right: var(--window-inset);
+}
+
+/* Docked, the side reaches the window's top and bottom wherever the corner
+   there is its own. */
+.main-chrome > .sidebar-slot.docked {
+    margin-top: calc(var(--side-top) - var(--page-top));
+    margin-bottom: calc(var(--side-bottom) - var(--bottom-bar-height));
+    padding-top: 0;
+}
+
+.main-chrome > .sidebar-slot:is(.floating, .collapsed) {
+    padding-top: 0;
+}
+
+.main-chrome > .sidebar-card-shadow.docked {
+    top: var(--side-top);
+}
+
+.main-chrome > .title-bar {
+    position: absolute;
+    /* Its place is the window's, not the grid's. */
+    grid-area: auto;
+    top: 0;
+    margin: 0;
+    z-index: 2;
+}
+
+.title-bar-controls {
+    position: absolute;
+    top: 0;
+}
+
+.title-bar-corner {
+    position: absolute;
+    top: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: var(--crest-space-small);
+    padding-inline-start: var(--crest-space-small);
+}
+
+.main-chrome > .title-bar > .title-bar-leading {
+    flex: 1;
+}
+
+/* The side across from the sidebar, beside the page. */
+.far-side {
+    position: absolute;
+    right: 0;
+    z-index: 2;
+    display: flex;
+    color: var(--fg);
+}
+
+.far-side.leading {
+    right: auto;
+    left: 0;
+}
+
+.side-panel {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    box-sizing: border-box;
+    padding-bottom: var(--crest-space-small);
+}
+
+.side-room {
+    flex: 1 1 0;
+}
+
+/* Pieces side by side down a side, on the side's columns. */
+.side-line {
+    display: grid;
+    flex: none;
+    grid-template-columns: repeat(var(--line-columns), minmax(0, 1fr));
+    column-gap: var(--line-gap);
+    min-height: 0;
+}
+
+.side-spot {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* What grows down a side shares what the side leaves by its weight. */
+.sidebar .grows-down,
+.side-line:has(> .side-spot > .grows-down) {
+    flex: var(--piece-weight, 1) 1 0;
+    min-height: 0;
+}
+
+/* One of the Space's own pieces in its page. */
+.space-piece {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--crest-space-small);
+    min-width: 0;
+    min-height: 0;
+}
+
+.space-piece:not(:has(> .sidebar-pinned-band > *, > :not(.sidebar-pinned-band))) {
+    display: none;
+}
+
+.layout-piece.column:not(:has(*)) {
+    display: none;
+}
+
+.pins-lodging {
+    display: contents;
+}
+
+.layout-piece:has(> .pins-place:empty) {
+    display: none;
+}
+
+.sidebar.pins-place {
+    padding: 0;
+}
+
+.layout-piece.rail:has(> .pins-place) {
+    align-self: stretch;
+}
+
+.pins-place.rail {
+    flex: 1;
+}
+
+.layout-corner {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    box-sizing: border-box;
+}
+
+.layout-corner.bottom {
+    top: auto;
+    bottom: 0;
+}
+
+.layout-corner.trailing {
+    right: 0;
+    left: auto;
+}
+
+/* A bar: one row or two, the first as tall as the title bar. */
+.layout-bar {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--crest-space-small);
+    min-width: 0;
+    padding-inline: var(--crest-space-small);
+    color: var(--fg);
+    -webkit-app-region: drag;
+}
+
+.bottom-bar {
+    position: absolute;
+    bottom: 0;
+    z-index: 2;
+}
+
+/* The first row stands in the band the window's own buttons stand in, the
+   next a field and the room between rows below it. */
+.layout-bar-rows {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    height: 100%;
+}
+
+:is(.layout-bar-rows, .layout-corner) > .layout-row {
+    flex: none;
+    height: 52px;
+}
+
+.layout-bar-rows > .layout-row + .layout-row {
+    height: 36px;
+    margin-top: -6px;
+}
+
+.layout-row {
+    display: flex;
+    align-items: center;
+    gap: var(--crest-space-small);
+    min-width: 0;
+}
+
+.sidebar > .layout-row,
+.sidebar-title-row > .layout-row {
+    flex: none;
+    height: 48px;
+}
+
+.sidebar-title-row,
+.sidebar-title-room {
+    order: -1;
+    flex: none;
+    margin-top: calc(-1 * var(--crest-space-small));
+}
+
+/* What stands in a row takes the pointer; the room between moves the window. */
+.layout-piece {
+    display: flex;
+    flex: none;
+    align-items: center;
+    min-width: 0;
+}
+
+.layout-piece > * {
+    -webkit-app-region: no-drag;
+}
+
+/* One that may stand narrower than its units gives way as its row runs short. */
+.layout-piece.row.gives-way {
+    flex-shrink: 1;
+}
+
+.layout-piece.grows {
+    flex: 1 1 0;
+}
+
+/* A piece with nothing to show, such as the widgets while nothing plays, takes no room. */
+.layout-piece.row:empty:not(.grows) {
+    display: none;
+}
+
+.layout-piece.column {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+}
+
+.layout-piece.row > * {
+    flex: 1;
+    min-width: 0;
+}
+
+.layout-piece.rail {
+    align-self: center;
+    justify-content: center;
+}
+
+/* Buttons that stand together, each in the cell the core gives it. */
+.layout-actions {
+    position: relative;
+    flex: none;
+}
+
+.layout-piece.row > .layout-actions {
+    flex: none;
+}
+
+.layout-cell {
+    position: absolute;
+    display: grid;
+}
+
+.layout-cell > *,
+.layout-cell .chrome-button,
+.layout-cell .site-control-trigger {
+    width: 100%;
+    height: 100%;
+}
+
+.site-controls-piece {
+    position: relative;
+}
+
+/* A button in the address field, as large as the field's own. */
+.address-held {
+    flex: none;
+    -webkit-app-region: no-drag;
+}
+
+.layout-row .space-strip {
+    height: 36px;
+    margin: 0;
+}
+
+.layout-piece .app-menu-button {
+    gap: 3px;
+    padding: 0;
+    justify-content: center;
+}
+
+/* The Space's tabs across a bar: the sidebar's list, its rows side by side. */
+.sidebar.across {
+    height: 30px;
+    padding: 0;
+    --tab-chip-width: 200px;
+}
+
+.sidebar.across > .space-pages {
+    margin: 0;
+}
+
+.sidebar.across .space-page {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--crest-space-small);
+    padding: 0;
+}
+
+.sidebar.across :is(.space-header, .sidebar-more-tabs, .current-tabs-clear) {
+    display: none;
+}
+
+.sidebar.across :is(.tab-list-scroll, .tab-list) {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+}
+
+.sidebar.across .tab-list {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--crest-space-extraSmall);
+    padding: 0;
+    overflow: auto hidden;
+}
+
+.sidebar.across :is(.tab-section, .sidebar-outline, .folder-section, .split-card) {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: var(--crest-space-extraExtraSmall);
+}
+
+.sidebar.across .tab-list > .tab-section.current-tabs,
+.sidebar.across .tab-list > .tab-section.current-tabs:first-child {
+    margin: 0;
+}
+
+.sidebar.across .tab-list > .tab-section > .current-tabs-divider {
+    flex: none;
+    width: 1px;
+    height: 16px;
+    margin: 0 var(--crest-space-extraSmall);
+    padding: 0;
+    background: var(--surface-border);
+}
+
+.sidebar.across .current-tabs-line {
+    display: none;
+}
+
+.sidebar.across .sidebar-row {
+    flex: 0 1 var(--tab-chip-width);
+    width: var(--tab-chip-width);
+    min-width: 32px;
+    height: 30px;
+    min-height: 30px;
+    margin: 0;
+    padding-inline: 9px 6px;
+}
+
+/* A folder or group in a strip is as wide as its name, then everything it shows. */
+.sidebar.across .folder-row {
+    flex: none;
+    width: auto;
+    max-width: var(--tab-chip-width);
+}
+
+.sidebar.across .tab-section[data-list-folder]:not([data-list-folder=""]) {
+    padding-bottom: 0;
+}
+
+/* A group's heading wears a folder's artwork in a strip or down a rail; in a full sidebar it is its name alone. */
+.group-row:not(:is(.sidebar.across, .sidebar.rail) .group-row) > .folder-artwork {
+    display: none;
+}
+
+/* The slot a lift makes stands beside the chip it goes before, not above it. */
+.sidebar.across :is(.sidebar-row, .split-card)::before,
+.sidebar.across .tab-section::after {
+    inset: 0 auto;
+    width: max(0px, calc(var(--sidebar-drop-room, 0px) - 2 * var(--crest-space-extraSmall)));
+    height: 100%;
+}
+
+.sidebar.across :is(.sidebar-row, .split-card)::before {
+    right: calc(100% + var(--crest-space-extraSmall));
+}
+
+.sidebar.across .tab-section::after {
+    left: calc(100% + var(--crest-space-extraSmall));
+}
+
+.sidebar.across .new-tab-row {
+    order: 1;
+    flex: none;
+    width: 30px;
+}
+
+.sidebar.across .new-tab-row .row-title {
+    display: none;
+}
+
+.sidebar.across .pinned-grid {
+    display: flex;
+    gap: var(--crest-space-extraExtraSmall);
+}
+
+.sidebar.across :is(.pinned-tile, .pin-gap) {
+    flex: none;
+    width: 32px;
+    height: 30px;
+}
+
+/* Down a rail each row is its icon alone. */
+.sidebar.rail :is(.space-header, .current-tabs-clear) {
+    display: none;
+}
+
+.sidebar.rail .sidebar-row {
+    justify-content: center;
+    padding-inline: 0;
+}
+
+.sidebar.rail .sidebar-row > :is(.row-title, .row-close, .saved-location-indicator) {
+    display: none;
+}
+
+.sidebar.across :is(.library-slide, .library-slide-track, .library-slide-lane) {
+    height: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.sidebar.across .library-slide-lane {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--crest-space-small);
+}
+
+.sidebar.across .sidebar-pinned-band {
+    flex: none;
+    margin: 0;
+    padding: 0;
+}
+
+/* The Library's own sidebar, where no side holds the Space's tabs for it to cover. */
+.library-panel {
+    position: absolute;
+    z-index: 4;
+    top: calc(var(--title-bar-height) + var(--sidebar-card-inset));
+    bottom: calc(var(--bottom-bar-height) + var(--sidebar-card-inset));
+    left: var(--sidebar-card-inset);
+    display: flex;
+    flex-direction: column;
+    padding: var(--crest-space-small);
+    box-sizing: border-box;
+    border-radius: var(--sidebar-card-radius);
+    box-shadow: 8px 8px 56px rgb(0 0 0 / 0.3);
+    overflow: hidden;
+    isolation: isolate;
+    -webkit-app-region: no-drag;
+}
+
+.library-panel.trails {
+    left: auto;
+    right: var(--sidebar-card-inset);
+}
+
+/* A bar that hides off its edge lies over the page, on the window's own ground. */
+.main-chrome > .hiding-bar {
+    z-index: 12;
+    isolation: isolate;
+    box-shadow: var(--crest-elevation-panel);
+}
+
+.main-chrome > .hiding-bar[inert] {
+    box-shadow: none;
+    -webkit-app-region: initial;
+}
+
+.bar-ground,
+.bar-ground-window {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    /* Chromium keeps an element's drag area past what clips it. */
+    -webkit-app-region: initial;
+}
+
+.bar-ground {
+    z-index: -1;
+    overflow: hidden;
+    background: var(--crest-canvas);
+}
+
+.bar-ground-window {
+    bottom: auto;
+    height: 100vh;
+}
+
+.bottom-bar > .bar-ground > .bar-ground-window {
+    top: auto;
+    bottom: 0;
+}
+
+.edge-reach {
+    position: absolute;
+    z-index: 12;
+    -webkit-app-region: no-drag;
+}
+
+.edge-reach:is(.top, .bottom) {
+    right: 0;
+    left: 0;
+    height: var(--reach-depth);
+}
+
+.edge-reach:is(.leading, .trailing) {
+    top: 0;
+    bottom: 0;
+    width: var(--reach-depth);
+}
+
+.edge-reach.top {
+    top: 0;
+}
+
+.edge-reach.bottom {
+    bottom: 0;
+}
+
+.edge-reach.leading {
+    left: 0;
+}
+
+.edge-reach.trailing {
+    right: 0;
+}
+
+/* A page gets the pointer's moves in its own renderer, so the interface takes them until the pointer leaves the bar. */
+.main-chrome:has(> .hiding-bar.tracking-retreat)
+    > .space-content:not(.moving)
+    > .space-content-page:not([aria-hidden])
+    > .page-columns:has(.page-card:not(.still) embed.page-frame)::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    -webkit-app-region: initial;
+}
+
+.layout-row-more {
+    flex: none;
+    -webkit-app-region: no-drag;
+}
+
+/* What it holds draws in the panel's ink rather than the Space's. */
+.layout-row-folded {
+    --fg: var(--prompt-ink);
+    --fg-secondary: var(--prompt-ink-secondary);
+    --surface: var(--site-tile-hover);
+}
+
+.layout-row-folded .layout-row {
+    padding: var(--crest-space-small);
+}

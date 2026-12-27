@@ -4,9 +4,12 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.PaletteFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class PaletteMatchesTests {
     #region Actions - Typed palette
 
     /// The ranker still leads with its best match. Tab uses a shortcut before a suffix
@@ -120,25 +123,64 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal("https://www.google.com/search?q=fresh%20coffee", Assert.IsType<PaletteAddressTarget>(search.Commit.Target).Address);
     }
 
-    /// Local aliases may rename and find entries, but cannot offer an unavailable command.
+    /// The words a platform hands over once rename and find entries in every
+    /// search beside their English names, but cannot offer an unavailable
+    /// command.
     [Fact]
-    public void LocalizedPaletteAliasesUseTheOfferedCatalog() {
+    public void WordsHandedOverOnceNameAndFindTheOfferedCatalog() {
         var (session, space) = PaletteSession([]);
         using var device = new TestDevice(session);
         var window = device.Open(space);
         var origin = new PaletteOrigin(window, space, device.Tab(window, space), null, PaletteSurface.Location);
-        var aliases = new PaletteTextAliases([
-            new(ShortcutCommand.ShowHistory, "Afficher le journal", "Présentation"),
-            new(ShortcutCommand.FindNext, "Journal suivant", "Modification")
-        ], [new(SettingsDestination.Search, "Recherche", "commandes de recherche")]);
+        device.Send(new UseCatalogWords(new([
+            new(BrowserCommand.ShowHistory, "Afficher le journal", "Bibliothèque", "pages visitées"),
+            new(BrowserCommand.FindNext, "Journal suivant", "Page", "")
+        ], [new(CommandTag.CleanUp, "Nettoyage", "ranger")], [new(KeyName.Command, "commande")], [new(FixedShortcut.Quit, "Quitter Crest")], "aucun",
+            [new(SettingsDestination.Search, "Recherche", "commandes de recherche")])));
 
-        var commands = Ranked(device.Query(new LocalizedPaletteMatches(Matching(origin, "journal"), aliases)));
-        Assert.Contains(commands, row => row.Row.Command == ShortcutCommand.ShowHistory && row.Row.Title == "Afficher le journal");
-        Assert.DoesNotContain(commands, row => row.Row.Command == ShortcutCommand.FindNext);
-
-        var settings = Ranked(device.Query(new LocalizedPaletteMatches(Matching(origin, "commandes de recherche"), aliases)));
-        var destination = Assert.Single(settings, row => row.Row.SettingsPage == SettingsDestination.Search.Name);
+        IReadOnlyList<PaletteRankedRow> Found(string text) => Ranked(device.Query(Matching(origin, text)));
+        foreach (var text in new[] { "journal", "visitees", "show history" })
+            Assert.Contains(Found(text), row => row.Row.Command == BrowserCommand.ShowHistory && row.Row.Title == "Afficher le journal");
+        Assert.DoesNotContain(Found("journal"), row => row.Row.Command == BrowserCommand.FindNext);
+        var destination = Assert.Single(Found("commandes de recherche"), row => row.Row.SettingsPage == SettingsDestination.Search.Name);
         Assert.Equal(SettingsDestination.Search, Assert.IsType<PaletteSettingsMove>(destination.Primary.Move).Destination);
+
+        IReadOnlyList<CommandMatch> Shortcuts(string text) => device.Query(new FindShortcuts(text, ShortcutFilter.Everything)).Matches;
+        Assert.Contains(new CommandMatch(BrowserCommand.ClearOtherTabs, "Nettoyage"), Shortcuts("nettoyage"));
+        Assert.Equal([BrowserCommand.SelectTab3], Shortcuts("select tab 3").Select(match => match.Command));
+        Assert.Equal([BrowserCommand.ShowHistory], Shortcuts("commande y").Select(match => match.Command));
+        Assert.Equal([FixedShortcut.Quit], device.Query(new FindShortcuts("quitter", ShortcutFilter.SetBySystem)).Fixed);
+    }
+
+    /// A section's name lists the whole section among the shortcuts, without
+    /// a note on each row, and a key is found by its short form.
+    [Fact]
+    public void AShortcutIsFoundByItsSectionAndByAKeysShortForm() {
+        using var app = new CrestApp();
+        IReadOnlyList<CommandMatch> Listed(string text) => app.Query(new FindShortcuts(text, ShortcutFilter.Everything)).Matches;
+        var offered = Listed("").Select(match => match.Command).ToList();
+        foreach (var section in new[] { CommandSection.Library, CommandSection.CopyAndShare, CommandSection.Privacy }) {
+            var found = Listed(section.Title.ToLowerInvariant()).Where(match => match.Command.Section == section).ToList();
+            Assert.Equal(offered.Where(command => command.Section == section), found.Select(match => match.Command));
+            Assert.All(found, match => Assert.Null(match.FoundBy));
+        }
+        Assert.Equal(Listed("command y"), Listed("cmd y"));
+    }
+
+    /// Every search of commands leaves out a name that only holds the letters
+    /// typed scattered, once another is named, and finds it where none is.
+    [Fact]
+    public void LettersScatteredInANameFindItOnlyWhereNothingIsNamed() {
+        using var app = new CrestApp();
+        var layout = LayoutFixtures.Layout(app.Send(new AdoptDeviceLayout()));
+        IEnumerable<BrowserCommand> Offered(string text) =>
+            app.Query(new OfferLayoutActions(layout, text)).Sections.SelectMany(section => section.Actions).Select(offer => offer.Command);
+        IEnumerable<BrowserCommand> Listed(string text) =>
+            app.Query(new FindShortcuts(text, ShortcutFilter.Everything)).Matches.Select(match => match.Command);
+        foreach (var found in new[] { Offered("histor"), Listed("histor") }) Assert.Equal([BrowserCommand.ShowHistory], found);
+        foreach (var found in new[] { Offered("htlbr"), Listed("htlbr") }) Assert.Contains(BrowserCommand.ToggleTranslationToolbar, found);
+        // The best found leads, whatever its section's place.
+        Assert.Equal(BrowserCommand.ShowDownloads, Offered("down").First());
     }
 
     /// A preview ranks for the Space's remembered card, which it lists as the Start Page shown in its place does, and cannot
@@ -191,7 +233,7 @@ public sealed partial class BrowserContractsTests {
     [InlineData(true)]
     [InlineData(false)]
     public void PaletteCommandLearnsInItsOriginSpaceAfterAcceptance(bool archivesTab) {
-        var command = archivesTab ? ShortcutCommand.ArchiveTab : ShortcutCommand.ShowHistory;
+        var command = archivesTab ? BrowserCommand.ArchiveTab : BrowserCommand.ShowHistory;
         var tab = Guid.NewGuid();
         var (session, spaceId) = PaletteSession([OpenTab(tab, "Notes", "https://notes.example/")]);
         var clock = new TestClock(DateTimeOffset.UtcNow);
@@ -373,6 +415,7 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(new LoadPage(blank, "https://destination.example"), binding.Commands[^1]);
         Assert.Equal(start, device.Tab(window, space));
         Assert.True(device.Authority.Current.ViewedSpace(space)!.Tabs.Single(candidate => candidate.Id == start).IsStartPage);
+        Assert.Contains(BrowserCommand.DuplicateTab, device.Shown(window).UnavailableCommands);
 
         device.Report(new NavigationStarted(blank, "https://destination.example/", SameDocument: false));
 
@@ -380,6 +423,10 @@ public sealed partial class BrowserContractsTests {
         Assert.False(tab.IsStartPage);
         Assert.Equal("https://destination.example/", tab.Url);
         Assert.Single(binding.Commands, command => command is LoadPage);
+        // New tabs go on top, wherever the Start Page stood.
+        Assert.Equal(start, device.Authority.Current.ViewedSpace(space)!.Tabs[0].Id);
+        // The commands follow the page as soon as the tab has it.
+        Assert.DoesNotContain(BrowserCommand.DuplicateTab, device.Shown(window).UnavailableCommands);
     }
 
     /// The Start Page gives its tab only the address its pick loads, at the page's first start. A document the page
@@ -659,14 +706,6 @@ public sealed partial class BrowserContractsTests {
         device.Report(new NavigationFailed(pickedPage, failure));
         Assert.Equal(new LoadPage(pickedPage, target.HttpFallback), binding.Commands[^1]);
     }
-
-    /// Asks the typed palette to rank an ordinary edit.
-    private static PaletteMatches Matching(PaletteOrigin origin, string text) =>
-        new(origin, text, new PaletteUnfiltered(), AllowsCompletion: true, Pasteboard: null, Remote: null);
-
-    /// The rows in their keyboard order.
-    private static IReadOnlyList<PaletteRankedRow> Ranked(PaletteFrame frame) =>
-        [.. frame.Groups.SelectMany(group => group.Rows)];
 
     #endregion
 }

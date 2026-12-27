@@ -6,6 +6,11 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.PaletteFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// Link preferences are device state: the device store keeps them beside the
@@ -13,7 +18,7 @@ namespace CrestCore.Tests;
 /// another app hands a window never opens a locked Space, whatever preference
 /// names it, and a link followed from a page goes where its tab, its Peek and
 /// the preferences send it.
-public sealed partial class BrowserContractsTests {
+public sealed class LinkPreferenceTests {
     private static LinkPreferences Links(IReadOnlyList<Change> changes) =>
         Assert.Single(changes.OfType<LinkPreferencesChanged>()).Preferences;
 
@@ -231,6 +236,54 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(new ExternalLinkPlacement(null, false, false, null, false), Route("https://example.com/a"));
     }
 
+    /// With one window per Space, a link meant for a Space opens in the window
+    /// that shows it, even behind another window, and only a link for a Space
+    /// no window shows takes the frontmost.
+    [Fact]
+    public void ALinkFromAnotherAppOpensInTheWindowThatShowsItsSpace() {
+        var session = GuardedSession(withOpenSecondSpace: true);
+        var (app, _, _, workspace, front) = PageHost(session);
+        using var disposal = app;
+        var mine = Identity(session).Space;
+        var agents = SpaceId(session["spaces"]![1]!);
+        TestGrants.Unlock(app.Send, workspace, mine);
+        app.Send(new ShowSpace(front, agents));
+        var behind = Guid.NewGuid();
+        app.Send(new OpenWindow(behind, workspace, Saved: false, null, mine, [], RestoresTabs: true));
+        ExternalLinkPlacement Route() => app.Query(new RouteExternalLink([front, behind], "https://example.org/"));
+
+        app.Send(new ChooseExternalLinkDestination(ExternalLinkDestination.ChosenSpace, mine));
+        Assert.Equal(new ExternalLinkPlacement(mine, false, false, behind, false), Route());
+        app.Send(new ChooseExternalLinkDestination(ExternalLinkDestination.MostRecentSpace, SpaceId: null));
+        Assert.Equal(new ExternalLinkPlacement(agents, false, false, front, false), Route());
+        app.Send(new ShowSpace(behind, agents));
+        app.Send(new ChooseExternalLinkDestination(ExternalLinkDestination.ChosenSpace, mine));
+        Assert.Equal(new ExternalLinkPlacement(mine, false, false, front, false), Route());
+    }
+
+    [Fact]
+    public void AKeptPageGoesToAWindowThatIsStillOpenOrToOneThatOpens() {
+        var session = GuardedSession(withOpenSecondSpace: true);
+        var (app, _, _, workspace, from) = PageHost(session);
+        using var disposal = app;
+        var mine = Identity(session).Space;
+        var agents = SpaceId(session["spaces"]![1]!);
+        TestGrants.Unlock(app.Send, workspace, mine);
+        app.Send(new ShowSpace(from, agents));
+        var other = Guid.NewGuid();
+        app.Send(new OpenWindow(other, workspace, Saved: false, null, agents, [], RestoresTabs: true));
+        ReopenedWindow Window(params Guid[] stacked) => app.Query(new WindowForKeptPage(mine, from, stacked));
+
+        Assert.Equal(new ReopenedWindow(from, OpensWindow: false), Window(other, from));
+        app.Send(new ShowSpace(other, mine));
+        Assert.Equal(new ReopenedWindow(other, OpensWindow: false), Window(from, other));
+        app.Send(new ShowSpace(other, agents));
+        app.Send(new CloseWindow(from));
+        Assert.Equal(new ReopenedWindow(other, OpensWindow: false), Window(other));
+        app.Send(new CloseWindow(other));
+        Assert.True(Window().OpensWindow);
+    }
+
     [Fact]
     public void ACopiedLinkLeavesOutWhatCrestAndTheMaintainedListCallTrackingUntilTheDeviceTurnsThatOff() {
         using var directory = new StorageDirectory();
@@ -266,7 +319,7 @@ public sealed partial class BrowserContractsTests {
 
             // What only the maintained list names stays until a copy of it arrives.
             Assert.Equal(story, Copied(story));
-            app.Send(new FilterDownloadFetched(FilterLibrary.LinkTrackingId, list, null, null));
+            app.Send(new FilterDownloadFetched(FilterCopies.LinkTrackingId, list, null, null));
             Assert.Equal(cleanedStory, Copied(story));
             Assert.Equal("https://shop.example/item?id=1", Copied("https://shop.example/item?id=1&src=feed"));
             Assert.Equal("https://keeps.example/?utm_source=news", Copied("https://keeps.example/?utm_source=news&fbclid=IwAR0"));

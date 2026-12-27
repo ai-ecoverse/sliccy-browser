@@ -15,7 +15,7 @@ public sealed record AdoptWindowRecords(byte[]? Records) : WindowIntent {
     /// store once, saving them before returning. Older records fold in the
     /// selection that release kept in the session. A device without a file,
     /// or one that adopted them before, publishes nothing.
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         Guid workspaceId;
         if (device.Storage is not { } target) return;
         lock (device.Gate) {

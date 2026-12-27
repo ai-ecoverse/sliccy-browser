@@ -1,16 +1,25 @@
 import SwiftUI
 
+/// A phone's bar over its page: the address, and the buttons the bar's layout
+/// stands either side of it.
 struct MobileCompactPageToolbar: View {
+    // MARK: - Variables
+
     let browser: BrowserStore
     let pageActions: MobileSelectedPageActionPort?
-    let downloadsAccess: MobileDownloadsMenuAccess?
+    /// The bar's buttons and what they act on, or nil where the address stands
+    /// alone.
+    let context: MobileBarContext?
+    /// Whether the bar has shrunk to the site's name.
+    let isShrunk: Bool
+    /// The end of the bar where the window's own buttons stand beside it, or
+    /// nil where none do.
+    var windowButtonsEdge: HorizontalEdge?
     @Binding var address: String
     @Binding var isAddressEditing: Bool
     let submitAddress: () -> Void
     let beginNewTab: () -> Void
-    let showTabViewer: () -> Void
-    let showHistory: () -> Void
-    let hideToolbar: () -> Void
+    let showToolbar: () -> Void
     /// The swipe through the shown Space's tabs this bar drives.
     let tabSwipe: MobileTabSwipe
     /// The bar may swipe through the shown Space's tabs and show its split's
@@ -20,6 +29,8 @@ struct MobileCompactPageToolbar: View {
     let swipeNeighbors: () -> SwipeNeighborTabs
     /// Shows the tab a swipe landed on.
     let showSwipedTab: (UUID) -> Void
+    /// The drag on the address that brings the tab viewer up.
+    let transition: MobileCompactChromeTransition
     let compactTransitionEnded: (CGSize) -> Void
     /// Opens the command palette over the address bar.
     var openPalette: (() -> Void)?
@@ -28,18 +39,14 @@ struct MobileCompactPageToolbar: View {
     var commandSurfaceNamespace: Namespace.ID?
     var commandPaletteHandoff = BrowserCommandPaletteHandoff.neither
 
-    /// Where Back, Forward and Tabs are: beside the address here, or in the
-    /// side toolbar, which leaves the address on its own over the page.
+    /// Where the bar's buttons are: beside the address here, or in the side
+    /// toolbar, which leaves the address on its own over the page.
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: MobileBrowserChromeLayout.compactToolbarSpacing) {
-            if !controlPlacement.movesControlsToToolbar {
-                GlassEffectContainer(spacing: 0) {
-                    MobilePageHistoryControls(pageActions: pageActions, showHistory: showHistory)
-                }
-            }
+        HStack(spacing: isShrunk ? 0 : MobileBrowserChromeLayout.compactToolbarSpacing) {
+            run(\.before, toward: .leading)
 
             MobileSplitBubbleBar(
                 cards: canSwipeTabs ? browser.shownCards : [],
@@ -47,44 +54,22 @@ struct MobileCompactPageToolbar: View {
                 swipe: tabSwipe,
                 favicons: browser.core.state.favicons,
                 profileID: browser.shownSpace?.profileID,
+                isGathered: isShrunk || isEdited,
                 step: stepTab
             ) {
-                MobileCompactAddressBar(
-                    browser: browser,
-                    text: $address,
-                    isEditing: $isAddressEditing,
-                    isSecure: PageSecurity.isSecure(
-                        page: pageActions?.activePage?.live, storedAddress: browser.shownTab?.url),
-                    progress: pageActions?.activePage?.estimatedProgress ?? 0,
-                    isLoading: pageActions?.activePage?.live.isLoading == true,
-                    pageActions: pageActions,
-                    downloadsAccess: downloadsAccess,
-                    hideToolbar: hideToolbar,
-                    reloadOrStop: reloadOrStop,
-                    transition: .revealTabViewer,
-                    transitionEnded: compactTransitionEnded,
-                    beginNewTab: beginNewTab,
-                    submit: submitAddress,
-                    stepTab: tabStep,
-                    openPalette: openPalette,
-                    isPaletteShown: isPaletteShown,
-                    commandSurfaceNamespace: commandSurfaceNamespace,
-                    commandPaletteHandoff: commandPaletteHandoff
-                )
-            }
-            .modifier(MobileTabSwipeShake(hits: tabSwipe.boundaryHits))
-
-            if !controlPlacement.movesControlsToToolbar {
-                GlassEffectContainer(spacing: 0) {
-                    MobileCompactIconButton(
-                        title: "Tabs",
-                        systemImage: "square.on.square",
-                        action: showTabViewer
-                    )
-                    .accessibilityIdentifier(BrowserMobileAccessibilityID.tabViewerButton)
+                if let context {
+                    addressBar.modifier(MobileBarPieceEditing(piece: .address, bar: context.bar, speaks: false))
+                } else {
+                    addressBar
                 }
             }
+            .modifier(CrestBoundaryShake(hits: tabSwipe.boundaryHits))
+
+            run(\.after, toward: .trailing)
         }
+        // An edit parts the buttons live, and shakes a bar it finds full.
+        .animation(CrestMotion.dragReorder.unlessReducingMotion(reduceMotion), value: context?.bar.layout)
+        .modifier(CrestBoundaryShake(hits: context?.bar.editing.refusals ?? 0))
         .labelStyle(.iconOnly)
         .font(
             .system(
@@ -97,19 +82,77 @@ struct MobileCompactPageToolbar: View {
             MobileBrowserChromeLayout.compactToolbarHorizontalPadding
         )
         .padding(
+            windowButtonsEdge == .trailing ? .trailing : .leading,
+            isShrunk || windowButtonsEdge == nil ? 0 : MobileBrowserChromeLayout.windowButtonsRoom
+        )
+        .padding(
             .vertical,
             MobileBrowserChromeLayout.compactToolbarVerticalPadding
         )
         .frame(maxWidth: .infinity)
         .modifier(
             MobileTabSwipeGesture(
-                swipe: tabSwipe, isEnabled: canSwipeTabs && !isAddressEditing, neighbors: swipeNeighbors,
-                land: showSwipedTab))
+                swipe: tabSwipe, isEnabled: canSwipeTabs && !isAddressEditing && !isEdited, neighbors: swipeNeighbors,
+                land: showSwipedTab)
+        )
+        // The editor under the bar takes its touches, and lasts while the
+        // buttons it moves come and go.
+        .allowsHitTesting(!isEdited)
     }
 
-    private func reloadOrStop() {
-        pageActions?.reloadOrStop()
+    // MARK: - Actions - Drawing
+
+    /// Whether the bar's editor is open, which has every touch on the bar.
+    private var isEdited: Bool { context?.bar.editing.isActive == true }
+
+    private var addressBar: some View {
+        MobileCompactAddressBar(
+            browser: browser,
+            text: $address,
+            isEditing: $isAddressEditing,
+            isSecure: PageSecurity.isSecure(
+                page: pageActions?.activePage?.live, storedAddress: browser.shownTab?.url),
+            progress: pageActions?.activePage?.estimatedProgress ?? 0,
+            isLoading: pageActions?.activePage?.live.isLoading == true,
+            pageActions: pageActions,
+            context: context,
+            isShrunk: isShrunk,
+            showToolbar: showToolbar,
+            transition: transition,
+            transitionEnded: isEdited ? { _ in } : compactTransitionEnded,
+            beginNewTab: beginNewTab,
+            submit: submitAddress,
+            stepTab: tabStep,
+            openPalette: openPalette,
+            isPaletteShown: isPaletteShown,
+            commandSurfaceNamespace: commandSurfaceNamespace,
+            commandPaletteHandoff: commandPaletteHandoff
+        )
     }
+
+    /// The buttons on one side of the address, which slide out toward `edge`
+    /// and leave their room as the bar shrinks.
+    @ViewBuilder
+    private func run(_ side: KeyPath<BarFitted, [BarPiece]>, toward edge: HorizontalEdge) -> some View {
+        if let context, !controlPlacement.movesControlsToToolbar, !context.fitted[keyPath: side].isEmpty {
+            MobileBarRun(pieces: context.fitted[keyPath: side], context: context)
+                .fixedSize()
+                .offset(x: isShrunk && !reduceMotion ? edge.outward(MobileBrowserChromeLayout.shrunkRunTravel) : 0)
+                .animation(reduceMotion ? CrestMotion.reducedMotionFade : CrestMotion.toolbar) {
+                    $0.opacity(isShrunk ? 0 : 1)
+                }
+                // As tall as the capsule too, which then rests where the bar's
+                // own edge is.
+                .frame(
+                    width: isShrunk ? 0 : nil, height: isShrunk ? MobileBrowserChromeLayout.capsuleHeight : nil,
+                    alignment: edge == .leading ? .leading : .trailing
+                )
+                .allowsHitTesting(!isShrunk)
+                .accessibilityHidden(isShrunk)
+        }
+    }
+
+    // MARK: - Actions - Stepping
 
     /// VoiceOver's way to the tab before or after, where the bar may swipe.
     private var tabStep: ((AdjacentDirection) -> Void)? {

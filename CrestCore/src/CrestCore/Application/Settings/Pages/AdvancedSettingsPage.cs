@@ -4,8 +4,7 @@ namespace CrestCore.Application;
 
 /// Advanced settings, as the Mac's `BrowserAdvancedSettingsPane` shows them:
 /// Setup actions, the route to Feature Flags where the platform and its
-/// engines offer it, and data portability where the platform supports import
-/// and export.
+/// engines offer it, and data portability.
 internal sealed class AdvancedSettingsPage() : SettingsPageDescription(Sections) {
     #region Static Variables
 
@@ -25,8 +24,7 @@ internal sealed class AdvancedSettingsPage() : SettingsPageDescription(Sections)
         ]),
         new(SettingsSection.ImportAndExport,
             [new SurfaceRowDescription(SettingsItem.DataPortability, SettingsSurface.DataPortability)],
-            footnotes: [SettingsFootnote.DataPortabilityExclusions],
-            offered: context => context.Platform.SupportsDataPortability)
+            footnotes: [SettingsFootnote.DataPortabilityExclusions])
     ];
 
     #endregion

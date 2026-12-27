@@ -13,7 +13,6 @@ struct BrowserQuickWindowAddressControl: View {
     @Binding var addressText: String
     @Binding var isAddressEditing: Bool
     let addressFocusRequest: Int
-    let commandSurfaceNamespace: Namespace.ID
     let commandPaletteHandoff: BrowserCommandPaletteHandoff
 
     @Environment(\.scenePhase) private var scenePhase
@@ -28,6 +27,7 @@ struct BrowserQuickWindowAddressControl: View {
                 spaces: model.availableSpaceModels.map(\.identity),
                 selectSpace: model.selectSpace
             )
+            .environment(\.browserWindowCommands, windowCommands)
             BrowserQuickWindowAddressSecurityIcon(
                 isSecure: model.page?.live.security.isSecure == true
             )

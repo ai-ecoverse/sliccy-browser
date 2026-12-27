@@ -11,7 +11,7 @@ namespace CrestCore.Contracts;
 public sealed record LoadAddress(Guid PageId, string Url) : PageIntent {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, PageTurn turn) =>
+    internal override void Apply(Pages pages, CoreTurn turn) =>
         Navigate.Load(pages, turn, PageId, (provider, showsInternalPages) =>
             AddressResolution.Held(Url, showsInternalPages) ?? AddressResolution.Loading(Url, provider, showsInternalPages),
             loadsHeldAddress: true);

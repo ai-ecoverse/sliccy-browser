@@ -11,7 +11,14 @@ internal static class AddressPresentation {
 
     internal static string OneLine(AddressRecord address) => Join(" · ",
         [Join(" ", [address.GivenName, address.FamilyName]), address.StreetLines.FirstOrDefault() ?? "",
-            Join(" ", [address.PostalCode, address.City])]);
+            Locality(address)]);
+
+    /// The city, region and postal code, in the order the address's country writes them.
+    private static string Locality(AddressRecord address) {
+        var country = Country.Coded(address.Country);
+        var region = country?.RegionNamed(address.Region)?.Code ?? address.Region;
+        return (country?.LocalityOrder ?? LocalityOrder.PostalCodeFirst).Line(address.City, region, address.PostalCode);
+    }
 
     internal static string Title(AddressRecord address) => string.IsNullOrWhiteSpace(address.Label)
         ? OneLine(address) : address.Label;

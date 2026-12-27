@@ -9,18 +9,13 @@ public sealed partial record SpaceBranding {
     /// How far the look's colors soften toward the ground.
     private const double RoomSoftening = 0.35;
 
-    /// The warm paper the room softens toward in the light, the Mac's `CrestBrandPalette.parchment`.
-    private static BrandColor Parchment { get; } = new(246 / 255.0, 238 / 255.0, 219 / 255.0);
-
-    /// The blue-gray the room softens toward in the dark, the Mac's `CrestBrandPalette.slate`.
-    private static BrandColor Slate { get; } = new(43 / 255.0, 58 / 255.0, 92 / 255.0);
-
     #endregion
 
     #region Actions - Setup
 
     /// The room this look colors, over parchment and over slate.
-    internal SetupRoomPaint SetupRoom() => new(OverParchment: Room(Parchment), OverSlate: Room(Slate));
+    internal SetupRoomPaint SetupRoom() =>
+        new(OverParchment: Room(DesignBrandPalette.Parchment.Brand), OverSlate: Room(DesignBrandPalette.Slate.Brand));
 
     /// The Background's colors softened toward `ground`, running along a line toward the Background's
     /// direction, whatever its own kind, as the room draws them.

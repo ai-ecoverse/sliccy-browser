@@ -23,7 +23,10 @@ struct BrowserUtilitySearchToolbar: View {
     var consumeFocusRequest: @MainActor (Int, BrowserUtilitySurface) -> Bool = { _, _ in false }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction: BrowserSidebarInteractionState?
     @FocusState private var isSearchFocused: Bool
+    /// What the sidebar knows this search by.
+    @State private var id = UUID()
     @State private var isMounted = false
     @State private var hasGrownCrest = false
 
@@ -37,7 +40,17 @@ struct BrowserUtilitySearchToolbar: View {
                     isMounted = true
                     focusSearchIfRequested()
                 }
-                .onDisappear { isMounted = false }
+                .onChange(of: isSearchFocused) { _, isFocused in
+                    if isFocused {
+                        sidebarInteraction?.beginSearching(in: id)
+                    } else {
+                        sidebarInteraction?.endSearching(in: id)
+                    }
+                }
+                .onDisappear {
+                    isMounted = false
+                    sidebarInteraction?.endSearching(in: id)
+                }
 
             #if os(macOS)
                 field
@@ -96,7 +109,7 @@ struct BrowserUtilitySearchToolbar: View {
             }
             .browserAddressFieldSurface(
                 metrics: metrics, progress: 0, isLoading: false, isEditing: isSearchFocused,
-                branding: space.branding)
+                ownAccent: space.paint.primary)
         } else {
             CrestSearchField(
                 text: $searchText, isFocused: $isSearchFocused, height: BrowserChromeLayout.addressHeight

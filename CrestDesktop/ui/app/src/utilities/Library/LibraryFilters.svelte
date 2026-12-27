@@ -3,6 +3,7 @@
 
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import type { Session } from "../../Session";
     import ChromeButton from "../../shell/ChromeButton.svelte";
     import { ChromeButtonPress } from "../../shell/ChromeButtonPress";
@@ -56,10 +57,10 @@
         type="button"
         class="chrome-button library-add"
         aria-label={model.filterLabel}
-        title={LibraryFiltersModel.add}
         data-testid="library-filters-add"
         onclick={(event) => model.open(event.currentTarget)}
         {@attach ChromeButtonPress.surface}
+        {@attach CommandTooltip.of(() => ({ title: LibraryFiltersModel.add }))}
     >
         <span class="heading">{LibraryFiltersModel.filters}</span><SymbolIcon name="plus.circle" size={14} />
     </button>
@@ -68,10 +69,10 @@
         <button
             type="button"
             class="chrome-button library-clear"
-            title={model.clearHelp}
             aria-label={model.clearTitle}
             onclick={(event) => model.confirm(event.currentTarget)}
             {@attach ChromeButtonPress.surface}
+            {@attach CommandTooltip.of(() => ({ title: model.clearHelp }))}
         >
             <SymbolIcon name="trash" size={13} /><span>{model.clearTitle}</span>
         </button>
@@ -143,9 +144,9 @@
                             type="button"
                             class="round back"
                             aria-label={LibraryFiltersModel.back}
-                            title={LibraryFiltersModel.back}
                             data-testid="library-filter-back"
                             onclick={() => model.back()}
+                            {@attach CommandTooltip.of(() => ({ title: LibraryFiltersModel.back }))}
                         >
                             <SymbolIcon name="chevron.left" role={glyphs.compactControl} />
                         </button>
@@ -159,10 +160,10 @@
                             type="button"
                             class="round apply"
                             aria-label={LibraryFiltersModel.applyRange}
-                            title={LibraryFiltersModel.applyRange}
                             data-testid="library-filter-apply-range"
                             disabled={!model.canApplyRange}
                             onclick={() => model.applyRange()}
+                            {@attach CommandTooltip.of(() => ({ title: LibraryFiltersModel.applyRange }))}
                         >
                             <SymbolIcon name="checkmark" role={glyphs.compactControl} />
                         </button>

@@ -18,6 +18,9 @@ public sealed record CredentialExportFile(string FileName, byte[] Contents) {
     /// The columns the file names in its first row.
     private static readonly IReadOnlyList<string> Headers = ["name", "url", "username", "password", "note", "otpauth"];
 
+    /// Usernames as a person sorts them, the same on every device.
+    private static readonly NumberedTextComparer UsernameOrder = new(CultureInfo.InvariantCulture.CompareInfo, CompareOptions.IgnoreCase);
+
     /// The most characters of the Space's name the file name keeps.
     private const int MaximumNameCharacters = 80;
 
@@ -30,7 +33,7 @@ public sealed record CredentialExportFile(string FileName, byte[] Contents) {
         ArgumentNullException.ThrowIfNull(query);
         var rows = query.Credentials
             .OrderBy(credential => credential.Origin.Spelling, StringComparer.Ordinal)
-            .ThenBy(credential => credential.Username, Comparer<string>.Create(CompareUsernames))
+            .ThenBy(credential => credential.Username, UsernameOrder)
             .ThenBy(credential => credential.Id.ToString("D"), StringComparer.Ordinal)
             .Select(credential => (IReadOnlyList<string>)[credential.DisplayName ?? credential.Origin.Host, credential.Origin.Spelling,
                 credential.Username, credential.Password, credential.Note, credential.OneTimeCodeLink ?? ""]);
@@ -70,11 +73,6 @@ public sealed record CredentialExportFile(string FileName, byte[] Contents) {
             or UnicodeCategory.LetterNumber or UnicodeCategory.OtherNumber => true,
         _ => false
     };
-
-    /// Usernames as a person sorts them: ignoring case, with runs of digits
-    /// compared as numbers.
-    private static int CompareUsernames(string? left, string? right) =>
-        string.Compare(left, right, CultureInfo.InvariantCulture, CompareOptions.IgnoreCase | CompareOptions.NumericOrdering);
 
     #endregion
 

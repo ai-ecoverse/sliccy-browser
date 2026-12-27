@@ -8,36 +8,56 @@ namespace CrestCore.Domain;
 public sealed partial class BrowserTabCollection {
     #region Actions - Closing
 
-    /// Archives the selected open tabs, and answers the tab the window shows
-    /// next: `fallback` in place of `shown` when it went, or none. Refused with
-    /// `CurrentTabsOnly` for a saved or pinned tab.
+    /// Archives the selected open tabs and every tab in the selected folders,
+    /// and answers the tab the window shows next: `fallback` in place of
+    /// `shown` when it went, or none. A saved folder goes with its tabs, which
+    /// are archived as deleted ones are, since only a deletion takes a saved
+    /// tab from every device; a folder of the open tabs goes once it is empty.
+    /// Refused with `CurrentTabsOnly` for a saved or pinned tab selected
+    /// outside a selected folder.
     public Guid? CloseSelected(ResolvedSelection selection, Guid? shown, Guid? fallback, DateTimeOffset now) {
-        RequireSelectedTabs(selection);
-        if (selection.Members.FirstOrDefault(tab => tab.Placement.IsDurable) is { } durable)
+        RequireWholeSplits(selection);
+        if (LooseTabs(selection).FirstOrDefault(tab => tab.Placement.IsDurable) is { } durable)
             throw new Rejected(new CurrentTabsOnly(durable.Id));
-        return DismissTabs(selection.MemberIds, shown, fallback, now, ArchiveReason.Closed, ensureSelection: false);
+        foreach (var kept in selection.Members.ToLookup(tab => tab.Placement.IsDurable, tab => tab.Id))
+            shown = DismissTabs([.. kept], shown, fallback, now, kept.Key ? ArchiveReason.Deleted : ArchiveReason.Closed,
+                ensureSelection: false);
+        folders.RemoveAll(folder => selection.Folders.Contains(folder.Id) && !folder.GoesWhenEmptied);
+        return shown;
     }
 
-    /// Deletes the selected tabs into the archive as open tabs, and answers the
-    /// tab the window shows next: `fallback` in place of `shown` when it went,
-    /// or none.
+    /// Deletes the selected tabs into the archive as open tabs, and the
+    /// selected folders with every tab in them, and answers the tab the window
+    /// shows next: `fallback` in place of `shown` when it went, or none.
     public Guid? DeleteSelected(ResolvedSelection selection, Guid? shown, Guid? fallback, DateTimeOffset now) {
-        RequireSelectedTabs(selection);
-        return DeleteIntoArchive(selection.MemberIds, shown, fallback, now);
+        RequireWholeSplits(selection);
+        var next = selection.Members.Count > 0 ? DeleteIntoArchive(selection.MemberIds, shown, fallback, now) : shown;
+        folders.RemoveAll(folder => selection.Folders.Contains(folder.Id));
+        return next;
     }
 
     #endregion
 
     #region Actions - Copying
 
-    /// Copies the selected tabs to the end of the open tabs, in order, and
-    /// answers each source with its copy. The copies of a split's members form
-    /// a split of their own that keeps the source split's name, icon and tint.
-    public IReadOnlyList<(Guid Source, Guid Copy)> DuplicateSelected(ResolvedSelection selection, IIdSource ids, DateTimeOffset now) {
+    /// Copies the selected tabs to the end of the open tabs, in order, or,
+    /// when `followsSources`, each after its own source, a split's together
+    /// after the whole split, in the source's folder of the open tabs while
+    /// `joinsFolder`. Answers each source with its copy, in order. The copies
+    /// of a split's members form a split of their own that keeps the source
+    /// split's name, icon and tint.
+    public IReadOnlyList<(Guid Source, Guid Copy)> DuplicateSelected(ResolvedSelection selection, bool followsSources, bool joinsFolder,
+        IIdSource ids, DateTimeOffset now) {
         RequireSelectedTabs(selection);
         List<(Guid Source, Guid Copy)> copies = [];
-        foreach (var tab in selection.Members)
-            copies.Add((tab.Id, DuplicateTab(tab.Id, ids, now, requestedIndex: tabs.Count).Id));
+        // Sources that share a place for their copies, as a split's members and
+        // saved tabs do, keep their order when the last of them goes there first.
+        foreach (var tab in followsSources ? selection.Members.Reverse() : selection.Members) {
+            var copy = DuplicateTab(tab.Id, ids, now, requestedIndex: followsSources ? InsertionIndexAfter(tab.Id) : tabs.Count);
+            if (followsSources && joinsFolder) JoinFolderOf(tab.Id, copy.Id, now, followsOrigin: true);
+            copies.Add((tab.Id, copy.Id));
+        }
+        if (followsSources) copies.Reverse();
         foreach (var group in SelectedGroups(selection)) {
             Guid[] copied = [.. selection.Members.Where(tab => tab.SplitGroupId == group)
                 .Select(tab => copies.Single(pair => pair.Source == tab.Id).Copy)];
@@ -56,12 +76,13 @@ public sealed partial class BrowserTabCollection {
     /// Joins the selected tabs to the split of `target`, or of the first
     /// selected tab, at member `index` and on, and answers the last tab that
     /// joined, or `shown` when none had to, with the copies made for saved or
-    /// pinned tabs. A split copied into new tabs keeps its name, icon and tint.
+    /// pinned tabs, or none where `inPlace` forms the split in a saved target's
+    /// own section. A split copied into new tabs keeps its name, icon and tint.
     /// Refused with `WebPagesOnly` for a Start Page target, and
     /// `SplitNeedsTwoTabs` or `SplitLimitReached` for a split that would be
     /// too small or too large.
     public (Guid? Shown, IReadOnlyList<(Guid Source, Guid Copy)> Copies) SplitSelected(ResolvedSelection selection, Guid? target,
-        int? index, Guid? shown, IIdSource ids, DateTimeOffset now) {
+        int? index, Guid? shown, IIdSource ids, DateTimeOffset now, bool inPlace = false) {
         RequireSelectedTabs(selection);
         var targetId = target ?? selection.MemberIds[0];
         if (Tab(targetId).Content.IsStartPage) throw new Rejected(new WebPagesOnly(targetId));
@@ -74,7 +95,7 @@ public sealed partial class BrowserTabCollection {
         var insertion = index;
         foreach (var id in selection.MemberIds.Where(id => !existing.Contains(id))) {
             var group = Tab(targetId).SplitGroupId;
-            var joined = JoinSplit(id, targetId, insertion, ids, now);
+            var joined = JoinSplit(id, targetId, insertion, ids, now, inPlace);
             copies.AddRange(joined.Copies);
             shown = joined.SelectedTab;
             var targetCopy = joined.Copies.FirstOrDefault(pair => pair.Source == targetId);
@@ -111,29 +132,45 @@ public sealed partial class BrowserTabCollection {
 
     #region Actions - Moving
 
-    /// Moves the selected tabs into `destination`, another Space's
+    /// Moves the selected tabs and folders into `destination`, another Space's
     /// organization, each to the end of its own section there, and answers the
-    /// tab each Space's window shows next. The window gives up `shown` for
-    /// `fallback` when it moved; when `follows`, the destination shows the
-    /// shown tab if it moved, or else the first moved tab. Refused with
-    /// `CannotMoveSplitAcrossSpaces` for a split member and `PinnedTabsFull`
-    /// when the destination cannot hold them all.
+    /// tab each Space's window shows next. A folder moves whole, as
+    /// `TransferFolderTo` moves it. The window gives up `shown` for `fallback`
+    /// when it moved; when `follows`, the destination shows the shown tab if it
+    /// moved, or else the first moved tab. Refused with
+    /// `CannotMoveSplitAcrossSpaces` for a split member selected outside a
+    /// selected folder, `PinnedTabsFull` when the destination cannot hold them
+    /// all, and as `TransferFolderTo` refuses.
     public (Guid? Shown, Guid? DestinationShown) MoveSelected(ResolvedSelection selection, BrowserTabCollection destination, Guid? shown,
-        Guid? fallback, Guid? destinationShown, bool follows, DateTimeOffset now) {
+        Guid? fallback, Guid? destinationShown, bool follows, IIdSource ids, DateTimeOffset now) {
         ArgumentNullException.ThrowIfNull(destination);
-        RequireSelectedTabs(selection);
-        if (selection.Members.FirstOrDefault(tab => tab.SplitGroupId is not null) is { } member)
+        RequireWholeSplits(selection);
+        if (LooseTabs(selection).FirstOrDefault(tab => tab.SplitGroupId is not null) is { } member)
             throw new Rejected(new CannotMoveSplitAcrossSpaces(member.Id));
         foreach (var placement in TabPlacement.All)
             RequireRoom(placement, destination.tabs.Count(tab => tab.Placement == placement)
                 + selection.Members.Count(tab => tab.Placement == placement));
-        var followed = shown is { } active && selection.Holds(active) ? active : selection.MemberIds[0];
-        foreach (var id in selection.MemberIds)
-            shown = TransferTo(destination, id, shown, fallback, null, null, null, afterSelection: false, destinationShown, now);
-        if (!follows) return (shown, destinationShown);
-        destination.Tab(followed).Activate(now);
-        return (shown, followed);
+        var followed = shown is { } active && selection.Holds(active) ? active : selection.MemberIds.Cast<Guid?>().FirstOrDefault();
+        if (selection.HoldsFolders) {
+            // Read before anything moves, as a moved folder is no longer known here.
+            (TabPlacement Section, ResolvedSelection Held)[] parts =
+                [.. TabPlacement.All.Select(placement => (placement, Within(selection, placement)))];
+            foreach (var part in parts.Where(part => part.Held.Roots.Count > 0))
+                shown = FileSelectedInto(destination, part.Held, part.Section, null, null, null, shown, fallback, ids, now);
+        } else {
+            foreach (var id in selection.MemberIds)
+                shown = TransferTo(destination, id, shown, fallback, null, null, null, afterSelection: false, destinationShown, now);
+        }
+        if (!follows || followed is not { } following) return (shown, destinationShown);
+        destination.Tab(following).Activate(now);
+        return (shown, following);
     }
+
+    /// The part of `selection` in `placement`'s section.
+    private ResolvedSelection Within(ResolvedSelection selection, TabPlacement placement) => new(
+        [.. selection.Roots.Where(root => (root.IsFolder ? KnownFolder(root.Id).Location : Tab(root.Id).Placement) == placement)],
+        selection.Folders.Where(id => KnownFolder(id).Location == placement).ToHashSet(),
+        [.. selection.Members.Where(tab => tab.Placement == placement)]);
 
     #endregion
 
@@ -169,42 +206,39 @@ public sealed partial class BrowserTabCollection {
         foreach (var id in selection.MemberIds) MoveTab(id, placement, null, before, leavesSplits, now);
     }
 
-    /// Makes a folder named `title` in `color` at the top level of
-    /// `placement`'s section, with an identity from `ids`, and moves the
-    /// selection into it: a selected folder moves in whole. A group holds
-    /// tabs alone, so making one refuses a selection holding folders.
-    public Guid FolderSelected(ResolvedSelection selection, TabPlacement placement, string title, BrandColor color, IIdSource ids,
+    /// Makes the folder `folder` named `title` in `color` at the top level of
+    /// `placement`'s section and moves the selection into it: a selected
+    /// folder moves in whole. A group holds tabs alone, so making one refuses
+    /// a selection holding folders.
+    public void FolderSelected(ResolvedSelection selection, Guid folder, TabPlacement placement, string title, BrandColor color,
         DateTimeOffset now, bool isGroup = false) {
         RequireWholeSplits(selection);
         if (isGroup) RequireSelectedTabs(selection);
         if (selection.HoldsFolders) {
-            var made = MakeFolder(placement, title, color, ids);
-            FileRoots(selection, placement, made, null, null, leavesSplits: false, now);
-            return made;
+            MakeFolder(folder, placement, title, color);
+            FileRoots(selection, placement, folder, null, null, leavesSplits: false, now, isNew: true);
+            return;
         }
         OrderSelected(selection.MemberIds);
-        var folder = MakeFolder(placement, title, color, ids, isGroup);
-        FileTabs(selection.MemberIds, placement, folder, now);
-        return folder;
+        MakeFolder(folder, placement, title, color, isGroup);
+        FileTabs(selection.MemberIds, placement, folder, now, isNew: true);
     }
 
-    /// Makes an open-tabs folder named `title` in `color` in the place of the
-    /// open tab `tabId`, with an identity from `ids`, and moves that tab and
-    /// then the selection into it. Refused with `InvalidFolderPlacement` when
+    /// Makes the open-tabs folder `folder` named `title` in `color` in the
+    /// place of the open tab `tabId`, and moves that tab and then the
+    /// selection into it. Refused with `InvalidFolderPlacement` when
     /// the tab is saved or pinned, in a folder or a split, a Start Page, or
     /// selected.
-    public Guid FolderSelectedAround(ResolvedSelection selection, Guid tabId, string title, BrandColor color, IIdSource ids,
+    public void FolderSelectedAround(ResolvedSelection selection, Guid folder, Guid tabId, string title, BrandColor color,
         DateTimeOffset now, bool isGroup = false) {
         RequireSelectedTabs(selection);
         if (selection.Holds(tabId)) throw new Rejected(new InvalidFolderPlacement());
         var target = Tab(tabId);
-        if (target.Placement.IsDurable || target.FolderId is not null || target.SplitGroupId is not null || target.Content.IsStartPage)
+        if (!target.Placement.HoldsFolders || target.FolderId is not null || target.SplitGroupId is not null
+            || target.Content.IsStartPage)
             throw new Rejected(new InvalidFolderPlacement());
-        Guid[] wrapped = [target.Id, .. selection.MemberIds];
-        OrderSelected(wrapped);
-        var folder = MakeFolder(TabPlacement.Current, title, color, ids, isGroup);
-        FileTabs(wrapped, TabPlacement.Current, folder, now);
-        return folder;
+        MakeFolder(folder, target.Placement, title, color, isGroup);
+        FileTabs([target.Id, .. selection.MemberIds], target.Placement, folder, now, inPlaceOf: target.Id, isNew: true);
     }
 
     /// Moves each selected root into `folder` or to the top level of
@@ -216,7 +250,7 @@ public sealed partial class BrowserTabCollection {
     /// sits elsewhere, and `FolderCycle` for a destination folder the
     /// selection holds.
     private void FileRoots(ResolvedSelection selection, TabPlacement placement, Guid? folder, Guid? before, Guid? beforeFolder,
-        bool leavesSplits, DateTimeOffset now) {
+        bool leavesSplits, DateTimeOffset now, bool isNew = false) {
         if (folder is { } parent && selection.Folders.Contains(parent)) throw new Rejected(new FolderCycle(parent));
         if (!placement.HoldsFolders || before is { } tab && selection.Holds(tab)
             || beforeFolder is { } sibling && selection.Folders.Contains(sibling))
@@ -244,19 +278,17 @@ public sealed partial class BrowserTabCollection {
                 folderAnchor = block.Root.Id;
                 tabAnchor = null;
             } else {
-                FileTabs(block.Tabs, placement, folder, now, tabAnchor, folderAnchor, leavesSplits);
+                FileTabs(block.Tabs, placement, folder, now, tabAnchor, folderAnchor, leavesSplits, isNew: isNew);
                 tabAnchor = block.Tabs[0];
                 folderAnchor = null;
             }
         }
     }
 
-    /// A new folder, or group, at the top level of `placement`'s section.
-    private Guid MakeFolder(TabPlacement placement, string title, BrandColor color, IIdSource ids, bool isGroup = false) {
-        var folder = ids.Next();
+    /// Makes the folder, or group, `folder` at the top level of `placement`'s section.
+    private void MakeFolder(Guid folder, TabPlacement placement, string title, BrandColor color, bool isGroup = false) {
         AddFolder(folder, title, placement, isGroup: isGroup);
         SetFolderColor(folder, color);
-        return folder;
     }
 
     /// Gathers the tabs `requested` names where the first of them is, in that order.
@@ -291,6 +323,10 @@ public sealed partial class BrowserTabCollection {
             if (tab.SplitGroupId is { } group && SplitMembers(tab.Id).Any(member => !selection.Holds(member.Id)))
                 throw new Rejected(new IncompleteSplit(group));
     }
+
+    /// The selected tabs that no selected folder holds.
+    private IEnumerable<BrowserTab> LooseTabs(ResolvedSelection selection) =>
+        selection.Roots.Where(root => !root.IsFolder).Select(root => Tab(root.Id));
 
     /// The splits the selected tabs belong to, in the order they come.
     private static IReadOnlyList<Guid> SelectedGroups(ResolvedSelection selection) =>

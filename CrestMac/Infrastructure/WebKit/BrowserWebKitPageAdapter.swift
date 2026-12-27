@@ -36,14 +36,7 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
     private let recoverGeolocationSystemAuthorization: BrowserGeolocationCoordinator.RecoverSystemAuthorization?
     private weak var page: BrowserPage?
     private var observations: Set<AnyCancellable> = []
-    private var credentialMessageProxy: BrowserScriptMessageProxy?
-    private var linkContextMessageProxy: BrowserScriptMessageProxy?
-    private var userActivityMessageProxy: BrowserScriptMessageProxy?
-    private var geolocationMessageProxy: BrowserScriptMessageProxy?
-    private var blockedPopupMessageProxy: BrowserScriptMessageProxy?
-    private var mediaSessionMessageProxy: BrowserScriptMessageProxy?
-    private var hostedNotificationMessageProxy: BrowserScriptMessageProxy?
-    private var cosmeticFilterMessageProxy: BrowserScriptMessageProxy?
+    private let scriptBridges: WebKitScriptBridges
     /// Lets the page fetch from any site, while it shows an allowed origin.
     private(set) var networkBridge: BrowserNetworkBridge?
     /// Lets the page mount folders the person picks, while it shows an
@@ -114,6 +107,7 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
             blocksSite: webKitPage.blocksSite
         )
         ownsUserContentController = webKitPage.ownsUserContentController
+        scriptBridges = WebKitScriptBridges(page: webKitPage)
         self.geolocationService = geolocationService
         self.recoverGeolocationSystemAuthorization = recoverGeolocationSystemAuthorization
     }
@@ -124,16 +118,12 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
         for page: BrowserPage,
         store: BrowserMediaSessionStore
     ) -> BrowserMediaSessionPageCoordinator? {
-        if ownsUserContentController {
-            mediaSessionMessageProxy = BrowserMediaSessionContentBridge.install(
-                in: webView.configuration.userContentController
-            ) { [weak page] message in
-                page?.receiveMediaSessionMessage(message)
-            }
+        scriptBridges.install(BrowserMediaSessionContentBridge.self) { [weak page] message in
+            page?.receiveMediaSessionMessage(message)
         }
         return BrowserMediaSessionPageCoordinator(
-            webView: webView, endpoint: page, store: store,
-            owner: page.mediaSessionOwner, fallbackTitle: page.mediaSessionFallbackTitle)
+            webView: webView, page: page.corePage, store: store,
+            owner: page.mediaSessionOwner, ownerTitle: page.mediaSessionOwnerTitle)
     }
 
     func attach(to page: BrowserPage, allowsCredentialAccess: Bool) {
@@ -157,9 +147,8 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
         webView.allowsMagnification = true
         webView.allowsLinkPreview = true
         observeWebViewState()
-        let controller = webView.configuration.userContentController
-        if allowsCredentialAccess, ownsUserContentController {
-            credentialMessageProxy = BrowserCredentialContentBridge.install(in: controller) { [weak page] message in
+        if allowsCredentialAccess {
+            scriptBridges.install(BrowserCredentialContentBridge.self) { [weak page] message in
                 page?.receiveCredentialMessage(message)
             }
         }
@@ -168,19 +157,10 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
         // only gate is the shared-controller one every bridge has: a popup runs
         // its opener's scripts against its opener's handlers.
         if ownsUserContentController {
+            let controller = webView.configuration.userContentController
             BrowserLinkHoverContentBridge.install(in: controller)
             BrowserLinkDragContentBridge.install(in: controller)
             BrowserFirstPaintContentBridge.install(in: controller)
-            linkContextMessageProxy = BrowserLinkContextContentBridge.install(in: controller) { [weak page] message in
-                page?.receiveLinkContextMessage(message)
-            }
-            blockedPopupMessageProxy = BrowserBlockedPopupContentBridge.install(in: controller) { [weak page] message in
-                page?.receiveBlockedPopupMessage(message)
-            }
-            cosmeticFilterMessageProxy = BrowserCosmeticFilterContentBridge.install(in: controller) {
-                [weak page] message in
-                page?.receiveCosmeticFilterMessage(message)
-            }
             networkBridge = BrowserNetworkBridge(controller: controller) { [weak page] in
                 page?.mayReachAnySite ?? false
             }
@@ -189,6 +169,15 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
                 mayUse: { [weak page] in page?.mayReachAnySite ?? false },
                 pickFolder: { [weak webView] in await Self.pickFolder(for: webView?.window) })
             BrowserWebMCP.install(in: controller)
+        }
+        scriptBridges.install(BrowserLinkContextContentBridge.self) { [weak page] message in
+            page?.receiveLinkContextMessage(message)
+        }
+        scriptBridges.install(BrowserBlockedPopupContentBridge.self) { [weak page] message in
+            page?.receiveBlockedPopupMessage(message)
+        }
+        scriptBridges.install(BrowserCosmeticFilterContentBridge.self) { [weak page] message in
+            page?.receiveCosmeticFilterMessage(message)
         }
         let dialogPresenter = page.dialogPresenter
         geolocationCoordinator = BrowserGeolocationCoordinator(
@@ -204,15 +193,11 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
                 recoverGeolocationSystemAuthorization
                 ?? { await dialogPresenter.recoverGeolocationSystemAuthorization() }
         )
-        if ownsUserContentController {
-            geolocationMessageProxy = BrowserGeolocationContentBridge.install(in: controller) { [weak page] message in
-                page?.receiveGeolocationMessage(message)
-            }
+        scriptBridges.install(BrowserGeolocationContentBridge.self) { [weak page] message in
+            page?.receiveGeolocationMessage(message)
         }
-        if page.hostedNotificationCenter != nil, ownsUserContentController {
-            hostedNotificationMessageProxy = BrowserHostedWebNotificationContentBridge.install(
-                in: controller
-            ) { [weak page] message in
+        if page.hostedNotificationCenter != nil {
+            scriptBridges.install(BrowserHostedWebNotificationContentBridge.self) { [weak page] message in
                 page?.receiveHostedWebNotificationMessage(message)
             }
         }
@@ -222,6 +207,7 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
     }
 
     func detach(from page: BrowserPage) {
+        webKit.clearHistoryTraversal()
         enginePage.close()
         webView.linkHover = nil
         webView.linkDrag = nil
@@ -233,62 +219,14 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
         // WebKit's page closes too, once the core has kept its history.
         webKit.retire()
         observations.removeAll()
+        page.receive(BrowserPageFullscreenWindowChanged(isActive: false))
         page.removeGeolocationRequests()
         networkBridge?.withdraw()
         networkBridge = nil
         folderBridge?.withdraw()
         folderBridge = nil
-        defer { geolocationCoordinator = nil }
-        guard ownsUserContentController else {
-            // A popup shares its opener's content controller. Removing handlers
-            // here would silence them for the opener too.
-            credentialMessageProxy = nil
-            linkContextMessageProxy = nil
-            userActivityMessageProxy = nil
-            geolocationMessageProxy = nil
-            blockedPopupMessageProxy = nil
-            hostedNotificationMessageProxy = nil
-            mediaSessionMessageProxy = nil
-            cosmeticFilterMessageProxy = nil
-            return
-        }
-        let controller = webView.configuration.userContentController
-        func remove(_ proxy: AnyObject?, name: String, world: WKContentWorld) {
-            guard proxy != nil else { return }
-            controller.removeScriptMessageHandler(forName: name, contentWorld: world)
-        }
-        remove(
-            credentialMessageProxy, name: BrowserCredentialContentBridge.messageHandlerName,
-            world: BrowserCredentialContentBridge.contentWorld)
-        credentialMessageProxy = nil
-        remove(
-            linkContextMessageProxy, name: BrowserLinkContextContentBridge.messageHandlerName,
-            world: BrowserLinkContextContentBridge.contentWorld)
-        linkContextMessageProxy = nil
-        remove(
-            userActivityMessageProxy, name: BrowserUserActivityBridge.messageHandlerName,
-            world: BrowserUserActivityBridge.contentWorld)
-        userActivityMessageProxy = nil
-        remove(
-            geolocationMessageProxy, name: BrowserGeolocationContentBridge.messageHandlerName,
-            world: BrowserGeolocationContentBridge.contentWorld)
-        geolocationMessageProxy = nil
-        remove(
-            blockedPopupMessageProxy, name: BrowserBlockedPopupContentBridge.messageHandlerName,
-            world: BrowserBlockedPopupContentBridge.contentWorld)
-        blockedPopupMessageProxy = nil
-        remove(
-            hostedNotificationMessageProxy, name: BrowserHostedWebNotificationContentBridge.messageHandlerName,
-            world: BrowserHostedWebNotificationContentBridge.contentWorld)
-        hostedNotificationMessageProxy = nil
-        remove(
-            mediaSessionMessageProxy, name: BrowserMediaSessionContentBridge.messageHandlerName,
-            world: BrowserMediaSessionContentBridge.contentWorld)
-        mediaSessionMessageProxy = nil
-        remove(
-            cosmeticFilterMessageProxy, name: BrowserCosmeticFilterContentBridge.messageHandlerName,
-            world: BrowserCosmeticFilterContentBridge.contentWorld)
-        cosmeticFilterMessageProxy = nil
+        scriptBridges.removeAll()
+        geolocationCoordinator = nil
     }
 
     // MARK: - Actions - Page services
@@ -319,10 +257,7 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
     }
 
     func monitorUserActivity(for page: BrowserPage) {
-        guard ownsUserContentController, userActivityMessageProxy == nil else { return }
-        userActivityMessageProxy = BrowserUserActivityBridge.install(
-            in: webView.configuration.userContentController
-        ) { [weak page] in
+        scriptBridges.install(BrowserUserActivityBridge.self) { [weak page] _ in
             page?.receive(BrowserPageInteracted())
         }
     }
@@ -402,6 +337,12 @@ final class BrowserWebKitPageAdapter: BrowserPageEngineAdapter {
         .store(in: &observations)
         webView.publisher(for: \.microphoneCaptureState, options: [.new]).sink { [weak self] _ in
             MainActor.assumeIsolated { self?.page?.refreshMediaActivity() }
+        }
+        .store(in: &observations)
+        webView.publisher(for: \.fullscreenState, options: [.new]).sink { [weak self] state in
+            MainActor.assumeIsolated {
+                self?.page?.receive(BrowserPageFullscreenWindowChanged(isActive: state != .notInFullscreen))
+            }
         }
         .store(in: &observations)
         webView.publisher(for: \.themeColor, options: [.initial, .new]).sink { [weak self] value in

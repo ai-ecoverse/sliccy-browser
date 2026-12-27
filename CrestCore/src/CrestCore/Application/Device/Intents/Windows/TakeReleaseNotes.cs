@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record TakeReleaseNotes : WindowIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         if (device.TakeReleaseNotes() is { } version) turn.Changes.Publish(new ReleaseNotesDue(version));
     }
 

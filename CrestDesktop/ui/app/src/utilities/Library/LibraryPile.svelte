@@ -20,21 +20,17 @@
     let { corner }: { corner: LibraryCornerState } = $props();
 </script>
 
-{#each corner.stacked as row, index (row.id)}
+{#each corner.stacked as row, index (row.download.id)}
     <span
         class="library-pile-file"
         aria-hidden="true"
-        style:transform={corner.pileTransform(row.id, index)}
+        style:transform={corner.pileTransform(row.download.id, index)}
         style:transition={corner.pileTransition}
-        style:opacity={corner.flyout.carriedId === row.id ? 0 : undefined}
+        style:opacity={corner.flyout.carriedId === row.download.id ? 0 : undefined}
         style:z-index={corner.stacked.length - index}
         transition:Presence.transition={{ pose: { scale: entranceScale, opacity: 0 }, timing: tokens.collection }}
-        {@attach (node) => corner.attachPicture(row.id, node)}
+        {@attach (node) => corner.attachPicture(row.download.id, node)}
     >
-        <DownloadThumbnail
-            presentation={row.presentation}
-            downloads={corner.downloads}
-            style={DownloadThumbnailStyle.pile}
-        />
+        <DownloadThumbnail presentation={row} downloads={corner.downloads} style={DownloadThumbnailStyle.pile} />
     </span>
 {/each}

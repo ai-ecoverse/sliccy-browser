@@ -27,7 +27,7 @@ public sealed record DropIntoList(Guid WorkspaceId, Guid WindowId, Guid SpaceId,
             return Section.HoldsFolders
                 ? new FileTabs(WorkspaceId, WindowId, SpaceId, Selection, Section, FolderId, BeforeTabId, BeforeFolderId,
                     LeavesSplits: true)
-                : new MoveTab(WorkspaceId, SpaceId, tab.Id, Section, FolderId, BeforeTabId, LeavesSplit: true);
+                : new MoveTab(WorkspaceId, SpaceId, tab.Id, Section, FolderId, BeforeTabId, LeavesSplit: true, WindowId);
         return Section.HoldsFolders || lift.PinsOnly
             ? new FileTabs(WorkspaceId, WindowId, SpaceId, Selection, Section, FolderId, BeforeTabId, BeforeFolderId, LeavesSplits: false)
             : throw new Rejected(new PinsOneTabAtATime());

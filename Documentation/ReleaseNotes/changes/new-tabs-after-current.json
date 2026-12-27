@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "new-tabs-after-current",
+      "category": "new",
+      "message": "New and duplicated tabs can open right after the tab you're on: choose After current tab under Open new tabs at in Settings › Tabs. Thanks to Peppe Bergqvist (@peppelorum)."
+    },
+    {
+      "id": "links-open-position",
+      "category": "new",
+      "message": "Links can open in a different place from new tabs: set Open links at in Settings › Tabs. After current tab keeps them beside the page they came from, in the order you click them. Thanks to Peppe Bergqvist (@peppelorum)."
+    },
+    {
+      "id": "folder-stays-after-its-first-tab-closes",
+      "category": "fixed",
+      "message": "A folder no longer moves down the sidebar when its first tab closes after opening another tab."
+    }
+  ]
+}

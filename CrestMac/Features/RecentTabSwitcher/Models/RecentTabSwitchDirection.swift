@@ -4,8 +4,8 @@
 struct RecentTabSwitchDirection: Equatable, Sendable {
     // MARK: - Static Variables
 
-    static let forward = RecentTabSwitchDirection(step: 1, startsAtOldest: false)
-    static let backward = RecentTabSwitchDirection(step: -1, startsAtOldest: true)
+    static let forward = RecentTabSwitchDirection(.next)
+    static let backward = RecentTabSwitchDirection(.previous)
 
     // MARK: - Variables
 
@@ -33,5 +33,12 @@ struct RecentTabSwitchDirection: Equatable, Sendable {
     func index(from index: Int, count: Int) -> Int {
         guard count > 0 else { return 0 }
         return ((index + step) % count + count) % count
+    }
+}
+
+extension RecentTabSwitchDirection {
+    /// The way a Most Recent Tab command going in `direction` starts.
+    init(_ direction: AdjacentDirection) {
+        self.init(step: direction.step, startsAtOldest: direction == .previous)
     }
 }

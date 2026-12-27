@@ -92,23 +92,12 @@ public sealed class SettingsLabel {
     /// Button that asks to restore every Crest shortcut to its default.
     public static readonly SettingsLabel ResetAllEllipsis = new(name: "resetAllEllipsis", text: "Reset All…");
 
-    /// Badge shown beside a customized shortcut recorder.
-    public static readonly SettingsLabel CustomShortcut = new(name: "customShortcut", text: "Custom");
-
     /// Tooltip for a shortcut row's actions menu button.
     public static readonly SettingsLabel ShortcutActions = new(name: "shortcutActions", text: "Shortcut Actions");
 
     /// Accessibility label for a shortcut row's actions menu button.
     public static readonly SettingsLabel ShortcutActionsForCommand = new(name: "shortcutActionsForCommand",
         text: "Actions for %@");
-
-    /// Confirmation title when recorded keys already belong to another command.
-    public static readonly SettingsLabel ShortcutAlreadyInUse = new(name: "shortcutAlreadyInUse",
-        text: "Shortcut Already in Use");
-
-    /// Confirmation button when replacing another command's shortcut.
-    public static readonly SettingsLabel ReplaceExistingShortcut = new(name: "replaceExistingShortcut",
-        text: "Replace Existing Shortcut");
 
     /// Confirmation title when resetting all Crest shortcuts.
     public static readonly SettingsLabel ResetAllShortcutsQuestion = new(name: "resetAllShortcutsQuestion",
@@ -126,16 +115,84 @@ public sealed class SettingsLabel {
     public static readonly SettingsLabel ShortcutGuidance = new(name: "shortcutGuidance",
         text: "Click a shortcut, then press the new keys.");
 
-    /// Validation message for an unusable shortcut on keyboards with Command and Option.
-    public static readonly SettingsLabel InvalidShortcutWithCommand = new(name: "invalidShortcutWithCommand",
-        text: "Use a function key, or a key with Command, Option, Control, or Shift.");
+    /// The same footnote while a shortcut waits for its keys.
+    public static readonly SettingsLabel ShortcutWaitGuidance = new(name: "shortcutWaitGuidance",
+        text: "Press the new keys. Delete removes the shortcut, and Escape leaves it as it is.");
 
-    /// Validation message for an unusable shortcut on keyboards with Ctrl and Alt.
-    public static readonly SettingsLabel InvalidShortcutWithCtrl = new(name: "invalidShortcutWithCtrl",
+    /// Which keys a command can have, for a person who pressed others.
+    public static readonly SettingsLabel UsableShortcutKeys = new(name: "usableShortcutKeys",
         text: "Use a function key, or a key with Ctrl, Alt, or Shift.");
 
-    /// Prompt shown inside a shortcut recorder while armed.
-    public static readonly SettingsLabel TypeShortcut = new(name: "typeShortcut", text: "Type Shortcut");
+    /// Which keys a row of every number can have, for a person who pressed others.
+    public static readonly SettingsLabel UsableShortcutNumbers = new(name: "usableShortcutNumbers",
+        text: "Use a number from 1 to 9 with Ctrl, Alt, or Shift.");
+
+    /// Button that looks for a shortcut by pressing its keys.
+    public static readonly SettingsLabel FindByKeys = new(name: "findByKeys", text: "Find by Keys");
+
+    /// Tooltip on that button.
+    public static readonly SettingsLabel FindByKeysHelp = new(name: "findByKeysHelp",
+        text: "Press a combination to see what it does");
+
+    /// Shown in place of the search field while it waits for the keys to find.
+    public static readonly SettingsLabel PressKeysToFind = new(name: "pressKeysToFind", text: "Press the Keys to Find");
+
+    /// Button that ends a search by keys.
+    public static readonly SettingsLabel ClearSearch = new(name: "clearSearch", text: "Clear Search");
+
+    /// Shown when nothing answers to the keys looked for.
+    public static readonly SettingsLabel NoActionUsesKeys = new(name: "noActionUsesKeys", text: "No Action Uses These Keys");
+
+    /// Accessibility label of the choice of which shortcuts to list.
+    public static readonly SettingsLabel ShowShortcuts = new(name: "showShortcuts", text: "Show Shortcuts");
+
+    /// Before the default keys of a command that has others now.
+    public static readonly SettingsLabel PreviousKeys = new(name: "previousKeys", text: "Was");
+
+    /// In place of keys, where there are none.
+    public static readonly SettingsLabel NoKeys = new(name: "noKeys", text: "No Keys");
+
+    /// Before the other keys that do the same.
+    public static readonly SettingsLabel OtherKeys = new(name: "otherKeys", text: "Also");
+
+    /// Under a command a search found by a word its title does not show.
+    public static readonly SettingsLabel FoundByWord = new(name: "foundByWord", text: "Also found as “%@”");
+
+    /// Who holds the keys a person pressed, or the system's keys now.
+    public static readonly SettingsLabel UsedBy = new(name: "usedBy", text: "Used by %@");
+
+    /// What the platform keeps the keys a person pressed for.
+    public static readonly SettingsLabel KeptFor = new(name: "keptFor", text: "Kept for %@");
+
+    /// On the keys button of a command without any.
+    public static readonly SettingsLabel AddKeys = new(name: "addKeys", text: "Add Keys");
+
+    /// On the keys button of a row whose numbers are not one combination with each digit.
+    public static readonly SettingsLabel NumbersDiffer = new(name: "numbersDiffer", text: "Numbers Differ");
+
+    /// On the keys button while it waits for a command's keys.
+    public static readonly SettingsLabel PressKeys = new(name: "pressKeys", text: "Press Keys");
+
+    /// On the keys button while it waits for a number, which stands for every one.
+    public static readonly SettingsLabel PressNumber = new(name: "pressNumber", text: "Press a Number");
+
+    /// On the keys button while it waits for the keys of one number of the row.
+    public static readonly SettingsLabel KeysFor = new(name: "keysFor", text: "Keys for %@");
+
+    /// Tooltip and accessibility label of the arrow that puts a row back on its default keys.
+    public static readonly SettingsLabel ResetNamedToDefault = new(name: "resetNamedToDefault", text: "Reset %@ to default");
+
+    /// Tooltip and accessibility label of the lock on a row nobody can change.
+    public static readonly SettingsLabel SystemKeepsKeys = new(name: "systemKeepsKeys", text: "The system keeps these keys");
+
+    /// Button that takes the keys from whoever has them.
+    public static readonly SettingsLabel ReplaceKeys = new(name: "replaceKeys", text: "Replace");
+
+    /// Button that waits for other keys.
+    public static readonly SettingsLabel TryOtherKeys = new(name: "tryOtherKeys", text: "Try Other Keys");
+
+    /// How assistive technology reads the keys button of a command without any.
+    public static readonly SettingsLabel NoShortcut = new(name: "noShortcut", text: "Unassigned");
 
     /// Tooltip on a shortcut recorder button.
     public static readonly SettingsLabel ShortcutRecorderHelp = new(name: "shortcutRecorderHelp",
@@ -146,14 +203,6 @@ public sealed class SettingsLabel {
 
     /// Empty search state for Shortcuts on Windows (Apple uses SwiftUI's ContentUnavailableView.search).
     public static readonly SettingsLabel NoResultsForQuery = new(name: "noResultsForQuery", text: "No Results for “%@”");
-
-    /// Conflict message when one command holds the recorded shortcut.
-    public static readonly SettingsLabel ShortcutAssignedSingle = new(name: "shortcutAssignedSingle",
-        text: "%@ is assigned to %@. Replacing it will clear the shortcut from that command.");
-
-    /// Conflict message when several commands hold the recorded shortcut.
-    public static readonly SettingsLabel ShortcutAssignedMultiple = new(name: "shortcutAssignedMultiple",
-        text: "%@ is assigned to %@. Replacing it will clear the shortcut from those commands.");
 
     // Feature Flags
 
@@ -518,16 +567,29 @@ public sealed class SettingsLabel {
     public static readonly SettingsLabel AppsAllowed = new(name: "appsAllowed", text: "%lld apps allowed");
     public static readonly SettingsLabel AppsBlocked = new(name: "appsBlocked", text: "%lld apps blocked");
 
+
+    // The layout editor
+
+    /// As many pins to a row as balances the rows.
+    public static readonly SettingsLabel Auto = new(name: "auto", text: "Auto");
+
+    /// Where the palette of a new tab opens: over the window's middle, or at
+    /// the address field.
+    public static readonly SettingsLabel Centered = new(name: "centered", text: "Centered");
+    public static readonly SettingsLabel AtTheField = new(name: "atTheField", text: "At the Field");
+
     public static IReadOnlyList<SettingsLabel> All { get; } = [
         Instant, Milliseconds, ClearLearnedChoicesQuestion, ClearLearnedChoicesMessage, ClearLearnedChoices,
         Customized, FilterListUpdateFailed, FilterListUpdating, FilterListNotYetUpdated, FilterListUpdateNow,
         FilterListAddress, AddFilterList, FilterListTooLarge, RemoveFilterList, CustomFilterListLimitReached,
         EnterHttpsAddress, Revert, Save, CustomFiltersTooLarge, SearchSites, NoBlockingSites, NoSitesFound,
-        TurnOnBlockingForSite, SearchShortcuts, ResetAllEllipsis, CustomShortcut, ShortcutActions,
-        ShortcutActionsForCommand, ShortcutAlreadyInUse, ReplaceExistingShortcut, ResetAllShortcutsQuestion,
-        ResetAllShortcutsMessage, ResetCrestShortcuts, ShortcutGuidance, InvalidShortcutWithCommand,
-        InvalidShortcutWithCtrl, TypeShortcut, ShortcutRecorderHelp, ShortcutForCommand, NoResultsForQuery,
-        ShortcutAssignedSingle, ShortcutAssignedMultiple, FeatureFlagsUnavailable, ChromiumFeatureFlags,
+        TurnOnBlockingForSite, SearchShortcuts, ResetAllEllipsis, ShortcutActions,
+        ShortcutActionsForCommand, ResetAllShortcutsQuestion, ResetAllShortcutsMessage, ResetCrestShortcuts,
+        ShortcutGuidance, ShortcutWaitGuidance, UsableShortcutKeys, UsableShortcutNumbers, FindByKeys, FindByKeysHelp, PressKeysToFind, ClearSearch,
+        NoActionUsesKeys, ShowShortcuts, PreviousKeys, NoKeys, OtherKeys, FoundByWord, UsedBy, KeptFor, AddKeys, NumbersDiffer,
+        PressKeys, PressNumber, KeysFor, ResetNamedToDefault, SystemKeepsKeys, ReplaceKeys, TryOtherKeys, NoShortcut,
+        ShortcutRecorderHelp, ShortcutForCommand, NoResultsForQuery,
+        FeatureFlagsUnavailable, ChromiumFeatureFlags,
         ResetSettingToDefault, ResetToDefault, Reset, ResetGroupToDefaults, Points, Borderless, Off, Full, Snap, NoneOfColor,
         Strong, Neutral, Accent, Thin, Compact, StandardSize, Comfortable, Large, Opaque, CustomValue, CustomAccent,
         ResetLookAndFeelQuestion, ResetLookAndFeelMessage, ResetAll, DefaultNamed, DefaultOn, DefaultOff, On,
@@ -543,7 +605,8 @@ public sealed class SettingsLabel {
         EditEllipsis, EditShortcuts, Automatic, AddProvider, EditProvider, Shortcuts, UseBuiltInShortcuts,
         SeparateShortcutsWithCommas, ProviderKind, ProviderName, SearchUrl, SuggestionsUrl, Optional, ProviderColor,
         SearchWordsPlaceholder, RemoveProvider, UnlockSpacesToExport,
-        ImportedBrowserData, ImportedOneHistoryEntry, ImportedHistoryEntries, AppsAllowed, AppsBlocked
+        ImportedBrowserData, ImportedOneHistoryEntry, ImportedHistoryEntries, AppsAllowed, AppsBlocked,
+        Auto, Centered, AtTheField
     ];
 
     #endregion

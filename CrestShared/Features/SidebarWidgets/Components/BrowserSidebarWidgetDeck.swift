@@ -1,5 +1,7 @@
 import SwiftUI
 
+/// The widgets one behind another in one look, the front one whole and the
+/// next ones' edges below it. A drag flips between them.
 struct BrowserSidebarWidgetDeck: View {
     let instances: [BrowserSidebarWidgetInstance]
     let selectedInstanceID: BrowserSidebarWidgetID?
@@ -7,10 +9,20 @@ struct BrowserSidebarWidgetDeck: View {
     let activateMediaSession: (BrowserTabRuntimeAssignment) -> Void
     let ownerFaviconData: (BrowserTabRuntimeAssignment) -> Data?
     let cycle: (BrowserSidebarWidgetCarouselDirection) -> Void
+    /// Whether the widgets show as their cards or as their compact faces.
+    var look = WidgetLook.full
+    /// Switches the deck to its cards, or nil where the deck has one look.
+    var showFull: (() -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var activeCardHeight: CGFloat?
+    /// How tall the front widget stood when it was last measured in each look.
+    /// One leaving as the look changes measures only the look it wears.
+    @State private var frontHeights: [WidgetLook: CGFloat] = [:]
     @State private var dragOffset: CGFloat = 0
+
+    /// How tall the front widget stands, or nil until it is measured in the
+    /// look the deck shows.
+    private var activeCardHeight: CGFloat? { frontHeights[look] }
 
     var body: some View {
         cardStack
@@ -48,18 +60,47 @@ struct BrowserSidebarWidgetDeck: View {
         }
     }
 
+    /// The widget's card or its compact face, as the deck's look has it.
+    @ViewBuilder
     private func presentedCard(
         for instance: BrowserSidebarWidgetInstance,
         depth: Int
     ) -> some View {
-        BrowserSidebarWidgetCard(
-            instance: instance,
-            depth: depth,
-            fixedHeight: depth == 0 ? nil : activeCardHeight,
-            perform: perform,
-            activateMediaSession: activateMediaSession,
-            ownerFaviconData: ownerFaviconData
-        )
+        let fixedHeight = depth == 0 ? nil : activeCardHeight
+        if look.showsCards {
+            measured(
+                BrowserSidebarWidgetCard(
+                    instance: instance,
+                    depth: depth,
+                    fixedHeight: fixedHeight,
+                    perform: perform,
+                    activateMediaSession: activateMediaSession,
+                    ownerFaviconData: ownerFaviconData
+                ),
+                isFront: depth == 0
+            )
+        } else {
+            measured(
+                BrowserSidebarWidgetCompactFace(
+                    instance: instance,
+                    perform: perform,
+                    activateMediaSession: activateMediaSession,
+                    showFull: showFull,
+                    depth: depth,
+                    fixedHeight: fixedHeight
+                ),
+                isFront: depth == 0
+            )
+        }
+    }
+
+    /// `face`, measured while it is the front one, which keeps the height its
+    /// content needs even as the deck around it shrinks to the other look.
+    private func measured(_ face: some View, isFront: Bool) -> some View {
+        face
+            .fixedSize(horizontal: false, vertical: isFront)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { updateActiveCardHeight($0, isFront: isFront) }
+            .transition(.opacity)
     }
 
     private func card(
@@ -68,11 +109,6 @@ struct BrowserSidebarWidgetDeck: View {
     ) -> some View {
         let isFront = depth == 0
         return presentedCard(for: instance, depth: depth)
-            .onGeometryChange(for: CGFloat.self) { proxy in
-                proxy.size.height
-            } action: { measuredHeight in
-                updateActiveCardHeight(measuredHeight, isFront: isFront)
-            }
             .scaleEffect(
                 BrowserSidebarWidgetDeckStyle.scale(forDepth: depth).unlessReducingMotion(reduceMotion),
                 anchor: .top
@@ -180,6 +216,6 @@ struct BrowserSidebarWidgetDeck: View {
     ) {
         guard isFront, measuredHeight > 0 else { return }
         if let activeCardHeight, abs(activeCardHeight - measuredHeight) <= 0.5 { return }
-        activeCardHeight = measuredHeight
+        frontHeights[look] = measuredHeight
     }
 }

@@ -147,6 +147,11 @@ public sealed record FilterListsChanged(FilterLists Lists) : Change;
 /// navigation.
 public sealed record ContentRuleListsChanged(ContentRuleListSet Lists) : Change;
 
+/// The filters no longer hide what `UnblockElements` of `RequestId` showed
+/// again, so its page reloads. Filters that could not be brought up to date
+/// answer it too.
+public sealed record ElementsUnblocked(Guid RequestId) : Change;
+
 /// The sites where Crest blocks nothing changed.
 public sealed record SiteContentBlockingChanged(IReadOnlyList<SiteContentBlocking> Sites) : Change;
 

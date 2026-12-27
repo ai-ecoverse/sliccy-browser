@@ -47,7 +47,7 @@ internal sealed record FirstSession(SessionState Session, NativeSyncJournal? Jou
     /// `FirstInstallSession`.
     public static SessionState FirstInstall(Func<Guid> ids, DateTimeOffset now) {
         ArgumentNullException.ThrowIfNull(ids);
-        var stamped = StoredSessionCodec.Date(StoredSessionCodec.Seconds(now));
+        var stamped = StoredSessionCodec.Stamp(now);
         var space = SpaceTemplate.FirstInstall.Make(ids(), ids(), ids, number: 1, stamped);
         return new([space], DefaultSpaceId: null, DisposableSeedMarker: ids(), SpaceDeletions: [], AppPreferences: null);
     }

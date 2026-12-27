@@ -5,7 +5,7 @@ struct BrowserFolderIcon: View {
     let folder: FolderStateModel
     let isExpanded: Bool
     let metrics: BrowserFolderHeaderMetrics
-    private var iconOnly: Bool { BrowserDeviceAppearanceStore.shared.foldersIconOnly }
+    private var iconOnly: Bool { BrowserDeviceAppearanceStore.shared.folders.iconOnly }
 
     var body: some View {
         BrowserFolderArtwork(symbol: folder.displaySymbol, color: folder.displayColor, isExpanded: isExpanded)
@@ -25,8 +25,8 @@ struct BrowserFolderArtwork: View {
     let symbol: String
     let color: BrandColor
     var isExpanded = false
-    private var iconOnly: Bool { BrowserDeviceAppearanceStore.shared.foldersIconOnly }
-    private var tintsTitle: Bool { BrowserDeviceAppearanceStore.shared.foldersTintTitle }
+    private var iconOnly: Bool { BrowserDeviceAppearanceStore.shared.folders.iconOnly }
+    private var tintsTitle: Bool { BrowserDeviceAppearanceStore.shared.folders.tintsTitle }
 
     var body: some View {
         BrowserFolderArtworkContent(
@@ -45,7 +45,7 @@ struct BrowserFolderArtwork: View {
 private struct BrowserFolderIconColumn: ViewModifier {
     let metrics: BrowserFolderHeaderMetrics
     let isExpanded: Bool
-    private var iconScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
+    private var iconScale: Double { BrowserDeviceAppearanceStore.shared.tabSize }
 
     func body(content: Content) -> some View {
         content

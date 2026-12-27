@@ -2,12 +2,11 @@ namespace CrestCore.Contracts;
 
 /// The material every sidebar layer above the base is drawn with: pinned
 /// tiles, the selected tab, folders, Split View groups, the address field, the
-/// extension strip and widget cards, as the Mac's `CrestSurfaceMaterial`. Each
-/// platform draws a member with a material of its own, through the generated
-/// visitor. `All` runs from the most see-through to the most solid, the order
-/// Look and Feel's slider takes; the device store spells a material as its
-/// `Name`, so a name never changes, and a material travels as its index in
-/// `All`, so `All` is append-only.
+/// extension strip and widget cards. Each platform draws a member with a
+/// material of its own, through the generated visitor. `All` runs from the
+/// most see-through to the most solid, the order Look and Feel's slider takes;
+/// the device store spells a material as its `Name`, so a name never changes,
+/// and a material travels as its index in `All`, so `All` is append-only.
 [HasVisitor]
 public sealed class SurfaceMaterial {
     #region Static Variables
@@ -30,8 +29,8 @@ public sealed class SurfaceMaterial {
     [Localized]
     public string Title { get; }
 
-    /// Where the material stands from the thinnest, as the Mac's
-    /// `CrestSurfaceMaterial.position` counts it for its slider.
+    /// Where the material stands from the thinnest, as Look and Feel's
+    /// slider counts it.
     internal int Position => All.ToList().IndexOf(this);
 
     #endregion
@@ -50,7 +49,7 @@ public sealed class SurfaceMaterial {
     public static SurfaceMaterial? Named(string? name) => All.FirstOrDefault(material => material.Name == name);
 
     /// The material at the position nearest `position`, held between the
-    /// thinnest and the thickest, as the Mac's `CrestSurfaceMaterial.at(position:)`.
+    /// thinnest and the thickest.
     internal static SurfaceMaterial AtPosition(double position) => double.IsFinite(position)
         ? All[(int)Math.Clamp(Math.Round(position, MidpointRounding.AwayFromZero), 0, All.Count - 1)]
         : Regular;

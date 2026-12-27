@@ -7,8 +7,8 @@ struct BrowserExtensionSettingsPane: View {
     var fixedSpaceID: UUID?
     @State private var selectedSpaceID: UUID?
     private var store: ChromiumExtensionStore { ChromiumComposition.extensions }
-    private var space: BrowserSpaceIdentity? {
-        browser.spaceModel(fixedSpaceID ?? selectedSpaceID ?? browser.selectedSpaceID)?.identity
+    private var space: SpaceModel? {
+        browser.spaceModel(fixedSpaceID ?? selectedSpaceID ?? browser.selectedSpaceID)
     }
 
     var body: some View {
@@ -21,10 +21,10 @@ struct BrowserExtensionSettingsPane: View {
                 }
             }
             if let space, !spaceAccess.isLocked(space) {
-                BrowserExtensionsView(space: space, store: store).id(space.profileID)
+                BrowserExtensionsView(space: space.identity, store: store).id(space.profileID)
             } else if let space {
                 BrowserSettingsPrivateSpaceAccessSection(
-                    space: space, accessController: spaceAccess,
+                    space: space.identity, accessController: spaceAccess,
                     detail: "Unlock this Space to see its extensions.")
             }
             BrowserSpaceGroupSharingNote(browser: browser, spaceID: space?.id)

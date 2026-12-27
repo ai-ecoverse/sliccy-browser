@@ -2,12 +2,16 @@ import { untrack } from "svelte";
 
 import {
     ArtworkEditorLabel,
+    CrestArrangementOption,
     type CrestCharge,
+    CrestChargeEdit,
     CrestChargeKind,
     type CrestChargeKindVisitor,
     CrestMonogramStyle,
+    CrestPart,
+    CrestPartEdit,
+    type CrestPartTile,
     CrestStudioStep,
-    CrestSymbol,
     type SpaceCrest,
     visitCrestChargeKind,
 } from "@crest/contracts";
@@ -34,7 +38,6 @@ export class CrestEmblemModel implements CrestChargeKindVisitor<CrestEmblemSourc
     // #region Static Variables
 
     private static readonly firstEmblems = 12;
-    private static readonly selectableSymbols = CrestSymbol.all.filter((symbol) => symbol.isOffered);
 
     /** The heraldic tile's crest size. */
     public static readonly crestSize = 52;
@@ -48,6 +51,7 @@ export class CrestEmblemModel implements CrestChargeKindVisitor<CrestEmblemSourc
     // #region Variables
 
     private readonly editor: SpaceAppearanceModel;
+    private readonly studio: CrestStudioModel;
     private readonly heraldicSource: CrestEmblemSource;
     private readonly systemSource: CrestEmblemSource;
     private readonly emojiSource: CrestEmblemSource;
@@ -57,16 +61,14 @@ export class CrestEmblemModel implements CrestChargeKindVisitor<CrestEmblemSourc
     private showsAll: boolean;
     private picksEmoji: EmblemEmojiPopover | null;
     private readonly words: string;
-    private readonly matching: readonly CrestSymbol[];
+    private readonly matching: readonly CrestPartTile[];
     private readonly charge: CrestCharge;
     private readonly key: string;
 
-    /** Studio's core-supplied tile previews and allowed arrangements. */
-    public readonly studio: CrestStudioModel;
     /** The search field's current value. */
     public search: string;
     /** The heraldic tiles currently visible. */
-    public readonly shown: readonly CrestSymbol[];
+    public readonly shown: readonly CrestPartTile[];
     /** The arrangement menu's current choices. */
     public readonly arrangements: readonly Choice<string>[];
     /** Where to show the emoji picker, when open. */
@@ -121,17 +123,17 @@ export class CrestEmblemModel implements CrestChargeKindVisitor<CrestEmblemSourc
 
     /** Whether the current charge differs from the default charge. */
     public get canResetSource(): boolean {
-        return this.key !== this.chargeKey(this.studio.defaultCharge);
+        return this.key !== this.chargeKey(this.editor.defaultCharge);
     }
 
     /** Whether the current arrangement differs from the default arrangement. */
     public get canResetArrangement(): boolean {
-        return this.crest.chargeLayout.name !== this.editor.defaults.crest.chargeLayout.name;
+        return this.crest.chargeLayout !== this.editor.defaults.crest.chargeLayout;
     }
 
     /** The menu value for the current arrangement. */
     public get arrangement(): string {
-        return this.crest.chargeLayout.name;
+        return this.studio.tilesOf(CrestPart.arrangement).find((tile) => tile.isWorn)?.name ?? "";
     }
 
     /** The system symbol worn by the crest, when the current charge has one. */
@@ -174,7 +176,7 @@ export class CrestEmblemModel implements CrestChargeKindVisitor<CrestEmblemSourc
             style: CrestMonogramStyle.serif,
         });
         this.noSource = new CrestEmblemSource(CrestChargeKind.none, { text: null, style: null });
-        this.charge = $derived(studio.charge);
+        this.charge = $derived(editor.paint.charge);
         this.source = $state.raw(untrack(() => this.sourceOf(this.charge)));
         this.search = $state("");
         this.showsAll = $state(false);
@@ -186,7 +188,7 @@ export class CrestEmblemModel implements CrestChargeKindVisitor<CrestEmblemSourc
         );
         this.key = $derived(this.chargeKey(this.charge));
         this.arrangements = $derived(
-            studio.arrangements.map((layout) => ({ value: layout.name, label: layout.title })),
+            studio.tilesOf(CrestPart.arrangement).map(({ name, title }) => ({ value: name, label: title })),
         );
         this.emojiPopovers = $derived(this.picksEmoji ? [this.picksEmoji] : []);
         $effect(() => this.followCharge(this.key));
@@ -230,8 +232,8 @@ export class CrestEmblemModel implements CrestChargeKindVisitor<CrestEmblemSourc
 
     /** Restores the default crest's symbol and charge together. */
     public resetSource(): void {
-        const defaults = this.editor.defaults.crest;
-        this.write({ ...this.crest, symbol: defaults.symbol, charge: defaults.charge });
+        const { charge, symbol } = this.editor.defaults.crest;
+        this.editor.edit(CrestChargeEdit({ charge, symbol }));
     }
 
     private sourceOf(charge: CrestCharge): CrestEmblemSource {
@@ -256,26 +258,14 @@ export class CrestEmblemModel implements CrestChargeKindVisitor<CrestEmblemSourc
 
     // #region Actions - Gallery
 
-    /** Whether the crest wears this heraldic tile. */
-    public wears(symbol: CrestSymbol): boolean {
-        return this.sourceOf(this.charge) === this.heraldicSource && this.charge.symbol?.name === symbol.name;
-    }
-
-    /** Gives the crest a heraldic emblem. */
-    public pickHeraldic(symbol: CrestSymbol): void {
-        this.write({ ...this.crest, symbol, charge: null });
-    }
-
     /** Toggles between the compact and expanded heraldic gallery. */
     public toggleGallery(): void {
         this.showsAll = !this.showsAll;
     }
 
-    private matchingEmblems(): readonly CrestSymbol[] {
-        const words = this.words;
-        return words
-            ? CrestEmblemModel.selectableSymbols.filter((symbol) => symbol.title.toLowerCase().includes(words))
-            : CrestEmblemModel.selectableSymbols;
+    private matchingEmblems(): readonly CrestPartTile[] {
+        const emblems = this.studio.tilesOf(CrestPart.emblem);
+        return this.words ? emblems.filter(({ title }) => title.toLowerCase().includes(this.words)) : emblems;
     }
 
     // #endregion
@@ -322,23 +312,20 @@ export class CrestEmblemModel implements CrestChargeKindVisitor<CrestEmblemSourc
 
     // #region Actions - Arrangement
 
-    /** Writes the core layout named in the arrangement menu, if offered. */
+    /** Gives the crest the arrangement of that name, if the core offers it. */
     public chooseArrangement(name: string): void {
-        const chargeLayout = this.studio.arrangements.find((layout) => layout.name === name);
-        if (chargeLayout) this.write({ ...this.crest, chargeLayout });
+        const tile = this.studio.tilesOf(CrestPart.arrangement).find((each) => each.name === name);
+        if (tile) this.studio.choose(tile.edit);
     }
 
     /** Restores the default charge layout. */
     public resetArrangement(): void {
-        this.write({ ...this.crest, chargeLayout: this.editor.defaults.crest.chargeLayout });
+        const arrangement = this.editor.defaults.crest.chargeLayout;
+        this.editor.edit(CrestPartEdit({ option: CrestArrangementOption({ arrangement }) }));
     }
 
     private writeCharge(source: CrestEmblemSource): void {
-        this.write({ ...this.crest, charge: source.charge() });
-    }
-
-    private write(crest: SpaceCrest): void {
-        this.editor.write({ ...this.editor.look, crest, hasCustomAppearance: true });
+        this.editor.edit(CrestChargeEdit({ charge: source.charge(), symbol: null }));
     }
 
     // #endregion

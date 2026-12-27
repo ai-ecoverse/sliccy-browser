@@ -39,6 +39,11 @@ public sealed record ShortcutChord {
     /// The chord as the platform reads it.
     public KeyCombination Keys => new(Key, IsSpecial, (ShortcutModifiers)Modifiers);
 
+    /// The chord with the arrow that points the other way across the screen,
+    /// or this one when its key is neither ← nor →.
+    internal ShortcutChord Turned =>
+        IsSpecial && ShortcutSpecialKey.Named(Key)?.Turned is { } turned ? new(turned.Name, true, Modifiers) : this;
+
     /// Whether the chord is one a focused text field answers itself: Undo,
     /// Redo, Cut, Copy, Paste or Select All. A command bound to one never goes
     /// ahead of the page or the field, and runs only when the field has nothing
@@ -70,12 +75,15 @@ public sealed record ShortcutChord {
         return new(character.Normalize(NormalizationForm.FormC), false, modifiers);
     }
 
-    /// The chord `keys` spell when a person may bind it: a character of usable
-    /// length or a special key this build knows, held with at least one
-    /// supported modifier unless it is a function key. Null for keys that can
-    /// never be a shortcut.
-    public static ShortcutChord? Usable(KeyCombination keys) {
+    /// The chord `keys` spell when a person may bind it on `platform`: a
+    /// character of usable length or a special key this build knows, held with
+    /// at least one supported modifier unless it is a function key, and without
+    /// the Windows key, whose shortcuts are the system's. Null for keys that
+    /// can never be a shortcut.
+    public static ShortcutChord? Usable(KeyCombination keys, DevicePlatform platform) {
         ArgumentNullException.ThrowIfNull(keys);
+        ArgumentNullException.ThrowIfNull(platform);
+        if (!platform.HasCommandKey && keys.Modifiers.HasFlag(ShortcutModifiers.Control)) return null;
         if (keys.IsSpecialKey ? ShortcutSpecialKey.Named(keys.Key) is null : keys.Key.Length is 0 or > MaximumCharacterLength) return null;
         var chord = Of(keys);
         return chord.IsValid ? chord : null;

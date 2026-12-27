@@ -17,9 +17,9 @@ public sealed record LibraryRowMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceI
         var archive = Archive is not null && Surface.Includes(UtilitySurface.Archive)
             ? scope.Space.ArchivedTabs.FirstOrDefault(entry => entry.Tab.Id == Archive.Id) : null;
         var menu = new MenuBuilder();
-        if (Uri.TryCreate(history?.Url ?? archive?.Tab.Url, UriKind.Absolute, out var address) && address.Host.Length > 0) {
-            menu.Add(Website(address.Host, MenuLabel.OnlyWebsite, false));
-            menu.Add(Website(address.Host, MenuLabel.ExcludeWebsite, true));
+        if ((history?.Url ?? archive?.Tab.Url) is { } url && new WebAddress(url).Host is { } host) {
+            menu.Add(Website(host, MenuLabel.OnlyWebsite, false));
+            menu.Add(Website(host, MenuLabel.ExcludeWebsite, true));
             menu.Separator();
         }
         if (history is not null) {

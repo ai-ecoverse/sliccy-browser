@@ -620,7 +620,10 @@ void DesktopBridge::OnJavascriptDisallowed() {
   ObserveWidget(nullptr);
   receives_addresses_ = false;
   receives_taskbar_commands_ = false;
-  if (auto* frame = DesktopHost::Get().FrameFor(Window())) frame->SetMaximizeButtonBounds({});
+  if (auto* frame = DesktopHost::Get().FrameFor(Window())) {
+    frame->SetMaximizeButtonBounds({});
+    frame->SetTrackCaptionPointer(false);
+  }
   web_toasts_.clear();
   // An interface that loads again can't hear an answer it asked for before.
   DesktopHost::Get().ReleaseDownloadPrompts(this);
@@ -1949,6 +1952,14 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
     }
     return Text(base::WriteJson(hello).value_or("{}"));
   }
+  if (op == "trackCaptionPointer") {
+    auto* frame = host.FrameFor(Window());
+    const std::string enabled = StringAt(arguments, 2);
+    if (!frame || frame->finishing() || arguments.size() != 3 ||
+        (enabled != "true" && enabled != "false")) return {CREST_INVALID_ARGUMENT, {}};
+    frame->SetTrackCaptionPointer(enabled == "true");
+    return {CREST_OK, {}};
+  }
   if (op == "maximizeButtonBounds") {
     auto* frame = host.FrameFor(Window());
     if (!frame || frame->finishing()) return {CREST_INVALID_ARGUMENT, {}};
@@ -2217,6 +2228,8 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
         return {CREST_INVALID_ARGUMENT, {}};
       }
       host.OpenBlankWindow(space, profile);
+    } else if (frame && action == "beginMove") {
+      frame->BeginMove();
     } else if (frame && (action == "locateTabDrop" || action == "openTabDrop")) {
       const bool opens = action == "openTabDrop";
       const size_t point_index = opens ? 5 : 3;

@@ -5,11 +5,14 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// What two devices show when a Group changes on both, and what a folder
 /// written before Groups looks like once this build writes it.
-public sealed partial class BrowserContractsTests {
+public sealed class GroupSyncContractTests {
     #region Actions - Tests
 
     /// Only a Group carries the group mark, in its record and in the stored
@@ -221,7 +224,6 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal((first.IsGroup, first.Title), (second.IsGroup, second.Title));
         Assert.Contains((first.IsGroup, first.Title), new[] { (false, "Trip"), (true, "Lisbon") });
     }
-
 
     /// A device opened after a long gap sweeps its stale open tabs out of a
     /// Group another device showed them in last, longer ago than their Space
@@ -455,13 +457,6 @@ public sealed partial class BrowserContractsTests {
 
     #region Actions - Fixtures
 
-    /// A Group of the current tabs in the stored format.
-    private static JsonObject GroupOf(Guid id, string title = "Trip") {
-        var group = FolderOf(id, title, location: "current");
-        group["isGroup"] = true;
-        return group;
-    }
-
     /// A Space holding the Group `group`, or a plain folder of the open tabs
     /// unless `asGroup`, with `held` in it, and `filed` beside or in it, each
     /// where its flag says.
@@ -499,45 +494,6 @@ public sealed partial class BrowserContractsTests {
             .. outside.Select(tab => TabOf(tab, "Outside", $"https://example.com/{tab:N}", activated: activated))
         ]));
 
-    /// A journal of the device numbered by its argument that has merged what
-    /// the cloud holds of `session`, staged by the device `seed` names.
-    private static Func<int, JournalUnderTest> CloudHolding(JsonObject session, int seed) {
-        var cloud = new JournalUnderTest(Fixed(seed));
-        cloud.Stage(session, at: 500);
-        return device => {
-            var journal = new JournalUnderTest(Fixed(device));
-            journal.Merge(cloud.Records);
-            journal.MarkUploaded();
-            return journal;
-        };
-    }
-
-    /// Trades what each device waits to upload until neither waits, as the
-    /// cloud carries it, a few rounds at most.
-    private static void Settle(SyncingDevice first, SyncingDevice second) {
-        for (var round = 0; round < 4; round++) {
-            var (fromFirst, fromSecond) = (Pending(first.Journal).ToArray(), Pending(second.Journal).ToArray());
-            if (fromFirst.Length == 0 && fromSecond.Length == 0) return;
-            first.MarkUploaded();
-            second.MarkUploaded();
-            if (fromSecond.Length > 0) first.Merge(fromSecond);
-            if (fromFirst.Length > 0) second.Merge(fromFirst);
-        }
-        var (left, right) = (first.Journal.Pending, second.Journal.Pending);
-        if (left.Count == 0 && right.Count == 0) return;
-        Assert.Fail($"The devices still write after four rounds: [{string.Join(", ", left)}] and [{string.Join(", ", right)}].");
-    }
-
-    /// `journal` with its clock moved `by` past the cloud's, as a device's
-    /// own edits move it, so what it stages next is newer than anything the
-    /// cloud holds. The record it learns this from is one it already holds.
-    private static JournalUnderTest ClockAhead(JournalUnderTest journal, int by) {
-        var newer = journal.Records[0].DeepClone().AsObject();
-        newer["version"] = new JsonObject { ["logicalClock"] = journal.Clock + (ulong)by, ["deviceID"] = Fixed(1_399).ToString("D").ToUpperInvariant() };
-        journal.Merge(newer);
-        return journal;
-    }
-
     /// Asserts that `space`, a stored-format Space the device `side` holds,
     /// holds the Group `group` with exactly `tabs` inside it.
     private static void AssertGroupHolds(string side, JsonNode space, Guid group, Guid[] tabs) {
@@ -563,12 +519,6 @@ public sealed partial class BrowserContractsTests {
     /// than any device last held a tab in it.
     private static bool Marked(JsonNode? value) => value?["emptiedAt"] is { } emptied
         && (value["heldAt"] is not { } held || emptied.GetValue<double>() > held.GetValue<double>());
-
-    /// The records `journal` waits to upload.
-    private static IEnumerable<JsonObject> Pending(JournalUnderTest journal) {
-        var pending = journal.Pending;
-        return [.. journal.Records.Where(record => pending.Contains(RecordName(record["id"]!)))];
-    }
 
     #endregion
 }

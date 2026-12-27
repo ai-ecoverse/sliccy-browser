@@ -6,9 +6,11 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class NativeSessionEditingTests {
     [Theory]
     [InlineData("getting-started")]
     [InlineData("future-native-view")]

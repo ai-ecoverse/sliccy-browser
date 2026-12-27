@@ -56,8 +56,9 @@ struct CrestSearchField<Field: View>: View {
     }
 
     /// The control that empties the field: a small circle, whose presses
-    /// reach a finger's width into the field's margin where touch is
-    /// available, so the glyph sits where it does under a pointer.
+    /// reach a finger's width into the field's margins where touch is
+    /// available, so the glyph sits where it does under a pointer and the
+    /// field stays as tall as it was without it.
     private var clearControl: some View {
         let outset = capabilities.supportsTouch ? CrestFieldMetrics.clearControlTouchOutset : 0
         return Button {
@@ -68,7 +69,7 @@ struct CrestSearchField<Field: View>: View {
                 .foregroundStyle(.secondary)
         }
         .buttonStyle(CrestChromeButtonStyle.circle(diameter: CrestFieldMetrics.clearControlDiameter, hitOutset: outset))
-        .padding(.horizontal, -outset)
+        .padding(-outset)
     }
 
     private var densityHeight: CGFloat {

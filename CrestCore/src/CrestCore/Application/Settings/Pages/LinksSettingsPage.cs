@@ -19,8 +19,8 @@ internal sealed class LinksSettingsPage() : SettingsPageDescription(Sections) {
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [
         new(SettingsSection.ExternalLinks, [
             new MenuChoiceRowDescription<ExternalLinkDestination>(SettingsItem.ExternalLinkDestination,
-                options: context => [.. ExternalLinkDestination.All.Where(destination => destination.OpeningOn(context.Platform) == destination)],
-                isSelected: (context, destination) => context.Links.Destination.OpeningOn(context.Platform) == destination,
+                options: _ => ExternalLinkDestination.All,
+                isSelected: (context, destination) => context.Links.Destination == destination,
                 title: destination => new SettingsExternalLinkDestinationText(destination),
                 choosing: (_, destination) => new ChooseExternalLinkDestination(destination, SpaceId: null)),
             new MenuChoiceRowDescription<SpaceState>(SettingsItem.ExternalLinkSpace,
@@ -29,7 +29,7 @@ internal sealed class LinksSettingsPage() : SettingsPageDescription(Sections) {
                 title: space => new SettingsLiteralText(space.Settings.Name),
                 choosing: (context, space) => new ChooseExternalLinkDestination(context.Links.Destination, space.Id),
                 icon: space => space.MenuIcon,
-                offered: context => context.Links.Destination.OpeningOn(context.Platform).AsksForSpace)
+                offered: context => context.Links.Destination.AsksForSpace)
         ]),
         new(SettingsSection.QuickWindow, [
             new MenuChoiceRowDescription<QuickWindowArchivePolicy>(SettingsItem.QuickWindowArchivePolicy,
@@ -38,7 +38,7 @@ internal sealed class LinksSettingsPage() : SettingsPageDescription(Sections) {
                 title: policy => new SettingsArchivePolicyText(policy),
                 choosing: (_, policy) => new ChooseQuickWindowArchivePolicy(policy)),
             new SwitchRowDescription(SettingsItem.RemembersSpaceBySite, LinkBehavior.RemembersSpaceBySite)
-        ], offered: context => context.Platform.SupportsQuickWindows),
+        ]),
         new(SettingsSection.Peek, [
             new SwitchRowDescription(SettingsItem.OpensPeekAutomatically, LinkBehavior.OpensPeekAutomatically),
             new MenuChoiceRowDescription<LinkPeekModifier>(SettingsItem.PeekModifier,

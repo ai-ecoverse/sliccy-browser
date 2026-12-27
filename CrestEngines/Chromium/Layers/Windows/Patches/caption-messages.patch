@@ -1,0 +1,29 @@
+Sends the pointer's messages over the window's frame to the window.
+
+Crest's interface is a page that covers the whole window, title bar included,
+so the legacy window Chromium keeps over each page covers the caption and the
+sizing edges too. It answers their hit tests as its own and hands the messages
+on past DesktopTreeHost::PreHandleMSG, and a watch for the pointer leaving the
+caption ends at once because the pointer is over another window. The interface
+then never hears a quick move into the caption, or hears that the pointer left
+while it is still there. Upstream already passes HTMAXBUTTON through.
+--- a/content/browser/renderer_host/legacy_render_widget_host_win.cc
++++ b/content/browser/renderer_host/legacy_render_widget_host_win.cc
+@@ -728,10 +728,11 @@
+     return HTCLIENT;
+   }
+-  if (hit_test == HTMAXBUTTON) {
+-    // If the legacy HWND geometrically overlaps the caption buttons, which
+-    // happens when the client area extends to the top of the window (e.g. PWAs
+-    // with Window Controls Overlay enabled), return HTTRANSPARENT so
+-    // Windows passes messages through to the parent HWND, enabling proper hover
+-    // highlighting on the maximize/restore buttons with Win11 snap layouts.
++  if (hit_test != HTCLIENT) {
++    // The rest of the point's hits belong to the parent's frame: its caption,
++    // its caption buttons and its sizing edges, where the client area extends
++    // under them. Return HTTRANSPARENT so Windows sends their messages to the
++    // parent itself. It then hears the pointer enter and leave its caption,
++    // shows its resize cursor, and highlights the maximize/restore buttons
++    // with Win11 snap layouts. Upstream does this for HTMAXBUTTON alone.
+     return HTTRANSPARENT;
+   }

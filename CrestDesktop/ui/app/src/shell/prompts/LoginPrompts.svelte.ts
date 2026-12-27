@@ -83,6 +83,7 @@ export class LoginPrompts {
     }
 
     public dismiss(): void {
+        if (!this.current) return;
         this.current = null;
         void this.shell?.answerLogin(null).catch(() => false);
     }

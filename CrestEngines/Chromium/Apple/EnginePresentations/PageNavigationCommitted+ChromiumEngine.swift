@@ -5,7 +5,6 @@
         @MainActor func present(on engine: ChromiumEngine) {
             guard let page = engine.presentedPage(pageID) else { return }
             page.currentURL = URL(address: url)
-            page.mediaSessionLocation = url
             page.surface.layoutEngineView()
             page.observer(BrowserPageNavigationCommitted(url: page.currentURL, isLoading: isLoading))
         }

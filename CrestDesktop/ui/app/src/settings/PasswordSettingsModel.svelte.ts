@@ -1,11 +1,10 @@
-import { PasswordConcern, SetCredentialPreferences, SettingsLabel } from "@crest/contracts";
+import { PasswordConcern, PasswordSort, SetCredentialPreferences, SettingsLabel } from "@crest/contracts";
 import { ShellPasswordAction, type ShellPasswordList, type ShellSavedLogin } from "@crest/core-client";
 
 import type { Session } from "../Session";
 import { SpaceAccess } from "../spaces/SpaceAccess";
 import { WindowNotices } from "../WindowNotices";
 import { PasswordFilesModel } from "./PasswordFilesModel.svelte";
-import { PasswordSort } from "./PasswordSort";
 
 // #region Types
 
@@ -34,7 +33,7 @@ export class PasswordSettingsModel {
     public readonly ownedCount = $derived(this.list?.ownedCount ?? 0);
     public failed = $state(false);
     public search = $state("");
-    public sort = $state(PasswordSort.name.id);
+    public sort = $state(PasswordSort.byName.name);
     public concern = $state("");
     public readonly sorts = PasswordSort.all;
     public readonly concerns = PasswordConcern.all;
@@ -90,7 +89,7 @@ export class PasswordSettingsModel {
         const { session, space, search, sort, concern, revision, currentSpace } = this;
         session.coreVersion;
         const shell = session.shell;
-        const filter = { search, sort: PasswordSort.named(sort).id, concern };
+        const filter = { search, sort, concern };
         let current = true;
         this.failed = false;
         if (!shell || !currentSpace) {

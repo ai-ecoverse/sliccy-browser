@@ -109,6 +109,6 @@ extension ShortcutModifiers: Codable, Hashable {
     ]
 }
 
-extension ShortcutSection: Identifiable {
+extension CommandSection: Identifiable {
     var id: String { name }
 }

@@ -10,17 +10,20 @@ enum BrowserSidebarSelection {
     /// The items a person can select in the Space the window shows, in the
     /// order the sidebar shows them, each unit what one click selects: a tab,
     /// a folder, or the members of a split. It follows the core's outline:
-    /// pinned tabs, the saved section while it is open, then the open tabs;
+    /// pinned tabs, the saved section while it shows open, then the open tabs;
     /// the inside of an open folder after its row, and the rows a collapsed
     /// folder keeps on screen: the rows of its kept tabs, and the folders on
-    /// the way to them. When `sections` is supplied, only those sections'
-    /// tab units are included. A locked Space offers none.
+    /// the way to them. While the window picks in a mode of its own, a folder
+    /// counts as open, so what is picked in it stays picked as it closes. When
+    /// `sections` is supplied, only those sections' tab units are included. A
+    /// locked Space offers none.
     static func itemUnits(in browser: BrowserStore, sections: Set<TabPlacement>? = nil) -> [[BrowserSelectionItemID]] {
         guard let space = browser.spaceModel(browser.selectedSpaceID) else { return [] }
         let interaction = browser.interactionObserver as? BrowserSidebarInteractionState
         if space.settings.accessPolicy == .deviceOwnerAuthentication {
             guard let access = interaction?.sidebarSpaceAccess, !access.isLocked(space) else { return [] }
         }
+        let isPicking = browser.tabMultiSelection.isPicking
         var units: [[BrowserSelectionItemID]] = []
         func walk(_ list: SidebarListModel, keeping kept: Set<UUID>? = nil) {
             for item in BrowserSidebarListItem.items(of: list, in: space, keeping: kept) {
@@ -35,9 +38,11 @@ enum BrowserSidebarSelection {
                         for: BrowserFolderRuntimeAssignment(
                             folderID: folder.id, spaceID: space.id, profileID: space.profileID)
                     ).state
-                    let showsAll = BrowserFolderGroupConfiguration.showsAllContents(
-                        isCollapsed: folder.isCollapsed, inheritedKeptTabIDs: kept,
-                        isOpenInClosedFolder: state?.isOpenInClosedFolder == true)
+                    let showsAll =
+                        isPicking
+                        || BrowserFolderGroupConfiguration.showsAllContents(
+                            isCollapsed: folder.isCollapsed, inheritedKeptTabIDs: kept,
+                            isOpenInClosedFolder: state?.isOpenInClosedFolder == true)
                     let inside = space.sidebar.inside(folder.id)
                     if showsAll {
                         walk(inside)
@@ -49,16 +54,11 @@ enum BrowserSidebarSelection {
             }
         }
         if sections?.contains(.pinned) != false { walk(space.pinSource.sidebar.section(.pinned)) }
-        if space.settings.isSavedTabsExpanded, sections?.contains(.saved) != false {
+        if browser.showsSavedTabs(in: space), sections?.contains(.saved) != false {
             walk(space.sidebar.section(.saved))
         }
         if sections?.contains(.current) != false { walk(space.sidebar.section(.current)) }
         return units
-    }
-
-    /// The same units, of tabs alone.
-    static func units(in browser: BrowserStore) -> [[UUID]] {
-        itemUnits(in: browser).map { $0.compactMap(\.tabID) }.filter { !$0.isEmpty }
     }
 
     /// Selects the visible units of the Space that opened the menu.
@@ -117,16 +117,16 @@ enum BrowserSidebarSelection {
         _ item: BrowserSelectionItemID, in space: SpaceModel, selection: BrowserTabMultiSelection
     ) -> Bool {
         guard selection.isEngaged else { return false }
-        var parent: UUID? =
+        return folders(around: item, in: space).contains { selection.contains(.folder($0.id)) }
+    }
+
+    /// The folders around the item, nearest first.
+    static func folders(around item: BrowserSelectionItemID, in space: SpaceModel) -> [FolderStateModel] {
+        let parent: UUID? =
             switch item {
             case .tab(let id): space.shownTab(id)?.folderID
             case .folder(let id): space.folders.model(id)?.parentID
             }
-        var visited: Set<UUID> = []
-        while let id = parent, visited.insert(id).inserted {
-            if selection.contains(.folder(id)) { return true }
-            parent = space.folders.model(id)?.parentID
-        }
-        return false
+        return space.folderChain(from: parent)
     }
 }

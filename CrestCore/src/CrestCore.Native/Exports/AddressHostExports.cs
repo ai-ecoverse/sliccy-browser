@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -31,54 +30,37 @@ public static unsafe partial class Exports {
     public static int HostAddressesList(ulong handle, byte* search, nuint length, nint context,
         delegate* unmanaged[Cdecl]<nint, byte*, nuint, int> receive) {
         if (length > 4096 || search == null && length != 0 || receive == null) return CoreStatus.InvalidArgument;
-        if (!LoginWindows.TryGetValue(handle, out var entry) || entry.Window.Addresses is not { } addresses) return CoreStatus.InvalidHandle;
-        try {
+        return OnLoginWindow(handle, window => {
+            if (window.Addresses is not { } addresses) return CoreStatus.InvalidHandle;
             string filter = Encoding.UTF8.GetString(new ReadOnlySpan<byte>(search, (int)length));
             var status = addresses.List(filter, out var records);
-            if (status != LoginVaultStatus.Success) return AddressStatus(status);
+            if (status != LoginVaultStatus.Success) return ManagementReply(status);
             var countries = Country.All.Select(country => new HostedAddressCountry(country.Code, AddressPresentation.CountryName(country)))
                 .OrderBy(country => country.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
             var list = new HostedAddressList([.. records.Select(entry => new HostedAddressRow(entry.Record,
                 entry.Revision.ToString(CultureInfo.InvariantCulture), AddressPresentation.Title(entry.Record),
                 AddressPresentation.OneLine(entry.Record)))], countries, Country.Coded(RegionInfo.CurrentRegion.TwoLetterISORegionName)?.Code ?? "");
-            byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(list, HostedAddressJson.Default.HostedAddressList);
-            try {
-                fixed (byte* value = bytes) return receive(context, value, (nuint)bytes.Length);
-            } finally {
-                CryptographicOperations.ZeroMemory(bytes);
-            }
-        } catch {
-            return CoreStatus.InternalError;
-        }
+            return DeliverJson(JsonSerializer.SerializeToUtf8Bytes(list, HostedAddressJson.Default.HostedAddressList), context, receive);
+        });
     }
 
     [UnmanagedCallersOnly(EntryPoint = "crest_host_address_save_v1", CallConvs = [typeof(CallConvCdecl)])]
     public static int HostAddressSave(ulong handle, long revision, byte* record, nuint length) {
         if (record == null || length is 0 or > 32768 || revision < 0) return CoreStatus.InvalidArgument;
-        if (!LoginWindows.TryGetValue(handle, out var entry) || entry.Window.Addresses is not { } addresses) return CoreStatus.InvalidHandle;
-        try {
+        return OnLoginWindow(handle, window => {
+            if (window.Addresses is not { } addresses) return CoreStatus.InvalidHandle;
             var address = JsonSerializer.Deserialize(new ReadOnlySpan<byte>(record, (int)length), HostedAddressJson.Default.AddressRecord);
             return address is null || address.StreetLines.Any(line => line is null)
-                ? CoreStatus.InvalidArgument : AddressStatus(addresses.Save(address, revision));
-        } catch (JsonException) {
-            return CoreStatus.InvalidMessage;
-        } catch {
-            return CoreStatus.InternalError;
-        }
+                ? CoreStatus.InvalidArgument : ManagementReply(addresses.Save(address, revision));
+        });
     }
 
     [UnmanagedCallersOnly(EntryPoint = "crest_host_address_delete_v1", CallConvs = [typeof(CallConvCdecl)])]
     public static int HostAddressDelete(ulong handle, byte* id, long revision) {
         if (id == null || revision <= 0) return CoreStatus.InvalidArgument;
-        if (!LoginWindows.TryGetValue(handle, out var entry) || entry.Window.Addresses is not { } addresses) return CoreStatus.InvalidHandle;
-        try {
-            return AddressStatus(addresses.Delete(new Guid(new ReadOnlySpan<byte>(id, 16), bigEndian: true), revision));
-        } catch {
-            return CoreStatus.InternalError;
-        }
+        return OnLoginWindow(handle, window => window.Addresses is { } addresses
+            ? ManagementReply(addresses.Delete(LoginGuid(id), revision)) : CoreStatus.InvalidHandle);
     }
-
-    private static int AddressStatus(LoginVaultStatus status) => status == LoginVaultStatus.Success ? CoreStatus.Ok : CoreStatus.Empty;
 
     #endregion
 }

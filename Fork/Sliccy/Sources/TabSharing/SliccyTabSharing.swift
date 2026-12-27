@@ -266,7 +266,7 @@
         private func groups(of browser: BrowserStore) -> [SliccySharedTabGroup] {
             (browser.workspaceModel?.spaces.models ?? []).filter { $0.settings.accessPolicy == .open }.map { space in
                 let selected = browser.selectedTabID(in: space.id)
-                let tabs = space.tabs.models.filter(\.isWebPage).compactMap { tab -> SliccySharedTab? in
+                let tabs = space.tabs.models.filter { $0.surface == .webPage }.compactMap { tab -> SliccySharedTab? in
                     guard let address = tab.address, let cleaned = browser.core.linkToCopy(address).url else {
                         return nil
                     }

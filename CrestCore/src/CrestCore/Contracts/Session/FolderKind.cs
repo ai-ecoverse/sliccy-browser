@@ -9,10 +9,11 @@ internal sealed class FolderKind {
     #region Static Variables
 
     public static readonly FolderKind Folder = new(isGroup: false, holdsFolders: true, showsArtwork: true,
-        menuSymbol: "folder.fill", newTitle: "New Folder");
+        menuSymbol: "folder.fill", newTitle: "New Folder", titled: titles => titles.Folder, archivedLabel: MenuLabel.FolderArchived);
 
     public static readonly FolderKind Group = new(isGroup: true, holdsFolders: false, showsArtwork: false,
-        menuSymbol: "rectangle.stack.fill", newTitle: "New Group");
+        menuSymbol: "rectangle.stack.fill", newTitle: "New Group", titled: titles => titles.Group,
+        archivedLabel: MenuLabel.GroupArchived);
 
     public static IReadOnlyList<FolderKind> All { get; } = [Folder, Group];
 
@@ -34,20 +35,29 @@ internal sealed class FolderKind {
     public string MenuSymbol { get; }
 
     /// The English name the core gives a folder of this kind it makes for a
-    /// menu row, which the person renames at once. The Mac sends its own
-    /// language when it makes one itself.
+    /// menu row when the platform sends no name in the person's language.
     public string NewTitle { get; }
+
+    /// What the window says once the open tabs a folder of this kind holds
+    /// are archived together.
+    public MenuLabel ArchivedLabel { get; }
+
+    /// This kind's name among those a platform sends in the person's language.
+    private readonly Func<NewFolderTitles, string> titled;
 
     #endregion
 
     #region Constructors
 
-    private FolderKind(bool isGroup, bool holdsFolders, bool showsArtwork, string menuSymbol, string newTitle) {
+    private FolderKind(bool isGroup, bool holdsFolders, bool showsArtwork, string menuSymbol, string newTitle,
+        Func<NewFolderTitles, string> titled, MenuLabel archivedLabel) {
         IsGroup = isGroup;
         HoldsFolders = holdsFolders;
         ShowsArtwork = showsArtwork;
         MenuSymbol = menuSymbol;
         NewTitle = newTitle;
+        ArchivedLabel = archivedLabel;
+        this.titled = titled;
     }
 
     #endregion
@@ -56,6 +66,10 @@ internal sealed class FolderKind {
 
     /// The kind `folder` is.
     public static FolderKind Of(FolderState folder) => All.First(kind => kind.IsGroup == folder.IsGroup);
+
+    /// The name a new folder of this kind takes: the platform's from `titles`,
+    /// or English without them. The person renames it at once.
+    public string NewTitleIn(NewFolderTitles? titles) => titles is null ? NewTitle : titled(titles);
 
     /// How a menu row draws `folder` among folders of its kind listed by
     /// name: this kind's symbol in the folder's color.

@@ -4,15 +4,16 @@ namespace CrestCore.Contracts;
 
 /// Chooses the engine new pages use on this device; null restores the
 /// composition's default. Existing pages keep their engines.
-public sealed record SelectDefaultEngine(EngineKind? Engine) : Intent {
+public sealed record SelectDefaultEngine(EngineKind? Engine) : TurnIntent {
     #region Actions - Device
 
-    internal override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(changes => {
+    internal override void Run(CoreTurn turn) {
+        var app = turn.App;
         if (Engine is not null && app.Engines.Registered(Engine) is null) throw new Rejected(new UnregisteredEngine(Engine));
-        app.Device.PreferEngine(Engine, changes);
+        app.Device.PreferEngine(Engine, turn.Changes);
         app.Engines.Prefer(Engine);
-        app.PublishEngines(changes.Publish);
-    });
+        app.PublishEngines(turn.Changes.Publish);
+    }
 
     #endregion
 }

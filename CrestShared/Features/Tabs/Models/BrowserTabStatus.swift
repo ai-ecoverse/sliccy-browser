@@ -12,39 +12,17 @@ import SwiftUI
 struct BrowserTabStatusMark: Equatable {
     // MARK: - Static Variables
 
-    /// The page plays sound someone can hear.
-    static let playing = Self(
-        symbol: "speaker.wave.2.fill",
-        tint: .blue,
-        title: LocalizedStringResource("Playing Audio", comment: "A tab's mark while its page plays sound."),
-        actions: [.mute],
-        surface: .equalizer
-    )
-
-    /// The page still plays, with its sound muted.
-    static let muted = Self(
-        symbol: "speaker.slash.fill",
-        tint: .blue,
-        title: LocalizedStringResource("Muted", comment: "A tab's mark while its page plays with its sound muted."),
-        actions: [.unmute]
-    )
-
     /// Another page shows this tab.
-    static let shared = Self(
-        symbol: SitePermission.screenSharing.symbol,
-        tint: .purple,
-        title: LocalizedStringResource("Shared", comment: "A tab's mark while another page shares it."),
-        actions: [.goToSharingTab, .stopSharing],
-        surface: .outline
-    )
+    static let shared = Self(.shared, tint: .purple, surface: .outline)
 
     /// The tab's page shows another tab.
-    static let sharing = Self(
-        symbol: "rectangle.on.rectangle",
-        tint: .purple,
-        title: LocalizedStringResource("Sharing a Tab", comment: "A tab's mark while its page shares another tab."),
-        actions: [.goToSharedTab, .stopSharing]
-    )
+    static let sharing = Self(.sharing, tint: .purple)
+
+    /// The page still plays, with its sound muted.
+    static let muted = Self(.muted, tint: .blue)
+
+    /// The page plays sound someone can hear.
+    static let playing = Self(.playing, tint: .blue, surface: .equalizer)
 
     // MARK: - Variables
 
@@ -69,6 +47,14 @@ struct BrowserTabStatusMark: Equatable {
     let surface: BrowserTabStatusSurface?
 
     // MARK: - Initializers
+
+    /// The mark of a status the core names, in its words, with its symbol and
+    /// its actions.
+    private init(_ kind: TabStatusKind, tint: Color, surface: BrowserTabStatusSurface? = nil) {
+        self.init(
+            symbol: kind.symbol, tint: tint, title: kind.title,
+            actions: kind.actions.map(BrowserTabStatusAction.init), surface: surface)
+    }
 
     private init(
         symbol: String, tint: Color, glyph: Color = .white, title: LocalizedStringResource,
@@ -108,6 +94,14 @@ struct BrowserTabStatusMark: Equatable {
     }
 }
 
+/// The mark of each status the core names.
+private struct BrowserTabStatusMarks: TabStatusKindVisitor {
+    func shared() -> BrowserTabStatusMark { .shared }
+    func sharing() -> BrowserTabStatusMark { .sharing }
+    func muted() -> BrowserTabStatusMark { .muted }
+    func playing() -> BrowserTabStatusMark { .playing }
+}
+
 /// Something a tab's page is doing that the tab wears a mark for while it
 /// lasts. Each status reads the page and answers with the mark it shows now,
 /// or none. `all` is the order a row draws the marks in and the order a pinned
@@ -127,15 +121,8 @@ struct BrowserTabStatus {
     /// The tab's page shows another tab.
     static let sharing = Self { tab in tab.isSharing ? .sharing : nil }
 
-    /// The page plays sound, heard or muted. An engine may still call muted
-    /// playback audible, so muting decides before audibility does.
-    static let audio = Self { tab in
-        guard let session = tab.mediaSession else { return nil }
-        if session.isMuted {
-            return session.isAudible || session.playbackState == .playing ? .muted : nil
-        }
-        return session.isAudible ? .playing : nil
-    }
+    /// The page plays sound, heard or muted, as the core says.
+    static let audio = Self { tab in tab.mediaSession?.status?.visit(with: BrowserTabStatusMarks()) }
 
     #if os(macOS)
         static let all = [agent, shared, sharing, audio]

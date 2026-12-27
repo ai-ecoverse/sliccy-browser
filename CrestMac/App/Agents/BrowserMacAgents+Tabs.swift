@@ -68,7 +68,7 @@ extension BrowserMacAgents {
             throw .rejected(error)
         }
         let shown = core.state.agentSessions.first { $0.sessionID == call.sessionID }?.name ?? introduction.name ?? ""
-        let note = introduction.color != nil && color == nil ? " Crest couldn’t read the colour; use #RRGGBB." : ""
+        let note = introduction.color != nil && color == nil ? " Crest couldn’t read the color; use #RRGGBB." : ""
         return .message("Crest shows you to the person as \(shown).\(note)")
     }
 
@@ -189,10 +189,7 @@ extension BrowserMacAgents {
         guard tab.placement == .current else { throw .pinnedOrSaved }
         let title = (try? listing(tab.id, call))?.title ?? ""
         let browser = frontWindow(over: space)?.browser ?? application.browser
-        if browser.closeTab(tab.id, in: space.id) {
-            note(.closedTab, title, call)
-            return .data(["closed": true])
-        }
+        browser.closeTab(tab.id, in: space.id)
         // A page asked to answer whether it may go answers after this returns.
         let deadline = ContinuousClock.now + .seconds(2)
         while space.tabs.contains(tab.id), ContinuousClock.now < deadline {
@@ -253,23 +250,14 @@ extension BrowserMacAgents {
     }
 
     private func describe(_ tab: AgentTab, in spaceID: UUID, model: SpaceModel?) -> TabListing {
-        let folders = model.flatMap { space in space.tabs.model(tab.tabID).map { folderPath($0, in: space) } } ?? []
+        let folders = model.map { space in
+            space.folderChain(from: space.tabs.model(tab.tabID)?.folderID).reversed().map(\.title)
+        }
         return TabListing(
             id: tab.tabID, space: spaceID, title: tab.title, url: tab.url,
             placement: tab.placement.name, isPinned: tab.placement == .pinned, isSaved: tab.placement == .saved,
-            folders: folders, inUse: tab.claimed,
+            folders: folders ?? [], inUse: tab.claimed,
             shown: isShown(tab.tabID))
-    }
-
-    private func folderPath(_ tab: TabStateModel, in space: SpaceModel) -> [String] {
-        var path: [String] = []
-        var visited = Set<UUID>()
-        var current = tab.folderID
-        while let id = current, visited.insert(id).inserted, let folder = space.folders.model(id) {
-            path.insert(folder.title, at: 0)
-            current = folder.parentID
-        }
-        return path
     }
 
     private func spaceIcon(_ space: SpaceModel) -> String? {

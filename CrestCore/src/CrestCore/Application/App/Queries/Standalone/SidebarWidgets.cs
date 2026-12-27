@@ -11,7 +11,7 @@ public sealed record SidebarWidgets(DevicePlatform Platform, bool IsPrivate, App
     #region Actions - Answering
 
     internal override SidebarWidgetDeck Answer(StandaloneContext context) {
-        if (IsPrivate || !Platform.Sidebar.SupportsWidgets) return new([], [], null);
+        if (IsPrivate) return new([], [], null);
 
         var cards = new List<(int Order, ulong Ordinal, SidebarWidgetCard Card)>();
         var updates = SidebarWidgetKind.SoftwareUpdate;

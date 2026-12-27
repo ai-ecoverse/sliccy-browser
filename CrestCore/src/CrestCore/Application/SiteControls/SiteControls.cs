@@ -8,7 +8,8 @@ namespace CrestCore.Contracts;
     typeof(PageChanged), typeof(PageRemoved), typeof(WindowChanged), typeof(WindowClosed),
     typeof(WorkspaceChanged), typeof(SpaceSettingsChanged), typeof(SpaceLockChanged), typeof(SitePermissionsChanged),
     typeof(FilterListsChanged), typeof(SiteContentBlockingChanged), typeof(EnginesChanged), typeof(ShortcutsChanged),
-    typeof(SiteControlTopActionsChanged), typeof(DownloadUpdated), typeof(DownloadsRemoved))]
+    typeof(SiteControlTopActionsChanged), typeof(DownloadUpdated), typeof(DownloadsRemoved), typeof(PagePreferencesChanged),
+    typeof(SiteZoomChanged))]
 public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificate, CommandPageFacts? PageFacts = null) : Query<SiteControlsContent> {
     #region Actions - Answering
 
@@ -24,10 +25,10 @@ public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificat
             : new SiteControlLabelText(Label: SiteControlLabel.Controls);
         bool showsExtensions = !page.SiteControlShowsError && page.Engine.Supports(EngineCapability.Extensions) && !app.Device.IsPrivate(page.SpaceId);
         var context = new CommandContext(WindowId, PageId, InterfaceLayoutDirection.LeftToRight, PageFacts);
-        var run = CommandExecution.Create(app, context, new ChangeFeed());
+        var place = new CommandPlace(app, context);
         var blocking = Blocking(app, page, target);
         var permissions = Permissions(app, target);
-        var panel = SiteControlNavigation.Read(app, page, target, run, showsExtensions, blocking, permissions);
+        var panel = SiteControlNavigation.Read(app, page, target, place, showsExtensions, blocking, permissions);
         return new(
             Target: target,
             Heading: heading,

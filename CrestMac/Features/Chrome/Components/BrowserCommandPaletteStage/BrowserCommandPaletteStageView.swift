@@ -65,9 +65,9 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
 
     // MARK: - Static Variables
 
-    /// How far above its resting place the card shows as it arrives and
+    /// How far from its resting place the card shows as it arrives and
     /// leaves.
-    private static var travel: CGFloat { -12 }
+    private static var travel: CGFloat { 12 }
 
     // MARK: - Variables
 
@@ -88,6 +88,8 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
     /// How many times a palette has opened on the stage, so one opened
     /// again as the last leaves never takes over the closed one's state.
     private var opening = 0
+    /// Whether the card arrives from below its resting place, not above it.
+    private var comesFromBelow = false
     /// The spring the palette arrives and leaves on, or nil where it comes
     /// and goes at once.
     private var spring: Spring?
@@ -106,6 +108,9 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
 
     private var pieces: [BrowserStagePiece] { [backdrop, card] }
 
+    /// Where the card arrives from and leaves to.
+    private var cardAway: CGPoint { CGPoint(x: 0, y: comesFromBelow ? Self.travel : -Self.travel) }
+
     // MARK: - Initializers
 
     init() {
@@ -118,7 +123,7 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
             piece.isAway = true
             piece.fade(to: 0, at: 0, along: nil)
         }
-        card.move(to: CGPoint(x: 0, y: Self.travel), at: 0, along: nil)
+        card.move(to: cardAway, at: 0, along: nil)
         addSubview(backdrop)
         addSubview(card)
     }
@@ -140,6 +145,11 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
 
     // MARK: - Actions - Window
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        (window as? BrowserMacWindow)?.commandPaletteCard = card
+    }
+
     /// Lets go of everything the stage holds, as it leaves the window.
     func stop() {
         finishTimer?.invalidate()
@@ -150,10 +160,10 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
 
     /// Shows `palette` over the window, arriving along `spring`, or takes the
     /// palette shown away along it when there is none. A scrim dims the
-    /// window behind it where `scrim` gives its color.
-    func show(_ palette: Palette?, scrim: NSColor?, along spring: Spring?) {
+    /// window behind it where `scrim` gives its color. A palette leaves as it
+    /// arrived, whatever the next would do.
+    func show(_ palette: Palette?, scrim: NSColor?, fromBelow: Bool, along spring: Spring?) {
         self.spring = spring
-        backdrop.color = scrim ?? .clear
         let time = CACurrentMediaTime()
         guard let palette else {
             guard isShowing else { return }
@@ -162,6 +172,8 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
             leave(at: time)
             return
         }
+        backdrop.color = scrim ?? .clear
+        comesFromBelow = fromBelow
         backdrop.isAway = false
         card.isAway = false
         finishTimer?.invalidate()
@@ -177,6 +189,7 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
                 card.host.rootView = CardRoot(palette: palette, opening: opening, report: report)
                 arrive(at: time)
             } else {
+                card.move(to: cardAway, at: time, along: nil)
                 arriving = palette
                 DispatchQueue.main.async { [weak self] in self?.buildCard() }
             }
@@ -236,7 +249,7 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
             window.makeFirstResponder(nil)
         }
         for piece in pieces { piece.fade(to: 0, at: time, along: spring) }
-        card.move(to: CGPoint(x: 0, y: Self.travel), at: time, along: spring)
+        card.move(to: cardAway, at: time, along: spring)
         for piece in pieces { piece.playIfNeeded(from: time, step: frameStep) }
         scheduleFinish()
     }

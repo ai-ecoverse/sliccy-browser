@@ -16,6 +16,9 @@ struct BrowserBlockedPopupPageState: Equatable, Sendable {
     private(set) var notice: BrowserBlockedPopupNotice?
     private(set) var documentIdentifier: String?
     private(set) var indicationRevision = 0
+    /// The indication whose card over the page the person closed. Its notice
+    /// stays, so the same document can't bring the card back.
+    private var closedIndication: Int?
 
     init() {}
 
@@ -24,6 +27,14 @@ struct BrowserBlockedPopupPageState: Equatable, Sendable {
         self.documentIdentifier = documentIdentifier
         self.indicationRevision = indicationRevision
     }
+
+    /// Whether a card over the page offers to allow what was blocked, until
+    /// the person closes it.
+    var offersCard: Bool { notice?.status.offersAllow == true && closedIndication != indicationRevision }
+
+    /// The person closed the card, which another blocked document may open
+    /// again.
+    mutating func closeCard() { closedIndication = indicationRevision }
 
     @discardableResult
     mutating func recordBlockedAttempt(documentIdentifier: String, origin: SiteOrigin) -> Bool {
@@ -46,9 +57,10 @@ struct BrowserBlockedPopupPageState: Equatable, Sendable {
         _ event: BlockedPopupEvent, documentIdentifier: String? = nil,
         origin: SiteOrigin? = nil
     ) -> Bool {
-        guard let next = state(after: event, documentIdentifier: documentIdentifier, origin: origin) else {
+        guard var next = state(after: event, documentIdentifier: documentIdentifier, origin: origin) else {
             return false
         }
+        next.closedIndication = closedIndication
         self = next
         return true
     }

@@ -75,23 +75,27 @@ public sealed class PageZoomStep {
     /// The whole-number percentage shown in the zoom indicator for `factor`.
     public static int Percent(double factor) => (int)Math.Round(factor * 100.0, MidpointRounding.AwayFromZero);
 
-    /// Steps the command page's zoom in `run`, persisting the host's zoom in
+    /// Whether the step changes the size of the page `place` names, which is
+    /// true of one whose engine doesn't zoom, for its own need to say.
+    internal bool HasRoom(CommandPlace place) {
+        double defaultZoom = place.App.Device.Pages.DefaultZoom;
+        return place.CommandPage is not { } page || Target(page.CurrentZoom(place.App, defaultZoom), defaultZoom) is not null;
+    }
+
+    /// Steps the command page's zoom in `turn`, persisting the host's zoom in
     /// the page's profile when it shows an HTTP(S) site and requesting
     /// `ApplyPageZoom` from the host page.
-    internal void Apply(CommandExecution run) {
-        if (run.CommandPage is not { HasDocument: true } page || !page.Supports(EngineCapability.Zoom)
-            || !run.PageAllows(facts => !facts.HasDeveloperViewport)) {
-            return;
-        }
-        double defaultZoom = run.App.Device.Pages.DefaultZoom;
-        double current = page.CurrentZoom(run, defaultZoom);
+    internal void Apply(CommandTurn turn) {
+        if (turn.Place.CommandPage is not { } page) return;
+        double defaultZoom = turn.App.Device.Pages.DefaultZoom;
+        double current = page.CurrentZoom(turn.App, defaultZoom);
         if (Target(current, defaultZoom) is not { } next) return;
         if (page.DocumentAddress is { } address && SiteZoomLedger.Host(address) is not null
-            && SiteZoomLedger.Allows(next) && run.App.Pages.Shown(page.Page) is { } space
+            && SiteZoomLedger.Allows(next) && turn.App.Pages.Shown(page.Page) is { } space
             && space.ProfileId == page.ProfileId) {
-            run.CommitPage(new SetSiteZoom(page.Id, address, AppliesWhenUnchanged ? null : next));
+            turn.Commit(new SetSiteZoom(page.Id, address, AppliesWhenUnchanged ? null : next));
         }
-        run.Request(new ApplyPageZoom(page.Id, next, Percent(next)));
+        turn.Request(new ApplyPageZoom(page.Id, next, Percent(next)));
     }
 
     private static double NextUp(double current) {

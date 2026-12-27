@@ -1,7 +1,8 @@
 <script lang="ts">
-    import type { CopiedLink } from "@crest/contracts";
+    import { BrowserCommand, type CopiedLink, SiteControlAction } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { PageQrCode } from "./PageQrCode";
 
@@ -16,18 +17,28 @@
         host,
         onBack,
         onCopy,
+        keysActHere,
     }: {
         link: CopiedLink;
         host: string | null;
         onBack: () => void;
         onCopy: () => void;
+        /** Whether Copy Page Link's keys copy this page's link. */
+        keysActHere: boolean;
     } = $props();
 
     const code = $derived(PageQrCode.of(link.cleanedUrl));
 </script>
 
 <div class="subpage-header">
-    <button type="button" class="back" data-site-back aria-label="Back" title="Back" onclick={onBack}>
+    <button
+        type="button"
+        class="back"
+        data-site-back
+        aria-label="Back"
+        onclick={onBack}
+        {@attach CommandTooltip.of(() => ({ title: "Back" }))}
+    >
         <SymbolIcon name="chevron.left" role={glyphs.compactControl} />
     </button>
     <div class="titles">
@@ -49,7 +60,18 @@
                 <path d={code.path} fill="currentColor" />
             </svg>
         </div>
-        <button type="button" class="text-button" onclick={onCopy}>Copy Link</button>
+        <button
+            type="button"
+            class="text-button"
+            onclick={onCopy}
+            {@attach CommandTooltip.of(() => ({
+                command: BrowserCommand.copyPageLink,
+                title: SiteControlAction.copyLink.title,
+                showsKeys: keysActHere,
+            }))}
+        >
+            {SiteControlAction.copyLink.title}
+        </button>
     {:else}
         <p class="empty">This page has no address to share.</p>
     {/if}

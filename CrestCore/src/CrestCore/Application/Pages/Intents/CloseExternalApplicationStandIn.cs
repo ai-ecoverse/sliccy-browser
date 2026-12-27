@@ -10,7 +10,7 @@ namespace CrestCore.Contracts;
 public sealed record CloseExternalApplicationStandIn(Guid PageId) : PageIntent {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, PageTurn turn) {
+    internal override void Apply(Pages pages, CoreTurn turn) {
         var page = pages.Known(PageId);
         if (page.IsBlankOpenedTab && page.OpenerTabId is { } opener) pages.CloseOwner(page, turn, returningTo: opener);
     }

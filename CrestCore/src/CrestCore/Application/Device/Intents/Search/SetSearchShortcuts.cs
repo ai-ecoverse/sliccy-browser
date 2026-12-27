@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record SetSearchShortcuts(BuiltInSearchProvider Provider, IReadOnlyList<string>? Shortcuts) : SearchCatalogIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseSearchCatalog(turn.Changes, catalog => catalog.Naming(Provider, Shortcuts));
 
     #endregion

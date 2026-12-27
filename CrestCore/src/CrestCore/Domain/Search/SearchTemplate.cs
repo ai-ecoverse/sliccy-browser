@@ -26,7 +26,7 @@ internal sealed record SearchTemplate(string Pattern) {
 
     /// The host the template searches, lowercased and without `www.`, or
     /// empty when it names none.
-    public string Host => Uri.TryCreate(Probe(Pattern), UriKind.Absolute, out var uri) ? WithoutWww(uri.Host.ToLowerInvariant()) : "";
+    public string Host => new WebAddress(Probe(Pattern)).Site ?? "";
 
     /// The provider's origin with a root path, without its search path, query or fragment.
     public string? Home => Uri.TryCreate(Probe(Pattern), UriKind.Absolute, out var uri) && WebScheme.Named(uri.Scheme) is not null
@@ -173,8 +173,6 @@ internal sealed record SearchTemplate(string Pattern) {
             index = value.IndexOf(placeholder, index + placeholder.Length, StringComparison.Ordinal)) count++;
         return count;
     }
-
-    private static string WithoutWww(string host) => host.StartsWith("www.", StringComparison.Ordinal) ? host[4..] : host;
 
     #endregion
 }

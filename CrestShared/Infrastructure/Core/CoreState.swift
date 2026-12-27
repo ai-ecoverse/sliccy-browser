@@ -18,6 +18,36 @@ final class CoreState {
 
     var settingsCatalog: SettingsCatalogAnswer?
     var deviceAppearance = DeviceAppearance.default
+    /// How this device lays out a window's chrome, once the platform asked
+    /// for it at launch.
+    var deviceLayout: DeviceLayout? {
+        get { observed(\.deviceLayoutStorage, as: \.deviceLayout) }
+        set { publish(newValue, into: \.deviceLayoutStorage, as: \.deviceLayout) }
+    }
+    @ObservationIgnored private var deviceLayoutStorage: DeviceLayout?
+    /// What the device's layout history holds: a change Undo takes back, or
+    /// one Redo makes again.
+    var deviceLayoutHistory: LayoutHistory {
+        get { observed(\.deviceLayoutHistoryStorage, as: \.deviceLayoutHistory) }
+        set { publish(newValue, into: \.deviceLayoutHistoryStorage, as: \.deviceLayoutHistory) }
+    }
+    @ObservationIgnored private var deviceLayoutHistoryStorage = LayoutHistory(
+        canUndo: false, canRedo: false, canReset: false)
+    /// How this device lays out its bar on a phone, or in a window as narrow
+    /// as one, once the platform asked for it at launch.
+    var barLayout: BarLayout? {
+        get { observed(\.barLayoutStorage, as: \.barLayout) }
+        set { publish(newValue, into: \.barLayoutStorage, as: \.barLayout) }
+    }
+    @ObservationIgnored private var barLayoutStorage: BarLayout?
+    /// What the bar's history holds: a change Undo takes back, or one Redo
+    /// makes again.
+    var barLayoutHistory: LayoutHistory {
+        get { observed(\.barLayoutHistoryStorage, as: \.barLayoutHistory) }
+        set { publish(newValue, into: \.barLayoutHistoryStorage, as: \.barLayoutHistory) }
+    }
+    @ObservationIgnored private var barLayoutHistoryStorage = LayoutHistory(
+        canUndo: false, canRedo: false, canReset: false)
 
     /// Each workspace attached to this device, by workspace. The dictionary
     /// changes only when a workspace joins or leaves.
@@ -25,12 +55,14 @@ final class CoreState {
     @ObservationIgnored var workspacesStorage: [UUID: WorkspaceModel] = [:]
     /// The images tabs wear, which the platform keeps and the core never sees.
     let favicons = FaviconAssets()
-    /// This run's download records, newest first.
-    var downloads: [DownloadState] {
-        get { observed(\.downloadsStorage, as: \.downloads) }
-        set { publish(newValue, into: \.downloadsStorage, as: \.downloads) }
+    /// This run's downloads as their rows show them, newest first.
+    var downloadRows: [DownloadRowPresentation] {
+        get { observed(\.downloadRowsStorage, as: \.downloadRows) }
+        set { publish(newValue, into: \.downloadRowsStorage, as: \.downloadRows) }
     }
-    @ObservationIgnored private var downloadsStorage: [DownloadState] = []
+    @ObservationIgnored private var downloadRowsStorage: [DownloadRowPresentation] = []
+    /// This run's download records, newest first.
+    var downloads: [DownloadState] { downloadRows.map(\.download) }
     /// What each open window shows, by window. The dictionary changes only
     /// when a window opens or closes.
     var windows: [UUID: WindowStateModel] { observed(\.windowsStorage, as: \.windows) }
@@ -69,6 +101,13 @@ final class CoreState {
         set { publish(newValue, into: \.agentSessionsStorage, as: \.agentSessions) }
     }
     @ObservationIgnored private var agentSessionsStorage: [AgentSessionState] = []
+    /// What the tabs a person may see now play, and the page whose session
+    /// owns the system's Now Playing.
+    var mediaSessions: MediaSessionsChanged {
+        get { observed(\.mediaSessionsStorage, as: \.mediaSessions) }
+        set { publish(newValue, into: \.mediaSessionsStorage, as: \.mediaSessions) }
+    }
+    @ObservationIgnored private var mediaSessionsStorage = MediaSessionsChanged(sessions: [], nowPlayingPageID: nil)
     /// How this device shows pages: the zoom a page starts at, what a page
     /// out of sight keeps doing, and whether pages may draw faster than 60
     /// frames a second.
@@ -155,19 +194,32 @@ final class CoreState {
         set { publish(newValue, into: \.sitePermissionRevisionStorage, as: \.sitePermissionRevision) }
     }
     @ObservationIgnored private var sitePermissionRevisionStorage: UInt64 = 0
-    /// The keys each command this device offers answers to, in the order the
-    /// settings list them, as the core last published them.
+    /// The keys each command this device offers answers to, as the core last
+    /// published them. The first that can run of those holding the same keys
+    /// answers them.
     var shortcutBindings: [ShortcutBinding] {
         get { observed(\.shortcutBindingsStorage, as: \.shortcutBindings) }
         set { publish(newValue, into: \.shortcutBindingsStorage, as: \.shortcutBindings) }
     }
     @ObservationIgnored private var shortcutBindingsStorage: [ShortcutBinding] = []
     /// The same bindings, by command.
-    var shortcuts: [ShortcutCommand: ShortcutBinding] {
+    var shortcuts: [BrowserCommand: ShortcutBinding] {
         get { observed(\.shortcutsStorage, as: \.shortcuts) }
         set { publish(newValue, into: \.shortcutsStorage, as: \.shortcuts) }
     }
-    @ObservationIgnored private var shortcutsStorage: [ShortcutCommand: ShortcutBinding] = [:]
+    @ObservationIgnored private var shortcutsStorage: [BrowserCommand: ShortcutBinding] = [:]
+    /// The numbered commands' bindings, one for all the numbers of each target.
+    var numberedShortcuts: [NumberedShortcuts] {
+        get { observed(\.numberedShortcutsStorage, as: \.numberedShortcuts) }
+        set { publish(newValue, into: \.numberedShortcutsStorage, as: \.numberedShortcuts) }
+    }
+    @ObservationIgnored private var numberedShortcutsStorage: [NumberedShortcuts] = []
+    /// The keys this device keeps for something of its own.
+    var fixedShortcuts: [FixedShortcutBinding] {
+        get { observed(\.fixedShortcutsStorage, as: \.fixedShortcuts) }
+        set { publish(newValue, into: \.fixedShortcutsStorage, as: \.fixedShortcuts) }
+    }
+    @ObservationIgnored private var fixedShortcutsStorage: [FixedShortcutBinding] = []
     /// Whether the person changed any shortcut, including one this device
     /// does not offer.
     var shortcutsAreCustomized: Bool {
@@ -233,7 +285,7 @@ final class CoreState {
     @ObservationIgnored private var setupCompletedStorage: Bool?
     /// This process's access to each Space profile that holds a grant or is
     /// waiting on the device owner, as the core last published it. A profile
-    /// missing here holds no grant.
+    /// missing here holds no grant. Whether a Space is locked is on the Space.
     var spaceAccess: [BrowserSpaceRuntimeAssignment: SpaceLockChanged] {
         observed(\.spaceAccessStorage, as: \.spaceAccess)
     }

@@ -82,13 +82,8 @@ public sealed partial class NativeSessionAuthority {
         receivingTabs.PruneSplitMetadata();
         leaving.ShowTab(space.Id, shown);
         arriving.ShowTab(there.Id, intent.TabId).ShowSpace(there.Id);
-        var next = basis.Replacing(edited.Capture(space)).ClearingEmptiedFolders(basis);
-        var nextThere = theirs.Replacing(receivingTabs.Capture(there));
-        Validate(basis, next);
-        ValidateBorrowedSession(next);
-        receiving.Validate(theirs, nextThere);
-        receiving.ValidateBorrowedSession(nextThere);
-        return (new(next, leaving), new(nextThere, arriving));
+        return (new(Finished(basis, basis.Replacing(edited.Capture(space))), leaving),
+            new(receiving.Finished(theirs, theirs.Replacing(receivingTabs.Capture(there))), arriving));
     }
 
     /// Accepts both reserved states together. The workspace that owns the
@@ -100,15 +95,11 @@ public sealed partial class NativeSessionAuthority {
         var keeper = leaving.Workspace.borrowedSource is null ? leaving : arriving.Workspace.borrowedSource is null ? arriving : null;
         NativeSyncTransaction? staged = null;
         try {
-            if (keeper is { Workspace: var owner, Previous: var previous, Reserved: var kept }) {
-                staged = owner.StageWithSave(previous, kept.Session, SyncStaging.Transfer.Emptying(kept.Session.FoldersGoneSince(previous)));
-                if (staged is not null) kept.BindSync(staged);
-                owner.storage?.Save(kept.Session, kept.Revision, kept.SyncTransaction?.Journal, kept.Checkpoint);
-            }
+            if (keeper is { Workspace: var owner, Previous: var held, Reserved: var kept })
+                staged = owner.StageAndSave(kept, held, SyncStaging.Transfer.Emptying(kept.Session.FoldersGoneSince(held)));
         } catch {
             leaving.Reserved.Dispose();
             arriving.Reserved.Dispose();
-            staged?.Dispose();
             throw;
         }
         SessionState left, arrived;

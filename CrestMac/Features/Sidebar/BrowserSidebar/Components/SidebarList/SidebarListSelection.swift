@@ -56,9 +56,6 @@ final class SidebarListSelection {
     /// How many times at most the row looks whether the selection has come
     /// that far, which a busy main thread keeps from setting out.
     private static let approachAttempts = 5
-    /// The most the selection gathers or spreads in one scroll and still
-    /// simply follows it; any more, and it moves there along its spring.
-    private static let followedCollapse: CGFloat = 0.35
     /// How long a hand-over waits for its row, which may not be drawn.
     private static let handOverWait: Duration = .milliseconds(100)
     /// How long until the selection looks again whether the row it has
@@ -141,6 +138,7 @@ final class SidebarListSelection {
         }
         stage.rowDidEndRenaming = { [weak self] id in self?.rowDidEndRenaming(id) }
         selector.didArrive = { [weak self] in self?.didArrive() }
+        stage.take(by: self)
     }
 
     // MARK: - Actions - Configuring
@@ -164,7 +162,7 @@ final class SidebarListSelection {
 
     /// Lets go of everything under way.
     func disconnect() {
-        stage.leadTiles(shownElsewhere: nil)
+        lead(nil)
         endTransitions()
         stage.forgetRenaming()
         selector.withdraw()
@@ -176,6 +174,23 @@ final class SidebarListSelection {
         hasPlaced = false
     }
 
+    /// Leads the pinned tiles, but for those `shownElsewhere`, or lets them
+    /// go for nil, while the stage is this list's.
+    private func lead(_ shownElsewhere: Set<UUID>?) {
+        guard stage.isHeld(by: self) else { return }
+        stage.leadTiles(shownElsewhere: shownElsewhere)
+    }
+
+    /// Whether the Space's pinned tiles stand outside the list's side, in a
+    /// bar, a rail or the far side of a customized layout, which a move to
+    /// them rises over the window to reach.
+    private var tilesStandElsewhere: Bool {
+        guard let parts = list?.configuration?.environment.browserLayoutSpaceParts, parts.side != nil else {
+            return false
+        }
+        return !parts.shows(.pinnedTabs)
+    }
+
     // MARK: - Actions - Following
 
     /// Takes the selection to where the window's shown tab now lies, after
@@ -183,12 +198,13 @@ final class SidebarListSelection {
     func follow(animated: Bool) {
         guard let list, let configuration = list.configuration, !list.bounds.isEmpty else {
             // Without room for the list, no one moves the selection to a tile.
-            return stage.leadTiles(shownElsewhere: nil)
+            return lead(nil)
         }
         // Each row shown draws its own.
         guard !list.showsSeveralSelected else { return disconnect() }
         // Once each tile that the list leads knows what it draws.
-        defer { stage.leadTiles(shownElsewhere: list.pinsShownElsewhere) }
+        defer { lead(list.pinsShownElsewhere) }
+        selector.risesToTiles = tilesStandElsewhere
         let animates = animated && hasPlaced && list.window != nil && !reducesMotion
         hasPlaced = true
         selector.takesPresses = list.drag == nil
@@ -343,7 +359,8 @@ final class SidebarListSelection {
     private func send(to target: Seat, from start: SidebarListSelectorPose, animates: Bool, follows: Bool) {
         landing?.cancel()
         landing = nil
-        if animates, !follows || abs(target.pose.collapse - start.collapse) >= Self.followedCollapse {
+        let isLeap = abs(target.pose.collapse - start.collapse) >= SidebarListSelectorPose.followedCollapse
+        if animates, !follows || isLeap {
             selector.move(to: target.pose)
         } else {
             selector.place(at: target.pose)
@@ -385,7 +402,10 @@ final class SidebarListSelection {
             selector.reveal()
         }
         let wasGathered = (selector.resting?.collapse ?? 0) > 0.5
-        selector.holdContent(crossesHeader: left?.isPin == true || next.isPin)
+        let crossesHeader = left?.isPin == true || next.isPin
+        // Over the window, the tiles' icons stay above the surface.
+        if crossesHeader, selector.risesToTiles { selector.carry(tileIcons: tileIcons()) }
+        selector.holdContent(crossesHeader: crossesHeader)
         carry(next, seat: target)
         // The arrow the selection leaves for a tile points where it did.
         if !next.isPin { drawPress(at: target.edge, turns: wasGathered) }
@@ -642,35 +662,45 @@ final class SidebarListSelection {
         let size = list.bounds.size
         let row = place.offsetBy(dx: 0, dy: -origin)
         let separation = BrowserSidebarDensity.current.rowSeparation(
-            hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders == .all)
+            hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders.bordersEveryTab)
         let surface = row.insetBy(dx: lead.surfaceInset, dy: separation / 2)
         let pose = SidebarListSelectorPose(
             frame: surface, cornerRadius: BrowserSidebarMetrics.layerCornerRadius(depth: lead.layerDepth),
             lead: contentLead(of: lead, width: surface.width))
         let rowSize = CGSize(width: max(1, surface.width), height: row.height)
-        let above = -surface.minY
-        let below = surface.maxY - size.height
-        let edge: VerticalEdge = above >= below ? .top : .bottom
-        let passed = min(1, max(0, max(above, below) / max(1, surface.height)))
-        // A quarter of a point off the edge is only rounding.
-        var collapse = passed * surface.height > 0.25 ? passed : 0
-        // Without a morph, show the arrow as soon as half the row is gone.
-        if reducesMotion { collapse = collapse < 0.5 ? 0 : 1 }
+        let edge = SidebarListSelectorPose.edge(ofRow: surface, in: size)
+        var collapse = SidebarListSelectorPose.collapse(ofRow: surface, in: size, reducesMotion: reducesMotion)
         // A row that shows its name being edited keeps the selection, which
         // would hide the field with the row.
-        if passed < 1, stage.renamingTabID == lead.id { collapse = 0 }
+        if SidebarListSelectorPose.shareOutOfView(ofRow: surface, in: size) < 1, stage.renamingTabID == lead.id {
+            collapse = 0
+        }
+        // The pill scrolls the list when pressed, and a picture doesn't scroll.
+        if list.isPicture { collapse = 0 }
         return Seat(
             pose: pose.gathered(by: gathers ? collapse : 0, at: edge, of: size, into: pill), edge: edge,
             rowSize: rowSize)
     }
 
-    /// Where the pinned tile of `lead` puts the selection: over the tile,
-    /// above the list, as this Space's page last laid it out. Nil while the
-    /// page shows no such tile.
+    /// Where the pinned tile of `lead` puts the selection: over the tile, in
+    /// its shape, above the list, as this Space's page last laid it out. Nil
+    /// while the page shows no such tile.
     private func tileSeat(of lead: SidebarListLead) -> Seat? {
+        guard let frame = tileFrame(of: lead.rowID) else { return nil }
+        let cornerRadius = stage.tileCornerRadius(of: lead.id) ?? BrowserSidebarMetrics.layerCornerRadius()
+        let pose = SidebarListSelectorPose(
+            frame: frame, cornerRadius: min(cornerRadius, frame.width / 2, frame.height / 2),
+            lead: contentLead(of: lead, width: frame.width))
+        return Seat(pose: pose, edge: .top, rowSize: frame.size)
+    }
+
+    /// Where the pinned tile of `rowID` lies over the list's place, as this
+    /// Space's page last laid it out, or nil while the page shows no such
+    /// tile.
+    private func tileFrame(of rowID: BrowserSidebarReorderItemID) -> CGRect? {
         guard let list, let configuration = list.configuration, !list.viewportFrame.isEmpty,
-            let tile = configuration.interaction.sidebarReorderState.registeredFrame(
-                of: lead.rowID, in: configuration.context.assignment, scrollRegionID: nil), !tile.isEmpty
+            let tile = configuration.interaction.sidebarReorderState.geometry.frame(
+                ofRow: rowID, in: configuration.context.assignment, scrollRegionID: nil), !tile.isEmpty
         else { return nil }
         // SwiftUI draws each edge of the tile, and places the list, on the
         // pixel nearest it.
@@ -679,12 +709,24 @@ final class SidebarListSelection {
         let drawn = CGRect(
             x: onPixel(tile.minX), y: onPixel(tile.minY), width: onPixel(tile.maxX) - onPixel(tile.minX),
             height: onPixel(tile.maxY) - onPixel(tile.minY))
-        let frame = drawn.offsetBy(dx: -onPixel(list.viewportFrame.minX), dy: -onPixel(list.viewportFrame.minY))
-        let pose = SidebarListSelectorPose(
-            frame: frame,
-            cornerRadius: min(BrowserSidebarMetrics.layerCornerRadius(), frame.width / 2, frame.height / 2),
-            lead: contentLead(of: lead, width: frame.width))
-        return Seat(pose: pose, edge: .top, rowSize: frame.size)
+        return drawn.offsetBy(dx: -onPixel(list.viewportFrame.minX), dy: -onPixel(list.viewportFrame.minY))
+    }
+
+    /// The icons of the Space's pinned tiles, each where its tile lies over
+    /// the list's place, for a selection that rises over the window to them.
+    private func tileIcons() -> SidebarListSelector.TileIcons? {
+        guard let configuration = list?.configuration else { return nil }
+        let context = configuration.context
+        let placed = context.space.shownPins.compactMap { tab in tileFrame(of: .tab(tab.id)).map { (tab, $0) } }
+        guard let room = placed.map(\.1).reduce(CGRect?.none, { $0?.union($1) ?? $1 }) else { return nil }
+        let tiles = placed.map { tab, frame in
+            SidebarListSelectorTileIcons.Tile(tab: tab, frame: frame.offsetBy(dx: -room.minX, dy: -room.minY))
+        }
+        return SidebarListSelector.TileIcons(
+            picture: SidebarListHostedView(
+                content: SidebarListSelectorTileIcons(tiles: tiles, context: context),
+                environment: configuration.environment),
+            room: room)
     }
 
     /// Where the entry that holds the row of `lead` lies, or nil where the

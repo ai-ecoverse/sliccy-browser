@@ -60,7 +60,7 @@ final class BrowserContentRuleListProvider: BrowserContentRuleListProviding {
         } else {
             // The core starts converting on the first ask and announces the
             // rules once they are ready; until then it answers what it has.
-            guard let answered = try? core.query(ContentRuleLists()) else { return [] }
+            let answered = try core.query(ContentRuleLists())
             if core.state.contentRuleLists == nil { core.state.contentRuleLists = answered }
             set = core.state.contentRuleLists ?? answered
         }

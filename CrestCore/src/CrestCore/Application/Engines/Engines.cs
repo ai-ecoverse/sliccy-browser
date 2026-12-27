@@ -36,12 +36,13 @@ internal sealed class Engines {
                 || capability.StartsEngineOnDemand && registered.Values.Any(engine => engine.Supports(capability)))]);
     }
 
-    /// The commands `roster` offers on `platform`, in catalog order: those the
-    /// platform supports and whose whole feature the engines offer. A page's
-    /// own engine decides whether the command can act on it.
-    public static IReadOnlyList<ShortcutCommand> OfferedCommands(EngineRoster roster, DevicePlatform platform) {
+    /// The commands `roster` offers on `platform`, in the order that
+    /// decides between two of them: those the platform supports and whose whole
+    /// feature the engines offer. A page's own engine decides whether the
+    /// command can act on it.
+    public static IReadOnlyList<BrowserCommand> OfferedCommands(EngineRoster roster, DevicePlatform platform) {
         var offered = roster.Offered;
-        return [.. ShortcutCommand.All.Where(command => command.IsOffered(platform, offered.Contains))];
+        return [.. BrowserCommand.InPrecedence.Where(command => command.IsOffered(platform, offered.Contains))];
     }
 
     /// The registered engine of `kind`, or null while none is.

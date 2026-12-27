@@ -17,7 +17,7 @@ public sealed record FinishSetup(Guid WindowId) : SetupFlowIntent {
     /// The manual setup is applied through the workspace as any import is,
     /// after the Space the guide would open in is found unlocked; then the
     /// device completes setup.
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         var finish = device.FinishingSetup();
         var authority = device.Workspace(finish.WorkspaceId);
         var apply = new ApplyManualSetup(finish.WorkspaceId, WindowId);

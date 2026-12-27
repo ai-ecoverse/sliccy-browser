@@ -1,32 +1,10 @@
-import {
-    AppearanceNumber,
-    DesignBrandPalette,
-    DesignBrandTheme,
-    DesignGlyph,
-    DesignLayout,
-    DesignMotion,
-    DesignOpacity,
-    DesignRadius,
-    type DesignRgb,
-    DesignSpacing,
-    DesignTypography,
-    StatusTone,
-} from "@crest/contracts";
+import { AppearanceNumber, DesignGlyph, DesignMotion, DesignTypography } from "@crest/contracts";
 
 import { DesktopTypography } from "./DesktopTypography";
 import { type MotionEaseKeyword, MotionEaseName } from "./MotionEaseName";
 import type { Spring } from "./SpringMotion";
 
 // #region Types
-
-/** An 8-bit sRGB color tuple `[red, green, blue]`. */
-export type RgbChannels = readonly [number, number, number];
-
-/** A light and dark pair of 8-bit sRGB color tuples. */
-export interface ColorPair {
-    readonly light: RgbChannels;
-    readonly dark: RgbChannels;
-}
 
 /** A timed easing transition in seconds. */
 export interface EasedMotion {
@@ -39,101 +17,11 @@ export interface DelayedSpring extends Spring {
     readonly delay: number;
 }
 
-/** Corner radii exported by `@crest/design`. */
-export interface RadiusTokens {
-    readonly compact: number;
-    readonly control: number;
-    readonly card: number;
-    readonly panel: number;
-    readonly band: number;
-}
-
-/** Spacing scale exported by `@crest/design`. */
-export interface SpacingTokens {
-    readonly extraExtraSmall: number;
-    readonly extraSmall: number;
-    readonly small: number;
-    readonly medium: number;
-    readonly large: number;
-    readonly extraLarge: number;
-    readonly extraExtraLarge: number;
-    readonly section: number;
-    readonly screen: number;
-}
-
-/** Opacity roles exported by `@crest/design`. */
-export interface OpacityTokens {
-    readonly brandHairline: number;
-    readonly dropIndicator: number;
-    readonly hover: number;
-    readonly selection: number;
-    readonly selectionBorder: number;
-    readonly selectionShadow: number;
-    readonly chromeSurface: number;
-    readonly border: number;
-    readonly darkSelectionLift: number;
-    readonly darkSelectionBorder: number;
-    readonly disabled: number;
-    readonly unfocusedChrome: number;
-    readonly controlShadow: number;
-    readonly statusFill: number;
-}
-
-/** Layout geometry exported by `@crest/design`. */
-export interface LayoutTokens {
-    readonly hairline: number;
-    readonly focusRing: number;
-    readonly pinnedAccentBorderWidth: number;
-    readonly sidebarRowHeight: number;
-}
-
-/** Brand palette colors exported by `@crest/design`. */
-export interface BrandPaletteTokens {
-    readonly ink: RgbChannels;
-    readonly slate: RgbChannels;
-    readonly cinder: RgbChannels;
-    readonly charcoal: RgbChannels;
-    readonly cream: RgbChannels;
-    readonly paper: RgbChannels;
-    readonly parchment: RgbChannels;
-    readonly hairline: RgbChannels;
-    readonly crestBlue: RgbChannels;
-    readonly butter: RgbChannels;
-    readonly coral: RgbChannels;
-    readonly sky: RgbChannels;
-    readonly sage: RgbChannels;
-    readonly gold: RgbChannels;
-}
-
-/** Scheme-aware brand theme roles exported by `@crest/design`. */
-export interface BrandThemeTokens {
-    readonly accent: ColorPair;
-    readonly accentText: ColorPair;
-    readonly action: ColorPair;
-    readonly canvas: ColorPair;
-    readonly surface: ColorPair;
-    readonly label: ColorPair;
-    readonly flyout: ColorPair;
-    readonly qrSurface: ColorPair;
-    readonly qrInk: ColorPair;
-    readonly textDisplay: ColorPair;
-    readonly textSecondary: ColorPair;
-}
-
-/** Scheme-aware status colors exported by `@crest/design`. */
-export interface StatusTokens {
-    readonly danger: ColorPair;
-    readonly warning: ColorPair;
-    readonly success: ColorPair;
-}
-
 /** Typography font stacks and shared display measures exported by `@crest/design`. */
 export interface TypographyTokens {
     readonly system: string;
     readonly display: string;
     readonly displayWeight: number;
-    readonly displayPageSize: number;
-    readonly displaySectionSize: number;
     readonly roles: readonly DesktopTypography[];
 }
 
@@ -222,8 +110,9 @@ export interface MotionTokens {
 // #endregion
 
 /**
- * Projects the core's generated design token sets into the frozen objects the
- * desktop interface reads, adding only Windows font stacks.
+ * The core's generated motions, glyphs and type as the desktop interface draws
+ * them: in seconds, in SVG units and on Windows font stacks. Everything else is
+ * read from the generated sets themselves.
  */
 export class DesignTokens {
     // #region Static Variables
@@ -233,27 +122,6 @@ export class DesignTokens {
     // #endregion
 
     // #region Variables
-
-    /** `CrestRadius`: from a compact control to the rounded band of a large brand surface. */
-    public readonly radius: RadiusTokens;
-
-    /** `CrestSpacing`. */
-    public readonly spacing: SpacingTokens;
-
-    /** `CrestOpacity`. */
-    public readonly opacity: OpacityTokens;
-
-    /** `CrestLayout`. */
-    public readonly layout: LayoutTokens;
-
-    /** `CrestBrandPalette`, as RGB tuples. */
-    public readonly brand: BrandPaletteTokens;
-
-    /** `CrestBrandTheme`: the brand's roles in each scheme, as RGB tuples. */
-    public readonly brandTheme: BrandThemeTokens;
-
-    /** `CrestColor`'s status tones, light and dark, each 4.5:1 or more as text on Crest's surfaces. */
-    public readonly status: StatusTokens;
 
     /** `CrestTypography`: platform text face for body copy and bundled Allo for display roles. */
     public readonly typography: TypographyTokens;
@@ -296,93 +164,10 @@ export class DesignTokens {
         this.sidebarSlideDefault = AppearanceNumber.sidebarSlideLength.standard;
         this.sidebarSpeedRatio = this.sidebarSlideDefault / DesignMotion.sidebarSlideStandardMilliseconds;
 
-        this.radius = Object.freeze({
-            compact: DesignRadius.compact.points,
-            control: DesignRadius.control.points,
-            card: DesignRadius.card.points,
-            panel: DesignRadius.panel.points,
-            band: DesignRadius.band.points,
-        });
-
-        this.spacing = Object.freeze({
-            extraExtraSmall: DesignSpacing.extraExtraSmall.points,
-            extraSmall: DesignSpacing.extraSmall.points,
-            small: DesignSpacing.small.points,
-            medium: DesignSpacing.medium.points,
-            large: DesignSpacing.large.points,
-            extraLarge: DesignSpacing.extraLarge.points,
-            extraExtraLarge: DesignSpacing.extraExtraLarge.points,
-            section: DesignSpacing.section.points,
-            screen: DesignSpacing.screen.points,
-        });
-
-        this.opacity = Object.freeze({
-            brandHairline: DesignOpacity.brandHairline.alpha,
-            dropIndicator: DesignOpacity.dropIndicator.alpha,
-            hover: DesignOpacity.hover.alpha,
-            selection: DesignOpacity.selection.alpha,
-            selectionBorder: DesignOpacity.selectionBorder.alpha,
-            selectionShadow: DesignOpacity.selectionShadow.alpha,
-            chromeSurface: DesignOpacity.chromeSurface.alpha,
-            border: DesignOpacity.border.alpha,
-            darkSelectionLift: DesignOpacity.darkSelectionLift.alpha,
-            darkSelectionBorder: DesignOpacity.darkSelectionBorder.alpha,
-            disabled: DesignOpacity.disabled.alpha,
-            unfocusedChrome: DesignOpacity.unfocusedChrome.alpha,
-            controlShadow: DesignOpacity.controlShadow.alpha,
-            statusFill: DesignOpacity.statusFill.alpha,
-        });
-
-        this.layout = Object.freeze({
-            hairline: DesignLayout.hairline.points,
-            focusRing: DesignLayout.focusRing.points,
-            pinnedAccentBorderWidth: DesignLayout.pinnedAccentBorderWidth.points,
-            sidebarRowHeight: DesignLayout.sidebarRowHeight.points,
-        });
-
-        this.brand = Object.freeze({
-            ink: DesignTokens.rgb(DesignBrandPalette.ink.color),
-            slate: DesignTokens.rgb(DesignBrandPalette.slate.color),
-            cinder: DesignTokens.rgb(DesignBrandPalette.cinder.color),
-            charcoal: DesignTokens.rgb(DesignBrandPalette.charcoal.color),
-            cream: DesignTokens.rgb(DesignBrandPalette.cream.color),
-            paper: DesignTokens.rgb(DesignBrandPalette.paper.color),
-            parchment: DesignTokens.rgb(DesignBrandPalette.parchment.color),
-            hairline: DesignTokens.rgb(DesignBrandPalette.hairline.color),
-            crestBlue: DesignTokens.rgb(DesignBrandPalette.crestBlue.color),
-            butter: DesignTokens.rgb(DesignBrandPalette.butter.color),
-            coral: DesignTokens.rgb(DesignBrandPalette.coral.color),
-            sky: DesignTokens.rgb(DesignBrandPalette.sky.color),
-            sage: DesignTokens.rgb(DesignBrandPalette.sage.color),
-            gold: DesignTokens.rgb(DesignBrandPalette.gold.color),
-        });
-
-        this.brandTheme = Object.freeze({
-            accent: DesignTokens.pair(DesignBrandTheme.accent),
-            accentText: DesignTokens.pair(DesignBrandTheme.accentText),
-            action: DesignTokens.pair(DesignBrandTheme.action),
-            canvas: DesignTokens.pair(DesignBrandTheme.canvas),
-            surface: DesignTokens.pair(DesignBrandTheme.surface),
-            label: DesignTokens.pair(DesignBrandTheme.label),
-            flyout: DesignTokens.pair(DesignBrandTheme.flyout),
-            qrSurface: DesignTokens.pair(DesignBrandTheme.qrSurface),
-            qrInk: DesignTokens.pair(DesignBrandTheme.qrInk),
-            textDisplay: DesignTokens.pair(DesignBrandTheme.textDisplay),
-            textSecondary: DesignTokens.pair(DesignBrandTheme.textSecondary),
-        });
-
-        this.status = Object.freeze({
-            danger: DesignTokens.pair(StatusTone.danger),
-            warning: DesignTokens.pair(StatusTone.warning),
-            success: DesignTokens.pair(StatusTone.success),
-        });
-
         this.typography = Object.freeze({
             system: DesktopTypography.text,
             display: DesktopTypography.display,
             displayWeight: DesignTypography.displayWeight,
-            displayPageSize: DesignTypography.displayPage.size,
-            displaySectionSize: DesignTypography.displaySection.size,
             roles: DesktopTypography.all,
         });
 
@@ -471,18 +256,10 @@ export class DesignTokens {
 
     // #region Actions - Projection
 
-    private static rgb(color: DesignRgb): RgbChannels {
-        return [color.red, color.green, color.blue];
-    }
-
     private static glyph(role: DesignGlyph): { readonly size: number; readonly strokeWidth: number } {
         // Outline vectors have a 24-unit grid. Regular and semibold follow
         // the optical weight of the sidebar labels they sit beside.
         return Object.freeze({ size: role.size, strokeWidth: role.weight / 400 + 0.75 });
-    }
-
-    private static pair(role: { readonly light: DesignRgb; readonly dark: DesignRgb }): ColorPair {
-        return { light: DesignTokens.rgb(role.light), dark: DesignTokens.rgb(role.dark) };
     }
 
     private spring(token: DesignMotion): Spring {

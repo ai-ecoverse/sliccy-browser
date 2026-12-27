@@ -51,7 +51,7 @@ final class BrowserSitePermissionCenter {
     /// A center over `core`, whose changes it passes to its observers.
     init(core: CrestCore) {
         self.core = core
-        core.followSitePermissions(self) { [weak self] change in self?.changed(change) }
+        core.follow(SitePermissionsChanged.self, owner: self) { [weak self] change in self?.changed(change) }
     }
 
     /// A center over a memory-only core of its own, as previews, practice

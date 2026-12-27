@@ -22,7 +22,7 @@ protocol MobileBrowserTransientRequest: Equatable, Sendable {
     var spaceAssignment: BrowserSpaceRuntimeAssignment { get }
     var sourcePresentation: BrowserPeekSourcePresentation? { get }
     var isQuickWindow: Bool { get }
-    var accessibilityLabel: String { get }
+    var accessibilityLabel: LocalizedStringResource { get }
     var accessibilityIdentifier: String { get }
     /// The symbol the overlay's preview shows for this request.
     var previewSystemImage: String { get }

@@ -72,7 +72,7 @@ public sealed record HistoryEntryState(Guid Id, string Url, string Title, DateTi
         if (new WebAddress(normalizedUrl).Normalized != normalizedUrl || newId == Guid.Empty
             || previous is not null && previous.Url != normalizedUrl)
             throw new ArgumentException("A visit is to an address in its normal form, with a new identity or the address's own entry.");
-        string resolvedTitle = !string.IsNullOrEmpty(title) ? title : previous?.Title ?? new Uri(normalizedUrl).Host;
+        string resolvedTitle = !string.IsNullOrEmpty(title) ? title : previous?.Title ?? new WebAddress(normalizedUrl).HostTitle;
         if (resolvedTitle.Length == 0) resolvedTitle = normalizedUrl;
         return previous is null ? new(newId, normalizedUrl, resolvedTitle, now, now, 1)
             : previous with { Title = resolvedTitle, LastVisitedAt = now, VisitCount = checked(previous.VisitCount + 1) };

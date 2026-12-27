@@ -13,7 +13,8 @@ struct BrowserFolderGroupInteractionContext {
     let isConfirmingDeletion: Binding<Bool>
     let collapsedTabVisibility: Binding<BrowserCollapsedFolderTabVisibilityState>
     let folderColor: Binding<BrandColor>
-    let beginCreatingChild: () -> Void
+    /// Opens the folder on one just made inside it and starts naming that one.
+    let nameNestedFolder: (UUID) -> Void
     let beginRenaming: () -> Void
     let toggleExpansion: () -> Void
     let closeAllTabs: () -> Void

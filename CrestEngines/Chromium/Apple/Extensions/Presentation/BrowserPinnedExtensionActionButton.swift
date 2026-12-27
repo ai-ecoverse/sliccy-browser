@@ -3,7 +3,6 @@ import SwiftUI
 struct BrowserPinnedExtensionActionButton: View {
     // MARK: - Static Variables
 
-    private static let tileSize: CGFloat = 24
     private static let glyphSize: CGFloat = 16
 
     // MARK: - Variables
@@ -15,6 +14,10 @@ struct BrowserPinnedExtensionActionButton: View {
     /// Runs the action as soon as the button is on screen to open its popup
     /// from, as when a Quick Window moves it out of its overflow to run it.
     var performsOnceAnchored = false
+    var tile = BrowserPinnedExtensionArrangement.strip.tile
+    /// Whether the tile stands on a layout's cell, a button's plate, rather
+    /// than in the sidebar's strip.
+    var isOnCell = false
 
     @Environment(BrowserExtensionTileLiftState.self) private var tileLift: BrowserExtensionTileLiftState?
     @State private var isHovering = false
@@ -26,17 +29,17 @@ struct BrowserPinnedExtensionActionButton: View {
                 guard state.allSatisfy({ $0 }) else { return }
                 performAction()
             }
-            .crestInteractiveSurface(isSelected: false, isHovering: isHovering, cornerRadius: CrestRadius.compact)
+            .crestInteractiveSurface(
+                isSelected: false, isHovering: isHovering,
+                cornerRadius: isOnCell ? BrowserLayoutPlan.plateRadius : CrestRadius.compact
+            )
             .contentShape(.rect)
             .onHover(perform: hoverChanged)
     }
 
     private var anchoredButton: some View {
         actionButton
-            .frame(
-                width: Self.tileSize,
-                height: Self.tileSize
-            )
+            .frame(width: tile.width, height: tile.height)
             .background {
                 BrowserExtensionPopupAnchorReader(
                     popupAnchor: $popupAnchor,

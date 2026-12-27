@@ -35,7 +35,7 @@ final class BrowserCommandPaletteCompletionTests: XCTestCase {
         XCTAssertFalse(model.acceptURLCompletion())
         browser.unlockForTesting(original)
         browser.updateSpaceAccessPolicy(.open, in: original.id)
-        browser.clearPresentedTabSelection(in: original.id)
+        browser.dismissShownTab(tab.id, in: original.id)
         XCTAssertNil(model.urlCompletion)
         browser.replaceProfileForTesting(of: original.id)
         browser.activateSessionTab(tab.id, in: original.id)

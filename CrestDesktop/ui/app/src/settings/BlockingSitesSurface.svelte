@@ -3,6 +3,7 @@
 
     import type { SettingsRow } from "@crest/contracts";
 
+    import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import type { Session } from "../Session";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { BlockingSitesModel } from "./BlockingSitesModel.svelte";
@@ -36,8 +37,8 @@
             class="settings-icon-button"
             disabled={!row.isEnabled}
             aria-label={sites.turnOnLabel(site)}
-            title={sites.turnOnLabel(site)}
             onclick={() => sites.turnOnBlocking(site)}
+            {@attach CommandTooltip.of(() => ({ title: sites.turnOnLabel(site) }))}
         >
             <SymbolIcon name="shield" size={15} />
         </button>

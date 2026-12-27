@@ -4,6 +4,7 @@ import { type ExternalApplicationChoice, ExternalApplicationHandoff, PreparedCop
 import type { ShellExternalApplication, ShellTransport } from "@crest/core-client";
 
 import type { Session } from "../../Session";
+import { SpaceAccess } from "../../spaces/SpaceAccess";
 import type { PromptedQuestions } from "../questions/WindowQuestions.svelte";
 import { ExternalApplicationQuestion } from "./ExternalApplicationQuestion";
 
@@ -117,10 +118,16 @@ export class ExternalApplicationPrompts implements PromptedQuestions {
         }
     }
 
+    /** Whether the window still shows the page that asked. */
     private stillShows(source: ExternalApplicationSource): boolean {
-        const page = this.session.state.pages.get(source.offer.pageId);
+        const { core, coreVersion, state } = this.session;
+        void coreVersion;
+        const page = state.pages.get(source.offer.pageId);
+        const space = page && state.space(page.workspaceId, page.spaceId);
         return (
             page?.spaceId === source.spaceId &&
+            !!space &&
+            !SpaceAccess.shared.isLocked(core, space) &&
             page.siteControlDocument?.revision === source.documentRevision &&
             this.showsPage(source.offer.pageId)
         );

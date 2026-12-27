@@ -6,12 +6,15 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// A group shares one session, so it shares what guards and records it: one
 /// lock, one owner of its pins and history, and an owner that hands them on
 /// when it goes. A private window's session is never shared.
-public sealed partial class BrowserContractsTests {
+public sealed class SubSpaceOperationTests {
     #region Actions - Lock
 
     /// Unlocking any Space of a group opens all of it and locking any locks
@@ -95,7 +98,7 @@ public sealed partial class BrowserContractsTests {
         };
         var primary = NewSpace();
         var member = NewSpace() with { Membership = SpaceMembership.Joining(primary, stamp) };
-        IReadOnlyList<SpaceState> Settled(SpaceState first, SpaceState second) => SpaceGroup.Regrouped([first, second], new HashSet<Guid>());
+        IReadOnlyList<SpaceState> Settled(SpaceState first, SpaceState second) => new SpaceGroups([first, second], new HashSet<Guid>()).Regrouped();
 
         var later = Settled(Choosing(primary, SpaceAccessPolicy.Open, 200), Choosing(member, SpaceAccessPolicy.DeviceOwnerAuthentication, 100));
         Assert.All(later, space => Assert.False(space.Settings.RequiresAuthentication));
@@ -212,6 +215,35 @@ public sealed partial class BrowserContractsTests {
 
     #endregion
 
+    #region Actions - Groups
+
+    /// A primary being deleted leads the Sub-Spaces that stay until it is
+    /// removed, and leads nothing once none stays, while a Sub-Space being
+    /// deleted belongs to no group. Its workspace publishes the groups again
+    /// as each deletion begins.
+    [Fact]
+    public void APrimaryBeingDeletedLeadsItsGroupUntilNoSubSpaceStays() {
+        var stamp = DateTimeOffset.Parse("2026-12-22T12:00:00Z");
+        var (primary, alone) = (NewSpace(), NewSpace());
+        var (first, second) = (Joining(), Joining());
+        SpaceState Joining() => NewSpace() with { Membership = SpaceMembership.Joining(primary, stamp) };
+        SpaceDeletionState Deleting(SpaceState space) => new(Guid.NewGuid(), space.Id, space.OwnProfileId);
+        IReadOnlyList<SpaceGroupState> Published(SessionState before, SessionState after) =>
+            Assert.Single(SessionChanges.Publish(Guid.NewGuid(), before, after).OfType<SpaceGroupsChanged>()).Groups;
+        var whole = new SessionState([primary, first, second, alone], null, null, [], null);
+        var (own, sub, led) = (new SpaceGroupMember(alone.Id, true), new SpaceGroupMember(first.Id, true),
+            new SpaceGroupMember(primary.Id, false));
+
+        Assert.Equal([new(primary.Id, [led, sub, new(second.Id, true)]), new(alone.Id, [own])], whole.SpaceGroups);
+        var leaving = whole with { SpaceDeletions = [Deleting(primary), Deleting(second)] };
+        Assert.Equal([new(primary.Id, [led, sub]), new(alone.Id, [own])], Published(whole, leaving));
+        Assert.Equal([alone.Id, primary.Id, first.Id, second.Id], leaving.MovedSpaceOrder(alone.Id, AdjacentDirection.Previous));
+        var gone = leaving with { SpaceDeletions = [.. leaving.SpaceDeletions, Deleting(first)] };
+        Assert.Equal([new(alone.Id, [own])], Published(leaving, gone));
+    }
+
+    #endregion
+
     #region Actions - Private windows
 
     /// A private window's Space is a fresh session every time, which no
@@ -221,22 +253,11 @@ public sealed partial class BrowserContractsTests {
         using var device = new TestDevice(OneSpaceSession(), WorkspaceKind.Private);
         var space = device.Authority.Current.Spaces[0].Id;
 
+        Assert.Equal([new(space, [new(space, false)])], device.Authority.Current.SpaceGroups);
         Assert.IsType<PrivateSpaceCannotShare>(Assert.Throws<Rejected>(() =>
             device.Send(new AddSubSpace(device.Workspace, Guid.NewGuid(), Guid.NewGuid(), space))).Rejection);
         Assert.IsType<PrivateSpaceCannotShare>(Assert.Throws<Rejected>(() =>
             device.Send(new JoinSpace(device.Workspace, space, space))).Rejection);
-    }
-
-    #endregion
-
-    #region Actions - Fixtures
-
-    /// `space`, a Space in the stored format, asking the device owner first,
-    /// as someone chose 100 seconds after 1970.
-    private static JsonObject Locked(JsonObject space) {
-        space["accessPolicy"] = "deviceOwnerAuthentication";
-        space["accessPolicyModifiedAt"] = At(100);
-        return space;
     }
 
     #endregion

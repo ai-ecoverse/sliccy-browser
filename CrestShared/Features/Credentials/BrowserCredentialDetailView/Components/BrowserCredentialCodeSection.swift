@@ -15,7 +15,8 @@ struct BrowserCredentialCodeSection: View {
             Section("Code") {
                 if let link = draft.wrappedValue.codeLink {
                     if let browser {
-                        BrowserCodeSetupPreviewRow(browser: browser, preview: browser.codePreview(forLink: link))
+                        BrowserCodeSetupPreviewRow(
+                            browser: browser, preview: browser.passwords.codePreview(forLink: link))
                     }
                     Button("Remove Code", systemImage: "minus.circle", role: .destructive) {
                         draft.wrappedValue.codeLink = nil
@@ -36,7 +37,7 @@ struct BrowserCredentialCodeSection: View {
         } else if let link = model.revealedExtras?.codeLink, let browser {
             Section("Code") {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    if let code = browser.oneTimeCode(forLink: link, at: context.date) {
+                    if let code = browser.passwords.oneTimeCode(forLink: link, at: context.date) {
                         HStack {
                             Text(verbatim: code.spaced)
                                 .font(.title3.monospacedDigit())

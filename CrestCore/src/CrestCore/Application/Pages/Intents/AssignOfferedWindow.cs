@@ -6,7 +6,7 @@ namespace CrestCore.Contracts;
 public sealed record AssignOfferedWindow(Guid PageId, Guid ShellWindowId) : PageIntent {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, PageTurn turn) =>
+    internal override void Apply(Pages pages, CoreTurn turn) =>
         pages.Known(PageId).WindowHandoff?.Assign(ShellWindowId, turn.Changes);
 
     #endregion

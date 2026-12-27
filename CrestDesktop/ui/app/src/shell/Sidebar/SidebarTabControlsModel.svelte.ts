@@ -5,6 +5,7 @@ import { SidebarTabAction, SidebarTabActionChoice, type SidebarTabControl, Sideb
 
 import { residentNativeTabs } from "../../native-tabs";
 import type { Session } from "../../Session";
+import { SpaceAccess } from "../../spaces/SpaceAccess";
 import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
 import type { SidebarSource } from "./SidebarModel.svelte";
 
@@ -34,12 +35,10 @@ export class SidebarTabControlsModel {
         const preferences = [...this.session.state.workspaces.values()].map(
             (workspace) => workspace.appPreferences?.unloadedSavedTabsStay,
         );
-        const { id, settings } = this.source.space;
-        const unlocked = this.session.state.spaceAccess.get(id)?.isUnlocked;
+        const { space } = this.source;
         return [
-            id,
-            settings.requiresAuthentication,
-            unlocked,
+            space.id,
+            SpaceAccess.shared.isLocked(this.session.core, space),
             ...placements,
             ...loaded,
             ...native,

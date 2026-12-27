@@ -11,7 +11,7 @@ public sealed record FinishImportCommit(int PasswordCount, int UnsavedPasswordCo
 
     /// Records the import summary and starts reading the next chosen browser,
     /// or leaves setup idle after the last one.
-    internal override void Apply(Device device, DeviceTurn turn) => device.ReviseFlow(turn.Changes, (flow, _) => {
+    internal override void Apply(Device device, CoreTurn turn) => device.ReviseFlow(turn.Changes, (flow, _) => {
         if (flow.Phase != SetupPhase.Committing || flow.Review is not { } review) return flow;
         var summary = new SetupSummary(IsImport: true, review.IncludedTabCount, Math.Max(PasswordCount, 0),
             review.Spaces.Count(space => space.Included),

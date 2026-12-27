@@ -4,8 +4,9 @@ namespace CrestCore.Contracts;
 
 /// Pins a tab at the end of the pinned tabs, out of its split, or returns a
 /// pinned tab to the end of the open tabs. Refused as `MoveTab` refuses,
-/// with `PinnedTabsFull` when no tab more fits among the pinned.
-public sealed record TogglePin(Guid WorkspaceId, Guid SpaceId, Guid TabId) : SessionIntent(WorkspaceId) {
+/// with `PinnedTabsFull` when no tab more fits among the pinned, or in the
+/// layout of the window `WindowId` that asked.
+public sealed record TogglePin(Guid WorkspaceId, Guid SpaceId, Guid TabId, Guid? WindowId = null) : SessionIntent(WorkspaceId) {
     #region Actions - Session
 
     /// Moves a pinned tab to the open tabs and any other tab to the pinned
@@ -13,7 +14,7 @@ public sealed record TogglePin(Guid WorkspaceId, Guid SpaceId, Guid TabId) : Ses
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
         var pinned = workspace.Editable(turn.Basis, SpaceId).Tabs.FirstOrDefault(tab => tab.Id == TabId)?.IsPinned == true;
         return new MoveTab(WorkspaceId, SpaceId, TabId,
-            pinned ? TabPlacement.Current : TabPlacement.Pinned, FolderId: null, BeforeTabId: null, LeavesSplit: false)
+            pinned ? TabPlacement.Current : TabPlacement.Pinned, FolderId: null, BeforeTabId: null, LeavesSplit: false, WindowId)
             .Edit(workspace, turn);
     }
 

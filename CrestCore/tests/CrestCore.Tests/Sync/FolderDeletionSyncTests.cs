@@ -5,11 +5,45 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+
 namespace CrestCore.Tests;
 
 /// What two devices keep when a folder is deleted on one while the other
-/// files a tab into it.
-public sealed partial class BrowserContractsTests {
+/// files a tab into it, or once the deletion is taken back.
+public sealed class FolderDeletionSyncTests {
+    /// A saved folder archived with its tabs goes from every device, and one
+    /// that already took the deletion holds them again once it is undone.
+    [Fact]
+    public void ASavedFolderArchivedOnOneDeviceComesBackOnBothOnceThatIsUndone() {
+        var (space, folder, nested, held, open) = (Fixed(1_380), Fixed(1_381), Fixed(1_382), Fixed(1_383), Fixed(1_384));
+        var start = SessionOf(SpaceOf(space, Fixed(1_398), "Trip", "airplane",
+            folders: [FolderOf(folder, "Plans"), FolderOf(nested, "Later", parent: folder)],
+            tabs: [
+                TabOf(held, "Inside", "https://example.com/inside", folder: nested, placement: "saved", activated: 500),
+                TabOf(open, "Outside", "https://example.com/outside", activated: 500)
+            ]));
+        var merged = CloudHolding(start, 1_385);
+        using var archiving = new SyncingDevice(start, merged(1_386));
+        using var other = new SyncingDevice(start, merged(1_387));
+        var window = archiving.Open(space, open);
+        var archive = Guid.NewGuid();
+
+        archiving.Edit(workspace => new CloseTabs(workspace, window, space, new([], [folder], [held]), archive));
+        Settle(archiving, other);
+        Assert.Empty(SpaceIn(other.Session, space)!["folders"]!.AsArray());
+        archiving.Edit(workspace => new RestoreClearedTabs(workspace, window, space, archive));
+        Settle(archiving, other);
+
+        foreach (var session in new[] { archiving.Session, other.Session }) {
+            var kept = SpaceIn(session, space)!;
+            var folders = kept["folders"]!.AsArray().ToDictionary(item => (string)item!["title"]!, item => item!);
+            var tab = Assert.Single(kept["tabs"]!.AsArray(), item => (string)item!["title"]! == "Inside")!;
+            Assert.Equal(StoredSessionCodec.Identity(folders["Later"]["id"]), StoredSessionCodec.Identity(tab["folderID"]));
+            Assert.Equal(StoredSessionCodec.Identity(folders["Plans"]["id"]), StoredSessionCodec.Identity(folders["Later"]["parentID"]));
+        }
+    }
+
     /// The person deletes a folder of the open tabs on one device, which keeps
     /// its tabs, while another device files a second tab into it. Both devices
     /// end without the folder and with both tabs at the top level.

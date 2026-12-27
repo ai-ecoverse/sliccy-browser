@@ -10,7 +10,7 @@ extension BrowserStore {
         family.send(
             MoveTab(
                 workspaceID: family.workspaceID, spaceID: spaceID, tabID: id, placement: placement,
-                folderID: folderID, beforeTabID: anchor, leavesSplit: false),
+                folderID: folderID, beforeTabID: anchor, leavesSplit: false, windowID: windowID),
             from: self)
     }
 

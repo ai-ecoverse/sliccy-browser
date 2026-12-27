@@ -8,12 +8,12 @@ using CrestCore.Tests.Session;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
-    private static JsonObject SyncProjectionPreferences(bool saved = true, bool current = true, bool history = true)
-        => new() { ["savedStructure"] = saved, ["currentTabs"] = current, ["historyAndArchive"] = history };
-
+public sealed class SyncProjectionTests {
     [Fact]
     public void ProjectionPreservesWireMetadataButExcludesLocalAssetsAndDisabledCategories() {
         var session = SavedSession().Document["session"]!.AsObject(); var space = session["spaces"]![0]!;
@@ -57,12 +57,12 @@ public sealed partial class BrowserContractsTests {
         var initial = JournalDocument(SyncTabRecord(fixture.Tab, fixture.Space, 1, Guid.NewGuid()));
         initial["records"] = new JsonArray(); initial["pendingRecordIDs"] = new JsonArray();
         NativeSyncJournal Staged(NativeSyncJournal journal, JsonNode session) =>
-            journal.Stage(session.DeepClone().AsObject(), SyncDeletionReason.Superseded, 800000100.0);
+            journal.Stage(StoredSessionCodec.DecodeSession(session.AsObject()), SyncDeletionReason.Superseded, 800000100.0);
         var sender = Staged(new NativeSyncJournal(Bytes(initial)), source);
         var sent = JsonNode.Parse(sender.Read())!;
         var seed = SavedSession().Document["session"]!.AsObject();
         var received = Transition(new NativeSyncJournal(Bytes(initial)), seed.DeepClone(), sent["records"]!.DeepClone(), replacing: true, now: 800000100.0);
-        var materialized = received.Materialization["session"]!;
+        var materialized = StoredSessionCodec.Encode(received.Session);
         Assert.All(materialized["spaces"]![0]!["archivedTabs"]!.AsArray(), a =>
             Assert.Equal("synced", a!["reason"]!.GetValue<string>()));
         var restaged = JsonNode.Parse(Staged(received.Journal, materialized).Read())!;
@@ -86,14 +86,14 @@ public sealed partial class BrowserContractsTests {
     [InlineData(false, 811679532.600512)]
     public void ReceivingCommandEditsDoesNotCreateAnotherRevisionDuringRepair(bool renames, double now) {
         var fixture = SavedSession();
-        var source = StoredSessionMaintenance.Repair(fixture.Document["session"]!.AsObject(), now)["session"]!;
+        JsonNode source = StoredSessionMaintenance.Repair(fixture.Document["session"]!.AsObject(), now);
         source.AsObject().Remove("disposableSeedMarker");
         source["spaces"]![0]!["history"] = new JsonArray();
         source["spaces"]![0]!["archivedTabs"] = new JsonArray();
         var initial = JournalDocument(SyncTabRecord(fixture.Tab, fixture.Space, 1, Guid.NewGuid()));
         initial["records"] = new JsonArray(); initial["pendingRecordIDs"] = new JsonArray();
         NativeSyncJournal Staged(NativeSyncJournal journal, JsonNode session) =>
-            journal.Stage(session.DeepClone().AsObject(), SyncDeletionReason.Superseded, now);
+            journal.Stage(StoredSessionCodec.DecodeSession(session.AsObject()), SyncDeletionReason.Superseded, now);
         var sender = Staged(new NativeSyncJournal(Bytes(initial)), source);
         NativeSyncSessionTransition Receive(NativeSyncJournal journal, JsonNode local, string kind, NativeSyncJournal remote)
             => Transition(journal, local.DeepClone(), JsonNode.Parse(remote.Read())!["records"]!.DeepClone(), replacing: kind == "replace", now: now);
@@ -105,10 +105,10 @@ public sealed partial class BrowserContractsTests {
         source = JsonNode.Parse(authority.Checkpoint().Read("core"))!;
         sender = Staged(sender, source);
         var sent = JsonNode.Parse(sender.Read())!;
-        receiver = Receive(receiver.Journal, receiver.Materialization["session"]!, "merge", sender);
+        receiver = Receive(receiver.Journal, StoredSessionCodec.Encode(receiver.Session), "merge", sender);
         // Repeated delivery and a journal reload must remain acknowledgements, not edits.
         for (int i = 0; i < 2; i++) {
-            var received = JsonNode.Parse(Staged(receiver.Journal, receiver.Materialization["session"]!).Read())!;
+            var received = JsonNode.Parse(Staged(receiver.Journal, StoredSessionCodec.Encode(receiver.Session)).Read())!;
             Assert.Empty(received["pendingRecordIDs"]!.AsArray());
             Assert.Equal(sent["logicalClock"]!.GetValue<ulong>(), received["logicalClock"]!.GetValue<ulong>());
             var sentRecords = sent["records"]!.AsArray(); var receivedRecords = received["records"]!.AsArray();
@@ -117,10 +117,10 @@ public sealed partial class BrowserContractsTests {
                 var match = Assert.Single(receivedRecords, r => JsonNode.DeepEquals(record!["id"], r!["id"]))!;
                 Assert.True(JsonNode.DeepEquals(record!["version"], match["version"]));
             }
-            var actual = receiver.Materialization["session"]!["spaces"]![0]!["tabs"]![0]!;
+            var actual = StoredSessionCodec.Encode(receiver.Session)["spaces"]![0]!["tabs"]![0]!;
             var field = renames ? "customTitle" : "placement";
             Assert.True(JsonNode.DeepEquals(source["spaces"]![0]!["tabs"]![0]![field], actual[field]));
-            receiver = Receive(new NativeSyncJournal(Bytes(received)), receiver.Materialization["session"]!, "merge", sender);
+            receiver = Receive(new NativeSyncJournal(Bytes(received)), StoredSessionCodec.Encode(receiver.Session), "merge", sender);
         }
     }
 }

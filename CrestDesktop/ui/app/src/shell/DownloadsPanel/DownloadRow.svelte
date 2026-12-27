@@ -4,6 +4,7 @@
 
     import type { DownloadRowPresentation } from "@crest/contracts";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { DownloadRowMenus } from "./DownloadRowMenus";
     import { DownloadRowModel } from "./DownloadRowModel.svelte";
@@ -43,8 +44,8 @@
     <button
         class={["chrome-button download-action", destructive && "destructive"]}
         aria-label={title}
-        {title}
         onclick={onClick}
+        {@attach CommandTooltip.of(() => ({ title }))}
     >
         <SymbolIcon name={symbol} size={14} />
     </button>

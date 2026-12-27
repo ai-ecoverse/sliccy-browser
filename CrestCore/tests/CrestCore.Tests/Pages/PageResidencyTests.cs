@@ -4,6 +4,10 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.DownloadFixtures;
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// Memory pressure unloads the pages off screen longest, never one a window
@@ -11,41 +15,7 @@ namespace CrestCore.Tests;
 /// keeps its page loaded, cleanup never archives a tab whose page runs media,
 /// and a tab whose page was unloaded restores it only while the tab is still
 /// open.
-public sealed partial class BrowserContractsTests {
-    /// A desktop host whose clock the test moves, on an engine that can bring
-    /// pages back, with one window open over a saved session whose one tab
-    /// keeps its page loaded.
-    private static (CrestApp App, Engine Engine, RecordingEngine Binding, TestClock Clock, Guid Workspace, Guid Window, Guid Space,
-        Guid KeptLoaded) ResidentHost() {
-        var clock = new TestClock(new DateTimeOffset(2026, 9, 26, 12, 0, 0, TimeSpan.Zero));
-        var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Desktop), clock, new TestIds());
-        var binding = new RecordingEngine();
-        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium,
-            [.. EngineCapability.Required, EngineCapability.PageResidency], IsDefault: true), binding.Run);
-        var fixture = SavedSession();
-        var workspace = TestWorkspaces.Open(app, fixture.Document["session"]!);
-        var window = Guid.NewGuid();
-        app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
-        return (app, engine, binding, clock, workspace, window, fixture.Space, fixture.Tab);
-    }
-
-    /// A new open tab at `address` with a live page showing it, unless
-    /// `blank`, which the window shows, a minute after the last one.
-    private static (Guid Tab, Guid Page) ShowNewTab(CrestApp app, Engine engine, TestClock clock, Guid workspace, Guid window,
-        Guid space, string address, bool blank = false) {
-        clock.Now += TimeSpan.FromMinutes(1);
-        var (tab, page) = (Guid.NewGuid(), Guid.NewGuid());
-        app.Send(new OpenTab(workspace, window, space, tab, new TabContent(address, null, "Page"), TabPlacement.Current, null,
-            Shows: true));
-        app.Send(new OpenPage(page, workspace, space, tab, window));
-        app.Report(engine, new PageCreated(page));
-        if (!blank) app.Report(engine, new PageStateChanged(page, Showing(address)));
-        app.Send(new ShowTab(window, space, tab));
-        return (tab, page);
-    }
-
-    private static IEnumerable<Guid> Unloaded(IReadOnlyList<Change> changes) => changes.OfType<PageUnloaded>().Select(unloaded => unloaded.PageId);
-
+public sealed class PageResidencyTests {
     [Fact]
     public void PressureUnloadsThePagesOffScreenLongestAndNeverOneShownPlayingOrKeptLoaded() {
         var (app, engine, binding, clock, workspace, window, space, keptTab) = ResidentHost();

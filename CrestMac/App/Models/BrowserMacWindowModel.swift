@@ -1,6 +1,5 @@
 import AppKit
 import Observation
-import SwiftUI
 
 @Observable
 @MainActor
@@ -33,33 +32,20 @@ final class BrowserMacWindowModel {
         self.pages = pages
         self.transientBrowsing = transientBrowsing
         self.windowState = windowState
-        // Page commands act on a Peek only once it opens, not while its link
-        // is still being dragged.
-        // A Peek opened over a pinned tab a group shares belongs to the Space
-        // it opened in, so another Space showing that tab doesn't show it.
-        pages.isPeekOpen = { [weak transientBrowsing, weak browser] request in
-            guard let browser, request.isSelected(in: browser) else { return false }
-            return transientBrowsing?.presentationPhase(for: request) == .committed
-        }
-        // Closes as the Peek's own Close button does: back into its link,
-        // where the card removes itself once it lands, or with Reduce Motion
-        // a fade.
-        pages.dismissPeek = { [weak transientBrowsing] request in
-            let reducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-            withAnimation(CrestMotion.peekDismissal.unlessReducingMotion(reducesMotion)) {
-                if !reducesMotion, transientBrowsing?.closePeekIntoSource(request) == true { return }
-                _ = transientBrowsing?.dismissPeek(request)
-            }
-        }
-        pages.peekRequests = { [weak transientBrowsing] in transientBrowsing?.peekRequests ?? [] }
-        pages.removePeek = { [weak transientBrowsing] in transientBrowsing?.dismissPeek($0) }
         let extensionPages =
             request.extensionSpaceID == nil ? nil : ExtensionPages(core: browser.core, windowID: browser.windowID)
         closeGate = BrowserWindowCloseGate(core: browser.core) { [windowID = browser.windowID] in
             if let closing = extensionPages?.closingRequest() { return closing }
             return PrepareToCloseWindows(requestID: UUID(), windowIDs: [windowID])
         }
-        chrome = BrowserChromeState(sidebarIsPresented: windowState.sidebarIsPresented ?? true)
+        let chrome = BrowserChromeState(sidebarIsPresented: windowState.sidebarIsPresented ?? true)
+        self.chrome = chrome
+        browser.core.follow(PlatformActionRequested.self, owner: chrome) { [weak chrome, weak browser] in
+            guard case .showSpaceForShortcut = $0.action, let windowID = $0.windowID,
+                browser?.isOpen(as: windowID) == true
+            else { return }
+            chrome?.requestSpaceShortcutSidebar()
+        }
     }
 }
 
@@ -78,7 +64,7 @@ extension BrowserMacWindowModel {
         init(core: CrestCore, windowID: UUID) {
             self.core = core
             self.windowID = windowID
-            core.followAdoptedPages(self) { [weak self] adopted in
+            core.follow(OfferedPageAdopted.self, owner: self) { [weak self] adopted in
                 guard let self, adopted.windowID == self.windowID else { return }
                 pageIDs.append(adopted.pageID)
             }

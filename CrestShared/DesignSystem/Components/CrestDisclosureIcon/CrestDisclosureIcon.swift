@@ -41,6 +41,7 @@ struct CrestDisclosureIcon<Content: View>: View {
                 .font(.system(size: glyphSize, weight: glyphWeight))
                 .foregroundStyle(.secondary)
                 .rotationEffect(.degrees(isCollapsed || reduceMotion ? 0 : 90))
+                .flipsForRightToLeftLayoutDirection(true)
                 .opacity(isCollapsed ? 1 : 0)
                 .accessibilityHidden(true)
         }

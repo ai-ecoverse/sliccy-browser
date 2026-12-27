@@ -21,6 +21,8 @@ const sidebars = {
         'spaces/spaces-and-isolation',
         'spaces/sub-spaces',
         'spaces/customize-spaces',
+        'spaces/customize-layout',
+        'spaces/arrange-touch-layout',
         'tabs/organize-tabs-and-folders',
         'tabs/split-view',
         'spaces/private-spaces',

@@ -2,7 +2,6 @@ import Foundation
 import Observation
 
 struct BrowserOnboardingImportReadOutput: Sendable {
-    let payload: BrowserDetectedImportPayload
     /// The Spaces the core read, with new identities.
     let imported: [SpaceState]
     let passwordCandidates: [BrowserPasswordImportCandidate]

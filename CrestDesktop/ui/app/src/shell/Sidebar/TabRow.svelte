@@ -1,6 +1,7 @@
 <script lang="ts" module>
-    import type { TabState } from "@crest/contracts";
+    import type { CarryOnTab, TabState } from "@crest/contracts";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import type { Session } from "../../Session";
     import { PreviewState } from "../PreviewState.svelte";
     import type { SidebarElements } from "./SidebarElements";
@@ -20,8 +21,8 @@
         readonly selected: boolean;
         /** Whether the row's title is a field the person is renaming the tab in. */
         readonly renaming: boolean;
-        /** The sidebar row this tab is, for a lift's aim; null for a split's member. */
-        readonly row: { readonly id: string; readonly aroundTab: boolean } | null;
+        /** The sidebar row this tab is; null for a split's member. */
+        readonly rowId: string | null;
         /** The row registry when this tab belongs to the sidebar outline. */
         readonly elements?: SidebarElements;
         /** Whether the row draws itself selected for tab actions, and whether the selection holds it. */
@@ -33,8 +34,8 @@
         readonly lifted: boolean;
         /** Whether a lift would land just above this row. */
         readonly insertsBefore: boolean;
-        /** Whether a lift aims to make a folder around this tab. */
-        readonly aimedAround: boolean;
+        /** What a lift aimed around this tab may make with it, or null while it aims elsewhere. */
+        readonly drop: CarryOnTab | null;
         readonly onPress: (event: PointerEvent & { currentTarget: HTMLElement }) => void;
         readonly canActivate: (event: MouseEvent) => boolean;
         readonly onSelect: (event: MouseEvent | KeyboardEvent) => void;
@@ -47,6 +48,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
+    import { BrowserCommand } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
@@ -56,6 +58,7 @@
     import RenameField from "./RenameField.svelte";
     import { SidebarItem } from "./SidebarItem";
     import { SidebarRowMotion } from "./SidebarRowMotion.svelte";
+    import TabDropParts from "./TabDropParts.svelte";
     import TabIcon from "./TabIcon.svelte";
     import { TabRowModel } from "./TabRowModel";
 
@@ -69,14 +72,14 @@
         inSplit,
         selected,
         renaming,
-        row,
+        rowId,
         elements,
         marked,
         held,
         announcedSelected,
         lifted,
         insertsBefore,
-        aimedAround,
+        drop,
         onPress,
         preview,
         canActivate,
@@ -125,14 +128,13 @@
 <div
     role={elements ? "treeitem" : "button"}
     tabindex="-1"
-    class={`sidebar-row tab-row${selected ? " selected" : ""}${model.loaded ? "" : " unloaded"}${marked ? " unit-selected" : ""}${lifted ? " lifted" : ""}${insertsBefore ? " drop-before" : ""}${aimedAround ? " drop-nest" : ""}`}
+    class={`sidebar-row tab-row${selected ? " selected" : ""}${model.loaded ? "" : " unloaded"}${marked ? " unit-selected" : ""}${lifted ? " lifted" : ""}${insertsBefore ? " drop-before" : ""}`}
     class:favicon-returns={model.faviconReturns}
     style={SidebarRowMotion.placement(depth, inSplit)}
     style:--status-icon-size="{model.iconSize}px"
-    data-row={row?.id}
+    data-row={rowId ?? undefined}
     data-motion-tab={tab.id}
-    data-before-tab={row ? tab.id : undefined}
-    data-around-tab={row?.aroundTab ? tab.id : undefined}
+    data-before-tab={rowId ? tab.id : undefined}
     {@attach elements ? elements.mount(SidebarItem.tab(tab.id)) : model.mountPreview}
     aria-selected={elements ? announcedSelected : undefined}
     aria-current={selected ? "page" : undefined}
@@ -151,7 +153,18 @@
     <TabStatusSurfaces {status} />
     <TabIcon {session} {tab} {pageId} size={model.iconSize} hidden={status.replacesIcon} />
     {#if model.showsSavedLocation}
-        <span class="saved-location-indicator" title={model.savedLocationHint} aria-hidden="true">/</span>
+        <span
+            class="saved-location-indicator"
+            aria-hidden="true"
+            {@attach CommandTooltip.of(() => ({
+                command: BrowserCommand.returnToSavedAddress,
+                title: TabRowModel.savedLocationTitle,
+                reason: TabRowModel.savedLocationHint,
+                showsKeys: selected,
+            }))}
+        >
+            /
+        </span>
     {/if}
     <TabStatusBadge {status} />
     {#if renaming}
@@ -165,10 +178,14 @@
             class="row-close"
             data-roving-action
             aria-label={model.actionName(action)}
-            title={action.tooltip?.text}
             onpointerdown={(event) => model.stopRowGesture(event)}
             onclick={(event) => model.actionClick(event, action)}
             ondblclick={(event) => model.stopRowGesture(event)}
+            {@attach CommandTooltip.of(() => ({
+                command: action?.command,
+                title: action?.tooltip.text,
+                showsKeys: selected && model.closesByKeys,
+            }))}
         >
             <SymbolIcon name={action.symbol} role={glyphs.rowClose} />
         </button>
@@ -178,6 +195,9 @@
             aria-hidden="true"
             onpointerdown={(event) => model.stopRowGesture(event)}
         ></span>
+    {/if}
+    {#if drop}
+        <TabDropParts {drop} />
     {/if}
 </div>
 

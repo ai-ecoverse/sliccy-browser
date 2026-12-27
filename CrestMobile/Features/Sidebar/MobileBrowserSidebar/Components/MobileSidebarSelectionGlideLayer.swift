@@ -6,14 +6,15 @@ struct MobileSidebarSelectionGlideLayer: View {
     // MARK: - Variables
 
     let context: BrowserSidebarListContext
-    let glide: BrowserSidebarSelectionGlide
+    /// Where the selection lies while its row is not whole in view.
+    let selection: MobileSidebarListSelection
     /// Whether a page covers the whole sidebar, where a move would not show.
     let isCovered: Bool
 
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.sidebarSpacePresentation) private var spacePresentation
 
+    private var glide: BrowserSidebarSelectionGlide { selection.glide }
     private var reorderState: BrowserSidebarReorderState { sidebarInteraction.sidebarReorderState }
 
     /// Whether the page's selection moves.
@@ -56,7 +57,7 @@ struct MobileSidebarSelectionGlideLayer: View {
         glide.forgetHolds(beyond: space.tabs.models.count) { space.shownTab($0) != nil }
         guard let animation = CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion), moves,
             let previous, let current, !showsElsewhere(previous), !showsElsewhere(current),
-            let source = stop(at: previous), let destination = stop(at: current)
+            let source = stop(leaving: previous), let destination = stop(reaching: current)
         else { return glide.land() }
         glide.move(
             from: source, to: destination,
@@ -70,42 +71,21 @@ struct MobileSidebarSelectionGlideLayer: View {
         context.window.shownTabs.contains { $0.tabID == tabID && $0.spaceID != context.space.id }
     }
 
-    private func stop(at tabID: UUID) -> BrowserSidebarSelectionGlide.Stop? {
+    /// Where a glide leaves the tab it goes from, or nil where the sidebar has
+    /// none of it.
+    private func stop(leaving tabID: UUID) -> BrowserSidebarSelectionGlide.Stop? {
         guard let tab = context.space.shownTab(tabID) else { return nil }
-        let pose = tab.placement.isGrid ? glide.tilePose(of: tabID) : rowPose(of: tab)
-        return pose.map { BrowserSidebarSelectionGlide.Stop(tabID: tabID, pose: $0) }
+        return tab.placement.isGrid ? tileStop(of: tabID) : selection.stop(leaving: tab)
     }
 
-    /// The surface of the tab's row, or nil where the row is closed away in a
-    /// folder or more of it is scrolled out of view than shows.
-    private func rowPose(of tab: TabStateModel) -> BrowserSidebarSelectionGlide.Pose? {
-        let regionID = glide.scrollRegionID
-        guard
-            let row = reorderState.registeredFrame(
-                of: .tab(tab.id), in: context.assignment, scrollRegionID: regionID),
-            let viewport = reorderState.scrollRegionFrame(for: regionID),
-            row.intersection(viewport).height > row.height / 2
-        else { return nil }
-        let appearance = BrowserDeviceAppearanceStore.shared.tabs
-        let isSplitMember = tab.splitGroupID != nil
-        let separation = BrowserSidebarDensity.current.rowSeparation(hasBorders: appearance.borders == .all)
-        let branding = spacePresentation?.branding ?? context.space.settings.look
-        return BrowserSidebarSelectionGlide.Pose(
-            frame: row.insetBy(
-                dx: isSplitMember ? 0 : BrowserSidebarMetrics.layerInset, dy: CGFloat(separation) / 2),
-            cornerRadius: BrowserSidebarMetrics.layerCornerRadius(
-                depth: folderDepth(of: tab) + (isSplitMember ? 1 : 0)),
-            accent: (appearance.color ?? branding.primaryColor).color,
-            isPinned: false)
+    /// Where a glide to a tab ends. A tab whose row is out of view has its
+    /// place at the list's edge, where the pill then stands for it.
+    private func stop(reaching tabID: UUID) -> BrowserSidebarSelectionGlide.Stop? {
+        guard let tab = context.space.shownTab(tabID) else { return nil }
+        return tab.placement.isGrid ? tileStop(of: tabID) : selection.stop(reaching: tab)
     }
 
-    /// How many folders hold the tab.
-    private func folderDepth(of tab: TabStateModel) -> Int {
-        var visited: Set<UUID> = []
-        var next = tab.folderID
-        while let id = next, let folder = context.space.folders.model(id), visited.insert(id).inserted {
-            next = folder.parentID
-        }
-        return visited.count
+    private func tileStop(of tabID: UUID) -> BrowserSidebarSelectionGlide.Stop? {
+        glide.tilePose(of: tabID).map { BrowserSidebarSelectionGlide.Stop(tabID: tabID, pose: $0) }
     }
 }

@@ -41,6 +41,7 @@ struct BrowserPasskeyAccessView: View {
                 Button("Allow Crest to Use Passkeys…") {
                     Task { await access.requestAccess() }
                 }
+                .crestFormRowButtons()
                 .accessibilityIdentifier("request-passkey-access")
             }
 

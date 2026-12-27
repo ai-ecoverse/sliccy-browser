@@ -61,6 +61,7 @@ beforeEach(() => {
                 defaultSpaceId: "A",
                 disposableSeedMarker: null,
                 spaceDeletions: [],
+                spaceGroups: [],
                 appPreferences: null,
             },
         }),

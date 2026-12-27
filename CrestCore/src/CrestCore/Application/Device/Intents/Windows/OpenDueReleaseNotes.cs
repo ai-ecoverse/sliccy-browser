@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record OpenDueReleaseNotes(Guid WindowId, string? Channel) : WindowIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         if (device.PendingReleaseNotes is not { } version) return;
         var window = device.Opened(WindowId);
         if (!window.Saved) return;

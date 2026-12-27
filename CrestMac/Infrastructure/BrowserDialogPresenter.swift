@@ -205,7 +205,7 @@ final class BrowserDialogPresenter {
             action: nil
         )
         savePassword.state = .on
-        savePassword.setAccessibilityLabel(String(localized: "Save this sign-in in the \(spaceName) Space"))
+        savePassword.setAccessibilityLabel(String(localized: "Save this sign-in in the Space “\(spaceName)”"))
 
         let accessoryHeight: CGFloat = prompt.allowsSaving ? 84 : 56
         let fields = NSView(frame: NSRect(x: 0, y: 0, width: 280, height: accessoryHeight))
@@ -248,21 +248,7 @@ final class BrowserDialogPresenter {
         if let realm = descriptor.realm, !realm.isEmpty {
             components.append(PromptLabel.realm.formatted(realm))
         }
-        if prompt.allowsSaving {
-            components.append(
-                String(
-                    localized:
-                        "This sign-in belongs only to the \(spaceName) Space. Crest saves it only after the site accepts it."
-                )
-            )
-        } else {
-            components.append(
-                String(
-                    localized:
-                        "This sign-in belongs only to the \(spaceName) Space and cannot be saved because the connection is not protected by HTTPS."
-                )
-            )
-        }
+        components.append((prompt.allowsSaving ? PromptLabel.signInKept : .signInNotKept).formatted(spaceName))
         if descriptor.previousFailureCount > 0 {
             components.append(String(localized: PromptLabel.credentialsRejected.text))
         }

@@ -14,60 +14,31 @@ actor BrowserCloudSyncEngine {
     private let database: @Sendable () -> CKDatabase
     private let core: CrestCore
     private let codec: BrowserCloudRecordCodec
-    private let automaticallySync: Bool
-    private let statusHandler: (@Sendable (BrowserCloudSyncStatus) async -> Void)?
-    private let activityHandler: (@Sendable (BrowserCloudSyncActivity) async -> Void)?
+    private let report: @Sendable (BrowserCloudTransportNews) async -> Void
     private var transport: CloudTransportState
     private var engine: CKSyncEngine?
     private var eventFailureDescription: String?
     private var isPullingSnapshot = false
     private var isStopped = false
-    private(set) var status: BrowserCloudSyncStatus = .stopped
-
-    init(
-        database: @autoclosure @escaping @Sendable () -> CKDatabase,
-        core: CrestCore,
-        automaticallySync: Bool = true,
-        statusHandler: (@Sendable (BrowserCloudSyncStatus) async -> Void)? = nil,
-        activityHandler: (@Sendable (BrowserCloudSyncActivity) async -> Void)? = nil
-    ) throws {
-        self.codec = BrowserCloudRecordCodec()
-        self.database = database
-        self.core = core
-        self.automaticallySync = automaticallySync
-        self.statusHandler = statusHandler
-        self.activityHandler = activityHandler
-        transport = try core.query(CloudTransport())
-        if transport.awaitsAccountDecision {
-            status = .pausedForAccountConfirmation
-        }
-    }
 
     init(
         configuration: BrowserCloudSyncConfiguration,
         core: CrestCore,
-        automaticallySync: Bool = true,
-        statusHandler: (@Sendable (BrowserCloudSyncStatus) async -> Void)? = nil,
-        activityHandler: (@Sendable (BrowserCloudSyncActivity) async -> Void)? = nil
+        report: @escaping @Sendable (BrowserCloudTransportNews) async -> Void
     ) throws {
         self.codec = BrowserCloudRecordCodec(zoneName: configuration.zoneName)
         self.database = {
             CKContainer(identifier: configuration.containerIdentifier).privateCloudDatabase
         }
         self.core = core
-        self.automaticallySync = automaticallySync
-        self.statusHandler = statusHandler
-        self.activityHandler = activityHandler
+        self.report = report
         transport = try core.query(CloudTransport())
-        if transport.awaitsAccountDecision {
-            status = .pausedForAccountConfirmation
-        }
     }
 
     func start() async {
         isStopped = false
         guard !transport.awaitsAccountDecision else {
-            await updateStatus(.pausedForAccountConfirmation)
+            await report(.pausedForAccountConfirmation)
             return
         }
         do {
@@ -75,7 +46,7 @@ actor BrowserCloudSyncEngine {
             // ended no longer holds.
             try await send(SettleCloudOverwrite())
         } catch {
-            await updateStatus(.failed(Self.describe(error)))
+            await report(.failed(Self.describe(error)))
             return
         }
         guard !isStopped else { return }
@@ -84,7 +55,7 @@ actor BrowserCloudSyncEngine {
             do {
                 _ = try await pullFromICloud()
             } catch {
-                await updateStatus(.failed(Self.describe(error)))
+                await report(.failed(Self.describe(error)))
                 return
             }
         }
@@ -117,7 +88,7 @@ actor BrowserCloudSyncEngine {
     func syncNow() async throws {
         guard !isStopped else { throw CancellationError() }
         guard !transport.awaitsAccountDecision else {
-            await updateStatus(.pausedForAccountConfirmation)
+            await report(.pausedForAccountConfirmation)
             return
         }
         try await exchange(on: initializedEngine())
@@ -128,7 +99,7 @@ actor BrowserCloudSyncEngine {
     /// syncing, then idle or the failure it throws.
     private func exchange(on syncEngine: CKSyncEngine) async throws {
         eventFailureDescription = nil
-        await updateStatus(.syncing)
+        await report(.syncing)
         do {
             if transport.requiresFullPull {
                 _ = try await pullFromICloud()
@@ -136,7 +107,7 @@ actor BrowserCloudSyncEngine {
             try await syncEngine.fetchChanges(.init(scope: .zoneIDs([codec.recordZoneID])))
             guard !isStopped else { throw CancellationError() }
             guard !transport.awaitsAccountDecision else {
-                await updateStatus(.pausedForAccountConfirmation)
+                await report(.pausedForAccountConfirmation)
                 return
             }
             // `fetchChanges` and `sendChanges` return normally even when the
@@ -155,9 +126,9 @@ actor BrowserCloudSyncEngine {
             if let failure = eventFailureDescription {
                 throw BrowserCloudSyncError.remoteChangeNotApplied(failure)
             }
-            await updateStatus(.idle)
+            await report(.idle)
         } catch {
-            await updateStatus(.failed(Self.describe(error)))
+            await report(.failed(Self.describe(error)))
             throw error
         }
     }
@@ -170,7 +141,7 @@ actor BrowserCloudSyncEngine {
         }
         isPullingSnapshot = true
         defer { isPullingSnapshot = false }
-        await updateStatus(.syncing)
+        await report(.syncing)
         do {
             let snapshot = try await BrowserCloudSnapshotLoader(database: database(), codec: codec).load()
             // An incomplete snapshot must never decide what this device holds;
@@ -194,17 +165,17 @@ actor BrowserCloudSyncEngine {
             isPullingSnapshot = false
             let syncEngine = initializedEngine()
             await enqueueLocalChanges(on: syncEngine)
-            await activityHandler?(.fetched(recordCount: records.count))
+            await report(.fetched(records.count))
             // Nothing uploads while a pull runs or is required, and the saves
             // that waited are not offered again on their own.
             try await syncEngine.sendChanges(.init(scope: .zoneIDs([codec.recordZoneID])))
             if let failure = eventFailureDescription {
                 throw BrowserCloudSyncError.remoteChangeNotApplied(failure)
             }
-            await updateStatus(.idle)
+            await report(.idle)
             return records.count
         } catch {
-            await updateStatus(.failed(Self.describe(error)))
+            await report(.failed(Self.describe(error)))
             throw error
         }
     }
@@ -249,7 +220,7 @@ actor BrowserCloudSyncEngine {
                 try await send(SaveCloudEngineState(serialization: JSONEncoder().encode(event.stateSerialization)))
             case .accountChange(let event):
                 if try await handleAccountChange(event) {
-                    await activityHandler?(.accountChanged)
+                    await report(.accountChanged)
                 }
             case .fetchedRecordZoneChanges(let event):
                 try await handleFetchedRecordZoneChanges(event, syncEngine: syncEngine)
@@ -270,7 +241,7 @@ actor BrowserCloudSyncEngine {
             }
         } catch {
             eventFailureDescription = Self.describe(error)
-            await updateStatus(.failed(Self.describe(error)))
+            await report(.failed(Self.describe(error)))
         }
     }
 
@@ -331,7 +302,7 @@ actor BrowserCloudSyncEngine {
 
     private func initializedEngine() -> CKSyncEngine {
         if let engine { return engine }
-        var configuration = CKSyncEngine.Configuration(
+        let configuration = CKSyncEngine.Configuration(
             database: database(),
             // A saved state this build cannot read fetches everything again.
             stateSerialization: transport.engineState.flatMap {
@@ -339,7 +310,6 @@ actor BrowserCloudSyncEngine {
             },
             delegate: self
         )
-        configuration.automaticallySync = automaticallySync
         let result = CKSyncEngine(configuration)
         engine = result
         return result
@@ -437,17 +407,13 @@ actor BrowserCloudSyncEngine {
             await enqueueLocalChanges(on: syncEngine)
             let applied = records.count - unreadable - fromNewerBuild
             if !transport.requiresFullPull, applied > 0 {
-                await activityHandler?(.fetched(recordCount: applied))
+                await report(.fetched(applied))
             }
         }
         if unreadable + fromNewerBuild > 0 {
             // A newer build of Crest wrote some of these; the signal tells the
             // person why one device is missing something the others have.
-            let skipped = BrowserCloudSyncActivity.skippedRecords(
-                count: unreadable + fromNewerBuild,
-                requiresAppUpdate: fromNewerBuild > 0
-            )
-            await activityHandler?(skipped)
+            await report(.skippedRecords(unreadable + fromNewerBuild, requiresAppUpdate: fromNewerBuild > 0))
         }
 
         // A record somebody deleted from iCloud is saved again; a later batch
@@ -483,7 +449,7 @@ actor BrowserCloudSyncEngine {
             // the zone and re-uploading every local record would undo that
             // before they finished reading the confirmation sheet. Local Spaces
             // stay untouched; the next deliberate start decides what to upload.
-            await activityHandler?(.cloudDataRemoved)
+            await report(.cloudDataRemoved)
         }
     }
 
@@ -512,7 +478,7 @@ actor BrowserCloudSyncEngine {
         if !uploaded.isEmpty {
             try await deliver(AcknowledgeUploads(records: uploaded))
             if !transport.requiresFullPull {
-                await activityHandler?(.uploaded(recordCount: uploaded.count))
+                await report(.uploaded(uploaded.count))
             }
         }
 
@@ -544,8 +510,7 @@ actor BrowserCloudSyncEngine {
                         }
                     if let skipped, skipped.unreadable + skipped.fromNewerBuild > 0 {
                         syncEngine.state.remove(pendingRecordZoneChanges: [.saveRecord(recordID)])
-                        await activityHandler?(
-                            .skippedRecords(count: 1, requiresAppUpdate: skipped.fromNewerBuild > 0))
+                        await report(.skippedRecords(1, requiresAppUpdate: skipped.fromNewerBuild > 0))
                         continue
                     }
                     // CloudKit requires the server copy's change tag as the
@@ -591,15 +556,7 @@ actor BrowserCloudSyncEngine {
             case .signIn: .signIn
             @unknown default: .unknown
             }
-        let observed = try await send(ObserveCloudAccountChange(transition: transition))
-        guard observed.awaitsAccountDecision else { return false }
-        status = .pausedForAccountConfirmation
-        return true
-    }
-
-    private func updateStatus(_ newStatus: BrowserCloudSyncStatus) async {
-        status = newStatus
-        await statusHandler?(newStatus)
+        return try await send(ObserveCloudAccountChange(transition: transition)).awaitsAccountDecision
     }
 }
 

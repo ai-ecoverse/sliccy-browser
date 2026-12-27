@@ -5,7 +5,7 @@ import Foundation
 /// the same way lives here, over the host and the window's read model; each
 /// platform keeps only presentation and what its windowing needs.
 @MainActor
-protocol BrowserPageOwner: AnyObject, BrowserTabCopying, BrowserTabLinkProviding, BrowserSpaceDataDeleting {
+protocol BrowserPageOwner: AnyObject, BrowserTabCopying, BrowserSpaceDataDeleting {
     /// The window whose read model the owner follows.
     var browser: BrowserStore { get }
     /// The pages the owner's workspace keeps.
@@ -88,9 +88,19 @@ extension BrowserPageOwner {
 extension BrowserPageOwner {
     /// Lets go of each saved or pinned tab's page the core put away as this
     /// window asked while it is open, keeping what brings it back unless the
-    /// tab returned to its saved address, which drops what it kept.
+    /// tab returned to its saved address, which drops what it kept. Then lets
+    /// go of the open tabs' pages the core unloads for the window, whose cards
+    /// stay.
     func followPutAwayPages() {
-        browser.core.followPutAwayPages(self) { [weak self] in self?.pagePutAway($0) }
+        browser.core.follow(TabPagePutAway.self, owner: self) { [weak self] in self?.pagePutAway($0) }
+        browser.core.follow(PlatformActionRequested.self, owner: self) { [weak self] requested in
+            guard let self, let windowID = requested.windowID, browser.isOpen(as: windowID),
+                case .unloadHostTabs(let unloading) = requested.action,
+                let space = browser.spaceModel(unloading.spaceID)
+            else { return }
+            let assignment = BrowserSpaceRuntimeAssignment(space: space)
+            for tabID in unloading.tabIDs { unloadPage(for: tabID, matching: assignment) }
+        }
     }
 
     private func pagePutAway(_ putAway: TabPagePutAway) {
@@ -102,13 +112,14 @@ extension BrowserPageOwner {
             _ = host.closeDurablePage(tab, discardState: !putAway.keepsState)
         }
         releasePeeks(over: tab)
+        select(at: .now)
     }
 
     /// Hosts each page an engine opened by itself that the core adopted for a
     /// tab of this window while it is open, keeping its opener, history and
     /// script state, as the tab's resident page, whichever engine opened it.
     func followAdoptedPages() {
-        browser.core.followAdoptedPages(self) { [weak self] in self?.adoptedPageOpened($0) }
+        browser.core.follow(OfferedPageAdopted.self, owner: self) { [weak self] in self?.adoptedPageOpened($0) }
     }
 
     private func adoptedPageOpened(_ adopted: OfferedPageAdopted) {
@@ -128,7 +139,7 @@ extension BrowserPageOwner {
     /// shows, or else the last one opened. A tab opened in another Space is
     /// never revealed when that Space appears later.
     func followOpenedTabs() {
-        browser.core.followOpenedTabs(self) { [weak self] in self?.tabsOpened($0) }
+        browser.core.follow(TabsOpened.self, owner: self) { [weak self] in self?.tabsOpened($0) }
     }
 
     private func tabsOpened(_ opened: TabsOpened) {
@@ -264,11 +275,6 @@ extension BrowserPageOwner {
 // MARK: - Residency and tab state
 
 extension BrowserPageOwner {
-    /// Every page resident in the host's tabs.
-    var residentPages: [BrowserPlatformPage] { host.residentPages }
-
-    var retainedTransientPageCount: Int { host.retainedTransientPageCount }
-
     func containsResidentPage(for tabID: UUID) -> Bool {
         host.residentTabIDs.contains(tabID)
     }
@@ -277,11 +283,7 @@ extension BrowserPageOwner {
         host.residentTabIDs.contains(assignment.tabID) && host.page(matching: assignment) != nil
     }
 
-    func siteThemeIconAccent(for tabID: UUID) -> BrowserTabIconAccent? {
-        host.page(for: tabID)?.siteThemeIconAccent
-    }
-
-    func siteThemeIconAccent(matching assignment: BrowserTabRuntimeAssignment) -> BrowserTabIconAccent? {
+    func siteThemeIconAccent(matching assignment: BrowserTabRuntimeAssignment) -> TabIconAccent? {
         host.page(matching: assignment)?.siteThemeIconAccent
     }
 
@@ -306,12 +308,6 @@ extension BrowserPageOwner {
         return unloaded
     }
 
-    /// Releases a Space's resident pages without archiving them. Normal Space
-    /// switching and locking preserve residency and do not call this teardown.
-    func unloadPages(in spaceID: UUID) {
-        host.unloadPages(in: spaceID)
-    }
-
     func relievePlatformMemoryPressure(_ level: MemoryPressureLevel) {}
 
     func isPresentedElsewhere(_ tabID: UUID) -> Bool { false }
@@ -329,22 +325,14 @@ extension BrowserPageOwner {
         await host.flushPendingTabStateWrites()
     }
 
-    func pullFavicon(for tabID: UUID) async -> (data: Data, iconAccent: BrowserTabIconAccent?)? {
-        await host.pullFavicon(for: tabID)
-    }
-
     func pullFavicon(
         for tabID: UUID, matching assignment: BrowserSpaceRuntimeAssignment
-    ) async -> (data: Data, iconAccent: BrowserTabIconAccent?)? {
+    ) async -> (data: Data, iconAccent: TabIconAccent?)? {
         await host.pullFavicon(for: tabID, matching: assignment)
     }
 
     func prepareTabCopy(from source: TabState, copyID: UUID, in space: BrowserSpaceRuntimeAssignment) {
         host.prepareTabCopy(from: source, copyID: copyID, in: space)
-    }
-
-    func liveLinkURL(for assignment: BrowserTabRuntimeAssignment) -> URL? {
-        host.liveLinkURL(for: assignment)
     }
 }
 
@@ -371,10 +359,6 @@ extension BrowserPageOwner {
     func retainPeekPages(for requests: [BrowserPeekRequest]) {
         host.retainPeekPages(for: requests)
     }
-
-    func pruneTransientLeases() {
-        host.pruneTransientLeases()
-    }
 }
 
 // MARK: - Page commands
@@ -389,38 +373,14 @@ extension BrowserPageOwner {
         (activePage?.pageZoom ?? 1).pageZoomPercentage
     }
 
-    var readerModeState: BrowserReaderModeState {
-        activePage?.readerModeState ?? .unavailable
-    }
-
-    var readerModeActionTitle: LocalizedStringResource {
-        readerModeState.actionTitle
-    }
-
     func goBack() { activePage?.goBack() }
     func goForward() { activePage?.goForward() }
     func goBack(to item: BrowserNavigationHistoryItem) { activePage?.goToHistory(item) }
     func goForward(to item: BrowserNavigationHistoryItem) { activePage?.goToHistory(item) }
 
-    func stopLoading() {
-        activePage?.stopLoading()
-    }
-
-    func presentFind() {
-        activePage?.presentFind()
-    }
-
-    func toggleReaderMode() {
-        activePage?.toggleReaderMode()
-    }
-
     @discardableResult
     func copyPageLinkAsMarkdown() -> Bool {
         activePage?.copyPageLinkAsMarkdown() == true
-    }
-
-    func printPage() {
-        activePage?.printPage()
     }
 
     /// Gives every page the host keeps the new default zoom.
@@ -460,6 +420,10 @@ extension BrowserPageOwner {
     /// protected Space lingers.
     func relockProtectedSpace(_ space: SpaceModel) {
         guard space.settings.requiresAuthentication else { return }
+        // A page's questions go with it.
+        for page in host.livePages where page.spaceID == space.id {
+            page.externalSchemeCoordinator.withdrawQuestions()
+        }
         prepareRelock(of: space)
         if activePage?.spaceID == space.id
             || presentedTabIDs.contains(where: { host.page(for: $0)?.spaceID == space.id })

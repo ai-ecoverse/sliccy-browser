@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record SetAppearanceNumber(AppearanceNumber Number, double Value) : DeviceAppearanceIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseAppearance(turn.Changes, appearance => Number.Setting(appearance, Value));
 
     #endregion

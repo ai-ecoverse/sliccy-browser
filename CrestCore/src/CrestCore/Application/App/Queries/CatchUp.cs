@@ -6,7 +6,7 @@ namespace CrestCore.Contracts;
 /// shortcuts they offer as the core last published them, the search catalog,
 /// the device's page preferences, the order of Site Controls' extensions,
 /// where each Space's downloads go on this device, the open browsing windows,
-/// every page open now, every profile's downloads, and the questions still
+/// every page open now and what they play, every profile's downloads, and the questions still
 /// waiting on the person. A host whose views share one read model, as the
 /// Mac's do, never asks. One whose windows each keep their own, as the desktop
 /// interface's do, asks once a window's read model has opened its workspace,
@@ -40,9 +40,10 @@ public sealed record CatchUp(Guid? PrivateWorkspaceId = null) : Query<CaughtUp> 
         lock (app.Gate) pages = [
             .. app.Pages.All.Select(page => (Change)new PageOpened(page.State)),
             .. app.Pages.All.Select(page => page.WindowHandoff?.Notice).OfType<OfferedWindowAdopted>(),
+            .. app.MediaSessions.Current() is { Sessions.Count: > 0 } media ? [media] : Array.Empty<Change>(),
         ];
         Change[] privateWorkspace = PrivateWorkspaceId is { } id && app.Device.Attached(id) is { Kind.IsPrivate: true } workspace
-            ? [new WorkspaceOpened(id, workspace.Kind, workspace.Current)]
+            ? [workspace.Opened()]
             : [];
         return new([
             .. privateWorkspace,
@@ -54,7 +55,7 @@ public sealed record CatchUp(Guid? PrivateWorkspaceId = null) : Query<CaughtUp> 
             new DownloadPreferencesChanged(downloads),
             .. windows,
             .. pages,
-            .. app.Downloads.Ledger.Items.Select((download, position) => (Change)new DownloadUpdated(download, position)),
+            .. app.Downloads.Ledger.Items.Select((download, position) => (Change)app.Downloads.Published(download, position)),
             .. app.AskedQuestions.Waiting,
         ]);
     }

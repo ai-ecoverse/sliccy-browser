@@ -36,6 +36,8 @@ struct MobileBrowserCommandPaletteLayer: View {
                     source: sourceAssignment
                 )
             )
+            // It covers the window, so no page or split under it hears its taps.
+            .modifier(BrowserPlatformObservedTapModifier(claimsTaps: true) {})
             .transition(.browserCommandPaletteOverlay)
             .zIndex(MobileBrowserRootLayout.paletteLayer)
         }

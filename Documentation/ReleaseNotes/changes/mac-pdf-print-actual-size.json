@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mac-pdf-print-actual-size",
+      "category": "fixed",
+      "message": "Command-P in a Chromium Space prints PDFs at their original size and shrinks only pages larger than the paper.",
+      "platforms": ["mac"]
+    }
+  ]
+}

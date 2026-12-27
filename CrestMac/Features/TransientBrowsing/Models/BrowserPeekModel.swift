@@ -24,7 +24,7 @@ final class BrowserPeekModel {
         self.pages = pages
         self.spaceAccess = spaceAccess
         self.coordinator = coordinator
-        browser.core.followClosedTransientPages(self) { [weak self] in self?.pageClosed($0) }
+        browser.core.follow(TransientPageClosed.self, owner: self) { [weak self] in self?.pageClosed($0) }
     }
 
     init(

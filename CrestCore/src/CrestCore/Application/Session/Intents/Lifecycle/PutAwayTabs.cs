@@ -10,19 +10,12 @@ namespace CrestCore.Contracts;
 /// latest tab it showed before outside them and their splits, so none of
 /// them comes back as the next closes, passing over any whose page is not
 /// loaded, and shows none when no such tab is left: putting pages away never
-/// loads another. A tab that is not saved or pinned, or that the Space no
-/// longer holds, is passed over.
+/// loads another. One tab alone closes as `CloseTab` closes it. A tab that is
+/// not saved or pinned, or that the Space no longer holds, is passed over.
 public sealed record PutAwayTabs(Guid WorkspaceId, Guid WindowId, Guid SpaceId, IReadOnlyList<Guid> TabIds) : SessionIntent(WorkspaceId) {
     #region Actions - Routing
 
-    internal override void Commit(CrestApp app, ChangeFeed changes) =>
-        CommitDismissing(app, changes, WindowId, workspace => Closing(workspace.Editable(workspace.Current, SpaceId)).Select(tab => tab.Id),
-            affectedPages: (workspace, _) => AffectedPages(workspace, app.Pages));
-
-    /// Shares the saved-tab part of a selection unload with its close preparation.
-    internal IEnumerable<Page> AffectedPages(NativeSessionAuthority workspace, Pages pages) =>
-        Closing(workspace.Editable(workspace.Current, SpaceId))
-            .SelectMany(tab => pages.PagesPutAway(WorkspaceId, WindowId, SpaceId, tab.Id));
+    internal override void Commit(CrestApp app, ChangeFeed changes) => CommitDismissing(app, changes, WindowId);
 
     /// Runs after the selection's one close preparation finished for every affected page.
     internal void CommitPrepared(CrestApp app, ChangeFeed changes) => base.Commit(app, changes);
@@ -31,10 +24,14 @@ public sealed record PutAwayTabs(Guid WorkspaceId, Guid WindowId, Guid SpaceId, 
 
     #region Actions - Session
 
+    internal override TabDismissal Dismissal(NativeSessionAuthority workspace) => new(SpaceId, Closing: [],
+        [.. PuttingAway(workspace.Editable(workspace.Current, SpaceId)).Select(tab => tab.Id)]);
+
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
         var space = workspace.Editable(turn.Basis, SpaceId);
-        var closing = Closing(space).ToList();
+        var closing = PuttingAway(space).ToList();
         if (closing.Count == 0) return null;
+        if (closing is [var only]) return new CloseTab(WorkspaceId, WindowId, SpaceId, only.Id).Edit(workspace, turn);
         var edited = BrowserTabCollection.Restore(space);
         var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId));
         var shown = followUp.Window?.Tab(space.Id);
@@ -61,7 +58,7 @@ public sealed record PutAwayTabs(Guid WorkspaceId, Guid WindowId, Guid SpaceId, 
         return new(turn.Basis.Replacing(edited.Capture(space)), SyncStaging.Creation, followUp, events);
     }
 
-    private IEnumerable<TabState> Closing(SpaceState space) => space.Tabs.Where(tab => TabIds.Contains(tab.Id) && tab.Placement.IsDurable);
+    private IEnumerable<TabState> PuttingAway(SpaceState space) => space.Tabs.Where(tab => TabIds.Contains(tab.Id) && tab.Placement.IsDurable);
 
     #endregion
 }

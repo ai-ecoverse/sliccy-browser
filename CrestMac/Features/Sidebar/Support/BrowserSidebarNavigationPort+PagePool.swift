@@ -22,7 +22,7 @@ extension BrowserSidebarNavigationPort {
             isLoading: { pages.activePage?.live.isLoading == true },
             hasActivePage: { pages.activePage != nil },
             activeURL: { pages.activePage?.live.displayURL },
-            reloadOrStop: { pages.reloadOrStop() },
+            reloadOrStop: { pages.reload(.standard) },
             reload: { pages.forceReload() },
             reloadFromOrigin: { pages.reloadFromOrigin() },
             clearCookiesAndReload: { await pages.activePage?.clearSiteData(.siteData) }

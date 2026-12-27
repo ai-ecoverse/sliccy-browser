@@ -40,9 +40,7 @@ public sealed class UtilitySurface {
         filterLabel: "Filter History",
         fields: [LibraryField.Website, LibraryField.Date, LibraryField.Title, LibraryField.Address, LibraryField.Visits],
         filters: [UtilityFilter.Everything, .. UtilityFilter.Recent],
-        collect: context => [.. context.Session.GroupHistory(context.Space).Select(UtilityEntry.FromHistory)],
-        clearActionTitle: "Clear History",
-        clearActionSymbol: "trash");
+        collect: context => [.. context.Session.GroupHistory(context.Space).Select(UtilityEntry.FromHistory)]);
 
     public static readonly UtilitySurface Downloads = new(
         name: "downloads",
@@ -82,8 +80,6 @@ public sealed class UtilitySurface {
         fields: LibraryField.All,
         filters: [UtilityFilter.Everything, .. UtilityFilter.Recent],
         collect: context => [.. Archive.Collect(context), .. History.Collect(context), .. Downloads.Collect(context)],
-        clearActionTitle: "Clear History",
-        clearActionSymbol: "trash",
         gathersLists: true);
 
     /// Every surface, in the order it travels.
@@ -137,18 +133,8 @@ public sealed class UtilitySurface {
     [Localized]
     public string FilterLabel { get; }
 
-    /// The filters the surface's menu offers, `Everything` first.
+    /// The filters the surface offers, `Everything` first.
     public IReadOnlyList<UtilityFilter> Filters { get; }
-
-    /// The destructive action the filter menu appends, or null when it has none.
-    [Localized]
-    public string? ClearActionTitle { get; }
-
-    /// The SF Symbol beside `ClearActionTitle`, or null when there is none.
-    public string? ClearActionSymbol { get; }
-
-    /// Whether the filter menu also offers to clear the Space's history.
-    public bool ClearsHistory => ClearActionTitle is not null;
 
     /// Whether the surface gathers the Space's other lists onto one timeline,
     /// as the Library does, rather than being one of the lists the Library
@@ -164,8 +150,7 @@ public sealed class UtilitySurface {
     private UtilitySurface(string name, string title, string symbol, string searchPrompt,
         string spaceSearchPromptFormat, string libraryViewTitle, int libraryViewRank, string emptyTitle,
         string emptyDescription, string noResultsFormat, string filterLabel, IReadOnlyList<UtilityFilter> filters,
-        IReadOnlyList<LibraryField> fields, Func<UtilityListContext, IReadOnlyList<UtilityEntry>> collect, string? clearActionTitle = null,
-        string? clearActionSymbol = null, bool gathersLists = false) {
+        IReadOnlyList<LibraryField> fields, Func<UtilityListContext, IReadOnlyList<UtilityEntry>> collect, bool gathersLists = false) {
         Name = name;
         Title = title;
         Symbol = symbol;
@@ -179,8 +164,6 @@ public sealed class UtilitySurface {
         FilterLabel = filterLabel;
         Filters = filters;
         Fields = fields;
-        ClearActionTitle = clearActionTitle;
-        ClearActionSymbol = clearActionSymbol;
         GathersLists = gathersLists;
         this.collect = collect;
     }
@@ -215,20 +198,7 @@ public sealed class UtilitySurface {
         new SymbolMenuIcon(Symbol), new LibraryListMenuChoice(scope.WorkspaceId, scope.Space.Id, this));
 
     /// Asks the platform to open this surface on its own.
-    internal void Present(MenuTurn turn) => turn.Request(new PresentUtility(this));
-
-    /// The destructive row this surface's filter menu appends in `scope`'s
-    /// Space, or null where it appends none.
-    internal MenuRow? ClearHistoryRow(MenuSpace scope) => ClearsHistory && ClearActionSymbol is { } symbol
-        ? new MenuActionRow(new MenuUtilityClearTitle(this), new SymbolMenuIcon(symbol),
-            new ClearHistoryMenuChoice(scope.WorkspaceId, scope.Space.Id, this), IsDestructive: true)
-        : null;
-
-    /// Asks the platform to confirm clearing the history of `scope`'s Space,
-    /// where this surface's filter menu offers it.
-    internal void ClearHistory(MenuSpace scope, MenuTurn turn) {
-        if (ClearsHistory) turn.Request(new ConfirmClearHistory(scope.Space.Id));
-    }
+    internal void Present(CommandTurn turn) => turn.Request(new PresentUtility(this));
 
     #endregion
 }

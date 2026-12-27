@@ -5,10 +5,6 @@ extension ButtonStyle where Self == CrestButtonStyle {
         CrestButtonStyle(role: .primary)
     }
 
-    static func crestPrimary(tint: Color) -> CrestButtonStyle {
-        CrestButtonStyle(role: .primary, tint: tint)
-    }
-
     static var crestSecondary: CrestButtonStyle {
         CrestButtonStyle(role: .secondary)
     }
@@ -17,12 +13,12 @@ extension ButtonStyle where Self == CrestButtonStyle {
         CrestButtonStyle(role: .tertiary)
     }
 
-    static func crestTertiary(tint: Color) -> CrestButtonStyle {
-        CrestButtonStyle(role: .tertiary, tint: tint)
-    }
-
     static var crestDestructive: CrestButtonStyle {
         CrestButtonStyle(role: .destructive)
+    }
+
+    static func crestDestructive(tint: Color) -> CrestButtonStyle {
+        CrestButtonStyle(role: .destructive, tint: tint)
     }
 
     static func crestIcon(

@@ -70,8 +70,8 @@ export class SetupLookEditor extends LookEditor {
         void this.revise(edit);
     }
 
-    public editDragging(edit: SpaceLookEdit): void {
-        this.edits.push(edit);
+    public editDragging(edit: SpaceLookEdit, control: object): void {
+        this.edits.push(edit, control);
     }
 
     public dragTexture(textureStrength: number): void {
@@ -81,14 +81,11 @@ export class SetupLookEditor extends LookEditor {
         }));
     }
 
-    public write(look: SpaceBranding): void {
-        this.setup.current.customize((current) => ({ ...current, branding: look }));
-    }
-
     /** Revises the draft with its look as the core makes `edit` to it. */
     private async revise(lookEdit: SpaceLookEdit): Promise<void> {
         try {
-            this.write(await this.core.query(EditedLook({ look: this.look, lookEdit })));
+            const branding = await this.core.query(EditedLook({ look: this.look, lookEdit }));
+            this.setup.current.customize((current) => ({ ...current, branding }));
         } catch {
             // An edit the core refuses leaves the draft as it is.
         }

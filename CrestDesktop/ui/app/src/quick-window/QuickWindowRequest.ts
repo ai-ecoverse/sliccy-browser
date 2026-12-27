@@ -1,5 +1,7 @@
 import type { ShellTransport } from "@crest/core-client";
 
+import { SpaceInactivityLock } from "../spaces/SpaceInactivityLock";
+
 // #region Types
 
 /** A request as the shell keeps it, in JSON, before it is read. */
@@ -112,7 +114,14 @@ export class QuickWindowRequest {
      * whether it opened.
      */
     public async open(shell: ShellTransport, fromApp = false): Promise<boolean> {
-        return (await shell.openQuickWindow(this.text, fromApp)) !== null;
+        SpaceInactivityLock.expectWindow();
+        let hasOpened = false;
+        try {
+            hasOpened = (await shell.openQuickWindow(this.text, fromApp)) !== null;
+        } finally {
+            if (!hasOpened) SpaceInactivityLock.stopExpectingWindow();
+        }
+        return hasOpened;
     }
 
     /** An empty Quick Window in the same Space, beside the same browser window, as the Mac's `.empty`. */

@@ -1,75 +1,70 @@
 import SwiftUI
 
-/// Bindings normalize at the editing boundary, shared by setup drafts and live Spaces.
+/// The look More Customization edits: every change is one of the core's edits,
+/// and every gallery the core's, for a setup draft and a live Space alike.
 @MainActor
 struct BrowserCrestStudioContext {
+    // MARK: - Variables
+
     let branding: Binding<SpaceBranding>
+    /// The look each setting goes back to.
     let defaults: SpaceBranding
-    var compact: Bool
-    var previewBranding: SpaceBranding?
+    /// The look the galleries are drawn from: while a drag runs, the one it
+    /// started from, so their tiles hold still.
+    let galleryLook: SpaceBranding
+    /// The part of the crest whose galleries show.
+    let step: CrestStudioStep
+
     var value: SpaceBranding { branding.wrappedValue }
 
-    func preview(_ mutation: (inout SpaceBranding) -> Void) -> SpaceBranding {
-        var candidate = previewBranding ?? value
-        candidate.iconStyle = .layeredCrest
-        mutation(&candidate)
-        return candidate.normalized()
+    /// The galleries of the step.
+    var galleries: [CrestPartGallery] { galleryLook.galleries(at: step) }
+
+    /// The color of the sidebar's text.
+    var textColor: CrestSettingValue<SpaceTextColorMode> {
+        setting(\.textColorMode) { .textColorEdit(TextColorEdit(mode: $0)) }
     }
 
-    func crest<Value: Equatable>(_ path: WritableKeyPath<SpaceCrest, Value>) -> CrestSettingValue<Value> {
-        CrestSettingValue(
-            Binding(
-                get: { value.crest[keyPath: path] },
-                set: { next in
-                    branding.editorUpdate {
-                        $0.crest[keyPath: path] = next
-                        $0.hasCustomAppearance = true
-                    }
-                }), default: defaults.crest[keyPath: path])
+    /// The figure the crest draws in place of its own heraldic one, which it
+    /// keeps.
+    var charge: CrestSettingValue<CrestCharge?> {
+        setting(\.crest.charge) { .crestChargeEdit(CrestChargeEdit(charge: $0, symbol: nil)) }
     }
 
-    func setting<Value: Equatable>(_ path: WritableKeyPath<SpaceBranding, Value>) -> CrestSettingValue<Value> {
-        CrestSettingValue(
-            Binding(
-                get: { value[keyPath: path] },
-                set: { next in
-                    branding.editorUpdate {
-                        $0[keyPath: path] = next
-                        $0.hasCustomAppearance = true
-                    }
-                }), default: defaults[keyPath: path])
-    }
-
-    func slider(
-        _ title: LocalizedStringKey, _ path: WritableKeyPath<SpaceCrest, Double>,
-        range: ClosedRange<Double> = 0...1, readout: CrestSettingSliderReadout = .percent
-    ) -> some View {
-        BrowserCrestStudioSlider(title: title, value: crest(path), range: range, readout: readout)
-    }
-
-    func count(_ title: LocalizedStringKey, _ path: WritableKeyPath<SpaceCrest, Int>, range: ClosedRange<Int>)
-        -> some View
-    {
-        let value = crest(path)
-        return CrestSettingRow(title, setting: value.resettable(title)) {
-            Stepper(value: value.binding, in: range) { Text(value.wrappedValue.formatted()).monospacedDigit() }
-                .fixedSize()
+    /// How the crest's figures stand.
+    var arrangement: CrestSettingValue<CrestChargeLayout> {
+        setting(\.crest.chargeLayout) {
+            .crestPartEdit(CrestPartEdit(option: .crestArrangementOption(CrestArrangementOption(arrangement: $0))))
         }
     }
 
-    func picker<Option: Hashable & BrowserSpaceHeraldicTerm>(
-        _ title: LocalizedStringKey, _ path: WritableKeyPath<SpaceCrest, Option>, options: [Option]
-    ) -> some View {
-        let value = crest(path)
-        return CrestSettingRow(title, setting: value.resettable(title)) {
-            Picker(title, selection: value.binding) {
-                ForEach(options, id: \.self) { Text($0.title).tag($0) }
-            }
-            .labelsHidden()
-            #if os(macOS)
-                .fixedSize()
-            #endif
-        }
+    // MARK: - Actions - Galleries
+
+    /// The tiles of `part`'s gallery, or none where the step has none of it.
+    func tiles(of part: CrestPart) -> [CrestPartTile] {
+        galleries.first { $0.part == part }?.tiles ?? []
+    }
+
+    // MARK: - Actions - Settings
+
+    /// The number `slider` moves.
+    func number(_ slider: BrowserCrestStudioLookSlider) -> CrestSettingValue<Double> {
+        setting(slider.path) { .lookNumberEdit(LookNumberEdit(number: slider.number, value: $0)) }
+    }
+
+    /// The setting the look holds at `path`, changed by the core's own `edit`.
+    private func setting<Value: Equatable>(
+        _ path: KeyPath<SpaceBranding, Value>, edit makeEdit: @escaping (Value) -> SpaceLookEdit
+    ) -> CrestSettingValue<Value> {
+        CrestSettingValue(
+            Binding(get: { value[keyPath: path] }, set: { edit(makeEdit($0)) }), default: defaults[keyPath: path])
+    }
+
+    // MARK: - Mutators
+
+    /// Makes `edit` to the look, as the core applies it.
+    func edit(_ edit: SpaceLookEdit) {
+        branding.wrappedValue = value.edited(by: edit)
     }
 }
 
@@ -99,7 +94,7 @@ struct BrowserCrestStudioEditingAction {
 }
 
 struct BrowserCrestStudioChoice<Artwork: View>: View {
-    let title: LocalizedStringResource
+    let title: String
     let selected: Bool
     let select: () -> Void
     @ViewBuilder var artwork: Artwork

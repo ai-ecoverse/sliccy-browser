@@ -111,10 +111,6 @@ public sealed class NativeSyncJournal {
 
     private static Guid Id(JsonNode? node) => SyncJson.Identity(node);
 
-    /// An archive reason this build does not know counts as a close, as the
-    /// stored session reads it.
-    private static ArchiveReason Known(string name) => ArchiveReason.Named(name) ?? ArchiveReason.Closed;
-
     private static JsonNode PayloadSpace(JsonObject payload) =>
         SyncPayloadType.Of(payload).SpaceIdentity(SyncPayload.ValueOf(payload));
 
@@ -132,7 +128,7 @@ public sealed class NativeSyncJournal {
         foreach (var json in records.Values) {
             if (new SyncJournalRecord(json) is not { Payload: { } payload } record
                 || SyncPayloadType.Named(record.KindName) is not { } type
-                || !type.Added.Any(field => field.Since > version && SyncPayload.ValueOf(payload)[field.Name] is not null)) continue;
+                || !type.HoldsAdded(SyncPayload.ValueOf(payload), version)) continue;
             try {
                 session = SyncPayload.Decode(payload, SyncPayloadForm.Journal).Adopted(session, version);
             } catch (UnreadableSyncPayloadException) {
@@ -161,12 +157,16 @@ public sealed class NativeSyncJournal {
 
     /// The journal after staging `session`, a typed session whose unchanged
     /// per-Space history lists reuse the history records already staged when
-    /// sync preferences and Space cleanup allow it.
+    /// sync preferences and Space cleanup allow it. Records it no longer holds
+    /// are deleted, where their absence authorizes a deletion, for the reason
+    /// `removals` names for them by record name, else for `reason`, but a folder
+    /// `emptied` names is marked emptied instead; `now` in seconds since 2001
+    /// dates the tombstones and the marks.
     internal NativeSyncJournal Stage(SessionState session, SyncDeletionReason reason, double now,
         IReadOnlyDictionary<string, SyncDeletionReason>? removals = null, IReadOnlySet<string>? emptied = null) {
         var preferences = metadata[Key.Preferences]!;
         var policy = NativeSyncProjection.Preferences(preferences);
-        var cleaning = session.SpaceDeletions.Select(deletion => deletion.SpaceId).ToHashSet();
+        var cleaning = session.DeletingSpaceIds;
         var seenSpaces = new HashSet<Guid>();
         bool duplicateSpaces = false;
         foreach (var space in session.Spaces)
@@ -196,7 +196,7 @@ public sealed class NativeSyncJournal {
         var encodedSession = StoredSessionCodec.Encode(projectedSession);
         var archiveReasons = ArchiveReasons(encodedSession);
         var payloads = NativeSyncProjection.Project(encodedSession, preferences, records.Values);
-        var result = StageCore(payloads, archiveReasons, cleaning, reason, now, removals, emptied, preservedHistory, out var desired);
+        var result = Stage(payloads, archiveReasons, cleaning, reason, now, removals, emptied, preservedHistory, out var desired);
         if (duplicateSpaces) return result;
         var nextSpaces = new Dictionary<Guid, (IReadOnlyList<HistoryEntryState> Entries, HashSet<string> RecordNames)>();
         Dictionary<Guid, HashSet<string>>? projectedHistory = null;
@@ -221,18 +221,6 @@ public sealed class NativeSyncJournal {
         return result.WithStagedHistory(new(policy.HistoryAndArchive, nextSpaces));
     }
 
-    /// The journal after staging `session`, a whole session in the stored
-    /// format that nothing else holds, under this journal's preferences.
-    /// Records it no longer holds are deleted, where their absence authorizes a
-    /// deletion, for the reason `removals` names for them by record name, else
-    /// for `reason`, but a folder `emptied` names is marked emptied instead;
-    /// `now` in seconds since 2001 dates the tombstones and the marks.
-    internal NativeSyncJournal Stage(JsonObject session, SyncDeletionReason reason, double now,
-        IReadOnlyDictionary<string, SyncDeletionReason>? removals = null, IReadOnlySet<string>? emptied = null) {
-        return Stage(NativeSyncProjection.Project(session, metadata[Key.Preferences]!, records.Values), ArchiveReasons(session), Cleaning(session),
-            reason, now, removals, emptied);
-    }
-
     /// Why each tab `session` archived was archived, by its identity. One
     /// another device archived keeps the cause its record carries, so a cleanup
     /// stays a cleanup on every device it reaches.
@@ -240,27 +228,24 @@ public sealed class NativeSyncJournal {
         NativeSyncProjection.Items(session, StoredSessionCodec.Key.Spaces)
             .SelectMany(space => NativeSyncProjection.Items(space!, StoredSessionCodec.Key.ArchivedTabs))
             .Select(archived => (Id: Id(archived![StoredSessionCodec.Key.Tab]![StoredSessionCodec.Key.Id]),
-                Reason: Known(NativeSyncProjection.ArchiveReasonName(archived!))))
+                Reason: ArchiveReason.Known(NativeSyncProjection.ArchiveReasonName(archived!))))
             .ToDictionary(archived => archived.Id, archived => archived.Reason.IsReceived
                 && records.GetValueOrDefault(SyncRecordKind.Archive.RecordName(archived.Id)) is { } shared
                 && new SyncJournalRecord(shared).Payload is { } payload
-                    ? Known(archived.Reason.SyncProjection(NativeSyncEvaluator.ArchivedFor(SyncPayload.ValueOf(payload)).Name)) : archived.Reason);
+                    ? ArchiveReason.Known(archived.Reason.SyncProjection(NativeSyncEvaluator.ArchivedFor(SyncPayload.ValueOf(payload)).Name)) : archived.Reason);
 
     /// The journal after staging `payloads`, everything a session holds that
     /// syncs, as `Stage(session:)` does: `archiveReasons` says why each archived
     /// tab was archived, and a record of a Space in `cleaning`, whose deletion
-    /// is under way on this device, is left as it is.
+    /// is under way on this device, is left as it is, as is one
+    /// `preservedHistory` names, which `payloads` leaves out. `desired` answers
+    /// what `payloads` stage by record name.
     ///
     /// A folder an edit emptied keeps its record, marked emptied, so a device
     /// that still holds a tab in it keeps it. Since a device leaves a group or
     /// a marked folder out of its session while it holds nothing, absence alone
     /// never deletes one: only an edit that removed it does.
     internal NativeSyncJournal Stage(JsonArray payloads, IReadOnlyDictionary<Guid, ArchiveReason> archiveReasons,
-        IReadOnlySet<Guid> cleaning, SyncDeletionReason reason, double now, IReadOnlyDictionary<string, SyncDeletionReason>? removals = null,
-        IReadOnlySet<string>? emptied = null) =>
-        StageCore(payloads, archiveReasons, cleaning, reason, now, removals, emptied, preservedHistory: null, out _);
-
-    private NativeSyncJournal StageCore(JsonArray payloads, IReadOnlyDictionary<Guid, ArchiveReason> archiveReasons,
         IReadOnlySet<Guid> cleaning, SyncDeletionReason reason, double now, IReadOnlyDictionary<string, SyncDeletionReason>? removals,
         IReadOnlySet<string>? emptied, HashSet<string>? preservedHistory, out Dictionary<string, JsonObject> desired) {
         var preferences = metadata[Key.Preferences]!;
@@ -424,17 +409,18 @@ public sealed class NativeSyncJournal {
     }
 
     /// The journal after rebasing above `cloud`, records the cloud holds, from
-    /// `session`, a whole session in the stored format that nothing else holds:
-    /// each record is written above the cloud's and waits to upload. A record
-    /// the session no longer holds is deleted for the reason `removals` names
-    /// for it, else as superseded; `now` in seconds since 2001 dates the
-    /// tombstones.
-    internal NativeSyncJournal Overwrite(JsonObject session, JsonArray cloud, double now,
+    /// `session`: each record is written above the cloud's and waits to upload.
+    /// A record the session no longer holds is deleted for the reason `removals`
+    /// names for it, else as superseded; `now` in seconds since 2001 dates the
+    /// tombstones. A Space's deletion under way on this device is local recovery
+    /// state: it neither edits the Space's records nor revives an incoming
+    /// deletion of them.
+    internal NativeSyncJournal Overwrite(SessionState session, JsonArray cloud, double now,
         IReadOnlyDictionary<string, SyncDeletionReason>? removals = null) {
         var draft = new Draft(this);
         foreach (var (name, remote) in draft.Arrive(cloud)) draft.Records[name] = remote;
-        var cleaning = Cleaning(session);
-        var desired = draft.Desired(NativeSyncProjection.Project(session, metadata[Key.Preferences]!, records.Values), cleaning);
+        var cleaning = session.DeletingSpaceIds;
+        var desired = draft.Desired(NativeSyncProjection.Project(StoredSessionCodec.Encode(session), metadata[Key.Preferences]!, records.Values), cleaning);
         DateCleanups(desired, draft.Records, now);
         draft.Pending.Clear();
         var preferences = metadata[Key.Preferences]!;
@@ -511,12 +497,6 @@ public sealed class NativeSyncJournal {
             desired[name] = dated;
         }
     }
-
-    /// The Spaces `session` is deleting on this device. Pending cleanup is
-    /// local recovery state: it neither edits their records nor revives an
-    /// incoming deletion of them.
-    private static HashSet<Guid> Cleaning(JsonObject session) =>
-        (session["spaceDeletions"] as JsonArray ?? []).Select(deletion => Id(deletion![StoredSessionCodec.Key.SpaceId])).ToHashSet();
 
     /// Whether every folder above `parent`, the folder a record sits in, is
     /// one of `folders` and holds a folder, so its absence is evidence.
@@ -651,13 +631,14 @@ public sealed class NativeSyncJournal {
         return lean.Size() <= limit ? lean : throw new BrowserRuleException(BrowserRule.SyncSizeLimit);
     }
 
-    /// The bytes the encoded journal takes, counted without retaining or
-    /// allocating a full serialized buffer on the heap.
+    /// The bytes the encoded journal takes: everything around its records,
+    /// then each record's own bytes and the commas between them, without
+    /// ordering the records or writing them out.
     private long Size() {
         using var writer = new Utf8JsonWriter(Stream.Null);
-        WriteTo(writer);
+        WriteTo(writer, []);
         writer.Flush();
-        return writer.BytesCommitted;
+        return writer.BytesCommitted + records.Values.Sum(record => (long)EncodedRecord(record).Length) + Math.Max(0, records.Count - 1);
     }
 
     private static byte[] EncodedRecord(JsonObject record) =>
@@ -669,12 +650,14 @@ public sealed class NativeSyncJournal {
 
     private byte[] Encode() {
         var buffer = new ArrayBufferWriter<byte>(Math.Max(4096, records.Count * 256));
-        using (var writer = new Utf8JsonWriter(buffer)) WriteTo(writer);
+        using (var writer = new Utf8JsonWriter(buffer))
+            WriteTo(writer, records.OrderBy(record => record.Key, StringComparer.Ordinal).Select(record => record.Value));
         if (buffer.WrittenCount > MaximumBytes) throw new BrowserRuleException(BrowserRule.SyncSizeLimit);
         return buffer.WrittenSpan.ToArray();
     }
 
-    private void WriteTo(Utf8JsonWriter writer) {
+    /// Writes the journal with `encoded`, its records in the order they are kept.
+    private void WriteTo(Utf8JsonWriter writer, IEnumerable<JsonObject> encoded) {
         writer.WriteStartObject();
         foreach (var (key, node) in metadata) {
             writer.WritePropertyName(key);
@@ -683,7 +666,7 @@ public sealed class NativeSyncJournal {
         }
         writer.WritePropertyName(Key.Records);
         writer.WriteStartArray();
-        foreach (var (_, record) in records.OrderBy(p => p.Key, StringComparer.Ordinal))
+        foreach (var record in encoded)
             writer.WriteRawValue(EncodedRecord(record), skipInputValidation: true);
         writer.WriteEndArray();
         writer.WritePropertyName(Key.PendingRecordIds);

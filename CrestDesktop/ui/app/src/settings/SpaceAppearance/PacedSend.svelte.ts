@@ -1,15 +1,17 @@
 /**
- * The newest value of a drag, handed on at most once an animation frame and
- * never while the last one is still on its way to the core: a value that comes
- * while one is out waits, and a newer one takes its place, so a slow core
- * never builds a queue, values in between are dropped, and the last one always
- * arrives. The Mac's color popover keeps the same pace for its well.
+ * The newest value of each control a drag moves, handed on at most one an
+ * animation frame and never while the last one is still on its way to the
+ * core: a value that comes while one is out waits, and a newer one of the same
+ * control's takes its place, so a slow core never builds a queue, values in
+ * between are dropped, and each control's last one always arrives. The Mac's
+ * color popover keeps the same pace for its well.
  */
 export class PacedSend<T> {
     // #region Variables
 
     private readonly deliver: (value: T) => Promise<unknown>;
-    private waiting: { readonly value: T } | null = null;
+    /** Each control's value still to go, the one that has waited longest first. */
+    private readonly waiting = new Map<object, T>();
     private frame: number | null = null;
     private sending = false;
     private idle = $state(true);
@@ -32,9 +34,9 @@ export class PacedSend<T> {
 
     // #region Actions - Sending
 
-    /** Takes `value` as the newest, handed on at the next frame unless one is on its way. */
-    public push(value: T): void {
-        this.waiting = { value };
+    /** Takes `value` as the newest of `control`'s, handed on at the next frame unless one is on its way. */
+    public push(value: T, control: object): void {
+        this.waiting.set(control, value);
         this.idle = false;
         if (this.frame === null && !this.sending) this.frame = requestAnimationFrame(() => this.send());
     }
@@ -48,21 +50,22 @@ export class PacedSend<T> {
 
     private send(): void {
         this.frame = null;
-        const waiting = this.waiting;
-        if (!waiting) {
+        const next = this.waiting.entries().next();
+        if (next.done) {
             this.idle = !this.sending;
             return;
         }
-        this.waiting = null;
+        const [control, value] = next.value;
+        this.waiting.delete(control);
         this.sending = true;
-        void this.deliver(waiting.value)
+        void this.deliver(value)
             .catch(() => undefined)
             .finally(() => this.delivered());
     }
 
     private delivered(): void {
         this.sending = false;
-        if (this.waiting) {
+        if (this.waiting.size > 0) {
             this.frame ??= requestAnimationFrame(() => this.send());
             return;
         }

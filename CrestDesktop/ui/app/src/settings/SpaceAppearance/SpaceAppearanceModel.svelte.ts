@@ -1,26 +1,26 @@
 import { untrack } from "svelte";
 
 import {
-    BannerPatternEdit,
     type CrestCharge,
-    type CrestFinishChoice,
-    CrestFinishEdit,
     CrestLayer,
     type CrestStudioStep,
     EditSpaceLook,
     FollowSpaceColorsEdit,
+    IconStyleEdit,
     type LookChoices,
+    LookNumberEdit,
     SetSpaceBranding,
     SetSpaceIdentity,
     ShuffleEdit,
     SpaceBannerPattern,
     type SpaceBranding,
-    type SpaceCrest,
     SpaceIconStyle,
     type SpaceLookEdit,
     type SpacePaint,
     type SpaceState,
+    type SpaceTextColorMode,
     SpaceWell,
+    TextColorEdit,
 } from "@crest/contracts";
 
 import type { PreparedAnswer } from "../../core/PreparedAnswer";
@@ -29,17 +29,12 @@ import { CrestStudioModel } from "../CrestStudio/CrestStudioModel.svelte";
 import { CrestLayerFill } from "./CrestLayerFill";
 import type { EditedFill } from "./EditedFill";
 import { LookEditor } from "./LookEditor.svelte";
+import { type LookNumbers, LookSlider } from "./LookSlider";
 import { PacedSend } from "./PacedSend.svelte";
 import { PatternTile } from "./PatternTile.svelte";
 import { SpaceWellFill } from "./SpaceWellFill";
 
 // #region Types
-
-/** A look and what drawing it needs. */
-export interface PaintedLook {
-    readonly look: SpaceBranding;
-    readonly paint: SpacePaint;
-}
 
 /** The fill whose color popover is open, under the swatch that opened it. */
 export interface OpenedWell {
@@ -48,25 +43,20 @@ export interface OpenedWell {
     readonly element: HTMLElement;
 }
 
-/** A change to the look's own settings, such as its strength or fade, made as a whole look. */
-export type LookSettings = Partial<
-    Pick<
-        SpaceBranding,
-        "bannerStrength" | "readabilityFade" | "folderColorIntensity" | "textureStrength" | "textColorMode"
-    >
->;
-
 // #endregion
 
 /**
  * A Space's Appearance page, as the Mac's BrowserCrestForge edits its look:
- * every color edit is a `SpaceLookEdit` the core makes for the Space
+ * every edit is a `SpaceLookEdit` the core makes for the Space
  * (`EditSpaceLook`), and the page draws the look and paint the core
  * publishes with the Space. A drag (a color popover's whole session, or a
  * slider's) hands the core its newest value at most once a frame, never more
- * than one at a time, and is one step to undo; a slider's own values show at
- * once while it moves. Undo is this page's history of the looks before each
- * step, put back whole (`SetSpaceBranding`), as the Mac's forge keeps it.
+ * than one at a time, and is one step to undo. While a slider moves, its thumb
+ * and the stage's texture show its value at once, and the stage's strength and
+ * fade follow with the paint the core publishes for it. The galleries draw the
+ * look as it last stood still, so a drag never moves them. Undo is this page's
+ * history of the looks before each step, put back whole (`SetSpaceBranding`),
+ * as the Mac's forge keeps it.
  */
 export class SpaceAppearanceModel extends LookEditor {
     // #region Static Variables
@@ -95,25 +85,27 @@ export class SpaceAppearanceModel extends LookEditor {
     /** The Space as the page opened on it, which stands in for it if it leaves before the page does. */
     private readonly openingSpace: SpaceState;
     private readonly edits: PacedSend<SpaceLookEdit>;
-    private readonly looks: PacedSend<SpaceBranding>;
     /** The look the page opened on, which Reset goes back to for a look with no starting house. */
     private readonly openingLook: SpaceBranding;
     /** The figure the look the page opened on bears, as the core says. */
     private readonly openingCharge: CrestCharge;
     private readonly space = $derived.by(() => this.spaceIn(this.session.coreVersion));
-    /** A slider drag's look, shown while it moves and until the core holds its last value. */
-    private held = $state.raw<SpaceBranding | null>(null);
+    /** What sliders dragged read, which `look` answers while they move and until the core holds their last values. */
+    private held = $state.raw<Partial<LookNumbers> | null>(null);
+    private readonly shown = $derived<SpaceBranding>(
+        this.held ? { ...this.space.settings.look, ...this.held } : this.space.settings.look,
+    );
     private history = $state.raw<readonly SpaceBranding[]>([]);
-    /** The look and paint as the drag running began, or null between drags. */
-    private dragStart = $state.raw<PaintedLook | null>(null);
-    private dragChanged = false;
+    /** The look as the drag running began, or null between drags. */
+    private dragStart = $state.raw<SpaceBranding | null>(null);
+    private still: SpaceBranding;
     private opened = $state.raw<OpenedWell | null>(null);
 
     /** Whether More Customization shows. */
     public showsMore = $state(false);
 
     public get look(): SpaceBranding {
-        return this.held ?? this.space.settings.look;
+        return this.shown;
     }
 
     public get paint(): SpacePaint {
@@ -121,12 +113,12 @@ export class SpaceAppearanceModel extends LookEditor {
     }
 
     public get isSettled(): boolean {
-        return this.edits.isSettled && this.looks.isSettled;
+        return this.edits.isSettled;
     }
 
-    /** The look galleries draw their tiles from: the drag's start while one runs, so they hold still. */
-    public get preview(): PaintedLook {
-        return this.dragStart ?? { look: this.look, paint: this.paint };
+    /** The look galleries draw their tiles from: as it stood before a drag, until the core holds what the drag made. */
+    public get galleryLook(): SpaceBranding {
+        return this.still;
     }
 
     /** The look each setting's reset goes back to: the house or scheme it started from, else the look the page opened on. */
@@ -183,7 +175,7 @@ export class SpaceAppearanceModel extends LookEditor {
         this.spaceId = space.id;
         this.openingSpace = space;
         this.edits = new PacedSend((edit) => this.sendEdit(edit));
-        this.looks = new PacedSend((look) => this.sendLook(look));
+        this.still = $state.raw(untrack(() => this.look));
         this.openingLook = untrack(() => this.look);
         this.openingCharge = untrack(() => this.paint.charge);
         this.background = new SpaceWellFill(this, SpaceWell.background, true);
@@ -192,8 +184,8 @@ export class SpaceAppearanceModel extends LookEditor {
         this.patternRow = new SpaceWellFill(this, SpaceWell.pattern, false);
         this.layers = CrestLayer.all.map((layer) => new CrestLayerFill(this, layer));
         this.patternTiles = SpaceBannerPattern.all.map((pattern) => new PatternTile(session, this, pattern));
-        this.studio = new CrestStudioModel(this);
-        $effect(() => this.releaseHeld(this.space.settings.look, this.looks.isSettled));
+        this.studio = new CrestStudioModel(session, this);
+        $effect(() => this.rest(this.space.settings.look, this.dragStart === null && this.isSettled));
     }
 
     // #endregion
@@ -205,61 +197,36 @@ export class SpaceAppearanceModel extends LookEditor {
         void this.sendEdit(edit).catch(() => undefined);
     }
 
-    public editDragging(edit: SpaceLookEdit): void {
-        this.beginDrag();
-        this.edits.push(edit);
+    public editDragging(edit: SpaceLookEdit, control: object): void {
+        this.dragStart ??= this.look;
+        this.edits.push(edit, control);
     }
 
     public dragTexture(textureStrength: number): void {
-        this.drag({ textureStrength });
+        this.drag(LookSlider.texture, textureStrength);
     }
 
-    public write(look: SpaceBranding): void {
-        this.record(this.look);
-        void this.sendLook(look).catch(() => undefined);
-    }
-
-    /** The Texture slider's readout: None, Full, or how strong. */
-    public textureReadout(value: number): string {
-        if (value <= 0) return "None";
-        return value >= 1 ? "Full" : `${Math.round(value * 100)}%`;
-    }
-
-    /** Moves one of the look's settings, a step of a slider's drag, shown at once. */
-    public drag(settings: LookSettings): void {
-        this.beginDrag();
-        this.held = { ...this.look, ...settings, hasCustomAppearance: true };
-        this.looks.push(this.held);
+    /** Moves `slider` to `value`, a step of its drag: `look` holds it at once, and `paint` once the core has it. */
+    public drag(slider: LookSlider, value: number): void {
+        this.editDragging(LookNumberEdit({ number: slider.number, value }), slider);
+        this.held = slider.holding(this.held, value);
     }
 
     /** Ends the drag running: its last value goes now, and the whole drag is one step to undo. */
     public endDrag(): void {
         this.edits.flush();
-        this.looks.flush();
-        const start = this.dragStart;
+        if (this.dragStart) this.record(this.dragStart);
         this.dragStart = null;
-        if (start && this.dragChanged) this.record(start.look);
-        this.dragChanged = false;
     }
 
-    /** Saves one of the look's settings, as a setting's reset does. */
-    public revise(settings: LookSettings): void {
-        this.write({ ...this.look, ...settings, hasCustomAppearance: true });
+    /** Puts `slider` back where the look it started from has it. */
+    public reset(slider: LookSlider): void {
+        this.edit(LookNumberEdit({ number: slider.number, value: slider.value(this.defaults) }));
     }
 
-    /** Draws `pattern` on the sidebar. */
-    public choosePattern(pattern: SpaceBannerPattern): void {
-        this.edit(BannerPatternEdit({ pattern }));
-    }
-
-    /** Finishes the crest `finish`'s way. */
-    public chooseFinish(finish: CrestFinishChoice): void {
-        this.edit(CrestFinishEdit({ finish }));
-    }
-
-    /** Gives the look `crest`, as a Crest Studio part does. */
-    public writeCrest(crest: SpaceCrest): void {
-        this.write({ ...this.look, crest, hasCustomAppearance: true });
+    /** Colors the sidebar's text as `mode` does. */
+    public chooseText(mode: SpaceTextColorMode): void {
+        this.edit(TextColorEdit({ mode }));
     }
 
     /** A new crest and colors, as Shuffle makes them, from a random seed. */
@@ -295,13 +262,8 @@ export class SpaceAppearanceModel extends LookEditor {
             )
             .catch(() => undefined);
         if (this.look.iconStyle !== SpaceIconStyle.simpleSymbol) {
-            this.write({ ...this.look, iconStyle: SpaceIconStyle.simpleSymbol, hasCustomAppearance: true });
+            this.edit(IconStyleEdit({ style: SpaceIconStyle.simpleSymbol }));
         }
-    }
-
-    private beginDrag(): void {
-        this.dragStart ??= { look: this.look, paint: this.paint };
-        this.dragChanged = true;
     }
 
     private record(look: SpaceBranding): void {
@@ -320,11 +282,11 @@ export class SpaceAppearanceModel extends LookEditor {
         );
     }
 
-    /** Lets a slider's look go once the core holds its last value and no drag runs. */
-    private releaseHeld(_look: SpaceBranding, settled: boolean): void {
-        untrack(() => {
-            if (settled && !this.dragStart) this.held = null;
-        });
+    /** Once no drag runs and the core holds its last value, lets the sliders go and the galleries draw the look as it is. */
+    private rest(look: SpaceBranding, isStill: boolean): void {
+        if (!isStill) return;
+        this.held = null;
+        this.still = look;
     }
 
     // #endregion
@@ -340,8 +302,9 @@ export class SpaceAppearanceModel extends LookEditor {
 
     /** A crest layer's swatch: its popover where the crest draws the layer, else the step that adds it. */
     public pressLayer(layer: CrestLayerFill, element: HTMLElement): void {
-        if (layer.isDrawn) this.toggleWell(layer, element);
-        else this.openStep(layer.enablingStep);
+        if (layer.isDrawn) return this.toggleWell(layer, element);
+        const step = layer.enablingStep;
+        if (step) this.openStep(step);
     }
 
     /** Closes the color popover open, ending its drag. */

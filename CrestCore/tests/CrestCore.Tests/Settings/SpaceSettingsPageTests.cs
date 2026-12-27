@@ -6,58 +6,18 @@ using CrestCore.Native;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SettingsFixtures;
+
 namespace CrestCore.Tests;
 
 /// A Space's Browsing and Privacy tabs and the Privacy page the core
-/// describes: which rows each platform is offered, what each row's commit
+/// describes: that a private window has no lock, what each row's commit
 /// sends, that a shorter retention asks first and a longer one does not, that
 /// the Privacy page lists the window's Spaces and no others, and that every
 /// change the Space's tab declares it is refreshed by changes what it shows.
-public sealed partial class BrowserContractsTests {
-    #region Actions - Rows Each Platform Offers
-
-    [Fact]
-    public void TheMacsSpaceTabsOfferTheMacsRowsInOrder() {
-        using var device = SettingsDevice(DevicePlatform.Desktop);
-        var space = FirstSpace(device);
-
-        AssertLayout([
-            (SettingsSection.SpaceBrowsing, [
-                SettingsItem.SpaceSearch, SettingsItem.SpaceSearchSuggestions, SettingsItem.CurrentTabCleanup,
-                SettingsItem.ArchiveCurrentTabsNow
-            ]),
-            (SettingsSection.SpaceAutofill, [SettingsItem.SpaceAutofill]),
-            (SettingsSection.SpaceDownloads, [SettingsItem.AsksWhereToSaveDownloads, SettingsItem.DownloadLocation])
-        ], SpaceTab(device, SettingsSpaceTab.Browsing, space));
-        AssertLayout([
-            (SettingsSection.SpaceLock, [SettingsItem.SpaceLock]),
-            (SettingsSection.Keep, [SettingsItem.KeepsHistory, SettingsItem.KeepsArchivedTabs, SettingsItem.KeepsDownloadRecords]),
-            (SettingsSection.SitePermissions, [SettingsItem.SavedSitePermissions]),
-            (SettingsSection.WebsiteData, [SettingsItem.WebsiteData]),
-            (SettingsSection.ClearBrowsingData, [SettingsItem.ClearBrowsingData])
-        ], SpaceTab(device, SettingsSpaceTab.Privacy, space));
-    }
-
-    [Fact]
-    public void WindowsSpaceTabsLeaveOutWhatNothingOnWindowsReads() {
-        using var device = SettingsDevice(DevicePlatform.Windows);
-        var space = FirstSpace(device);
-
-        AssertLayout([
-            (SettingsSection.SpaceBrowsing, [
-                SettingsItem.SpaceSearch, SettingsItem.SpaceSearchSuggestions, SettingsItem.CurrentTabCleanup,
-                SettingsItem.ArchiveCurrentTabsNow
-            ]),
-            (SettingsSection.SpaceDownloads, [SettingsItem.AsksWhereToSaveDownloads, SettingsItem.DownloadLocation])
-        ], SpaceTab(device, SettingsSpaceTab.Browsing, space));
-        AssertLayout([
-            (SettingsSection.SpaceLock, [SettingsItem.SpaceLock]),
-            (SettingsSection.Keep, [SettingsItem.KeepsHistory, SettingsItem.KeepsArchivedTabs, SettingsItem.KeepsDownloadRecords]),
-            (SettingsSection.SitePermissions, [SettingsItem.SavedSitePermissions]),
-            (SettingsSection.WebsiteData, [SettingsItem.WebsiteData]),
-            (SettingsSection.ClearBrowsingData, [SettingsItem.ClearBrowsingData])
-        ], SpaceTab(device, SettingsSpaceTab.Privacy, space));
-    }
+public sealed class SpaceSettingsPageTests {
+    #region Actions - Rows a Space Offers
 
     [Fact]
     public void APrivateWindowsSpaceOffersNoLock() {
@@ -69,6 +29,29 @@ public sealed partial class BrowserContractsTests {
 
         Assert.Equal([SettingsSection.Keep, SettingsSection.SitePermissions, SettingsSection.WebsiteData, SettingsSection.ClearBrowsingData],
             privacy.Sections.Select(section => section.Section));
+    }
+
+    /// The lock, the way into Autofill and downloads stand on a page of the
+    /// Space's own. Without one, as on iPhone and iPad, the platform lays them
+    /// out itself, so the core leaves them out and none shows twice.
+    [Theory]
+    [MemberData(nameof(SettingsPlatforms), MemberType = typeof(SettingsFixtures))]
+    public void ASpacesLockAutofillAndDownloadsStandOnlyOnAPageOfItsOwn(string platformName) {
+        var platform = DevicePlatform.Named(platformName)!;
+        using var device = SettingsDevice(platform);
+        var space = FirstSpace(device);
+
+        SettingsSection[] sections = [
+            .. SpaceTab(device, SettingsSpaceTab.Browsing, space).Sections.Select(section => section.Section),
+            .. SpaceTab(device, SettingsSpaceTab.Privacy, space).Sections.Select(section => section.Section)
+        ];
+
+        Assert.Equal(platform != DevicePlatform.Mobile, sections.Contains(SettingsSection.SpaceLock));
+        Assert.Equal(platform != DevicePlatform.Mobile, sections.Contains(SettingsSection.SpaceDownloads));
+        // Windows keeps Autofill to its development sessions.
+        Assert.Equal(platform == DevicePlatform.Desktop, sections.Contains(SettingsSection.SpaceAutofill));
+        Assert.Contains(SettingsSection.SpaceBrowsing, sections);
+        Assert.Contains(SettingsSection.Keep, sections);
     }
 
     [Fact]
@@ -332,7 +315,7 @@ public sealed partial class BrowserContractsTests {
     #region Actions - Refreshes
 
     /// Each change a Space's tab declares it is refreshed by comes from
-    /// something that changes what the tab shows.
+    /// something that changes what the tab shows or refuses it.
     [Fact]
     public void EveryChangeASpacesTabDeclaresChangesWhatItShows() {
         using var device = SettingsDevice(DevicePlatform.Desktop);
@@ -362,6 +345,9 @@ public sealed partial class BrowserContractsTests {
         Proves<SpacesChanged>(primary, SettingsSpaceTab.Browsing, new AddSubSpace(device.Workspace, window, subSpace, primary));
         Proves<WorkspaceChanged>(primary, SettingsSpaceTab.Browsing,
             new BeginDeletingSpace(device.Workspace, window, subSpace, Guid.NewGuid()));
+        Assert.Contains(device.Send(new CloseWorkspace(device.Workspace)), change => change is WorkspaceClosed);
+        Assert.IsType<UnknownWorkspace>(Assert.Throws<Rejected>(() => SpaceTab(device, SettingsSpaceTab.Browsing, primary)).Rejection);
+        proven.Add(typeof(WorkspaceClosed));
 
         Assert.Equal(declared.Order(TypeNames.Instance), proven.Order(TypeNames.Instance));
     }

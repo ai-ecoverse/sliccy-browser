@@ -17,9 +17,7 @@ struct SpacePagerProgress: Equatable, Sendable {
 struct SpaceForegroundBlend: ViewModifier {
     // MARK: - Variables
 
-    let ids: [UUID]
-    let brandings: [SpaceBranding]
-    let accents: [Color]
+    let spaces: [SpaceModel]
     let selectedSpaceID: UUID?
     /// Whether descendants read `spacePagerProgress` (only Space switcher dots
     /// do). Leaving this false skips per-frame environment invalidation across
@@ -32,25 +30,23 @@ struct SpaceForegroundBlend: ViewModifier {
 
     /// Each Space's text tone over the window's appearance.
     private var tones: [SpaceForegroundPresentation.Tone] {
-        zip(ids, brandings).map { id, branding in
+        spaces.map { space in
             SpaceForegroundPresentation.Tone(
-                id: id, white: branding.shown.foregroundTone(over: colorScheme) == .light ? 1 : 0)
+                id: space.id, white: space.shown.paint.tone(over: colorScheme).readsLight ? 1 : 0)
         }
     }
 
     /// Each Space's index in the order the pager's position runs along.
     private var arrangement: [Int] {
-        guard let order = foreground.order else { return Array(ids.indices) }
-        let indices = order.compactMap { ids.firstIndex(of: $0) }
-        return indices.count == ids.count ? indices : Array(ids.indices)
+        guard let order = foreground.order else { return Array(spaces.indices) }
+        let indices = order.compactMap { id in spaces.firstIndex { $0.id == id } }
+        return indices.count == spaces.count ? indices : Array(spaces.indices)
     }
 
     // MARK: - Initializers
 
     init(spaces: [SpaceModel], selectedSpaceID: UUID?, publishesProgress: Bool = false) {
-        ids = spaces.map(\.id)
-        brandings = spaces.map(\.settings.look)
-        accents = brandings.map { $0.primaryColor.color }
+        self.spaces = spaces
         self.selectedSpaceID = selectedSpaceID
         self.publishesProgress = publishesProgress
     }
@@ -59,18 +55,19 @@ struct SpaceForegroundBlend: ViewModifier {
 
     func body(content: Content) -> some View {
         let tones = tones
+        let accents = spaces.map(\.settings.paint.primary)
         let arrangement = arrangement
         let hasUniformColors =
             tones.dropFirst().allSatisfy { $0.white == tones.first?.white }
-            && brandings.dropFirst().allSatisfy { $0.primaryColor == brandings.first?.primaryColor }
+            && accents.dropFirst().allSatisfy { $0 == accents.first }
         let needsLiveBlend = publishesProgress || !hasUniformColors
         let restingPosition = CGFloat(tones.firstIndex { $0.id == selectedSpaceID } ?? 0)
         content
             .modifier(
                 SpaceForegroundTone(
                     position: needsLiveBlend ? (foreground.position ?? restingPosition) : restingPosition,
-                    tones: arrangement.map { tones[$0] }, accents: arrangement.map { accents[$0] },
-                    order: arrangement.map { ids[$0] },
+                    tones: arrangement.map { tones[$0] }, accents: arrangement.map { accents[$0].color },
+                    order: arrangement.map { spaces[$0].id },
                     publishesProgress: publishesProgress)
             )
             .onAppear {

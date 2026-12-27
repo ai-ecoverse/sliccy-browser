@@ -77,7 +77,7 @@ struct BrowserStrongPasswordPrompt: View {
     /// A password in `style` for this field, or nil where the site's rules
     /// leave nothing to draw.
     private func draw(_ style: PasswordStyle) -> BrowserStrongPasswordOffer? {
-        guard let recipe = try? browser.strongPasswordRecipe(for: request.requirements, style: style),
+        guard let recipe = try? browser.passwords.strongPasswordRecipe(for: request.requirements, style: style),
             let password = try? BrowserStrongPasswordGenerator.generate(from: recipe)
         else { return nil }
         return BrowserStrongPasswordOffer(style: style, recipe: recipe, password: password)
@@ -124,7 +124,7 @@ struct BrowserStrongPasswordPrompt: View {
                         isCrossOriginFrame: request.isCrossOriginFrame,
                         submittedAt: .now
                     )
-                    _ = try await browser.commitCredentialSave(
+                    _ = try await browser.passwords.commitCredentialSave(
                         candidate,
                         in: port.spaceID
                     )

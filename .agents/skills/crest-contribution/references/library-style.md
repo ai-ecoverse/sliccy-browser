@@ -78,7 +78,7 @@ A fixed set of kinds is one type whose static instances define its members. That
 - **Nested enum.** One (`Kinds`, exposed as `Kind`) is allowed only where a switch cannot be avoided, such as a wire tag or an exhaustive mapping at a platform boundary. It is never the default way to add behavior. Do not name it `Type`: Swift reserves `.Type` for the metatype, and C# forbids a nested type and a member sharing a name.
 - **Plain enums** stay only for sets whose members carry no data and no behavior.
 - **Messages implement their own behavior.** A message that is one of several record types (intents, queries, events) is a union. Its cases are dispatched by polymorphism, never by a type switch, a handler interface or generated dispatch.
-  - **C#.** The family's base record declares an abstract method that takes its receiver and a small context record, e.g. `internal abstract void Apply(Pages pages, PageTurn turn)`. A query family declares `TAnswer Answer(…)` instead. Each case overrides the method with its own logic, so the case's file says what it does.
+  - **C#.** The family's base record declares an abstract method that takes its receiver and the core's turn, e.g. `internal abstract void Apply(Pages pages, CoreTurn turn)`. A query family declares `TAnswer Answer(…)` instead. Each case overrides the method with its own logic, so the case's file says what it does.
   - The receiver keeps the shared state and helpers `internal`. Its whole dispatcher is `intent.Apply(this, turn)`.
   - A new case that doesn't implement the method fails to compile. There is no `default` anywhere, and no interface with a single implementer.
   - The core is one assembly (contracts, domain and application together, the same folders and namespaces), so a message can reach its receiver's internal state without making it public. The generator reads the records' data for the wire and ignores their methods.
@@ -220,7 +220,7 @@ A `.svelte` file is markup, style and bindings. Its `<script>` holds only variab
 - No rules in markup. `{#if}` asks an object a question the object answers (`{#if row.showsCloseButton}`); it does not compute the answer from parts.
 - One component per file, named in PascalCase for what it draws. Repeated markup inside a component is a snippet.
 - The class a component is built on lives beside it, in its own file named after the class. Name it for what it models. Where that is the component's own name, add `Model`, as the Mac does (`SiteControlsModel`); never `Controller`, `Manager` or `Helper`.
-- Styles are scoped to the component and use the design tokens (`@crest/design`), never a literal colour, radius or duration.
+- Styles are scoped to the component and use the CSS variables `DesignStylesheet` writes from the core's Design sets, never a literal colour, radius or duration. Script reads the same sets from `@crest/contracts`, and springs, timings and glyph sizes from `@crest/design`.
 
 ### Fixed sets and unions
 
@@ -243,7 +243,7 @@ A `.svelte` file is markup, style and bindings. Its `<script>` holds only variab
 
 ### Gates
 
-Four spaces, 120 columns, same-line braces, as the formatter writes them. Before finishing, run in `CrestDesktop/ui`: `npm run format:check`, `npm run lint`, `npm run typecheck` and `npm run build`. The linter enforces the rules above. Files not yet converted are recorded in its suppressions file; converting a file removes its entries, and no change ever adds one.
+Four spaces, 120 columns, same-line braces, as the formatter writes them. Before finishing, run in `CrestDesktop/ui`: `npm run format:check`, `npm run lint`, `npm run typecheck` and `npm run build`. The linter enforces the rules above. Its suppressions file is empty, and no change ever adds to it.
 
 ## Working method
 

@@ -1,20 +1,21 @@
 import Foundation
 
 extension PageRehosted {
-    /// The `PageChanged` before it carries the page on its new engine; its
-    /// followers hear of the move through `CrestCore.followRehostedPages`.
+    /// The `PageChanged` before it carries the page on its new engine, so the
+    /// read model keeps nothing.
     @MainActor func apply(to state: CoreState) {}
+}
 
-    @MainActor func apply(to core: CrestCore, in batch: inout CoreChangeBatch) {
-        apply(to: core.state)
-        batch.rehostedPages.append(self)
-    }
+extension ProtectedMediaOffered: FollowedChange {
+    /// The page stays where it is; those who make the offer to the person
+    /// follow this change. It sits beside the move it may lead to, so the
+    /// Xcode project needs no new file.
+    @MainActor func apply(to state: CoreState) {}
 }
 
 extension ProtectedMediaUnplayable {
     /// The Apple apps always have an engine that plays protected media, so a
-    /// page moves there (`PageRehosted`) and this never arrives; the read
-    /// model keeps nothing. It sits beside the move it stands in for, so the
-    /// Xcode project needs no new file.
+    /// page offers it (`ProtectedMediaOffered`) and this never arrives; the
+    /// read model keeps nothing.
     @MainActor func apply(to state: CoreState) {}
 }

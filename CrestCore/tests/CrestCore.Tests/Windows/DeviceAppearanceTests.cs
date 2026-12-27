@@ -3,12 +3,14 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// How Crest looks is device state: the device store keeps it, carried once
 /// from what a platform kept before, never syncs it, holds each number to its
 /// range, and puts a Look and Feel group back without touching the rest.
-public sealed partial class BrowserContractsTests {
+public sealed class DeviceAppearanceTests {
     private static DeviceAppearance Appearance(IReadOnlyList<Change> changes) =>
         Assert.Single(changes.OfType<DeviceAppearanceChanged>()).Appearance;
 
@@ -33,7 +35,9 @@ public sealed partial class BrowserContractsTests {
                 Color = new BrandColor(0.2, 0.4, 0.6)
             },
             Address = changed.Address with { Display = AddressDisplay.SiteOnly, Color = new BrandColor(0.9, 0.1, 0.3, 0.5) },
-            LibraryLayout = LibraryLayout.Grid
+            LibraryLayout = LibraryLayout.Grid,
+            WidgetLook = WidgetLook.Compact,
+            OpenTabsLook = OpenTabsLook.Deck
         };
     }
 
@@ -100,6 +104,41 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void AFullWidgetLookSavedBeforeAPhoneOfferedOneIsForgottenOnceAndAPickedOneStays() {
+        // An earlier release saved the full look along with any other choice,
+        // and left no marker for having forgotten it.
+        static DeviceAppearance Upgraded(StorageDirectory directory, DevicePlatform platform) {
+            {
+                var (app, _, _) = DeviceApp(directory, platform: platform);
+                using var disposal = app;
+                app.Send(new AdoptDeviceAppearance(Legacy: null));
+                app.Send(new SetAppearanceNumber(AppearanceNumber.CornerRadius, 20));
+            }
+            using (var older = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite)) {
+                older.Execute("UPDATE device_appearance SET document = json_set(document, '$.widgetLook', 'full')");
+                older.Execute("DELETE FROM device_adoption WHERE name = 'widget-look'");
+            }
+            return Relaunched(directory, platform);
+        }
+        static DeviceAppearance Relaunched(StorageDirectory directory, DevicePlatform platform, WidgetLook? picks = null) {
+            var (app, _, _) = DeviceApp(directory, platform: platform);
+            using var disposal = app;
+            var adopted = Appearance(app.Send(new AdoptDeviceAppearance(Legacy: null)));
+            return picks is null ? adopted : Appearance(app.Send(new ChooseWidgetLook(picks)));
+        }
+
+        using var phone = new StorageDirectory();
+        var starts = DeviceAppearance.Default with { CornerRadius = 20 };
+        Assert.Equal(starts, Upgraded(phone, DevicePlatform.Mobile));
+        Assert.Equal(starts with { WidgetLook = WidgetLook.Full }, Relaunched(phone, DevicePlatform.Mobile, picks: WidgetLook.Full));
+        Assert.Equal(starts with { WidgetLook = WidgetLook.Full }, Relaunched(phone, DevicePlatform.Mobile));
+
+        // A Mac starts with the full look, so one it saved stays.
+        using var mac = new StorageDirectory();
+        Assert.Equal(starts with { WidgetLook = WidgetLook.Full }, Upgraded(mac, DevicePlatform.Desktop));
+    }
+
+    [Fact]
     public void AnAppearanceNumberIsHeldToItsRangeAndStep() {
         using var app = new CrestApp();
         double Set(AppearanceNumber number, double value) => number.Value(Appearance(app.Send(new SetAppearanceNumber(number, value))));
@@ -155,7 +194,14 @@ public sealed partial class BrowserContractsTests {
             UsesSquarePictureInPictureCorners = changed.UsesSquarePictureInPictureCorners,
             AllowsFloatingSidebar = changed.AllowsFloatingSidebar,
             SpaceManagerOpenLength = changed.SpaceManagerOpenLength,
-            LibraryLayout = changed.LibraryLayout
+            LibraryLayout = changed.LibraryLayout,
+            WidgetLook = changed.WidgetLook,
+            OpenTabsLook = changed.OpenTabsLook,
+            FillsClosedDisplay = changed.FillsClosedDisplay,
+            ShowsClockOnClosedDisplay = changed.ShowsClockOnClosedDisplay,
+            DocksClosedToolbar = changed.DocksClosedToolbar,
+            HidesBarWhileScrolling = changed.HidesBarWhileScrolling,
+            CardsTakeFoldedHalf = changed.CardsTakeFoldedHalf
         }, Appearance(app.Send(new ResetDeviceAppearance())));
     }
 

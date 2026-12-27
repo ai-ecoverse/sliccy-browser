@@ -11,7 +11,7 @@ public sealed record ShowAdjacentSpace(Guid WindowId, AdjacentDirection Directio
 
     /// Steps the window through the Spaces it may show, showing the one the
     /// step reaches the way `ShowSpace` does.
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         var window = device.Opened(WindowId);
         var spaces = Window.Showable(device.Workspace(window.WorkspaceId).Current).ToList();
         int shown;

@@ -27,6 +27,6 @@ struct MobileLibraryHeader: View {
 
     /// The colour the Space's tabs wear.
     private var tabAccent: Color {
-        (BrowserDeviceAppearanceStore.shared.tabs.color ?? space.settings.look.primaryColor).color
+        (BrowserDeviceAppearanceStore.shared.tabs.color ?? space.settings.paint.primary).color
     }
 }

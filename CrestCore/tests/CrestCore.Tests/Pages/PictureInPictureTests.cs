@@ -3,6 +3,9 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// A video a page floats in Picture in Picture goes back into its page once a
@@ -10,7 +13,7 @@ namespace CrestCore.Tests;
 /// its Space locks, and the Picture in Picture window's return control shows
 /// the person the page's tab in its window and Space, bringing that window
 /// forward.
-public sealed partial class BrowserContractsTests {
+public sealed class PictureInPictureTests {
     private const PageMediaActivity Floating = PageMediaActivity.Playing | PageMediaActivity.PictureInPicture;
 
     private static int Exits(RecordingEngine binding, Guid page) =>

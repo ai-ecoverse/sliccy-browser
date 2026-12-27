@@ -71,12 +71,11 @@ the `PageRequest`s the UI makes of a page's engine for view work (history,
 find, zoom, capture, export), answered at once, and the `EnginePresentation`s
 the binding sends back when work finishes later. They share the engine
 contract and its fingerprint so every binding answers the same requests, but
-the core never reads or writes them. The
-`OpenPage`, `MovePage`, `ReleasePage`, `Navigate` and `LeavePageFailure`
-intents on `crest_app_*` own page identity and loads: which tab or transient
-request owns each page, which engine hosts it, what an address the person
-typed resolves to, and the lock, deletion and one-page-per-tab rules. Pages are
-never saved or synced.
+the core never reads or writes them. The `OpenPage`, `MovePage`, `ReleasePage`
+and `Navigate` intents on `crest_app_*` own page identity and loads: which tab
+or transient request owns each page, which engine hosts it, what an address the
+person typed resolves to, and the lock, deletion and one-page-per-tab rules.
+Pages are never saved or synced.
 
 The application and domain have no native engine references.
 
@@ -128,19 +127,23 @@ are now owned by the synchronous session, sync and app entry points above.
 History visits, removal and retention are session edits: the core records a
 visit when a page's document finishes loading, the `RemoveHistoryAddress` and
 `ClearHistory` intents remove visits, and `SweepExpiredRecords` applies
-retention with a strict age cutoff. The
-`AddSearchEngine`, `UpdateSearchEngine`, `RemoveSearchEngine` and
-`SelectSearchEngine` intents edit a Space's engines and its choice, refusing with
-`DuplicateSearchEngineName`, `SearchEngineLimitReached`, `InvalidSearchEngine` or
-`UnknownSearchEngine`. A Space's choice is a `BuiltInSearchEngine` or a custom
-engine's identity, stored as the built-in's name or `custom:<uuid>`.
+retention with a strict age cutoff.
+
+The device keeps the search providers it offers, never synced. The search
+catalog intents, such as `SaveSearchProvider`, `RemoveSearchProvider` and
+`SetDefaultSearch`, edit them, refusing with `DuplicateSearchEngineName`,
+`SearchEngineLimitReached`, `InvalidSearchEngine` or `UnknownSearchEngine`,
+and `SearchCatalogChanged` carries them. `SetSpaceSearch` makes a Space follow
+the device's default or choose a provider of its own, stored as a built-in's
+name or `custom:<uuid>`.
 
 The downloads area of `crest_app_*` owns the process's download ledger: record
 phases and their transitions, newest-first ordering, badge acknowledgement and
 retention expiry (the shortest retention among Spaces sharing a profile). It is
 never persisted or synced. Each download intent answers `DownloadUpdated` with
-the record and its newest-first position, or `DownloadsRemoved`; an event that
-does not apply to a record's phase answers no changes. Engines keep reporting
+the record as its row shows it (`DownloadRowPresentation`) and its newest-first
+position, or `DownloadsRemoved`; an event that does not apply to a record's
+phase answers no changes. Engines keep reporting
 download events and the native center forwards them as intents; the core
 works out transfer telemetry and ETA from them itself. `DownloadRisk` answers
 risk reasons and
@@ -195,9 +198,8 @@ alone. A link routed to a locked Space opens in a Quick Window on an unlocked
 one with `SubstitutesForLockedSpace`, or nowhere when every Space is locked.
 `RouteLocalDocument` answers the same for a document, which opens in the Space
 on screen. `LinkNavigation` answers what following a
-link from a page does. `PresentPage` and `NormalizeBranding` answer page
-surfaces and branding range rules, and the `BalancedProtectionRules` query
-answers the Balanced rule list.
+link from a page does. `PresentPage` answers page surfaces, and
+`EditedLook` a look with an edit made to it, within the branding range rules.
 
 Window state is device-local and never enters the session. The
 `OpenWindow`, `CloseWindow`, `ShowSpace`, `ShowTab`, `DismissShownTab`,
@@ -219,12 +221,11 @@ engine-created browser window's tabs go. Showing a tab records its
 session attached to the device publishes `WorkspaceOpened`, what every
 accepted state changed, and `WorkspaceClosed`, keyed by workspace, and an
 intent answers the pending batch before its own changes. The
-`CanTearOff` query decides whether a dragged tab may leave its window, and
-`FallbackTab` answers the tab a draft Space shows first. Setup is device
-state as well: the `SetupFlowIntent`s, such as `StartSetup`, `ReviewImport`
-and `FinishSetup`, move it along and publish `SetupFlowChanged`, and the
-`SetupDraftIntent`s edit the manual setup within the Space limit and publish
-`SetupDraftChanged`. The import review setup holds joins each imported Space to
+`CanTearOff` query decides whether a dragged tab may leave its window. Setup is
+device state as well: the `SetupFlowIntent`s, such as `StartSetup`,
+`ReviewImport` and `FinishSetup`, move it along and publish `SetupFlowChanged`,
+and the `SetupDraftIntent`s edit the manual setup within the Space limit and
+publish `SetupDraftChanged`. The import review setup holds joins each imported Space to
 the existing Space of the same name, leaving out the tabs that Space holds, or
 brings it in as a new Space. The workspace import rejects a source whose split
 runs its repair would rewrite.
@@ -264,7 +265,13 @@ The standalone `MediaSessionReport` query decides what one sequenced page
 media-session report does (ignored, retired, withdrawn or published, with its
 ordinal, sibling supersession, identity-window eviction and dismissal clearing)
 and `MediaSessionOrder` orders at most 64 published sessions and names the Now
-Playing owner; neither carries metadata or artwork. The `OpenTab` intent names `AfterTabId`, a tab the new
+Playing owner; neither carries metadata or artwork. The core also keeps each
+page's media session itself: `PageState.MediaDocument` names the document the
+page last committed, `ReportMediaSession` passes on what the engine reports of
+it, all but the artwork, `HideMediaSession` hides its card until it plays again,
+and `MediaSessionsChanged` publishes the sessions of the tabs a person may see
+now with the Now Playing owner, never one of a locked Space, a private window
+or a page no tab owns. The `OpenTab` intent names `AfterTabId`, a tab the new
 tab opens after and outside the split of, instead of an explicit index.
 
 This branch's contract is experimental. Do not advertise external ABI stability

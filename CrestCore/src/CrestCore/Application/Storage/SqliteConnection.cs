@@ -175,27 +175,36 @@ internal sealed partial class SqliteConnection : IDisposable {
     }
 
     /// Everything the device store holds. A row whose identities or names do
-    /// not read is left out.
-    public DeviceRecords ReadDevice() => new(ReadWindows(), ReadReopening(), ReadSitePermissions(), ReadSiteEngines(), ReadShortcuts(),
+    /// not read is left out. `buttons` say how the platform stands a window's,
+    /// which the rules of the layout it keeps are.
+    public DeviceRecords ReadDevice(WindowButtonsRule buttons) {
+        var layout = DeviceLayoutDocument.Read(KeptLayout(), buttons);
+        return new(ReadWindows(), ReadReopening(), ReadSitePermissions(), ReadSiteEngines(), ReadShortcuts(),
         ReadLinks(), ReadSetupDraft(), ReadSetupCompleted(), ReadAdoptions(), ReadTabGroups(), ReadDefaultEngine()) {
-        PaletteMemories = ReadPaletteMemories(),
-        SearchCatalog = ReadSearchCatalog(),
-        Agents = ReadAgents(),
-        ReopeningPages = ReadReopeningPages(),
-        LaunchedRelease = ReadLaunchedRelease(),
-        ContentBlockingLevel = ReadContentBlockingLevel(),
-        FilterListChoices = ReadFilterListChoices(),
-        BlockingSites = ReadBlockingSites(),
-        CustomFilterLists = ReadCustomFilterLists(),
-        CustomFilters = ReadCustomFilters(),
-        Pages = ReadPages(),
-        Downloads = ReadDownloads(),
-        SyncsWithICloud = ReadSyncsWithICloud(),
-        SiteControlTopActions = ReadSiteControlTopActions(),
-        SiteControlExtensionOrder = ReadSiteControlExtensionOrder(),
-        SiteZoom = ReadSiteZoom(),
-        Appearance = ReadAppearance()
-    };
+            PaletteMemories = ReadPaletteMemories(),
+            SearchCatalog = ReadSearchCatalog(),
+            Agents = ReadAgents(),
+            ReopeningPages = ReadReopeningPages(),
+            LaunchedRelease = ReadLaunchedRelease(),
+            SaidNotices = ReadSaidNotices(),
+            ContentBlockingLevel = ReadContentBlockingLevel(),
+            FilterListChoices = ReadFilterListChoices(),
+            BlockingSites = ReadBlockingSites(),
+            CustomFilterLists = ReadCustomFilterLists(),
+            CustomFilters = ReadCustomFilters(),
+            Pages = ReadPages(),
+            Downloads = ReadDownloads(),
+            SyncsWithICloud = ReadSyncsWithICloud(),
+            SiteControlTopActions = ReadSiteControlTopActions(),
+            SiteControlExtensionOrder = ReadSiteControlExtensionOrder(),
+            SiteZoom = ReadSiteZoom(),
+            Appearance = ReadAppearance(),
+            Layout = layout.Layout,
+            LayoutItems = layout.Items,
+            WindowButtons = buttons,
+            Bar = BarLayoutDocument.Read(KeptBar())
+        };
+    }
 
     /// How Crest looks on this device, or as a device starts until the store
     /// keeps it.
@@ -205,6 +214,20 @@ internal sealed partial class SqliteConnection : IDisposable {
     private string? KeptAppearance() {
         string? document = null;
         Rows("SELECT document FROM device_appearance", statement => document = Sqlite.ColumnText(statement, 0));
+        return document;
+    }
+
+    /// The layout document the store holds, or null before it holds one.
+    internal string? KeptLayout() {
+        string? document = null;
+        Rows("SELECT document FROM device_layout", statement => document = Sqlite.ColumnText(statement, 0));
+        return document;
+    }
+
+    /// The bar's document the store holds, or null before it holds one.
+    internal string? KeptBar() {
+        string? document = null;
+        Rows("SELECT document FROM device_bar", statement => document = Sqlite.ColumnText(statement, 0));
         return document;
     }
 
@@ -446,7 +469,10 @@ internal sealed partial class SqliteConnection : IDisposable {
             if (ShortcutPreference.Named(Sqlite.ColumnText(statement, 1)) is { } preference)
                 preferences.Add(new(Sqlite.ColumnText(statement, 0), preference));
         });
-        return ShortcutOverrides.Restore(choices, preferences);
+        var repeats = new List<KeyValuePair<string, bool>>();
+        Rows("SELECT command, repeats FROM device_shortcut_repeat ORDER BY command", statement =>
+            repeats.Add(new(Sqlite.ColumnText(statement, 0), Sqlite.sqlite3_column_int(statement, 1) != 0)));
+        return ShortcutOverrides.Restore(choices, preferences, repeats);
     }
 
     /// The link preferences, each value that does not read keeping its
@@ -542,6 +568,14 @@ internal sealed partial class SqliteConnection : IDisposable {
         string? version = null;
         Rows("SELECT version FROM device_release", statement => version = Sqlite.ColumnText(statement, 0));
         return version;
+    }
+
+    private HashSet<ToastNotice> ReadSaidNotices() {
+        var said = new HashSet<ToastNotice>();
+        Rows("SELECT name FROM device_said_notice", statement => {
+            if (ToastNotice.Named(Sqlite.ColumnText(statement, 0)) is { } notice) said.Add(notice);
+        });
+        return said;
     }
 
     private HashSet<DeviceAdoption> ReadAdoptions() {
@@ -758,6 +792,27 @@ internal sealed partial class SqliteConnection : IDisposable {
         Insert("INSERT INTO device_appearance(id, document) VALUES(0,?)", statement => Bind(statement, 1, document));
     }
 
+    /// How this device lays out a window's chrome, over the document the store
+    /// holds, so what a later build added to it stays. A device that keeps no
+    /// layout of its own writes none. Each item this build does not know is
+    /// written as `items` holds it. `buttons` say how the platform stands a
+    /// window's.
+    internal void WriteLayout(DeviceLayout? layout, DeviceLayoutItems items, WindowButtonsRule buttons) {
+        if (layout is null || DeviceLayoutDocument.Write(layout, items, KeptLayout(), buttons) is not { } document) return;
+        Execute("DELETE FROM device_layout");
+        Insert("INSERT INTO device_layout(id, document) VALUES(0,?)", statement => Bind(statement, 1, document));
+    }
+
+    /// How this device lays out its bar, over the document the store holds, so
+    /// what a later build added to it stays. A device that keeps no bar of its
+    /// own writes none.
+    internal void WriteBar(BarLayout? bar) {
+        if (bar is null) return;
+        string document = BarLayoutDocument.Write(bar, KeptBar());
+        Execute("DELETE FROM device_bar");
+        Insert("INSERT INTO device_bar(id, document) VALUES(0,?)", statement => Bind(statement, 1, document));
+    }
+
     /// The zoom each profile keeps for its hosts, least recent first.
     internal void WriteSiteZoom(IReadOnlyList<SiteZoomChoice> choices) {
         Execute("DELETE FROM device_site_zoom");
@@ -775,10 +830,16 @@ internal sealed partial class SqliteConnection : IDisposable {
     internal void WriteShortcuts(ShortcutOverrides shortcuts) {
         Execute("DELETE FROM device_shortcut");
         Execute("DELETE FROM device_shortcut_preference");
+        Execute("DELETE FROM device_shortcut_repeat");
         foreach (var (command, preference) in shortcuts.Preferences)
             Insert("INSERT INTO device_shortcut_preference(command, preference) VALUES(?,?)", statement => {
                 Bind(statement, 1, command);
                 Bind(statement, 2, preference.Name);
+            });
+        foreach (var (command, repeats) in shortcuts.Repeats)
+            Insert("INSERT INTO device_shortcut_repeat(command, repeats) VALUES(?,?)", statement => {
+                Bind(statement, 1, command);
+                Checked(Sqlite.sqlite3_bind_int64(statement, 2, repeats ? 1 : 0));
             });
         foreach (var (command, chord) in shortcuts.Chords)
             Insert("INSERT INTO device_shortcut(command, key, special, modifiers) VALUES(?,?,?,?)", statement => {
@@ -893,6 +954,13 @@ internal sealed partial class SqliteConnection : IDisposable {
         Execute("DELETE FROM device_release");
         if (version is null) return;
         Insert("INSERT INTO device_release(id, version) VALUES(0,?)", statement => Bind(statement, 1, version));
+    }
+
+    /// A notice said is never unsaid, so names are only ever added, and one a
+    /// later build wrote stays.
+    internal void WriteSaidNotices(IReadOnlySet<ToastNotice> notices) {
+        foreach (var notice in notices)
+            Insert("INSERT OR IGNORE INTO device_said_notice(name) VALUES(?)", statement => Bind(statement, 1, notice.Name));
     }
 
     internal void WriteSetupCompleted(bool completed) {

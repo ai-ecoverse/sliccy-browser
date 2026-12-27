@@ -107,7 +107,7 @@ public sealed class PaletteMemory {
     /// lower-case) within the lifetime.
     internal bool WasTypedFolded(string foldedHost, DateTimeOffset now) {
         typedHosts ??= TypedHosts();
-        return typedHosts.TryGetValue(WithoutWww(foldedHost), out var typed) && now - typed <= Lifetime;
+        return typedHosts.TryGetValue(WebAddress.WithoutWww(foldedHost), out var typed) && now - typed <= Lifetime;
     }
 
     private Dictionary<PaletteDestination, List<PaletteChoice>>? choicesByDestination;
@@ -221,7 +221,7 @@ public sealed class PaletteMemory {
     public static string? Place(string url) {
         ArgumentNullException.ThrowIfNull(url);
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || WebScheme.Named(uri.Scheme) is null || uri.Host.Length == 0) return null;
-        string host = WithoutWww(uri.Host.ToLowerInvariant());
+        string host = WebAddress.SiteOf(uri);
         string port = uri.IsDefaultPort ? "" : $":{uri.Port}";
         string path = uri.AbsolutePath == "/" ? "" : uri.AbsolutePath;
         return host + port + path + uri.Query;
@@ -233,9 +233,6 @@ public sealed class PaletteMemory {
         int end = place.IndexOfAny(['/', '?']);
         return end < 0 ? place : place[..end];
     }
-
-    /// `host` without a leading `www.`.
-    public static string WithoutWww(string host) => host.StartsWith("www.", StringComparison.Ordinal) ? host[4..] : host;
 
     #endregion
 

@@ -29,7 +29,6 @@ protocol BrowserFaviconStoring: AnyObject, Sendable {
     /// Loads favicons and saved-page favicons for a batch of tab IDs in one
     /// pass so launch hydration avoids N serial queue hops and failed opens.
     func loadFavicons(tabIDs: [UUID], savedTabIDs: [UUID]) -> (images: [UUID: Data], saved: [UUID: BrowserSavedFavicon])
-    func flushPendingWrites() async
 }
 
 extension BrowserFaviconStoring {

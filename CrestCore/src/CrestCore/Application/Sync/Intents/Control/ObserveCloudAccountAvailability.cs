@@ -9,18 +9,8 @@ public sealed record ObserveCloudAccountAvailability : CloudSyncControlIntent {
 
     /// Starts over against whichever account is signed in now.
     internal override List<CloudSyncStep> Steps(CloudSyncControl control) {
-        var steps = control.CancelRetry();
-        control.RetryAttempts = 0;
-        control.Attempt++;
-        if (control.IsTransportLive) {
-            control.IsTransportLive = false;
-            steps.Add(control.Step(CloudSyncStepKind.StopTransport));
-        }
-        control.Conflict = null;
-        control.AccountRestartRequested = control.IsRunning;
-        control.FollowUpRequested = false;
-        if (!control.IsEnabled) return steps;
-        control.Phase = CloudSyncPhase.Checking;
+        var steps = control.ForgetRetries();
+        if (control.Drop(restarts: control.IsRunning)) steps.Add(control.Step(CloudSyncStepKind.StopTransport));
         steps.AddRange(control.Start());
         return steps;
     }

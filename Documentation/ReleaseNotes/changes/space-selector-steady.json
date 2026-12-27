@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "space-selector-fills-its-line",
+      "category": "fixed",
+      "message": "On iPad and an open iPhone Duo, the Spaces fill the room their line of the sidebar has for them and stand in its middle, in Customize Layout too.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "space-selector-stays-whole",
+      "category": "fixed",
+      "message": "On iPad and an open iPhone Duo, the Spaces in a bar no longer shrink to one button when you switch to a Space with more pinned tabs. The pinned tabs scroll instead, and the Spaces become one button only in a bar too short for both.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

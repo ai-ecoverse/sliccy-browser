@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "folder-back-full-height",
+      "category": "fixed",
+      "message": "An open folder that Undo brings back after its tabs were archived shows all of its tabs again in the Mac's sidebar, instead of a cut-off list.",
+      "platforms": ["mac"]
+    }
+  ]
+}

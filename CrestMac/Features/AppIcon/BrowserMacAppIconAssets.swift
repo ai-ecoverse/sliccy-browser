@@ -13,6 +13,10 @@ enum BrowserMacAppIconAssets {
     /// The name of Crest's own icon's exports, `CrestDockLight` and
     /// `CrestDockDark`.
     private static let ownIconName = "Crest"
+    /// The schemes an icon can be kept to, by the names the app keeps, which
+    /// are the core's `AppearanceMode` names. Any other name follows the
+    /// system. They stand here because the plug-in doesn't link the core.
+    private static let keptSchemes: [String: ColorScheme] = ["light": .light, "dark": .dark]
 
     static var usesSystemAppearance: Bool {
         let theme = UserDefaults.standard.string(forKey: systemAppearanceKey)?.lowercased() ?? ""
@@ -45,8 +49,8 @@ enum BrowserMacAppIconAssets {
     /// finished exports. Nil when Icon Services should draw Crest's own icon.
     @MainActor
     static func image(named name: String, in bundle: Bundle, defaults: UserDefaults) -> NSImage? {
-        let appearance = self.appearance(named: defaults.string(forKey: appearancePreferenceKey))
-        if name.isEmpty, appearance.colorScheme == nil { return nil }
+        let keptScheme = defaults.string(forKey: appearancePreferenceKey).flatMap { keptSchemes[$0] }
+        if name.isEmpty, keptScheme == nil { return nil }
         let resource = name.isEmpty ? ownIconName : name
         guard isValidPaletteIconName(resource) else { return nil }
         let custom = name == BrowserMacCustomAppIcon.name ? BrowserMacCustomAppIcon.stored(in: defaults) : nil
@@ -57,31 +61,24 @@ enum BrowserMacAppIconAssets {
         if theme.contains("clear") || theme.contains("tinted") || theme.contains("mono") {
             return defaultIcon(in: bundle)
         }
-        let colorScheme = colorScheme(for: appearance)
+        let colorScheme = keptScheme ?? systemColorScheme
         if let custom { return custom.image(for: colorScheme) }
         // Both exports contain the same macOS margin and explicit 1x/2x images.
         // Use the finished artwork directly in the Dock and settings selector.
         return loadedImage(resource + (colorScheme == .dark ? "DockDark" : "DockLight"), in: bundle)
     }
 
-    /// Whether every icon shows as on a light or a dark Dock in
-    /// `appearance`: as kept, or as the system's icon theme is, or as the
-    /// application's appearance is when the theme names neither.
+    /// Whether an icon that follows the system shows as on a light or a dark
+    /// Dock: as the system's icon theme is, or as the application's
+    /// appearance is when the theme names neither.
     @MainActor
-    static func colorScheme(for appearance: BrowserAppearanceMode) -> ColorScheme {
-        if let colorScheme = appearance.colorScheme { return colorScheme }
+    static var systemColorScheme: ColorScheme {
         let theme = UserDefaults.standard.string(forKey: systemAppearanceKey)?.lowercased() ?? ""
         let systemIsDark =
             theme.contains("dark")
             || (!theme.contains("light")
                 && NSApp?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua)
         return systemIsDark ? .dark : .light
-    }
-
-    /// The appearance every icon takes for the kept `name`: the system's
-    /// when none is kept or it names none.
-    static func appearance(named name: String?) -> BrowserAppearanceMode {
-        BrowserAppearanceMode.named(name) ?? .standard
     }
 
     private static func isValidPaletteIconName(_ name: String) -> Bool {

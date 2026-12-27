@@ -9,6 +9,14 @@ struct BrowserSettingsOptionLabel: MenuIconDrawing {
 
     // MARK: - Actions - Drawing
 
+    func folderMenuIcon(_ value: FolderMenuIcon) -> some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: value.symbol).foregroundStyle(value.tint.color)
+        }
+    }
+
     func spaceCrestMenuIcon(_ value: SpaceCrestMenuIcon) -> some View {
         let choice = BrowserSettingsSpaceChoice()
         option.select.perform(on: choice)
@@ -62,25 +70,4 @@ extension SetDefaultSpace: SettingsSpaceChoosing {
 
 extension ChooseExternalLinkDestination: SettingsSpaceChoosing {
     fileprivate var chosenSpaceID: UUID? { spaceID }
-}
-
-@MainActor
-protocol MenuIconDrawing {
-    associatedtype SpaceCrestMenuIconView: View
-    associatedtype SymbolMenuIconView: View
-    associatedtype TintedSymbolMenuIconView: View
-
-    func spaceCrestMenuIcon(_ value: SpaceCrestMenuIcon) -> SpaceCrestMenuIconView
-    func symbolMenuIcon(_ value: SymbolMenuIcon) -> SymbolMenuIconView
-    func tintedSymbolMenuIcon(_ value: TintedSymbolMenuIcon) -> TintedSymbolMenuIconView
-}
-
-extension MenuIcon {
-    @MainActor @ViewBuilder func drawn<Drawer: MenuIconDrawing>(by drawer: Drawer) -> some View {
-        switch self {
-        case .spaceCrestMenuIcon(let value): drawer.spaceCrestMenuIcon(value)
-        case .symbolMenuIcon(let value): drawer.symbolMenuIcon(value)
-        case .tintedSymbolMenuIcon(let value): drawer.tintedSymbolMenuIcon(value)
-        }
-    }
 }

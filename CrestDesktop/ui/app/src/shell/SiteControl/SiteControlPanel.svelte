@@ -1,10 +1,11 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { ShortcutCommand, SiteControlLabel } from "@crest/contracts";
+    import { BrowserCommand, SiteControlLabel } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
     import { Presence } from "../../animation/Presence";
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import { Button } from "../../settings/controls";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import MenuIconView from "../ContextMenu/MenuIconView.svelte";
@@ -78,6 +79,7 @@
                         host={content.host}
                         onBack={() => model.back()}
                         onCopy={() => model.actions.copyLink(qrLink)}
+                        keysActHere={model.keysActHere(BrowserCommand.copyPageLink)}
                     />
                 </div>
             {:else if page && link}
@@ -189,8 +191,10 @@
                                     class="space-chip"
                                     aria-haspopup="menu"
                                     aria-label={SiteControlLabel.spaceChip.text.replace("%@", space.name)}
-                                    title={SiteControlLabel.openInAnotherSpace.text}
                                     onclick={(event) => model.openSpaceMenu(event.currentTarget, menu)}
+                                    {@attach CommandTooltip.of(() => ({
+                                        title: SiteControlLabel.openInAnotherSpace.text,
+                                    }))}
                                 >
                                     <MenuIconView icon={space.icon} />
                                     <span>{space.name}</span>
@@ -249,6 +253,7 @@
                             {@const blocking = nav.blocking}
                             <SiteControlToggleTile
                                 title={blocking.link.title.text}
+                                command={BrowserCommand.toggleContentBlocking}
                                 symbol={blocking.link.symbol}
                                 isOn={content.blocking?.switch.isOn ?? false}
                                 state={blocking.state}
@@ -266,6 +271,7 @@
                             <div class="toggles">
                                 <SiteControlToggleTile
                                     title={reader.siteControlsTitle}
+                                    command={BrowserCommand.toggleReaderMode}
                                     symbol={reader.symbol}
                                     isOn={reader.isActive}
                                     state={reader.siteControlsStatus}
@@ -283,9 +289,13 @@
                                                 type="button"
                                                 class="quiet-button"
                                                 disabled={!nav.zoom?.canZoomOut}
-                                                aria-label={ShortcutCommand.zoomOut.title}
+                                                aria-label={BrowserCommand.zoomOut.title}
                                                 onclick={() =>
-                                                    model.actions.command(ShortcutCommand.zoomOut, content.target)}
+                                                    model.actions.command(BrowserCommand.zoomOut, content.target)}
+                                                {@attach CommandTooltip.of(() => ({
+                                                    command: BrowserCommand.zoomOut,
+                                                    showsKeys: model.keysActHere(BrowserCommand.zoomOut),
+                                                }))}
                                             >
                                                 <SymbolIcon name="minus" role={glyphs.compactControl} />
                                             </button>
@@ -293,11 +303,14 @@
                                                 type="button"
                                                 class="quiet-button zoom-value"
                                                 disabled={!nav.zoom?.canReset}
-                                                title={ShortcutCommand.actualSize.title}
-                                                aria-label={ShortcutCommand.actualSize.title}
+                                                aria-label={BrowserCommand.actualSize.title}
                                                 {...{ "aria-description": `${nav.zoom?.percentage}%` }}
                                                 onclick={() =>
-                                                    model.actions.command(ShortcutCommand.actualSize, content.target)}
+                                                    model.actions.command(BrowserCommand.actualSize, content.target)}
+                                                {@attach CommandTooltip.of(() => ({
+                                                    command: BrowserCommand.actualSize,
+                                                    showsKeys: model.keysActHere(BrowserCommand.actualSize),
+                                                }))}
                                             >
                                                 {nav.zoom?.percentage}%
                                             </button>
@@ -305,9 +318,13 @@
                                                 type="button"
                                                 class="quiet-button"
                                                 disabled={!nav.zoom?.canZoomIn}
-                                                aria-label={ShortcutCommand.zoomIn.title}
+                                                aria-label={BrowserCommand.zoomIn.title}
                                                 onclick={() =>
-                                                    model.actions.command(ShortcutCommand.zoomIn, content.target)}
+                                                    model.actions.command(BrowserCommand.zoomIn, content.target)}
+                                                {@attach CommandTooltip.of(() => ({
+                                                    command: BrowserCommand.zoomIn,
+                                                    showsKeys: model.keysActHere(BrowserCommand.zoomIn),
+                                                }))}
                                             >
                                                 <SymbolIcon name="plus" role={glyphs.compactControl} />
                                             </button>
@@ -391,6 +408,8 @@
                     <SiteControlRow
                         title={action.title}
                         symbol={action.symbol}
+                        command={action.action.command}
+                        keysActHere={model.keysActHere(action.action.command)}
                         inactive={!action.isAvailable}
                         onClick={() => model.actions.press(action, content.target)}
                     />
@@ -443,7 +462,8 @@
             <SiteControlRow
                 title={SiteControlLabel.showAllDownloads.text}
                 symbol="arrow.down.circle"
-                onClick={() => model.actions.command(ShortcutCommand.showDownloads, content.target, true)}
+                command={BrowserCommand.showDownloads}
+                onClick={() => model.actions.command(BrowserCommand.showDownloads, content.target, true)}
             />
         </div>
     {/snippet}

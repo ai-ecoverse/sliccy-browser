@@ -1,0 +1,143 @@
+import SwiftUI
+
+struct BrowserSidebarSpacePage: View {
+    private let assignment: BrowserSpaceRuntimeAssignment
+    let isSelected: Bool
+    let pages: BrowserPagePool
+    let openNewTab: () -> Void
+    let commandSurfaceNamespace: Namespace.ID
+    let tabPromotionNamespace: Namespace.ID
+
+    // Cache only this page's inputs, not the root context's complete Space
+    // collection and unrelated sidebar actions. Re-initialization still
+    // supplies fresh owners, bindings and callbacks on every root update.
+    private let browser: BrowserStore
+    private let spaceAccess: BrowserSpaceAccessController
+    private let capabilities: BrowserInteractionCapabilities
+    private let chromeActions: BrowserSidebarChromeActions
+    private let utilityPresentation: BrowserUtilityPresentationState
+    private let utilityActions: BrowserUtilityListActions
+    private let utilitySearchText: Binding<String>
+    private let downloadCenter: BrowserDownloadCenter
+    private let dismissUtilityOnBlankSpace: () -> Void
+    private let reorder: BrowserSidebarReorderState
+
+    init(
+        space: SpaceModel,
+        isSelected: Bool,
+        context: BrowserSidebarContext,
+        pages: BrowserPagePool,
+        openNewTab: @escaping () -> Void,
+        commandSurfaceNamespace: Namespace.ID,
+        tabPromotionNamespace: Namespace.ID
+    ) {
+        assignment = BrowserSpaceRuntimeAssignment(space: space)
+        self.isSelected = isSelected
+        self.pages = pages
+        self.openNewTab = openNewTab
+        self.commandSurfaceNamespace = commandSurfaceNamespace
+        self.tabPromotionNamespace = tabPromotionNamespace
+        browser = context.browser
+        spaceAccess = context.spaceAccess
+        capabilities = context.capabilities
+        chromeActions = context.chromeActions
+        utilityPresentation = context.utilityPresentation
+        utilityActions = context.utilityActions
+        utilitySearchText = context.utilitySearchText
+        downloadCenter = context.pageAccess.downloadCenter
+        dismissUtilityOnBlankSpace = context.dismissUtilityOnBlankSpace
+        reorder = context.sidebarInteraction.sidebarReorderState
+    }
+
+    @ViewBuilder
+    var body: some View {
+        // AppKit retains this root between pager updates. Resolve its Space
+        // here so tab removal and selection cannot lag behind live residency.
+        if let space = browser.spaceModel(matching: assignment) {
+            content(for: space)
+        }
+    }
+
+    /// Authorization and selection are checked again when the field mounts, including after a pending Find.
+    private func consumeSearchFocusRequest(_ request: Int, for surface: BrowserUtilitySurface) -> Bool {
+        guard let space = browser.spaceModel(matching: assignment), browser.shownSpace?.id == space.id,
+            !spaceAccess.isLocked(space)
+        else { return false }
+        return utilityPresentation.consumeSearchFocusRequest(request, for: surface)
+    }
+
+    /// Opens a Library page, its tab in the Space the window shows beside the
+    /// Library, which stays open, or the Space manager over the window.
+    private func openLibraryPage(_ page: BrowserLibraryPage) {
+        guard page.open(in: browser) else { return }
+        pages.select()
+    }
+
+    private func content(for space: SpaceModel) -> some View {
+        let isLocked = spaceAccess.isLocked(space)
+        // These callbacks use the page and their action owners, independently
+        // of the selected role that changes on the surrounding native host.
+        let pageSpace = space
+        let actions = chromeActions
+        return SpaceSidebarContent(
+            space: space,
+            browser: browser,
+            pages: pages,
+            spaceAccess: spaceAccess,
+            capabilities: capabilities,
+            openNewTab: openNewTab,
+            showHistory: { actions.presentHistory(BrowserSpaceRuntimeAssignment(space: pageSpace)) },
+            commandSurfaceNamespace: commandSurfaceNamespace,
+            tabPromotionNamespace: tabPromotionNamespace,
+            editSpace: { actions.presentSpaceSettings(BrowserSpaceRuntimeAssignment(space: pageSpace)) },
+            createSpace: actions.createSpace,
+            utilitySurface: utilityPresentation.surface,
+            utilitySearchText: utilitySearchText,
+            downloadCenter: downloadCenter,
+            utilityActions: utilityActions,
+            dismissUtilityOnBlankSpace: dismissUtilityOnBlankSpace,
+            chooseUtilitySurface: utilityPresentation.present,
+            openLibraryPage: openLibraryPage,
+            utilitySearchFocusRequest: utilityPresentation.searchFocusRequest,
+            consumeUtilitySearchFocusRequest: consumeSearchFocusRequest
+        )
+        .modifier(BrowserSidebarReorderColumnModifier(space: assignment, state: reorder))
+        .environment(\.sidebarSpacePresentation, SidebarSpacePresentation(space: space, isUnlocked: !isLocked))
+        .environment(\.sidebarSpaceIsSelected, isSelected)
+        // Blur and redaction are drawing effects; rows still run their tasks.
+        // This stops the ones that would otherwise disclose a locked Space's
+        // hostnames to the network.
+        .environment(\.browserSpaceContentIsLocked, isLocked)
+        .onChange(of: isLocked) { _, locked in
+            if locked, isSelected { browser.tabMultiSelection.clear() }
+        }
+        .modifier(SpaceColorScheme(space: space))
+        .modifier(BrowserSidebarLockedSpaceEffect(isLocked: isLocked))
+        .allowsHitTesting(isSelected && !isLocked)
+        // Retained offscreen pages must not participate when AppKit rebuilds
+        // keyboard navigation for a newly focused Start Page command field.
+        // An empty interaction set avoids adding a focus stop for the container.
+        .focusable(isSelected && !isLocked, interactions: [])
+        .accessibilityHidden(!isSelected || isLocked)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(space.settings.name) Space")
+    }
+
+}
+
+/// Applies blur and redaction only while a Space is locked so unlocked
+/// sidebars scroll without an always-on filter wrapper over their scroll view.
+private struct BrowserSidebarLockedSpaceEffect: ViewModifier {
+    let isLocked: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isLocked {
+            content
+                .blur(radius: BrowserSidebarMetrics.lockedSpaceBlurRadius)
+                .redacted(reason: .placeholder)
+        } else {
+            content
+        }
+    }
+}

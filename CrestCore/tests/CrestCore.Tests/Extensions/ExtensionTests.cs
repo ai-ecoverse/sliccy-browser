@@ -3,33 +3,16 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// The extensions of the person's Spaces: the core checks every change and
 /// install against its Space before an engine hears of it, never reveals a
 /// locked Space's extensions, and lets one consent answer each copy of the
 /// same package.
-public sealed partial class BrowserContractsTests {
-    /// A memory-only app over a two-Space saved session, with Chromium, which
-    /// keeps extensions, as its default engine and WebKit, which keeps none.
-    private static (CrestApp App, Engine Chromium, RecordingEngine Binding, Guid Workspace, Guid First, Guid Second,
-        Guid FirstProfile, Guid SecondProfile) ExtensionHost(DevicePlatform? platform = null, string? copyName = null) {
-        var session = TwoSpaceSession();
-        if (copyName is not null) session["spaces"]![1]!["name"] = copyName;
-        var app = platform is null ? new CrestApp() : new CrestApp(new AppConfiguration(null, platform));
-        var binding = new RecordingEngine();
-        var chromium = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium,
-            [.. EngineCapability.Required, EngineCapability.Extensions], IsDefault: true), binding.Run);
-        app.RegisterEngine(new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: false), _ => { });
-        var workspace = TestWorkspaces.Open(app, session);
-        return (app, chromium, binding, workspace, SpaceId(session["spaces"]![0]!), SpaceId(session["spaces"]![1]!),
-            ProfileId(session["spaces"]![0]!), ProfileId(session["spaces"]![1]!));
-    }
-
-    private static InstalledExtension Installed(string id, bool changeable = true) =>
-        new(id, Name: id, Version: "1.0", Description: "", Enabled: true, changeable, Permissions: ["Read your history"],
-            FromWebStore: true, OptionsUrl: null);
-
+public sealed class ExtensionTests {
     [Fact]
     public void AnExtensionChangeReachesItsEngineOnlyFromAnUnlockedSpaceOfThePersonsOwnWorkspace() {
         var (app, chromium, binding, workspace, first, _, profile, _) = ExtensionHost();

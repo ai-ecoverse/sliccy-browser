@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { SiteControlAction } from "@crest/contracts";
+    import { BrowserCommand, SiteControlAction } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
@@ -8,16 +8,17 @@
     import { DeveloperPageModel } from "./DeveloperPageModel.svelte";
     import DeveloperSiteSettings from "./DeveloperSiteSettings.svelte";
 
-    let { model, inAddressBar = false }: { model: DeveloperPageModel; inAddressBar?: boolean } = $props();
+    let {
+        model,
+        keysActHere,
+    }: {
+        model: DeveloperPageModel;
+        /** Whether the window's keys act on the page the bar is for. */
+        keysActHere: boolean;
+    } = $props();
 </script>
 
-<div
-    class="developer-toolbar"
-    class:in-address-bar={inAddressBar}
-    role="group"
-    aria-label={DeveloperPageModel.label}
-    {@attach inAddressBar ? (toolbar) => model.observeAddressBar(toolbar) : undefined}
->
+<div class="developer-toolbar" role="group" aria-label={DeveloperPageModel.label}>
     <div class="developer-controls">
         <ChromeButton
             className="developer-direct"
@@ -48,7 +49,9 @@
         <div class="developer-actions">
             <ChromeButton
                 symbol={SiteControlAction.copyLink.symbol}
-                label={SiteControlAction.copyLink.title}
+                label={BrowserCommand.copyPageLink.title}
+                command={BrowserCommand.copyPageLink}
+                {keysActHere}
                 onClick={() => model.copyLink()}
             />
             <span class="developer-divider" aria-hidden="true"></span>
@@ -65,6 +68,8 @@
                 <ChromeButton
                     symbol={SiteControlAction.capturePage.symbol}
                     label={SiteControlAction.capturePage.shortTitle}
+                    command={BrowserCommand.capturePage}
+                    {keysActHere}
                     pressed={model.commandSelection}
                     disabled={!model.canCaptureRegion}
                     onClick={() => model.beginCapture()}
@@ -89,52 +94,9 @@
                 onClick={(button) => model.openTools(button)}
             />
         </div>
-        {#if inAddressBar}
-            <div class="developer-compact">
-                <ChromeButton
-                    symbol="ellipsis"
-                    label={DeveloperPageModel.toolsLabel}
-                    pressed={!!model.compactAnchor}
-                    hasPopup="dialog"
-                    onClick={(button) => model.toggleCompactTools(button)}
-                />
-            </div>
-        {/if}
     </div>
 </div>
 
-{#if inAddressBar && model.compactAnchor}
-    {@const anchor = model.compactAnchor}
-    <Popover
-        anchor={anchor.getBoundingClientRect()}
-        ignore={anchor}
-        label={DeveloperPageModel.toolsLabel}
-        edge="bottom"
-        onClose={() => model.closeCompactTools()}
-    >
-        <div class="compact-tools">
-            <ChromeButton
-                symbol="macbook.and.iphone"
-                label={DeveloperPageModel.viewportLabel}
-                pressed={!!model.state.viewport}
-                hasPopup="menu"
-                onClick={() => model.openViewport(anchor)}
-            />
-            <ChromeButton
-                symbol="info.circle.fill"
-                label={DeveloperPageModel.siteSettingsLabel}
-                hasPopup="dialog"
-                onClick={() => model.openSiteSettings(anchor)}
-            />
-            <ChromeButton
-                symbol="ellipsis"
-                label={DeveloperPageModel.toolsLabel}
-                hasPopup="menu"
-                onClick={() => model.openTools(anchor)}
-            />
-        </div>
-    </Popover>
-{/if}
 {#if model.siteAnchor}
     <DeveloperSiteSettings tools={model} anchor={model.siteAnchor} />
 {/if}
@@ -178,19 +140,8 @@
         border-bottom: 1px solid var(--crest-divider);
     }
 
-    .developer-toolbar.in-address-bar {
-        --fg: var(--crest-display-ink);
-        flex: 1 1 0;
-        min-width: 0;
-        height: var(--crest-layout-address-field-height);
-        border: 0;
-        border-radius: var(--crest-radius-control);
-        -webkit-app-region: initial;
-    }
-
     .developer-controls,
     .developer-actions,
-    .compact-tools,
     .viewport-fields {
         display: flex;
         align-items: center;
@@ -199,12 +150,6 @@
 
     .developer-controls {
         padding: var(--crest-space-small) var(--crest-space-medium);
-    }
-
-    .in-address-bar > .developer-controls {
-        height: 100%;
-        gap: var(--crest-space-extraSmall);
-        padding: 0 var(--crest-space-extraSmall);
     }
 
     .developer-controls :global(button),
@@ -235,7 +180,7 @@
         min-width: 0;
         appearance: none;
         font: var(--crest-type-metadata);
-        font-family: var(--crest-font-mono, monospace);
+        font-family: var(--crest-font-mono);
         color: inherit;
         background: transparent;
         border: 1px solid transparent;
@@ -248,23 +193,8 @@
         border-color: var(--crest-divider);
     }
 
-    .developer-overflow,
-    .developer-compact {
+    .developer-overflow {
         display: none;
-    }
-
-    @container (max-width: 190px) {
-        .in-address-bar .developer-compact {
-            display: block;
-        }
-        .in-address-bar :global(.developer-direct),
-        .in-address-bar .developer-overflow {
-            display: none;
-        }
-    }
-
-    .compact-tools {
-        padding: var(--crest-space-small);
     }
 
     @container (max-width: 420px) {

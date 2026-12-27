@@ -1,7 +1,6 @@
 import {
     CloseWindow,
     CloseWorkspace,
-    type GuideLesson,
     MoveSplitMember,
     OpenTab,
     OpenWindow,
@@ -9,18 +8,16 @@ import {
     PerformPracticeAction,
     type PracticeAction,
     PracticeDocument,
-    PracticeLessons,
     PracticeTab,
     ShowTab,
     type SpaceState,
+    TabOpening,
     TabPlacement,
     type TabState,
     type WindowState,
     WorkspaceKind,
 } from "@crest/contracts";
 
-import { CoreAnswer } from "../core/CoreAnswer.svelte";
-import { PreparedAnswer } from "../core/PreparedAnswer";
 import { Session } from "../Session";
 import { SpaceCards } from "../shell/SpaceCards";
 import { SpacePaints } from "../spaces/SpacePaints.svelte";
@@ -30,8 +27,7 @@ import { TabIconImages } from "../TabIconImages";
  * The Getting Started practice, as the Mac's BrowserGettingStartedPractice:
  * a practice workspace, which starts from the core's practice Space and keeps
  * nothing, shown in a window of its own. Practice lesson actions run through
- * `PerformPracticeAction`, and lesson completion comes from `PracticeLessons`,
- * prepared before the practice window first draws.
+ * `PerformPracticeAction`.
  */
 export class PracticeSession {
     // #region Static Variables
@@ -60,9 +56,6 @@ export class PracticeSession {
     /** The practice's own session: its workspace and window, through the window's core. */
     public readonly session: Session;
 
-    private readonly progress: CoreAnswer<PracticeLessons>;
-    private readonly stopProgress: () => void;
-
     /** The practice Space as the core holds it: the practice workspace's one Space. */
     public get space(): SpaceState | undefined {
         return PracticeSession.spaceOf(this.session);
@@ -88,24 +81,15 @@ export class PracticeSession {
 
     // #region Constructors
 
-    private constructor(session: Session, preparedProgress: PreparedAnswer<PracticeLessons> | null) {
+    private constructor(session: Session) {
         this.session = session;
-        let answer!: CoreAnswer<PracticeLessons>;
-        this.stopProgress = $effect.root(() => {
-            answer = new CoreAnswer(
-                session,
-                () => PracticeLessons({ workspaceId: session.workspaceId }),
-                preparedProgress,
-            );
-        });
-        this.progress = answer;
     }
 
     // #endregion
 
     // #region Actions - Lifecycle
 
-    /** Opens a new practice beside `base`'s workspace with its initial lesson progress prepared. */
+    /** Opens a new practice beside `base`'s workspace with its look ready to draw. */
     public static async open(base: Session): Promise<PracticeSession> {
         const existingWorkspaces = new Set(base.core.state.workspaces.keys());
         await base.core.send(OpenWorkspace({ kind: WorkspaceKind.practice, seed: null }));
@@ -149,14 +133,11 @@ export class PracticeSession {
                     restoresTabs: true,
                 }),
             );
-            const [, preparedProgress] = await Promise.all([
-                paints.whenReady(),
-                PreparedAnswer.ask(base.core, PracticeLessons({ workspaceId })),
-            ]);
+            await paints.whenReady();
             PracticeSession.registerTabs(PracticeSession.spaceOf(session));
-            return new PracticeSession(session, preparedProgress);
+            return new PracticeSession(session);
         } catch (error) {
-            await new PracticeSession(session, null).close();
+            await new PracticeSession(session).close();
             throw error;
         }
     }
@@ -173,7 +154,6 @@ export class PracticeSession {
 
     /** Closes the practice, which leaves nothing behind. */
     public async close(): Promise<void> {
-        this.stopProgress();
         for (const tab of this.space?.tabs ?? []) TabIconImages.shared.bundled.delete(tab.id);
         const { core, windowId, workspaceId } = this.session;
         this.session.paints.dispose();
@@ -190,11 +170,6 @@ export class PracticeSession {
     // #endregion
 
     // #region Actions - Practice
-
-    /** Whether the core reports `lesson` completed in this practice Space. */
-    public isDone(lesson: GuideLesson): boolean {
-        return this.progress.current?.completed.includes(lesson) ?? false;
-    }
 
     /** Runs `action` on the practice workspace through the core. */
     public perform(action: PracticeAction): void {
@@ -230,8 +205,7 @@ export class PracticeSession {
                 placement: TabPlacement.current,
                 afterTabId: null,
                 shows: true,
-                placesAsNewTab: false,
-                savesInSavedFolder: false,
+                opening: TabOpening.beside,
             }),
         );
     }

@@ -10,6 +10,7 @@ export class RovingFocus {
 
     public static readonly tree = new RovingFocus('[role="treeitem"]', true, true, undefined, true);
     public static readonly pins = new RovingFocus('[role="option"]', false, false, "--pin-columns", true);
+    public static readonly options = new RovingFocus('[role="option"]', true);
     public static readonly spaces = new RovingFocus('[role="tab"]');
     public static readonly toolbar = new RovingFocus("button");
     public static readonly settings = new RovingFocus(".settings-nav-row", true);

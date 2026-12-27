@@ -1,0 +1,1362 @@
+{
+  "entries": [
+    {
+      "id": "layout-button-groups",
+      "category": "new",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Put up to four buttons in one place in your layout: drop one button on another in Customize Layout, or add an empty Button Group and drag buttons into it."
+    },
+    {
+      "id": "layout-button-group-arrangements",
+      "category": "new",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Choose how a Button Group stands: side by side, stacked, two by two or with one large button. Drag its buttons to any spot in it or back out, and each still lights up and dims on its own."
+    },
+    {
+      "id": "default-navigation-group",
+      "category": "improved",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Back, Forward and Reload stand together in one compact group in the default layout and the presets."
+    },
+    {
+      "id": "sidebar-keeps-navigation-in-view",
+      "category": "improved",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Dragging the sidebar narrower stops while Back, Forward and Reload still fit in the default layout, instead of moving all three into the More menu."
+    },
+    {
+      "id": "layout-actions-as-buttons",
+      "category": "improved",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Customize Layout offers about 70 actions as buttons, grouped by section, with a search and a menu that shows one section or only those already in your layout."
+    },
+    {
+      "id": "layout-buttons-hide-when-unavailable",
+      "category": "improved",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Buttons in your layout can hide while they can't be used. The row closes up once you've moved away from it."
+    },
+    {
+      "id": "layout-buttons-stay-lit",
+      "category": "improved",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Buttons in your layout stay lit while what they open is showing, such as the Library, History and Downloads."
+    },
+    {
+      "id": "layout-buttons-easier-to-press",
+      "category": "improved",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Buttons in your layout are easier to hit: a click between two buttons, or just above or below one in its bar, presses the nearest."
+    },
+    {
+      "id": "layout-buttons-act-on-peek",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "With a Peek open, Back, Forward and Reload in your layout act on the Peek, as their keyboard shortcuts do, instead of on the tab behind it."
+    },
+    {
+      "id": "layout-rail-tooltips-beside",
+      "category": "improved",
+      "platforms": [
+        "mac"
+      ],
+      "message": "The tooltip of a button in an icon rail opens beside the rail, so it no longer covers the button below."
+    },
+    {
+      "id": "layout-full-row-keeps-buttons",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "When a row in your layout runs out of room, buttons that still fit stay in the row instead of moving into More. Downloads in More dims while the sidebar it opens in is away."
+    },
+    {
+      "id": "layout-page-only-narrow-bar",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "In Page Only with the sidebar brought back, a bar too narrow for its buttons stands them in two rows, as in any other window."
+    },
+    {
+      "id": "layout-sidebar-row-clears-window-buttons",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Buttons beside the Sidebar Button in a sidebar's top row no longer sit on top of the window's close, minimize and zoom buttons."
+    },
+    {
+      "id": "layout-bar-folders-follow-settings",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "In a bar, folder and group names are plain text unless Tint Folder Title or Tint Group Name is on, and folders, groups and pinned tabs follow your settings for tab counts, group borders and corner radius."
+    },
+    {
+      "id": "customize-layout-names-current-sizes",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Customize Layout shows the sizes your sidebar and pinned tabs have now, counts the pins you have, offers no more rows than they fill, and gives every piece new corners at once. A piece you put back with Escape can be picked up again right away."
+    },
+    {
+      "id": "customize-layout-narrow-window",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "In a narrow window, Customize Layout shows names whole and keeps the window buttons clear of other pieces, and the size shown beside a picked piece no longer covers the title and presets."
+    },
+    {
+      "id": "shortcut-settings-rebuilt",
+      "category": "improved",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ],
+      "message": "Shortcuts in Settings are easier to read and change: edit keys in their row, find an action by its name or by pressing its keys, show only what you changed or what has no keys, and set all nine tab or Space shortcuts at once."
+    },
+    {
+      "id": "shortcut-repeat-while-held",
+      "category": "improved",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Choose for each shortcut whether holding its keys repeats the action. Holding Close Tab closes one tab, not one after another."
+    },
+    {
+      "id": "shortcut-choices-always-win",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ],
+      "message": "A shortcut you choose always runs its action, even when another action uses the same keys by default. Resetting a shortcut asks before it takes keys another action has."
+    },
+    {
+      "id": "shortcut-keys-crest-or-system-keeps",
+      "category": "improved",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ],
+      "message": "Shortcuts in Settings say when Crest or your system keeps a key combination for itself, and what it is for."
+    },
+    {
+      "id": "shortcut-command-h",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "An action you give Command-H, such as Show History, keeps it instead of hiding Crest."
+    },
+    {
+      "id": "shortcuts-follow-keyboard-letters",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "Shortcuts with Y or Z follow the letters on your keyboard, so they no longer swap on a German layout."
+    },
+    {
+      "id": "shortcuts-stay-out-of-pages",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ],
+      "message": "Control-Tab and the Next Tab and Previous Tab shortcuts no longer reach the website when there is no other tab to go to."
+    },
+    {
+      "id": "shortcut-keys-in-tooltips",
+      "category": "improved",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ],
+      "message": "Tooltips name the button and show its keys, each in a box, as you have set them. They show none when those keys would do something else."
+    },
+    {
+      "id": "shortcut-keys-in-palette-boxes",
+      "category": "improved",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ],
+      "message": "The command palette shows each key of a shortcut in its own box."
+    },
+    {
+      "id": "shortcut-keys-shown-as-set",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Site Controls, the menus of tabs, Split Views, Spaces, Back, Forward and Reload, and the Getting Started practice window show the shortcuts you set instead of the original ones."
+    },
+    {
+      "id": "shortcut-keys-with-ipad-keyboard",
+      "category": "improved",
+      "platforms": [
+        "ios"
+      ],
+      "message": "With a keyboard attached to your iPad, the command palette and Site Controls show each action's keys."
+    },
+    {
+      "id": "peek-follows-your-shortcuts",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "A Peek closes with the shortcut you set for Close Tab, and Command-O in a Peek runs your own action when you gave it those keys."
+    },
+    {
+      "id": "action-search-by-what-it-does",
+      "category": "improved",
+      "message": "Searching for an action finds it by what it does, such as \"clean up\" or \"organize\", and leaves out actions that only happen to contain the letters you typed."
+    },
+    {
+      "id": "palette-search-ignores-accents",
+      "category": "improved",
+      "message": "Searching the command palette, including your tabs and history, ignores accents."
+    },
+    {
+      "id": "palette-shows-action-groups",
+      "category": "improved",
+      "message": "The command palette shows the group each action belongs to under its name."
+    },
+    {
+      "id": "palette-names-refused-action",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "When an action you pick in the command palette can't run, Crest names the action instead of saying it couldn't open something."
+    },
+    {
+      "id": "actions-own-icons",
+      "category": "improved",
+      "message": "More actions have an icon of their own, so Reload and Reload from Origin, or Clear Other Tabs and Clear All Tabs, are easy to tell apart."
+    },
+    {
+      "id": "developer-toolbar-copy-page-link",
+      "category": "improved",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ],
+      "message": "The developer toolbar calls Copy Page Link by the name it has in the menus."
+    },
+    {
+      "id": "round-icons-drawn-clean",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "The x and the check in round icons are drawn cleanly."
+    },
+    {
+      "id": "actions-dim-with-nothing-to-do",
+      "category": "improved",
+      "message": "Actions with nothing to do are dimmed, such as Next Tab with one tab open, Next Space with a single Space, and Clear All Tabs with none to clear."
+    },
+    {
+      "id": "site-controls-unavailable-dimmed",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "Actions in Site Controls that can't be used right now look dimmed."
+    },
+    {
+      "id": "app-menu-says-what-it-would-do",
+      "category": "improved",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "The app menu dims page actions that would do nothing, such as Back on a tab's first page, and names what Pin and Save would do to the tab you're on."
+    },
+    {
+      "id": "locked-space-navigation-dims",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "Back, Forward and Reload are dimmed while a Space is locked, instead of acting on the page it hides."
+    },
+    {
+      "id": "sidebar-follows-every-switch",
+      "category": "improved",
+      "message": "The sidebar scrolls to the tab you switch to with a number shortcut, the recent tabs or the command palette. Thanks to Andrés Botero (@anbotero)."
+    },
+    {
+      "id": "iphone-sidebar-scrolls-far",
+      "category": "fixed",
+      "platforms": [
+        "ios"
+      ],
+      "message": "Switching tabs on iPhone scrolls the sidebar to the tab you switched to, even when it is far down the list."
+    },
+    {
+      "id": "pinned-tabs-full-says-so",
+      "category": "improved",
+      "platforms": [
+        "mac"
+      ],
+      "message": "When Pinned Tabs is full, pinning from a menu, a shortcut, the command palette or a drag shakes the pinned tabs and says there is no room."
+    },
+    {
+      "id": "pinned-tabs-full-in-tab-menu",
+      "category": "improved",
+      "platforms": [
+        "ios",
+        "windows",
+        "linux"
+      ],
+      "message": "A tab's menu says Pinned Tabs Is Full when there is no room for another, instead of showing a dimmed Pin Tab."
+    },
+    {
+      "id": "pinned-tabs-full-shake-touch",
+      "category": "improved",
+      "platforms": [
+        "ios"
+      ],
+      "message": "Pinning a tab from the keyboard or Site Controls when Pinned Tabs is full shakes the pinned tabs."
+    },
+    {
+      "id": "selected-pin-without-icon",
+      "category": "fixed",
+      "platforms": [
+        "ios"
+      ],
+      "message": "A selected pinned tab without a site icon is easy to see on iPhone."
+    },
+    {
+      "id": "saved-tabs-stay-notice",
+      "category": "improved",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ],
+      "message": "When some of the tabs you're closing are saved or pinned, Crest says that they stay in the sidebar, instead of speaking of archiving."
+    },
+    {
+      "id": "double-click-reload",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "Double-clicking Reload no longer stops the page it just started loading."
+    },
+    {
+      "id": "back-twice-goes-two-pages",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ],
+      "message": "Pressing Back twice quickly goes back two pages."
+    },
+    {
+      "id": "back-after-stopping-a-slow-page",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "Back and Forward go to the next page in line after you stop a slow page you were going to, instead of skipping one."
+    },
+    {
+      "id": "close-tab-front-first",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "Close Tab puts away what is in front first: the command palette, then a Peek, then the tabs selected in the sidebar."
+    },
+    {
+      "id": "closing-tabs-asks-about-peeks",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "Deleting a saved or pinned tab asks before it closes a Peek over it that has unsaved work, and closes the Peek with the tab."
+    },
+    {
+      "id": "closing-tabs-asks-changed-pages-again",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "Closing several tabs no longer gives up when one of them loads something new while another asks whether to leave."
+    },
+    {
+      "id": "clear-keeps-your-tab",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ],
+      "message": "Clear keeps the tab you were on when you chose it, even if you switch tabs while a page asks whether to leave."
+    },
+    {
+      "id": "undo-clear-keeps-its-time",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "After you clear tabs, Undo stays for its remaining time when you switch Spaces or open the Space manager."
+    },
+    {
+      "id": "split-card-carried-again",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "A Split View card can be picked up again after you move it, its page stays as it was, and it no longer turns gray as it lands."
+    },
+    {
+      "id": "page-clicks-land-where-you-see",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Pages no longer slide up under their top edge, with clicks landing below what you see, after the sidebar or a bar opens and closes."
+    },
+    {
+      "id": "press-page-right-after-switching",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Dragging a link or clicking in a page right after switching tabs or Spaces works the first time, and so does clicking in the sidebar."
+    },
+    {
+      "id": "drag-to-peek-unfocused-split-card",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Dragging a link in a split card that isn't in focus opens Peek."
+    },
+    {
+      "id": "split-card-keeps-last-place",
+      "category": "improved",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "A Split View card keeps the last place it had when you let go outside the row. Escape still puts it back."
+    },
+    {
+      "id": "escape-puts-back-tab-and-space-card",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Escape puts back a tab you're dragging in a tab strip, or a Space's card in the Space manager, which used to close instead."
+    },
+    {
+      "id": "drags-put-back-on-escape",
+      "category": "improved",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "Escape puts back a pinned extension or a Space's card you're dragging, and so does switching to another app."
+    },
+    {
+      "id": "no-menu-while-dragging",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "Pressing the right mouse button while you drag a tab, a Space or a Site Controls action no longer opens a menu over it."
+    },
+    {
+      "id": "dragged-tab-and-selected-pin-readable",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "The name of a tab you drag in the sidebar and the symbol of a selected pinned tab are readable on every Space."
+    },
+    {
+      "id": "close-button-leaves-with-pointer",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "A tab's close button goes away when the pointer leaves the tab after a click."
+    },
+    {
+      "id": "page-without-icon-shows-globe",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "A page without an icon that you open from the Start Page shows a globe instead of the Start Page's flag."
+    },
+    {
+      "id": "sidebar-scroll-clears-more-tabs-button",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "A tab the sidebar scrolls to no longer ends up under the button that shows more tabs."
+    },
+    {
+      "id": "search-field-and-badges-have-backgrounds",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "The Library's search field, a Split View's stacked icons and the lock on a locked Space have a background, so they stand out from what is behind them."
+    },
+    {
+      "id": "keyboard-focus-easy-to-see",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "What has the keyboard is easy to see on every Space, in light and dark, including the address field and the Library's search, and menus, popovers and sheets no longer have a ring around the whole panel."
+    },
+    {
+      "id": "tab-key-reaches-clear",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "The Tab key reaches the sidebar's Clear button instead of jumping back to the start of the window."
+    },
+    {
+      "id": "pinned-extensions-and-actions-make-room",
+      "category": "improved",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "Pinned extensions glide aside as you drag one past them, and Site Controls closes its row up behind an action you drag out, so you can see it will be removed."
+    },
+    {
+      "id": "space-cards-touch-and-deletion",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "In the Space manager, a card can be dragged by its grabber on a touch screen, and a Space you delete leaves right away without the other cards jumping."
+    },
+    {
+      "id": "pin-slot-closes-after-drag",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "The place to pin a tab always closes when a drag ends, even when the tab can't be dropped there."
+    },
+    {
+      "id": "folder-made-where-you-drop",
+      "category": "fixed",
+      "message": "Dropping a tab on another tab makes the folder where you dropped it."
+    },
+    {
+      "id": "refused-drop-note-fits-words",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "The note that says why a tab can't be dropped is only as wide as its words."
+    },
+    {
+      "id": "command-click-picks-only-that-tab",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Command-clicking a tab in the sidebar selects only that tab, not one you dragged or clicked before, and works on a tab you closed and opened again."
+    },
+    {
+      "id": "add-to-selection-keeps-picks",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ],
+      "message": "Add to Selection in a tab's menu adds the tab to the ones you already picked, instead of picking it alone."
+    },
+    {
+      "id": "tab-preview-closes-after-selecting",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "Selecting tabs with VoiceOver or a Command-click no longer leaves a tab's preview open."
+    },
+    {
+      "id": "right-to-left-drags",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "In right-to-left languages, what you drag stays under the pointer and lands where you let go, instead of on the opposite side."
+    },
+    {
+      "id": "right-to-left-arrow-shortcuts",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "In right-to-left languages, arrow-key shortcuts for split cards, Spaces and history go the way they point, and menus and settings show those keys."
+    },
+    {
+      "id": "right-to-left-window-parts",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "In right-to-left languages, Back and Forward, the sidebar button, pinned tab highlights, page margins, the ends of a full tab strip and the floating video player's controls face the right way."
+    },
+    {
+      "id": "right-to-left-media-buttons",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "In right-to-left languages, Previous and Next in the Now Playing card no longer point at each other."
+    },
+    {
+      "id": "right-to-left-tab-preview",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "In right-to-left languages, the preview of a tab or folder opens beside its row."
+    },
+    {
+      "id": "right-to-left-arrows",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "In right-to-left languages, the Back and Next arrows in Peek, Settings, Site Controls and setup point the right way."
+    },
+    {
+      "id": "private-peek-shortcuts",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "In a private window, Close Tab, Back, Reload, Find and Zoom act on the open Peek instead of the tab under it."
+    },
+    {
+      "id": "private-palette-settings",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Choosing a Settings page in a private window's command palette opens that page."
+    },
+    {
+      "id": "lists-close-under-palette",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "The Extensions list, the Space Selector's list and the Library's downloads close when the command palette opens."
+    },
+    {
+      "id": "quick-window-blocking-reloads-its-page",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Turning ad blocking off for a site in a Quick Window, or showing blocked elements in a Quick Window or Peek, reloads that page, not the tab behind it."
+    },
+    {
+      "id": "quick-window-palette-and-reload",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "In a Quick Window, Command-W puts away an open command palette first, and choosing an open tab from the palette closes the empty Quick Window."
+    },
+    {
+      "id": "quick-window-local-reload",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "In a Quick Window, Reload in a local page's reload menu loads the page again even while it is still loading."
+    },
+    {
+      "id": "quick-window-download-color",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "The download card's progress ring in a Quick Window matches your Space's color."
+    },
+    {
+      "id": "peek-open-in-icon-visible",
+      "category": "fixed",
+      "message": "The Space icon on a Peek's Open In button is visible in a private window."
+    },
+    {
+      "id": "private-space-icon-visible",
+      "category": "fixed",
+      "message": "A private Space's icon is easy to see beside its name in the sidebar."
+    },
+    {
+      "id": "page-stays-in-the-space-you-sent-it",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "A link sent to another Space, a Quick Window or Peek page you keep there, and a tab you move there and follow open in that Space instead of being replaced by a Start Page."
+    },
+    {
+      "id": "quick-window-space-order",
+      "category": "fixed",
+      "platforms": [
+        "ios"
+      ],
+      "message": "Quick Window and Peek list the Spaces you can open a page in, in the same order as the Space selector."
+    },
+    {
+      "id": "group-locks-together",
+      "category": "fixed",
+      "message": "When one Space in a group is locked, every Space in the group shows as locked, and unlocking one unlocks them all."
+    },
+    {
+      "id": "locked-space-hides-now-playing",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "When a Space locks, its Now Playing card leaves the sidebar, so what plays there stays private until you unlock it."
+    },
+    {
+      "id": "lock-screen-buttons-match",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "The lock screen's Unlock and Switch Space buttons match the rest of Crest."
+    },
+    {
+      "id": "hidden-now-playing-stays-hidden",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "A Now Playing card you hid stays hidden when a site moves to another page, until something starts playing again."
+    },
+    {
+      "id": "now-playing-voiceover-buttons",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "VoiceOver names each button of the Now Playing card."
+    },
+    {
+      "id": "deleted-sub-space-history",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "A Sub-Space that is being deleted no longer adds its history to its group, and can't be separated meanwhile."
+    },
+    {
+      "id": "deleting-space-keeps-settings-open",
+      "category": "fixed",
+      "platforms": [
+        "ios"
+      ],
+      "message": "Deleting a Space in Settings on iPhone keeps Settings open and moves on to your next Space."
+    },
+    {
+      "id": "open-space-stays-in-view",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "The open Space's icon stays in view when you narrow the sidebar."
+    },
+    {
+      "id": "new-space-scrolls-into-view",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "A new Space's icon scrolls fully into view in the Space switcher."
+    },
+    {
+      "id": "space-switcher-arrow-dims",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "The Space switcher's arrow dims when there are no more Spaces that way."
+    },
+    {
+      "id": "hidden-sidebar-stays-hidden",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "A hidden sidebar shows itself for a new Space only when you switched with a keyboard shortcut, as its setting says."
+    },
+    {
+      "id": "space-gradient-matching-colors",
+      "category": "improved",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "Adding a color to a Space's gradient picks the same matching color on every device."
+    },
+    {
+      "id": "space-gradient-from-gray",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "Linked colors in a gradient made from a gray all turn to the color you drag to, instead of one turning to an unrelated color."
+    },
+    {
+      "id": "space-color-stays-with-texture",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "A Space's color you change after its texture stays when you move the texture again."
+    },
+    {
+      "id": "escape-closes-only-color-popover",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "Pressing Escape in a color popover over the Space manager closes only the popover."
+    },
+    {
+      "id": "color-swatch-names-fit",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "The names under a Space's color swatches fit inside their boxes."
+    },
+    {
+      "id": "space-color-names-readable",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "On a pale Space, the names of its colors above More Customization are readable."
+    },
+    {
+      "id": "space-card-last-tab-clear",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "In the Space manager, the last tab on a Space's card is no longer covered by the buttons at its foot."
+    },
+    {
+      "id": "desktop-space-switch-speed",
+      "category": "improved",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "Switching Spaces is quicker, and so are the sidebar widgets and the Library as they slide into place."
+    },
+    {
+      "id": "empty-move-to-space",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "The menu for several selected tabs no longer shows an empty Move to Space when there is no other Space to move them to."
+    },
+    {
+      "id": "reduce-motion-everywhere",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "Reduce Motion also stills folders opening in a bar, palette sections you reorder, layout changes and the remove badge in Site Controls."
+    },
+    {
+      "id": "reduce-motion-space-cards",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ],
+      "message": "With Reduce Motion on, Space cards in the Space manager change places without sliding."
+    },
+    {
+      "id": "sign-in-prompt-dates",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "Signing in at a website's sign-in prompt with a saved password no longer marks it as recently changed, and a new password saved there records when it changed."
+    },
+    {
+      "id": "sign-in-retry-duplicate",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "When a website's sign-in prompt refuses a saved password, signing in with the right one updates that login instead of saving a second copy, even if you mistype it first."
+    },
+    {
+      "id": "sign-in-question-over-error",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ],
+      "message": "A website's sign-in prompt no longer appears over an error page."
+    },
+    {
+      "id": "sign-in-prompt-says-https-once",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "A website's sign-in prompt says only once that the connection is not protected by HTTPS."
+    },
+    {
+      "id": "site-moved-to-webkit-keeps-working",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "In a tab whose site you switched from Chromium to WebKit, signing in is saved, questions are asked only once, and hidden elements and Block Element keep working."
+    },
+    {
+      "id": "password-list-faster",
+      "category": "improved",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "The password list in Settings loads and updates faster when a Space has many saved passwords."
+    },
+    {
+      "id": "password-list-match-count",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "The saved passwords list shows how many passwords match when you search or filter it."
+    },
+    {
+      "id": "password-list-keeps-place",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "The password list stays where you scrolled after you close a password."
+    },
+    {
+      "id": "password-import-says-count",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "Importing passwords says how many were added and lists them right away."
+    },
+    {
+      "id": "password-search-notes",
+      "category": "improved",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "Searching your saved passwords also looks in their notes, and \"strasse\" finds \"straße\"."
+    },
+    {
+      "id": "password-list-number-order",
+      "category": "improved",
+      "message": "Saved passwords list sites and usernames with numbers in number order, so user2 comes before user10."
+    },
+    {
+      "id": "password-sort-by-shown-name",
+      "category": "fixed",
+      "message": "Passwords sorted by name follow the name each one shows."
+    },
+    {
+      "id": "password-export-same-site",
+      "category": "fixed",
+      "platforms": [
+        "ios"
+      ],
+      "message": "Exporting passwords works when a Space has more than one account for the same site."
+    },
+    {
+      "id": "password-canceled-authentication",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "Canceling Touch ID, Face ID or your password while importing, exporting, moving or deleting passwords no longer shows an error."
+    },
+    {
+      "id": "password-extension-notice-once",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Crest says only once that your password manager extension handles passwords, instead of after every restart."
+    },
+    {
+      "id": "blocking-holds-during-updates",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "Ads and trackers stay blocked while filter lists update, even when an updated list can't be used or a window is still opening."
+    },
+    {
+      "id": "show-blocked-elements-sooner",
+      "category": "fixed",
+      "message": "Show Blocked Elements brings back what you hid as soon as the page is ready, without a long wait or a reload that still hides it."
+    },
+    {
+      "id": "download-finish-in-every-window",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "A window opened while a download runs says when it finishes."
+    },
+    {
+      "id": "download-folder-error-clears",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "An error about a Space's download folder no longer stays on screen when you switch to another Space's settings."
+    },
+    {
+      "id": "download-row-narrow-sidebar",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "A download's size and speed no longer break over several lines in a narrow sidebar."
+    },
+    {
+      "id": "capture-failure-warning",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "A page capture that fails shows a warning instead of a check mark, and the developer toolbar's messages appear in the same notice as Crest's others."
+    },
+    {
+      "id": "windows-update-progress-bar",
+      "category": "fixed",
+      "platforms": [
+        "windows"
+      ],
+      "message": "The progress bar in Settings fills as an update downloads."
+    },
+    {
+      "id": "settings-search-spaces-and-no-results",
+      "category": "improved",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Searching Settings for words like theme, profile or icon also lists Spaces, and a search that finds nothing says so."
+    },
+    {
+      "id": "settings-narrow-window-scrolls",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Settings scrolls sideways in a narrow window instead of being cut off."
+    },
+    {
+      "id": "settings-list-shows-current-page",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ],
+      "message": "Settings scrolls its list to the page you're on, so its row is in sight in a short window."
+    },
+    {
+      "id": "settings-rows-narrow-window",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "In a narrow window, the names of palette sections and the ad blocking levels in Settings are laid out whole."
+    },
+    {
+      "id": "settings-white-text-readable",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "White text on selected options and buttons in Settings is easier to read in the dark."
+    },
+    {
+      "id": "chromium-version-from-launch",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Settings and About show the Chromium version from launch."
+    },
+    {
+      "id": "links-settings-current-space",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "The Space menu in Settings › Links shows the Space you're in when you haven't chosen one, instead of sometimes naming the one you came from."
+    },
+    {
+      "id": "extension-install-notes-colors",
+      "category": "improved",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Notes about installing an extension are easier to read in light and dark."
+    },
+    {
+      "id": "menu-icons-macos-27",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "On macOS 27, every row in Crest's menus shows its icon."
+    },
+    {
+      "id": "touch-menu-icon-color",
+      "category": "fixed",
+      "platforms": [
+        "ios"
+      ],
+      "message": "Icons in Crest's menus on iPhone and iPad have the color of their words instead of blue."
+    },
+    {
+      "id": "segmented-controls-crest-accent",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Segmented controls in Settings and Crest Studio, and the switches in Customize Layout, use Crest's own blue instead of the system's."
+    },
+    {
+      "id": "setup-preview-sidebar",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Setup's preview of Crest shows the sidebar and its controls."
+    },
+    {
+      "id": "getting-started-packing-list",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "In the Getting Started guide, Add Packing list shows the Split View again when its tabs are already split."
+    },
+    {
+      "id": "getting-started-practice-shadow",
+      "category": "fixed",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "message": "The practice window in the Getting Started guide has a shadow that follows its rounded corners."
+    },
+    {
+      "id": "getting-started-pointer-setting-and-trail-icon",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "The Getting Started guide says where Focus follows pointer is in Settings, and its trail icon shows in the dark."
+    },
+    {
+      "id": "translated-messages-and-labels",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
+      "message": "More of Crest's messages and VoiceOver labels follow your language, and Peek and Quick Window have their Arabic names back."
+    },
+    {
+      "id": "ipad-pointer-reveals-sidebar",
+      "category": "improved",
+      "platforms": [
+        "ios"
+      ],
+      "message": "On iPad, rest the pointer at the sidebar's edge to slide a hidden sidebar out, then move away to hide it again."
+    },
+    {
+      "id": "ipad-docked-sidebar-stays",
+      "category": "fixed",
+      "platforms": [
+        "ios"
+      ],
+      "message": "On iPad, a docked sidebar stays docked when you open the address or the command palette from the keyboard."
+    },
+    {
+      "id": "ipad-prompts-over-their-window",
+      "category": "fixed",
+      "platforms": [
+        "ios"
+      ],
+      "message": "With several Crest windows open on iPad, a page's alerts, sign-ins, share sheets and pickers appear over the window that asked for them."
+    },
+    {
+      "id": "ipad-space-settings-keep-keyboard",
+      "category": "fixed",
+      "platforms": [
+        "ios"
+      ],
+      "message": "Changing a Space's settings in one iPad window no longer closes the keyboard in another."
+    },
+    {
+      "id": "mobile-palette-refused-action",
+      "category": "fixed",
+      "platforms": [
+        "ios"
+      ],
+      "message": "The command palette on iPhone and iPad stays open when you pick an action that can't run on the current page, instead of closing as if it had worked."
+    },
+    {
+      "id": "core-decides-interfaces-draw",
+      "category": "internal",
+      "message": "Crest's shared core decides drags, layouts, shortcuts, media, downloads, closing, Space looks and Settings rows for every platform, and each app draws its answers."
+    },
+    {
+      "id": "actions-one-command-object",
+      "category": "internal",
+      "message": "Buttons, shortcuts, menus and the command palette read every action from one object in the core."
+    },
+    {
+      "id": "core-one-turn",
+      "category": "internal",
+      "message": "Every intent, command and engine report runs in one turn, which holds its changes, engine work, time and identities."
+    },
+    {
+      "id": "design-values-from-core",
+      "category": "internal",
+      "message": "The Apple apps and the desktop interface read colors, sizes, motion and opacities from the core's design sets."
+    },
+    {
+      "id": "unused-code-and-tests-removed",
+      "category": "internal",
+      "message": "Code, contract values, tests and scripts that nothing used are gone, and the core's tests run side by side."
+    },
+    {
+      "id": "windows-vault-popup-close",
+      "category": "internal",
+      "platforms": [
+        "windows"
+      ],
+      "message": "The Windows development vault's suggestion popups have a Close button."
+    }
+  ]
+}

@@ -725,6 +725,23 @@ gfx::Size CrestModalDialogHost::GetMaximumDialogSize() {
   return gfx::Size(NSWidth(content.bounds), NSHeight(content.bounds));
 }
 
+// Crest's window is not a views::Widget, so the dialog comes up where AppKit
+// puts it, and falls behind the window at the next click there. It is placed
+// over the page and attached to the window, which keeps it in front and moves
+// it along.
+void CrestModalDialogHost::DidShowDialog(gfx::NativeWindow dialog) {
+  NSWindow* parent = crest::WindowForBrowser(browser_);
+  NSWindow* window = dialog.GetNativeNSWindow();
+  if (!parent || !window || window.parentWindow == parent) {
+    return;
+  }
+  const NSRect content = [parent convertRectToScreen:[parent.contentView convertRect:parent.contentView.bounds toView:nil]];
+  const gfx::Point position = GetDialogPosition(gfx::Size(NSSize(window.frame.size)));
+  [window setFrameTopLeftPoint:NSMakePoint(NSMinX(content) + position.x(), NSMaxY(content) - position.y())];
+  [window.parentWindow removeChildWindow:window];
+  [parent addChildWindow:window ordered:NSWindowAbove];
+}
+
 void CrestModalDialogHost::AddObserver(
     web_modal::ModalDialogHostObserver* observer) {
   observers_.AddObserver(observer);

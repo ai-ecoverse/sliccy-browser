@@ -46,12 +46,11 @@ enum BrowserCommandPalettePreviewFixture {
     )
 
     static let registry = BrowserCommandPaletteCommandRegistry(
-        shortcut: { command in
-            guard command == .showHistory else { return nil }
-            return BrowserShortcut(
-                key: .character("y"),
-                modifiers: [.command, .shift]
-            )
+        keyCaps: { command in
+            guard command == .showHistory else { return [] }
+            return [
+                KeyCap(text: "⇧", name: .shift), KeyCap(text: "⌘", name: .command), KeyCap(text: "Y", name: nil),
+            ]
         },
         perform: { _ in true }
     )
@@ -82,7 +81,7 @@ enum BrowserCommandPalettePreviewFixture {
         settingsPage: nil, scope: nil, reason: .recentlyUsed, iconTabIDs: [], httpFallback: nil)
 
     static let commandRow = PaletteRow(
-        kind: .command, title: "Show History", subtitle: "View", symbol: ShortcutCommand.showHistory.symbol,
+        kind: .command, title: "Show History", subtitle: "View", symbol: BrowserCommand.showHistory.symbol,
         subjectID: nil,
         tabID: nil, address: nil, command: .showHistory, provider: nil,
         settingsPage: nil, scope: nil, reason: nil, iconTabIDs: [], httpFallback: nil)

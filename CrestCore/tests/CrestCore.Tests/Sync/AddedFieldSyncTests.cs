@@ -5,12 +5,16 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// What a synced field a later build added keeps where an earlier build could
 /// not hold it, in a session that build saved and in a copy it wrote, and how
 /// a later build clears one.
-public sealed partial class BrowserContractsTests {
+public sealed class AddedFieldSyncTests {
     #region Actions - Tests
 
     /// An earlier build kept a group's Tidy mark in its journal, as it keeps
@@ -58,6 +62,52 @@ public sealed partial class BrowserContractsTests {
         var after = SpaceIn(peer.Merge(Pending(deletion)), space)!;
         Assert.Empty(after["folders"]!.AsArray());
         Assert.Equal(3, after["tabs"]!.AsArray().Count);
+    }
+
+    /// An earlier build saved a split without the ways it shows that a later
+    /// build added, which its journal kept. Updating takes them from the
+    /// journal, so the Space uploads nothing it did not change, while an edit
+    /// the session holds from after the journal's stays.
+    [Fact]
+    public void AnUpdateTakesHowASplitShowsFromTheJournal() {
+        var (space, arrived, edited) = (Fixed(1_880), Fixed(1_881), Fixed(1_882));
+        JsonObject Session(params JsonObject[] splits) {
+            var session = SessionOf(SpaceOf(space, Fixed(1_883), tabs: [
+                .. new[] { arrived, arrived, edited, edited }.Select((split, index) => {
+                    var tab = TabOf(Fixed(1_884 + index));
+                    tab["splitGroupID"] = SwiftId(split);
+                    return tab;
+                })
+            ]));
+            SpaceIn(session, space)!["splitGroups"] = new JsonArray(splits);
+            return session;
+        }
+        JsonObject Shown(Guid split, bool compact, bool icons, double at) => new() {
+            ["id"] = SwiftId(split),
+            ["customTitle"] = "Pair",
+            ["titleModifiedAt"] = At(100),
+            ["isCompact"] = compact,
+            ["compactModifiedAt"] = At(at),
+            ["isCollapsedToIcons"] = icons,
+            ["iconCollapseModifiedAt"] = At(at)
+        };
+        var journal = new JournalUnderTest(Fixed(1_890));
+        journal.Stage(Session(Shown(arrived, compact: true, icons: true, at: 500), Shown(edited, compact: true, icons: true, at: 500)));
+        journal.MarkUploaded();
+        var plain = new JsonObject { ["id"] = SwiftId(arrived), ["customTitle"] = "Pair", ["titleModifiedAt"] = At(100) };
+        var legacy = Canonical(Session(plain, Shown(edited, compact: false, icons: false, at: 600)));
+        legacy["syncedFieldsVersion"] = 1;
+        using var directory = new StorageDirectory();
+        WriteStoredFile(directory.File, legacy, journal.Document);
+
+        using var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop));
+        var splits = TestWorkspaces.OpenStored(app).Answer.OfType<WorkspaceOpened>().Single().Session.Spaces.Single().SplitGroups;
+
+        Assert.Equal([(arrived, "Pair", true, true), (edited, "Pair", false, false)],
+            splits.Select(split => (split.Id, split.CustomTitle, split.IsCompact, split.IsCollapsedToIcons)));
+        app.SettleSync();
+        var staged = new JournalUnderTest(app.StoredSync!.Snapshot).Value(SyncRecordKind.Space, space)!["splitGroups"]!.AsArray();
+        Assert.Equal([true, false], staged.Select(split => split!["isCompact"]!.GetValue<bool>()));
     }
 
     /// Updating takes a Tidy mark from the journal only for a group the earlier

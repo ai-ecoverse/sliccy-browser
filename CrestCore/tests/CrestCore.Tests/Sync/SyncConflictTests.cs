@@ -6,9 +6,12 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class SyncConflictTests {
     [Fact]
     public void SyncOrderInsertionKeepsExistingTokensAndCompactsExhaustedGaps() {
         var original = SyncOrderTokens.Allocate([null, null, null]);
@@ -20,24 +23,6 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(SyncOrderTokens.Allocate([null, null, null]), compacted);
         Assert.Equal(original, SyncOrderTokens.Allocate(["A", "invalid", null]));
     }
-
-    private static JsonObject SyncTabRecord(Guid id, Guid space, ulong clock, Guid device) => new() {
-        ["id"] = new JsonObject { ["kind"] = "tab", ["value"] = id.ToString() },
-        ["spaceID"] = SwiftId(space),
-        ["version"] = new JsonObject { ["logicalClock"] = clock, ["deviceID"] = device.ToString() },
-        ["payload"] = new JsonObject {
-            ["type"] = "tab",
-            ["value"] = new JsonObject {
-                ["id"] = SwiftId(id),
-                ["spaceID"] = SwiftId(space),
-                ["url"] = "https://example.com/",
-                ["title"] = "Example",
-                ["placement"] = "saved",
-                ["lastActivatedAt"] = 50.0,
-                ["orderToken"] = "7fffffffffffffff"
-            }
-        }
-    };
 
     [Fact]
     public void SyncMergesPositionAndTitleIndependentlyAcrossEngineAgnosticRecords() {

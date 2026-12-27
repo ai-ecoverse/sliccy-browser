@@ -6,6 +6,8 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// A Space follows the device's default search or chooses its own, carries a
@@ -13,7 +15,7 @@ namespace CrestCore.Tests;
 /// with it, and stores its choice in the spelling every build reads; the
 /// first restore of the catalog keeps what Spaces chose before; new browsing
 /// preferences sweep the Space under their retention.
-public sealed partial class BrowserContractsTests {
+public sealed class SearchEngineIntentTests {
     [Fact]
     public void ASpaceFollowsTheDefaultSearchOrCarriesItsOwnInTheSpellingEveryBuildReads() {
         var session = SavedSession().Document["session"]!;

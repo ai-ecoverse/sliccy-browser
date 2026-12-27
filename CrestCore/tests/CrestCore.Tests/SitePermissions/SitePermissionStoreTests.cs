@@ -7,13 +7,16 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// Site permission choices are device state: the device store keeps the
 /// persistent session's choices beside the session, carried once from the
 /// document an installed release kept, and every other Space's choices live
 /// in memory.
-public sealed partial class BrowserContractsTests {
+public sealed class SitePermissionStoreTests {
     private static readonly SiteOrigin Conference = new("https", "meet.example", 443);
 
     /// One stored row of `device_site_permission`, spelled exactly as the store holds it.

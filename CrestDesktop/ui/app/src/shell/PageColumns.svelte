@@ -32,6 +32,7 @@
         focusedTabId,
         accent,
         interactive,
+        aimedSlot,
         onFocus,
         renderCard,
         reorder,
@@ -44,6 +45,8 @@
         accent: BrandColor;
         /** Whether the row is the window's own, which focuses and resizes, rather than another Space's in passing. */
         interactive: boolean;
+        /** The slot among the cards the sidebar's lift would join, or null while it aims elsewhere. */
+        aimedSlot: number | null;
         /** Makes a card the focused one; `byPointer` when the pointer only moved onto it. */
         onFocus: (tabId: string, byPointer: boolean) => void;
         reorder?: SplitCardDragContext;
@@ -62,6 +65,9 @@
             get interactive() {
                 return interactive;
             },
+            get aimedSlot() {
+                return aimedSlot;
+            },
             get extensionPanels() {
                 return extensionPanels;
             },
@@ -74,6 +80,8 @@
         },
     );
 </script>
+
+<svelte:window onresize={() => model.reorder.strip.cancel()} />
 
 {#snippet member(slot: ColumnMemberSlot)}
     {@const focused = slot.tabId === focusedTabId}
@@ -144,7 +152,7 @@
     role={model.several ? "group" : undefined}
     aria-label={model.columnsLabel}
     tabindex={reorder && model.several ? -1 : undefined}
-    onpointerdowncapture={(event) => model.reorder.begin(event, event.currentTarget)}
+    onpointerdowncapture={(event) => model.reorder.begin(event)}
 >
     <!-- Each entry's block stays in its own mount point. Its attachment places
          the element in the row, where an atomic move can keep the guest live. -->
@@ -181,10 +189,6 @@
         grid-template-rows: auto minmax(0, 1fr);
     }
 
-    .split-card-reorderable > :global(.page-column:has(> .split-address-toolbar)) {
-        grid-template-rows: auto auto minmax(0, 1fr);
-    }
-
     .split-card-grip {
         display: grid;
         place-items: center;
@@ -209,7 +213,6 @@
 
     .split-card-dragging {
         cursor: grabbing;
-        outline: none;
     }
 
     .split-card-dragging > :global(.split-divider) {

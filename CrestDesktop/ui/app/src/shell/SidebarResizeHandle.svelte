@@ -13,7 +13,7 @@
         appearance,
         grip = $bindable(null),
         width,
-        center,
+        edge,
         floating,
         onResize,
         onResizeEnded,
@@ -23,8 +23,8 @@
         /** The grip, for the slot to tell whether the pointer is on the card's edge. */
         grip?: HTMLDivElement | null;
         width: number;
-        /** Where the grip's middle stands, as a CSS length from the window's leading edge. */
-        center: string;
+        /** Where the grip starts, as a CSS length from the window's leading edge. */
+        edge: string;
         floating: boolean;
         onResize: (width: number) => void;
         onResizeEnded: (width: number) => void;
@@ -51,7 +51,7 @@
 <div
     bind:this={grip}
     class={`sidebar-resize-handle${model.active ? " active" : ""}${floating ? " floating" : ""}`}
-    style:--handle-edge="calc({center} - {model.hitWidth / 2}px)"
+    style:--handle-edge={edge}
     style:width="{model.hitWidth}px"
     role="separator"
     aria-orientation="vertical"

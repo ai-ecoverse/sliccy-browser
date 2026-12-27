@@ -2,6 +2,7 @@ import {
     type BrandColor,
     type BuiltInSearchProvider,
     type CustomSearchProvider,
+    FolderStateStatics,
     type Intent,
     SaveSearchProvider,
     type SearchProvider,
@@ -15,7 +16,6 @@ import { CoreRejection } from "@crest/core-client";
 
 import { WindowAppearance } from "../appearance/WindowAppearance.svelte";
 import type { Session } from "../Session";
-import { FolderColorPalette } from "../shell/pickers/FolderColorPalette";
 import { SearchProviderRefusal } from "./SearchProviderRefusal";
 
 // #region Types
@@ -71,7 +71,7 @@ export class SearchProviderDraft {
     public shortcuts = $state("");
     public template = $state("");
     public suggestions = $state("");
-    public color = $state.raw<BrandColor>(FolderColorPalette.folderDefault);
+    public color = $state.raw<BrandColor>(FolderStateStatics.defaultColor);
     public choseColor = $state(false);
 
     /** What the core refused the last save for, or null. */
@@ -162,7 +162,7 @@ export class SearchProviderDraft {
             shortcuts: "",
             template: "",
             suggestions: "",
-            color: FolderColorPalette.folderDefault,
+            color: FolderStateStatics.defaultColor,
             choseColor: false,
         });
     }

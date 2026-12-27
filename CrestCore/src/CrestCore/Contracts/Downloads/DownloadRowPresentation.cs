@@ -3,8 +3,9 @@ namespace CrestCore.Contracts;
 /// What one download row shows, resolved from its record and platform
 /// capabilities: file kind, phase icon and tone, transfer status and metrics
 /// as text each platform resolves, its accessibility label and summary, and
-/// the actions and finished-file destinations it offers. Matches the Mac's
-/// `BrowserDownloadRowPresentation` and `BrowserUtilityDownloadRow`.
+/// the actions and finished-file destinations it offers. As a Library tile a
+/// finished file gives its size and the time it started, and one still
+/// arriving where it stands (`TileSubtitle`).
 public sealed record DownloadRowPresentation(
     DownloadState Download,
     DownloadFileKind FileKind,
@@ -13,6 +14,7 @@ public sealed record DownloadRowPresentation(
     UtilityText StatusText,
     UtilityText PrimaryText,
     UtilityText? SecondaryText,
+    UtilityText TileSubtitle,
     bool PrimaryNeedsAttention,
     bool SecondaryNeedsAttention,
     bool AllowsInlineLayout,
@@ -25,7 +27,7 @@ public sealed record DownloadRowPresentation(
     #region Static Variables
 
     /// The narrowest row that keeps the transfer metrics and secondary line on
-    /// one line, matching `BrowserDownloadRowPresentation.inlineMinimumWidth`.
+    /// one line.
     public const double InlineMinimumWidth = 360;
 
     #endregion
@@ -91,6 +93,9 @@ public sealed record DownloadRowPresentation(
             statusText,
             showsMetrics ? new UtilityJoinedText(TextJoinStyle.MiddleDot, metrics) : statusText,
             secondaryText,
+            TileSubtitle: phase.IsComplete
+                ? UtilityEntry.TileSubtitleOf(new UtilityByteSizeText(telemetry.BytesReceived, sizes), download.CreatedAt)
+                : statusText,
             PrimaryNeedsAttention: !showsMetrics && phase.NeedsAttention,
             SecondaryNeedsAttention: secondaryText is not null && rate is null && remaining is null && phase.NeedsAttention,
             AllowsInlineLayout: secondaryText is not null && !phase.NeedsAttention,
@@ -110,8 +115,7 @@ public sealed record DownloadRowPresentation(
         download.Phase.Title ?? download.Failure?.Message ?? download.Message;
 
     /// The phase's title, or for a phase without one, why the record stopped
-    /// in its localized words, else its own message. Matches
-    /// `BrowserDownloadRowPresentation.status(of:)`.
+    /// in its localized words, else its own message.
     private static UtilityText StatusTextOf(DownloadState download) =>
         PhaseTitleOf(download.Phase) ?? FailureMessageOf(download.Failure) ?? new UtilityLiteralText(download.Message ?? "");
 
