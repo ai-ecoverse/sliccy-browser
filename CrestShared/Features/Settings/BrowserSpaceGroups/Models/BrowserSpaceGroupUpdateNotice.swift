@@ -9,7 +9,7 @@ enum BrowserSpaceGroupUpdateNotice {
 
     static let message = String(localized: "Update Crest on your other devices to share sign-ins there.")
 
-    private static let shownKey = "crest.subSpaces.updateNoticeShown"
+    private static let shownKey = ProductContainer.setting("crest.subSpaces.updateNoticeShown")
 
     private static let defaults = BrowserLaunchEnvironment.current.deviceDefaults
 

@@ -7,7 +7,7 @@ struct DevToolsLaunchChoice {
     // MARK: - Static Variables
 
     /// What the port's choice is kept as.
-    static let portKey = "devTools.isOn"
+    static let portKey = ProductContainer.setting("devTools.isOn")
     /// What the Sliccy link's choice is kept as.
     static let launcherLinkKey = "devTools.launcherLink"
 

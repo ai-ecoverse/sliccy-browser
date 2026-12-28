@@ -79,7 +79,7 @@ final class DevToolsPin {
 struct DevToolsAllowedPages: Equatable, Sendable {
     // MARK: - Static Variables
 
-    private static let key = "devTools.allowedOrigins"
+    private static let key = ProductContainer.setting("devTools.allowedOrigins")
     private static let defaultOrigins = ["https://www.sliccy.ai"]
 
     /// What the person allowed, which stays on this device.

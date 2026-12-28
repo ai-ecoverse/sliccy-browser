@@ -15,7 +15,7 @@ import WebKit
 final class BrowserMacDevTools: DevToolsBrowsing {
     // MARK: - Static Variables
 
-    private static let allowedOriginsKey = "devTools.allowedOrigins"
+    private static let allowedOriginsKey = ProductContainer.setting("devTools.allowedOrigins")
     private static let defaultOrigins = ["https://www.sliccy.ai"]
 
     // MARK: - Variables

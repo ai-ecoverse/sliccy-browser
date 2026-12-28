@@ -15,7 +15,7 @@ final class BrowserWindowLayouts {
     /// the core carries into its device store once.
     static let legacyRecordsKey = "crest.windows.v1"
     static let maximumCount = 16
-    private static let key = "crest.windowLayouts.v1"
+    private static let key = ProductContainer.setting("crest.windowLayouts.v1")
 
     private let defaults: UserDefaults?
     /// Oldest use first.

@@ -30,5 +30,18 @@
         func testTheMacAppStaysOutOfTheFolderTheMobileAppAndCrestUse() {
             XCTAssertNotEqual(ProductIdentity.storageDirectoryName, "Crest")
         }
+
+        /// The iPad app may have left its data in the same container, whose
+        /// settings, files and website data the Mac app must neither read nor
+        /// delete.
+        func testTheMacAppSharesNoNamesWithTheMobileAppInTheirContainer() throws {
+            let profile = try XCTUnwrap(UUID(uuidString: "0E5B3B5C-3C43-4E0A-9C0B-6D1B4C1F7A10"))
+            XCTAssertNotEqual(ProductContainer.setting("devTools.allowedOrigins"), "devTools.allowedOrigins")
+            XCTAssertNotEqual(
+                ProductContainer.files.standardizedFileURL, URL.applicationSupportDirectory.standardizedFileURL)
+            let store = ProductContainer.websiteDataStore(forProfile: profile)
+            XCTAssertNotEqual(store, profile)
+            XCTAssertEqual(store, ProductContainer.websiteDataStore(forProfile: profile))
+        }
     }
 #endif

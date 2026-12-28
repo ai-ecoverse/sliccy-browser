@@ -74,8 +74,17 @@ and an app from the App Store can't or needn't have:
   which the team doesn't have.
 - Sharing tabs with other devices, described below.
 
+The app runs in the App Store's sandbox. `MAC_SANDBOX` in `brand.py` lists what
+it may do there.
+
 It keeps its data in folders of its own name, so it can be installed beside
 Crest, and a copy built under another identifier keeps folders of that name.
+The iPad app has the same bundle identifier, so on a Mac both may use one
+container. `ProductContainer` gives the Mac app names of its own there for
+settings, files and website data, and it leaves the iPad app's alone. It doesn't
+take them over: Spaces, tabs and other synced data come through iCloud, but
+website logins, settings of the device and the values of SLICC's vault don't.
+
 Passwords have the names and the keychain access group they have on iPhone and
 iPad, so iCloud Keychain carries them between the apps, and on one Mac both apps
 see the same ones. The keys of SLICC's vault and the DevTools port's certificate

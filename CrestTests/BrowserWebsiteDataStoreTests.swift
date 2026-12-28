@@ -13,7 +13,9 @@ final class BrowserWebsiteDataStoreTests: XCTestCase {
         let review = Self.namedIsolatedLaunch("review-a")
         let reviewStore = review.websiteDataStoreIdentifier(forProfileID: profile)
 
-        XCTAssertEqual(installed.websiteDataStoreIdentifier(forProfileID: profile), profile)
+        XCTAssertEqual(
+            installed.websiteDataStoreIdentifier(forProfileID: profile),
+            ProductContainer.websiteDataStore(forProfile: profile))
         XCTAssertNotEqual(reviewStore, profile)
         XCTAssertEqual(
             Self.namedIsolatedLaunch("review-a").websiteDataStoreIdentifier(forProfileID: profile), reviewStore)

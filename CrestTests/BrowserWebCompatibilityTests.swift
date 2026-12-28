@@ -84,7 +84,7 @@ final class BrowserWebCompatibilityTests: XCTestCase {
     func testADevToolsAllowedOriginOpensWindowsWithoutAGrant() async throws {
         let allowed = try XCTUnwrap(URL(string: "https://agent-popups.crest.test/"))
         let other = try XCTUnwrap(URL(string: "https://other-popups.crest.test/"))
-        let key = "devTools.allowedOrigins"
+        let key = ProductContainer.setting("devTools.allowedOrigins")
         let saved = UserDefaults.standard.object(forKey: key)
         UserDefaults.standard.set(["https://agent-popups.crest.test"], forKey: key)
         defer { UserDefaults.standard.set(saved, forKey: key) }

@@ -9,7 +9,7 @@ protocol BrowserSidebarWidgetPreferencePersisting: AnyObject {
 final class UserDefaultsBrowserSidebarWidgetPreferencePersistence:
     BrowserSidebarWidgetPreferencePersisting
 {
-    static let key = "crest.sidebar-widgets.disabled-kind-identifiers"
+    static let key = ProductContainer.setting("crest.sidebar-widgets.disabled-kind-identifiers")
 
     private let defaults: UserDefaults
 
