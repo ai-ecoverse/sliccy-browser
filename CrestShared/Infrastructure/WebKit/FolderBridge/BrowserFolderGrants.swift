@@ -29,7 +29,7 @@ final class BrowserFolderGrants {
 
     // MARK: - Initializers
 
-    init(file: URL = URL.applicationSupportDirectory.appendingPathComponent("FolderGrants.json")) {
+    init(file: URL = ProductContainer.files.appendingPathComponent("FolderGrants.json")) {
         self.file = file
         let kept = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([Grant].self, from: $0) } ?? []
         grants = Dictionary(kept.map { ($0.source, $0) }, uniquingKeysWith: { _, last in last })

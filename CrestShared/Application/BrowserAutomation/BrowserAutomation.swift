@@ -36,7 +36,7 @@ final class BrowserAutomation {
     private static let toolTimeout = Duration.seconds(60)
     /// The most of a page's text a shortcut reads.
     private static let textLimit = 100_000
-    private static let unfocusedSpaceKey = "automation.unfocusedSpace"
+    private static let unfocusedSpaceKey = ProductContainer.setting("automation.unfocusedSpace")
     /// What `unfocused` keeps while private browsing was in front.
     private static let privateBrowsing = "private"
 

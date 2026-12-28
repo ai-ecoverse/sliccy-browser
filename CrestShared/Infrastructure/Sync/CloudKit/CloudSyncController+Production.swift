@@ -18,7 +18,7 @@ extension BrowserCloudSyncController {
             )
             return
         }
-        let defaults = defaults ?? .standard
+        let defaults = defaults ?? ProductContainer.olderSettings
         let remoteService = configuration.map {
             CloudKitBrowserCloudSyncRemoteService(configuration: $0)
         }

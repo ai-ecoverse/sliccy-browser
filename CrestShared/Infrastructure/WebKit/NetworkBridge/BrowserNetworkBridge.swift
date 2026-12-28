@@ -7,8 +7,8 @@ import WebKit
 struct BrowserNetworkAccess: Equatable, Sendable {
     // MARK: - Static Variables
 
-    private static let isOnKey = "devTools.reachesAnySite"
-    private static let pagesKey = "devTools.allowedOrigins"
+    private static let isOnKey = ProductContainer.setting("devTools.reachesAnySite")
+    private static let pagesKey = ProductContainer.setting("devTools.allowedOrigins")
     private static let defaultPages = ["https://www.sliccy.ai"]
 
     /// What the person chose, which stays on this device.

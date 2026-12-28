@@ -30,5 +30,52 @@
         func testTheMacAppStaysOutOfTheFolderTheMobileAppAndCrestUse() {
             XCTAssertNotEqual(ProductIdentity.storageDirectoryName, "Crest")
         }
+
+        /// The iPad app may have left its data in the same container, whose
+        /// settings, files and website data the Mac app must neither read nor
+        /// delete.
+        func testTheMacAppSharesNoNamesWithTheMobileAppInTheirContainer() throws {
+            let profile = try XCTUnwrap(UUID(uuidString: "0E5B3B5C-3C43-4E0A-9C0B-6D1B4C1F7A10"))
+            XCTAssertNotEqual(ProductContainer.setting("devTools.allowedOrigins"), "devTools.allowedOrigins")
+            XCTAssertNotEqual(
+                ProductContainer.files.standardizedFileURL, URL.applicationSupportDirectory.standardizedFileURL)
+            let store = ProductContainer.websiteDataStore(forProfile: profile)
+            XCTAssertNotEqual(store, profile)
+            XCTAssertEqual(store, ProductContainer.websiteDataStore(forProfile: profile))
+        }
+
+        /// What an older version of the iPad app left in that container's
+        /// settings isn't the Mac app's to take over, even on its first launch.
+        @MainActor
+        func testTheMacAppTakesOverNoOlderSettings() throws {
+            let left: [String: Any] = [
+                BrowserLegacySessionDefaults.coreKey: Data("{}".utf8),
+                BrowserLegacySessionDefaults.journalKey: Data("{}".utf8),
+                BrowserLegacyDeviceDefaults.shortcutsKey: Data("{}".utf8),
+                BrowserLegacyDeviceDefaults.setupCompletedKey: true,
+                BrowserLegacyDeviceDefaults.cloudSyncEnabledKey: true,
+                BrowserLegacyDeviceDefaults.AppearanceKey.libraryLayout.rawValue: "grid",
+                BrowserLegacyCloudSyncState.defaultsKey: Data("{}".utf8),
+                LegacyAppPreferences.startupKey: "lastActiveTab",
+            ]
+            let defaults = UserDefaults.standard
+            let saved = left.keys.map { ($0, defaults.object(forKey: $0)) }
+            defer { for (key, value) in saved { defaults.set(value, forKey: key) } }
+            for (key, value) in left { defaults.set(value, forKey: key) }
+            let launch = BrowserLaunchEnvironment(values: [:], isXCTestRuntime: false)
+            XCTAssertFalse(launch.requiresIsolation)
+
+            let session = BrowserLegacySessionDefaults.installed.values
+            XCTAssertNil(session.core)
+            XCTAssertNil(session.journal)
+            let device = BrowserLegacyDeviceDefaults.read(for: launch)
+            XCTAssertNil(device.shortcuts)
+            XCTAssertFalse(device.setupCompleted)
+            XCTAssertNil(device.preferences.syncsWithICloud)
+            XCTAssertNil(LegacyAppPreferences.read(for: launch).startupBehavior)
+            XCTAssertNil(BrowserLegacyCloudSyncState(fileURL: nil, defaults: ProductContainer.olderSettings).read())
+            _ = BrowserLegacyDeviceDefaults.takeLibraryLayout(for: launch)
+            XCTAssertNotNil(defaults.object(forKey: BrowserLegacyDeviceDefaults.AppearanceKey.libraryLayout.rawValue))
+        }
     }
 #endif

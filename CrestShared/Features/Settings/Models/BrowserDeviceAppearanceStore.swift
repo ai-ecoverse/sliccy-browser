@@ -61,7 +61,10 @@ final class BrowserDeviceAppearanceStore {
 
     /// Follows `core`'s appearance, once the core has carried what an older
     /// release kept in this launch's defaults.
-    func adopt(into core: CrestCore, environment: BrowserLaunchEnvironment, standard: UserDefaults = .standard) {
+    func adopt(
+        into core: CrestCore, environment: BrowserLaunchEnvironment,
+        standard: UserDefaults = ProductContainer.olderSettings
+    ) {
         guard self.core !== core else { return }
         do {
             try core.send(

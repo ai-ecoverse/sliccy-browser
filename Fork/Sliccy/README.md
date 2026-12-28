@@ -69,18 +69,57 @@ and an app from the App Store can't or needn't have:
   [DevToolsPort.md](../../Documentation/Architecture/DevToolsPort.md) describes.
 - The Engines page in Settings, as there is one engine.
 - The Dock tile plug-in, which draws Crest's alternate icons.
+- Crest's Picture in Picture window, which takes the private `PIP.framework`.
+  WebKit shows its video in the system's window instead.
 - Passkeys for websites. A Mac browser needs Apple's
   `com.apple.developer.web-browser.public-key-credential` entitlement for them,
   which the team doesn't have.
 - Sharing tabs with other devices, described below.
 
+The app runs in the App Store's sandbox. `MAC_SANDBOX` in `brand.py` lists what
+it may do there.
+
 It keeps its data in folders of its own name, so it can be installed beside
 Crest, and a copy built under another identifier keeps folders of that name.
+The iPad app has the same bundle identifier, so on a Mac both may use one
+container. `ProductContainer` gives the Mac app names of its own there for
+settings, files and website data, and it leaves the iPad app's alone. It doesn't
+take them over: Spaces, tabs and other synced data come through iCloud, but
+website logins, settings of the device and the values of SLICC's vault don't.
+The Mac app has no older version, so it also skips what Crest does on a first
+launch: taking over the session and settings an older version left.
+
 Passwords have the names and the keychain access group they have on iPhone and
 iPad, so iCloud Keychain carries them between the apps, and on one Mac both apps
 see the same ones. The keys of SLICC's vault and the DevTools port's certificate
 never leave the device, and the Mac app names its own apart
 (`ProductContainer`), so neither app can delete the other's.
+
+Deleting a Space deletes its passwords and saved cards. With iCloud sync on, the
+Space goes from the other app too. If sync has been turned off in either app
+since both got the Space, the other app on the same Mac keeps the Space but
+loses its passwords and cards. Passwords in iCloud Keychain go from every
+device, as they do between an iPhone and an iPad. Spaces the two apps never
+synced are unrelated, whatever their names.
+
+The app still calls these private WebKit and AppKit methods, each only where
+the running system has it:
+
+| For | Methods |
+| --- | --- |
+| Web Inspector | `_inspector`, `_setDeveloperExtrasEnabled:` |
+| Feature flags | `_features`, `_isEnabledForFeature:`, `_setEnabled:forFeature:` |
+| Closing a page | `_close`, `_tryClose` |
+| Page zoom | `_viewScale`, `_setViewScale:` |
+| Visited links | `_visitedLinkStore` |
+| Picture in Picture | `_setAllowsPictureInPictureMediaPlayback:` |
+| Popup windows | `_wantsPopup` |
+| Swiping back | `_pageRefForTransitionToWKWebView`, `WKPageRubberBandsAtLeft` and `WKPageRubberBandsAtRight` with their setters |
+| Double-clicking the title bar | `_zoomFill:` |
+
+Its pages' delegate also answers five private WebKit callbacks: saving a
+document's data, video entering or leaving Picture in Picture, leaving a page
+with unsaved changes, unused scrolling and leaving full screen.
 
 ## Tabs on the Mac
 

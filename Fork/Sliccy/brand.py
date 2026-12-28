@@ -70,6 +70,24 @@ REWORDED = {
         "The first matching route wins. Internal routing covers the palette.",
 }
 
+# The app group Sliccy Browser for Mac and Sliccy, the launcher, share for the
+# DevTools link. A group named after the team needs no registration.
+LAUNCHER_GROUP = "S8LB56P782.ai.sliccy"
+
+# What the sandbox lets the Mac app do, beside the camera, microphone and
+# location Crest's own entitlements name: load pages, answer SLICC's page on the
+# loopback DevTools port, save downloads, open and keep the files and folders
+# the person chooses, and print.
+MAC_SANDBOX = (
+    "com.apple.security.app-sandbox",
+    "com.apple.security.network.client",
+    "com.apple.security.network.server",
+    "com.apple.security.files.downloads.read-write",
+    "com.apple.security.files.user-selected.read-write",
+    "com.apple.security.files.bookmarks.app-scope",
+    "com.apple.security.print",
+)
+
 # What the Mac app's Info.plist drops: Sparkle's feed and settings, since the
 # App Store updates the app, and the Dock tile plug-in, which only draws
 # Crest's alternate icons.
@@ -104,6 +122,8 @@ REPLACED = {
         "eaf31796109d65ec887e5bca307ac370143e3f8e99ace135d141725c096deaed",
     "CrestMac/Features/SoftwareUpdates/Models/BrowserPlatformReleaseChannel.swift":
         "990ccd536a643be82f6ce9adc5f8373f23f7b0e09ab7942c762f6f0726c537cf",
+    "CrestMac/Infrastructure/Pages/PictureInPicture/BrowserPictureInPicturePresenter.swift":
+        "a0046b3ac910b5f60af202e986bb1a7bc89e02675522758e3032d787e368cb8f",
     "CrestMobile/Infrastructure/BrowserReleases/BrowserPlatformReleaseChannel.swift":
         "445cf676ecbcc3147f6f1efd623d03432cd8d08c21f325f78a4f2e5ebed028fb",
 }
@@ -163,6 +183,8 @@ def mac_info():
 
 
 def mac_entitlements():
+    """The entitlements of Sliccy Browser for Mac, which the App Store's
+    sandbox confines to what they name."""
     entitlements = plistlib.loads((ROOT / "CrestMac/Configuration/Crest.entitlements").read_bytes())
     entitlements["com.apple.developer.icloud-container-identifiers"] = [CONTAINER]
     # The iPhone and iPad app's group, which is still named after Crest because
@@ -173,6 +195,8 @@ def mac_entitlements():
     entitlements["keychain-access-groups"] = app_entitlements(web_browser=False)["keychain-access-groups"]
     # Apple grants it by request, and hasn't been asked for this app.
     entitlements.pop("com.apple.developer.web-browser.public-key-credential", None)
+    entitlements["com.apple.security.application-groups"] = [LAUNCHER_GROUP]
+    entitlements.update(dict.fromkeys(MAC_SANDBOX, True))
     return entitlements
 
 

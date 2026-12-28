@@ -33,7 +33,7 @@ final class BrowserContentRuleListProvider: BrowserContentRuleListProviding {
 
     // MARK: - Initializers
 
-    init(core: CrestCore, ruleListStore: WKContentRuleListStore? = .default()) {
+    init(core: CrestCore, ruleListStore: WKContentRuleListStore? = ProductContainer.contentRuleLists) {
         self.core = core
         self.ruleListStore = ruleListStore
     }

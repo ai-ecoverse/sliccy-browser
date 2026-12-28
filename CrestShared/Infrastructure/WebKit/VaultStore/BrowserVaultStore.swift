@@ -47,7 +47,7 @@ struct BrowserVaultStore: Sendable {
     // MARK: - Initializers
 
     init(
-        directory: URL = URL.applicationSupportDirectory.appendingPathComponent("VaultStore", isDirectory: true),
+        directory: URL = ProductContainer.files.appendingPathComponent("VaultStore", isDirectory: true),
         keychain: any SecurityCredentialKeychainClient = SystemSecurityCredentialKeychainClient()
     ) {
         self.directory = directory

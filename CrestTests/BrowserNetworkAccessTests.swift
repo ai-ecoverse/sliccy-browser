@@ -56,7 +56,7 @@ final class BrowserNetworkAccessTests: XCTestCase {
         XCTAssertFalse(pages.exemptsFromBlocking(URL(string: "https://www.sliccy.ai:8443/")))
         XCTAssertFalse(pages.exemptsFromBlocking(nil))
 
-        defaults.set(["http://localhost:5710"], forKey: "devTools.allowedOrigins")
+        defaults.set(["http://localhost:5710"], forKey: ProductContainer.setting("devTools.allowedOrigins"))
         let changed = DevToolsAllowedPages(defaults: defaults)
         XCTAssertTrue(changed.exemptsFromBlocking(URL(string: "http://localhost:5710/7/")))
         XCTAssertFalse(changed.exemptsFromBlocking(URL(string: "\(seven)/7/")))

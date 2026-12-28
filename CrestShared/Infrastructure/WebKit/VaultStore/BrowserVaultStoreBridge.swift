@@ -9,8 +9,8 @@ import WebKit
 struct BrowserVaultAccess: Equatable, Sendable {
     // MARK: - Static Variables
 
-    private static let embeddersKey = "devTools.allowedOrigins"
-    private static let vaultsKey = "devTools.vaultOrigins"
+    private static let embeddersKey = ProductContainer.setting("devTools.allowedOrigins")
+    private static let vaultsKey = ProductContainer.setting("devTools.vaultOrigins")
     private static let defaultEmbedders = ["https://www.sliccy.ai"]
     private static let defaultVaults = ["https://vault.sliccy.ai"]
 
