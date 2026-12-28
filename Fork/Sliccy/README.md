@@ -238,6 +238,18 @@ ASC_KEY_ID=… ASC_ISSUER_ID=… Fork/Sliccy/build-mac.sh testflight
 Fork/Sliccy/build-mac.sh package <folder> ARCHS=arm64
 ```
 
+A crash report from the Mac app holds only addresses, and its package takes no
+debug symbols to App Store Connect. `build-mac.sh` leaves them in
+`SYMBOLS_FOLDER`, and each TestFlight run on GitHub keeps them for 90 days as
+`Debug-Symbols-macOS-<build number>`. With the report's architecture, the load
+address of the app or of `CrestCore.Native.dylib` and the frames' addresses,
+`atos` names the functions. The core's symbols are in `osx-arm64` and `osx-x64`.
+
+```sh
+gh run download <run> --repo ai-ecoverse/sliccy-browser --name Debug-Symbols-macOS-<build number> --dir symbols
+atos -o "symbols/Sliccy Browser.app.dSYM/Contents/Resources/DWARF/Sliccy Browser" -arch arm64 -l <load address> <address> …
+```
+
 ## Checks on pull requests
 
 `.github/workflows/fork-ci.yml` builds the iOS and Mac apps only as Sliccy

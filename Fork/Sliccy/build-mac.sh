@@ -12,9 +12,11 @@
 # in use.
 # BUILD_NUMBER and the App Store Connect API key's ASC_KEY_ID, ASC_ISSUER_ID and
 # ASC_KEY_PATH work as in build-ios.sh. The package's identity, build number,
-# sandbox and signatures are checked before it is uploaded. The build products
-# are deleted afterwards. Never open the app it builds: it has the identity of
-# the installed one and would open its data.
+# sandbox and signatures are checked before it is uploaded. SYMBOLS_FOLDER names
+# a folder that gets the build's debug symbols, which crash reports need and
+# App Store Connect never sees (README.md says how to use them). The build
+# products are deleted afterwards. Never open the app it builds: it has the
+# identity of the installed one and would open its data.
 set -euo pipefail
 
 repository_root="${0:A:h:h:h}"
@@ -79,6 +81,26 @@ entitlement() { /usr/libexec/PlistBuddy -c "Print :$1" "$work/entitlements.plist
   || fail "The app doesn't use the production iCloud container."
 [[ -z "$(print -r -- "$app"/Contents/{Frameworks/Sparkle.framework,Helpers,PlugIns}(N))" ]] \
   || fail "The app holds Sparkle, the agent helper or a plug-in."
+
+# A crash report from the app holds only addresses. The symbols of the app and
+# of the core, which .NET builds once for each architecture, are what turns them
+# into names, and no other build has the same.
+symbols="$work/symbols"
+mkdir "$symbols"
+ditto "$work/Sliccy.xcarchive/dSYMs/Sliccy Browser.app.dSYM" "$symbols/Sliccy Browser.app.dSYM"
+for core in "$work"/dd/**/publish-osx-*/CrestCore.Native.dylib.dSYM(N/); do
+  ditto "$core" "$symbols/${${core:h:t}#publish-}/${core:t}"
+done
+known="$(xcrun dwarfdump --uuid "$symbols"/**/*.dSYM(/))"
+for binary in "$app"/Contents/{MacOS,Frameworks}/**/*(N.); do
+  for uuid in ${(f)"$(xcrun dwarfdump --uuid "$binary" 2>/dev/null | awk '{ print $2 }')"}; do
+    [[ "$known" == *"$uuid"* ]] || fail "The build made no debug symbols for ${binary:t} ($uuid)."
+  done
+done
+if [[ -n "${SYMBOLS_FOLDER:-}" ]]; then
+  mkdir -p "$SYMBOLS_FOLDER"
+  ditto "$symbols" "$SYMBOLS_FOLDER"
+fi
 
 package="$work/Sliccy Browser.pkg"
 keychain=()

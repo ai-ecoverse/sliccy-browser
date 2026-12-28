@@ -123,11 +123,23 @@ jobs:
         env:
           BUILD_NUMBER: ${{ steps.number.outputs.build_number }}
           SLICCY_WEB_BROWSER: '1'
+          SYMBOLS_FOLDER: ${{ runner.temp }}/sliccy-symbols
         run: |
           case "$PLATFORM" in
             macos) Fork/Sliccy/build-mac.sh testflight ;;
             *) Fork/Sliccy/build-ios.sh testflight "$PLATFORM" ;;
           esac
+
+      # A Mac package has no place for debug symbols, so crash reports can only
+      # be read with these. TestFlight keeps a build for 90 days too.
+      - name: Keep the Mac build's debug symbols
+        if: inputs.platform == 'macos'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Debug-Symbols-macOS-${{ steps.number.outputs.build_number }}
+          path: ${{ runner.temp }}/sliccy-symbols
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Remove the signing identity, profiles and key
         if: always()

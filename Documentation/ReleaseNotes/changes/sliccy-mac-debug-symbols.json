@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-mac-debug-symbols",
+      "category": "internal",
+      "message": "Each TestFlight run of Sliccy Browser for Mac keeps the debug symbols crash reports need.",
+      "platforms": ["mac"]
+    }
+  ]
+}
