@@ -39,10 +39,11 @@ Grotesk, and the cone from SLICC's logos.
 - `Sources/` holds stand-ins for upstream files: the palette, the theme,
   the display face, the mark, the app icon, the app icon picker, which the
   build hides since there are no alternate icons, and the product identity,
-  which names the app Sliccy Browser in About but, outside the Mac app, keeps
-  Crest's names for its folders and keychain entries, and setup's page on bringing tabs in from a
-  Mac. Those in `Sources/Mac/` are the Mac app's alone. Each keeps its upstream
-  type's name and members, so the rest of the app reads it unchanged.
+  which names the app Sliccy Browser in About but keeps Crest's names for its
+  keychain entries and, outside the Mac app, its folders, and setup's page on
+  bringing tabs in from a Mac. Those in `Sources/Mac/` are the Mac app's alone.
+  Each keeps its upstream type's name and members, so the rest of the app reads
+  it unchanged.
   They compile only under the `SLICCY` condition `Sliccy.xcconfig` sets,
   and the xcconfig leaves the upstream files out with
   `EXCLUDED_SOURCE_FILE_NAMES`. `brand.py` records the hash of each upstream
@@ -73,8 +74,10 @@ and an app from the App Store can't or needn't have:
   which the team doesn't have.
 - Sharing tabs with other devices, described below.
 
-It keeps its data in folders and keychain entries of its own name, so it can be
-installed beside Crest.
+It keeps its data in folders of its own name, so it can be installed beside
+Crest, and a copy built under another identifier keeps folders of that name.
+Keychain entries are named as on iPhone and iPad, so iCloud Keychain carries
+passwords between them.
 
 ## Tabs on the Mac
 
@@ -154,7 +157,9 @@ Default Web Browser entitlement for `ai.sliccy.browser`: without it WKWebView
 gives pages no service workers, which SLICC needs.
 
 The Mac app builds the same way, with its own xcconfig. Give a copy for testing
-another bundle identifier, so it never opens the data of an installed one:
+another bundle identifier, whose settings and data folder are then its own, and
+launch it with `CREST_ISOLATED_SESSION=1`, so it never opens the data of an
+installed one:
 
 ```sh
 python3 Fork/Sliccy/brand.py
