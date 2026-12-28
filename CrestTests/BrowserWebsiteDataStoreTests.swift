@@ -80,15 +80,16 @@ final class BrowserWebsiteDataStoreTests: XCTestCase {
 
     func testRemovingAProfileAlsoRemovesItsLegacyHostedExtensionStore() async throws {
         let profile = UUID()
-        let hostedID = BrowserLegacyExtensionWebsiteDataStore.identifier(forProfileID: profile)
+        let store = ProductContainer.websiteDataStore(forProfile: profile)
+        let hostedID = BrowserLegacyExtensionWebsiteDataStore.identifier(forProfileID: store)
         var removed: [UUID] = []
         let remover = WebKitBrowserWebsiteDataStoreRemover(
-            identifierProvider: { [profile, hostedID] },
+            identifierProvider: { [store, hostedID] },
             removeDataStore: { removed.append($0) },
             clearDataStore: { _ in XCTFail("No fallback should be needed") })
         try await remover.removePersistentDataStore(forProfile: profile)
-        XCTAssertEqual(removed, [profile, hostedID])
-        XCTAssertNotEqual(hostedID, profile)
+        XCTAssertEqual(removed, [store, hostedID])
+        XCTAssertNotEqual(hostedID, store)
     }
 
     private static func namedIsolatedLaunch(_ isolationID: String) -> BrowserLaunchEnvironment {
