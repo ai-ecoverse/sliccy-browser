@@ -3,11 +3,12 @@
 
 Run without a command before each build (build-ios.sh does): it checks that
 the upstream files Fork/Sliccy/Sources stands in for are the ones its copies
-were made from, then copies the iOS app's and share extension's Info.plist
-and entitlements into Fork/Sliccy/.generated with the fork's name, iCloud
-container and capabilities, so each build follows upstream's current keys.
-Sliccy.xcconfig names the copies. Pass --web-browser once Apple has granted
-the team the Default Web Browser entitlement for ai.sliccy.browser.
+were made from, then copies the iOS app's, its share extension's and the Mac
+app's Info.plist and entitlements into Fork/Sliccy/.generated with the fork's
+name, iCloud container and capabilities, so each build follows upstream's
+current keys. Sliccy.xcconfig and SliccyMac.xcconfig name the copies. Pass
+--web-browser once Apple has granted the team the
+Default Web Browser entitlement for ai.sliccy.browser on iOS.
 
 `brand.py strings <resources folder> <target build folder>` is the build
 phase that renames the app in a built bundle's string tables. Sliccy.xcconfig
@@ -62,8 +63,20 @@ KEPT_KEYS = frozenset({
     "What's New in Crest %@",
 })
 
+# Strings that name Chromium, which Sliccy Browser doesn't have, and what they
+# say instead. The catalog doesn't translate them.
+REWORDED = {
+    "The first matching route wins. Internal routing covers the palette and Chromium link clicks.":
+        "The first matching route wins. Internal routing covers the palette.",
+}
+
+# What the Mac app's Info.plist drops: Sparkle's feed and settings, since the
+# App Store updates the app, and the Dock tile plug-in, which only draws
+# Crest's alternate icons.
+MAC_DROPPED_KEYS = ("CrestDefaultUpdateChannel", "NSDockTilePlugIn")
+
 # The upstream files Fork/Sliccy/Sources stands in for, which Sliccy.xcconfig
-# leaves out of the build, with the SHA-256 of the upstream file each copy
+# or SliccyMac.xcconfig leaves out of the build, with the SHA-256 of the upstream file each copy
 # was made from. When upstream changes one, bring the change into the copy,
 # then record the new hash here.
 REPLACED = {
@@ -83,6 +96,16 @@ REPLACED = {
         "a43c812be3c974a4959527b45a80bf2fbe43fb018f0526c5c8291c2e6710f5ad",
     "CrestMobile/Features/Onboarding/MobileSetupView/Components/MobileSetupBringPage.swift":
         "927cb05db6f6183ece5f268370ae7fbfacd59ed049409c491896000712b7d55f",
+    "CrestMac/Features/Settings/BrowserPlatformAppIconSettingsSection.swift":
+        "0eba387dc333b4f0ea7bbc356dd7e0e9ec0975f3544aad2b1d9a9b91af1c6715",
+    "CrestMac/Features/SoftwareUpdates/Services/BrowserSoftwareUpdateService.swift":
+        "3d37ecb5be17bf23d6d2a2b918faa1ae27337c59839635c68e07d76168a40395",
+    "CrestMac/Features/Settings/Components/BrowserSoftwareUpdateSettingsSection.swift":
+        "eaf31796109d65ec887e5bca307ac370143e3f8e99ace135d141725c096deaed",
+    "CrestMac/Features/SoftwareUpdates/Models/BrowserPlatformReleaseChannel.swift":
+        "990ccd536a643be82f6ce9adc5f8373f23f7b0e09ab7942c762f6f0726c537cf",
+    "CrestMobile/Infrastructure/BrowserReleases/BrowserPlatformReleaseChannel.swift":
+        "445cf676ecbcc3147f6f1efd623d03432cd8d08c21f325f78a4f2e5ebed028fb",
 }
 
 
@@ -125,6 +148,34 @@ def app_entitlements(web_browser):
     return entitlements
 
 
+def mac_info():
+    info = plistlib.loads((ROOT / "CrestMac/Configuration/Crest-Info.plist").read_bytes())
+    for key in [key for key in info if key.startswith("SU") or key in MAC_DROPPED_KEYS]:
+        del info[key]
+    for key, value in list(info.items()):
+        if key in READABLE_KEYS or key.endswith("UsageDescription"):
+            info[key] = renamed(value)
+    info["CFBundleURLTypes"] = renamed(info["CFBundleURLTypes"])
+    info["CrestCloudKitContainerIdentifier"] = CONTAINER
+    # As the iPhone and iPad app declares: only encryption exempt from export rules.
+    info["ITSAppUsesNonExemptEncryption"] = False
+    return info
+
+
+def mac_entitlements():
+    entitlements = plistlib.loads((ROOT / "CrestMac/Configuration/Crest.entitlements").read_bytes())
+    entitlements["com.apple.developer.icloud-container-identifiers"] = [CONTAINER]
+    # The iPhone and iPad app's group, which is still named after Crest because
+    # its people's passwords and vault keys are in it. A new item goes to the
+    # first group, and iCloud Keychain keeps each password in the group it was
+    # saved in, so with any other first group neither app would find the
+    # other's passwords.
+    entitlements["keychain-access-groups"] = app_entitlements(web_browser=False)["keychain-access-groups"]
+    # Apple grants it by request, and hasn't been asked for this app.
+    entitlements.pop("com.apple.developer.web-browser.public-key-credential", None)
+    return entitlements
+
+
 def check_replaced():
     """Fails when upstream has changed a file Fork/Sliccy/Sources replaces."""
     changed = [path for path, digest in REPLACED.items()
@@ -142,6 +193,8 @@ def write_configuration(web_browser):
         "Crest.entitlements": app_entitlements(web_browser),
         "CrestShareExtension-Info.plist": extension_info(),
         "CrestShareExtension.entitlements": {},
+        "CrestMac-Info.plist": mac_info(),
+        "CrestMac.entitlements": mac_entitlements(),
     }
     for name, contents in files.items():
         (OUT / name).write_bytes(plistlib.dumps(contents))
@@ -188,6 +241,7 @@ def brand_strings(resources, intermediates):
         for key in keys:
             if key not in rules:
                 strings[key] = renamed(strings.get(key, key))
+        strings.update(REWORDED)
         table.write_bytes(plistlib.dumps(strings, fmt=plistlib.FMT_BINARY))
         if rules:
             variable.write_bytes(plistlib.dumps(rules, fmt=plistlib.FMT_BINARY))
@@ -197,7 +251,7 @@ def brand_strings(resources, intermediates):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--web-browser", action="store_true",
-                        help="keep the Default Web Browser entitlement, once Apple has granted it")
+                        help="keep iOS's Default Web Browser entitlement, once Apple has granted it")
     commands = parser.add_subparsers(dest="command")
     strings = commands.add_parser("strings", help="rename the app in a built bundle's string tables")
     strings.add_argument("resources", help="the bundle's resources folder")

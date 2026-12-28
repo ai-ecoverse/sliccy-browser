@@ -1,4 +1,4 @@
-#if SLICCY
+#if SLICCY && !os(macOS)
     import SwiftUI
 
     /// Bringing tabs on iPhone and iPad, which cannot read other browsers, in

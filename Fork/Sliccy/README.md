@@ -1,8 +1,7 @@
 # Sliccy Browser
 
-Sliccy Browser is ai-ecoverse's iPhone, iPad and Apple Vision Pro build of this
-fork. It runs
-the fork's code under its own name, icon, bundle identifier, signing team and
+Sliccy Browser is ai-ecoverse's iPhone, iPad, Apple Vision Pro and Mac build of
+this fork. It runs the fork's code under its own name, icon, bundle identifier, signing team and
 iCloud container, as [TRADEMARKS.md](../../TRADEMARKS.md) asks of a modified
 build. It is based on Crest, and is not affiliated with or endorsed by Crest
 or Paul Davis.
@@ -10,9 +9,10 @@ or Paul Davis.
 Upstream's files stay as they are: `brand.py` copies the iOS app's and share
 extension's `Info.plist` and entitlements into `.generated/` with the fork's
 values, and `Sliccy.xcconfig`, passed to `xcodebuild` with `-xcconfig`, points
-the build at those copies, the fork's brand and its signing. The only upstream
-file it touches is `project.yml`, which adds the brand to the iOS app target
-and a build phase to the app and its share extension.
+the build at those copies, the fork's brand and its signing. `SliccyMac.xcconfig`
+does the same for the Mac app. `project.yml` adds the brand to both app targets
+and a build phase to the apps and the share extension, and a few upstream views
+leave something out under the `SLICCY` condition.
 
 | | Crest | Sliccy Browser |
 | --- | --- | --- |
@@ -36,13 +36,14 @@ Grotesk, and the cone from SLICC's logos.
   Settings and the Start Page draw it), `SliccyMark` (the cone) and
   `SliccyAccent`, the app's tint.
 - `Resources/` holds Space Grotesk, under the SIL Open Font License.
-- `Sources/` holds stand-ins for eight upstream files: the palette, the theme,
+- `Sources/` holds stand-ins for upstream files: the palette, the theme,
   the display face, the mark, the app icon, the app icon picker, which the
   build hides since there are no alternate icons, and the product identity,
   which names the app Sliccy Browser in About but keeps Crest's names for its
-  folders and keychain entries, and setup's page on bringing tabs in from a
-  Mac. Each keeps its upstream
-  type's name and members, so the rest of the app reads it unchanged.
+  keychain entries and, outside the Mac app, its folders, and setup's page on
+  bringing tabs in from a Mac. Those in `Sources/Mac/` are the Mac app's alone.
+  Each keeps its upstream type's name and members, so the rest of the app reads
+  it unchanged.
   They compile only under the `SLICCY` condition `Sliccy.xcconfig` sets,
   and the xcconfig leaves the upstream files out with
   `EXCLUDED_SOURCE_FILE_NAMES`. `brand.py` records the hash of each upstream
@@ -55,9 +56,35 @@ Grotesk, and the cone from SLICC's logos.
   Strings where Crest is a Space's emblem or tincture, the browser-data file
   format, or upstream's own website and releases keep the word (`KEPT_KEYS`).
 
+## The Mac app
+
+Sliccy Browser for Mac is the `Crest` scheme, built with `SliccyMac.xcconfig`.
+It runs every page in the system's WebKit. It leaves out what Crest for Mac has
+and an app from the App Store can't or needn't have:
+
+- Sparkle, its feed settings and Check for Updates: the App Store and TestFlight
+  update the app. `Sources/Mac/` holds the updater's stand-ins.
+- The agent helper `crest-browser` and Stop All Agents: Sliccy, the launcher,
+  reaches the browser through the link
+  [DevToolsPort.md](../../Documentation/Architecture/DevToolsPort.md) describes.
+- The Engines page in Settings, as there is one engine.
+- The Dock tile plug-in, which draws Crest's alternate icons.
+- Passkeys for websites. A Mac browser needs Apple's
+  `com.apple.developer.web-browser.public-key-credential` entitlement for them,
+  which the team doesn't have.
+- Sharing tabs with other devices, described below.
+
+It keeps its data in folders of its own name, so it can be installed beside
+Crest, and a copy built under another identifier keeps folders of that name.
+Passwords have the names and the keychain access group they have on iPhone and
+iPad, so iCloud Keychain carries them between the apps, and on one Mac both apps
+see the same ones. The keys of SLICC's vault and the DevTools port's certificate
+never leave the device, and the Mac app names its own apart
+(`ProductContainer`), so neither app can delete the other's.
+
 ## Tabs on the Mac
 
-Sliccy Browser has no Mac app of its own. Sliccy, ai-ecoverse's Mac app for SLICC
+Sliccy, ai-ecoverse's Mac app for SLICC
 (`ai-ecoverse/sliccy-app`, `ai.sliccy.mac`), joins this app's iCloud container
 and shares tabs with it through a zone of their own, `SliccyTabs`. That zone sits
 beside `CrestPrivate`, where Crest syncs Spaces. Crest's sync engine reads only
@@ -132,17 +159,31 @@ the last. Set `SLICCY_WEB_BROWSER=1` once Apple has granted the team the
 Default Web Browser entitlement for `ai.sliccy.browser`: without it WKWebView
 gives pages no service workers, which SLICC needs.
 
+The Mac app builds the same way, with its own xcconfig. Give a copy for testing
+another bundle identifier, whose settings and data folder are then its own, and
+launch it with `CREST_ISOLATED_SESSION=1`, so it never opens the data of an
+installed one:
+
+```sh
+python3 Fork/Sliccy/brand.py
+xcodebuild -project Crest.xcodeproj -scheme Crest -xcconfig Fork/Sliccy/SliccyMac.xcconfig \
+  -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO \
+  SLICCY_BUNDLE_IDENTIFIER=ai.sliccy.browser.test build
+```
+
 ## Checks on pull requests
 
-`.github/workflows/fork-ci.yml` builds the iOS app only as Sliccy Browser, in
-Release and unsigned, and runs `CrestMobileTests` in it on one iPhone
-simulator, without the tests the workflow skips by name. So a change that
+`.github/workflows/fork-ci.yml` builds the iOS and Mac apps only as Sliccy
+Browser, in Release and unsigned, and runs `CrestMobileTests` on one iPhone
+simulator and `CrestTests` in the Mac app, without the tests the workflow skips
+by name. So a change that
 breaks this build, or an upstream change to a file `Sources/` stands in for,
 fails the pull request rather than the TestFlight build after it. Crest's own
-iOS build isn't compiled there. The tests' fixtures are left out of a Release
+iOS build isn't compiled there; its Mac sources are, as part of the Chromium
+host. The tests of Crest's updater don't run, since the Mac app has none. The
+tests' fixtures are left out of a Release
 build unless it passes `SLICCY_TEST_CONDITIONS=CREST_TEST_FIXTURES`, which only
-that workflow does. The macOS app is built as Crest, and the workflow runs
-`CrestTests` in it.
+that workflow does.
 
 ## TestFlight from main
 

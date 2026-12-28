@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-mac-brand",
+      "category": "internal",
+      "message": "The Mac app builds as Sliccy Browser, with WebKit alone and without Sparkle, the agent helper or engine choices.",
+      "platforms": ["mac"]
+    }
+  ]
+}

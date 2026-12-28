@@ -90,10 +90,15 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     private func applicationMenu(in bar: NSMenu) {
         let app = submenu(ProductIdentity.name, in: bar)
         applicationItem(.about, in: app)
-        applicationItem(.updates, in: app)
+        // The App Store updates Sliccy Browser, and Sliccy lets agents in.
+        #if !SLICCY
+            applicationItem(.updates, in: app)
+        #endif
         app.addItem(.separator())
         applicationItem(.settings, in: app)
-        applicationItem(.stopAllAgents, in: app)
+        #if !SLICCY
+            applicationItem(.stopAllAgents, in: app)
+        #endif
         NSApp.servicesMenu = submenu(String(localized: "Services"), in: app)
         app.addItem(.separator())
         givingWay(.hide, #selector(NSApplication.hide(_:)), in: app, target: NSApp)

@@ -32,7 +32,7 @@ struct BrowserSidebarMenu: View {
     }
 
     @ViewBuilder private func rows(of host: BrowserSidebarMenuHost) -> some View {
-        #if SLICCY
+        #if SLICCY && !os(macOS)
             // Sliccy Browser sends a tab to the Mac from beside its Copy Link URL.
             SliccyTabMenuRows(rows: host.rows(for: subject), browser: context.browser) { rows in
                 CoreMenuRows(rows: rows, space: host.destination, choose: host.choose)
