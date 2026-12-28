@@ -455,7 +455,7 @@ targets:
         name: Name the app Sliccy Browser
         script: |
           [ "${SLICCY_BRAND:-NO}" = YES ] || exit 0
-          python3 "$SRCROOT/Fork/Sliccy/brand.py" strings "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+          python3 "$SRCROOT/Fork/Sliccy/brand.py" strings "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH" "$TARGET_TEMP_DIR"
         basedOnDependencyAnalysis: false
     dependencies:
       - target: CrestShareExtension

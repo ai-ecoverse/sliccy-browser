@@ -51,8 +51,9 @@ Grotesk, and the cone from SLICC's logos.
 - The app's name in its strings: `brand.py strings`, a build phase that runs
   only when `SLICCY_BRAND` is `YES`, rewrites the built string tables of the
   app and the share extension, naming the app Sliccy Browser wherever a string
-  of the catalog names Crest. Strings where Crest is a Space's emblem, such as
-  Crest Studio or the Crest template, keep the word.
+  of the catalog, or one the compiler found in the sources, names Crest.
+  Strings where Crest is a Space's emblem or tincture, the browser-data file
+  format, or upstream's own website and releases keep the word (`KEPT_KEYS`).
 
 ## Tabs on the Mac
 
