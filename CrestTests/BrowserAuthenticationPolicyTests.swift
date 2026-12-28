@@ -43,7 +43,6 @@ final class BrowserAuthenticationPolicyTests: XCTestCase {
         var prompts: [BrowserHTTPAuthenticationPrompt] = []
         var saves: [BrowserHTTPAuthenticationSaveRequest] = []
         let session = BrowserHTTPAuthenticationSession(
-            spaceID: spaceID,
             loadCredential: { _ in stored },
             saveCredential: { saves.append($0) }
         )
@@ -54,22 +53,26 @@ final class BrowserAuthenticationPolicyTests: XCTestCase {
             XCTFail("The first challenge should reuse the stored credential")
             return nil
         }
-        let retry = await session.response(
-            to: makeChallenge(
-                protectionSpace: protectionSpace,
-                proposedUsername: "member",
-                previousFailureCount: 1
-            )
-        ) { prompt in
-            prompts.append(prompt)
-            return BrowserHTTPAuthenticationPromptResponse(
-                username: "member",
-                password: "new-secret",
-                shouldSave: true
-            )
+        // A mistyped password asks once more, still for the rejected login.
+        var retry: BrowserHTTPAuthenticationResolution?
+        for (failures, password) in [(1, "mistyped"), (2, "new-secret")] {
+            retry = await session.response(
+                to: makeChallenge(
+                    protectionSpace: protectionSpace,
+                    proposedUsername: "member",
+                    previousFailureCount: failures
+                )
+            ) { prompt in
+                prompts.append(prompt)
+                return BrowserHTTPAuthenticationPromptResponse(
+                    username: "member",
+                    password: password,
+                    shouldSave: true
+                )
+            }
         }
 
-        XCTAssertEqual(retry.credential?.password, "new-secret")
+        XCTAssertEqual(retry?.credential?.password, "new-secret")
         XCTAssertEqual(prompts.first?.suggestedUsername, "member")
         XCTAssertEqual(prompts.first?.allowsSaving, true)
         XCTAssertTrue(saves.isEmpty)
@@ -82,12 +85,10 @@ final class BrowserAuthenticationPolicyTests: XCTestCase {
     }
 
     func testPlainHTTPCanSignInOnceButCannotLoadOrSaveACredential() async throws {
-        let spaceID = UUID()
         let protectionSpace = makeProtectionSpace(protocol: "http", port: 80)
         var loadCount = 0
         var saves: [BrowserHTTPAuthenticationSaveRequest] = []
         let session = BrowserHTTPAuthenticationSession(
-            spaceID: spaceID,
             loadCredential: { _ in
                 loadCount += 1
                 return nil
@@ -114,13 +115,11 @@ final class BrowserAuthenticationPolicyTests: XCTestCase {
     }
 
     func testPrivateBrowsingHTTPSAuthenticationIsAlwaysOneTimeOnly() async throws {
-        let spaceID = UUID()
         let protectionSpace = makeProtectionSpace()
         var loadCount = 0
         var saves: [BrowserHTTPAuthenticationSaveRequest] = []
         var prompts: [BrowserHTTPAuthenticationPrompt] = []
         let session = BrowserHTTPAuthenticationSession(
-            spaceID: spaceID,
             allowsCredentialSaving: false,
             loadCredential: { _ in
                 loadCount += 1
@@ -162,7 +161,6 @@ final class BrowserAuthenticationPolicyTests: XCTestCase {
         )
         var saves: [BrowserHTTPAuthenticationSaveRequest] = []
         let session = BrowserHTTPAuthenticationSession(
-            spaceID: spaceID,
             loadCredential: { _ in stored },
             saveCredential: { saves.append($0) }
         )

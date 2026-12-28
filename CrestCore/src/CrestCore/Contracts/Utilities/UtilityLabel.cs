@@ -8,12 +8,10 @@ namespace CrestCore.Contracts;
 public sealed class UtilityLabel {
     #region Static Variables
 
-    /// The empty state's title while a search matches nothing, as the Mac's
-    /// `BrowserUtilityPresentation.noResultsTitle`.
+    /// The empty state's title while a search matches nothing.
     public static readonly UtilityLabel NoResults = new(name: "noResults", text: "No Results");
 
-    /// The empty state's description while a filter leaves nothing, as the
-    /// Mac's `BrowserUtilityPresentation.noFilteredItemsDescription`.
+    /// The empty state's description while a filter leaves nothing.
     public static readonly UtilityLabel NoFilteredItems = new(name: "noFilteredItems",
         text: "No items match the selected filter.");
 
@@ -30,7 +28,7 @@ public sealed class UtilityLabel {
     /// `BrowserUtilityPresentation.historyVisits(host:count:)`.
     public static readonly UtilityLabel HistoryVisits = new(name: "historyVisits", text: "%@ · %lld visits");
 
-    /// The status of a transfer its engine paused, as `BrowserDownloadRowPresentation` says it.
+    /// The status of a transfer its engine paused.
     public static readonly UtilityLabel Paused = new(name: "paused", text: "Paused");
 
     /// A transfer's rate, a size each second.

@@ -7,11 +7,10 @@ namespace CrestCore.Contracts;
 /// session is kept by the device store; from any other Space, such as a
 /// private one, it lives as long as the process. Refused for an origin that is
 /// not valid, or for turning it off from a locked Space.
-public sealed record SetSiteContentBlocking(Guid SpaceId, SiteOrigin Origin, bool Blocks) : Intent {
+public sealed record SetSiteContentBlocking(Guid SpaceId, SiteOrigin Origin, bool Blocks) : TurnIntent {
     #region Actions - Content blocking
 
-    internal override IReadOnlyList<Change> Route(CrestApp app) =>
-        app.Turn(changes => app.Device.SetBlocking(SpaceId, Origin, Blocks, changes));
+    internal override void Run(CoreTurn turn) => turn.App.Device.SetBlocking(SpaceId, Origin, Blocks, turn.Changes);
 
     #endregion
 }

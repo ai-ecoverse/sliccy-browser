@@ -6,6 +6,10 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.DownloadFixtures;
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// The questions waiting on the person, as each window reads them: a question
@@ -13,7 +17,7 @@ namespace CrestCore.Tests;
 /// only that window lists and answers it, one whose page goes or moves is
 /// refused once, each kind offers the Mac's buttons and what each commits,
 /// and nothing the person types reaches a change, an answer or a refusal.
-public sealed partial class BrowserContractsTests {
+public sealed class WindowPromptTests {
     #region Types
 
     /// Two Spaces of one workspace on a WebKit binding, with a window showing
@@ -806,7 +810,9 @@ public sealed partial class BrowserContractsTests {
         // it, so the window's own change comes with it.
         var added = Guid.NewGuid();
         Step(typeof(SpacesChanged), app.Send(new CreateSpace(workspace, Guid.NewGuid(), added)), alongside: typeof(WindowChanged));
-        Step(typeof(WorkspaceChanged), app.Send(new BeginDeletingSpace(workspace, Guid.NewGuid(), added, Guid.NewGuid())));
+        // With one Space left, the window can no longer go to another.
+        Step(typeof(WorkspaceChanged), app.Send(new BeginDeletingSpace(workspace, Guid.NewGuid(), added, Guid.NewGuid())),
+            alongside: typeof(WindowChanged));
     }
 
     #endregion
@@ -1084,7 +1090,7 @@ public sealed partial class BrowserContractsTests {
         var changes = desk.App.Send(answer);
         Assert.Contains(new PromptSettled(prompt), changes);
         Assert.Equal(new SettleDownloadDestination(prompt, path), desk.Binding.Commands[^1]);
-        Assert.Equal(new Uri(path).AbsoluteUri, changes.OfType<DownloadUpdated>().Last().Download.Destination);
+        Assert.Equal(new Uri(path).AbsoluteUri, changes.OfType<DownloadUpdated>().Last().Row.Download.Destination);
     }
 
     /// A Windows chooser must name a file or explicitly cancel. A refused
@@ -1167,7 +1173,7 @@ public sealed partial class BrowserContractsTests {
 
         var changes = desk.App.Send(cancel);
         Assert.Contains(new PromptSettled(prompt), changes);
-        Assert.Equal(DownloadPhase.Canceled, changes.OfType<DownloadUpdated>().Single().Download.Phase);
+        Assert.Equal(DownloadPhase.Canceled, changes.OfType<DownloadUpdated>().Single().Row.Download.Phase);
         Assert.Equal(new CancelEngineDownload(profile, "7"), desk.Binding.Commands[^1]);
         Assert.Equal(new UnknownPrompt(prompt), Refusal(desk.App,
             new AnswerWindowPrompt(desk.Window, new AnswerDownloadDestination(prompt, Path: null))));

@@ -14,7 +14,6 @@ internal sealed record StoredSession(SessionState? Session, NativeSyncJournal? J
     int SyncedFieldsVersion) {
     #region Static Variables
 
-    private const string SchemaVersionField = "schemaVersion";
     private const int JournalSchemaVersion = 1;
     private static readonly JsonDocumentOptions DocumentOptions = JsonDepth.Session.Options;
 
@@ -44,7 +43,7 @@ internal sealed record StoredSession(SessionState? Session, NativeSyncJournal? J
             if (journal.Length is 0 or > NativeSyncJournal.MaximumBytes) throw new Rejected(new StorageUnreadable(StorageFailure.Damaged));
             // The journal is read once: the version first, then the journal itself.
             var document = JsonNode.Parse(journal, documentOptions: DocumentOptions)!.AsObject();
-            if (document[SchemaVersionField]!.GetValue<int>() > JournalSchemaVersion) throw new Rejected(new StorageFromNewerApp());
+            if (document[NativeSyncJournal.Key.SchemaVersion]!.GetValue<int>() > JournalSchemaVersion) throw new Rejected(new StorageFromNewerApp());
             return new NativeSyncJournal(document);
         } catch (Exception error) when (IsUndecodable(error)) {
             throw new Rejected(new StorageUnreadable(StorageFailure.Damaged));

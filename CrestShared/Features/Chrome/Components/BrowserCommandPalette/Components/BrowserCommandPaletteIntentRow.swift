@@ -81,10 +81,17 @@ struct BrowserCommandPaletteIntentRow: View, Equatable {
             )
         )
         .accessibilityLabel(Text(verbatim: item.row.title))
-        .accessibilityValue(Text(verbatim: item.row.subtitle))
+        .accessibilityValue(Text(verbatim: spokenValue))
         .accessibilityHint(item.row.reason.map { Text($0.text) } ?? Text(verbatim: ""))
         .accessibilityIdentifier("command-palette-primary-action")
         .browserCommandPaletteHoverSelection(model: model, index: item.index)
+    }
+
+    /// The row's second line and, for a command that has them, its keys,
+    /// which the row's own label would otherwise leave out.
+    private var spokenValue: String {
+        [item.row.subtitle, model.keyCaps(for: item.row)?.spokenDescription() ?? ""]
+            .filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
 

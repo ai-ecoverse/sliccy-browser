@@ -4,6 +4,7 @@ struct BrowserTranslationLanguagesSettingsSection: View {
     @Bindable private var preferences = BrowserAppPreferenceStore.shared
     @State private var catalog = BrowserTranslationLanguageCatalog()
     @State private var couldNotOpenLanguages = false
+    @Environment(\.browserInteractionCapabilities) private var capabilities
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
 
@@ -32,7 +33,13 @@ struct BrowserTranslationLanguagesSettingsSection: View {
                 Text("No downloaded languages")
                     .foregroundStyle(.secondary)
             }
-            HStack(spacing: CrestSpacing.medium) { languageActions }
+            // A touch form row takes every tap in it, so each button keeps a
+            // row of its own there.
+            if capabilities.supportsTouch {
+                languageActions
+            } else {
+                HStack(spacing: CrestSpacing.medium) { languageActions }
+            }
         } header: {
             Text("Translate automatically from")
         } footer: {

@@ -51,7 +51,7 @@ struct SiteControlsPageView<ExtensionsPage: View>: View {
             }
             .padding(.horizontal, metrics.glassIconSize + CrestSpacing.medium)
             HStack {
-                SiteControlsGlassIconButton(title: "Back", symbol: "chevron.left") { model.back() }
+                SiteControlsGlassIconButton(title: "Back", symbol: "chevron.backward") { model.back() }
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("site-controls-back")
                 Spacer()

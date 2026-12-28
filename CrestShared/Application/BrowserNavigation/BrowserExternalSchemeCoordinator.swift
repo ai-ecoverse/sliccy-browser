@@ -9,25 +9,34 @@ final class BrowserExternalSchemeCoordinator {
         @MainActor (
             SiteOrigin,
             URL,
-            String
+            String,
+            BrowserPromptDismissal
         ) async -> BrowserExternalSchemePromptResponse
 
     private let spaceID: UUID
     private let spaceName: String
     private let permissionCenter: BrowserSitePermissionCenter
+    /// Whether the page can ask the person something now.
+    private let canAsk: () -> Bool
     private let prompt: Prompt
     private let opensExternalURL: (URL) -> Void
+    /// How to close each question that still waits on the person.
+    private var dismissals: [UUID: BrowserPromptDismissal] = [:]
+    /// Where the page's document last committed.
+    private var committedURL: URL?
 
     init(
         spaceID: UUID,
         spaceName: String,
         permissionCenter: BrowserSitePermissionCenter,
+        canAsk: @escaping () -> Bool,
         prompt: @escaping Prompt,
         opensExternalURL: @escaping (URL) -> Void
     ) {
         self.spaceID = spaceID
         self.spaceName = spaceName
         self.permissionCenter = permissionCenter
+        self.canAsk = canAsk
         self.prompt = prompt
         self.opensExternalURL = opensExternalURL
     }
@@ -59,7 +68,7 @@ final class BrowserExternalSchemeCoordinator {
         // against, so the safe answer is to do nothing at all.
         guard let origin,
             let scheme = destinationURL.scheme?.lowercased(),
-            !scheme.isEmpty
+            !scheme.isEmpty, canAsk()
         else { return }
 
         // A hand-off launches another application, so an unapproved request
@@ -67,8 +76,9 @@ final class BrowserExternalSchemeCoordinator {
         let decision = permissionCenter.decision(
             for: .externalApplications, origin: origin, detail: scheme, in: spaceID)
         var response = BrowserExternalSchemePromptResponse.answering(decision.verdict)
-        if response == nil { response = await prompt(origin, destinationURL, spaceName) }
-        guard let response else { return }
+        if response == nil { response = await ask(origin, destinationURL) }
+        // The page can stop asking while the question waits.
+        guard let response, canAsk() else { return }
         if response.remembers {
             permissionCenter.setDecision(
                 .grantPersistently,
@@ -79,5 +89,34 @@ final class BrowserExternalSchemeCoordinator {
             )
         }
         if response.opens { opensExternalURL(destinationURL) }
+    }
+
+    /// Asks the person, or answers nil once the question was withdrawn.
+    private func ask(_ origin: SiteOrigin, _ destinationURL: URL) async -> BrowserExternalSchemePromptResponse? {
+        let id = UUID()
+        let dismissal = BrowserPromptDismissal()
+        dismissals[id] = dismissal
+        defer { dismissals[id] = nil }
+        let response = await prompt(origin, destinationURL, spaceName, dismissal)
+        return dismissal.isDismissed ? nil : response
+    }
+
+    /// The page committed a document at `url`. A question stays while the page
+    /// moves within the site that asked it, and closes when it leaves.
+    func pageCommitted(at url: URL?) {
+        let previous = committedURL
+        committedURL = url
+        guard !dismissals.isEmpty else { return }
+        if let previous, let url,
+            (try? CrestCore.answer(StaysOnSite(from: previous.absoluteString, to: url.absoluteString))) == true
+        {
+            return
+        }
+        withdrawQuestions()
+    }
+
+    /// Closes every question that still waits, unanswered, as its page goes.
+    func withdrawQuestions() {
+        for dismissal in dismissals.values { dismissal.dismiss() }
     }
 }

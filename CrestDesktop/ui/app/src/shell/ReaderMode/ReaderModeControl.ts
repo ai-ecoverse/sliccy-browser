@@ -1,4 +1,4 @@
-import { type CommandContext, PerformCommand, ReaderModeState, ShortcutCommand } from "@crest/contracts";
+import { BrowserCommand, type CommandContext, PerformCommand, ReaderModeState } from "@crest/contracts";
 
 import type { Session } from "../../Session";
 import { WindowReaderMode } from "./WindowReaderMode.svelte";
@@ -40,7 +40,7 @@ export class ReaderModeControl {
     public toggle(): void {
         void this.session.core.sendQuietly(
             PerformCommand({
-                command: ShortcutCommand.toggleReaderMode,
+                command: BrowserCommand.toggleReaderMode,
                 context: this.context.forPage(this.pageId),
             }),
         );

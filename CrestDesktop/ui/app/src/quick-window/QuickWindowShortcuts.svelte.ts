@@ -1,6 +1,6 @@
 import { untrack } from "svelte";
 
-import { PerformCommand, ShortcutCommand } from "@crest/contracts";
+import { BrowserCommand, PerformCommand } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
 import { WindowShortcuts } from "../shell/WindowShortcuts.svelte";
@@ -61,7 +61,7 @@ export class QuickWindowShortcuts {
     // #region Actions - Running
 
     private run(name: string): void {
-        const command = ShortcutCommand.named(name);
+        const command = BrowserCommand.named(name);
         if (!command) return;
         this.window.recordActivity();
         void this.window.session.core

@@ -96,7 +96,7 @@ struct BrowserSidebar<Content: View>: View {
     }
 
     private func dismissUtilityOnBlankSpace() {
-        utilityPresentation.handleInteraction(.sidebarBlankSpace)
+        utilityPresentation.dismiss()
     }
 
     /// Moves the session to a Space, then decides what the page layer does

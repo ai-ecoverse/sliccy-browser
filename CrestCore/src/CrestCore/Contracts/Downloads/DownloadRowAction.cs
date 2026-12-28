@@ -9,43 +9,35 @@ namespace CrestCore.Contracts;
 /// a finished file offers the platform's destinations instead, labeled by the
 /// platform; the action's own label and symbol name the menu that holds them.
 public sealed class DownloadRowAction {
-    #region Types
-
-    /// The Mac performs an action with its own code, so the one place that
-    /// performs it, `DownloadRowAction.request(for:)`, switches over the kind.
-    public enum Kinds { Retry, Cancel, Open, Remove, Pause, Resume }
-
-    #endregion
-
     #region Static Variables
 
-    public static readonly DownloadRowAction Retry = new(Kinds.Retry, name: "retry", title: "Allow Download",
+    public static readonly DownloadRowAction Retry = new(name: "retry", title: "Allow Download",
         symbol: "arrow.clockwise",
         isOffered: download => download.Phase.CanRetry,
         intent: download => new RestartDownload(download.Id));
 
-    public static readonly DownloadRowAction Cancel = new(Kinds.Cancel, name: "cancel", title: "Cancel Download",
+    public static readonly DownloadRowAction Cancel = new(name: "cancel", title: "Cancel Download",
         symbol: "xmark",
         isOffered: download => download.Phase.IsLive,
         intent: download => new CancelDownload(download.Id, EngineDownloads.CanceledMessage));
 
     /// Offers a finished file's destinations, which the platform opens itself.
-    public static readonly DownloadRowAction Open = new(Kinds.Open, name: "open", title: "Download Actions",
+    public static readonly DownloadRowAction Open = new(name: "open", title: "Download Actions",
         symbol: "square.and.arrow.up",
         isOffered: download => download.Phase.IsComplete,
         intent: null);
 
-    public static readonly DownloadRowAction Remove = new(Kinds.Remove, name: "remove", title: "Remove Download",
+    public static readonly DownloadRowAction Remove = new(name: "remove", title: "Remove Download",
         symbol: "trash", isDestructive: true,
         isOffered: download => !download.Phase.IsLive,
         intent: download => new RemoveDownload(download.Id));
 
-    public static readonly DownloadRowAction Pause = new(Kinds.Pause, name: "pause", title: "Pause Download",
+    public static readonly DownloadRowAction Pause = new(name: "pause", title: "Pause Download",
         symbol: "pause",
         isOffered: download => download.CanPause,
         intent: download => new PauseDownload(download.Id));
 
-    public static readonly DownloadRowAction Resume = new(Kinds.Resume, name: "resume", title: "Resume Download",
+    public static readonly DownloadRowAction Resume = new(name: "resume", title: "Resume Download",
         symbol: "play",
         isOffered: download => download.CanResume,
         intent: download => new ResumeDownload(download.Id));
@@ -64,7 +56,6 @@ public sealed class DownloadRowAction {
     private readonly Func<DownloadState, bool> isOffered;
     private readonly Func<DownloadState, DownloadIntent>? intent;
 
-    public Kinds Kind { get; }
     public string Name { get; }
 
     [Localized]
@@ -84,9 +75,8 @@ public sealed class DownloadRowAction {
 
     #region Constructors
 
-    private DownloadRowAction(Kinds kind, string name, string title, string symbol, Func<DownloadState, bool> isOffered,
+    private DownloadRowAction(string name, string title, string symbol, Func<DownloadState, bool> isOffered,
         Func<DownloadState, DownloadIntent>? intent, bool isDestructive = false) {
-        Kind = kind;
         Name = name;
         Title = title;
         Symbol = symbol;
@@ -115,8 +105,8 @@ public sealed class DownloadRowAction {
     /// Carries this action out on `download` in a turn already under way, as
     /// its row's button and its menu ask: nothing when the row no longer
     /// offers it or the platform carries it out itself.
-    internal void Run(DownloadState download, MenuTurn turn) =>
-        IntentFor(download)?.Run(turn.App, turn.Changes, turn.WindowId);
+    internal void Run(DownloadState download, CommandTurn turn) =>
+        IntentFor(download)?.Run(turn.Turn, turn.WindowId);
 
     #endregion
 

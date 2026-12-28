@@ -22,12 +22,12 @@ struct BrowserStartPageContent: View {
     var chrome: BrowserChromeState? = nil
     var makeCommands: (() -> BrowserCommandPaletteCommandRegistry)? = nil
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         if let space {
             let resolvedFocusRequest = chrome?.startPageFocusRequest ?? focusRequest
+            let isSelected = space.id == browser.selectedSpaceID && tab?.id == browser.shownTab?.id
             let resolvedPalettePresented = chrome?.isCommandPalettePresented ?? isCommandPalettePresented
             let resolvedCommands = commands ?? makeCommands?()
             let standIn = tab == nil ? standInTabID(in: space) : nil
@@ -37,13 +37,9 @@ struct BrowserStartPageContent: View {
                 isPrivateBrowsing: browser.isPrivateBrowsing,
                 selectedTabID: tab?.id ?? standIn,
                 isSourceAvailable: isSourceAvailable,
-                selectTab: selectStartPageTab,
-                openURL: openStartPageURL,
                 isCommandPaletteObscured: resolvedPalettePresented,
                 layout: .macOSPage,
-                focusRequest: space.id == browser.selectedSpaceID && tab != nil && tab?.id == browser.shownTab?.id
-                    ? resolvedFocusRequest
-                    : nil,
+                focusRequest: isSelected && tab != nil ? resolvedFocusRequest : nil,
                 promotion: tab.map { tab in
                     BrowserStartPagePromotion(
                         namespace: tabPromotionNamespace,
@@ -52,42 +48,16 @@ struct BrowserStartPageContent: View {
                 },
                 // The page shows the Space's backdrop, so its title reads in
                 // the Space's scheme, as the sidebar's text does.
-                headerColorScheme: space.settings.look.shown.colorScheme(over: colorScheme),
+                headerColorScheme: space.shown.paint.colorScheme(over: colorScheme),
                 paletteSurface: standIn == nil ? .embedded : .preview,
                 commands: resolvedCommands,
                 didCommitPalettePick: { pages.select() }
             )
+            .transformEnvironment(\.spaceContentIsInteractive) { $0 = $0 && !resolvedPalettePresented }
+            .transformEnvironment(\.commandPaletteFocusesOnShow) { $0 = $0 && isSelected }
         } else {
             BrowserUnloadedPageSurface()
         }
-    }
-
-    private func openStartPageURL(
-        _ source: BrowserTabRuntimeAssignment,
-        _ url: URL
-    ) -> Bool {
-        return withAnimation(
-            CrestMotion.contentNavigation.unlessReducingMotion(reduceMotion)
-        ) {
-            BrowserStartPageNavigationAction(
-                browser: browser,
-                pages: pages,
-                spaceAccess: spaceAccess
-            ).perform(source, url: url)
-        }
-    }
-
-    private func selectStartPageTab(
-        _ source: BrowserTabRuntimeAssignment,
-        _ target: BrowserTabRuntimeAssignment
-    ) -> Bool {
-        guard
-            let destination = browser.paletteTarget(target, from: source, accessController: spaceAccess)
-        else { return false }
-        browser.selectSpace(destination.space.id)
-        browser.selectTab(destination.tab.id)
-        pages.select()
-        return true
     }
 
     /// The tab whose place a Start Page drawn for no tab takes in `space`, a

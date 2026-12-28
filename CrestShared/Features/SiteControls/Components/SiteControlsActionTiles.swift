@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// One action as a tile: only its symbol, since the person chose it, with
-/// its full title and keys as help for a pointer that rests on it. A tile
+/// its full title as help for a pointer that rests on it, and the keys that
+/// run it, which a slot chosen in the editor does not. A tile
 /// whose state is on wears Crest blue.
 struct SiteControlsActionTile: View {
     let item: SiteControlsModel.ActionItem
@@ -44,7 +45,7 @@ struct SiteControlsActionTile: View {
             }
         }
         .disabled(!item.state.isAvailable && slotNumber == nil)
-        .help(item.help)
+        .commandHelp(slotNumber == nil ? item.action.command : nil, titled: String(localized: item.title))
         .accessibilityLabel(Text(item.title))
         .accessibilityValue(item.isOn ? Text("On") : Text(verbatim: ""))
         .accessibilityAddTraits(item.isOn ? .isSelected : [])

@@ -88,6 +88,17 @@ final class BrowserCredentialFormTests: XCTestCase {
         XCTAssertNil(BrowserCredentialFormMessage(body: older))
     }
 
+    func testAGeneratedRecordNeverPrintsThePasswordItHolds() {
+        let secret = "correct horse battery staple"
+        let record = AuthenticationCredential(username: "person", password: secret)
+        var dumped = ""
+        dump(record, to: &dumped)
+
+        for text in [String(describing: record), String(reflecting: record), dumped] {
+            XCTAssertFalse(text.contains(secret))
+        }
+    }
+
     func testIsolatedBridgeReadsAndFillsAnOrdinaryLoginForm() async throws {
         let webView = try await credentialBridgeWebView(
             html: """
@@ -218,7 +229,7 @@ final class BrowserCredentialFormTests: XCTestCase {
     ) async throws -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
-        _ = BrowserCredentialContentBridge.install(
+        BrowserCredentialContentBridge.install(
             in: configuration.userContentController,
             receive: receive
         )

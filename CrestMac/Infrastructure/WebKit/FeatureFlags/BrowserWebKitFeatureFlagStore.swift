@@ -47,7 +47,7 @@ final class BrowserWebKitFeatureFlagStore {
     private let crestDefaultOverrides: [String: BrowserWebKitFeatureFlagOverride]
 
     @ObservationIgnored
-    private let registry: any BrowserWebKitFeatureFlagRegistryProviding
+    private let registry: BrowserWebKitFeatureFlagRegistry
     @ObservationIgnored
     private let persistence: any BrowserWebKitFeatureFlagPersisting
     /// The core whose device store keeps what a page out of sight keeps doing
@@ -56,7 +56,7 @@ final class BrowserWebKitFeatureFlagStore {
     private let core: CrestCore
 
     init(
-        registry: any BrowserWebKitFeatureFlagRegistryProviding,
+        registry: BrowserWebKitFeatureFlagRegistry,
         persistence: any BrowserWebKitFeatureFlagPersisting,
         core: CrestCore
     ) {
@@ -147,12 +147,6 @@ final class BrowserWebKitFeatureFlagStore {
         }
     }
 
-    func override(
-        for flag: BrowserWebKitFeatureFlag
-    ) -> BrowserWebKitFeatureFlagOverride? {
-        overrides[flag.key]
-    }
-
     func setOverride(
         _ override: BrowserWebKitFeatureFlagOverride?,
         for flag: BrowserWebKitFeatureFlag
@@ -182,14 +176,6 @@ final class BrowserWebKitFeatureFlagStore {
     func apply(to preferences: WKPreferences) {
         preferences.inactiveSchedulingPolicy = backgroundActivity.webKitValue
         registry.apply(overrides, to: preferences)
-    }
-
-    /// Keeps `activity` as what a page out of sight keeps doing, from the
-    /// next page WebKit makes.
-    func setBackgroundActivity(_ activity: BackgroundPageActivity) {
-        guard backgroundActivity != activity else { return }
-        _ = try? core.send(SetBackgroundPageActivity(activity: activity))
-        requiresRestart = true
     }
 
     /// Keeps the live WebKit override and restart notice in step with the core's preferences.

@@ -10,7 +10,6 @@ struct BrowserQuickWindowToolbar: View {
     @Binding var addressText: String
     @Binding var isAddressEditing: Bool
     let addressFocusRequest: Int
-    let commandSurfaceNamespace: Namespace.ID
     let commandPaletteHandoff: BrowserCommandPaletteHandoff
     let promote: (BrowserSpaceRuntimeAssignment) -> Void
 
@@ -21,14 +20,13 @@ struct BrowserQuickWindowToolbar: View {
             metrics: .quickWindow,
             windowControlsClearance: BrowserQuickWindowLayout.windowControlClearance,
             port: port,
-            branding: model.spaceModel?.settings.look
+            space: model.spaceModel
         ) {
             BrowserQuickWindowAddressControl(
                 model: model,
                 addressText: $addressText,
                 isAddressEditing: $isAddressEditing,
                 addressFocusRequest: addressFocusRequest,
-                commandSurfaceNamespace: commandSurfaceNamespace,
                 commandPaletteHandoff: commandPaletteHandoff
             )
         } extensions: {

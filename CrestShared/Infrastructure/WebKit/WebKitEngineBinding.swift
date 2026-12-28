@@ -112,6 +112,11 @@ final class WebKitEngineBinding: EngineBinding {
     /// The page built ahead for the next page the core opens in its profile,
     /// until one takes it or the binding lets it go.
     private var readyPage: WebKitReadyPage?
+    /// Hears that the core had this binding clear what sites kept in a
+    /// profile: those of the hosts named, or any of them where none are. An
+    /// iPhone or iPad forgets the pictures of those tabs' pages then; the Mac
+    /// keeps none and sets nothing here.
+    var siteDataCleared: (@MainActor (_ profileID: UUID, _ hosts: [String]?) -> Void)?
     /// What the binding's downloads time their waits by.
     private let clock: any Clock<Duration>
 
@@ -326,7 +331,7 @@ final class WebKitEngineBinding: EngineBinding {
             contentRuleLists: contentRuleLists,
             preferredContentMode: BrowserPlatformWebKit.preferredContentMode,
             decorate: BrowserPlatformWebKit.decorate)
-        _ = WebKitMediaActivityBridge.install(in: configuration.userContentController) { [weak self] message in
+        WebKitMediaActivityBridge.install(in: configuration.userContentController) { [weak self] message in
             self?.mediaActivityMayHaveChanged(in: message.webView)
         }
         return configuration

@@ -20,18 +20,15 @@ final class BrowserHTTPAuthenticationSession {
     private let loadCredential: LoadCredential
     private let saveCredential: SaveCredential
     private var allowsCredentialSaving: Bool
-    let spaceID: UUID
     private var attemptedStoredCredential: BrowserCredential?
     private var attemptedProtectionSpace: BrowserHTTPAuthenticationProtectionSpace?
     private var pendingSaveRequest: BrowserHTTPAuthenticationSaveRequest?
 
     init(
-        spaceID: UUID,
         allowsCredentialSaving: Bool = true,
         loadCredential: @escaping LoadCredential = { _ in nil },
         saveCredential: @escaping SaveCredential = { _ in }
     ) {
-        self.spaceID = spaceID
         self.allowsCredentialSaving = allowsCredentialSaving
         self.loadCredential = loadCredential
         self.saveCredential = saveCredential
@@ -55,13 +52,22 @@ final class BrowserHTTPAuthenticationSession {
             reset()
             return
         }
-        self.pendingSaveRequest = nil
-        try? await saveCredential(pendingSaveRequest)
+        // Forgotten before the save, so a challenge that comes meanwhile
+        // starts over.
         reset()
+        try? await saveCredential(pendingSaveRequest)
     }
 
     func authenticationFailed() {
         reset()
+    }
+
+    /// The load a sign-in was sent with failed, so that sign-in is never
+    /// saved. An engine that reports a refused sign-in as a failed load asks
+    /// again right after, and the saved login the server refused is still the
+    /// one to suggest and replace.
+    func loadFailed() {
+        pendingSaveRequest = nil
     }
 
     private func passwordResponse(
@@ -149,8 +155,10 @@ final class BrowserHTTPAuthenticationSession {
         } else {
             pendingSaveRequest = nil
         }
-        attemptedStoredCredential = nil
-        attemptedProtectionSpace = nil
+        // Another failure asks again, and the login the server rejected is
+        // still the one to replace.
+        attemptedStoredCredential = rejectedCredential
+        attemptedProtectionSpace = rejectedCredential == nil ? nil : protectionSpace
         return credentialResolution(
             username: response.username,
             password: response.password

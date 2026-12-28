@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { DownloadUtilityRow } from "@crest/contracts";
+    import type { DownloadRowPresentation } from "@crest/contracts";
 
     import { DownloadRowModel } from "../../shell/DownloadsPanel/DownloadRowModel.svelte";
     import DownloadRowText from "../../shell/DownloadsPanel/DownloadRowText.svelte";
@@ -18,36 +18,36 @@
      * the piled file itself lands there above the list, and is lifted from
      * there.
      */
-    let { row, corner }: { row: DownloadUtilityRow; corner: LibraryCornerState } = $props();
+    let { row, corner }: { row: DownloadRowPresentation; corner: LibraryCornerState } = $props();
 
     const width = new DownloadRowWidth();
-    const model = $derived(corner.rowMenus && new DownloadRowModel(row.presentation, corner.rowMenus, width));
+    const model = $derived(corner.rowMenus && new DownloadRowModel(row, corner.rowMenus, width));
     const pickUp = new DownloadPickUp({
         get downloadId() {
-            return row.id;
+            return row.download.id;
         },
         get downloads() {
             return corner.downloads;
         },
         get picture() {
-            return corner.picture(row.id);
+            return corner.picture(row.download.id);
         },
         get hand() {
-            return corner.hand(row.id);
+            return corner.hand(row.download.id);
         },
     });
 </script>
 
 {#snippet label()}
-    <span class="library-flyout-place" aria-hidden="true" {@attach (node) => corner.attachPlace(row.id, node)}>
+    <span class="library-flyout-place" aria-hidden="true" {@attach (node) => corner.attachPlace(row.download.id, node)}>
         {#if !corner.isPiled(row)}
             <span
                 class="library-flyout-picture"
-                style:opacity={corner.flyout.carriedId === row.id ? 0 : undefined}
-                {@attach (node) => corner.attachPicture(row.id, node)}
+                style:opacity={corner.flyout.carriedId === row.download.id ? 0 : undefined}
+                {@attach (node) => corner.attachPicture(row.download.id, node)}
             >
                 <DownloadThumbnail
-                    presentation={row.presentation}
+                    presentation={row}
                     downloads={corner.downloads}
                     style={DownloadThumbnailStyle.pile}
                 />
@@ -57,16 +57,16 @@
     {#if model}<DownloadRowText {model} />{/if}
 {/snippet}
 
-{#if row.presentation.download.phase.isComplete && row.presentation.download.destination}
+{#if row.download.phase.isComplete && row.download.destination}
     <button
         type="button"
         class="library-flyout-row"
         data-library-flyout-row
-        aria-label={row.presentation.accessibilityLabel}
-        {...{ "aria-description": row.presentation.accessibilitySummary }}
+        aria-label={row.accessibilityLabel}
+        {...{ "aria-description": row.accessibilitySummary }}
         {@attach (element) => width.observe(element)}
         {@attach (element) => pickUp.attach(element)}
-        onclick={() => corner.openFile(row.id)}
+        onclick={() => corner.openFile(row.download.id)}
     >
         {@render label()}
     </button>
@@ -74,8 +74,8 @@
     <div
         class="library-flyout-row"
         data-library-flyout-row
-        aria-label={row.presentation.accessibilityLabel}
-        {...{ "aria-description": row.presentation.accessibilitySummary }}
+        aria-label={row.accessibilityLabel}
+        {...{ "aria-description": row.accessibilitySummary }}
         {@attach (element) => width.observe(element)}
     >
         {@render label()}

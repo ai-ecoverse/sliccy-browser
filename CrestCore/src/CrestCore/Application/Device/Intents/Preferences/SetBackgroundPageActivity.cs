@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record SetBackgroundPageActivity(BackgroundPageActivity Activity) : DevicePreferenceIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.RevisePages(turn.Changes, pages => pages with { BackgroundActivity = Activity });
 
     #endregion

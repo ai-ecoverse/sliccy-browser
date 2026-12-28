@@ -2,26 +2,23 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// The document asked for an unsupported key system. Prepare an automatic
-/// move once per document when another engine plays protected media, honoring
-/// its before-unload decision first, or publish `ProtectedMediaUnplayable`
-/// once per document when no registered engine on this device can play it.
+/// The document asked for an unsupported key system. The page stays where it
+/// is: many sites only ask what a browser can play, and a move signs the
+/// person out. The core publishes `ProtectedMediaOffered` once for each site
+/// the page shows when another engine plays protected media, or
+/// `ProtectedMediaUnplayable` once per document when no registered engine on
+/// this device can play it.
 public sealed record ProtectedMediaUnavailable(Guid PageId, KeySystem KeySystem) : PageEvent(PageId) {
     #region Actions - Pages
 
-    /// An explicit site choice wins over automatic fallback and unplayable
-    /// notices. A page that moved once never bounces back because the other
-    /// engine also probes.
-    internal override void Apply(Pages pages, Page page, PageTurn turn) {
+    /// An explicit site choice silences both.
+    internal override void Apply(Pages pages, Page page, CoreTurn turn) {
         if (page.Phase != PagePhase.Live || pages.Shown(page) is not { } space) return;
-        var address = page.DocumentAddress;
-        var origin = address is null ? null : new WebAddress(address).Origin;
+        var origin = page.DocumentAddress is { } address ? new WebAddress(address).Origin : null;
         if (origin is not null && pages.Device.ChosenEngine(space.Id, origin) is not null) return;
-        if (pages.Engines.PlayingProtectedMedia(page.Engine) is { } fallback) {
-            if (page.MovedFor(RehostReason.ProtectedMedia) || address is null || origin is null || turn.Closing.Underway is not null)
-                return;
-            if (page.TryProtectedMediaAttempt())
-                turn.Closing.Move(page, fallback, address, RehostReason.ProtectedMedia, remembersSite: true, turn);
+        if (pages.Engines.PlayingProtectedMedia(page.Engine) is { } player) {
+            if (origin is not null && !page.Engine.Supports(EngineCapability.ProtectedMedia) && page.TryProtectedMediaOffer(origin))
+                turn.Changes.Publish(new ProtectedMediaOffered(PageId, space.Id, page.WindowId, origin, player.Kind));
             return;
         }
         if (!page.Engine.Supports(EngineCapability.ProtectedMedia) && page.TryProtectedMediaAttempt())

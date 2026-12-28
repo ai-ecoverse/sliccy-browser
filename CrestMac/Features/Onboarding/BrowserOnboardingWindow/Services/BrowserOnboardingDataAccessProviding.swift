@@ -17,6 +17,4 @@ protocol BrowserOnboardingDataAccessProviding {
         for application: ImportSource,
         completion: @escaping @MainActor (URL?) -> Void
     )
-
-    func hasSavedAccess(for application: ImportSource) -> Bool
 }

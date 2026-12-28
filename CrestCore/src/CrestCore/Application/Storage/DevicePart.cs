@@ -51,7 +51,8 @@ internal sealed class DevicePart {
         [
             "CREATE TABLE IF NOT EXISTS device_shortcut (command TEXT PRIMARY KEY, key TEXT, special INTEGER NOT NULL, "
                 + "modifiers INTEGER NOT NULL)",
-            "CREATE TABLE IF NOT EXISTS device_shortcut_preference (command TEXT PRIMARY KEY, preference TEXT NOT NULL)"
+            "CREATE TABLE IF NOT EXISTS device_shortcut_preference (command TEXT PRIMARY KEY, preference TEXT NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS device_shortcut_repeat (command TEXT PRIMARY KEY, repeats INTEGER NOT NULL)"
         ],
         (records, other) => records.Shortcuts.SameAs(other.Shortcuts),
         (store, records, _) => store.WriteShortcuts(records.Shortcuts));
@@ -137,6 +138,11 @@ internal sealed class DevicePart {
         (records, other) => records.LaunchedRelease == other.LaunchedRelease,
         (store, records, _) => store.WriteLaunchedRelease(records.LaunchedRelease));
 
+    public static readonly DevicePart SaidNotices = new(
+        ["CREATE TABLE IF NOT EXISTS device_said_notice (name TEXT PRIMARY KEY)"],
+        (records, other) => records.SaidNotices.SetEquals(other.SaidNotices),
+        (store, records, _) => store.WriteSaidNotices(records.SaidNotices));
+
     public static readonly DevicePart ContentBlockingLevel = new(
         ["CREATE TABLE IF NOT EXISTS device_content_blocking (id INTEGER PRIMARY KEY CHECK (id = 0), level TEXT NOT NULL)"],
         (records, other) => records.ContentBlockingLevel == other.ContentBlockingLevel,
@@ -215,11 +221,24 @@ internal sealed class DevicePart {
         (records, other) => records.Appearance.Equals(other.Appearance),
         (store, records, _) => store.WriteAppearance(records.Appearance));
 
+    /// How this device lays out a window's chrome, as one document.
+    public static readonly DevicePart Layout = new(
+        ["CREATE TABLE IF NOT EXISTS device_layout (id INTEGER PRIMARY KEY CHECK (id = 0), document TEXT NOT NULL)"],
+        (records, other) => Equals(records.Layout, other.Layout),
+        (store, records, _) => store.WriteLayout(records.Layout, records.LayoutItems, records.WindowButtons));
+
+    /// How this device lays out its bar on a phone, or in a window as narrow
+    /// as one, as one document.
+    public static readonly DevicePart Bar = new(
+        ["CREATE TABLE IF NOT EXISTS device_bar (id INTEGER PRIMARY KEY CHECK (id = 0), document TEXT NOT NULL)"],
+        (records, other) => Equals(records.Bar, other.Bar),
+        (store, records, _) => store.WriteBar(records.Bar));
+
     public static IReadOnlyList<DevicePart> All { get; } = [
         Windows, Reopening, SitePermissions, SiteEngines, DefaultEngine, Shortcuts, Links, SetupDraft, SetupCompleted, Adoptions,
-        TabGroups, PaletteMemories, SearchCatalog, Agents, ReopeningPages, LaunchedRelease, ContentBlockingLevel, FilterListChoices,
-        BlockingSites, CustomFilterLists, CustomFilters, Pages, Downloads, SyncsWithICloud, SiteControlTopActions,
-        SiteControlExtensionOrder, SiteZoom, Appearance
+        TabGroups, PaletteMemories, SearchCatalog, Agents, ReopeningPages, LaunchedRelease, SaidNotices, ContentBlockingLevel,
+        FilterListChoices, BlockingSites, CustomFilterLists, CustomFilters, Pages, Downloads, SyncsWithICloud, SiteControlTopActions,
+        SiteControlExtensionOrder, SiteZoom, Appearance, Layout, Bar
     ];
 
     #endregion

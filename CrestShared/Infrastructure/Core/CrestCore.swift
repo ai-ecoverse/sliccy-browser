@@ -5,6 +5,10 @@ import Synchronization
 
 // MARK: - Types
 
+/// An intent from the cloud transport committed, and the drain that brought
+/// what it changed has landed.
+struct CloudIntentDelivered: FollowedEvent {}
+
 /// Holds the answer the core hands `crest_engine_ask`'s callback, borrowed for
 /// the call.
 final class EngineAnswer {
@@ -80,60 +84,16 @@ final class CrestCore {
     @ObservationIgnored var syncJournalChangeHandler: (() -> Void)?
     @ObservationIgnored nonisolated let handle: UInt64
     @ObservationIgnored private let wake = CoreWakeRelay()
-    private let changeFollowers = Followers<[Change]>()
-    private let appearanceFollowers = Followers<DeviceAppearance>()
+    /// Who hears each kind of event, by its type.
+    @ObservationIgnored private var followers: [ObjectIdentifier: AnyObject] = [:]
     /// Callers waiting for a revision to reach disk. A drain resumes them.
     @ObservationIgnored var saveWaiters: [(revision: Int64, continuation: CheckedContinuation<Void, Never>)] = []
-    /// Who hears that an intent from the cloud transport committed.
-    private let cloudDeliveryFollowers = Followers<Void>()
-    /// Who hears each site permission change once it is applied. Until WP C
-    /// (e) moves live revocation into engine commands, the pages' permission
-    /// plumbing learns this way what a change covered.
-    private let sitePermissionFollowers = Followers<SitePermissionsChanged>()
-    /// Who hears each site zoom a profile keeps that changed, once its batch
-    /// is applied: the pages showing that site.
-    private let siteZoomFollowers = Followers<SiteZoomChanged>()
-    private let notificationAccessFollowers = Followers<Void>()
-    /// Who hears the questions the core asks the person and those that no
-    /// longer wait, once their batch is applied.
-    private let promptFollowers = Followers<any CorePromptChange>()
-    /// Who hears each download record the core changed, once its batch is
-    /// applied.
-    private let downloadFollowers = Followers<DownloadState>()
-    /// Who hears each download an engine began on a page, once its batch is
-    /// applied.
-    private let downloadStartFollowers = Followers<DownloadStarted>()
-    /// Who hears each tab page the core unloaded under memory pressure, once
-    /// its batch is applied.
-    private let unloadFollowers = Followers<PageUnloaded>()
-    /// Who hears each saved or pinned tab's page put away, once its batch is
-    /// applied.
-    private let putAwayFollowers = Followers<TabPagePutAway>()
-    /// Who hears each page the core moved to another engine, once its batch
-    /// is applied.
-    private let rehostFollowers = Followers<PageRehosted>()
-    /// Who hears each page an engine opened by itself that the core adopted
-    /// for a tab, once its batch is applied.
-    private let adoptionFollowers = Followers<OfferedPageAdopted>()
-    /// Who hears each set of tabs a window's command opened, once its batch
-    /// is applied.
-    private let openedTabFollowers = Followers<TabsOpened>()
-    /// Who hears each window the core brings to the front, once its batch is
-    /// applied.
-    private let broughtForwardFollowers = Followers<WindowBroughtForward>()
-    private let windowAdoptionFollowers = Followers<OfferedWindowAdopted>()
-    /// Who hears each Quick Window or Peek page the core closed, once its
-    /// batch is applied.
-    private let transientCloseFollowers = Followers<TransientPageClosed>()
-    /// Who waits for each close preparation to end, by its request.
-    @ObservationIgnored private var closeWaiters: [UUID: @MainActor (Bool) -> Void] = [:]
+    /// What waits for the answer to each request, by the request's ID. It hears
+    /// nil when the core refuses the request.
+    @ObservationIgnored private var requestWaiters: [UUID: @MainActor ((any RequestAnswer)?) -> Void] = [:]
     /// Whether the app prepares to quit, or quits: a quit asked for that the
     /// core has not refused. No window closes on request meanwhile.
     @ObservationIgnored private(set) var isQuitting = false
-    /// What waits for each data deletion to end, by its request.
-    @ObservationIgnored private var dataDeletionWaiters: [UUID: @MainActor (Bool) -> Void] = [:]
-    /// What waits for each website data reading to end, by its request.
-    @ObservationIgnored private var websiteDataWaiters: [UUID: @MainActor (WebsiteDataRead?) -> Void] = [:]
     // A test hook: Debug builds, and CI's Release test build, which alone passes CREST_TEST_FIXTURES.
     #if DEBUG || CREST_TEST_FIXTURES
         /// Hears each batch of changes once `state` has applied it, so a test
@@ -228,16 +188,17 @@ final class CrestCore {
     ) {
         let quits = request.quits
         if quits { isQuitting = true }
-        closeWaiters[request.requestID] = { [weak self] allowed in
+        requestWaiters[request.requestID] = { [weak self] answer in
+            let allowed = (answer as? CloseReady)?.allowed ?? false
             if quits, !allowed { self?.isQuitting = false }
             completion(allowed)
         }
         do {
             try send(request)
         } catch {
-            let waiter = closeWaiters.removeValue(forKey: request.requestID)
+            let waiter = requestWaiters.removeValue(forKey: request.requestID)
             guard let refused else {
-                waiter?(false)
+                waiter?(nil)
                 return
             }
             if quits { isQuitting = false }
@@ -249,27 +210,43 @@ final class CrestCore {
     /// asks, and answers whether each of them erased all of it. A request the
     /// core refuses erases nothing.
     func deleteData(_ request: some DataDeletionRequest) async -> Bool {
-        await withCheckedContinuation { continuation in
-            dataDeletionWaiters[request.requestID] = { continuation.resume(returning: $0) }
-            do {
-                try send(request)
-            } catch {
-                dataDeletionWaiters.removeValue(forKey: request.requestID)?(false)
-            }
-        }
+        await answer(DataDeleted.self, to: request, id: request.requestID)?.deleted ?? false
     }
 
     /// The sites that keep data in a profile on every registered engine, as
     /// `request` asks, or nil when the core refuses it.
     func readWebsiteData(_ request: ReadWebsiteData) async -> WebsiteDataRead? {
+        await answer(WebsiteDataRead.self, to: request, id: request.requestID)
+    }
+
+    // MARK: - Actions - Content blocking
+
+    /// Shows again what the person blocked on a site, as `request` asks, and
+    /// returns once the filters of the engine it names no longer hide it.
+    func unblockElements(_ request: UnblockElements) async {
+        _ = await answer(ElementsUnblocked.self, to: request, id: request.requestID)
+    }
+
+    // MARK: - Actions - Answers
+
+    /// Sends `request` and returns the answer that names `id` once the core
+    /// gives it, or nil when the core refuses the request.
+    private func answer<Answer: RequestAnswer>(
+        _ kind: Answer.Type, to request: some Intent, id: UUID
+    ) async -> Answer? {
         await withCheckedContinuation { continuation in
-            websiteDataWaiters[request.requestID] = { continuation.resume(returning: $0) }
+            requestWaiters[id] = { continuation.resume(returning: $0 as? Answer) }
             do {
                 try send(request)
             } catch {
-                websiteDataWaiters.removeValue(forKey: request.requestID)?(nil)
+                requestWaiters.removeValue(forKey: id)?(nil)
             }
         }
+    }
+
+    /// Hands each answer to what waits for it.
+    private func resume(with answers: [some RequestAnswer]) {
+        for answer in answers { requestWaiters.removeValue(forKey: answer.requestID)?(answer) }
     }
 
     // MARK: - Actions - Cloud sync
@@ -291,7 +268,7 @@ final class CrestCore {
         // The wake queued the drain that brings what the intent changed before
         // the core answered, so this runs after it.
         DispatchQueue.main.async { [self] in
-            MainActor.assumeIsolated { cloudIntentDelivered() }
+            MainActor.assumeIsolated { tell([CloudIntentDelivered()]) }
         }
         return receipts
     }
@@ -317,17 +294,6 @@ final class CrestCore {
             let status = crest_app_settle_sync(handle)
             guard status == CREST_OK else { Self.buildBug(status, "settle its sync stages") }
         }.value
-    }
-
-    /// Calls `handler` each time an intent from the cloud transport commits,
-    /// once the drain that brought what it changed has landed. The
-    /// registration lasts as long as `owner`.
-    func followCloudDeliveries(_ owner: AnyObject, _ handler: @escaping @MainActor () -> Void) {
-        cloudDeliveryFollowers.follow(owner, handler)
-    }
-
-    private func cloudIntentDelivered() {
-        cloudDeliveryFollowers.send([()])
     }
 
     // MARK: - Actions - Queries
@@ -375,17 +341,46 @@ final class CrestCore {
 
     // MARK: - Actions - Changes
 
+    /// Calls `handler` with each event of one kind, in order: a change, or what
+    /// a batch did as a whole, once `state` has applied its whole batch. The
+    /// registration lasts as long as `owner`.
+    func follow<Event: FollowedEvent>(
+        _ kind: Event.Type, owner: AnyObject, _ handler: @escaping @MainActor (Event) -> Void
+    ) {
+        followers(of: kind).follow(owner, handler)
+    }
+
     /// Calls the follower after a whole batch that can refresh its query.
     func follow<Question: Query>(
         _ question: Question, owner: AnyObject, refresh: @escaping @MainActor () -> Void
     ) {
-        changeFollowers.follow(owner) { changes in
+        followers(of: [Change].self).follow(owner) { changes in
             if changes.contains(where: question.isRefreshed(by:)) { refresh() }
         }
     }
 
-    func followDeviceAppearance(_ owner: AnyObject, _ refresh: @escaping @MainActor (DeviceAppearance) -> Void) {
-        appearanceFollowers.follow(owner, refresh)
+    /// Shows `host` each question the core asks the person and closes each
+    /// one that no longer waits, in order, once its batch is applied. The
+    /// registration lasts as long as `host`.
+    func followPrompts(_ host: some CorePromptHost) {
+        followers(of: (any CorePromptChange).self).follow(host) { [weak host] prompt in
+            guard let host else { return }
+            prompt.present(on: host)
+        }
+    }
+
+    private func followers<Event>(of kind: Event.Type) -> Followers<Event> {
+        let key = ObjectIdentifier(kind)
+        if let known = followers[key] as? Followers<Event> { return known }
+        let made = Followers<Event>()
+        followers[key] = made
+        return made
+    }
+
+    /// Hands `events`, in order, to those who follow their kind.
+    private func tell<Event>(_ events: [Event]) {
+        guard !events.isEmpty else { return }
+        followers(of: Event.self).send(events)
     }
 
     /// Applies the changes the core started itself since the last drain, then
@@ -404,146 +399,47 @@ final class CrestCore {
         return changes
     }
 
-    /// Applies one batch to `state`, in order, and reports a failed save the
-    /// core started itself. Each change notes in the batch what it tells those
-    /// who follow it, who hear it once the whole batch is applied.
+    /// Applies one batch to `state`, in order, then tells those who follow what
+    /// it did, one kind at a time in the order written here. Each change notes
+    /// in the batch what it tells them.
     private func apply(_ changes: [Change]) {
         var batch = CoreChangeBatch()
         for change in changes { change.apply(to: self, in: &batch) }
         state.finishBatch()
         // Profile notifications have no live page to withdraw them when a
         // Space locks, disappears, or changes its permission choices.
-        if batch.notificationAccessChanged { notificationAccessFollowers.send([()]) }
-        if !batch.pageRecords.isEmpty { engines.recordsApplied(batch.pageRecords) }
-        if !batch.permissionChanges.isEmpty { sitePermissionFollowers.send(batch.permissionChanges) }
-        if !batch.siteZoomChanges.isEmpty { siteZoomFollowers.send(batch.siteZoomChanges) }
-        if !batch.prompts.isEmpty { promptFollowers.send(batch.prompts) }
-        if !batch.downloads.isEmpty { downloadFollowers.send(batch.downloads) }
-        if !batch.startedDownloads.isEmpty { downloadStartFollowers.send(batch.startedDownloads) }
-        if !batch.unloadedPages.isEmpty { unloadFollowers.send(batch.unloadedPages) }
-        if !batch.putAwayPages.isEmpty { putAwayFollowers.send(batch.putAwayPages) }
+        if batch.notificationAccessChanged { tell([NotificationAccessChanged()]) }
+        if !batch.pageRecords.isEmpty { tell([batch.pageRecords]) }
+        tell(batch.take(SitePermissionsChanged.self))
+        tell(batch.take(SiteZoomChanged.self))
+        tell(batch.take((any CorePromptChange).self))
+        tell(batch.take(DownloadUpdated.self))
+        tell(batch.take(DownloadStarted.self))
+        tell(batch.take(PageUnloaded.self))
+        tell(batch.take(TabPagePutAway.self))
+        tell(batch.take(TabPagesDismissed.self))
         // The page's owner hosts it on its new engine before anyone hears it moved.
         if !batch.movedPages.isEmpty { engines.pagesMoved(batch.movedPages) }
-        if !batch.rehostedPages.isEmpty { rehostFollowers.send(batch.rehostedPages) }
-        if !batch.adoptedPages.isEmpty { adoptionFollowers.send(batch.adoptedPages) }
-        if !batch.openedTabs.isEmpty { openedTabFollowers.send(batch.openedTabs) }
-        if !batch.broughtForward.isEmpty { broughtForwardFollowers.send(batch.broughtForward) }
-        if !batch.adoptedWindows.isEmpty { windowAdoptionFollowers.send(batch.adoptedWindows) }
-        if !batch.closedTransientPages.isEmpty { transientCloseFollowers.send(batch.closedTransientPages) }
-        if let appearance = batch.deviceAppearance { appearanceFollowers.send([appearance]) }
-        if !changes.isEmpty { changeFollowers.send([changes]) }
+        tell(batch.take(ProtectedMediaOffered.self))
+        tell(batch.take(PageDocumentChanged.self))
+        tell(batch.take(MediaSessionsChanged.self))
+        tell(batch.take(OfferedPageAdopted.self))
+        tell(batch.take(TabsOpened.self))
+        tell(batch.take(WindowBroughtForward.self))
+        tell(batch.take(OfferedWindowAdopted.self))
+        tell(batch.take(TransientPageClosed.self))
+        tell(batch.take(PlatformActionRequested.self))
+        if let appearance = batch.deviceAppearance { tell([appearance]) }
+        if !changes.isEmpty { tell([changes]) }
         #if DEBUG || CREST_TEST_FIXTURES
             batchApplied?(changes)
         #endif
         // Last, because a waiter may send the intent its close was waiting for.
-        for ready in batch.closesReady { closeWaiters.removeValue(forKey: ready.requestID)?(ready.allowed) }
-        for deleted in batch.dataDeleted {
-            dataDeletionWaiters.removeValue(forKey: deleted.requestID)?(deleted.deleted)
-        }
-        for read in batch.websiteDataRead { websiteDataWaiters.removeValue(forKey: read.requestID)?(read) }
-    }
-
-    /// Calls `handler` with each site permission change once its batch is
-    /// applied, so a decision asked from the handler reads the new choices.
-    /// The registration lasts as long as `owner`.
-    func followSitePermissions(_ owner: AnyObject, _ handler: @escaping @MainActor (SitePermissionsChanged) -> Void) {
-        sitePermissionFollowers.follow(owner, handler)
-    }
-
-    /// Calls `handler` with each site zoom a profile keeps that changed, once
-    /// its batch is applied. The registration lasts as long as `owner`.
-    func followSiteZoom(_ owner: AnyObject, _ handler: @escaping @MainActor (SiteZoomChanged) -> Void) {
-        siteZoomFollowers.follow(owner, handler)
-    }
-
-    func followNotificationAccess(_ owner: AnyObject, _ handler: @escaping @MainActor () -> Void) {
-        notificationAccessFollowers.follow(owner) { _ in handler() }
-    }
-
-    /// Shows `host` each question the core asks the person and closes each
-    /// one that no longer waits, in order, once its batch is applied. The
-    /// registration lasts as long as `host`.
-    func followPrompts(_ host: some CorePromptHost) {
-        promptFollowers.follow(host) { [weak host] prompt in
-            guard let host else { return }
-            prompt.present(on: host)
-        }
-    }
-
-    /// Calls `handler` with each download record the core changed, in order,
-    /// once its batch is applied. The registration lasts as long as `owner`.
-    func followDownloads(_ owner: AnyObject, _ handler: @escaping @MainActor (DownloadState) -> Void) {
-        downloadFollowers.follow(owner, handler)
-    }
-
-    /// Calls `handler` with each download an engine began on a page, once its
-    /// batch is applied, so the window hosting that page shows it leaving. The
-    /// download's record is already in `state`. The registration lasts as long
-    /// as `owner`.
-    func followStartedDownloads(_ owner: AnyObject, _ handler: @escaping @MainActor (DownloadStarted) -> Void) {
-        downloadStartFollowers.follow(owner, handler)
-    }
-
-    /// Calls `handler` with each tab page the core unloaded under memory
-    /// pressure, once its batch is applied: the core already closed what the
-    /// page's engine held, so its owner lets the page go without releasing it.
-    /// The registration lasts as long as `owner`.
-    func followUnloadedPages(_ owner: AnyObject, _ handler: @escaping @MainActor (PageUnloaded) -> Void) {
-        unloadFollowers.follow(owner, handler)
-    }
-
-    /// Calls `handler` with each saved or pinned tab's page the core put away,
-    /// once its batch is applied, so the page host of the window that asked
-    /// lets the page go. The registration lasts as long as `owner`.
-    func followPutAwayPages(_ owner: AnyObject, _ handler: @escaping @MainActor (TabPagePutAway) -> Void) {
-        putAwayFollowers.follow(owner, handler)
-    }
-
-    /// Calls `handler` with each page the core moved to another engine, once
-    /// its batch is applied: the page on its new engine is already in
-    /// `state`. The registration lasts as long as `owner`.
-    func followRehostedPages(_ owner: AnyObject, _ handler: @escaping @MainActor (PageRehosted) -> Void) {
-        rehostFollowers.follow(owner, handler)
-    }
-
-    /// Calls `handler` with each page an engine opened by itself that the core
-    /// adopted for a tab, once its batch is applied, so the window that hosts
-    /// the page shows it. The registration lasts as long as `owner`.
-    func followAdoptedPages(_ owner: AnyObject, _ handler: @escaping @MainActor (OfferedPageAdopted) -> Void) {
-        adoptionFollowers.follow(owner, handler)
-    }
-
-    /// Calls `handler` with each set of tabs a window's command opened, once
-    /// its batch is applied, so that window can bring one into view. The
-    /// registration lasts as long as `owner`.
-    func followOpenedTabs(_ owner: AnyObject, _ handler: @escaping @MainActor (TabsOpened) -> Void) {
-        openedTabFollowers.follow(owner, handler)
-    }
-
-    /// Calls `handler` with each window a page asked for that the core adopted
-    /// as a Quick Window page, once its batch is applied, so the window that
-    /// hosts the page shows it. The registration lasts as long as `owner`.
-    func followAdoptedWindows(_ owner: AnyObject, _ handler: @escaping @MainActor (OfferedWindowAdopted) -> Void) {
-        windowAdoptionFollowers.follow(owner, handler)
-    }
-
-    /// Calls `handler` with each Quick Window or Peek page the core closed,
-    /// because it closed itself or its engine closed it, once its batch is
-    /// applied, so whatever shows the page closes. The registration lasts as
-    /// long as `owner`.
-    func followClosedTransientPages(
-        _ owner: AnyObject, _ handler: @escaping @MainActor (TransientPageClosed) -> Void
-    ) {
-        transientCloseFollowers.follow(owner, handler)
-    }
-
-    /// Calls `handler` with each window the core brings to the front, once its
-    /// batch is applied: what the window shows is already in `state`. The
-    /// registration lasts as long as `owner`.
-    func followWindowsBroughtForward(
-        _ owner: AnyObject, _ handler: @escaping @MainActor (WindowBroughtForward) -> Void
-    ) {
-        broughtForwardFollowers.follow(owner, handler)
+        resume(with: batch.take(CloseReady.self))
+        resume(with: batch.take(DataDeleted.self))
+        resume(with: batch.take(WebsiteDataRead.self))
+        resume(with: batch.take(ElementsUnblocked.self))
+        assert(batch.isTold, "A change noted an event that CrestCore.apply tells no one. Add its kind to the order.")
     }
 
     /// Tells the core the main queue finished the turn a wake's drain followed,

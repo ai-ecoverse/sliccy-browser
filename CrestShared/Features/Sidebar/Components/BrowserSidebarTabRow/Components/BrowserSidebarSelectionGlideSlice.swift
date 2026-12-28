@@ -16,6 +16,7 @@ struct BrowserSidebarSelectionGlideSlice: View {
 
     var body: some View {
         if let pose = glide.pose {
+            let shift = glide.scrollShift
             GeometryReader { proxy in
                 let origin = proxy.frame(in: BrowserSidebarReorderSpace.globalSpace).origin
                 // Keep both finishes on the same moving frame. Changing the
@@ -26,7 +27,11 @@ struct BrowserSidebarSelectionGlideSlice: View {
                 }
                 .geometryGroup()
                 .frame(width: pose.frame.width, height: pose.frame.height)
-                .offset(x: pose.frame.minX - origin.x, y: pose.frame.minY - origin.y)
+                .offset(x: pose.frame.minX, y: pose.frame.minY)
+                // The list's scroll, and where this slice lies as it scrolls
+                // along, are an offset of their own. One shared with the pose
+                // would end its spring at each step of a scroll.
+                .offset(x: shift.width - origin.x, y: shift.height - origin.y)
             }
             // Frames in the window are physical, and an offset follows the
             // layout direction.

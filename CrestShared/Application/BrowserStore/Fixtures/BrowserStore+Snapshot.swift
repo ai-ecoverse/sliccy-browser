@@ -12,12 +12,13 @@
             guard let workspace = core.state.workspaces[family.workspaceID] else {
                 return SessionState(
                     spaces: [], defaultSpaceID: nil, disposableSeedMarker: nil, spaceDeletions: [],
-                    appPreferences: nil)
+                    appPreferences: nil, spaceGroups: [])
             }
             return SessionState(
                 spaces: workspace.spaces.values, defaultSpaceID: workspace.defaultSpaceID,
                 disposableSeedMarker: workspace.isDisposableSeed ? workspace.id : nil,
-                spaceDeletions: workspace.spaceDeletions, appPreferences: workspace.appPreferences)
+                spaceDeletions: workspace.spaceDeletions, appPreferences: workspace.appPreferences,
+                spaceGroups: workspace.spaceGroups)
         }
     }
 #endif

@@ -1,6 +1,7 @@
 <script lang="ts">
-    import { SidebarLabel } from "@crest/contracts";
+    import { BrowserCommand, SidebarLabel } from "@crest/contracts";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { HeldModifiers } from "../HeldModifiers.svelte";
     import type { WindowSidebar } from "./WindowSidebar.svelte";
@@ -18,6 +19,7 @@
         canClearAll,
         sidebar,
         spaceId,
+        keysActHere,
     }: {
         /** The modifier keys held in the window now. */
         modifiers: HeldModifiers;
@@ -25,6 +27,8 @@
         canClearAll: boolean;
         sidebar: WindowSidebar;
         spaceId: string;
+        /** Whether the window's keys clear this Space's tabs. */
+        keysActHere: boolean;
     } = $props();
 
     const clearsAll = $derived(modifiers.alt);
@@ -45,6 +49,10 @@
                     : SidebarLabel.clearOthersDescription.text,
             }}
             onclick={() => sidebar.clearCurrentTabs(spaceId, clearsAll)}
+            {@attach CommandTooltip.of(() => ({
+                command: clearsAll ? BrowserCommand.clearAllTabs : BrowserCommand.clearOtherTabs,
+                showsKeys: keysActHere,
+            }))}
         >
             <span>{clearsAll ? SidebarLabel.clearAll.text : SidebarLabel.clear.text}</span>
             <SymbolIcon name="archivebox" size={11} />

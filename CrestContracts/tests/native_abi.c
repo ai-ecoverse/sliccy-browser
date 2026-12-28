@@ -365,7 +365,9 @@ static void storage_boundary(void) {
     uint8_t stored[4];
     size_t opening_stored = open_workspace(stored, sizeof(stored), persistent_kind, NULL, 0);
     assert(crest_app_dispatch(app, stored, opening_stored, &buffer) == CREST_REJECTED);
-    assert(buffer.length == 1 && buffer.bytes[0] == CREST_REJECTION_NO_STORED_SESSION);
+    uint8_t refusal[2];
+    size_t refused = put_tag(refusal, CREST_REJECTION_NO_STORED_SESSION);
+    assert(buffer.length == refused && memcmp(buffer.bytes, refusal, refused) == 0);
     crest_buffer_free(&buffer);
     assert(crest_app_set_wake(app, count_wake, (void*)&storage_wakes) == CREST_OK);
     char json[512];

@@ -1,0 +1,93 @@
+{
+  "entries": [
+    {
+      "id": "customize-layout",
+      "category": "new",
+      "message": "Arrange Crest your way. Choose View › Layout › Customize Layout, then drag the address field, tabs, buttons and Spaces to any edge of the window, or start from a preset such as a tab strip or an icon rail.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-sizes-and-hiding",
+      "category": "new",
+      "message": "Sides and bars take the size you drag them to, and each can hide until you point at its edge of the window. View › Page Only hides them all at once.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-tab-strip",
+      "category": "new",
+      "message": "Put your open tabs across the top or bottom as a strip, with folders and splits in it, and drag tabs freely between the strip, the pinned tabs and the sidebar.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-new-pieces",
+      "category": "new",
+      "message": "Add a Space Selector, an Extensions list, Downloads, Archive, History, Share or Copy Link anywhere in the window, or hold buttons inside the address field.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-settings-in-editor",
+      "category": "improved",
+      "message": "The sidebar's side, the address bar's place, spacing, corners and pins per row are set in Customize Layout now, instead of in Appearance.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-every-window",
+      "category": "improved",
+      "message": "The sidebar's buttons line up on even columns, a row that runs out of room folds its buttons into a More menu, and what a button opens comes out toward the middle of the window.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-one-top-bar",
+      "category": "improved",
+      "message": "With the address bar on top, one bar serves the focused card of a split, instead of a bar on every card.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "right-to-left-library-pile",
+      "category": "fixed",
+      "message": "In a right-to-left language, new downloads pile up on the Library button and list from it, instead of at the other end of the sidebar.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "tab-drop-split-or-folder",
+      "category": "improved",
+      "message": "Drop a tab on another to make a split on either side of it, or a folder in the middle, with each choice shown on the tab as you hold it there. Saved tabs offer the same.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    },
+    {
+      "id": "compact-splits",
+      "category": "improved",
+      "message": "A split shows in one row, its tabs side by side, with a chevron that opens it out. Compact splits, in Appearance, sets which way splits show, and each split's chevron changes that split alone.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "split-name-gap-on-touch",
+      "category": "fixed",
+      "message": "A Split View in a short tab list no longer leaves a wide gap above and below its name.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

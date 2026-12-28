@@ -6,14 +6,16 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
 /// The cloud transport's state on this device: what the device store keeps of
 /// it, how the file an installed release kept is carried over once, and the
 /// rules for a full pull, an account change, and this device's overwrite.
-public sealed partial class BrowserContractsTests {
-    private const int TransportSchema = 3;
-
+public sealed class CloudTransportTests {
     /// The state file an installed release wrote, with its stable keys and
     /// spellings.
     private static byte[] LegacyTransportFile(int schema = TransportSchema, string? reason = "accountChange",

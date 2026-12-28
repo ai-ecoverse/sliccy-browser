@@ -190,7 +190,7 @@ public sealed class SpaceHouse {
 
     #region Actions - Starting
 
-    /// Whether `branding` still wears this house's look unchanged, as the Mac's `SpaceHouse.isWorn(by:)`.
+    /// Whether `branding` still wears this house's look unchanged.
     internal bool IsWorn(SpaceBranding branding) {
         ArgumentNullException.ThrowIfNull(branding);
         var crest = branding.Crest with { StartingPresetId = null };
@@ -201,6 +201,16 @@ public sealed class SpaceHouse {
             && branding.ThemeMode == Look.ThemeMode
             && (Look.ThemeMode == SpaceThemeMode.Gradient || branding.BannerPattern == Look.BannerPattern)
             && crest == Look.Crest;
+    }
+
+    /// The house's arms as `branding` would wear them for its icon, and whether it draws those arms now,
+    /// wherever they started.
+    internal StarterCrestTile StarterCrest(SpaceBranding branding) {
+        var edit = new HouseCrestEdit(this);
+        var wearing = edit.Apply(branding);
+        bool isWorn = branding.IconStyle == SpaceIconStyle.LayeredCrest
+            && branding.Crest with { StartingPresetId = null } == wearing.Crest with { StartingPresetId = null };
+        return new(this, edit, wearing.Painted(), isWorn);
     }
 
     /// `branding` starting over from the house as a template, a full

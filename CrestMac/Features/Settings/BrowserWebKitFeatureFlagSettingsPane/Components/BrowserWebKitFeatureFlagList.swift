@@ -294,11 +294,6 @@ private final class FeatureFlagRowCell: NSTableCellView {
     private static let keyFont = NSFont.monospacedSystemFont(ofSize: NSFont.smallSystemFontSize - 1, weight: .regular)
     private static let chevronImage = NSImage(
         systemSymbolName: "chevron.up.chevron.down", accessibilityDescription: nil)
-    private static let truncatingParagraph: NSParagraphStyle = {
-        let style = NSMutableParagraphStyle()
-        style.lineBreakMode = .byTruncatingTail
-        return style
-    }()
     private static let wrappingParagraph: NSParagraphStyle = {
         let style = NSMutableParagraphStyle()
         style.lineBreakMode = .byWordWrapping

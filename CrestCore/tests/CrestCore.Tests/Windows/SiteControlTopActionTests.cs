@@ -2,6 +2,8 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.StorageFixtures;
+
 using SiteAction = CrestCore.Contracts.SiteControlAction;
 
 namespace CrestCore.Tests;
@@ -9,7 +11,7 @@ namespace CrestCore.Tests;
 /// The actions on top of Site Controls are device state: one to four, each
 /// offered on the device and none twice, kept by the device store across a
 /// relaunch and published at launch.
-public sealed partial class BrowserContractsTests {
+public sealed class SiteControlTopActionTests {
     private static IReadOnlyList<SiteAction> TopActions(IReadOnlyList<Change> changes) =>
         Assert.Single(changes.OfType<SiteControlTopActionsChanged>()).TopActions.Actions;
 

@@ -9,8 +9,6 @@ struct BrowserSettingsCorePage: View {
     let openSpace: ((UUID, SettingsSpaceTab) -> Void)?
     let surfaces: BrowserSettingsSurfaceViews
     let wrapsForm: Bool
-    let hidesSpaceLock: Bool
-    let hidesSpaceBrowsingLinks: Bool
 
     @State private var presenter: BrowserSettingsPagePresenter
 
@@ -23,17 +21,13 @@ struct BrowserSettingsCorePage: View {
         surfaces: BrowserSettingsSurfaceViews,
         openDestination: @escaping (SettingsDestination) -> Void = { _ in },
         openSpace: ((UUID, SettingsSpaceTab) -> Void)? = nil,
-        wrapsForm: Bool = true,
-        hidesSpaceLock: Bool = false,
-        hidesSpaceBrowsingLinks: Bool = false
+        wrapsForm: Bool = true
     ) where Question.Answer == SettingsPageContentAnswer {
         self.destination = destination
         self.surfaces = surfaces
         self.openDestination = openDestination
         self.openSpace = openSpace
         self.wrapsForm = wrapsForm
-        self.hidesSpaceLock = hidesSpaceLock
-        self.hidesSpaceBrowsingLinks = hidesSpaceBrowsingLinks
         _presenter = State(initialValue: BrowserSettingsPagePresenter(core: core, question: question))
     }
 
@@ -66,12 +60,7 @@ struct BrowserSettingsCorePage: View {
     }
 
     private var sectionViews: some View {
-        let sections = (presenter.content?.sections ?? []).filter { section in
-            (openSpace != nil || section.section != .spacesPrivacy)
-                && (!hidesSpaceLock || section.section != .spaceLock)
-                && (!hidesSpaceBrowsingLinks || ![.spaceAutofill, .spaceDownloads].contains(section.section))
-        }
-        return ForEach(sections, id: \.section) { section in
+        ForEach(presenter.content?.sections ?? [], id: \.section) { section in
             sectionView(section)
                 .id(section.section)
         }

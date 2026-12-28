@@ -43,12 +43,16 @@ struct BrowserPageNavigationHistory {
     /// asked the page to load again.
     private var nextEntryID: UUID?
 
+    var currentItem: WKBackForwardListItem? {
+        entries.indices.contains(currentIndex) ? entries[currentIndex] : nil
+    }
+
     /// The page's history as the core keeps it: the entries Back and Forward
     /// reach and the current one, oldest first, and the index of the current
     /// one; nil before anything committed.
     var reported: (entries: [PageHistoryEntry], current: Int)? {
-        guard entries.indices.contains(currentIndex) else { return nil }
-        let listed = backItems + [entries[currentIndex]] + forwardItems
+        guard let currentItem else { return nil }
+        let listed = backItems + [currentItem] + forwardItems
         return (listed.compactMap(entry), backItems.count)
     }
 

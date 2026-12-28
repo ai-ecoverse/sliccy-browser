@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-external-app-questions-follow-page",
+      "category": "fixed",
+      "message": "Questions about opening a link in another app now close with the page that asked.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

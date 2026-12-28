@@ -132,19 +132,9 @@ public sealed class UtilityTimeSection {
     /// The time-section heading for `moment` under `calendar`.
     internal static UtilityTimeHeading Of(DateTimeOffset moment, UtilityCalendar calendar) {
         int daysAgo = calendar.DaysAgo(moment);
-        var section = SectionFor(daysAgo);
+        var section = All.First(section => section.matches(daysAgo));
         return section.describe(section, daysAgo, moment, calendar);
     }
-
-    private static UtilityTimeSection SectionFor(int daysAgo) => daysAgo switch {
-        0 => Today,
-        1 => Yesterday,
-        >= 2 and < DaysInWeek => DaysAgo,
-        >= DaysInWeek and < 2 * DaysInWeek => LastWeek,
-        >= 2 * DaysInWeek and < DaysBeforeMonths => WeeksAgo,
-        >= DaysBeforeMonths => Month,
-        _ => All.First(candidate => candidate.matches(daysAgo))
-    };
 
     /// A section of one local day, headed as `titled` names it from the
     /// section and that day's midday, with the day beside it.

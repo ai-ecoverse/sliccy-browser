@@ -12,10 +12,9 @@ namespace CrestCore.Contracts;
 public sealed class ExtensionMenuAction {
     #region Static Variables
 
-    /// Opens the extension's side panel, where the window can show one.
+    /// Opens the extension's side panel.
     public static readonly ExtensionMenuAction OpenSidePanel = Requesting(name: "openSidePanel", MenuLabel.OpenSidePanel,
-        symbol: "sidebar.right", subject => new OpenExtensionSidePanel(subject.SpaceId, subject.ExtensionId),
-        offers: subject => subject.Scope.Platform.SupportsExtensionSidePanels);
+        symbol: "sidebar.right", subject => new OpenExtensionSidePanel(subject.SpaceId, subject.ExtensionId));
 
     /// Opens the extension's own settings page, while it is on.
     public static readonly ExtensionMenuAction ExtensionSettings = Opening(name: "extensionSettings", MenuLabel.ExtensionSettings,
@@ -81,14 +80,14 @@ public sealed class ExtensionMenuAction {
     private readonly Func<ExtensionMenuSubject, bool> allows;
 
     /// What choosing the row does, in the turn it was chosen in.
-    private readonly Action<ExtensionMenuSubject, MenuTurn> perform;
+    private readonly Action<ExtensionMenuSubject, CommandTurn> perform;
 
     #endregion
 
     #region Constructors
 
     private ExtensionMenuAction(string name, MenuLabel label, string symbol, Func<ExtensionMenuSubject, bool> offers,
-        Func<ExtensionMenuSubject, bool> allows, Action<ExtensionMenuSubject, MenuTurn> perform) {
+        Func<ExtensionMenuSubject, bool> allows, Action<ExtensionMenuSubject, CommandTurn> perform) {
         Name = name;
         Label = label;
         Symbol = symbol;
@@ -115,7 +114,7 @@ public sealed class ExtensionMenuAction {
 
     /// Does what choosing the row asks, when `subject`'s menu still holds it
     /// enabled.
-    internal void Run(ExtensionMenuSubject subject, MenuTurn turn) {
+    internal void Run(ExtensionMenuSubject subject, CommandTurn turn) {
         if (offers(subject) && allows(subject)) perform(subject, turn);
     }
 
@@ -125,8 +124,8 @@ public sealed class ExtensionMenuAction {
 
     /// A row that asks the platform for the action `action` makes.
     private static ExtensionMenuAction Requesting(string name, MenuLabel label, string symbol,
-        Func<ExtensionMenuSubject, PlatformAction> action, Func<ExtensionMenuSubject, bool> offers) =>
-        new(name, label, symbol, offers, _ => true, (subject, turn) => turn.Request(action(subject)));
+        Func<ExtensionMenuSubject, PlatformAction> action, Func<ExtensionMenuSubject, bool>? offers = null) =>
+        new(name, label, symbol, offers ?? (_ => true), _ => true, (subject, turn) => turn.Request(action(subject)));
 
     /// A row that makes `change` to the extension and has the toolbar follow
     /// it. A row is offered only while the Space's extensions may change, and
@@ -144,7 +143,7 @@ public sealed class ExtensionMenuAction {
         Func<ExtensionMenuSubject, string> address, Func<ExtensionMenuSubject, bool> offers) {
         OpenTab Open(ExtensionMenuSubject subject, Guid tabId) => new(subject.Scope.WorkspaceId, subject.WindowId, subject.SpaceId,
             tabId, new TabContent(address(subject), View: null, Title: null), TabPlacement.Current, AfterTabId: null, Shows: true,
-            PlacesAsNewTab: true, SavesInSavedFolder: false);
+            TabOpening.Link);
         return new(name, label, symbol, offers, subject => subject.Scope.Allows(Open(subject, MenuSpace.CheckIds.Next())),
             (subject, turn) => turn.TryCommit(Open(subject, turn.App.Ids.Next()), announces: false));
     }

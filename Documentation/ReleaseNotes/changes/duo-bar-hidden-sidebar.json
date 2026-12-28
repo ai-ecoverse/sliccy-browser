@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "duo-bar-hidden-sidebar",
+      "category": "fixed",
+      "message": "On an open iPhone Duo without a window border, a bar above or below the page keeps its full height when you hide the sidebar, so its buttons and Spaces no longer run onto the page.",
+      "platforms": ["ios"]
+    }
+  ]
+}

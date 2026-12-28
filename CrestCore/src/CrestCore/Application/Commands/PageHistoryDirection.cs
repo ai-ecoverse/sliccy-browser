@@ -3,14 +3,14 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// Which way a page history command steps: back one entry or forward one entry,
-/// each carrying its step offset and the rule that permits stepping in a turn.
+/// each carrying its step offset and the rule that permits stepping.
 internal sealed class PageHistoryDirection {
     #region Static Variables
 
     internal static readonly PageHistoryDirection Back = new(
         offset: -1,
-        canStep: (page, run) => page.Live.CanGoBack
-            && (page.History.CanGoBack || page.OpenerTabId is null || run.App.ClosePreparations.Underway is null));
+        canStep: (page, app) => page.Live.CanGoBack
+            && (page.History.CanGoBack || page.OpenerTabId is null || app.ClosePreparations.Underway is null));
 
     internal static readonly PageHistoryDirection Forward = new(
         offset: 1,
@@ -23,13 +23,13 @@ internal sealed class PageHistoryDirection {
     #region Variables
 
     private readonly int offset;
-    private readonly Func<CommandPage, CommandExecution, bool> canStep;
+    private readonly Func<CommandPage, CrestApp, bool> canStep;
 
     #endregion
 
     #region Constructors
 
-    private PageHistoryDirection(int offset, Func<CommandPage, CommandExecution, bool> canStep) {
+    private PageHistoryDirection(int offset, Func<CommandPage, CrestApp, bool> canStep) {
         this.offset = offset;
         this.canStep = canStep;
     }
@@ -38,11 +38,13 @@ internal sealed class PageHistoryDirection {
 
     #region Actions - Stepping
 
+    /// Whether the command page at `place` has an entry this way to step to.
+    internal bool CanStep(CommandPlace place) => place.CommandPage is { } page && canStep(page, place.App);
+
     /// Steps the command page's history in this direction when the page's live
     /// state allows it.
-    internal void Step(CommandExecution run) {
-        if (run.CommandPage is not { } page || !canStep(page, run)) return;
-        run.CommitPage(new StepHistory(page.Id, offset));
+    internal void Step(CommandTurn turn) {
+        if (turn.Place.CommandPage is { } page && CanStep(turn.Place)) turn.Commit(new StepHistory(page.Id, offset));
     }
 
     #endregion

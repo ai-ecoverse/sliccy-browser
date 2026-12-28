@@ -35,10 +35,15 @@ internal sealed class DeviceAdoption {
     /// How Crest looks on this device, which each platform kept on its own
     /// before the core kept it.
     public static readonly DeviceAdoption DeviceAppearance = new(marker: "device-appearance", olderBuildsRead: false);
+    /// The full widget look earlier releases saved along with any other choice
+    /// about the look of Crest, which on a device that starts compact never
+    /// meant the person picked it.
+    public static readonly DeviceAdoption WidgetLook = new(marker: "widget-look", olderBuildsRead: false);
 
     public static IReadOnlyList<DeviceAdoption> All { get; } =
         [WindowRecords, SitePermissions, Shortcuts, LinkPreferences, CloudTransport, SetupDraft, SetupCompletion, OpenWindows,
-            ShiftedDigitShortcuts, PageZoom, BackgroundPageActivity, HighFrameRate, CloudSyncEnabled, SpaceDownloads, DeviceAppearance];
+            ShiftedDigitShortcuts, PageZoom, BackgroundPageActivity, HighFrameRate, CloudSyncEnabled, SpaceDownloads, DeviceAppearance,
+            WidgetLook];
 
     #endregion
 

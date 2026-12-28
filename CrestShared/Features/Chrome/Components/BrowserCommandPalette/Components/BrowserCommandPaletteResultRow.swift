@@ -43,7 +43,7 @@ struct BrowserCommandPaletteResultRow: View, Equatable {
                     namesKind: namesKind
                 )
 
-                Image(systemName: isSelected ? selectedOpening.symbol : "arrow.right")
+                Image(systemName: isSelected ? selectedOpening.symbol : "arrow.forward")
                     .foregroundStyle(.secondary)
                     .contentTransition(.symbolEffect(.replace))
             }

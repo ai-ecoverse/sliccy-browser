@@ -4,13 +4,15 @@ extension BrowserPagePool {
     // MARK: - Actions - Space Selection
 
     /// Entering a Space restores resident cards, but does not open its
-    /// remembered unloaded tabs on the person's behalf.
+    /// remembered unloaded tabs on the person's behalf. A tab the window came
+    /// to the Space for does open.
     func selectSpace(accessController: BrowserSpaceAccessController) {
         guard let space = browser.shownSpace, !accessController.isLocked(space) else {
             deactivatePagePresentation()
             return
         }
-        if browser.consumeMovedTabActivation() || restoreAutomaticallyFloatedVideo(in: space) {
+        let cameForTab = browser.cameForTab
+        if !cameForTab, restoreAutomaticallyFloatedVideo(in: space) {
             select()
             return
         }
@@ -18,7 +20,7 @@ extension BrowserPagePool {
             leavePagePresentation()
             return
         }
-        if requiresStartPageOnEntry(to: space) {
+        if !cameForTab, requiresStartPageOnEntry(to: space) {
             browser.presentStartPageForSpaceEntry()
             leavePagePresentation()
         } else if tab.surface == .startPage && browser.cards(in: space).count < 2 {

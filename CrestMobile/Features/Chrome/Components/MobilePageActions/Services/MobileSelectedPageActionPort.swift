@@ -149,10 +149,6 @@ struct MobileSelectedPageActionPort {
         pages.resetZoom()
     }
 
-    func allowAutomaticPopupsForBlockedSite() {
-        activePage?.allowAutomaticPopupsForBlockedSite()
-    }
-
     @discardableResult
     func copyPageLink() -> Bool {
         guard isAvailable else { return false }
@@ -174,8 +170,8 @@ struct MobileSelectedPageActionPort {
     /// Shares the active page's link from the share sheet, which points at
     /// `source`, a frame in the window, where it shows as a popover.
     func sharePage(from source: CGRect?) {
-        guard let url = activePage?.linkToCopy?.url else { return }
-        MobileBrowserDialogPresenter.present(
+        guard let page = activePage, let url = page.linkToCopy?.url else { return }
+        page.dialogPresenter.present(
             UIActivityViewController(activityItems: [url], applicationActivities: nil), from: source,
             fallback: {})
     }
@@ -189,11 +185,11 @@ struct MobileSelectedPageActionPort {
         activePage?.addToHomeScreen(from: source)
     }
 
-    func exportPDF(to destination: MobileBrowserFileExportDestination) {
+    func exportPDF(to destination: DownloadDestination) {
         activePage?.exportPDF(to: destination)
     }
 
-    func exportWebArchive(to destination: MobileBrowserFileExportDestination) {
+    func exportWebArchive(to destination: DownloadDestination) {
         activePage?.exportWebArchive(to: destination)
     }
 

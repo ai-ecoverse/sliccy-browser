@@ -3,9 +3,8 @@ using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
-/// A row of a folder's or group's menu, as the Mac's
-/// `BrowserFolderOrganizationMenuContent` offers it, worded and offered as
-/// the folder's kind says (`BrowserFolderKind`): a group holds no folders and
+/// A row of a folder's or group's menu, worded and offered as the
+/// folder's kind says (`FolderKind`): a group holds no folders and
 /// sits in none, so it offers neither. Each row carries its label and symbol,
 /// whether it destroys what it acts on, when the folder offers it, when it can
 /// run, and what choosing it does; a row that commits an intent is enabled
@@ -43,7 +42,7 @@ public sealed partial class FolderMenuAction {
     private readonly Func<FolderMenuSubject, bool> allows;
 
     /// What choosing the row does, in the turn it was chosen in.
-    private readonly Action<FolderMenuSubject, MenuTurn> perform;
+    private readonly Action<FolderMenuSubject, CommandTurn> perform;
 
     #endregion
 
@@ -55,12 +54,12 @@ public sealed partial class FolderMenuAction {
         All = [
             NewNestedFolder, RenameFolder, RenameGroup, FolderIcon, FolderColor, GroupColor, ConvertToGroup, ConvertToFolder,
             MoveToSavedTabs, MoveGroupToSavedTabs, MoveToCurrentTabs, MoveToTopLevel, ArchiveTabs, DeleteFolder, Ungroup,
-            AddToSelection, SelectAllItems, UnloadAllTabs
+            AddToSelection, SelectAllItems, UnloadAllTabs, Select
         ];
     }
 
     private FolderMenuAction(string name, MenuLabel label, string symbol, Func<FolderMenuSubject, bool> offers,
-        Func<FolderMenuSubject, bool> allows, Action<FolderMenuSubject, MenuTurn> perform, bool isDestructive = false,
+        Func<FolderMenuSubject, bool> allows, Action<FolderMenuSubject, CommandTurn> perform, bool isDestructive = false,
         bool announces = false) {
         Name = name;
         Label = label;
@@ -90,7 +89,7 @@ public sealed partial class FolderMenuAction {
 
     /// Does what choosing the row asks, when `subject`'s menu still holds it
     /// enabled, or, for a row that announces, says why the core refuses it.
-    internal void Run(FolderMenuSubject subject, MenuTurn turn) {
+    internal void Run(FolderMenuSubject subject, CommandTurn turn) {
         if (offers(subject) && (announces || allows(subject))) perform(subject, turn);
     }
 

@@ -1,6 +1,7 @@
 import type { Attachment } from "svelte/attachments";
 
-import { motion, spacing } from "@crest/design";
+import { DesignSpacing } from "@crest/contracts";
+import { motion } from "@crest/design";
 
 import type { PresenceOptions } from "../../../animation/MotionTypes";
 import { Timed } from "../../../animation/Timed";
@@ -33,7 +34,7 @@ export class SheetModel {
     /** The system sheet's descent, approximated using Crest's floating pane motion. */
     public static get presence(): PresenceOptions {
         return {
-            pose: { opacity: 0, y: -spacing.medium },
+            pose: { opacity: 0, y: -DesignSpacing.medium.points },
             timing: Timed.reducesMotion() ? motion.hover : motion.floatingPane,
         };
     }

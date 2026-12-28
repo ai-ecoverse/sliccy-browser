@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "address-suggestions-country-order",
+      "category": "fixed",
+      "message": "Saved addresses list the city, region and postal code in the order their country writes them, such as Portland, OR 97201.",
+      "platforms": ["mac", "ios", "windows"]
+    },
+    {
+      "id": "web-store-installed-spaces-count",
+      "category": "fixed",
+      "message": "Installing an extension in one other Space now says “1 additional Space”.",
+      "platforms": ["mac", "windows"]
+    },
+    {
+      "id": "crest-studio-edge-color",
+      "category": "fixed",
+      "message": "Crest Studio shows the Edge color only for a crest that has an edge, instead of sending you to a step that can’t add one.",
+      "platforms": ["mac", "ios", "windows"]
+    }
+  ]
+}

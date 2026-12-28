@@ -44,8 +44,9 @@ struct BrowserPageLoadingPresentation: NSViewRepresentable {
         let accent = spaceAccent ?? CrestBrandTheme.accent(colorScheme)
         let shimmer =
             colorScheme == .dark
-            ? accent.opacity(0.065)
-            : CrestBrandPalette.paper.mix(with: accent, by: 0.03, in: .device).opacity(0.68)
+            ? accent.opacity(DesignOpacity.pageLoadingShimmerDark)
+            : CrestBrandPalette.paper.mix(with: accent, by: DesignOpacity.pageLoadingShimmerLightTint, in: .device)
+                .opacity(DesignOpacity.pageLoadingShimmerLight)
         let phase = phase
         let appearance = BrowserPageLoadingCoverView.Appearance(
             canvas: CrestBrandTheme.canvas.resolve(in: context.environment).cgColor,

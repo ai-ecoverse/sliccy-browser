@@ -1,0 +1,52 @@
+{
+  "entries": [
+    {
+      "id": "click-right-after-dropping-tile",
+      "category": "fixed",
+      "message": "A click right after you drop an extension’s tile or a Site Controls action in its new place now goes through.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "site-controls-drag-right-to-left",
+      "category": "fixed",
+      "message": "In a right-to-left window, dragging an action or an extension in Site Controls picks up the one under the pointer and keeps it there.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "layout-editor-sides-while-carrying-tabs",
+      "category": "fixed",
+      "message": "Carrying your open tabs to the other side in Customize Layout keeps both sides at their widths until you drop them, so nothing is covered or cut off on the way.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "layout-editor-widest-sidebar",
+      "category": "fixed",
+      "message": "In Customize Layout, a wide sidebar’s edge stays under the pointer as you drag it, and the sidebar can be as wide there as in the window.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "layout-editor-undo-while-dragging",
+      "category": "fixed",
+      "message": "Undo in Customize Layout while you’re dragging something puts it back where it was, instead of refusing it once you drop it.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "layout-editor-badge-while-sizing",
+      "category": "fixed",
+      "message": "The remove badge stays on a piece’s corner while you size the piece in Customize Layout.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "layout-preset-pictures-narrow-window",
+      "category": "fixed",
+      "message": "The small pictures of the layout presets no longer have their marks cut off at the edge in a narrow window.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "layout-answers-from-core",
+      "category": "internal",
+      "message": "The window’s layout, the frames Customize Layout draws and the place a dragged tile, action or split card lands come from the shared core, asked once and kept until something changes.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

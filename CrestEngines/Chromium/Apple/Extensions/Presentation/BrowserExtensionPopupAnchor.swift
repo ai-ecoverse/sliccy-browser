@@ -14,6 +14,9 @@ final class BrowserExtensionPopupAnchor {
     private weak var sourceWindow: NSWindow?
     private weak var sourceView: NSView?
     private let fallbackOffset: CGPoint
+    /// The size of the control the popup opens from, centred on
+    /// `screenPoint`; zero for a point.
+    private let controlSize: CGSize
 
     // MARK: - Initializers
 
@@ -22,12 +25,25 @@ final class BrowserExtensionPopupAnchor {
         self.sourceWindow = sourceWindow
         sourceView = nil
         fallbackOffset = .zero
+        controlSize = .zero
+    }
+
+    /// Opens from a control's whole frame on screen, so the popup stands
+    /// below it, or above it where there is no room below, as it does from a
+    /// pinned extension's cell.
+    init(screenFrame: CGRect, sourceWindow: NSWindow?) {
+        screenPoint = CGPoint(x: screenFrame.midX, y: screenFrame.midY)
+        self.sourceWindow = sourceWindow
+        sourceView = nil
+        fallbackOffset = .zero
+        controlSize = screenFrame.size
     }
 
     init(sourceView: NSView) {
         self.sourceView = sourceView
         sourceWindow = sourceView.window
         fallbackOffset = .zero
+        controlSize = .zero
         guard let window = sourceView.window else {
             screenPoint = CGPoint(
                 x: sourceView.bounds.midX,
@@ -44,12 +60,14 @@ final class BrowserExtensionPopupAnchor {
         screenPoint: CGPoint,
         sourceWindow: NSWindow?,
         sourceView: NSView?,
-        fallbackOffset: CGPoint
+        fallbackOffset: CGPoint,
+        controlSize: CGSize
     ) {
         self.screenPoint = screenPoint
         self.sourceWindow = sourceWindow
         self.sourceView = sourceView
         self.fallbackOffset = fallbackOffset
+        self.controlSize = controlSize
     }
 
     // MARK: - Actions - Presentation
@@ -65,7 +83,8 @@ final class BrowserExtensionPopupAnchor {
             fallbackOffset: CGPoint(
                 x: fallbackOffset.x + dx,
                 y: fallbackOffset.y + dy
-            )
+            ),
+            controlSize: controlSize
         )
     }
 
@@ -88,7 +107,8 @@ final class BrowserExtensionPopupAnchor {
             ),
             sourceWindow: window,
             sourceView: nil,
-            fallbackOffset: .zero
+            fallbackOffset: .zero,
+            controlSize: controlSize
         )
     }
 
@@ -119,6 +139,12 @@ final class BrowserExtensionPopupAnchor {
                 fromScreen: adjustedScreenPoint
             ) ?? adjustedScreenPoint
         let interactionPoint = hostView.convert(windowPoint, from: nil)
+        if controlSize != .zero, hostView.bounds.contains(interactionPoint) {
+            let frame = CGRect(
+                x: interactionPoint.x - controlSize.width / 2, y: interactionPoint.y - controlSize.height / 2,
+                width: controlSize.width, height: controlSize.height)
+            return (hostView, frame)
+        }
         return (
             hostView,
             Self.anchorRect(

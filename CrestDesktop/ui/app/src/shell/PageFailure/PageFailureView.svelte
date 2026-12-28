@@ -1,7 +1,8 @@
 <script lang="ts">
-    import { DesignGlyph } from "@crest/contracts";
+    import { BrowserCommand, DesignGlyph } from "@crest/contracts";
 
     import { Presence } from "../../animation/Presence";
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { PageFailureModel } from "./PageFailureModel.svelte";
     import type { PageFailureSubject } from "./PageFailureSubject";
@@ -15,10 +16,13 @@
     let {
         subject,
         passive,
+        keysActHere,
         element = $bindable(),
     }: {
         subject: PageFailureSubject;
         passive: boolean;
+        /** Whether the window's keys act on the page that failed. */
+        keysActHere: boolean;
         element?: HTMLElement;
     } = $props();
 
@@ -73,9 +77,10 @@
                 <button
                     type="button"
                     class="action"
-                    title={model.backHint}
+                    {...{ "aria-description": model.backHint }}
                     data-testid="navigation-failure-back"
                     onclick={() => model.goBack()}
+                    {@attach CommandTooltip.of(() => ({ command: BrowserCommand.back, showsKeys: keysActHere }))}
                 >
                     <SymbolIcon name="chevron.backward" size={DesignGlyph.menu.size} strokeWidth={2} />
                     {model.backTitle}
@@ -85,9 +90,10 @@
             <button
                 type="button"
                 class="action primary"
-                title={model.retryHint}
+                {...{ "aria-description": model.retryHint }}
                 data-testid="navigation-failure-retry"
                 onclick={() => model.retry()}
+                {@attach CommandTooltip.of(() => ({ command: BrowserCommand.reloadPage, showsKeys: keysActHere }))}
             >
                 <SymbolIcon name="arrow.clockwise" size={DesignGlyph.menu.size} strokeWidth={2} />
                 {model.retryTitle}
@@ -115,15 +121,12 @@
 
 <style>
     .page-failure {
-        --failure-accent: light-dark(rgb(var(--crest-accent-light)), rgb(var(--crest-accent-dark)));
-        --failure-ink: light-dark(rgb(var(--crest-text-display-light)), rgb(var(--crest-text-display-dark)));
-        --failure-secondary: light-dark(rgb(var(--crest-text-secondary-light)), rgb(var(--crest-text-secondary-dark)));
-        --failure-card: light-dark(rgb(var(--crest-surface-light)), rgb(var(--crest-surface-dark)));
+        --failure-card: var(--crest-surface);
         position: absolute;
         inset: 0;
         overflow: auto;
-        background: light-dark(rgb(var(--crest-canvas-light)), rgb(var(--crest-canvas-dark)));
-        color: var(--failure-ink);
+        background: var(--crest-canvas);
+        color: var(--crest-text-display);
         font-family: var(--crest-font-system);
         -webkit-app-region: no-drag;
     }
@@ -145,10 +148,10 @@
         border-radius: var(--crest-space-extraLarge);
         background: color-mix(
             in srgb,
-            var(--failure-accent) calc(var(--crest-opacity-failure-plate) * 100%),
+            var(--crest-accent) calc(var(--crest-opacity-failure-plate) * 100%),
             transparent
         );
-        color: var(--failure-accent);
+        color: var(--crest-accent);
     }
 
     .headline {
@@ -165,14 +168,14 @@
     .message {
         margin: 0;
         font: var(--crest-type-body);
-        color: var(--failure-secondary);
+        color: var(--crest-text-secondary);
     }
 
     .code {
         margin: 0;
         font: var(--crest-type-note);
         font-family: var(--crest-font-mono);
-        color: var(--failure-secondary);
+        color: var(--crest-text-secondary);
         user-select: text;
     }
 
@@ -201,7 +204,7 @@
     .suggestion :global(.suggestion-mark) {
         flex: none;
         margin-top: var(--crest-layout-hairline);
-        color: var(--failure-accent);
+        color: var(--crest-accent);
     }
 
     .actions {
@@ -224,7 +227,7 @@
         padding: var(--crest-space-extraSmall) var(--crest-space-large);
         border-radius: var(--crest-radius-control);
         background: var(--failure-card);
-        color: var(--failure-ink);
+        color: var(--crest-text-display);
         font: var(--crest-type-control-title);
     }
 
@@ -237,12 +240,12 @@
     }
 
     .action.primary {
-        --failure-card: light-dark(rgb(var(--crest-action-light)), rgb(var(--crest-action-dark)));
+        --failure-card: var(--crest-action);
         color: var(--crest-paper);
     }
 
     .action:focus-visible {
-        outline: var(--crest-layout-focus-ring) solid var(--failure-accent);
+        outline: var(--crest-layout-focus-ring) solid var(--crest-accent);
         outline-offset: var(--crest-layout-hairline);
     }
 
@@ -262,7 +265,7 @@
 
     dt {
         font: var(--crest-type-note);
-        color: var(--failure-secondary);
+        color: var(--crest-text-secondary);
     }
 
     dd {

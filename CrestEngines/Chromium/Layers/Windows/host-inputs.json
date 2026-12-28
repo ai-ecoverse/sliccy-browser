@@ -1,7 +1,7 @@
 {
   "chrome/BUILD.gn": {
-    "after": "808842240fa834082d8776bad075ca9f8ad3b137cdc61ee0beb78a40ce358e41",
-    "before": "a25e3c988c47addf35c3c3a6763878d468062ec638bf0363f08e16748273424b"
+    "after": "2d47c0c8ae2a4dd72a588fde8e384b5852a34ef03d78386752a9b6c8c2ab95c4",
+    "before": "c95d74dbadd77b5804febde378159ab49a6addba10d3c1d781b6cde50ccd6bb0"
   },
   "chrome/app/chrome_dll.rc": {
     "after": "c298aefb419e23ae77714aa89f8594f075041d531898906201e7a8401390bdd6",
@@ -16,12 +16,12 @@
     "before": "dd4656b830543156fef25a2670da8ea69e8857d0ef242a767ca870f5d9dc110f"
   },
   "chrome/browser/BUILD.gn": {
-    "after": "8fcc4309defb9bc17c446ec2a6790e2e42fdfa7c1f0083fe7f28da65c6371be0",
-    "before": "47e1d444c0f6cc404d0caa71affb591751b5b582e99c8ab89637b0e072d31d15"
+    "after": "1ee7179bafdef6b104917b1a89341e1db0e8138bc7c3d261706a4d36ca3c4bad",
+    "before": "d22cf1ccd523477b9313b9f41feeea20548f83302f04f588ecdc7368617f68d9"
   },
   "chrome/browser/chrome_content_browser_client.cc": {
-    "after": "cf496cb931ff3b7cd30a0868f536851b2d998baea43d7d65eff944b2bfb44d01",
-    "before": "bf8a24340cb708ae29ac3683c934037dc899098c73306d7b4ac4bad6ac494150"
+    "after": "61ff5a4b273bf5ac60cd5f862ae1cb1732439fb490ca3e7e5af67937bf715d6c",
+    "before": "ddfbb224d417bf4a82d9b5eada6961085313b4cea0edb3d0f5bd363c5bbd0f25"
   },
   "chrome/browser/download/download_status_updater_win.cc": {
     "after": "bf7cc99ee3c499e6367cd15aa4b0fa3f71a73d878be0676cf2c3944b6b5d5ab4",
@@ -50,5 +50,9 @@
   "chrome/install_static/chromium_install_modes.h": {
     "after": "6b6d5a71c5ced47ccdf9bc48d6c0e1cd2b034cf3c7d6bbd265ef81e4ef497887",
     "before": "f1e173ce85627969b995e1844a9260d31aef8f4b27ccdca9ac728b60c4f23cd1"
+  },
+  "content/browser/renderer_host/legacy_render_widget_host_win.cc": {
+    "after": "c9846df07bd6c3bc2073a84b49f0d00282922017ba4da6fe74fc44fd6383925f",
+    "before": "0504f835986ebeb00fa947b9540c01483387d0df47327d29961664333a73e6ee"
   }
 }

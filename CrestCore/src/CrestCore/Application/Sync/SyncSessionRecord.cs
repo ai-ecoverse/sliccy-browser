@@ -36,7 +36,7 @@ internal sealed record SyncSessionRecord(SyncRecordKind Kind, Guid Id, Guid Spac
         } else if (type == SyncPayloadType.Archive) {
             prepared[StoredSessionCodec.Key.Tab] = ReadTab(value[StoredSessionCodec.Key.Tab]!.AsObject());
             prepared[StoredSessionCodec.Key.Reason] =
-                ArchiveReason.Named(value[StoredSessionCodec.Key.Reason]?.GetValue<string>())?.Name ?? ArchiveReason.Closed.Name;
+                ArchiveReason.Known(value[StoredSessionCodec.Key.Reason]?.GetValue<string>()).Name;
         }
         return type.Read(new SyncPayloadReader(prepared, SyncPayloadForm.Journal));
     }

@@ -9,7 +9,7 @@ namespace CrestCore.Contracts;
 public sealed record ChooseImportDestination(Guid SourceSpaceId, Guid? DestinationSpaceId) : SetupFlowIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) => device.ReviseFlow(turn.Changes, (flow, session) =>
+    internal override void Apply(Device device, CoreTurn turn) => device.ReviseFlow(turn.Changes, (flow, session) =>
         Device.Editing(flow, review => review.ChoosingDestination(SourceSpaceId, DestinationSpaceId, session, flow.Look)));
 
     #endregion

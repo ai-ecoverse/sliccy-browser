@@ -1,13 +1,19 @@
 import { MediaQuery } from "svelte/reactivity";
 
-import { SpaceBannerPattern, type SpaceBranding, type SpacePaint } from "@crest/contracts";
+import {
+    type BannerOpacity,
+    BannerSetting,
+    SpaceBannerPattern,
+    type SpaceBranding,
+    type SpacePaint,
+} from "@crest/contracts";
 
 import { BannerField } from "./BannerField";
 
 /**
- * Accessibility-aware opacity, readability fade, grain strength and SVG field
- * for `BannerLayers`, matching the Mac's `BrowserSpaceBannerBackground`
- * readability and strength rules from `SpaceBannerPattern`.
+ * What `BannerLayers` draws on this device: the opacities the core gives a
+ * paint for the device's accessibility settings, the grain's strength, which
+ * is this platform's own, and the SVG field.
  */
 export class BannerAppearance {
     // #region Static Variables
@@ -23,6 +29,16 @@ export class BannerAppearance {
     private readonly moreContrast: MediaQuery;
     private readonly gradientId: string;
 
+    /** The device's transparency and contrast settings, as the core names the two together. */
+    private readonly setting = $derived.by(
+        () =>
+            BannerSetting.all.find(
+                (setting) =>
+                    setting.reducesTransparency === this.reducedTransparency.current &&
+                    setting.increasesContrast === this.moreContrast.current,
+            ) ?? BannerSetting.standard,
+    );
+
     // #endregion
 
     // #region Constructors
@@ -37,24 +53,9 @@ export class BannerAppearance {
 
     // #region Actions - Layers
 
-    /** The SVG field opacity for `branding`. */
-    public fieldOpacity(branding: SpaceBranding): number {
-        return this.reducedTransparency.current
-            ? Math.max(branding.bannerStrength, SpaceBannerPattern.reducedTransparencyMinimumStrength)
-            : branding.bannerStrength;
-    }
-
-    /** The readability veil opacity for `branding`, using `shownFade` when dimmed. */
-    public fade(branding: SpaceBranding, shownFade: number | undefined): number {
-        const base = shownFade ?? branding.readabilityFade;
-        const configured = this.reducedTransparency.current
-            ? Math.max(base, SpaceBannerPattern.reducedTransparencyMinimumFade)
-            : base;
-        const bonus = this.moreContrast.current ? SpaceBannerPattern.increasedContrastFadeBonus : 0;
-        return Math.min(
-            configured * SpaceBannerPattern.readabilityFadeFactor + bonus,
-            SpaceBannerPattern.maximumReadabilityFade,
-        );
+    /** How strongly `paint`'s banner draws its colors and its veil, as the core works out for this device's settings. */
+    public opacity(paint: SpacePaint): BannerOpacity {
+        return paint.banner.find((opacity) => opacity.setting === this.setting) ?? paint.banner[0];
     }
 
     /** The grain overlay opacity for `branding`. */

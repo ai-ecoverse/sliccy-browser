@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record ChoosePrivateSearch(string ProviderName) : SearchCatalogIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseSearchCatalog(turn.Changes, catalog => catalog.ChoosingPrivate(catalog.Named(ProviderName)
             ?? throw new Rejected(new UnknownSearchEngine(EngineId: null))));
 

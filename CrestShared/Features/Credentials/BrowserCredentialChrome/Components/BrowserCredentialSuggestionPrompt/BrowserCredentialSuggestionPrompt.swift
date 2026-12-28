@@ -76,7 +76,7 @@ struct BrowserCredentialSuggestionPrompt: View {
     private func fill(_ descriptor: CredentialDescriptor) {
         Task { @MainActor in
             do {
-                let credential = try await browser.credentialToFill(id: descriptor.id, in: port.spaceID)
+                let credential = try await browser.passwords.credentialToFill(id: descriptor.id, in: port.spaceID)
                 try await port.fill(credential, request.id)
             } catch {
                 fillErrorMessage = String(localized: BrowserCredentialFillError.message(for: error))

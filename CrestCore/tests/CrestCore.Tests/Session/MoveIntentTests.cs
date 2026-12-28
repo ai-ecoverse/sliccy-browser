@@ -5,12 +5,16 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
 /// Moving one tab to another Space, and to another window: which workspace
 /// holds it afterwards, what each window shows, what is on disk when the
 /// intent returns, and the boundaries a tab never crosses.
-public sealed partial class BrowserContractsTests {
+public sealed class MoveIntentTests {
     [Fact]
     public void AMoveToAnotherWorkspacesWindowIsOnDiskWithItsJournalBeforeItReturnsOrNeitherWorkspaceChanges() {
         using var directory = new StorageDirectory();
@@ -22,7 +26,6 @@ public sealed partial class BrowserContractsTests {
         var (workspace, opened) = TestWorkspaces.OpenStored(app);
         var owner = app.Workspace(workspace);
         var sync = app.StoredSync!;
-        sync.Flush();
         _ = DrainLaunch(app, [.. answered, .. opened]);
         var borrowing = TestWorkspaces.Borrow(app, workspace, document["spaces"]![0]!);
         var borrowed = app.Workspace(borrowing);

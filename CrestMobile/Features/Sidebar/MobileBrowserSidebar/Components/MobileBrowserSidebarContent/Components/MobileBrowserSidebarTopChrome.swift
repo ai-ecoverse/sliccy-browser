@@ -2,10 +2,17 @@ import SwiftUI
 
 struct MobileBrowserSidebarTopChrome: View {
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
+    @Environment(\.mobileCardsHalf) private var cardsHalf
     let configuration: MobileBrowserSidebarContentConfiguration
 
     var body: some View {
-        if configuration.utilityPresentationStyle == .inline {
+        if configuration.utilityPresentationStyle == .inline, cardsHalf?.standsBelowPage == true {
+            MobileFoldedControlsRow(configuration: configuration, port: navigationPort) {
+                addressLine
+            } pageActions: {
+                pageActionsMenu(ink: .primary)
+            }
+        } else if configuration.utilityPresentationStyle == .inline {
             if controlPlacement.movesControlsToToolbar {
                 // The strip's controls are toolbar items; the address field
                 // leads, held off the sidebar's top edge as it is off its
@@ -25,24 +32,26 @@ struct MobileBrowserSidebarTopChrome: View {
                 )
             }
 
-            if let utilitySurface = configuration.context.utilityPresentation
-                .surface
-            {
-                BrowserUtilitySearchToolbar(
-                    surface: utilitySurface,
-                    searchText: configuration.context.utilitySearchText,
-                    morphNamespace: configuration.compactChromeNamespace,
-                    morph: .utilitySearch(spaceID: selectedSpaceID)
-                )
+            addressLine
                 .padding(.horizontal, BrowserSidebarMetrics.layerInset)
                 .padding(.bottom, CrestSpacing.extraSmall)
-                .transition(.opacity.combined(with: .move(edge: .trailing)))
-            } else {
-                BrowserSidebarAddressField(configuration: addressConfiguration)
-                    .modifier(SurfaceToneAppearance())
-                    .padding(.horizontal, BrowserSidebarMetrics.layerInset)
-                    .padding(.bottom, CrestSpacing.extraSmall)
-            }
+        }
+    }
+
+    /// The address field, or the search of the Library that takes its place
+    /// while the sidebar shows it.
+    @ViewBuilder private var addressLine: some View {
+        if let utilitySurface = configuration.context.utilityPresentation.surface {
+            BrowserUtilitySearchToolbar(
+                surface: utilitySurface,
+                searchText: configuration.context.utilitySearchText,
+                morphNamespace: configuration.compactChromeNamespace,
+                morph: .utilitySearch(spaceID: selectedSpaceID)
+            )
+            .transition(.opacity.combined(with: .move(edge: .trailing)))
+        } else {
+            BrowserSidebarAddressField(configuration: addressConfiguration)
+                .modifier(SurfaceToneAppearance())
         }
     }
 
@@ -103,7 +112,7 @@ struct MobileBrowserSidebarTopChrome: View {
     }
 
     @ViewBuilder
-    private func pageActionsMenu(isToolbarItem: Bool = false) -> some View {
+    private func pageActionsMenu(isToolbarItem: Bool = false, ink: Color = .secondary) -> some View {
         if let pageActions = selectedPageActions,
             pageActions.isAvailable
         {
@@ -111,6 +120,7 @@ struct MobileBrowserSidebarTopChrome: View {
                 browser: configuration.context.browser,
                 pages: pageActions,
                 systemImage: "ellipsis.circle",
+                ink: ink,
                 isToolbarItem: isToolbarItem
             )
             .font(CrestTypography.touchControlGlyph)
@@ -157,7 +167,7 @@ struct MobileBrowserSidebarTopChrome: View {
             spaceID: selectedSpaceID,
             spaceHasAddress: spaceHasAddress,
             commandPaletteHandoff: configuration.commandPaletteHandoff,
-            branding: configuration.context.browser.shownSpace.map(\.settings.look)
+            ownAccent: configuration.context.browser.shownSpace?.settings.paint.primary
         )
     }
 

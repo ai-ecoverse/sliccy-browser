@@ -48,7 +48,7 @@ final class BrowserPeekKeyboardMonitorCoordinator: NSObject {
         guard modifierFlags.intersection(disallowedModifiers).isEmpty else {
             return false
         }
-        return keyCode == 53
+        return BrowserShortcutHardwareKeyCode(rawValue: keyCode) == .escape
     }
 
     func stop() {

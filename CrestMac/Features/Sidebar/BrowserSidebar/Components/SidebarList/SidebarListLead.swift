@@ -40,13 +40,7 @@ struct SidebarListLead {
     init(_ tab: TabStateModel, in space: SpaceModel) {
         self.tab = tab
         isPin = tab.placement.isGrid
-        var folderIDs: [UUID] = []
-        var next = isPin ? nil : tab.folderID
-        while let id = next, !folderIDs.contains(id), let folder = space.folders.model(id) {
-            folderIDs.append(id)
-            next = folder.parentID
-        }
-        self.folderIDs = folderIDs
+        folderIDs = isPin ? [] : space.folderChain(from: tab.folderID).map(\.id)
         let splitGroupID = isPin ? nil : tab.splitGroupID
         isSplitMember = splitGroupID != nil
         entryID =

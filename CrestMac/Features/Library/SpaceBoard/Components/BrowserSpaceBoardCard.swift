@@ -16,11 +16,6 @@ enum BrowserSpaceBoardMetrics {
     /// tall as the Space switcher it stands in for.
     static let grabberStripHeight: CGFloat = 34
     static let grabberSize = CGSize(width: 36, height: 5)
-    /// How far past its group's last place, in places, a Sub-Space is pulled
-    /// before it comes out of the group.
-    static let groupBreakaway: CGFloat = 0.6
-    /// How much of the pull past its group a Sub-Space follows until then.
-    static let groupGive: CGFloat = 0.25
     /// How near the board's edge, in points, a carried item scrolls the
     /// board, and how far the board scrolls each frame at the edge itself.
     static let edgeScrollZone: CGFloat = 72
@@ -84,6 +79,9 @@ struct BrowserSpaceBoardCard: View {
         // As the window's sidebar starts its page, so a selected pin's glow
         // has room above it.
         .padding(.top, BrowserTabSelectionGlow.outset)
+        // Its rows end above the strip along the card's foot, as they do
+        // above the Space switcher, whether or not the strip shows.
+        .padding(.bottom, BrowserSpaceBoardMetrics.grabberStripHeight)
         .frame(width: context.cardSize.width, height: context.cardSize.height)
         .overlay {
             if isLocked {
@@ -102,6 +100,8 @@ struct BrowserSpaceBoardCard: View {
             }
         )
         .environment(\.sidebarSpaceActsAsShown, true)
+        // Keys act on the Space the window shows, whichever card they are on.
+        .environment(\.commandKeysActHere, space.id == context.sidebar.browser.selectedSpaceID)
         .environment(\.browserInteractionCapabilities, sidebar.capabilities)
         .environment(context.sidebar.sidebarInteraction)
         .modifier(BrowserSpaceBoardWindowScheme())
@@ -145,7 +145,7 @@ struct BrowserSpaceBoardCard: View {
                 .padding(.horizontal, CrestSpacing.small)
             }
         }
-        .modifier(SpaceColorScheme(branding: space.settings.look))
+        .modifier(SpaceColorScheme(space: space))
         .contextMenu {
             if !isLocked { menu }
         }
@@ -203,7 +203,7 @@ struct BrowserSpaceBoardCard: View {
                 switch press {
                 case .idle:
                     let start = value.startLocation
-                    let pressesRow = rows.restingRows(in: assignment).contains { $0.frame.contains(start) }
+                    let pressesRow = rows.geometry.restingRows(in: assignment).contains { $0.frame.contains(start) }
                     press = drag.isDragging || pressesRow ? .yielding : .waiting
                 case .waiting:
                     guard !drag.isDragging else {
@@ -224,9 +224,9 @@ struct BrowserSpaceBoardCard: View {
     /// Picks the card up with the pointer at `location`.
     private func beginCarrying(at location: CGPoint) {
         context.drag.carry(
-            space.id, at: location, groups: context.groups, stride: context.stride,
-            isRightToLeft: layoutDirection == .rightToLeft, joinsGroups: context.browser.canJoinGroup(space))
-        press = context.drag.carry == nil ? .yielding : .carrying
+            space.id, in: context.browser, at: location, stride: context.stride,
+            isRightToLeft: layoutDirection == .rightToLeft)
+        press = context.drag.isDragging ? .carrying : .yielding
     }
 
     /// Lets the card go where it was carried, where it settles.
@@ -234,12 +234,9 @@ struct BrowserSpaceBoardCard: View {
         let carried = press == .carrying
         press = .idle
         guard carried else { return }
-        let drag = context.drag
-        withAnimation(CrestMotion.collection) {
-            guard let result = drag.end() else { return }
-            context.actions.commit(result.spaceID, placement: result.placement)
-        } completion: {
-            drag.finishSettling()
+        CrestMotion.perform(.collection) {
+            guard let aim = context.drag.end() else { return }
+            context.actions.commit(aim)
         }
     }
 }

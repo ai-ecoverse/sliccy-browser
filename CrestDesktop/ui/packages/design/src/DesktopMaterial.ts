@@ -1,6 +1,6 @@
 import { DesignElevation, SurfaceMaterial } from "@crest/contracts";
 
-/** CSS approximations of CrestSurfaceMaterial and CrestGlassSurface. */
+/** CSS approximations of the materials the Mac draws each SurfaceMaterial with, and of CrestGlassSurface. */
 export class DesktopMaterial {
     // #region Static Variables
 

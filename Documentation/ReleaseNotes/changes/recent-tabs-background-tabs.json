@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "recent-tabs-include-background-tabs",
+      "category": "improved",
+      "message": "Control-Tab now goes to the tabs you opened in the background, the latest first, then back to the page you opened them from, and the recent tabs switcher lists them. Thanks to Dmitriy Markovskiy (@Markovskiy)."
+    }
+  ]
+}

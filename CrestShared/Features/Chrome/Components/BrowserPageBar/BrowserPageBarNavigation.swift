@@ -12,15 +12,12 @@ struct BrowserPageBarNavigation: View {
 
     private static let metrics = BrowserSidebarNavigationControlMetrics.pageBar
 
-    /// The width back and forward take side by side.
-    static var width: CGFloat { metrics.controlSize.width * 2 + metrics.controlSpacing }
-
     // MARK: - Variables
 
     /// The page the controls act on, read at call time.
     let port: BrowserSidebarNavigationPort
-    /// The look of the Space the page belongs to.
-    let branding: SpaceBranding?
+    /// The Space the page belongs to.
+    let space: SpaceModel?
 
     var body: some View {
         HStack(spacing: Self.metrics.controlSpacing) {
@@ -29,6 +26,6 @@ struct BrowserPageBarNavigation: View {
         }
         .labelStyle(.iconOnly)
         .buttonStyle(CrestChromeButtonStyle(controlSize: Self.metrics.controlSize))
-        .modifier(SpaceColorScheme(branding: branding))
+        .modifier(SpaceColorScheme(space: space))
     }
 }

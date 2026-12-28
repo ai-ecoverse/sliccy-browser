@@ -11,7 +11,7 @@ public sealed record ShowSetupPlace(SetupPlace Place) : SetupFlowIntent {
 
     /// Moves the open setup to `Place`, or to the place it gives way to in the
     /// current walk, recording whether the move went back toward the welcome.
-    internal override void Apply(Device device, DeviceTurn turn) => device.ReviseFlow(turn.Changes, (flow, _) => {
+    internal override void Apply(Device device, CoreTurn turn) => device.ReviseFlow(turn.Changes, (flow, _) => {
         if (flow.Phase.HoldsWalk) throw new Rejected(new SetupBusy());
         var walk = device.Walking(flow);
         var next = Place.Entering(walk);

@@ -18,6 +18,10 @@ struct BrowserCredentialChrome: View {
     /// wide iPad window does, instead of running a band across the page.
     var hasRoomBesideField = false
 
+    /// How far down the page's top trailing corner something else stands,
+    /// which a panel there clears.
+    var cornerDepth: CGFloat = 0
+
     /// The quiet request whose site the Space has logins for, once known.
     @State private var revealedQuietRequestID: UUID?
 
@@ -49,7 +53,8 @@ struct BrowserCredentialChrome: View {
                 }
             BrowserCredentialChromePlacement(
                 field: anchoredField,
-                metrics: BrowserCredentialPromptMetrics.resolve(capabilities, hasRoomBesideField: hasRoomBesideField)
+                metrics: BrowserCredentialPromptMetrics.resolve(capabilities, hasRoomBesideField: hasRoomBesideField),
+                cornerDepth: cornerDepth
             ) { metrics in
                 prompt(metrics)
             }
@@ -66,7 +71,7 @@ struct BrowserCredentialChrome: View {
     /// for, which never shows.
     private var unwantedCandidate: BrowserCredentialSaveCandidate? {
         guard case .save(let candidate) = presentation,
-            !browser.offersToSaveCredentials(for: candidate.origin, in: savePort.spaceID)
+            !browser.passwords.offersToSaveCredentials(for: candidate.origin, in: savePort.spaceID)
         else { return nil }
         return candidate
     }
@@ -103,7 +108,7 @@ struct BrowserCredentialChrome: View {
     /// password the form's current password is; with none, nothing is saved.
     private func nameAccount() async {
         guard let candidate = anonymousCandidate else { return }
-        let account = try? await browser.accountHoldingCurrentPassword(of: candidate, in: savePort.spaceID)
+        let account = try? await browser.passwords.accountHoldingCurrentPassword(of: candidate, in: savePort.spaceID)
         guard !Task.isCancelled, anonymousCandidate?.id == candidate.id else { return }
         if let account {
             namedAccount = (candidate.id, account)
@@ -118,7 +123,7 @@ struct BrowserCredentialChrome: View {
     private func fillChosenAccount() async {
         guard let request = chosenAccountRequest, let credentialID = request.chosenCredentialID else { return }
         do {
-            let credential = try await browser.credentialToFill(id: credentialID, in: fillPort.spaceID)
+            let credential = try await browser.passwords.credentialToFill(id: credentialID, in: fillPort.spaceID)
             try await fillPort.fill(credential, request.id)
         } catch {
             guard !Task.isCancelled, chosenAccountRequest?.id == request.id else { return }
@@ -128,7 +133,8 @@ struct BrowserCredentialChrome: View {
 
     private func revealQuietRequest() async {
         guard let request = quietRequest else { return }
-        let logins = (try? await browser.credentialSuggestions(for: request.origin, in: fillPort.spaceID)) ?? []
+        let logins =
+            (try? await browser.passwords.credentialSuggestions(for: request.origin, in: fillPort.spaceID)) ?? []
         guard !Task.isCancelled, quietRequest?.id == request.id else { return }
         if logins.isEmpty {
             fillPort.dismiss()

@@ -21,13 +21,7 @@ struct BrowserSearchSettingsPane: View {
             surfaces: BrowserSettingsSurfaceViews(
                 searchProvidersView: BrowserSearchProvidersSettingsSection(
                     catalog: catalog, profileID: browser.shownSpace?.profileID, editing: $editing
-                ),
-                searchProviderLabel: { index in
-                    guard catalog.defaultChoices.indices.contains(index) else { return nil }
-                    return BrowserSearchProviderIdentityLabel(
-                        provider: catalog.defaultChoices[index], profileID: browser.shownSpace?.profileID
-                    )
-                }
+                )
             )
         )
         .sheet(item: $editing) { draft in

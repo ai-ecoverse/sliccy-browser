@@ -15,7 +15,6 @@
     color: var(--crest-display-ink);
     font: var(--crest-type-body);
     pointer-events: none;
-    outline: none;
     /* Keep the board out of the window's drag region. Its bar supplies its own. */
     -webkit-app-region: initial;
 }
@@ -70,24 +69,6 @@
     min-width: 0;
     margin: 0;
     font: var(--crest-type-label);
-}
-
-/* CrestButtonStyle's regular pills. */
-.space-board-bar .crest-capsule-button {
-    gap: 6px;
-    min-height: 34px;
-    padding: 0 16px;
-    color: inherit;
-    font: var(--crest-type-button-title);
-}
-
-.space-board-bar .crest-capsule-button.primary {
-    padding-inline: 18px;
-    color: white;
-}
-
-.space-board-bar .crest-capsule-button:disabled {
-    opacity: var(--crest-opacity-disabled-control);
 }
 
 .space-board-body {
@@ -192,6 +173,7 @@
     display: grid;
     place-items: center;
     cursor: grab;
+    touch-action: none;
 }
 
 .space-board-grabber-bar {
@@ -244,7 +226,7 @@
 
 /* The options flyout: "Animation", and Instant to Normal. */
 .space-board-options-content {
-    --settings-accent: light-dark(rgb(var(--crest-accent-text-light)), rgb(var(--crest-accent-text-dark)));
+    --settings-accent: var(--crest-accent-text);
     --settings-primary: var(--crest-text-display-light);
     box-sizing: border-box;
     display: flex;
@@ -296,6 +278,6 @@
 }
 
 .browser-window.space-board-covered > :not(.space-board, .title-bar, .fullscreen-disclosure),
-.browser-window.space-board-covered > .title-bar > :not(.window-controls) {
+.browser-window.space-board-covered > .title-bar > :not(.title-bar-controls) {
     opacity: 0 !important;
 }

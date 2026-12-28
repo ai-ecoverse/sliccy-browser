@@ -9,7 +9,7 @@ namespace CrestCore.Contracts;
 public sealed record RememberQuickWindowSpace(string Url, Guid SpaceId) : LinkIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseLinks(turn.Changes, links => links.Remembering(Url, SpaceId));
 
     #endregion

@@ -13,18 +13,19 @@ namespace CrestCore.Contracts;
 public sealed record RestoreSearchCatalog(string? Language, string? Region) : SearchCatalogIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) => device.RestoreSearchCatalog(turn.Changes, Language, Region);
+    internal override void Apply(Device device, CoreTurn turn) => device.RestoreSearchCatalog(turn.Changes, Language, Region);
 
     #endregion
 
     #region Actions - Routing
 
-    internal override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(changes => {
-        foreach (var follower in app.Device.RestoreSearchCatalog(changes, Language, Region))
+    internal override void Run(CoreTurn turn) {
+        var app = turn.App;
+        foreach (var follower in app.Device.RestoreSearchCatalog(turn.Changes, Language, Region))
             app.Device.Workspace(follower.WorkspaceId).Handle(
-                new SetSpaceSearch(follower.WorkspaceId, follower.SpaceId, follower.Provider, follower.SuggestionsEnabled), app.Clock.Now, app.Ids,
-                app.Pages);
-    });
+                new SetSpaceSearch(follower.WorkspaceId, follower.SpaceId, follower.Provider, follower.SuggestionsEnabled), turn.Now, turn.Ids,
+                turn.Pages);
+    }
 
     #endregion
 }

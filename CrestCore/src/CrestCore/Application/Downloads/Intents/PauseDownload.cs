@@ -8,10 +8,10 @@ public sealed record PauseDownload(Guid DownloadId) : DownloadIntent {
 
     internal override void Apply(Downloads downloads, ChangeFeed changes) { }
 
-    internal override void Before(EngineDownloads engineDownloads, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Before(EngineDownloads engineDownloads, CoreTurn turn) {
         if (engineDownloads.Tracking(DownloadId) is not { IsLive: true } download
             || engineDownloads.Controllable(download) is not { CanPause: true }) return;
-        issue(download.Engine, new PauseEngineDownload(download.ProfileId, download.EngineId));
+        turn.Issue(download.Engine, new PauseEngineDownload(download.ProfileId, download.EngineId));
     }
 
     #endregion

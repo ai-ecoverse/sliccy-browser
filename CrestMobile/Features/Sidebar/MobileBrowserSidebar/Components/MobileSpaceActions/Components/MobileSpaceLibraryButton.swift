@@ -24,6 +24,9 @@ struct MobileSpaceLibraryButton: View {
     let open: (BrowserUtilitySurface) -> Void
     /// Reports where the button lies, so a finished download flies to it.
     let recordFrame: (CGRect) -> Void
+    /// The rows the menu ends with where the button is a piece of the window's
+    /// own layout, or nil.
+    var ending: MobileLayoutMenuEnding?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -35,6 +38,7 @@ struct MobileSpaceLibraryButton: View {
                         open(view)
                     }
                 }
+                if let ending { ending } else { MobileWindowCustomizeMenuRow() }
             }
             .crestMenuActionLabelStyle()
         } label: {

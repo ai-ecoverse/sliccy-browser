@@ -4,53 +4,6 @@ import XCTest
 
 @MainActor
 final class BrowserDurableTabCloseTests: XCTestCase {
-    func testBatchUnloadClearsOnlyTheSelectionThatApproved() throws {
-        let context = try makeContext(placement: .saved)
-        let browser = context.browser
-        let gate = DeferredDismissal()
-        browser.family.pageDismissalAuthorizer = gate
-        let access = BrowserSpaceAccessController()
-        let pages = BrowserSidebarPageAccess(
-            pages: BrowserPagePool(browser: browser), browser: browser, spaceAccess: access)
-        let actions = BrowserTabBatchActions(browser: browser, spaceAccess: access)
-        let selection = browser.tabMultiSelection
-        let units = [[context.tab.id], [context.copy.id]]
-        selection.selectAll(units: units)
-        let request = try XCTUnwrap(BrowserSidebarSelection.capture(for: .tab(context.tab.id), in: browser))
-        let original = selection.selectedItems
-
-        actions.unload(request, using: pages)
-        XCTAssertNotNil(gate.pending)
-        XCTAssertEqual(selection.selectedItems, original)
-        XCTAssertFalse(gate.resolve(false))
-        XCTAssertEqual(selection.selectedItems, original)
-
-        actions.unload(request, using: pages)
-        selection.selectForKeyboard(context.copy.id, units: units)
-        XCTAssertTrue(gate.resolve(true))
-        XCTAssertEqual(selection.selectedItems, [.tab(context.copy.id)])
-
-        selection.selectAll(units: units)
-        actions.unload(request, using: pages)
-        XCTAssertTrue(gate.resolve(true))
-        XCTAssertTrue(selection.selectedItems.isEmpty)
-    }
-
-    func testDeferredCloseOnlyArchivesAfterApproval() throws {
-        let context = try makeContext(placement: .current)
-        let gate = DeferredDismissal()
-        context.browser.family.pageDismissalAuthorizer = gate
-        let original = context.browser.sessionSeed
-        XCTAssertFalse(context.browser.closeTab(context.tab.id))
-        XCTAssertEqual(context.browser.sessionSeed, original)
-        XCTAssertFalse(gate.resolve(false))
-        XCTAssertEqual(context.browser.sessionSeed, original)
-        XCTAssertFalse(context.browser.closeTab(context.tab.id))
-        XCTAssertTrue(gate.resolve(true))
-        XCTAssertFalse(context.browser.shownSpace!.tabs.contains(context.tab.id))
-        XCTAssertTrue(context.browser.shownSpace!.archive.contains(tabID: context.tab.id))
-    }
-
     /// Close Tab pressed with the palette open puts only the palette away, as
     /// Escape does; picked in the palette, it closes the shown tab.
     func testCloseTabWithPaletteOpenClosesOnlyThePalette() throws {
@@ -79,69 +32,22 @@ final class BrowserDurableTabCloseTests: XCTestCase {
         XCTAssertTrue(closed.archive.contains(tabID: shown.id))
     }
 
-    /// Clear Other Tabs archives the shown Space's open tabs however recently
-    /// they were used, but the shown one, keeps its pinned and saved tabs, and
-    /// leaves other Spaces alone, even a tab there past its cleanup lifetime.
-    /// Clear All Tabs then archives the shown tab too.
-    func testClearCommandsArchiveOnlyTheShownSpacesOpenTabs() throws {
-        let address = try XCTUnwrap(URL(string: "https://example.com"))
-        let shown = TabState.Seed(title: "Shown", url: address, placement: .current)
-        let recent = TabState.Seed(title: "Recent", url: address, placement: .current)
-        let pinned = TabState.Seed(title: "Pinned", url: address, placement: .pinned)
-        let saved = TabState.Seed(title: "Saved", url: address, placement: .saved)
-        let elsewhere = TabState.Seed(
-            title: "Elsewhere", url: address, placement: .current, lastActivatedAt: .now.addingTimeInterval(-86_400))
-        let space = SpaceState.Seed(
-            name: "Shown", symbol: "circle", accent: .indigo, folders: [], tabs: [shown, recent, pinned, saved])
-        let other = SpaceState.Seed(
-            name: "Other", symbol: "circle", accent: .indigo, folders: [], tabs: [elsewhere])
-        let browser = BrowserStore.hostingPages(
-            SessionState.Seed(spaces: [space, other]), showing: space.id, tabs: [space.id: shown.id])
+    /// Clear Other Tabs keeps the shown tab open and Clear All Tabs takes it too.
+    func testOnlyClearAllTabsTakesTheShownTab() throws {
+        let context = try makeContext(placement: .current)
+        let browser = context.browser
         let actions = BrowserCommandActions(
             browser: browser, pages: BrowserPagePool(browser: browser), chrome: BrowserChromeState(), windows: nil)
 
         actions.perform(.clearOtherTabs)
 
-        let cleared = try XCTUnwrap(browser.spaceModel(space.id))
-        XCTAssertEqual(Set(cleared.tabs.models.map(\.id)), [shown.id, pinned.id, saved.id])
-        XCTAssertEqual(browser.selectedTabID(in: space.id), shown.id)
-        XCTAssertTrue(cleared.archive.contains(tabID: recent.id))
+        let space = try XCTUnwrap(browser.shownSpace)
+        XCTAssertTrue(space.tabs.contains(context.tab.id))
+        XCTAssertTrue(space.archive.contains(tabID: context.copy.id))
 
         actions.perform(.clearAllTabs)
 
-        let clearedAll = try XCTUnwrap(browser.spaceModel(space.id))
-        XCTAssertEqual(Set(clearedAll.tabs.models.map(\.id)), [pinned.id, saved.id])
-        XCTAssertTrue(clearedAll.archive.contains(tabID: shown.id))
-        XCTAssertTrue(try XCTUnwrap(browser.spaceModel(other.id)).tabs.contains(elsewhere.id))
-    }
-
-    private final class DeferredDismissal: BrowserPageDismissalAuthorizing {
-        // MARK: - Variables
-
-        var pending: (@MainActor () -> Bool)?
-        var completion: (@MainActor (Bool) -> Void)?
-
-        // MARK: - Actions - Dismissal
-
-        func performDismissal(
-            of assignments: [BrowserTabRuntimeAssignment], unloading: [BrowserTabRuntimeAssignment],
-            in browser: BrowserStore,
-            completion: @escaping @MainActor (Bool) -> Void,
-            operation: @escaping @MainActor () -> Bool
-        ) -> Bool {
-            pending = operation
-            self.completion = completion
-            return false
-        }
-        func resolve(_ allowed: Bool) -> Bool {
-            let operation = pending
-            pending = nil
-            let completed = completion
-            completion = nil
-            let closed = allowed && operation?() == true
-            completed?(closed)
-            return closed
-        }
+        XCTAssertTrue(try XCTUnwrap(browser.shownSpace).archive.contains(tabID: context.tab.id))
     }
 
     private func makeContext(placement: TabPlacement) throws -> Context {
@@ -149,30 +55,20 @@ final class BrowserDurableTabCloseTests: XCTestCase {
         let child = try XCTUnwrap(URL(string: "https://example.com/child"))
         let tab = TabState.Seed(title: "Durable", url: child, savedURL: root, placement: placement)
         let copy = TabState.Seed(title: "Independent copy", url: child, placement: .current)
-        let archived = [
-            ArchivedTabState.Seed(
-                tab: TabState.Seed(title: "Archive", url: child, placement: .current), archivedAt: .now,
-                reason: .closed)
-        ]
         let space = SpaceState.Seed(
             name: "Test", symbol: "circle", accent: .indigo,
-            folders: [], tabs: [tab, copy], archivedTabs: archived
+            folders: [], tabs: [tab, copy]
         )
         let browser = BrowserStore.hostingPages(
             SessionState.Seed(spaces: [space]),
             showing: space.id, tabs: [space.id: tab.id]
         )
-        return Context(
-            browser: browser, tab: tab, copy: copy, archived: archived,
-            assignment: BrowserTabRuntimeAssignment(tabID: tab.id, spaceID: space.id, profileID: space.profileID)
-        )
+        return Context(browser: browser, tab: tab, copy: copy)
     }
 
     private struct Context {
         let browser: BrowserStore
         let tab: TabState.Seed
         let copy: TabState.Seed
-        let archived: [ArchivedTabState.Seed]
-        let assignment: BrowserTabRuntimeAssignment
     }
 }

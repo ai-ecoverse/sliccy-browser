@@ -2,6 +2,7 @@ import { type Snippet, untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 
 import type { SpaceState } from "@crest/contracts";
+import { motion as tokens } from "@crest/design";
 
 import { Timed } from "../../animation/Timed";
 import type { WindowAppearance } from "../../appearance/WindowAppearance.svelte";
@@ -104,7 +105,7 @@ export class SpaceContentStripModel {
             this.dissolving = next;
             const timer = setTimeout(() => {
                 if (this.dissolving?.generation === next.generation) this.dissolving = null;
-            }, 280);
+            }, tokens.spacePager.duration * 1000);
             return () => clearTimeout(timer);
         });
 

@@ -6,34 +6,15 @@ namespace CrestCore.Application;
 public sealed partial class NativeSessionAuthority {
     #region Types
 
-    /// A selection intent's work: the Space its window shows, that Space's
-    /// organization the intent edits, the selection resolved there, and what
-    /// the window shows next.
-    internal sealed record SelectionEdit(SpaceState Space, BrowserTabCollection Edited, ResolvedSelection Selected, WindowFollowUp FollowUp) {
-        #region Variables
-
-        /// The tab the window shows in the Space, or null for none.
-        public Guid? Shown => FollowUp.Window?.Tab(Space.Id);
-
-        #endregion
-
+    /// A selection intent's work: the edit of the Space its window shows, with
+    /// the selection resolved there.
+    internal sealed record SelectionEdit(SpaceState Space, BrowserTabCollection Edited, WindowFollowUp FollowUp, ResolvedSelection Selected)
+        : SpaceEdit(Space, Edited, FollowUp) {
         #region Actions - Following
 
-        /// The tab the window shows once the edit takes its shown tab away: the
-        /// one it showed before, among the tabs the selection leaves; null when
-        /// the shown tab stays or nothing qualifies.
-        public Guid? Fallback() => Shown is { } shown && Selected.Holds(shown)
-            ? FollowUp.FallbackAfterDismissing(Space.Id, shown, Space.Tabs.Select(tab => tab.Id).Where(id => !Selected.Holds(id)).ToHashSet())
-            : null;
-
-        /// The session with the edited organization, staged as `staging`, with
-        /// what the window shows next and what the edit did that the states
-        /// cannot tell. Split metadata no tab uses goes with the edit.
-        public SessionEdit Result(SessionState basis, SyncStaging staging, SessionTabEvents? events = null,
-            params SpaceState[] alsoEdited) {
-            Edited.PruneSplitMetadata();
-            return new(basis.Replacing([Edited.Capture(Space), .. alsoEdited]), staging, FollowUp, events);
-        }
+        /// The tab the window shows once the edit takes the selection away;
+        /// see `FallbackWithout`.
+        public Guid? Fallback() => FallbackWithout(Selected.MemberIds.ToHashSet());
 
         #endregion
     }
@@ -50,8 +31,8 @@ public sealed partial class NativeSessionAuthority {
         var followUp = new WindowFollowUp(IssuingWindow(windowId));
         if (followUp.Window?.Presents(basis, spaceId) != true) throw new Rejected(new SelectionChanged());
         var space = Editable(basis, spaceId);
-        var edited = BrowserTabCollection.Restore(space);
-        return new(space, edited, edited.Select(selection), followUp);
+        var edited = Restoring(space);
+        return new(space, edited, followUp, edited.Select(selection));
     }
 
     /// Copies of tabs start from where their sources' pages are now, preferring

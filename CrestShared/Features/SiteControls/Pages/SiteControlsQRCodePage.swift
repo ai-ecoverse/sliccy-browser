@@ -22,6 +22,7 @@ struct SiteControlsQRCodePage: View {
                     .accessibilityIdentifier("site-control-qr-code")
                 Button("Copy Link") { model.platform.run(.copyPageLink) }
                     .buttonStyle(SiteControlsTextButtonStyle())
+                    .commandHelp(.copyPageLink, titled: String(localized: "Copy Link"))
             } else {
                 Text("This page has no address to share.")
                     .font(metrics.rowFont)

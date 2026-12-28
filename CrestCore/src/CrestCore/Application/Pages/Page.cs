@@ -64,6 +64,11 @@ internal sealed class Page {
 
     /// Whether `url` is the address `StartPageAddress` names, however the engine spells it.
     internal bool IsStartPageAddress(string url) => StartPageAddress is { } picked && Canonical(picked).IsSamePage(Canonical(url));
+
+    /// The address of the link the person last picked from the page's own menu to open in a new tab, while the page has
+    /// not opened it.
+    internal string? MenuLink { get; set; }
+
     internal bool HasQuickWindowFrame => WindowHandoff is not null || QuickWindowFrameId is not null;
     internal bool IsStandaloneQuickWindow => QuickWindowFrameId == WindowId;
     internal Guid NativeWindowId => QuickWindowFrameId ?? WindowId;
@@ -95,7 +100,8 @@ internal sealed class Page {
                 WithCertificate: SiteConnection(origin: SiteControlOrigin, hasCertificate: true),
                 IsErrorPage: SiteControlShowsError, ListingExtensionId: SiteControlListingExtensionId)
                 : null;
-            return new(Id, WorkspaceId, SpaceId, TabId, Engine.Kind, Phase, live, SiteControlDocument: siteControl, WindowId: WindowId);
+            return new(Id, WorkspaceId, SpaceId, TabId, Engine.Kind, Phase, live, SiteControlDocument: siteControl, WindowId: WindowId,
+                MediaDocument: Media?.Document);
         }
     }
 
@@ -249,6 +255,13 @@ internal sealed class Page {
     /// it was recorded, and how often its visit took a later title.
     private (string Title, DateTimeOffset At, int VisitTitles)? record;
 
+    /// What the document on screen plays, once the page committed one, until
+    /// another document takes the page. One whose renderer stopped plays nothing.
+    internal MediaSession? Media { get; private set; }
+
+    /// Whether a navigation that would replace the document began since the document committed.
+    private bool isLeaving;
+
     /// How many documents the page has shown, so a question it answered can
     /// tell whether that document is still the one it shows.
     public long Documents { get; private set; }
@@ -286,12 +299,12 @@ internal sealed class Page {
     private string? rehostedAddress;
     private Guid? rehostedEntry;
 
-    /// Why the page moved to another engine, each reason once.
-    private readonly HashSet<RehostReason> movedFor = [];
-
-    /// The document that already handled a protected-media capability probe,
-    /// either by preparing an engine fallback or by reporting it unplayable.
+    /// The document whose protected media was already reported unplayable.
     private long? protectedMediaAttempt;
+
+    /// The sites whose protected media the page already offered to play on
+    /// another engine.
+    private readonly HashSet<SiteOrigin> protectedMediaOffers = [];
 
 
 
@@ -334,12 +347,11 @@ internal sealed class Page {
         WindowId = windowId;
     }
 
-    /// The page moves to `engine` for `reason`, and `engine` opens it anew and
+    /// The page moves to `engine`, and `engine` opens it anew and
     /// loads `address` once it has created it. Nothing the old engine showed
     /// stays but the page's history, and the page shows itself heading to
     /// `address` at once.
-    public void Rehost(Engine engine, string? address, RehostReason reason) {
-        movedFor.Add(reason);
+    public void Rehost(Engine engine, string? address) {
         History.Leave(engine.Kind, address);
         Arrive(engine, address, load: address, entry: null);
     }
@@ -347,7 +359,6 @@ internal sealed class Page {
     /// The page goes back or forward to a history entry another engine held,
     /// and `engine` opens it anew, heading to `address`: restoring the
     /// history it kept, or loading `entry` afresh once it created the page.
-    /// A return is no move of the page's own, so it records no reason.
     public void Return(Engine engine, string address, Guid? entry) =>
         Arrive(engine, address, load: entry is null ? null : address, entry);
 
@@ -358,6 +369,8 @@ internal sealed class Page {
     /// `load` once created, as `entry` when it names one.
     private void Arrive(Engine engine, string? address, string? load, Guid? entry) {
         Documents++;
+        Media = null;
+        isLeaving = false;
         Engine = engine;
         Phase = PagePhase.Opening;
         rehostedAddress = load;
@@ -377,16 +390,16 @@ internal sealed class Page {
     }
 
     /// Records the current document's protected-media probe once per document,
-    /// so repeated capability probes never repeat a canceled before-unload
-    /// prompt or an unplayable-media notice.
+    /// so repeated capability probes never repeat an unplayable-media notice.
     public bool TryProtectedMediaAttempt() {
         if (protectedMediaAttempt == Documents) return false;
         protectedMediaAttempt = Documents;
         return true;
     }
 
-    /// Whether the page ever moved to another engine for `reason`.
-    public bool MovedFor(RehostReason reason) => movedFor.Contains(reason);
+    /// Records that the page offered `site`'s protected media another engine,
+    /// so a site that asks on every document never repeats the offer.
+    public bool TryProtectedMediaOffer(SiteOrigin site) => protectedMediaOffers.Add(site);
 
     /// The load the page makes now that its new engine created it, taken
     /// once: its address and the history entry it stands for, if any; null
@@ -416,8 +429,10 @@ internal sealed class Page {
 
     /// The engine began a navigation that will replace the document, to
     /// `url`: the one the person or Crest asked for, or one the page started
-    /// itself, which takes its place.
+    /// itself, which takes its place. The document plays on until another
+    /// commits: a download, an empty answer or a stopped load never does.
     public void Begin(string url) {
+        isLeaving = true;
         if (requested is { } request) requested = Answers(url, request.Url) ? request with { Began = true } : null;
     }
 
@@ -426,7 +441,12 @@ internal sealed class Page {
     /// document begins one only when it reaches another page: a fragment is
     /// part of the page it names, and the document keeps its icon. Answers
     /// whether it begins a record.
-    public bool Commit(string url, bool sameDocument) {
+    ///
+    /// A page's scripts can read the identity its media reports carry, so each
+    /// document gets one of its own from `ids` that says nothing of the page
+    /// or of the document before it: two sites a tab shows can't know each
+    /// other by it, and neither can speak for the other.
+    public bool Commit(string url, bool sameDocument, IIdSource ids) {
         onScreen = url;
         // A move within the empty document a page opens with shows that document.
         if (!sameDocument || Documents == 0 || requested is { } request && Canonical(request.Url).IsSamePage(Canonical(url)))
@@ -439,6 +459,8 @@ internal sealed class Page {
             httpFallback = null;
             stoppedUnseen = null;
             Documents++;
+            Media = new($"{ids.Next():N}");
+            isLeaving = false;
             if (PublishesSiteControlDocument) {
                 siteControlRevision++;
                 SiteControlShowsError = false;
@@ -493,9 +515,25 @@ internal sealed class Page {
         shown = shown with { PendingUrl = null };
     }
 
-    /// Invalidates Windows Site Controls when an error replaces its document.
-    internal void NoteSiteControlFailure(PageFailure reason) {
-        if (!PublishesSiteControlDocument || !reason.ReplacedDocument) return;
+    /// The page's failure in place of a document from `server` was only that
+    /// `server` wants a sign-in first, so the page shows no failure and heads
+    /// where it was heading.
+    public void ResumeRefusedLoad(Uri server) {
+        ArgumentNullException.ThrowIfNull(server);
+        if (failure is not { ReplacedDocument: true } refused || !Uri.TryCreate(refused.Url, UriKind.Absolute, out var address)
+            || Uri.Compare(address, server, UriComponents.SchemeAndServer, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) != 0) return;
+        failure = null;
+        shown = shown with { PendingUrl = refused.Url };
+    }
+
+    /// An error took the document's place, so what the document played ends, and
+    /// so do Windows' Site Controls for it.
+    internal void NoteErrorDocument(PageFailure reason) {
+        if (!reason.ReplacedDocument) return;
+        // An engine may show its error page without a commit. A load that fails
+        // once its document committed leaves that document playing.
+        if (isLeaving) Media?.End();
+        if (!PublishesSiteControlDocument) return;
         siteControlRevision++;
         SiteControlShowsError = true;
     }
@@ -627,6 +665,16 @@ internal sealed class Page {
                 && began == new SiteOrigin(WebScheme.Https.Name, asked.Host, WebScheme.Https.DefaultPort);
     }
 
+    /// Whether `url`, which an engine opened a tab for, is the link the person picked from the page's menu, however
+    /// the engine spells it.
+    internal bool PickedMenuLink(string url) => MenuLink is { } picked && Canonical(picked).IsSamePage(Canonical(url));
+
+    /// Forgets the link the person picked from the page's menu once the page opens `url` for it. The page opens a
+    /// picked link once, so a later tab for the same address that names no page is not taken for this one's.
+    internal void ForgetMenuLink(string url) {
+        if (PickedMenuLink(url)) MenuLink = null;
+    }
+
     /// `url` spelled as its absolute address, so a host spelled without a path names the same page as with one.
     private static WebAddress Canonical(string url) =>
         new(Uri.TryCreate(url, UriKind.Absolute, out var address) ? address.AbsoluteUri : url);
@@ -644,6 +692,7 @@ internal sealed class Page {
     /// it comes back once it is shown.
     public bool Crash(bool isShown, string domain, long code) {
         Documents++;
+        Media?.End();
         if (isShown) return Stopped(domain, code);
         stoppedUnseen = (domain, code);
         CancelLoad();
@@ -667,7 +716,7 @@ internal sealed class Page {
         if (ProcessRecoveryAction.For(crashes).Reloads) return true;
         var reason = new PageFailure(NavigationError.WebContentProcessStopped, ShownAddress, ReplacedDocument: true, domain, code);
         failure = reason;
-        NoteSiteControlFailure(reason);
+        NoteErrorDocument(reason);
         CancelLoad();
         return false;
     }

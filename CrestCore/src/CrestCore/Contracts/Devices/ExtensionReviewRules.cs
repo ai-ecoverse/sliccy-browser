@@ -4,14 +4,14 @@ namespace CrestCore.Contracts;
 internal sealed class ExtensionReviewRules {
     #region Variables
 
-    /// Keeps an ended install available for the reviewing window to acknowledge.
-    /// True on Windows, which reads the core's prompt queue. False on the Apple
-    /// platforms, whose own presenters handle this. The core's own rule.
+    /// Keeps an ended install available for the reviewing window to
+    /// acknowledge. True on Windows, which reads the core's prompt queue. False
+    /// on the Apple platforms, whose own presenters handle this.
     internal bool KeepsEnded { get; }
 
-    /// Lists installs for the reviewing window across its Spaces, including their consent.
-    /// True on Windows, which reads the core's prompt queue. False on the Apple
-    /// platforms, whose own presenters handle this. The core's own rule.
+    /// Lists installs for the reviewing window across its Spaces, including
+    /// their consent. True on Windows, which reads the core's prompt queue.
+    /// False on the Apple platforms, whose own presenters handle this.
     internal bool ListsAcrossSpaces { get; }
 
     /// Lists a review waiting on consent ahead of older reviews. True on

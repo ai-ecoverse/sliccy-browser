@@ -109,12 +109,15 @@ const char* CrestStoreScript() {
     return rect.width > 0 && rect.height > 0;
   }
   // The store words its button in the page's language, and some languages
-  // leave Chrome out of it, so the button is known by what the store does
-  // with it: it is the labelled control the store disables for a browser that
-  // is not Chrome, or the one that names Chrome or, once adopted, Crest.
+  // leave Chrome out of it, so the button is known by its number in the
+  // store's own analytics, 177592. Should that change, it is the labelled
+  // control the store disables for a browser that is not Chrome, which it does
+  // only when the listing is the first page loaded, or the one that names
+  // Chrome or, once adopted, Crest.
   function installButton(button) {
     var value = text(label(button));
-    return value !== '' && (button.disabled || /chrome|crest/i.test(value));
+    return value !== '' && (/^177592(?:;|$)/.test(button.getAttribute('jslog') || '') ||
+                            button.disabled || /chrome|crest/i.test(value));
   }
   // The listing's own install button: the one in the section that carries the
   // extension's title, so a related listing's button is never adopted.

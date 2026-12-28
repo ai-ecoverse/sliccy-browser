@@ -17,7 +17,7 @@ extension EnvironmentValues {
 struct BrowserPlatformDownloadPickUp: ViewModifier {
     // MARK: - Variables
 
-    let download: DownloadState
+    let row: DownloadRowPresentation
     let style: BrowserDownloadThumbnail.Style
     let open: () -> Void
 
@@ -27,13 +27,13 @@ struct BrowserPlatformDownloadPickUp: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if let fileURL = download.finishedFileURL {
+        if let fileURL = row.download.finishedFileURL {
             content
                 .environment(\.browserDownloadPictureIsCarried, isCarried)
                 .overlayPreferenceValue(BrowserDownloadFilePickUp.PictureAnchor.self) { anchor in
                     GeometryReader { proxy in
                         BrowserDownloadFilePickUp(
-                            fileURL: fileURL, picture: BrowserDownloadThumbnail(download: download, style: style),
+                            fileURL: fileURL, picture: BrowserDownloadThumbnail(row: row, style: style),
                             pictureFrame: anchor.map { proxy[$0] } ?? .zero,
                             hand: BrowserDownloadFilePickUp.Hand(
                                 open: open, lift: { isCarried = true }, put: { _ in isCarried = false }))

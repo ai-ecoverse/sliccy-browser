@@ -50,6 +50,19 @@ struct BrowserTabMiddleClickAction: Equatable, Sendable {
         performance(row)
     }
 
+    /// Performs the action a middle click on the tab `tabID` of `context`'s
+    /// Space asks for, where the Space stands now, wherever its row or chip
+    /// is drawn.
+    @MainActor
+    static func perform(on tabID: UUID, in context: BrowserSidebarListContext) {
+        guard let tab = context.space.tabs.model(tabID) else { return }
+        let row = BrowserSidebarTabRowConfiguration(
+            tab: tab, context: context, isSelected: context.window.shownTabIDs.contains(tabID),
+            isLoaded: context.isLoaded(tabID), isSplitGroupMember: tab.splitGroupID != nil)
+        guard row.isCurrentAndUnlocked else { return }
+        Self(for: tab.placement).perform(on: row)
+    }
+
     // MARK: - Actions - Equality
 
     static func == (lhs: Self, rhs: Self) -> Bool {

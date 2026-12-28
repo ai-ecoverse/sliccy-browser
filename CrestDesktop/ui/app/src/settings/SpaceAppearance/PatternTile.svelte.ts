@@ -1,8 +1,8 @@
-import { BannerPatternEdit, EditedLook, LookPaint, type SpaceBannerPattern } from "@crest/contracts";
+import { BannerPatternEdit, EditedLook, LookPaint, type PaintedLook, type SpaceBannerPattern } from "@crest/contracts";
 
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
 import type { CoreConnection } from "../../Session";
-import type { PaintedLook, SpaceAppearanceModel } from "./SpaceAppearanceModel.svelte";
+import type { SpaceAppearanceModel } from "./SpaceAppearanceModel.svelte";
 
 /**
  * A sidebar pattern's tile, as the Mac's forge draws it: the look the
@@ -39,7 +39,7 @@ export class PatternTile {
         this.editor = editor;
         this.pattern = pattern;
         this.edited = new CoreAnswer(connection, () =>
-            EditedLook({ look: editor.preview.look, lookEdit: BannerPatternEdit({ pattern }) }),
+            EditedLook({ look: editor.galleryLook, lookEdit: BannerPatternEdit({ pattern }) }),
         );
         this.painted = new CoreAnswer(connection, () => {
             const look = this.edited.current;
@@ -53,7 +53,7 @@ export class PatternTile {
 
     /** Draws the pattern on the Space's sidebar. */
     public choose(): void {
-        this.editor.choosePattern(this.pattern);
+        this.editor.edit(BannerPatternEdit({ pattern: this.pattern }));
     }
 
     // #endregion

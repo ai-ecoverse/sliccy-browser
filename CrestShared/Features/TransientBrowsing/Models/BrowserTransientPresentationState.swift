@@ -78,7 +78,7 @@ struct BrowserTransientPresentationState {
         // committed keeps its motion state until it closes, so the state alone
         // does not mean the card is still being pulled.
         if let motionState, presentationPhase == .staged || motionState.returnsToSource { return 0 }
-        let restingOpacity = presentationPhase == .staged ? 0.08 : 0.34
+        let restingOpacity = presentationPhase == .staged ? 0.08 : CrestOpacity.peekScrim
         return (restingOpacity * (isCardVisible ? 1 : 0)).scrimOpacity(reduceTransparency: reduceTransparency)
     }
 

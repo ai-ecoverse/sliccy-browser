@@ -67,7 +67,7 @@ public sealed partial class SpaceMenuAction {
 
     /// Opens the settings of the Space `spaceId` a row just made, on its
     /// appearance page with its name ready to type.
-    private static void Opening(MenuTurn turn, Guid spaceId) {
+    private static void Opening(CommandTurn turn, Guid spaceId) {
         turn.Request(new OpenSpaceAppearance(spaceId));
         turn.Request(new BeginSpaceRename(spaceId));
     }

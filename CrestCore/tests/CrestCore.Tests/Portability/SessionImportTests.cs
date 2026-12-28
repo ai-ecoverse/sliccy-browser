@@ -1,11 +1,12 @@
 using System.Text;
 using System.Text.Json.Nodes;
 
-using CrestCore.Application;
 using CrestCore.Contracts;
 using CrestCore.Domain;
 
 using Xunit;
+
+using static CrestCore.Tests.ImportFixtures;
 
 namespace CrestCore.Tests;
 
@@ -13,33 +14,13 @@ namespace CrestCore.Tests;
 /// pinned and saved tabs, folders and looks, the one way every browser's tabs
 /// are cleaned, and the refusal that names what is wrong with a file Crest
 /// cannot read.
-public sealed partial class BrowserContractsTests {
-    private static readonly DateTimeOffset ImportedAt = new(2026, 9, 26, 12, 0, 0, TimeSpan.Zero);
-
-    /// The path of `file` in the import fixture `name`.
-    private static string ImportFixture(string name, string file) =>
-        Path.Combine(AppContext.BaseDirectory, "Portability", "Fixtures", name, file);
-
-    /// An app that reads imports at `ImportedAt`, naming unnamed Spaces with
-    /// the texts the platform resolved.
-    private static CrestApp Importer(params ImportSpaceNames[] names) =>
-        new(new AppConfiguration(null, DevicePlatform.Desktop, names.Length == 0 ? null : names), new TestClock(ImportedAt), new TestIds());
-
+public sealed class SessionImportTests {
     /// What `source` reads from the session file `file` of fixture `name`, as
     /// the only file of a profile named "Profile".
     private static IReadOnlyList<SpaceState> ReadSession(string source, string name, string file, params ImportSpaceNames[] names) {
         using var app = Importer(names);
         return app.Query(new ReadImport(ImportSource.Named(source)!, [new("profile", "Profile", null, ImportFixture(name, file))])).Spaces;
     }
-
-    /// A Space's tabs in order, each with its placement, address and the title
-    /// of the folder holding it.
-    private static (string Title, TabPlacement Placement, string? Url, string? Folder)[] TabsOf(SpaceState space) =>
-        [.. space.Tabs.Select(tab => (tab.Title, tab.Placement, tab.Url, space.Folders.FirstOrDefault(folder => folder.Id == tab.FolderId)?.Title))];
-
-    /// A Space's folders in order, each with the title of its parent.
-    private static (string Title, string? Parent)[] FoldersOf(SpaceState space) =>
-        [.. space.Folders.Select(folder => (folder.Title, space.Folders.FirstOrDefault(parent => parent.Id == folder.ParentId)?.Title))];
 
     [Fact]
     public void ArcBringsEachSpacesFavoritesTodayAndPinnedFoldersWithItsIconAndLook() {

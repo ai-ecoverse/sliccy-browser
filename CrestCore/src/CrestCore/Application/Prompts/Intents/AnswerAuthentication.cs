@@ -8,8 +8,8 @@ namespace CrestCore.Contracts;
 public sealed record AnswerAuthentication(Guid PromptId, AuthenticationCredential? Credential) : PromptIntent(PromptId) {
     #region Actions - Prompts
 
-    internal override void Apply(CrestApp app, ChangeFeed changes) =>
-        app.Prompts.Answer<AuthenticationQuestion>(PromptId, new SettleAuthentication(PromptId, Credential), changes, app.Issue);
+    internal override void Apply(CoreTurn turn) =>
+        turn.App.Prompts.Answer<AuthenticationQuestion>(PromptId, new SettleAuthentication(PromptId, Credential), turn);
 
     #endregion
 }

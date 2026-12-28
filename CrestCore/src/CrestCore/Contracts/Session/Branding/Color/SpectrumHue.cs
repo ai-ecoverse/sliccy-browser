@@ -1,10 +1,9 @@
 namespace CrestCore.Contracts;
 
-/// A hue of the color popover's spectrum, as the Mac's `CrestColorPopover.spectrum`: hues
-/// evenly round the color wheel as the eye sees them, from a red, each at the same soft chroma, a UI
-/// color rather than a vivid one, and at a lightness leaning toward where its hue is most vivid, so
-/// the yellows stay clear of mustard and the blues aren't washed out. Choosing one sets the chosen
-/// handle to its <see cref="Color"/>.
+/// A hue of the color popover's spectrum: hues evenly round the color wheel as the eye sees them, from
+/// a red, each at the same soft chroma, a UI color rather than a vivid one, and at a lightness leaning
+/// toward where its hue is most vivid, so the yellows stay clear of mustard and the blues aren't washed
+/// out. Choosing one sets the chosen handle to its <see cref="Color"/>.
 public sealed class SpectrumHue {
     #region Static Variables
 
@@ -17,6 +16,9 @@ public sealed class SpectrumHue {
     private const double Lightness = 0.70;
     private const double Chroma = 0.12;
     private const double CuspPull = 0.4;
+
+    /// Below this OKLCH chroma a color has no hue to name.
+    private const double NamedChroma = 0.03;
 
     public static readonly SpectrumHue Red = new(step: 0, name: "red", title: "Red");
     public static readonly SpectrumHue Orange = new(step: 1, name: "orange", title: "Orange");
@@ -65,6 +67,14 @@ public sealed class SpectrumHue {
     #region Actions - Lookup
 
     public static SpectrumHue? Named(string? name) => All.FirstOrDefault(hue => hue.Name == name);
+
+    /// The hue `color` lies nearest round the wheel, or null for a color with no hue to speak of.
+    internal static SpectrumHue? Nearest(BrandColor color) {
+        PerceptualColor seen = new(color);
+        if (seen.Chroma < NamedChroma) return null;
+        int step = (int)Math.Round((seen.Degrees - FirstDegrees) / StepDegrees, MidpointRounding.AwayFromZero);
+        return All[(step + All.Count) % All.Count];
+    }
 
     #endregion
 }

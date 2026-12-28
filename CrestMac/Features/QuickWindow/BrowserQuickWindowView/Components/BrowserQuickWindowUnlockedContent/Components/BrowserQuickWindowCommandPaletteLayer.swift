@@ -25,6 +25,7 @@ struct BrowserQuickWindowCommandPaletteLayer: View {
     /// The namespace in which the palette grows out of the address field.
     let morphNamespace: Namespace.ID
     let openBrowserWindow: () -> Void
+    let closeWindow: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -83,7 +84,7 @@ struct BrowserQuickWindowCommandPaletteLayer: View {
     private func showTab(_ target: BrowserTabRuntimeAssignment) -> Bool {
         model.browser.selectSpace(target.spaceID)
         guard model.browser.activateSessionTab(target.tabID, in: target.spaceID) else { return false }
-        openBrowserWindow()
+        goToBrowserWindow()
         return true
     }
 
@@ -95,8 +96,15 @@ struct BrowserQuickWindowCommandPaletteLayer: View {
 
     private func reopenArchivedTab(_ id: UUID) -> Bool {
         model.browser.restoreArchivedTab(id)
-        openBrowserWindow()
+        goToBrowserWindow()
         return true
+    }
+
+    /// Takes the person to the browser window, closing a Quick Window that
+    /// never opened a page, as nothing is left in it.
+    private func goToBrowserWindow() {
+        openBrowserWindow()
+        if model.page == nil, model.address.isEmpty { closeWindow() }
     }
 
     private func copy(_ text: String) {

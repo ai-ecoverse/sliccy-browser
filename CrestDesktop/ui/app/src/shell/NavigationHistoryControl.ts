@@ -1,4 +1,4 @@
-import { type Change, HistoryMenuDirection, type PageState } from "@crest/contracts";
+import { BrowserCommand, type Change, HistoryMenuDirection, type PageState } from "@crest/contracts";
 
 import type { Browsing } from "../core/Browsing";
 
@@ -13,7 +13,7 @@ export class NavigationHistoryControl {
     public static readonly back = new NavigationHistoryControl(
         HistoryMenuDirection.back,
         "chevron.left",
-        "Back",
+        BrowserCommand.back,
         (page) => page.live.canGoBack,
         (browsing, pageId) => browsing.back(pageId),
     );
@@ -21,7 +21,7 @@ export class NavigationHistoryControl {
     public static readonly forward = new NavigationHistoryControl(
         HistoryMenuDirection.forward,
         "chevron.right",
-        "Forward",
+        BrowserCommand.forward,
         (page) => page.live.canGoForward,
         (browsing, pageId) => browsing.forward(pageId),
     );
@@ -39,7 +39,8 @@ export class NavigationHistoryControl {
     /** The direction the core's `NavigationHistoryMenu` lists for this control. */
     public readonly direction: HistoryMenuDirection;
     public readonly symbol: string;
-    public readonly label: string;
+    /** The command that steps the shown page the same way. */
+    public readonly command: BrowserCommand;
     private readonly steps: (page: PageState) => boolean;
     private readonly step: (browsing: Browsing, pageId: string) => Promise<readonly Change[]>;
 
@@ -50,13 +51,13 @@ export class NavigationHistoryControl {
     private constructor(
         direction: HistoryMenuDirection,
         symbol: string,
-        label: string,
+        command: BrowserCommand,
         steps: (page: PageState) => boolean,
         step: (browsing: Browsing, pageId: string) => Promise<readonly Change[]>,
     ) {
         this.direction = direction;
         this.symbol = symbol;
-        this.label = label;
+        this.command = command;
         this.steps = steps;
         this.step = step;
     }

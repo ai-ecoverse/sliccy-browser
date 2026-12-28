@@ -86,7 +86,7 @@ public sealed class SitePermissionMenuAction {
         : null;
 
     /// Records the row's decision, when `subject`'s menu still holds it.
-    internal void Run(SitePermissionMenuSubject subject, MenuTurn turn) {
+    internal void Run(SitePermissionMenuSubject subject, CommandTurn turn) {
         if (offers(subject))
             turn.Commit(new DecideSitePermission(subject.SpaceId, subject.Origin, subject.Permission, subject.Detail, Decision));
     }

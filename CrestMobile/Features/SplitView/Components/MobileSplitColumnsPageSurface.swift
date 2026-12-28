@@ -15,13 +15,19 @@ import SwiftUI
 /// utility-fan dismissal on web-content interaction, and the per-card decision
 /// about a transparent interior.
 ///
+/// Pages that don't fit side by side stand one under another,
+/// except across an upright fold, whose two sides divide them, and over the
+/// cards of a phone stood like a laptop.
+///
 /// Every column is visible, so every column loads. `prepareSplitCardPages()` runs
 /// on the membership change rather than per card, because there is no lazy
 /// materialization here to hang it off.
 struct MobileSplitColumnsPageSurface: View {
     @Environment(\.browserWindowCornerRadius) private var windowCornerRadius
+    @Environment(\.browserSidebarEdge) private var sidebarEdge
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.mobileBrowserFold) private var fold
+    @Environment(\.mobilePagesMayStack) private var mayStackPages
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
     /// Where the row sits, for lining its pages up with a fold.
     @State private var globalFrame = CGRect.zero
@@ -29,6 +35,9 @@ struct MobileSplitColumnsPageSurface: View {
     let space: SpaceModel
     let members: [TabStateModel]
     let adjoinsSidebar: Bool
+    /// Whether a Peek or a Quick Window lies over the cards, so a tap in it is
+    /// not one on the card beneath.
+    let isCovered: Bool
     /// The slot a drag out of the sidebar would drop a card into.
     /// `MobileRegularPageSurface` owns the decision; the row only draws it.
     let placeholderIndex: Int?
@@ -40,7 +49,7 @@ struct MobileSplitColumnsPageSurface: View {
             members: members,
             focusedTabID: model.browser.shownTab?.id,
             frameInsets: frameInsets,
-            accent: space.settings.look.primaryColor.color,
+            accent: space.settings.paint.primary.color,
             placeholderIndex: placeholderIndex,
             // "Fancy Move" is a pointer gesture: ⇧⌘-held mouse-down, and a
             // card that follows a cursor. iPadOS reorders its cards from the
@@ -57,15 +66,16 @@ struct MobileSplitColumnsPageSurface: View {
                 MobileSplitCardContent(
                     member: member,
                     space: space,
+                    browser: model.browser,
                     pages: model.pages,
                     viewport: .inline,
                     failureLayout: .regular,
                     handleInteraction: {
                         model.navigation.utilityPresentation
-                            .handleInteraction(.webContent)
+                            .dismiss()
                         model.navigation.handleRegularPageInteraction()
                     },
-                    requestFocus: { model.focusSplitCard(member.id) }
+                    requestFocus: { if !isCovered { model.focusSplitCard(member.id) } }
                 )
                 // Where this card sits, in the space a drag resolves in, so a
                 // tab dropped on the row lands in the slot the finger is
@@ -78,23 +88,18 @@ struct MobileSplitColumnsPageSurface: View {
                 )
             }
         )
-        .overlay {
-            MobileHistorySwipeBorder(
-                insets: frameInsets,
-                leadingPage: members.first.flatMap(residentPage(of:)),
-                trailingPage: members.last.flatMap(residentPage(of:))
-            )
-        }
+        .overlay { swipeBorder }
         .environment(\.browserSplitUsesBorderlessFrame, appearance.borderless)
         .environment(\.browserSplitInterCardGap, interCardGap)
+        .environment(\.browserSplitStacksCards, mayStackPages)
         .onGeometryChange(for: CGRect.self) { proxy in
             proxy.frame(in: .global)
         } action: { frame in
             globalFrame = frame
         }
-        .simultaneousGesture(
-            TapGesture().onEnded {
-                model.navigation.utilityPresentation.handleInteraction(.webContent)
+        .modifier(
+            BrowserPlatformObservedTapModifier {
+                model.navigation.utilityPresentation.dismiss()
                 model.navigation.handleRegularPageInteraction()
             }
         )
@@ -103,9 +108,42 @@ struct MobileSplitColumnsPageSurface: View {
         }
     }
 
+    /// The frame beside the pages, where a swipe in steps the history of the
+    /// page it comes in on: of the first and the last at their own sides, or of
+    /// each at both where they stand one under another.
+    @ViewBuilder
+    private var swipeBorder: some View {
+        if stacksPages {
+            VStack(spacing: BrowserSplitLayoutMetrics.interCardGap) {
+                ForEach(members) { member in
+                    let page = residentPage(of: member)
+                    MobileHistorySwipeBorder(insets: frameInsets, leadingPage: page, trailingPage: page)
+                        .frame(maxHeight: .infinity)
+                }
+            }
+            .padding(.top, frameInsets.top)
+            .padding(.bottom, frameInsets.bottom)
+        } else {
+            MobileHistorySwipeBorder(
+                insets: frameInsets,
+                leadingPage: members.first.flatMap(residentPage(of:)),
+                trailingPage: members.last.flatMap(residentPage(of:))
+            )
+        }
+    }
+
+    /// Whether the pages stand one under another now.
+    private var stacksPages: Bool {
+        mayStackPages
+            && BrowserSplitColumnLayout.stacks(
+                cardCount: members.count,
+                containerWidth: globalFrame.width - frameInsets.leading - frameInsets.trailing
+            )
+    }
+
     private var frameInsets: EdgeInsets {
         controlPlacement.pageInsets(
-            appearance.pageInsets(docked: adjoinsSidebar, direction: layoutDirection)
+            appearance.pageInsets(docked: adjoinsSidebar, at: sidebarEdge, direction: layoutDirection)
         )
     }
 

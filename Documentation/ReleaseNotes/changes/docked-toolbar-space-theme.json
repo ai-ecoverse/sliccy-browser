@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "docked-toolbar-space-theme",
+      "category": "improved",
+      "message": "A toolbar docked on iPhone Duo's outer display now stands on your Space's theme instead of the page's color.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

@@ -61,7 +61,7 @@ internal sealed record PaletteGroup(PaletteSection Section, IReadOnlyList<Palett
 /// Crest chose for a site typed without a scheme, can't be reached; a row that
 /// opens an address the Space holds has none.
 public sealed record PaletteRow(PaletteRowKind Kind, string Title, string Subtitle, string Symbol, Guid? SubjectId, Guid? TabId,
-    string? Address, ShortcutCommand? Command, SearchProvider? Provider, string? SettingsPage, PaletteScope? Scope, PaletteReason? Reason,
+    string? Address, BrowserCommand? Command, SearchProvider? Provider, string? SettingsPage, PaletteScope? Scope, PaletteReason? Reason,
     IReadOnlyList<Guid> IconTabIds, string? HttpFallback = null) {
     #region Variables
 
@@ -78,7 +78,7 @@ public sealed record PaletteRow(PaletteRowKind Kind, string Title, string Subtit
     /// A row of `kind` with only what it names, wearing its kind's symbol
     /// unless it names its own.
     internal static PaletteRow Of(PaletteRowKind kind, string title, string subtitle, string? symbol = null, Guid? subject = null,
-        Guid? tab = null, string? address = null, ShortcutCommand? command = null, SearchProvider? provider = null, string? page = null,
+        Guid? tab = null, string? address = null, BrowserCommand? command = null, SearchProvider? provider = null, string? page = null,
         PaletteScope? scope = null, PaletteReason? reason = null, string? httpFallback = null) =>
         new(kind, title, subtitle, symbol ?? kind.Symbol, subject, tab, address, command, provider, page, scope, reason, [], httpFallback);
 

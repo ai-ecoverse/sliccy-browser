@@ -93,11 +93,11 @@ struct BrowserSidebarListRows<Trailing: View>: View {
         guard context.capabilities.tabRowMetrics.fillsRowHeight else { return nil }
         let appearance = BrowserDeviceAppearanceStore.shared
         let rowHeight = context.capabilities.tabRowHeight(
-            tabScale: appearance.tabScale,
+            tabScale: appearance.tabSize,
             dynamicTypeSize: dynamicTypeSize
         )
         let separation = BrowserSidebarDensity.current.rowSeparation(
-            hasBorders: appearance.tabs.borders == .all
+            hasBorders: appearance.tabs.borders.bordersEveryTab
         )
         return rowHeight + separation
     }
@@ -113,7 +113,7 @@ struct BrowserSidebarListRows<Trailing: View>: View {
                         VStack(spacing: 0) { rows(run.items, deferrals: deferrals) }
                     } else {
                         let lazyStackRowStride =
-                            sidebarInteraction?.sidebarReorderState.isLayoutActive == true ? nil : rowStride
+                            sidebarInteraction?.sidebarReorderState.picture.isLayoutActive == true ? nil : rowStride
                         LazyVStack(spacing: 0) { rows(run.items, deferrals: deferrals) }
                             .frame(
                                 height: lazyStackRowStride.map { CGFloat(run.items.count) * $0 },
@@ -140,6 +140,9 @@ struct BrowserSidebarListRows<Trailing: View>: View {
                 item: item, context: context, keptTabIDs: keptTabIDs, defersContents: deferrals.contains(item.id)
             )
             .equatable()
+            // Outside the comparison above, which hides an identity within
+            // it from a list that scrolls to a row it has not made yet.
+            .id(item.id)
         }
     }
 
@@ -150,8 +153,9 @@ struct BrowserSidebarListRows<Trailing: View>: View {
         var deferred: Set<BrowserSidebarReorderItemID> = []
         for item in items {
             switch item.content {
-            case .tab: rows += 1
-            case .split(_, let members): rows += members.count + 1
+            // A split counts as the one row it takes until it is opened, so
+            // it never puts a folder further away than it is.
+            case .tab, .split: rows += 1
             case .folder:
                 if rows >= deferredFolderDistance { deferred.insert(item.id) }
                 rows += 1
@@ -208,8 +212,6 @@ struct BrowserSidebarListRow: View {
                     // including native controls and SwiftUI drawing layers.
                     .geometryGroup()
                 #endif
-                // Keep the identity used when revealing the shown tab.
-                .id(tab.id)
         case .split(let groupID, let members):
             BrowserSidebarSplitGroupRow(groupID: groupID, members: members, context: context)
                 .equatable()

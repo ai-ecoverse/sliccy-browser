@@ -90,43 +90,37 @@ struct BrowserSpaceBoardActions {
         browser.spaceModels.count > 1 && !browser.isDeleting(spaceID)
     }
 
-    /// Asks to delete the Space, as its plan describes, before it goes with
+    /// Asks to delete the Space, as the core puts it, before it goes with
     /// its data.
     func deleteSpace(_ spaceID: UUID) {
         guard canDelete(spaceID) else { return }
         requestDeletion(BrowserSpaceDeletionRequest(spaceID: spaceID))
     }
 
-    /// Asks to delete what `request` names, as its plan describes.
+    /// Asks to delete what `request` names, as the core puts it.
     func requestDeletion(_ request: BrowserSpaceDeletionRequest) {
         model.spaceManager.pendingDeletion = request
     }
 
     // MARK: - Actions - Moving
 
-    /// Does what a card let go of across the Space manager leaves to do:
-    /// puts the Spaces in the order it left them, asking first to separate a
-    /// Sub-Space let go outside its group or to join a Space let go among a
-    /// group's cards to that group. Tabs and folders move with the sidebar's
-    /// own drag.
-    func commit(_ spaceID: UUID, placement: BrowserSpaceBoardDrag.Placement?) {
-        guard let placement else { return }
+    /// Does what a card let go of across the Space manager leaves to do, as
+    /// the core aimed it: puts the Spaces in the order it left them, asking
+    /// first to separate a Sub-Space let go outside its group or to join a
+    /// Space let go among a group's cards to that group. Tabs and folders move
+    /// with the sidebar's own drag.
+    func commit(_ aim: SpaceCardAim) {
+        guard aim.moves, let space = browser.spaceModel(aim.carried[0]) else { return }
         // The core orders every Space, those the board leaves out too.
-        let order = placement.order + browser.spaceModels.map(\.id).filter { !placement.order.contains($0) }
-        if let primaryID = placement.joins, let space = browser.spaceModel(spaceID),
-            let primary = browser.spaceModel(primaryID),
-            let change = BrowserSpaceGroupChange.joining(space, into: primary, in: browser)
-        {
-            model.spaceBoardDrag?.pendingGroupChange = change.followed { $0.orderSpaces(order) }
+        let order = aim.order + browser.spaceModels.map(\.id).filter { !aim.order.contains($0) }
+        let joining = aim.joins.flatMap(browser.spaceModel).flatMap {
+            BrowserSpaceGroupChange.joining(space, into: $0, in: browser)
+        }
+        guard var change = joining ?? (aim.separates ? .separating(space, in: browser) : nil) else {
+            browser.orderSpaces(order)
             return
         }
-        if let id = placement.separates, let space = browser.spaceModel(id),
-            let change = BrowserSpaceGroupChange.separating(space, in: browser)
-        {
-            model.spaceBoardDrag?.pendingGroupChange = change.followed { $0.orderSpaces(order) }
-            return
-        }
-        guard order != browser.spaceModels.map(\.id) else { return }
-        browser.orderSpaces(order)
+        change.followUp = { $0.orderSpaces(order) }
+        model.spaceBoardDrag?.pendingGroupChange = change
     }
 }

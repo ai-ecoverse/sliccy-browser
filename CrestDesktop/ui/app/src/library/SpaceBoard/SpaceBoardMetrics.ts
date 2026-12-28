@@ -1,4 +1,4 @@
-import { spacing } from "@crest/design";
+import { DesignSpacing } from "@crest/contracts";
 
 /**
  * The sizes the Space manager's board lays its cards out with, as the Mac's
@@ -13,10 +13,10 @@ export class SpaceBoardMetrics {
      * again, so two groups' cards side by side stand as far apart as each
      * stands out past its own cards.
      */
-    public static readonly gap = spacing.extraExtraLarge;
+    public static readonly gap = DesignSpacing.extraExtraLarge.points;
 
     /** The board's padding around its cards. */
-    public static readonly margin = spacing.extraLarge;
+    public static readonly margin = DesignSpacing.extraLarge.points;
 
     /**
      * How far the pointer moves while pressed before a press carries the card:
@@ -33,12 +33,6 @@ export class SpaceBoardMetrics {
     public static readonly grabberWidth = 36;
     public static readonly grabberHeight = 5;
 
-    /** How far past its group's last place, in places, a Sub-Space is pulled before it comes out of the group. */
-    public static readonly groupBreakaway = 0.6;
-
-    /** How much of the pull past its group a Sub-Space follows until then. */
-    public static readonly groupGive = 0.25;
-
     /** How near the board's edge a carried item scrolls the board, and how far the board scrolls each frame at the edge. */
     public static readonly edgeScrollZone = 72;
     public static readonly edgeScrollStep = 18;
@@ -47,7 +41,7 @@ export class SpaceBoardMetrics {
     public static readonly edgeScrollInterval = 16;
 
     /** How far the card under a group of Spaces stands out past the group's cards on every side. */
-    public static readonly groupTrayPadding = spacing.small;
+    public static readonly groupTrayPadding = DesignSpacing.small.points;
 
     /** How far past the board's edge a card starts as the cards are dealt, so its shadow starts hidden too. */
     public static readonly dealClearance = 24;
@@ -60,9 +54,6 @@ export class SpaceBoardMetrics {
 
     /** A card's corners, as the Mac's `BrowserSidebarPresentation.floatingCardCornerRadius`. */
     public static readonly cardRadius = 18;
-
-    /** How far a card's page starts below its top, so a selected pin's glow has room (`BrowserTabSelectionGlow.outset`). */
-    public static readonly pageTop = 12;
 
     /** The width of the bar's options flyout (`BrowserSpaceManagerOptions.width`). */
     public static readonly optionsWidth = 280;

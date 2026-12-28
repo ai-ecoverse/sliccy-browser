@@ -1,9 +1,9 @@
 import {
+    type BrowserCommand,
     Navigate,
     type PaletteNativeOpenMove,
     type PaletteSpaceMove,
     PaletteSurface,
-    type ShortcutCommand,
     ShortcutModifiers,
 } from "@crest/contracts";
 
@@ -60,6 +60,7 @@ export class QuickWindowPalette implements PaletteHost {
             this.dismiss();
             return;
         }
+        if (this.window.isLocked) return;
         this.window.recordActivity();
         this.model = new PaletteInteraction(
             this,
@@ -102,7 +103,7 @@ export class QuickWindowPalette implements PaletteHost {
     }
 
     /** The detached palette lists no commands. */
-    public runCommand(_command: ShortcutCommand): Promise<boolean> {
+    public runCommand(_command: BrowserCommand): Promise<boolean> {
         return Promise.resolve(false);
     }
 

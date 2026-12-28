@@ -6,9 +6,11 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class NativeBorrowedWorkspaceTests {
     [Fact]
     public void BorrowingUsesOwnedPolicyAndCannotCreateOrRewriteAProfileFromASnapshot() {
         var session = SavedSession().Document["session"]!;
@@ -47,7 +49,7 @@ public sealed partial class BrowserContractsTests {
         // A tab the borrowed workspace opens stays with it.
         var tab = Guid.NewGuid();
         device.Send(new OpenTab(borrowed, window, space, tab, new TabContent("https://example.org/", null, "Opened here"),
-            TabPlacement.Current, null, false));
+            TabPlacement.Current, null, false, TabOpening.Beside));
         Assert.Contains(child.Current.Spaces[0].Tabs, opened => opened.Id == tab);
         Assert.DoesNotContain(owner.Current.Spaces[0].Tabs, opened => opened.Id == tab);
 

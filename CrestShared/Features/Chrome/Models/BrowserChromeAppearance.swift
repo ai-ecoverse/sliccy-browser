@@ -12,24 +12,18 @@ import SwiftUI
 /// them.
 struct BrowserChromeAppearance: Equatable {
     var sidebarOnRight = false
-    var borderWidth: Double = defaultBorderWidth
+    var borderWidth = AppearanceNumber.windowBorderWidth.standard
     /// The radius of the rounded corners of the window the page sits in. A
     /// full-screen window has none, and only the Mac measures its window.
     var windowCornerRadius: CGFloat?
 
-    static let defaultBorderWidth: Double = 8
-    static let borderWidthRange: ClosedRange<Double> = 0...10
-
     init(
-        sidebarOnRight: Bool = false, borderWidth: Double = defaultBorderWidth, windowCornerRadius: CGFloat? = nil
+        sidebarOnRight: Bool = false, borderWidth: Double = AppearanceNumber.windowBorderWidth.standard,
+        windowCornerRadius: CGFloat? = nil
     ) {
         self.sidebarOnRight = sidebarOnRight
         self.borderWidth = borderWidth
         self.windowCornerRadius = windowCornerRadius
-    }
-
-    init(sidebarOnRight: Bool = false, borderless: Bool) {
-        self.init(sidebarOnRight: sidebarOnRight, borderWidth: borderless ? 0 : Self.defaultBorderWidth)
     }
 
     /// The device's choices in a window whose corners have
@@ -44,12 +38,11 @@ struct BrowserChromeAppearance: Equatable {
             windowCornerRadius: windowCornerRadius)
     }
 
-    var frameWidth: CGFloat {
-        CGFloat(
-            borderWidth.isFinite ? min(max(borderWidth, 0), Self.borderWidthRange.upperBound) : Self.defaultBorderWidth)
-    }
+    var frameWidth: CGFloat { CGFloat(AppearanceNumber.windowBorderWidth.bounded(borderWidth)) }
     var borderless: Bool { frameWidth == 0 }
-    var seamWidth: CGFloat { BrowserChromeLayout.pageBrandSeamWidth * frameWidth / Self.defaultBorderWidth }
+    var seamWidth: CGFloat {
+        BrowserChromeLayout.pageBrandSeamWidth * frameWidth / CGFloat(AppearanceNumber.windowBorderWidth.standard)
+    }
     var pageCornerRadius: CGFloat { borderless ? 0 : framedPageCornerRadius }
 
     /// The corner of a page inside the frame. It is concentric with the
@@ -78,8 +71,14 @@ struct BrowserChromeAppearance: Equatable {
     }
 
     /// The edge a sidebar on the right, or on the left, takes in `direction`.
+    /// The Mac's window layout counts its sides from the leading edge, so its
+    /// sidebar crosses the window with the reading direction.
     static func sidebarEdge(onRight: Bool, in direction: LayoutDirection) -> HorizontalEdge {
-        onRight == (direction == .leftToRight) ? .trailing : .leading
+        #if os(macOS)
+            onRight ? .trailing : .leading
+        #else
+            onRight == (direction == .leftToRight) ? .trailing : .leading
+        #endif
     }
 
     static func contentInsets(for rect: CGRect, in size: CGSize, direction: LayoutDirection) -> EdgeInsets {
@@ -101,9 +100,11 @@ struct BrowserChromeAppearance: Equatable {
         return CGRect(x: width - frame.maxX, y: frame.minY, width: frame.width, height: frame.height)
     }
 
-    func pageInsets(docked: Bool, direction: LayoutDirection) -> EdgeInsets {
+    /// The frame round a page. A `docked` sidebar stands beside it at `edge`,
+    /// or at the one the person chose for every sidebar.
+    func pageInsets(docked: Bool, at edge: HorizontalEdge? = nil, direction: LayoutDirection) -> EdgeInsets {
         guard !borderless else { return EdgeInsets() }
-        let edge = sidebarEdge(in: direction)
+        let edge = edge ?? sidebarEdge(in: direction)
         return EdgeInsets(
             top: frameWidth,
             leading: docked && edge == .leading ? 0 : frameWidth,
@@ -115,10 +116,6 @@ struct BrowserChromeAppearance: Equatable {
 
 @MainActor
 enum BrowserChromeAppearancePreference {
-    static let sidebarOnRightKey = "crest.appearance.sidebar-on-right"
-    static let addressBarPlacementKey = "crest.appearance.address-bar-placement"
-    static let borderWidthKey = "crest.appearance.window-border-width"
-    static let borderlessKey = "crest.appearance.borderless"
     static let defaults = defaults(for: .current)
 
     static func defaults(for environment: BrowserLaunchEnvironment) -> UserDefaults {
@@ -131,6 +128,9 @@ extension EnvironmentValues {
     /// framed page follows on Mac. A full-screen window has none, and only the
     /// Mac measures its window.
     @Entry var browserWindowCornerRadius: CGFloat? = nil
+    /// The edge the window's own layout keeps its sidebar to, or nil for the
+    /// one the person chose for every sidebar.
+    @Entry var browserSidebarEdge: HorizontalEdge? = nil
 
     /// How far below the top of the window a view is in the window's own
     /// buttons are centred, as AppKit lays them out, which the bars beside

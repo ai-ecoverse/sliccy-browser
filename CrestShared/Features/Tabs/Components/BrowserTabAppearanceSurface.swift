@@ -19,7 +19,7 @@ extension EnvironmentValues {
 struct BrowserTabAppearanceSurface: ViewModifier {
     // MARK: - Variables
 
-    let appearance: BrowserTabAppearance
+    let appearance: TabAppearanceModel
     let accent: Color
     let isPinned: Bool
     let isSelected: Bool
@@ -45,14 +45,14 @@ struct BrowserTabAppearanceSurface: ViewModifier {
     /// The scheme the device's material draws in here, whose glass a selection
     /// on the material lifts and edges, whatever scheme the surroundings read.
     private var materialScheme: ColorScheme {
-        CrestSurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme)
+        SurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme)
     }
 
     // MARK: - Body
 
     func body(content: Content) -> some View {
-        let fill = isPinned ? BrowserTabAppearance.intensity(appearance.pinFill) : 0
-        let style = isSelected ? appearance.selectedTabStyle : .standard
+        let fill = isPinned ? AppearanceNumber.pinFill.bounded(appearance.pinFill) : 0
+        let style = isSelected ? appearance.drawnSelectedTabStyle : .white
         let showsSelection = isSelected && drawsSelection
         // Keep the selection ground on the icon in both paths. Its contrast
         // plate needs the color even when only the background zooms.
@@ -60,7 +60,7 @@ struct BrowserTabAppearanceSurface: ViewModifier {
         #if os(macOS)
             if let sidebarPin {
                 tile
-                    .environment(\.colorScheme, showsSelection && style.liesOnPaper ? .light : materialScheme)
+                    .environment(\.colorScheme, contentScheme(style: style, showsSelection: showsSelection))
                     .anchorPreference(key: BrowserSidebarTileUnderlay.self, value: .bounds) { bounds in
                         [
                             .init(
@@ -77,14 +77,14 @@ struct BrowserTabAppearanceSurface: ViewModifier {
     }
 
     private func local(
-        _ tile: some View, style: BrowserSelectedTabStyle, fill: Double, showsSelection: Bool
+        _ tile: some View, style: SelectedTabStyle, fill: Double, showsSelection: Bool
     ) -> some View {
         let radius = cornerRadius ?? BrowserSidebarMetrics.layerCornerRadius(depth: depth)
-        let showsBorder = appearance.borders == .all || (isPinned && appearance.borders == .pinned)
+        let showsBorder = appearance.borders.bordersEveryTab || (isPinned && appearance.borders.bordersPins)
         // Each choice is read only where it shows, so a drag of the pin fill
         // or the hover tint re-renders the pins or the hovered row alone, and
         // a change to the selection's style only the selected tab and pin.
-        let hover = isHovering ? BrowserTabAppearance.intensity(appearance.hoverFill) : 0
+        let hover = isHovering ? AppearanceNumber.hoverFill.bounded(appearance.hoverFill) : 0
         let surface = CrestInteractiveSurfaceModifier(
             isSelected: showsSelection, selectionEmphasis: selectionEmphasis,
             isHovering: isHovering, cornerRadius: radius, isPressed: false,
@@ -101,10 +101,14 @@ struct BrowserTabAppearanceSurface: ViewModifier {
             selectionPaper: showsSelection ? paper(style: style) : nil)
         return Group {
             if let zoom {
-                tile.background {
-                    Color.clear.modifier(surface)
-                        .matchedTransitionSource(id: zoom.id, in: zoom.namespace)
-                }
+                // The surface lies under the pin alone, so the pin takes the
+                // scheme it would read in on the surface.
+                tile
+                    .environment(\.colorScheme, contentScheme(style: style, showsSelection: showsSelection))
+                    .background {
+                        Color.clear.modifier(surface)
+                            .matchedTransitionSource(id: zoom.id, in: zoom.namespace)
+                    }
             } else {
                 tile.modifier(surface)
             }
@@ -114,7 +118,7 @@ struct BrowserTabAppearanceSurface: ViewModifier {
                 BrowserTabSelectionGlow(
                     cornerRadius: radius,
                     color: accent.opacity(
-                        BrowserTabAppearance.intensity(appearance.pinGlow) * BrowserTabSelectionGlow.strength)
+                        AppearanceNumber.pinGlow.bounded(appearance.pinGlow) * BrowserTabSelectionGlow.strength)
                 )
             }
         }
@@ -122,12 +126,18 @@ struct BrowserTabAppearanceSurface: ViewModifier {
 
     // MARK: - Actions - Drawing
 
+    /// The scheme a pin's icon reads in where its surface is drawn apart from
+    /// it: light on a sheet of paper, the material's on the material.
+    private func contentScheme(style: SelectedTabStyle, showsSelection: Bool) -> ColorScheme {
+        showsSelection && style.liesOnPaper ? .light : materialScheme
+    }
+
     /// The sheet a selection in `style` lies on, or nil on the material: as
     /// opaque as the person chose, or solid where transparency is reduced.
     /// Where the person tints selected pins, a pin's sheet lies over the pin's
     /// color, its site's or, with website colors off, its accent; otherwise
     /// over the pin as it rests, the white a selected tab is.
-    private func paper(style: BrowserSelectedTabStyle) -> CrestPaperSheet? {
+    private func paper(style: SelectedTabStyle) -> CrestPaperSheet? {
         // The opacity is read only where paper shows it.
         guard style.liesOnPaper else { return nil }
         return style.paper(
@@ -138,7 +148,7 @@ struct BrowserTabAppearanceSurface: ViewModifier {
     /// What a selection wears over its sheet. A pin wears its pinned fill's
     /// accent and, tinted on paper, a wash of its color as well; a row on the
     /// material, the lift dark glass takes.
-    private func selectedFill(style: BrowserSelectedTabStyle, fill: Double) -> Color? {
+    private func selectedFill(style: SelectedTabStyle, fill: Double) -> Color? {
         guard isPinned else {
             return !style.liesOnPaper && materialScheme == .dark ? CrestColor.darkSelectionLift : nil
         }
@@ -147,7 +157,7 @@ struct BrowserTabAppearanceSurface: ViewModifier {
 
     /// How strongly a selected pin wears its accent over its sheet, or nil
     /// where it wears none.
-    private func selectedPinTint(style: BrowserSelectedTabStyle, fill: Double) -> Double? {
+    private func selectedPinTint(style: SelectedTabStyle, fill: Double) -> Double? {
         guard isPinned, !reduceTransparency else { return nil }
         let tint = style.liesOnPaper && appearance.tintsSelectedPins ? CrestOpacity.selectedPinTint : 0
         // Two washes of the one accent, laid one over the other.
@@ -163,7 +173,7 @@ struct BrowserTabAppearanceSurface: ViewModifier {
     /// does on every other tab. The device's material takes its color from
     /// what lies behind it, so it counts as Crest's surface in the scheme the
     /// material draws in.
-    private func selectionGround(style: BrowserSelectedTabStyle, fill: Double) -> Color? {
+    private func selectionGround(style: SelectedTabStyle, fill: Double) -> Color? {
         guard isSelected else { return nil }
         let paper = paper(style: style)
         let tint = selectedPinTint(style: style, fill: fill)
@@ -187,7 +197,7 @@ struct BrowserTabAppearanceSurface: ViewModifier {
 
     /// A selected pin's edge is its accent; a selected row's is as
     /// `selectedRowEdge` says.
-    private func selectedBorder(style: BrowserSelectedTabStyle, showsBorder: Bool) -> Color {
+    private func selectedBorder(style: SelectedTabStyle, showsBorder: Bool) -> Color {
         if isPinned { return accent }
         return Self.selectedRowEdge(
             appearance: appearance, style: style, accent: accent, showsBorder: showsBorder,
@@ -201,7 +211,7 @@ struct BrowserTabAppearanceSurface: ViewModifier {
     /// for. On the material it is a hairline, brighter over dark glass, where
     /// the standard one disappears into a dark sidebar.
     static func selectedRowEdge(
-        appearance: BrowserTabAppearance, style: BrowserSelectedTabStyle, accent: Color, showsBorder: Bool,
+        appearance: TabAppearanceModel, style: SelectedTabStyle, accent: Color, showsBorder: Bool,
         materialScheme: ColorScheme, contrast: ColorSchemeContrast
     ) -> Color {
         if appearance.outlinesSelectedTabs { return accent }

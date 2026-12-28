@@ -5,9 +5,12 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.LoginFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class LoginVaultSpaceDeletionTests {
     #region Actions - Hosted vault deletion
 
     [Fact]
@@ -57,8 +60,8 @@ public sealed partial class BrowserContractsTests {
         var billing = new AddressRecord(Guid.NewGuid(), "Fixture", "", "", "", "", ["12 Imaginary Lane"], "Example City",
             "", "00000", "US", "", "");
         var card = new CardRecord(Guid.NewGuid(), "Fixture", "Fixture", "4242424242424242", 8, 2029, null, billing.Id);
-        Assert.Equal(LoginVaultStatus.Success, vault.SaveAddress(billing, 0));
-        Assert.Equal(LoginVaultStatus.Success, vault.SaveCard(card, 0));
+        Assert.Equal(LoginVaultStatus.Success, vault.Save(VaultAutofillKind.Address, billing, 0));
+        Assert.Equal(LoginVaultStatus.Success, vault.Save(VaultAutofillKind.Card, card, 0));
 
         var shadow = TestWorkspaces.Opened(app.Send(new OpenWorkspace(WorkspaceKind.Persistent, authority.Current)));
         var shadowDeletion = Guid.NewGuid();
@@ -256,7 +259,7 @@ public sealed partial class BrowserContractsTests {
         }));
 
         restarted.Send(new OpenTab(reopened, reopenedWindow, finalSuccessor, Guid.NewGuid(),
-            new TabContent(null, NativeView.Settings, null), TabPlacement.Current, null, Shows: true));
+            new TabContent(null, NativeView.Settings, null), TabPlacement.Current, null, Shows: true, TabOpening.Beside));
         var fileSpace = Assert.IsType<LoginFileSpace>(manager.FileSpace(finalSuccessor, importing: false));
         var export = Assert.IsType<CredentialExportFile>(manager.Export(finalSuccessor, fileSpace.Profile, []));
         Assert.Equal(LoginVault.MaximumRecordsPerSpace + 2, CredentialFile.Read(export.Contents).Credentials.Count);

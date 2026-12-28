@@ -19,8 +19,8 @@ extension MobileBrowserTransientOverlayModel {
             },
             BrowserPeekLinkMenuItem(title: String(localized: "Share…"), systemImage: "square.and.arrow.up") {
                 [weak self] in
-                guard let url = self?.linkToCopy?.url else { return }
-                MobileBrowserDialogPresenter.present(
+                guard let self, let url = linkToCopy?.url else { return }
+                pages.dialogPresenter.present(
                     UIActivityViewController(activityItems: [url], applicationActivities: nil), fallback: {})
             },
             BrowserPeekLinkMenuItem(

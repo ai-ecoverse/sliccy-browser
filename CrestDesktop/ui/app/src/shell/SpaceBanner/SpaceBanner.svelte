@@ -22,7 +22,6 @@
                 <BannerLayers
                     branding={props.paints.lookOf(space)}
                     paint={props.paints.of(space)}
-                    fade={props.paints.fadeOf(space)}
                     width={model.size.width}
                     height={model.size.height}
                 />

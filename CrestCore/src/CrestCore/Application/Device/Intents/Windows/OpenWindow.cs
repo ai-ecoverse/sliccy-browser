@@ -16,7 +16,7 @@ public sealed record OpenWindow(Guid WindowId, Guid WorkspaceId, bool Saved, Gui
     IReadOnlyList<ShownTab> ShowingTabs, bool RestoresTabs) : WindowIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         var authority = device.Workspace(WorkspaceId);
         var session = authority.Current;
         lock (device.Gate) {
@@ -32,12 +32,12 @@ public sealed record OpenWindow(Guid WindowId, Guid WorkspaceId, bool Saved, Gui
                 : CopyingWindowId is { } copied && device.OpenWindows.TryGetValue(copied, out var source)
                     && source.WorkspaceId == WorkspaceId
                     ? Window.Copying(source, WindowId, Saved)
-                    : Window.Launching(WindowId, WorkspaceId, Saved, session,
+                    : Window.Launching(WindowId, WorkspaceId, Saved, device.Drawn(session),
                         WorkspaceId == device.PersistentWorkspace ? device.LegacyShownTabs : new Dictionary<Guid, Guid>());
             if (!RestoresTabs) window.ForgetTabs();
             foreach (var shown in ShowingTabs) window.Adopt(shown.SpaceId, shown.TabId);
             if (ShowingSpaceId is { } showing && session.Space(showing) is not null) window.MoveTo(showing);
-            window.Repair(session);
+            window.Repair(device.Drawn(session));
             device.OpenWindows[window.Id] = window;
             if (Saved) device.Reopen(window.Id);
             turn.Changes.Publish(device.Publishing(window, session)!);

@@ -44,6 +44,8 @@ final class SidebarListReorder {
     private var pointer = CGPoint.zero
     private var isDragging = false
     private var lastOriginY: CGFloat?
+    /// Where the list's viewport stood as a lift last saw it.
+    private var lastViewportY: CGFloat?
     private lazy var autoscrollClock = BrowserDragAutoscrollClock { [weak self] scale in
         self?.advanceScroll(scale: scale)
     }
@@ -77,7 +79,7 @@ final class SidebarListReorder {
             unregister()
             self.state = state
             self.space = space
-            state.register(
+            state.geometry.register(
                 scrollContentOriginProvider: { [weak self] in self?.liveContentOrigin() }, for: list.regionID)
             registerScrollRegion()
         }
@@ -95,7 +97,8 @@ final class SidebarListReorder {
 
     func registerScrollRegion() {
         guard let list, let state, let space, !list.viewportFrame.isEmpty else { return }
-        state.register(scrollRegionFrame: list.viewportFrame, for: list.regionID)
+        state.geometry.register(scrollRegionFrame: list.viewportFrame, for: list.regionID)
+        didMoveViewport(of: list, in: state)
         if list.drag == nil { reportRows(of: list, in: space) }
     }
 
@@ -114,13 +117,28 @@ final class SidebarListReorder {
         takeReveal()
     }
 
+    /// The place a Space with no pins opens for the first one pushes the list
+    /// down as a lift begins, and the lift's rows with it. Nothing else moves
+    /// the list under a lift that the core doesn't lay out itself, as it does
+    /// the pins' own rows as they come and go.
+    private func didMoveViewport(of list: SidebarListView, in state: BrowserSidebarReorderState) {
+        let viewportY = list.viewportFrame.minY
+        defer { lastViewportY = viewportY }
+        guard isDragging || state.isDragging, let lastViewportY, lastViewportY != viewportY,
+            list.configuration?.context.space.shownPins.isEmpty == true
+        else { return }
+        state.geometry.scrollableContentDidMove(
+            in: list.regionID, by: CGSize(width: 0, height: viewportY - lastViewportY))
+    }
+
     /// The list scrolled: a lift's rows move with it.
     func didScroll() {
         guard isDragging, let list, let state else { return }
         let originY = list.scrollView.contentView.bounds.origin.y
         defer { lastOriginY = originY }
         guard let lastOriginY, lastOriginY != originY else { return }
-        state.scrollableContentDidMove(in: list.regionID, by: lastOriginY - originY)
+        state.geometry.scrollableContentDidMove(
+            in: list.regionID, by: CGSize(width: 0, height: lastOriginY - originY))
     }
 
     private func registerRuns(
@@ -156,9 +174,9 @@ final class SidebarListReorder {
             }
         }
         close()
-        for run in runs { state.register(virtualRun: run) }
+        for run in runs { state.geometry.register(virtualRun: run) }
         for index in runs.count..<max(runs.count, registeredRunCount) {
-            state.removeVirtualRun(for: runIDs[index], in: space)
+            state.geometry.removeVirtualRun(for: runIDs[index], in: space)
         }
         registeredRunCount = runs.count
     }
@@ -203,31 +221,31 @@ final class SidebarListReorder {
             guard zones[section]?.zone != zone else { continue }
             let id = zones[section]?.id ?? UUID()
             zones[section] = (id, zone)
-            state.register(
+            state.geometry.register(
                 zone: zone, for: id, sidebarViewportID: environment.browserSidebarDropViewportID,
                 scrollRegionID: list.regionID, isContentRelative: true)
         }
         for (section, registered) in zones where frames[section] == nil {
-            state.removeZone(for: registered.id)
+            state.geometry.removeZone(for: registered.id)
             zones[section] = nil
         }
     }
 
     private func removeZones() {
-        for registered in zones.values { state?.removeZone(for: registered.id) }
+        for registered in zones.values { state?.geometry.removeZone(for: registered.id) }
         zones = [:]
     }
 
     private func unregister() {
         guard let state else { return }
         if let space {
-            for id in runIDs.prefix(registeredRunCount) { state.removeVirtualRun(for: id, in: space) }
+            for id in runIDs.prefix(registeredRunCount) { state.geometry.removeVirtualRun(for: id, in: space) }
         }
         registeredRunCount = 0
         removeZones()
         if let list {
-            state.register(scrollContentOriginProvider: nil, for: list.regionID)
-            state.removeScrollRegion(for: list.regionID)
+            state.geometry.register(scrollContentOriginProvider: nil, for: list.regionID)
+            state.geometry.removeScrollRegion(for: list.regionID)
         }
     }
 
@@ -285,6 +303,7 @@ final class SidebarListReorder {
         guard let list, let configuration = list.configuration, let state else { return }
         let interaction = configuration.interaction
         let space = configuration.context.space
+        let showsSavedTabs = configuration.context.showsSavedTabs
         guard let request = interaction.revealRequest, request.spaceID == space.id, !request.isStale,
             request.id != takenRevealID
         else { return }
@@ -307,7 +326,8 @@ final class SidebarListReorder {
                 // out and the row registers where it lies on the next.
                 try? await Task.sleep(for: attempt == 0 ? Self.revealFirstWait : Self.revealRetryWait)
                 guard let self, !Task.isCancelled, !isHeld(by: interaction),
-                    let location = request.location(in: space, reorder: state, scrollRegionID: regionID)
+                    let location = request.location(
+                        in: space, showsSavedTabs: showsSavedTabs, reorder: state, scrollRegionID: regionID)
                 else { return }
                 switch location {
                 case .placed(let row, let viewport):
@@ -334,11 +354,7 @@ final class SidebarListReorder {
     /// Whether the person is dragging from the list, naming a folder, or
     /// typing in a field inside it.
     private func isWorkedIn(by interaction: BrowserSidebarInteractionState) -> Bool {
-        if interaction.sidebarReorderState.hasLiftInFlight || interaction.tabDragState.item != nil
-            || interaction.folderDragState.item != nil || interaction.editingFolderRequest != nil
-        {
-            return true
-        }
+        if interaction.sidebarReorderState.hasLiftInFlight || interaction.editingFolderRequest != nil { return true }
         guard let scrollView = list?.scrollView, let editor = scrollView.window?.firstResponder as? NSTextView,
             editor.isFieldEditor, let field = editor.delegate as? NSView
         else { return false }
@@ -443,7 +459,7 @@ final class SidebarListReorder {
     private func placedRow(of rowIDs: [BrowserSidebarReorderItemID], in entryID: SidebarListEntry.ID) -> CGRect? {
         guard let list, let state, let space, let entry = globalFrame(of: entryID) else { return nil }
         for id in rowIDs {
-            if let row = state.registeredFrame(of: id, in: space, scrollRegionID: list.regionID),
+            if let row = state.geometry.frame(ofRow: id, in: space, scrollRegionID: list.regionID),
                 row.minY >= entry.minY - 1, row.maxY <= entry.maxY + 1
             {
                 return row

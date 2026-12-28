@@ -35,11 +35,15 @@ final class SpacePickerPresentationView: UIView {
     private var style = CrestSpaceIconPickerStyle.touch
     private weak var scrollView: UIScrollView?
     private var ids: [UUID] = []
+    private var selectedSpaceID: UUID?
     private var tones: [SpaceForegroundPresentation.Tone] = []
     private var frames: [UUID: CGRect] = [:]
     private var lastSnapshot: SpacePagerPresentation.Snapshot?
     private var scrollSegment: SpacePickerScrollProgress?
     private var lastPosition: CGFloat?
+    /// How wide the Spaces in the lane were when the shown one was last
+    /// centered: the lane widens for a new Space only after it is drawn here.
+    private var lastContentWidth: CGFloat = 0
     private var needsInitialPosition = true
 
     override init(frame: CGRect) {
@@ -53,7 +57,9 @@ final class SpacePickerPresentationView: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil { disconnect() }
+        // A switcher that comes with a new layout can join the window after its
+        // last update, and nothing would draw its selection from then on.
+        if window == nil { stopFollowing() } else { follow() }
     }
 
     func update(
@@ -74,18 +80,22 @@ final class SpacePickerPresentationView: UIView {
         let newWidth = spaces.first.flatMap { frames[$0.id]?.width } ?? 0
         if ids != spaces.map(\.id) || abs(oldWidth - newWidth) > 0.5 { needsInitialPosition = true }
         ids = spaces.map(\.id)
+        self.selectedSpaceID = selectedSpaceID
         outline = SpacePickerGroupOutline(profileIDs: spaces.map(\.profileID))
-        let system = BrowserSpaceForegroundTone(readingIn: ColorScheme(traitCollection.userInterfaceStyle) ?? .light)
+        let appearance = ColorScheme(traitCollection.userInterfaceStyle) ?? .light
         tones = spaces.map {
-            .init(
-                id: $0.id,
-                white: $0.branding.foregroundTone(system: system) == .light ? 1 : 0)
+            .init(id: $0.id, white: $0.paint.tone(over: appearance).readsLight ? 1 : 0)
         }
         self.frames = frames
+        follow()
+    }
+
+    /// Follows the pager once the view is in the window, and draws where it is.
+    private func follow() {
         // The background representable joins its enclosing native scroll view
         // after SwiftUI attaches it. No scroll delegate or private view is replaced.
         DispatchQueue.main.async { [weak self] in
-            guard let self, window != nil, self.presentation === presentation else { return }
+            guard let self, window != nil, let presentation else { return }
             var ancestor = superview
             while let candidate = ancestor {
                 if let scroll = candidate as? UIScrollView {
@@ -183,6 +193,7 @@ final class SpacePickerPresentationView: UIView {
         }
         CATransaction.commit()
         defer { lastPosition = position }
+        if let scrollView, abs(scrollView.contentSize.width - lastContentWidth) > 0.5 { needsInitialPosition = true }
         // Repeated idle updates must leave manual overflow scrolling alone.
         guard needsInitialPosition || lastPosition != position,
             let scrollView, !scrollView.isDragging, !scrollView.isDecelerating,
@@ -190,14 +201,20 @@ final class SpacePickerPresentationView: UIView {
         else { return }
         guard let offset = scrollSegment?.offset(at: position) ?? centeredOffset(at: position) else { return }
         scrollView.setContentOffset(CGPoint(x: offset, y: scrollView.contentOffset.y), animated: false)
+        if scrollSegment == nil { lastContentWidth = scrollView.contentSize.width }
         needsInitialPosition = false
     }
 
     func disconnect() {
-        presentation?.removeObserver(owner: self)
+        stopFollowing()
         presentation = nil
+    }
+
+    private func stopFollowing() {
+        presentation?.removeObserver(owner: self)
         scrollView = nil
         lastPosition = nil
+        lastContentWidth = 0
         lastSnapshot = nil
         scrollSegment = nil
         needsInitialPosition = true

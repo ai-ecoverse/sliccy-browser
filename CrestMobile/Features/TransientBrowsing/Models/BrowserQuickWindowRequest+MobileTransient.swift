@@ -4,7 +4,7 @@ extension BrowserQuickWindowRequest: MobileBrowserTransientRequest {
     // MARK: - Variables
 
     var isQuickWindow: Bool { true }
-    var accessibilityLabel: String { "Quick Window" }
+    var accessibilityLabel: LocalizedStringResource { "Quick Window" }
     var accessibilityIdentifier: String { BrowserMobileAccessibilityID.quickWindowOverlay }
     var previewSystemImage: String { "sparkle.magnifyingglass" }
 

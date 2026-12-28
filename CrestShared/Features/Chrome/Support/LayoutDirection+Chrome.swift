@@ -3,17 +3,15 @@ import SwiftUI
 extension LayoutDirection {
     // MARK: - Actions - Chrome
 
-    /// `distance` towards the leading edge, as a physical horizontal offset.
-    func leadingOffset(_ distance: CGFloat) -> CGFloat {
-        self == .leftToRight ? distance : -distance
-    }
-
     func sidebarResizeDelta(_ translation: CGFloat) -> CGFloat {
         semanticHorizontalTranslation(translation)
     }
 
+    /// How far a pointer or finger that moved `translation` from the left
+    /// went towards the trailing edge. An offset needs none of this: SwiftUI
+    /// mirrors it already.
     func semanticHorizontalTranslation(_ translation: CGFloat) -> CGFloat {
-        leadingOffset(translation)
+        self == .leftToRight ? translation : -translation
     }
 
     func isLeadingEdgeReveal(_ translation: CGSize) -> Bool {

@@ -1,42 +1,26 @@
 import {
-    type CrestCharge,
-    CrestChargeKind,
-    type CrestChargeLayout,
-    CrestFinishChoice,
+    type CrestPart,
+    type CrestPartTile,
     CrestStudioStep,
-    type CrestSymbol,
-    type LookChoicesAnswer,
-    type SpaceBranding,
-    type SpaceCrest,
+    LookChoices,
     SpaceIconStyle,
-    type SpacePaint,
+    type SpaceLookEdit,
 } from "@crest/contracts";
 
+import { CoreAnswer } from "../../core/CoreAnswer.svelte";
+import type { CoreConnection } from "../../Session";
 import type { Choice } from "../controls";
-import type { PaintedLook, SpaceAppearanceModel } from "../SpaceAppearance/SpaceAppearanceModel.svelte";
-import type { CrestChoice } from "./CrestChoice";
-import { CrestFinishTile } from "./CrestFinishTile";
-import { CrestPartChoice } from "./CrestPartChoice";
-import { CrestStudioPage } from "./CrestStudioPage";
-
-// #region Types
-
-/** A part of a crest a Crest Studio step offers, as the core's crest parts describe themselves. */
-interface CrestPart {
-    readonly name: string;
-    readonly title: string;
-}
-
-// #endregion
+import type { SpaceAppearanceModel } from "../SpaceAppearance/SpaceAppearanceModel.svelte";
 
 /**
  * The Crest section under More Customization, as the Mac's BrowserCrestForge
  * steps through a crest: the core's steps (`CrestStudioStep.all`), the one
- * shown, which the page keeps as it moves between Spaces, as the Mac's
- * `forgeStep` does, and its gallery of the crest wearing each part the core
- * offers, in its order (`LookChoices`), each finish, or the emblem's controls.
- * Its tiles draw from the editor's preview, which holds still while a drag
- * runs.
+ * chosen, which the page keeps as it moves between Spaces, as the Mac's
+ * `forgeStep` does, and that step's galleries as the core paints them
+ * (`LookChoices`), each tile with the edit that wears it. The galleries are of
+ * the editor's gallery look, so they hold still while a drag runs and are asked
+ * for once an edit is finished, before the section shows too, so it opens
+ * whole. A step takes the place of the one before it once its galleries are in.
  */
 export class CrestStudioModel {
     // #region Static Variables
@@ -58,44 +42,35 @@ export class CrestStudioModel {
     }));
 
     private readonly editor: SpaceAppearanceModel;
-    private shown = $state.raw<CrestStudioStep>(CrestStudioModel.remembered);
+    private readonly painted: CoreAnswer<LookChoices>;
+    private chosen = $state.raw<CrestStudioStep>(CrestStudioModel.remembered);
 
-    /** The step shown. */
+    /** The step chosen in the step bar. */
     public get step(): CrestStudioStep {
-        return this.shown;
+        return this.chosen;
     }
 
-    /** The tiles the step shows, or null where it shows the emblem's controls. */
-    public get choices(): readonly CrestChoice[] | null {
-        return CrestStudioPage.of(this.shown).choices(this);
+    /** Whether the galleries in are the Emblem step's, which its own controls show. */
+    public get showsEmblem(): boolean {
+        return this.painted.answeredQuestion?.step === CrestStudioStep.emblem;
     }
 
-    /** What the tiles' crests are drawn in: the preview's paint, since no tile changes a crest's colors. */
-    public get tilePaint(): SpacePaint {
-        return this.editor.preview.paint;
-    }
-
-    /** The figure the Space's crest bears, as the core says (`SpacePaint.charge`). */
-    public get charge(): CrestCharge {
-        return this.editor.paint.charge;
-    }
-
-    /** The figure the emblem's Source resets to. */
-    public get defaultCharge(): CrestCharge {
-        return this.editor.defaultCharge;
-    }
-
-    /** The arrangements the emblem offers, in the core's order, or none before the core has answered. */
-    public get arrangements(): readonly CrestChargeLayout[] {
-        return this.editor.choices?.arrangements ?? [];
+    /** The tiles of the step shown, or none before the core has painted the first. */
+    public get tiles(): readonly CrestPartTile[] {
+        return this.painted.current?.galleries.flatMap((gallery) => gallery.tiles) ?? [];
     }
 
     // #endregion
 
     // #region Constructors
 
-    public constructor(editor: SpaceAppearanceModel) {
+    /** The studio of `editor`'s crest, whose galleries `connection`'s core paints. Construct it while a component initializes. */
+    public constructor(connection: CoreConnection, editor: SpaceAppearanceModel) {
         this.editor = editor;
+        this.painted = new CoreAnswer(connection, () => {
+            const look = editor.galleryLook;
+            return look.iconStyle === SpaceIconStyle.layeredCrest ? LookChoices({ look, step: this.chosen }) : null;
+        });
     }
 
     // #endregion
@@ -105,71 +80,21 @@ export class CrestStudioModel {
     /** Shows `step`, which later pages open on. */
     public open(step: CrestStudioStep): void {
         CrestStudioModel.remembered = step;
-        this.shown = step;
-    }
-
-    /** Makes the Space's look wear `choice`. */
-    public choose(choice: CrestChoice): void {
-        choice.choose(this.editor);
+        this.chosen = step;
     }
 
     // #endregion
 
     // #region Actions - Galleries
 
-    /**
-     * The parts the core's `offered` says the step shows, in its order, each as
-     * a tile of the crest `read` and `write` reach it on; none before the core
-     * has answered.
-     */
-    public parts<T extends CrestPart>(
-        offered: (choices: LookChoicesAnswer) => readonly T[],
-        read: (crest: SpaceCrest) => T,
-        write: (crest: SpaceCrest, part: T) => SpaceCrest,
-    ): readonly CrestChoice[] {
-        const choices = this.editor.choices;
-        if (!choices) return [];
-        const worn = read(this.editor.look.crest);
-        const preview = this.editor.preview.look;
-        return offered(choices).map(
-            (part) =>
-                new CrestPartChoice(
-                    part.name,
-                    part.title,
-                    part === worn,
-                    this.tile(preview, write(preview.crest, part)),
-                    write(this.editor.look.crest, part),
-                ),
-        );
+    /** The tiles of `part`'s gallery, or none where the step shown has none of it. */
+    public tilesOf(part: CrestPart): readonly CrestPartTile[] {
+        return this.painted.current?.galleries.find((gallery) => gallery.part === part)?.tiles ?? [];
     }
 
-    /** Each finish, the one the core says the crest wears selected. */
-    public finishes(): readonly CrestChoice[] {
-        const preview = this.editor.preview.look;
-        const worn = this.editor.choices?.wornFinish ?? null;
-        return CrestFinishChoice.all.map(
-            (finish) =>
-                new CrestFinishTile(
-                    finish,
-                    finish === worn,
-                    this.tile(preview, { ...preview.crest, finish: finish.finish, depth: finish.depth }),
-                ),
-        );
-    }
-
-    /** The emblem gallery's tile for the heraldic `symbol`: the preview's crest bearing it, in the preview's paint. */
-    public emblemTile(symbol: CrestSymbol): PaintedLook {
-        const preview = this.editor.preview;
-        const figure: CrestCharge = { kind: CrestChargeKind.heraldic, symbol, text: null, style: null };
-        return {
-            look: this.tile(preview.look, { ...preview.look.crest, symbol, charge: figure }),
-            paint: { ...preview.paint, charge: figure },
-        };
-    }
-
-    /** `look` drawn as a crest wearing `crest`, as a tile shows it. */
-    private tile(look: SpaceBranding, crest: SpaceCrest): SpaceBranding {
-        return { ...look, iconStyle: SpaceIconStyle.layeredCrest, crest };
+    /** Makes a tile's `edit` to the Space's look. */
+    public choose(edit: SpaceLookEdit): void {
+        this.editor.edit(edit);
     }
 
     // #endregion

@@ -6,8 +6,9 @@ namespace CrestCore.Contracts;
 public sealed record FolderMenuChoice(Guid WorkspaceId, Guid SpaceId, Guid FolderId, FolderMenuAction Action) : MenuChoice {
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) {
-        if (FolderMenuSubject.Of(turn.App, WorkspaceId, turn.WindowId, SpaceId, FolderId) is { } subject) Action.Run(subject, turn);
+    internal override void Perform(CommandTurn turn) {
+        if (FolderMenuSubject.Of(turn.App, WorkspaceId, turn.WindowId, SpaceId, FolderId, turn.Caller.Surface) is { } subject)
+            Action.Run(subject, turn);
     }
 
     #endregion

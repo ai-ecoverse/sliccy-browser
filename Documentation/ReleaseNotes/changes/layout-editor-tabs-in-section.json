@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "layout-editor-tabs-in-section",
+      "category": "fixed",
+      "message": "In Customize Layout on an open iPhone Duo and iPad, open tabs stay inside their section instead of running over Now Playing and the controls below.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

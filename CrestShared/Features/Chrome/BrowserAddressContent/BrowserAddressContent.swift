@@ -19,6 +19,9 @@ struct BrowserAddressContent: View {
     var editorAccessibilityIdentifier = "address-field"
     var summaryAccessibilityIdentifier = "address-display"
     var prompt: LocalizedStringKey = "Search or enter website"
+    /// The symbol that stands for the prompt where there is no room for the
+    /// whole of it, or nil to cut the prompt short.
+    var promptSymbol: String?
     /// The field the address centers its text in, when controls on one side
     /// of the address outweigh those on the other. Without it the text centers
     /// between the controls beside it.
@@ -28,7 +31,7 @@ struct BrowserAddressContent: View {
     /// address being edited stays.
     var swapID: UUID?
     /// How much of the address shows while it is not being edited.
-    var display = BrowserAddressAppearance.Display.twoLines
+    var display = AddressDisplay.twoLines
     let submit: () -> Void
 
     @FocusState private var isFocused: Bool
@@ -140,6 +143,7 @@ struct BrowserAddressContent: View {
                     .buttonStyle(.plain)
             }
         }
+        .modifier(BrowserAddressHelp(opensPalette: activate != nil))
         .accessibilityLabel(
             text.isEmpty ? "Address and search" : "Address, \(text)"
         )
@@ -178,11 +182,16 @@ struct BrowserAddressContent: View {
     private func addressSummaryLabel(
         _ presentation: BrowserAddressPresentation
     ) -> some View {
-        switch display {
-        case .twoLines:
+        if text.isEmpty, let promptSymbol {
+            ViewThatFits(in: .horizontal) {
+                domainLabel(presentation)
+                Image(systemName: promptSymbol)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+        } else if display.stacksPath {
             VStack(spacing: -1) {
                 domainLabel(presentation)
-                    .truncationMode(.middle)
 
                 if let route = presentation.route {
                     Text(route)
@@ -192,12 +201,11 @@ struct BrowserAddressContent: View {
                         .truncationMode(.middle)
                 }
             }
-        case .oneLine:
+        } else if display.showsPath {
             // The site keeps its room and the path gives way first; a site
             // too long for the field is cut short in its middle.
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 domainLabel(presentation)
-                    .truncationMode(.middle)
                     .layoutPriority(1)
                 if let route = presentation.route {
                     Text(route)
@@ -207,16 +215,18 @@ struct BrowserAddressContent: View {
                         .truncationMode(.tail)
                 }
             }
-        case .siteOnly:
+        } else {
             domainLabel(presentation)
-                .truncationMode(.middle)
         }
     }
 
+    /// The site, cut short in its middle where the field is too narrow, or
+    /// the field's prompt, cut short at its end.
     private func domainLabel(_ presentation: BrowserAddressPresentation) -> some View {
         domainText(presentation)
             .font(.callout)
             .lineLimit(1)
+            .truncationMode(text.isEmpty ? .tail : .middle)
     }
 
     private func domainText(_ presentation: BrowserAddressPresentation) -> Text {
@@ -282,6 +292,21 @@ struct BrowserAddressContent: View {
     private func selectAll() {
         guard !text.isEmpty else { return }
         selection = TextSelection(range: text.startIndex..<text.endIndex)
+    }
+}
+
+/// Names the shown address as Open Location, with its keys, where it opens the
+/// command palette as they do.
+private struct BrowserAddressHelp: ViewModifier {
+    let opensPalette: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if opensPalette {
+            content.commandHelp(.openLocation)
+        } else {
+            content
+        }
     }
 }
 

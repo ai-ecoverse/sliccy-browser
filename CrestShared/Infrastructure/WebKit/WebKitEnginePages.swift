@@ -59,9 +59,14 @@ final class WebKitEnginePages: EnginePages {
     /// Snapshots what the page's web view shows, and presents it as a PNG
     /// once WebKit has it. A web view off screen shows nothing to snapshot.
     /// An iPhone or iPad offers no Capture Page, so there it pictures a tab
-    /// for its preview alone, and lists no viewport capture.
+    /// for its preview and its card alone, and lists no viewport capture. Its
+    /// web view leaves its window once the page is put away, and a snapshot
+    /// taken without one is blank, so that counts as nothing.
     func capture(_ capturing: CapturePage) -> Bool {
         guard let page = page(capturing.pageID) else { return false }
+        #if !os(macOS)
+            guard page.webView.window != nil else { return false }
+        #endif
         let configuration = WKSnapshotConfiguration()
         // An iPhone's or iPad's web view draws its snapshot blank unless it
         // waits for the screen to update.
@@ -73,10 +78,26 @@ final class WebKitEnginePages: EnginePages {
         if let area = capturing.area {
             configuration.rect = CGRect(x: area.x, y: area.y, width: area.width, height: area.height)
         }
+        #if !os(macOS)
+            // A page at its top starts below a bar that stands there, and the
+            // picture starts with the page.
+            let roomAbovePage = max(0, -page.webView.scrollView.contentOffset.y)
+            if capturing.area == nil, roomAbovePage > 0, roomAbovePage < page.webView.bounds.height {
+                configuration.rect = page.webView.bounds.inset(
+                    by: UIEdgeInsets(top: roomAbovePage, left: 0, bottom: 0, right: 0))
+            }
+        #endif
         if capturing.width > 0 { configuration.snapshotWidth = NSNumber(value: capturing.width) }
-        page.webView.takeSnapshot(with: configuration) { [weak self] image, _ in
+        page.webView.takeSnapshot(with: configuration) { [weak self, weak webView = page.webView] image, _ in
             MainActor.assumeIsolated {
-                self?.present(image) { png in
+                #if os(macOS)
+                    let shown = image
+                #else
+                    // Nor is an element that fills the screen its page.
+                    let drawsPage = webView?.window != nil && webView?.fullscreenState == .notInFullscreen
+                    let shown = drawsPage ? image : nil
+                #endif
+                self?.present(shown) { png in
                     .pageCaptured(PageCaptured(pageID: capturing.pageID, captureID: capturing.captureID, png: png))
                 }
             }

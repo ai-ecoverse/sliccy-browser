@@ -8,7 +8,7 @@ struct BrowserStartPagePrivateBrowsingNotice: View {
         VStack(spacing: spacing) {
             Label(
                 "Private Browsing",
-                systemImage: ShortcutCommand.newPrivateWindow.symbol
+                systemImage: BrowserCommand.newPrivateWindow.symbol
             )
             .font(.headline)
             .foregroundStyle(.primary)

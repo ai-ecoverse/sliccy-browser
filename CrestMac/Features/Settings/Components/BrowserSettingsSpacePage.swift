@@ -63,7 +63,7 @@ struct BrowserSettingsSpacePage: View {
 
     /// The look this Space started from, as its house or scheme draws it.
     private var startingAppearance: SpaceBranding? {
-        space.settings.look.startingLook
+        space.settings.look.choices.startingLook
     }
 
     private func resetAppearance() {
@@ -204,7 +204,7 @@ private struct BrowserCrestArtworkCredits: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Artwork Credits").font(.headline)
             ScrollView {
-                Text(BrowserCrestStudioAppearance.credits)
+                Text(HeraldicArtworkCredits.text)
                     .font(.callout)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)

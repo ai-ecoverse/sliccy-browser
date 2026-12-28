@@ -1,8 +1,6 @@
 import { type PaletteRemoteReply, ParseOpenSearchSuggestions } from "@crest/contracts";
 import type { CrestCore, ShellFetched, ShellTransport } from "@crest/core-client";
 
-import { PaletteSnapshotFixture } from "../dev-engine/PaletteSnapshotFixture";
-
 // #region Types
 
 /** The interaction whose edit owns a suggestion request. */
@@ -25,7 +23,7 @@ export class PaletteSuggestionFetch {
 
     // #region Variables
 
-    private readonly transport: Pick<ShellTransport, "fetchText"> | undefined;
+    private readonly transport: ShellTransport | null;
     private readonly core: CrestCore;
     private readonly origin: PaletteSuggestionOrigin;
 
@@ -35,7 +33,7 @@ export class PaletteSuggestionFetch {
 
     /** Binds fetch and parse to the palette owning the current revision. */
     public constructor(shell: ShellTransport | null, core: CrestCore, origin: PaletteSuggestionOrigin) {
-        this.transport = shell ?? PaletteSnapshotFixture.requested();
+        this.transport = shell;
         this.core = core;
         this.origin = origin;
     }
@@ -67,10 +65,7 @@ export class PaletteSuggestionFetch {
         return { address, suggestions: parsed.suggestions };
     }
 
-    private async response(
-        transport: Pick<ShellTransport, "fetchText">,
-        address: string,
-    ): Promise<ShellFetched | null> {
+    private async response(transport: ShellTransport, address: string): Promise<ShellFetched | null> {
         let timer: ReturnType<typeof setTimeout> | undefined;
         const late = new Promise<null>((done) => {
             timer = setTimeout(() => done(null), PaletteSuggestionFetch.timeout);

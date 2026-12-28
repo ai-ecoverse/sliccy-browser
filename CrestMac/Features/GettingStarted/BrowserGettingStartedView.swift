@@ -6,21 +6,19 @@ struct BrowserGettingStartedView: View {
     /// only once the window it hands to shows the guide.
     private(set) static var presentations = 0
 
-    let openURL: (URL) -> Void
     @Bindable var state: BrowserGettingStartedState
     private var practice: BrowserGettingStartedPractice { state.practice }
-    private var chapter: BrowserGettingStartedChapter {
+    private var chapter: GuideChapter {
         get { state.chapter }
         nonmutating set { state.chapter = newValue }
     }
-    private var lesson: BrowserGettingStartedLesson {
+    private var lesson: GuideLesson {
         get { state.lesson }
         nonmutating set { state.lesson = newValue }
     }
 
-    init(state: BrowserGettingStartedState = BrowserGettingStartedState(), openURL: @escaping (URL) -> Void) {
+    init(state: BrowserGettingStartedState = BrowserGettingStartedState()) {
         self.state = state
-        self.openURL = openURL
     }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Whether the guide shows in a browser window of its own, rather than
@@ -51,7 +49,7 @@ struct BrowserGettingStartedView: View {
             if isInBrowserWindow { Self.presentations += 1 }
         }
         .font(CrestTypography.supportingBody)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: chapter)
+        .animation(CrestMotion.guideChapter.unlessReducingMotion(reduceMotion), value: chapter)
     }
 
     /// One window keeps its identity as its position and width change between
@@ -80,7 +78,7 @@ struct BrowserGettingStartedView: View {
                     )
                     .offset(x: windowX, y: windowY)
             }
-            .animation(reduceMotion ? nil : .spring(response: 0.55, dampingFraction: 0.9), value: chapter)
+            .animation(CrestMotion.guideStage.unlessReducingMotion(reduceMotion), value: chapter)
         }
         .frame(height: height + (chapter.showsLessons && !wide ? 310 : 0))
         .clipped()
@@ -97,9 +95,9 @@ struct BrowserGettingStartedView: View {
     private var masthead: some View {
         HStack(spacing: 9) {
             CrestStartPageMark().frame(width: 24, height: 28)
-            Text("Getting Started").font(CrestTypography.label)
+            Text(GuideLabel.title.text).font(CrestTypography.label)
             Spacer()
-            Button("Reset practice", systemImage: "arrow.counterclockwise") {
+            Button(GuideLabel.resetPractice.text, systemImage: "arrow.counterclockwise") {
                 practice.reset()
                 lesson = .pin
             }
@@ -109,13 +107,13 @@ struct BrowserGettingStartedView: View {
 
     private var chapterPicker: some View {
         HStack(spacing: 8) {
-            ForEach(BrowserGettingStartedChapter.all) { option in
+            ForEach(GuideChapter.all, id: \.self) { option in
                 chapterButton(option)
             }
         }
     }
 
-    private func chapterButton(_ option: BrowserGettingStartedChapter) -> some View {
+    private func chapterButton(_ option: GuideChapter) -> some View {
         CrestSelectableCard(
             isSelected: chapter == option, accessibilityLabel: Text(option.pickerTitle), density: .compact
         ) {
@@ -133,7 +131,7 @@ struct BrowserGettingStartedView: View {
 
     private var tabLesson: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("\(lesson.number) / \(BrowserGettingStartedLesson.all.count)").font(.caption.monospacedDigit())
+            Text("\(lesson.number) / \(GuideLesson.all.count)").font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .trailing)
             Text(lesson.title).font(CrestTypography.display(25))
@@ -154,43 +152,44 @@ struct BrowserGettingStartedView: View {
     }
 
     @ViewBuilder private var lessonActions: some View {
-        switch lesson.kind {
-        case .pin:
-            BrowserGettingStartedPinAction(practice: practice)
-        case .save:
-            BrowserGettingStartedSaveAction(
-                practice: practice, title: "Save this tab", systemImage: "bookmark.fill")
-        case .folders:
-            HStack { BrowserGettingStartedFolderActions(practice: practice) }
-        case .clear:
-            BrowserGettingStartedClearHint()
+        if let hint = lesson.pointerHint {
+            Text(hint).font(CrestTypography.note).foregroundStyle(.secondary)
+        } else {
+            HStack {
+                ForEach(lesson.actions, id: \.self) { action in
+                    BrowserGettingStartedActionButton(
+                        practice: practice, action: action, title: action.title, symbol: action.symbol)
+                }
+            }
         }
     }
 
     private var nextLesson: some View {
-        Button(lesson.next == nil ? "Try Split View" : "Next", systemImage: "arrow.right") {
-            if let next = lesson.next {
+        let next = GuideLesson.named(lesson.nextName)
+        let label = next == nil ? GuideLabel.trySplitView : GuideLabel.next
+        return Button(label.text, systemImage: "arrow.forward") {
+            if let next {
                 lesson = next
-            } else {
-                selectChapter(.splitView)
+            } else if let chapter = lesson.nextChapter {
+                selectChapter(chapter)
             }
         }.buttonStyle(.crestSecondary)
     }
 
-    private func selectChapter(_ next: BrowserGettingStartedChapter) {
+    private func selectChapter(_ next: GuideChapter) {
         if next.showsSplit && chapter != next { practice.reset() }
         chapter = next
     }
 
     private var footer: some View {
         HStack {
-            Text("Practice changes affect only this example Space.").font(CrestTypography.note).foregroundStyle(
-                .secondary)
+            Text(GuideLabel.practiceIsolationNote.text).font(CrestTypography.note).foregroundStyle(.secondary)
             Spacer()
-            if let next = chapter.next {
-                Button("Next chapter", systemImage: "arrow.right") { selectChapter(next) }.buttonStyle(.plain)
+            if let next = GuideChapter.named(chapter.nextName) {
+                Button(GuideLabel.nextChapter.text, systemImage: "arrow.forward") { selectChapter(next) }
+                    .buttonStyle(.plain)
             } else {
-                Text("This guide stays in your Saved tabs.").font(CrestTypography.note.weight(.semibold))
+                Text(GuideLabel.staysInSavedTabs.text).font(CrestTypography.note.weight(.semibold))
             }
         }
     }

@@ -6,7 +6,7 @@ namespace CrestCore.Contracts;
 public sealed record SetAppearanceSwitch(AppearanceSwitch Choice, bool IsOn) : DeviceAppearanceIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseAppearance(turn.Changes, appearance => Choice.Setting(appearance, IsOn));
 
     #endregion

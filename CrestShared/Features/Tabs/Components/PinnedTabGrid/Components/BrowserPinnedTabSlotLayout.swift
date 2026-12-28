@@ -8,7 +8,7 @@ struct BrowserPinnedTabSlotLayout: Layout {
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? BrowserChromeLayout.sidebarIdealWidth
         var resolved = projection
         resolved.availableWidth = width
-        return CGSize(width: width, height: resolved.height)
+        return CGSize(width: resolved.width ?? width, height: resolved.height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -19,7 +19,17 @@ struct BrowserPinnedTabSlotLayout: Layout {
         resting.liftedID = nil
         resting.liftedIDs = []
         resting.insertionIndex = nil
+        let places = resolved.placeFrames(in: bounds)
         for (index, subview) in subviews.enumerated() {
+            // After the tiles and the drop slot come the places no tile
+            // fills, those past the ones the piece shows standing out of
+            // sight.
+            if index > projection.ids.count {
+                let place = index - projection.ids.count - 1
+                let frame = place < places.count ? places[place] : CGRect(origin: bounds.origin, size: .zero)
+                subview.place(at: frame.origin, anchor: .topLeading, proposal: ProposedViewSize(frame.size))
+                continue
+            }
             let slot: BrowserPinnedTabReorderLayout.Slot =
                 index < projection.ids.count ? .tab(projection.ids[index]) : .gap
             // The invisible source retains a frame and its recognizer even when

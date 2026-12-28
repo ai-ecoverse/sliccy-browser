@@ -5,8 +5,7 @@ public sealed record BrandColor(double Red, double Green, double Blue, double Al
     #region Static Variables
 
     /// How bright a fully dimmed color draws, from its darkest to its
-    /// brightest: a charcoal base tinted with its hue, as the Mac's
-    /// `BrandColor.dimmed(by:)`.
+    /// brightest: a charcoal base tinted with its hue.
     private const double DimmedDarkest = 0.08;
     private const double DimmedBrightest = 0.12;
 
@@ -29,12 +28,18 @@ public sealed record BrandColor(double Red, double Green, double Blue, double Al
     internal double WcagLuminance =>
         0.2126 * PerceptualColor.Linear(Red) + 0.7152 * PerceptualColor.Linear(Green) + 0.0722 * PerceptualColor.Linear(Blue);
 
-    /// How light the color looks over its encoded channels, from 0 for black to 1 for white, as the Mac's
-    /// `BrandColor.luminance`, which Shuffle sorts tinctures by.
+    /// How light the color looks over its encoded channels, from 0 for black to 1 for white,
+    /// which a shuffle sorts tinctures by.
     internal double EncodedLuminance => 0.2126 * Red + 0.7152 * Green + 0.0722 * Blue;
 
     /// The tone that reads best over this one solid color.
     internal SpaceTextTone TextTone => new ColorPalette([this]).TextTone(strength: 1, readabilityFade: 0, window: SpaceTextTone.Light);
+
+    /// The tone a mark has the greater WCAG contrast in over this color, dark on a tie.
+    internal SpaceTextTone MarkTone =>
+        Contrast(WcagLuminance, SpaceTextTone.Dark.TextLevel) >= Contrast(WcagLuminance, SpaceTextTone.Light.TextLevel)
+            ? SpaceTextTone.Dark
+            : SpaceTextTone.Light;
 
     #endregion
 
@@ -53,6 +58,18 @@ public sealed record BrandColor(double Red, double Green, double Blue, double Al
 
     /// The WCAG contrast between two luminances.
     internal static double Contrast(double first, double second) => (Math.Max(first, second) + 0.05) / (Math.Min(first, second) + 0.05);
+
+    #endregion
+
+    #region Actions - Blending
+
+    /// This color drawn at `opacity` of its own alpha and flattened over an opaque `ground`.
+    internal BrandColor Over(BrandColor ground, double opacity) {
+        ArgumentNullException.ThrowIfNull(ground);
+        double alpha = Alpha * opacity;
+        double Channel(double value, double under) => value * alpha + under * (1 - alpha);
+        return Clamping(Channel(Red, ground.Red), Channel(Green, ground.Green), Channel(Blue, ground.Blue));
+    }
 
     #endregion
 

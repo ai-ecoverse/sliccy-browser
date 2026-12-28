@@ -281,7 +281,7 @@ final class WebKitDownloads: NSObject {
         }
         let destination = URL(fileURLWithPath: path)
         do {
-            let staging = try Self.stagingDirectory()
+            let staging = try BrowserDownloadTransfer.stagingDirectory
             try FileManager.default.createDirectory(
                 at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
             transfer.staging = BrowserDownloadTransfer.stagingURL(
@@ -458,17 +458,6 @@ final class WebKitDownloads: NSObject {
         } else {
             false
         }
-    }
-
-    /// Crest's own folder for files still downloading.
-    private static func stagingDirectory() throws -> URL {
-        let directory = try FileManager.default.url(
-            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
-        )
-        .appendingPathComponent(ProductIdentity.storageDirectoryName, isDirectory: true)
-        .appendingPathComponent("Download Staging", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory
     }
 
     /// What stopped a download, as the core names it.

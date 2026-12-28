@@ -8,52 +8,14 @@ import WebKit
 /// reach, and a popup that shares its opener's controller posts through the
 /// opener's handler, which knows the popup by its web view.
 @MainActor
-enum WebKitMediaActivityBridge {
+enum WebKitMediaActivityBridge: WebKitScriptBridge {
     // MARK: - Static Variables
 
     static let messageHandlerName = "crestMediaActivity"
     static let contentWorld = WKContentWorld.world(name: "CrestMediaActivity")
+    static let runsInMainFrameOnly = false
 
     /// Listens, in the capture phase, for the media events that start or end
     /// playback, and posts at most once per task however many arrive.
-    static let source = #"""
-        (() => {
-          "use strict";
-          const handler = globalThis.webkit?.messageHandlers?.crestMediaActivity;
-          if (!handler) {
-            return;
-          }
-          let posting = false;
-          const post = () => {
-            if (posting) {
-              return;
-            }
-            posting = true;
-            queueMicrotask(() => {
-              posting = false;
-              try {
-                handler.postMessage(0);
-              } catch (_) {}
-            });
-          };
-          for (const type of ["play", "playing", "pause", "ended", "emptied", "abort"]) {
-            document.addEventListener(type, post, { capture: true, passive: true });
-          }
-        })();
-        """#
-
-    // MARK: - Actions - Installing
-
-    /// Installs the bridge in `userContentController`, whose messages
-    /// `receive` hears.
-    static func install(
-        in userContentController: WKUserContentController,
-        receive: @escaping @MainActor (WKScriptMessage) -> Void
-    ) -> BrowserScriptMessageProxy {
-        let proxy = BrowserScriptMessageProxy(receive: receive)
-        userContentController.add(proxy, contentWorld: contentWorld, name: messageHandlerName)
-        userContentController.addUserScript(
-            WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: contentWorld))
-        return proxy
-    }
+    static let source = BrowserPageScript("media-activity").source
 }

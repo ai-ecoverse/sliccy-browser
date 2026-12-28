@@ -5,7 +5,7 @@ using Xunit;
 
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class PrivateWindowWorkspaceTests {
     [Fact]
     public void WindowsPrivateWorkspaceReplacementRetriesRefusedErasureAndClosesEveryPage() {
         using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));

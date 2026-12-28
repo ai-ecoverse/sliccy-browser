@@ -26,10 +26,10 @@ struct BrowserPlatformTabSelectionControl: ViewModifier {
                     scrollRegionID: scrollRegionID,
                     isContentRelative: contentSpace != nil)
             } action: { control in
-                state.updateSelectionControl(control, for: owner)
+                state.geometry.updateSelectionControl(control, for: owner)
             }
             .onDisappear {
-                state.updateSelectionControl(nil, for: owner)
+                state.geometry.updateSelectionControl(nil, for: owner)
             }
     }
 }

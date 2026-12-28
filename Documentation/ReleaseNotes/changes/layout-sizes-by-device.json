@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "layout-sizes-by-device",
+      "category": "internal",
+      "message": "The core lays a window out on sizes the device names, one set for a pointer and one for touch, and a touch layout can keep the size a person gives a piece.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

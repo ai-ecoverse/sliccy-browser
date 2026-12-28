@@ -103,7 +103,9 @@ set it has never seen still costs that parse once.
 Each page owns its user content controller. A main-frame navigation installs
 or removes Crest's lists for the site it goes to before the page loads it, so a
 site's switch costs no compilation. A list update takes effect on each page's
-next navigation; the page whose site the person switched reloads. The lists
+next navigation; the page whose site the person switched reloads. The lists in
+force stay until the new ones have compiled, and stay when those fail to
+compile; every window shares one compile (`WebKitContentRules`). The lists
 carry the rules that block loads, and the person's own hiding rules, which
 Block Element writes. The filter lists' hiding, the sites' own included, is
 left to the cosmetic bridge below: in a list, a site's hiding rule matches every
@@ -133,10 +135,12 @@ The host's `content-filter.patch` puts a filtering URL loader factory in front o
 each Crest page's document and frame-navigation factories. A request the filter
 blocks fails with `ERR_BLOCKED_BY_CLIENT`; a top-level document is never
 blocked. Each redirect a request it allowed is about to follow is checked the
-same way, as the request it becomes. The filter judges every request as part
-of the top-level page, as Brave does: a filter's `$domain` and `$third-party`
-options and the site's own rules are about the page the tab shows, not the
-frame that asks. Whether a page blocks at all is the core's answer at each main-frame
+same way, as the request it becomes. The filter judges every request as its
+own document's, as uBlock Origin and Adblock Plus do, which the lists are
+written for: a filter's `$domain` and `$third-party` options are about the
+frame that asks, and for a frame's own address, about the document around it.
+A list that blocks every third-party script of a site therefore leaves alone a
+video player the site embeds from another. Whether a page blocks at all is the core's answer at each main-frame
 commit (`PageBlocksContent`), the same as `ContentBlockingApplies`, so a site's
 switch takes effect when the page reloads, and a list update at once.
 
@@ -277,5 +281,8 @@ another history entry, or when the page navigates.
 
 Show Blocked Elements, offered where the page's host has such rules
 (`PageBlocksElements`), removes them (`UnblockElements`) and reloads the page
-once the core's rules without them are in force (`BrowserBlockedElements`), as
-Safari's Show Hidden Items does.
+once the filters its engine uses are without them, as Safari's Show Hidden
+Items does. The core says when: on the compiled filter alone for Chromium, and
+on the converted content rules too for WebKit, whose lists the page then
+compiles. The Apple apps hear `ElementsUnblocked` (`BrowserBlockedElements`),
+and the desktop interface its request to reload the page.

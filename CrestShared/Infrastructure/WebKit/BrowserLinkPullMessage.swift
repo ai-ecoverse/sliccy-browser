@@ -9,14 +9,8 @@ struct BrowserLinkPullMessage: Sendable {
         let version: Int?
         let document: String?
         let phase: String?
-        let token: String?
         let label: String?
         let href: String?
-        let time: Double?
-        let x: Double?
-        let y: Double?
-        let originX: Double?
-        let originY: Double?
         let deltaX: Double?
         let deltaY: Double?
     }
@@ -31,11 +25,7 @@ struct BrowserLinkPullMessage: Sendable {
 
     let document: String
     let phase: BrowserLinkPullPhase
-    let token: String?
     let label: String?
-    let time: TimeInterval?
-    let location: CGPoint?
-    let origin: CGPoint?
     let dragOffset: CGPoint?
     let url: URL?
 
@@ -51,11 +41,7 @@ struct BrowserLinkPullMessage: Sendable {
         else { return nil }
         self.document = document
         self.phase = phase
-        token = Self.identifier(payload.token)
         label = payload.label
-        time = Self.finite(payload.time)
-        location = Self.point(x: payload.x, y: payload.y)
-        origin = Self.point(x: payload.originX, y: payload.originY)
         dragOffset = Self.point(x: payload.deltaX ?? 0, y: payload.deltaY ?? 0)
         if let href = payload.href, href.count <= Self.maximumURLLength {
             url = URL(string: href)

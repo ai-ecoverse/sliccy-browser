@@ -17,11 +17,13 @@ struct SiteControlsPageRouter<ExtensionsPage: View>: View {
             SiteControlsPageSection {
                 SiteControlsRowLabel(title: Text("Automatic Picture in Picture"), symbol: "pip") {
                     Menu {
-                        Button("Use App Settings", systemImage: "gearshape") {
-                            model.setDecision(.ask, for: .automaticPictureInPicture)
-                        }
-                        Button("Block", systemImage: "nosign") {
-                            model.setDecision(.denyPersistently, for: .automaticPictureInPicture)
+                        Group {
+                            Button("Use App Settings", systemImage: "gearshape") {
+                                model.setDecision(.ask, for: .automaticPictureInPicture)
+                            }
+                            Button("Block", systemImage: "nosign") {
+                                model.setDecision(.denyPersistently, for: .automaticPictureInPicture)
+                            }
                         }
                         .crestMenuActionLabelStyle()
                     } label: {

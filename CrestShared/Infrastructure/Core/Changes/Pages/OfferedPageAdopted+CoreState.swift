@@ -1,12 +1,7 @@
 import Foundation
 
-extension OfferedPageAdopted {
+extension OfferedPageAdopted: FollowedChange {
     /// An adopted page arrives through the `PageOpened` before it; the window
-    /// that hosts it hears of it through `CrestCore.followAdoptedPages`.
+    /// that hosts it follows this change.
     @MainActor func apply(to state: CoreState) {}
-
-    @MainActor func apply(to core: CrestCore, in batch: inout CoreChangeBatch) {
-        apply(to: core.state)
-        batch.adoptedPages.append(self)
-    }
 }

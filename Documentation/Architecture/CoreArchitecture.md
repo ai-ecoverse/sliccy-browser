@@ -107,8 +107,10 @@ for `EnginePage` lists every direct engine call.
    receiver, and the receiver's whole dispatcher is `intent.Apply(this, turn)`.
    A case without its logic does not compile. A fact that only tells cases
    apart, such as the page an event names, is a property of the family.
-   Intents route themselves to the area that owns their family
-   (`Intent.Route`), engine events likewise, and queries and engine questions
+   Most intents run in one of the app's turns and hand themselves to the area
+   that owns their family (`TurnIntent.Run`), and engine events do the same
+   (`EngineEvent.Run`). The filter lists' and iCloud's intents work outside a
+   turn and route themselves (`Intent.Route`). Queries and engine questions
    answer themselves (`Answer`). Swift receives each union as an enum whose
    one method forwards, with an exhaustive switch, to its payload's own
    method (`change.apply(to: state)`, `command.perform(on: binding)`). A
@@ -283,43 +285,31 @@ Crest's Chromium carries no protected-media key system. It is built without
 Widevine, whose unbranded module lacks the verified media path most video
 services require, which only Google Chrome's signature carries. WebKit plays
 FairPlay through the system's own content decryption, so a page whose video
-needs a key system Chromium lacks moves to WebKit. `ProtectedMediaService`
+needs a key system Chromium lacks can play in WebKit. `ProtectedMediaService`
 names the services known to need it, and their sites open in WebKit from the
 start unless the person chose an engine. Crest licenses nothing for this:
 it uses the platform's WebKit.
 
 1. A page asks for a key system Chromium cannot provide. The Chromium binding
    reports `ProtectedMediaUnavailable(page, keySystem)`.
-2. The core picks an engine that supports FairPlay. It does nothing if there
-   is none or if the page has already moved once for this reason, so a page
-   never bounces between engines.
-3. The core rehosts the page and records that this site opens in WebKit on
-   this device.
-4. The UI shows a notice with an action to move the page back. Later visits
-   to the site open in WebKit directly, without the reload.
-
-```csharp
-public sealed record ProtectedMediaUnavailable(Guid PageId, KeySystem KeySystem) : PageEvent(PageId) {
-    internal override void Apply(Pages pages, Page page, PageTurn turn) {
-        if (page.Phase != PagePhase.Live || pages.Shown(page) is not { } space || page.MovedFor(RehostReason.ProtectedMedia)
-            || pages.Engines.PlayingProtectedMedia(page.Engine) is not { } fallback
-            || page.DocumentAddress is not { } address || new WebAddress(address).Origin is not { } origin
-            || pages.Device.ChosenEngine(space.Id, origin) is not null)
-            return;
-        pages.Device.Choose(space.Id, origin, fallback.Kind);
-        pages.Rehost(page, fallback, address, RehostReason.ProtectedMedia, turn);
-    }
-}
-```
+2. The page stays where it is. Many sites only ask what the browser can play,
+   and WebKit keeps its own sign-ins, so moving a page nobody asked to move
+   signs the person out.
+3. The core picks an engine that plays protected media and publishes
+   `ProtectedMediaOffered`, once for each site the page shows. It offers
+   nothing when the person already chose an engine for the site. With no such
+   engine it publishes `ProtectedMediaUnplayable` once per document.
+4. The Mac shows a notice with an action to open the page in that engine.
+   Taking it sends `RehostPage` with `RemembersSite`, so later visits to the
+   site open there directly.
 
 Chromium reports the event from the one place that knows the key system
 itself is missing rather than a configuration: `WebEncryptedMediaClientImpl`'s
 unsupported-key-system result. It passes through the frame's
 `KeySystemConfigSelector` delegate and the frame host, and reaches the page's
 `WebContentsObserver`. Only the main frame, or a frame of the same site, reports,
-so an advertisement's probe moves nothing. The notice with "Move back" is the
-top-of-window notice. Moving back records the engine the page left as the
-site's choice, and the fallback never runs for a site that has a choice.
+so an advertisement's probe offers nothing. The offer is the top-of-window
+notice.
 
 ### Sign-in on a moved page
 

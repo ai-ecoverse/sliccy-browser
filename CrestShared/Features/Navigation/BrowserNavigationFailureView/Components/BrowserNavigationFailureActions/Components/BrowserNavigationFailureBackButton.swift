@@ -6,6 +6,7 @@ struct BrowserNavigationFailureBackButton: View {
     var body: some View {
         Button("Go Back", systemImage: "chevron.backward", action: action)
             .buttonStyle(.crestSecondary)
+            .commandHelp(.back)
             .accessibilityHint("Returns to the last page")
             .accessibilityIdentifier("navigation-failure-back")
     }

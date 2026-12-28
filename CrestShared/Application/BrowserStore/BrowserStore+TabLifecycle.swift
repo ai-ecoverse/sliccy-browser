@@ -28,9 +28,9 @@ extension BrowserStore {
     }
 
     /// Shows a Start Page in the Space this window shows, which the core
-    /// chooses or opens, and answers it. With `placesAsNewTab` a new one goes
-    /// where the app's preferences put a new tab, which may be the folder the
-    /// shown tab sits in.
+    /// chooses or opens, and answers it. With `placesAsNewTab` it goes where
+    /// the app's preferences put a new tab, which may be the folder the shown
+    /// tab sits in, whether it is new or was left open unused.
     private func showStartPage(outsideSplits: Bool, placesAsNewTab: Bool = false) -> UUID? {
         guard let space = shownSpace else { return nil }
         let opening = ShowStartPage(
@@ -51,23 +51,20 @@ extension BrowserStore {
         openNewTab(url: url, in: spaceID, selecting: true)
     }
 
-    /// Opens `url` in a new tab after the one shown in Space `spaceID`, or,
-    /// when `placesAsNewTab`, as for a link the person opened, where the app's
-    /// preferences put a new tab, which may be the end of the folder that tab
-    /// sits in, a saved one too when `savesInSavedFolder`, as for an address
-    /// typed for a new tab.
+    /// Opens `url` in a new tab after the one shown in Space `spaceID`, or
+    /// where the app's preferences put a tab that opens for `opening`, which
+    /// may be in the folder the shown tab sits in.
     @discardableResult
     func openNewTab(
         url: URL,
         in spaceID: UUID,
         selecting: Bool,
-        placesAsNewTab: Bool = false,
-        savesInSavedFolder: Bool = false
+        opening: TabOpening = .beside
     ) -> UUID? {
         guard !isDeleting(spaceID), spaceModel(spaceID) != nil else { return nil }
         return openSessionTab(
             .page(url), in: spaceID, insertingAfter: selectedTabID(in: spaceID), shouldSelect: selecting,
-            placesAsNewTab: placesAsNewTab, savesInSavedFolder: savesInSavedFolder)
+            opening: opening)
     }
 
     @discardableResult
@@ -84,17 +81,29 @@ extension BrowserStore {
         )
     }
 
-    /// Opens `url` in a new tab behind the one shown in Space `spaceID`, as a
-    /// person asked from a link or the palette, and confirms it: in a saved
-    /// folder the shown tab sits in only when `savesInSavedFolder`, as for an
-    /// address typed in the palette. Tabs opened for anyone else, such as an
-    /// agent, use `openNewTab`.
+    /// Opens `url` in a new tab of Space `spaceID`, where links open, for a
+    /// link that comes from no tab: one another app handed Crest, a visit from
+    /// History, or a page Crest itself points to, such as a release's notes.
+    /// The tab shown there may say where it goes, but never which folder it
+    /// joins.
     @discardableResult
-    func openBackgroundTab(url: URL, in spaceID: UUID, savesInSavedFolder: Bool = false) -> UUID? {
-        guard
-            let tabID = openNewTab(
-                url: url, in: spaceID, selecting: false, placesAsNewTab: true, savesInSavedFolder: savesInSavedFolder)
-        else { return nil }
+    func openLink(_ url: URL, in spaceID: UUID) -> UUID? {
+        guard !isDeleting(spaceID), spaceModel(spaceID) != nil else { return nil }
+        return openSessionTab(.page(url), in: spaceID, opening: .link)
+    }
+
+    @discardableResult
+    func openLink(_ url: URL, matching assignment: BrowserSpaceRuntimeAssignment) -> UUID? {
+        guard spaceModel(matching: assignment) != nil else { return nil }
+        return openLink(url, in: assignment.spaceID)
+    }
+
+    /// Opens `url` in a new tab behind the one shown in Space `spaceID`, as a
+    /// person asked from a link, and confirms it. Tabs opened for anyone else,
+    /// such as an agent, use `openNewTab`.
+    @discardableResult
+    func openBackgroundTab(url: URL, in spaceID: UUID) -> UUID? {
+        guard let tabID = openNewTab(url: url, in: spaceID, selecting: false, opening: .link) else { return nil }
         interactionObserver?.browserDidOpenBackgroundTab()
         return tabID
     }
@@ -104,7 +113,7 @@ extension BrowserStore {
     func openModifiedLink(_ url: URL, in spaceID: UUID, selecting: Bool) -> BrowserModifiedLinkRegistration? {
         let opened =
             selecting
-            ? openNewTab(url: url, in: spaceID, selecting: true, placesAsNewTab: true)
+            ? openNewTab(url: url, in: spaceID, selecting: true, opening: .link)
             : openBackgroundTab(url: url, in: spaceID)
         guard let tabID = opened,
             let space = spaceModel(spaceID),
@@ -113,23 +122,33 @@ extension BrowserStore {
         return BrowserModifiedLinkRegistration(tab: tab, space: space)
     }
 
-    /// Closes an open tab once its page agrees to go, which the core archives.
-    /// A saved or pinned tab's page is put away by `BrowserDurableTabCloseAction`,
-    /// which retires the page first, so this path leaves it alone.
+    /// Closes a tab the way its section closes one: the core archives an open
+    /// tab and puts a saved or pinned tab's page away. A window that showed it
+    /// returns to the tab it showed before, which the core's device chooses.
+    /// False when a rule refused it. Where the core asks the tab's page first,
+    /// the tab closes once it answered, after this returns.
     @discardableResult
     func closeTab(_ id: UUID, in spaceID: UUID) -> Bool {
-        guard let space = spaceModel(spaceID), let tab = space.shownTab(id), !tab.placement.isDurable
-        else { return false }
-        let assignment = BrowserTabRuntimeAssignment(tabID: id, spaceID: spaceID, profileID: space.profileID)
-        // The core asks the tab's page whether it may go before it closes the tab.
-        return performPageDismissal(of: [assignment]) { [weak self] in
-            guard let self, self.spaceModel(spaceID) != nil else { return false }
-            return self.closeSessionTab(id, in: spaceID)
-        }
+        family.perform(
+            CloseTab(
+                workspaceID: family.workspaceID, windowID: windowID, spaceID: spaceID, tabID: id, returnTabID: nil),
+            from: self) != nil
     }
 
-    /// Opens an address another app handed Crest in the Space this window
-    /// shows, as `openAddress` does.
+    /// Puts the pages of several saved or pinned tabs of one Space away
+    /// together, so their pages are asked once and a window that showed one of
+    /// them returns to a tab outside them.
+    func putAwayTabs(_ tabIDs: [UUID], matching assignment: BrowserSpaceRuntimeAssignment) {
+        guard spaceModel(matching: assignment) != nil else { return }
+        family.send(
+            PutAwayTabs(
+                workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID, tabIDs: tabIDs),
+            from: self)
+    }
+
+    /// Opens an address from outside this window's pages in the Space it shows,
+    /// as `openAddress` does. A link another app sends goes to the Space the
+    /// core picks for it instead, with `openLink`.
     @discardableResult
     func openExternalURL(_ url: URL) -> Bool {
         guard ExternalWebLink.accepts(url), let space = shownSpace else { return false }
@@ -154,17 +173,6 @@ extension BrowserStore {
 
 extension BrowserStore {
     @discardableResult
-    func closeTab(_ id: UUID) -> Bool {
-        guard let space = shownSpace, space.shownTab(id)?.placement == .current else { return false }
-        return closeTab(id, in: space.id)
-    }
-
-    func deleteTab(_ id: UUID, in spaceID: UUID) {
-        guard let space = spaceModel(spaceID) else { return }
-        _ = deleteTab(id, matching: BrowserSpaceRuntimeAssignment(space: space))
-    }
-
-    @discardableResult
     func closeTab(
         _ id: UUID,
         matching assignment: BrowserSpaceRuntimeAssignment
@@ -174,31 +182,18 @@ extension BrowserStore {
     }
 
     /// Archives the Space's open tabs, but for the tab this window shows there
-    /// when `keepingShownTab`, and offers this window's Undo for the clear.
+    /// when `keepingShownTab`. The core remembers the clear, which it has the
+    /// window offer to take back. False when a rule refused it.
     @discardableResult
     func clearCurrentTabs(
         matching assignment: BrowserSpaceRuntimeAssignment,
         keepingShownTab: Bool
     ) -> Bool {
         guard spaceModel(matching: assignment) != nil else { return false }
-        let clearing = ClearedTabs(
-            workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID,
-            keepsShownTab: keepingShownTab)
-        guard let ids = try? core.query(clearing).tabIDs, !ids.isEmpty else { return false }
-        let tabs = ids.map {
-            BrowserTabRuntimeAssignment(tabID: $0, spaceID: assignment.spaceID, profileID: assignment.profileID)
-        }
-        return performPageDismissal(of: tabs) { [weak self] in
-            // A tab that opened or went while its pages were asked was not
-            // asked itself, so the Space stays as it is.
-            guard let self, self.spaceModel(matching: assignment) != nil,
-                Set((try? self.core.query(clearing).tabIDs) ?? []) == Set(ids),
-                let clearID = self.clearSessionTabs(in: assignment.spaceID, keepingShownTab: keepingShownTab)
-            else { return false }
-            self.clearUndo?.offerUndo(
-                of: BrowserTabsClearing(id: clearID, space: assignment, keepsShownTab: keepingShownTab))
-            return true
-        }
+        let clear = ClearCurrentTabs(
+            workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID, clearID: UUID(),
+            keptTabID: keepingShownTab ? selectedTabID(in: assignment.spaceID) : nil)
+        return family.perform(clear, from: self) != nil
     }
 
     /// Clears the open tabs of the Space this window shows, unless it is
@@ -214,23 +209,10 @@ extension BrowserStore {
         _ id: UUID,
         matching assignment: BrowserSpaceRuntimeAssignment
     ) -> Bool {
-        let tab = BrowserTabRuntimeAssignment(tabID: id, spaceID: assignment.spaceID, profileID: assignment.profileID)
-        return performPageDismissal(of: [tab]) { [weak self] in
-            guard let self, self.deleteSessionTab(id, in: assignment.spaceID) else { return false }
-            return true
-        }
-    }
-
-    @discardableResult
-    func setTabCustomTitle(
-        _ title: String?,
-        for id: UUID,
-        in spaceID: UUID
-    ) -> Bool {
-        guard renameSessionTab(title, tabID: id, in: spaceID) else {
-            return false
-        }
-        return true
+        guard spaceModel(matching: assignment) != nil else { return false }
+        return family.perform(
+            DeleteTab(workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID, tabID: id),
+            from: self) != nil
     }
 
     @discardableResult
@@ -240,52 +222,30 @@ extension BrowserStore {
         matching assignment: BrowserSpaceRuntimeAssignment
     ) -> Bool {
         guard spaceModel(matching: assignment)?.shownTab(id) != nil else { return false }
-        return setTabCustomTitle(title, for: id, in: assignment.spaceID)
+        return family.send(
+            RenameTab(workspaceID: family.workspaceID, spaceID: assignment.spaceID, tabID: id, title: title),
+            from: self)
     }
 
     /// Gives the tab `emoji` as its icon, which the core refuses when its
     /// first character does not present as an emoji.
-    func setTabEmojiIcon(_ emoji: String, for id: UUID, in spaceID: UUID) {
-        _ = setSessionTabIcon(.emoji, emoji: emoji, tabID: id, in: spaceID)
-    }
-
     @discardableResult
     func setTabEmojiIcon(
         _ emoji: String,
         for id: UUID,
         matching assignment: BrowserSpaceRuntimeAssignment
     ) -> Bool {
-        guard spaceModel(matching: assignment)?.shownTab(id) != nil else { return false }
-        return setSessionTabIcon(.emoji, emoji: emoji, tabID: id, in: assignment.spaceID)
-    }
-
-    func setTabFavicon(
-        _ faviconData: Data,
-        iconAccent: BrowserTabIconAccent?,
-        for id: UUID,
-        in spaceID: UUID
-    ) {
-        guard
-            setSessionTabIcon(
-                .pulled, faviconData: faviconData,
-                iconAccent: iconAccent, tabID: id, in: spaceID)
-        else { return }
+        chooseTabIcon(.emoji, emoji: emoji, for: id, matching: assignment)
     }
 
     @discardableResult
     func setTabFavicon(
         _ faviconData: Data,
-        iconAccent: BrowserTabIconAccent?,
+        iconAccent: TabIconAccent?,
         for id: UUID,
         matching assignment: BrowserSpaceRuntimeAssignment
     ) -> Bool {
-        guard spaceModel(matching: assignment)?.shownTab(id) != nil else { return false }
-        return setSessionTabIcon(
-            .pulled, faviconData: faviconData, iconAccent: iconAccent, tabID: id, in: assignment.spaceID)
-    }
-
-    func clearTabIcon(for id: UUID, in spaceID: UUID) {
-        guard setSessionTabIcon(.automatic, tabID: id, in: spaceID) else { return }
+        chooseTabIcon(.pulled, faviconData: faviconData, iconAccent: iconAccent, for: id, matching: assignment)
     }
 
     @discardableResult
@@ -293,24 +253,35 @@ extension BrowserStore {
         for id: UUID,
         matching assignment: BrowserSpaceRuntimeAssignment
     ) -> Bool {
-        guard spaceModel(matching: assignment)?.shownTab(id) != nil else { return false }
-        return setSessionTabIcon(.automatic, tabID: id, in: assignment.spaceID)
+        chooseTabIcon(.automatic, for: id, matching: assignment)
     }
 
-    @discardableResult
-    func replaceTabSavedLocationWithCurrent(
-        _ id: UUID,
-        in spaceID: UUID
+    /// Chooses how a tab's icon is filled, and answers whether the core
+    /// accepted the choice. A pulled icon wears `faviconData`, the image this
+    /// platform holds for the page, so it needs one.
+    private func chooseTabIcon(
+        _ mode: TabIconMode, emoji: String? = nil, faviconData: Data? = nil,
+        iconAccent: TabIconAccent? = nil, for id: UUID, matching assignment: BrowserSpaceRuntimeAssignment
     ) -> Bool {
-        replaceSessionSavedAddress(tabID: id, in: spaceID)
+        guard spaceModel(matching: assignment)?.shownTab(id) != nil,
+            !mode.requiresFavicon || faviconData?.isEmpty == false
+        else { return false }
+        let choice = ChooseTabIcon(
+            workspaceID: family.workspaceID, spaceID: assignment.spaceID, tabID: id, mode: mode, emoji: emoji,
+            accent: iconAccent)
+        return family.perform(choice, from: self, offering: faviconData) != nil
     }
 
+    /// Returns a saved or pinned tab to the address it belongs to, and answers
+    /// that address, including for a tab already there, or nil when the core
+    /// refused it.
     @discardableResult
     func restoreTabSavedLocation(
         _ id: UUID,
         in spaceID: UUID
     ) -> URL? {
-        guard returnSessionTabToSavedAddress(tabID: id, in: spaceID) else { return nil }
+        let returning = ReturnToSavedAddress(workspaceID: family.workspaceID, spaceID: spaceID, tabID: id)
+        guard family.perform(returning, from: self) != nil else { return nil }
         return spaceModel(spaceID)?.shownTab(id)?.address
     }
 
@@ -323,10 +294,6 @@ extension BrowserStore {
         return tab.id
     }
 
-    /// Gives the selected tab `url` to load when it shows a native view or the
-    /// Start Page, so a page can open for it. An existing web page stays at its
-    /// accepted location until its engine reports the new navigation, which
-    /// the core records.
     /// Gives the selected tab, while it shows a native view or the Start
     /// Page, the address `input` names by its Space's rules, so a page can
     /// open for it. False when it changed nothing: the tab shows a web page,
@@ -338,40 +305,5 @@ extension BrowserStore {
             NavigateTab(
                 workspaceID: family.workspaceID, spaceID: space.id, tabID: tab.id, input: input),
             from: self)
-    }
-
-}
-
-// MARK: - Residency
-
-extension BrowserStore {
-    @discardableResult
-    func setTabKeepsPageLoaded(
-        _ keepsPageLoaded: Bool,
-        for id: UUID,
-        in spaceID: UUID
-    ) -> Bool {
-        guard
-            setSessionTabResidency(
-                keepsPageLoaded,
-                tabID: id,
-                in: spaceID
-            )
-        else { return false }
-        return true
-    }
-
-    @discardableResult
-    func setTabKeepsPageLoaded(
-        _ keepsPageLoaded: Bool,
-        for id: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        guard spaceModel(matching: assignment)?.shownTab(id) != nil else { return false }
-        return setTabKeepsPageLoaded(
-            keepsPageLoaded,
-            for: id,
-            in: assignment.spaceID
-        )
     }
 }

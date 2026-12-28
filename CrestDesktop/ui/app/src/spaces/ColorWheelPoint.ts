@@ -16,10 +16,9 @@ export interface WheelPosition {
  * top clockwise; its vibrancy, how far out from the gray center it sits,
  * vivid at the rim; and its lightness, which the wheel is drawn at and
  * Brightness sets. These are its HSL hue, saturation and lightness, so a
- * color read here comes back exactly. It also orbits a linked gradient's
- * colors with one that moves, as the Mac's `CrestColorStops.move` does. It
- * stays on the platform because the wheel's image is drawn from it, pixel by
- * pixel, and a handle wears the color under it.
+ * color read here comes back exactly. It stays on the platform because the
+ * wheel's image is drawn from it, pixel by pixel, and a handle wears the
+ * color under it.
  */
 export class ColorWheelPoint {
     // #region Static Variables
@@ -29,14 +28,6 @@ export class ColorWheelPoint {
      * white but keeps the color's hue and vibrancy.
      */
     public static readonly edgeLightness = 0.004;
-
-    /**
-     * CrestColorStopsMetrics.vibrancyRoom: the vibrancy added to both sides of
-     * a linked move's reach, so a moved color at the wheel's center still
-     * carries the others in and out smoothly rather than multiplying their
-     * distance by nothing.
-     */
-    private static readonly vibrancyRoom = 0.02;
 
     /** How far apart a color's channels must be for it to have a hue: closer, it reads as gray. */
     private static readonly graySpread = 1e-9;
@@ -130,23 +121,6 @@ export class ColorWheelPoint {
     /** The color at this hue and vibrancy, at `lightness`. */
     public withLightness(lightness: number): ColorWheelPoint {
         return new ColorWheelPoint(this.hue, this.vibrancy, lightness);
-    }
-
-    /**
-     * This color as a linked gradient carries it when another of its colors
-     * moves from `from` to `to`, as the Mac's `CrestColorStops.move` orbits
-     * the rest: turned round the wheel's center by the same angle, drawn in or
-     * out in proportion, and lightened or darkened by the same step, never
-     * past the rim.
-     */
-    public orbiting(from: ColorWheelPoint, to: ColorWheelPoint): ColorWheelPoint {
-        const room = ColorWheelPoint.vibrancyRoom;
-        const reach = (to.vibrancy + room) / (from.vibrancy + room);
-        return new ColorWheelPoint(
-            this.hue + to.hue - from.hue,
-            (this.vibrancy + room) * reach - room,
-            this.lightness + to.lightness - from.lightness,
-        );
     }
 
     // #endregion

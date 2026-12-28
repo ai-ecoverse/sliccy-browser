@@ -94,8 +94,6 @@ enum BrowserSidebarPreviewFixture {
             residencyRevision: { 0 },
             selectPages: {},
             deactivatePagePresentation: {},
-            unloadPages: { _, _, _ in },
-            pullFavicon: { _, _ in nil },
             downloadCenter: downloadCenter
         )
     }
@@ -111,12 +109,9 @@ enum BrowserSidebarPreviewFixture {
             downloadCenter: downloadCenter,
             spaceAccess: spaceAccess,
             platformActions: BrowserSidebarUtilityPlatformActions(
-                downloadDestinations: [],
                 openHistoryEntry: { _, _ in },
                 selectRestoredTab: { _ in },
-                openFinishedDownload: { _, _ in },
-                cancelDownload: { _ in },
-                clearDownload: { _ in }
+                openFinishedDownload: { _, _ in }
             )
         )
     }

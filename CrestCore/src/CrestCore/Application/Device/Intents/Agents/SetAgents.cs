@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record SetAgents(bool IsOn) : AgentIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseAgents(turn.Changes, preferences => preferences with { IsOn = IsOn });
 
     #endregion

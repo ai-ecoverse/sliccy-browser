@@ -8,6 +8,8 @@ import { SettingsRequests } from "../../settings/SettingsRequests.svelte";
 import type { SettingsTabState } from "../../settings/SettingsTabMemory";
 import { WindowSettings } from "../../settings/WindowSettings";
 import type { WindowSidebar } from "../../shell/Sidebar/WindowSidebar.svelte";
+import { SurfaceFocus } from "../../shell/SurfaceFocus";
+import type { SpaceBoardDrag } from "./SpaceBoardDrag.svelte";
 import { SpaceBoardPace } from "./SpaceBoardPace";
 
 /**
@@ -62,7 +64,7 @@ export class SpaceBoardState {
     /** The Space whose settings show beside its card, or null while every card lies on the board. */
     public editedSpaceId = $state<string | null>(null);
 
-    /** Whether the bar's options flyout is open, which keeps its own Escape. */
+    /** Whether the bar's options flyout is open. */
     public showsOptions = $state(false);
 
     /** The board's element while it is built, whose style is settled before its crossfade starts. */
@@ -70,6 +72,9 @@ export class SpaceBoardState {
 
     /** The board's own sidebar while it is built, which renames a card's rows while the Space manager shows. */
     public sidebar: WindowSidebar | null = null;
+
+    /** What carries the board's cards while it is built, whose Escape puts a carried card back. */
+    public drag: SpaceBoardDrag | null = null;
 
     /** What the Space's page of Settings beside its card reads: the Space and tab it shows, and its scrolls. */
     public readonly settings: SettingsTabState = {
@@ -143,14 +148,16 @@ export class SpaceBoardState {
 
     /**
      * Takes Escape while the Space manager shows, as the Mac's keys do,
-     * closing what it opened last: a field that has the keys, the options
-     * flyout, a menu or a question (`busy`) keeps its own, and so does a
-     * sheet over a Space's settings, which closes alone as a Mac sheet does:
-     * a modal dialog, or a sheet such as Artwork Credits that holds the keys.
+     * closing what it opened last: a field that has the keys, a popover such
+     * as the options or a color's, a carried card, a menu or a question
+     * (`busy`) keeps its own, and so does a sheet over a Space's settings,
+     * which closes alone as a Mac sheet does: a modal dialog, or a sheet such
+     * as Artwork Credits that holds the keys.
      */
     public escape(event: KeyboardEvent, busy: boolean): void {
-        if (!this.isPresented || busy || this.showsOptions || event.isComposing) return;
+        if (!this.isPresented || busy || this.drag?.isCarrying || event.isComposing) return;
         if (SpecialKey.pressedBy(event) !== SpecialKey.escape) return;
+        if (SurfaceFocus.isOpen) return;
         if (document.querySelector("dialog:modal")) return;
         const target = event.target;
         if (target instanceof HTMLElement && target.closest("[aria-modal='true']")) return;

@@ -12,14 +12,8 @@ final class CloudKitBrowserCloudSyncTransportFactory: BrowserCloudSyncTransportF
     }
 
     func makeTransport(
-        statusHandler: @escaping @Sendable (BrowserCloudSyncStatus) async -> Void,
-        activityHandler: @escaping @Sendable (BrowserCloudSyncActivity) async -> Void
+        reporting report: @escaping @Sendable (BrowserCloudTransportNews) async -> Void
     ) throws -> any BrowserCloudSyncTransport {
-        try BrowserCloudSyncEngine(
-            configuration: configuration,
-            core: core,
-            statusHandler: statusHandler,
-            activityHandler: activityHandler
-        )
+        try BrowserCloudSyncEngine(configuration: configuration, core: core, report: report)
     }
 }

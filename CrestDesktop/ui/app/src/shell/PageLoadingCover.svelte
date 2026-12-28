@@ -47,10 +47,7 @@
 
 <style>
     .page-loading-cover {
-        --page-loading-accent: var(
-            --page-loading-space,
-            light-dark(rgb(var(--crest-accent-light)), rgb(var(--crest-accent-dark)))
-        );
+        --page-loading-accent: var(--page-loading-space, var(--crest-accent));
         --page-loading-peak: light-dark(
             color-mix(
                 in srgb,

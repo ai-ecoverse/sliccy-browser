@@ -18,6 +18,9 @@ struct BrowserCredentialChromePlacement<Content: View>: View {
     /// from a frame whose coordinates say nothing about where the page is.
     let field: CGRect?
     let metrics: BrowserCredentialPromptMetrics
+    /// How far down the top trailing corner something else stands, which a
+    /// panel with no field clears.
+    let cornerDepth: CGFloat
     let content: (BrowserCredentialPromptMetrics) -> Content
 
     @State private var pageSize = CGSize.zero
@@ -33,7 +36,7 @@ struct BrowserCredentialChromePlacement<Content: View>: View {
             // into place as they do.
             content(metrics)
                 .transition(.move(edge: .top).combined(with: .opacity))
-                .padding(.top, BrowserRootMetrics.noticeInset)
+                .padding(.top, BrowserRootMetrics.noticeInset + cornerDepth)
                 .padding(.trailing, BrowserRootMetrics.noticeInset)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         } else {

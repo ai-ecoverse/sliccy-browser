@@ -196,7 +196,7 @@
         private func embed(_ view: NSView) {
             guard view.superview !== surface else { return }
             view.removeFromSuperview()
-            view.frame = surface.bounds
+            surface.lay(view, over: surface.bounds)
             view.autoresizingMask = [.width, .height]
             surface.addSubview(view)
         }
@@ -215,10 +215,6 @@
         private var contentScripts: [BrowserContentScript] = []
         private(set) var contentReceivers: [String: @MainActor (BrowserContentMessage) -> Void] = [:]
         var contentScripting: (any BrowserPageContentScripting)? { self }
-
-        /// The committed document's address, which the page's Media Session
-        /// names.
-        var mediaSessionLocation: String?
 
         /// The extension actions the page's toolbar offers, with each one's state
         /// for the page's own tab.
@@ -468,7 +464,7 @@
             BrowserPageContextMenu(
                 actions: pageHost.contextMenuActions(linkURL: link, selectionText: selection), host: pageHost,
                 view: surface
-            ).insert(into: menu, leading: newTab)
+            ).insert(into: menu, leading: newTab, opening: link)
         }
 
         /// Starts Crest's own drag of the link to `url` out of the page; false
@@ -517,21 +513,16 @@
                 let pageFrame = layout.page.map({ frame(of: $0) })
             else {
                 view.isHidden = false
-                view.frame = bounds
-                // A navigation can replace Chromium's renderer after this container
-                // was laid out. Propagate the viewport even when its size is unchanged.
-                view.setFrameSize(bounds.size)
+                lay(view, over: bounds)
                 return
             }
-            devToolsView.frame = frontendFrame
-            devToolsView.setFrameSize(frontendFrame.size)
+            lay(devToolsView, over: frontendFrame)
             // An empty page rectangle is the frontend asking to cover the page —
             // its own device-toolbar and drawer layouts do this — so the page is
             // hidden rather than squeezed to nothing.
             view.isHidden = pageFrame.isEmpty
             guard !pageFrame.isEmpty else { return }
-            view.frame = pageFrame
-            view.setFrameSize(pageFrame.size)
+            lay(view, over: pageFrame)
         }
 
         /// An area the binding measured from the card's top left, as AppKit
@@ -686,7 +677,7 @@
             case .paused: playback = .paused
             }
             self.init(
-                documentIdentifier: session.document, sequence: UInt64(max(session.sequence, 0)),
+                documentIdentifier: session.document, sequence: session.sequence,
                 location: session.location, isInvalidated: false, hasActiveSession: session.active,
                 title: bounded(session.title), artist: bounded(session.artist), album: bounded(session.album),
                 artworkData: session.artwork.flatMap {

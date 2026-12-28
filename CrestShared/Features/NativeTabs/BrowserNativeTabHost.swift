@@ -76,7 +76,7 @@ struct BrowserNativeTabActions: Equatable {
                 space.shownTab(source.tabID)?.nativeTabContent == content,
                 url.webScheme != nil
             else { return }
-            browser.openNewTab(url: url, in: space.id)
+            browser.openNewTab(url: url, in: space.id, selecting: true, opening: .link)
             didOpenURL()
         }
     }

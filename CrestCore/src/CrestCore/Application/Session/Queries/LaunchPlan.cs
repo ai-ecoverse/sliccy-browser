@@ -20,7 +20,7 @@ public sealed record LaunchPlan(Guid WorkspaceId, DevicePlatform Platform, Launc
     /// with `PersistentWorkspaceRequired` for any other workspace.
     private LaunchDecision Answer(NativeSessionAuthority workspace, bool gated) {
         lock (NativeSessionAuthority.Gate) {
-            workspace.RequirePreferenceOwner();
+            workspace.RequirePersistent();
             return Environment.Plan(Platform, workspace.AcceptedSession.AppPreferences?.Startup, gated);
         }
     }

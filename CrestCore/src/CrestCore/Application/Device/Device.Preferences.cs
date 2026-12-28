@@ -38,7 +38,7 @@ internal sealed partial class Device {
     #region Actions - Preference intents
 
     /// Runs one device preference intent, publishing what it changed.
-    public void Handle(DevicePreferenceIntent intent, DeviceTurn turn) => intent.Apply(this, turn);
+    public void Handle(DevicePreferenceIntent intent, CoreTurn turn) => intent.Apply(this, turn);
 
     /// Keeps the page preferences `revise` makes of the device's own, and
     /// publishes them when they changed.

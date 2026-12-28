@@ -10,12 +10,12 @@ struct BrowserSidebarRevealZonePreview: View {
     // MARK: - Static Variables
 
     /// How long the area stays at full strength after the last change before
-    /// it fades, and how long the fade takes.
-    private static let fadeDelay: Duration = .seconds(0.5)
-    private static let fadeDuration: TimeInterval = 2.5
-    /// How long Reduce Motion holds the area before it goes at once: about as
-    /// long as the hold and fade together.
-    private static let reducedMotionHold: Duration = .seconds(3)
+    /// it fades.
+    private static let fadeDelay = Duration.milliseconds(DesignMotion.sidebarRevealZonePreview.delayMilliseconds ?? 0)
+    /// How long Reduce Motion holds the area before it goes at once: as long
+    /// as the hold and fade together.
+    private static let reducedMotionHold =
+        fadeDelay + .milliseconds(DesignMotion.sidebarRevealZonePreview.durationMilliseconds)
 
     // MARK: - Variables
 
@@ -49,7 +49,7 @@ struct BrowserSidebarRevealZonePreview: View {
             } else {
                 try? await Task.sleep(for: Self.fadeDelay)
                 guard !Task.isCancelled else { return }
-                withAnimation(.easeOut(duration: Self.fadeDuration)) { opacity = 0 }
+                withAnimation(DesignMotion.sidebarRevealZonePreview.animationAfterDelay) { opacity = 0 }
             }
         }
     }

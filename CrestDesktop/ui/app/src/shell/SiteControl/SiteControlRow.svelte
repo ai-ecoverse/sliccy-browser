@@ -1,8 +1,11 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
 
+    import type { BrowserCommand } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
+    import { CommandKeys } from "../../keys/CommandKeys.svelte";
+    import KeyCaps from "../../keys/KeyCaps.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
 
     /** A row on a Site Controls card, as the Mac's `SiteControlsRow`: its symbol, title, value and page chevron. */
@@ -11,6 +14,8 @@
         symbol,
         subtitle,
         value,
+        command,
+        keysActHere = true,
         page,
         inactive = false,
         onClick,
@@ -20,11 +25,17 @@
         symbol: string;
         subtitle?: string | null;
         value?: string | null;
+        /** The command the row runs, whose keys it shows at its end. */
+        command?: BrowserCommand | null;
+        /** Whether those keys do the same as the row now. */
+        keysActHere?: boolean;
         page?: string;
         inactive?: boolean;
         onClick?: () => void;
         trailing?: Snippet;
     } = $props();
+
+    const keys = $derived(CommandKeys.shared.of(keysActHere ? (command ?? null) : null));
 </script>
 
 {#snippet face()}
@@ -34,11 +45,19 @@
         {#if subtitle}<small>{subtitle}</small>{/if}
     </span>
     {#if value}<span class="value">{value}</span>{/if}
+    {#if keys.caps.length > 0}<span class="keys"><KeyCaps caps={keys.caps} quiet /></span>{/if}
     {#if page}<SymbolIcon name="chevron.right" role={glyphs.badge} />{/if}
 {/snippet}
 
 {#if onClick}
-    <button type="button" class="site-control-row" data-site-page={page} disabled={inactive} onclick={onClick}>
+    <button
+        type="button"
+        class="site-control-row"
+        data-site-page={page}
+        aria-keyshortcuts={keys.announced}
+        disabled={inactive}
+        onclick={onClick}
+    >
         {@render face()}
     </button>
 {:else}
@@ -69,5 +88,10 @@
 
     .value {
         text-align: end;
+    }
+
+    .keys {
+        flex: none;
+        color: var(--prompt-ink-secondary);
     }
 </style>

@@ -13,8 +13,8 @@ import { BannerPatternShapes, type BannerPolygon, type BannerRect } from "./Bann
 /**
  * A Space banner's SVG field for a given look, paint and dimensions, as the
  * Mac's `BrowserSpaceThemeField`: dispatches `SpaceThemeMode` through the
- * core's generated visitor into either a gradient field (`BrowserSpaceGradientField`)
- * or a patterned banner (`BannerPatternShapes`).
+ * core's generated visitor into either one gradient, which the Background then
+ * is, or a patterned banner (`BannerPatternShapes`).
  */
 export class BannerField implements SpaceThemeModeVisitor<void> {
     // #region Variables

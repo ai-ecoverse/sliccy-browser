@@ -3,12 +3,15 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SetupFixtures;
+
 namespace CrestCore.Tests;
 
 /// Where another browser's saved passwords go: the Space each belongs with,
 /// counted for the review, and the destination each goes to once the review
 /// is imported, skipping Spaces that are gone or locked.
-public sealed partial class BrowserContractsTests {
+public sealed class ImportPasswordRoutingTests {
     [Fact]
     public void ImportedPasswordsGoWhereTheirSpacesGoExceptToGoneOrLockedSpaces() {
         var session = GuardedSession(withOpenSecondSpace: true);

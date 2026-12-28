@@ -7,7 +7,7 @@ namespace CrestCore.Tests;
 
 /// What a completed find-in-page result means across zero, counted, uncounted,
 /// and out-of-range ordinals.
-public sealed partial class BrowserContractsTests {
+public sealed class FindCompletionTests {
     /// Zero or negative totals read as no match; a positive total with a valid
     /// one-based ordinal reads as found with that count; a positive total with
     /// an out-of-range ordinal, or a null total, reads as found without a count.

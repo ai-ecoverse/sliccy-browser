@@ -14,7 +14,7 @@ struct CrestSpaceIdentity: Identifiable, Equatable {
 
     var id: UUID { space.id }
     var name: String { displayName ?? space.name }
-    var tint: Color { tintOverride ?? space.branding.primaryColor.color }
+    var tint: Color { tintOverride ?? space.paint.primary.color }
 
     @MainActor
     init(space: some BrowserSpaceIdentifying, displayName: String? = nil, tint: Color? = nil) {

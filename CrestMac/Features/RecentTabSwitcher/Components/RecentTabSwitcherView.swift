@@ -165,7 +165,7 @@ private struct RecentTabSwitcherPage: View {
 
     /// The tab's own colour, or the chrome's when it has none.
     private var tabColor: Color {
-        guard let accent = tab.iconTint else { return CrestColor.chromeSurface }
+        guard let accent = tab.iconAccent else { return CrestColor.chromeSurface }
         return Color(red: accent.red, green: accent.green, blue: accent.blue)
             .opacity(CrestOpacity.prominentStatusSurface)
     }

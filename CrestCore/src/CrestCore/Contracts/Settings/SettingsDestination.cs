@@ -16,20 +16,13 @@ namespace CrestCore.Contracts;
 public sealed class SettingsDestination {
     #region Static Variables
 
-    // Crest's house brand colors, matching CrestBrandPalette in RGB.
-    private static readonly BrandColor CrestBlue = new(43.0 / 255.0, 108.0 / 255.0, 196.0 / 255.0);
-    private static readonly BrandColor Sky = new(98.0 / 255.0, 169.0 / 255.0, 216.0 / 255.0);
-    private static readonly BrandColor Butter = new(242.0 / 255.0, 193.0 / 255.0, 78.0 / 255.0);
-    private static readonly BrandColor Coral = new(233.0 / 255.0, 96.0 / 255.0, 75.0 / 255.0);
-    private static readonly BrandColor Sage = new(141.0 / 255.0, 191.0 / 255.0, 154.0 / 255.0);
-
     public static readonly SettingsDestination General = new(
         name: "general",
         title: "General",
         subtitle: "Browsing and startup",
-        searchTerms: "browser startup default Space typing spelling spell check text editing Picture in Picture video developer toolbar localhost local pages translation system permissions access camera microphone location notifications passkeys files folders downloads allow blocked repair new tab floating sidebar",
+        searchTerms: "browser startup default Space typing spelling spell check text editing Picture in Picture video developer toolbar localhost local pages translation translate system permissions access camera microphone location notifications passkeys files folders downloads allow blocked repair new tab floating sidebar iPhone Duo closed full screen clock half folded cards",
         symbol: "gearshape.fill",
-        color: CrestBlue,
+        color: DesignBrandPalette.CrestBlue,
         placement: SettingsSidebarPlacement.Leading,
         page: new GeneralSettingsPage());
 
@@ -37,9 +30,9 @@ public sealed class SettingsDestination {
         name: "tabs",
         title: "Tabs",
         subtitle: "New, pinned and saved tabs",
-        searchTerms: "focus switch new tabs follow move between Spaces Command-click middle-click Shift pinned saved close resume restore root URL favicon Split View focus follows mouse pointer sidebar widgets Now Playing media cards",
+        searchTerms: "focus switch new tabs links position top bottom after current tab follow move between Spaces Command-click middle-click Shift pinned saved close resume restore root URL favicon Split View focus follows mouse pointer sidebar widgets Now Playing media cards",
         symbol: "square.fill.on.square.fill",
-        color: Sky,
+        color: DesignBrandPalette.Sky,
         placement: SettingsSidebarPlacement.Leading,
         page: new TabsSettingsPage());
 
@@ -49,7 +42,7 @@ public sealed class SettingsDestination {
         subtitle: "Search engine, command palette and site searches",
         searchTerms: "search engine Google suggestions command palette address bar results order top hit blended sections complete addresses inline autocomplete learn choices clear site searches shortcuts Tab YouTube Wikipedia scopes calculator paste and go reasons",
         symbol: "magnifyingglass",
-        color: Butter,
+        color: DesignBrandPalette.Butter,
         placement: SettingsSidebarPlacement.Leading,
         page: new SearchSettingsPage());
 
@@ -57,9 +50,9 @@ public sealed class SettingsDestination {
         name: "lookAndFeel",
         title: "Appearance",
         subtitle: "Window, tabs, zoom and motion",
-        searchTerms: "look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic animate the highlight when switching tabs tab switch animation glide",
+        searchTerms: "look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen full screen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic animate the highlight when switching tabs tab switch animation glide open tabs rows grid stack deck toolbar bar customize buttons hide bar while scrolling bar top bottom",
         symbol: "paintpalette.fill",
-        color: Coral,
+        color: DesignBrandPalette.Coral,
         placement: SettingsSidebarPlacement.Leading,
         page: new LookAndFeelSettingsPage());
 
@@ -69,7 +62,7 @@ public sealed class SettingsDestination {
         subtitle: "Quick Window and Peek",
         searchTerms: "external apps Quick Window Peek pinned saved routing open",
         symbol: "link",
-        color: Sage,
+        color: DesignBrandPalette.Sage,
         placement: SettingsSidebarPlacement.Leading,
         page: new LinksSettingsPage());
 
@@ -79,7 +72,7 @@ public sealed class SettingsDestination {
         subtitle: "Default engine and website rules",
         searchTerms: "Chromium WebKit hybrid default browser engine websites rules protected video DRM compatibility",
         symbol: "cpu.fill",
-        color: CrestBlue,
+        color: DesignBrandPalette.CrestBlue,
         placement: SettingsSidebarPlacement.Leading,
         supportedOn: platform => platform.SupportsMultipleEngines);
 
@@ -89,7 +82,7 @@ public sealed class SettingsDestination {
         subtitle: "Keyboard commands",
         searchTerms: "keyboard keys commands rebind remap hotkeys navigation tabs Spaces page",
         symbol: "keyboard.fill",
-        color: Butter,
+        color: DesignBrandPalette.Butter,
         placement: SettingsSidebarPlacement.Leading,
         supportedOn: platform => platform.SupportsShortcutCustomization,
         page: new ShortcutsSettingsPage());
@@ -100,7 +93,7 @@ public sealed class SettingsDestination {
         subtitle: "Profiles and appearance",
         searchTerms: "profile name identity icon color appearance theme search cleanup isolation reorder browsing archive independence folder intensity text color light dark automatic preview",
         symbol: "square.grid.2x2.fill",
-        color: CrestBlue,
+        color: DesignBrandPalette.CrestBlue,
         placement: SettingsSidebarPlacement.SpacePage);
 
     public static readonly SettingsDestination Sync = new(
@@ -109,7 +102,7 @@ public sealed class SettingsDestination {
         subtitle: "iCloud setup and status",
         searchTerms: "iCloud CloudKit account upload download conflict status monitor diagnostics pending records",
         symbol: "arrow.triangle.2.circlepath.icloud.fill",
-        color: Sky,
+        color: DesignBrandPalette.Sky,
         placement: SettingsSidebarPlacement.Leading,
         supportedOn: platform => platform.SupportsCloudSync);
 
@@ -120,7 +113,7 @@ public sealed class SettingsDestination {
         subtitle: "Site access and data",
         searchTerms: "camera microphone site access history cookies data website cache clear browsing",
         symbol: "hand.raised.fill",
-        color: Coral,
+        color: DesignBrandPalette.Coral,
         placement: SettingsSidebarPlacement.Leading,
         page: new PrivacySettingsPage());
 
@@ -130,7 +123,7 @@ public sealed class SettingsDestination {
         subtitle: "Filter lists, your rules and sites",
         searchTerms: "ads trackers content blocking filter lists subscribe EasyList uBlock AdGuard my filters custom rules block element cookie notices strict balanced",
         symbol: "shield.fill",
-        color: Sage,
+        color: DesignBrandPalette.Sage,
         placement: SettingsSidebarPlacement.Leading,
         requiredCapability: EngineCapability.ContentBlocking,
         page: new AdBlockingSettingsPage());
@@ -141,7 +134,7 @@ public sealed class SettingsDestination {
         subtitle: "Passwords, codes, addresses and cards",
         searchTerms: "passwords credentials autofill iCloud Keychain passkeys synchronization one-time codes authenticator two-factor addresses payment cards credit",
         symbol: "key.fill",
-        color: Butter,
+        color: DesignBrandPalette.Butter,
         placement: SettingsSidebarPlacement.Leading,
         supportedOn: platform => platform.SupportsAutofill,
         supportsNativeLoginDevelopment: true);
@@ -152,7 +145,7 @@ public sealed class SettingsDestination {
         subtitle: "Space extensions and permissions",
         searchTerms: "extensions permissions Chromium Chrome Web Store install copies Spaces",
         symbol: "puzzlepiece.extension.fill",
-        color: Sky,
+        color: DesignBrandPalette.Sky,
         placement: SettingsSidebarPlacement.SpacePage,
         requiredCapability: EngineCapability.Extensions);
 
@@ -162,7 +155,7 @@ public sealed class SettingsDestination {
         subtitle: "Coding agents and scripts",
         searchTerms: "agents AI MCP model context protocol coding agents scripts automation Claude Codex Cursor command line terminal",
         symbol: "sparkles",
-        color: Butter,
+        color: DesignBrandPalette.Butter,
         placement: SettingsSidebarPlacement.Trailing,
         supportedOn: platform => platform.OffersAgents || platform.OffersDevToolsPort);
 
@@ -172,7 +165,7 @@ public sealed class SettingsDestination {
         subtitle: "Import, export, and runtime",
         searchTerms: "import export backup portability data records",
         symbol: "switch.2",
-        color: Coral,
+        color: DesignBrandPalette.Coral,
         placement: SettingsSidebarPlacement.Trailing,
         page: new AdvancedSettingsPage());
 
@@ -182,7 +175,7 @@ public sealed class SettingsDestination {
         subtitle: "Engine experiments",
         searchTerms: "WebKit Chromium experimental preview testable developer stable runtime flags features",
         symbol: "flag.2.crossed.fill",
-        color: Coral,
+        color: DesignBrandPalette.Coral,
         placement: SettingsSidebarPlacement.Subpage,
         parent: Advanced,
         requiredCapability: EngineCapability.FeatureFlags,
@@ -195,7 +188,7 @@ public sealed class SettingsDestination {
         subtitle: "Version, updates, and support",
         searchTerms: "version build updates changelog what's new feedback Reddit GitHub issues roadmap support community",
         symbol: "info.circle.fill",
-        color: Sky,
+        color: DesignBrandPalette.Sky,
         placement: SettingsSidebarPlacement.Trailing,
         page: new AboutSettingsPage());
 
@@ -207,7 +200,7 @@ public sealed class SettingsDestination {
         subtitle: "Fills, borders and highlights",
         searchTerms: "fine tune window border material color dim sidebar hover area stretch pins color borders accent outline selected tab opacity tint glow hover fill address field folder group highlights",
         symbol: "slider.horizontal.3",
-        color: Coral,
+        color: DesignBrandPalette.Coral,
         placement: SettingsSidebarPlacement.Subpage,
         parent: LookAndFeel,
         page: new MoreCustomizationSettingsPage());
@@ -276,7 +269,7 @@ public sealed class SettingsDestination {
     #region Constructors
 
     private SettingsDestination(string name, string title, string subtitle, string searchTerms, string symbol,
-        BrandColor color, SettingsSidebarPlacement placement, string? navigationTitle = null,
+        DesignBrandPalette color, SettingsSidebarPlacement placement, string? navigationTitle = null,
         SettingsDestination? parent = null, EngineCapability? requiredCapability = null,
         Func<DevicePlatform, bool>? supportedOn = null, SettingsPageDescription? page = null,
         bool supportsNativeLoginDevelopment = false) {
@@ -286,7 +279,7 @@ public sealed class SettingsDestination {
         Subtitle = subtitle;
         SearchTerms = searchTerms;
         Symbol = symbol;
-        Color = color;
+        Color = color.Brand;
         Placement = placement;
         Parent = parent;
         RequiredCapability = requiredCapability;

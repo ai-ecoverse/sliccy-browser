@@ -65,8 +65,11 @@ extension BrowserPage {
     ) {
         guard isCurrentNavigation(navigation), let reporter = webKitAdapter?.reporter else { return }
         activeNavigation = nil
-        // A load that ends here commits no entry to take the core's identity.
-        navigationHistory.expectEntry(nil)
+        // A load that ends here commits no entry to take the core's identity,
+        // which a load asked for since then may still be waiting for.
+        if webKitEnginePage?.engine.isSupersededStoppedNavigation(navigation) != true {
+            navigationHistory.expectEntry(nil)
+        }
         if let failure = PageFailure(
             error: error, replacedDocument: replacedDocument, fallbackURL: reporter.pendingURL ?? webKitView?.url)
         {
@@ -133,11 +136,7 @@ extension BrowserPage {
             downloadSourceStore.record(activation)
             return
         }
-        linkContextCapture.record(
-            body: scriptMessage.body,
-            documentURL: scriptMessage.frameInfo.request.url,
-            isMainFrame: scriptMessage.frameInfo.isMainFrame
-        )
+        linkContextCapture.record(body: scriptMessage.body)
     }
 }
 

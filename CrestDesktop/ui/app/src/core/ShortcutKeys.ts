@@ -1,4 +1,4 @@
-import { type KeyCombination, ShortcutModifiers } from "@crest/contracts";
+import { type KeyCap, type KeyCombination, ShortcutModifiers } from "@crest/contracts";
 
 import { PunctuationKey } from "./PunctuationKey";
 import { SpecialKey } from "./SpecialKey";
@@ -93,8 +93,19 @@ export class ShortcutKeys {
         if (shortcut.alt) parts.push("Alt");
         if (shortcut.shift) parts.push("Shift");
         const special = keys.isSpecialKey ? SpecialKey.named(keys.key) : undefined;
-        parts.push(special === SpecialKey.space ? "Space" : (special?.domKey ?? keys.key.toUpperCase()));
+        // Alt on its own holds no key beside it.
+        if (keys.key) parts.push(special === SpecialKey.space ? "Space" : (special?.domKey ?? keys.key.toUpperCase()));
         return parts.join("+");
+    }
+
+    /** What the box of one key says. */
+    public static capText(cap: KeyCap): string {
+        return cap.text ?? cap.name?.title ?? "";
+    }
+
+    /** How the keys `caps` show are read aloud, as one thing. */
+    public static spokenText(caps: readonly KeyCap[]): string {
+        return caps.map((cap) => cap.name?.spokenName ?? cap.text ?? "").join(" ");
     }
 
     /**
@@ -151,10 +162,8 @@ export class ShortcutKeys {
     private static keyOfCode(code: number): Omit<KeyCombination, "modifiers"> | null {
         const special = SpecialKey.all.find((candidate) => candidate.code === code);
         if (special) return { key: special.key.name, isSpecialKey: true };
-        const character = String.fromCharCode(code);
-        if (ShortcutKeys.ownCodeKey.test(character)) return { key: character.toLowerCase(), isSpecialKey: false };
-        const punctuation = PunctuationKey.all.find((candidate) => candidate.code === code);
-        return punctuation ? { key: punctuation.character, isSpecialKey: false } : null;
+        const typed = ShortcutKeys.typedKeyOfCode(code);
+        return typed === null ? null : { key: typed, isSpecialKey: false };
     }
 
     private static codeOf(keys: KeyCombination): number | null {
@@ -166,25 +175,29 @@ export class ShortcutKeys {
 
     /**
      * The key `event` presses, by its name for a special key and otherwise by
-     * the physical key, so a layout that types another character still names
-     * the key the core keeps; a press that names no physical key, as some
-     * keyboards and remote sessions send, goes by its key code.
+     * the key code `matches` finds it by, so the keys recorded are the ones
+     * that answer on every keyboard layout, such as Z where another layout
+     * has Y; a press an input method hides the code of goes by its place.
      */
     private static keyOf(event: KeyboardEvent): Omit<KeyCombination, "modifiers"> | null {
         const special = SpecialKey.pressedBy(event);
         if (special) return { key: special.key.name, isSpecialKey: true };
-        const typed = ShortcutKeys.letterOrDigit(event);
-        if (typed !== null) return { key: typed, isSpecialKey: false };
-        const punctuation = PunctuationKey.pressedBy(event);
-        return punctuation ? { key: punctuation.character, isSpecialKey: false } : null;
+        const typed = ShortcutKeys.typedKeyOfCode(event.keyCode) ?? ShortcutKeys.keyInPlace(event.code);
+        return typed === null ? null : { key: typed, isSpecialKey: false };
     }
 
-    private static letterOrDigit(event: KeyboardEvent): string | null {
-        const physical = /^(?:Key([A-Z])|Digit(\d))$/.exec(event.code);
-        if (physical) return (physical[1] ?? physical[2]).toLowerCase();
-        if (event.code) return null;
-        const character = String.fromCharCode(event.keyCode);
-        return ShortcutKeys.ownCodeKey.test(character) ? character.toLowerCase() : null;
+    /** The letter, digit or punctuation the virtual-key `code` presses. */
+    private static typedKeyOfCode(code: number): string | null {
+        const character = String.fromCharCode(code);
+        if (ShortcutKeys.ownCodeKey.test(character)) return character.toLowerCase();
+        return PunctuationKey.all.find((candidate) => candidate.code === code)?.character ?? null;
+    }
+
+    /** The letter, digit or punctuation the US layout has in `place`, a `KeyboardEvent.code`. */
+    private static keyInPlace(place: string): string | null {
+        const named = /^(?:Key([A-Z])|Digit(\d))$/.exec(place);
+        if (named) return (named[1] ?? named[2]).toLowerCase();
+        return PunctuationKey.inPlace(place)?.character ?? null;
     }
 
     // #endregion

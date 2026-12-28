@@ -1,10 +1,9 @@
 namespace CrestCore.Contracts;
 
 /// Whether Crest draws its windows light, dark, or as the system does at the
-/// moment, which follows the system as it changes through the day, as the
-/// Mac's `BrowserAppearanceMode`. The device store spells a mode as its
-/// `Name`, so a name never changes, and a mode travels as its index in `All`,
-/// so `All` is append-only.
+/// moment, which follows the system as it changes through the day. The device
+/// store spells a mode as its `Name`, so a name never changes, and a mode
+/// travels as its index in `All`, so `All` is append-only.
 public sealed class AppearanceMode {
     #region Static Variables
 

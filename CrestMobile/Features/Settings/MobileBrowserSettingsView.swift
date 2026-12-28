@@ -34,14 +34,9 @@ struct MobileBrowserSettingsView: View {
             pages: pages,
             spaceAccess: spaceAccess,
             dataDeleter: dataDeleter,
-            selection: $state.selection,
-            searchText: $state.searchText,
-            path: $state.path
+            state: state
         )
         .environment(\.browserTabPreviewHosting, .hoverAndHold)
-        .onAppear {
-            if isInTab { state.prepareForEmbeddedPresentation() }
-        }
         .environment(\.browserSettingsIsTab, isInTab)
         .environment(\.browserSettingsSelectLiveSpace, liveSpaceSelection)
     }

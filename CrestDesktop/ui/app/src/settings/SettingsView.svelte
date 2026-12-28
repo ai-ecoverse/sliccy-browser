@@ -1,8 +1,9 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { DesignLayout, type SettingsDestination, SettingsItem } from "@crest/contracts";
+    import { BrowserCommand, DesignLayout, type SettingsDestination, SettingsItem } from "@crest/contracts";
 
+    import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import AppIcon from "../shell/AppIcon.svelte";
     import { RovingFocus } from "../shell/RovingFocus";
     import SymbolIcon from "../SymbolIcon.svelte";
@@ -28,6 +29,7 @@
             class={["settings-nav-row", selected && "selected"]}
             aria-current={selected || undefined}
             onclick={() => model.navigation.showPage(destination)}
+            {@attach model.revealing(destination)}
         >
             <span class="settings-nav-symbol" style:--nav-tint={model.tint(destination)}>
                 <SymbolIcon name={destination.symbol} size={18} strokeWidth={2.4} />
@@ -67,7 +69,12 @@
                     <SymbolIcon name="xmark.circle.fill" size={13} />
                 </button>
             </div>
-            <nav class="settings-nav" aria-label={model.settingsTitle} {@attach RovingFocus.settings.attach()}>
+            <nav
+                class="settings-nav"
+                aria-label={model.settingsTitle}
+                {@attach RovingFocus.settings.attach()}
+                {@attach model.followingSearch()}
+            >
                 <div class="settings-nav-list" role="list">
                     {#each model.leading as destination (destination.tag)}{@render pageRow(destination)}{/each}
                 </div>
@@ -80,9 +87,12 @@
                             <button
                                 type="button"
                                 class="settings-nav-row"
-                                title={model.spacesHelp}
                                 data-testid="settings-spaces"
                                 onclick={() => model.openSpaceBoard()}
+                                {@attach CommandTooltip.of(() => ({
+                                    command: BrowserCommand.showSpaces,
+                                    title: model.spacesHelp,
+                                }))}
                             >
                                 <span class="settings-nav-symbol settings-spaces-symbol">
                                     <SymbolIcon name="rectangle.split.3x1.fill" size={18} strokeWidth={2.4} />

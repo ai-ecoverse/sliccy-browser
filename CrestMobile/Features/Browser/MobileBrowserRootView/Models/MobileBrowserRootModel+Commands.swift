@@ -14,6 +14,7 @@ extension MobileBrowserRootModel {
         openNewTab: @escaping () -> Void,
         openLocation: @escaping () -> Void,
         prepareForSelectionSynchronization: @escaping () -> Void,
+        prepareForSpaceSwitch: @escaping () -> Void,
         toggleSidebar: @escaping () -> Void,
         presentHistory: @escaping () -> Void,
         presentArchive: @escaping () -> Void,
@@ -25,7 +26,9 @@ extension MobileBrowserRootModel {
             MobileContentBlockingAction(browser: browser, pages: $0)
         }
         let blockedElements = pageActions.map {
-            BrowserBlockedElements(core: browser.core, pageURL: $0.activePage?.live.documentURL)
+            BrowserBlockedElements(
+                core: browser.core, pageURL: $0.activePage?.live.documentURL,
+                engine: $0.activePage?.corePage.state?.engine)
         }
         return MobileBrowserCommandContext(
             isPrivateBrowsing: browser.isPrivateBrowsing,
@@ -52,6 +55,8 @@ extension MobileBrowserRootModel {
             canSplitWithNextTab: controller.canSplitWithNextTab,
             layoutDirection: layoutDirection,
             isOffered: { [state = browser.core.state] in $0.isOffered(in: state) },
+            isAllowed: { [browser] in browser.allows($0) },
+            opensPageFromTabViewer: navigation.defersPageActivation,
             readerModeActionTitle: pageActions?.readerModeActionTitle ?? "Show Reader",
             canToggleReaderMode: pageActions?.readerModeState.canToggle == true,
             canToggleTranslationToolbar: usesPageToolbars && pageActions?.isAvailable == true
@@ -165,22 +170,19 @@ extension MobileBrowserRootModel {
             },
             selectPreviousSpace: {
                 _ = self.selectPreviousSpaceFromCommand(
-                    beforeSynchronization: prepareForSelectionSynchronization
+                    beforeSynchronization: prepareForSpaceSwitch
                 )
             },
             selectNextSpace: {
                 _ = self.selectNextSpaceFromCommand(
-                    beforeSynchronization: prepareForSelectionSynchronization
+                    beforeSynchronization: prepareForSpaceSwitch
                 )
             },
             selectSpace: { spaceID in
                 _ = self.selectSpaceFromCommand(
                     spaceID,
-                    beforeSynchronization: prepareForSelectionSynchronization
+                    beforeSynchronization: prepareForSpaceSwitch
                 )
-            },
-            reopenArchivedTab: { tabID in
-                self.browser.restoreArchivedTab(tabID)
             },
             toggleReaderMode: { pageActions?.toggleReaderMode() },
             setTranslationToolbarVisible: { visible in
@@ -377,7 +379,7 @@ extension MobileBrowserRootModel {
     ) -> Bool {
         guard commandController.selectPreviousSpace() != nil else { return false }
         beforeSynchronization()
-        synchronizeAfterCommandSelection()
+        synchronizeAfterSpaceSwitch()
         return true
     }
 
@@ -387,7 +389,7 @@ extension MobileBrowserRootModel {
     ) -> Bool {
         guard commandController.selectNextSpace() != nil else { return false }
         beforeSynchronization()
-        synchronizeAfterCommandSelection()
+        synchronizeAfterSpaceSwitch()
         return true
     }
 
@@ -398,7 +400,7 @@ extension MobileBrowserRootModel {
     ) -> Bool {
         guard commandController.selectNumberedSpace(spaceID) != nil else { return false }
         beforeSynchronization()
-        synchronizeAfterCommandSelection()
+        synchronizeAfterSpaceSwitch()
         return true
     }
 
@@ -462,6 +464,13 @@ extension MobileBrowserRootModel {
         beforeSynchronization()
         synchronizeAfterCommandSelection()
         return true
+    }
+
+    /// Shows what the window shows in the Space it went to: the tab left there
+    /// while its page is loaded, or the Start Page.
+    private func synchronizeAfterSpaceSwitch() {
+        address = browser.shownTab?.url ?? ""
+        navigation.selectTab()
     }
 
     private func synchronizeAfterCommandSelection() {

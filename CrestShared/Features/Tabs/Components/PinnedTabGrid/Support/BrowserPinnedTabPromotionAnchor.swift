@@ -2,7 +2,7 @@
 /// actually pair with.
 ///
 /// This exists because both anchors are presentation transforms over the exact
-/// view `PinnedTabDragModifier` hands to the system drag interaction. A tile
+/// view `browserTabDraggable` hands to the system drag interaction. A tile
 /// takes at most one, and only where there is something on the other end of it.
 /// An anchor with no partner is not merely wasted — it moves the drag source out
 /// from under the interaction that lifts it.

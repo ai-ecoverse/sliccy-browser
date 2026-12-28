@@ -9,7 +9,7 @@ struct BrowserMobileGettingStartedView: View {
     var showsCompactNavigation = false
     @Bindable var state: BrowserGettingStartedState
     private var practice: BrowserGettingStartedPractice { state.practice }
-    private var lesson: BrowserGettingStartedLesson {
+    private var lesson: GuideLesson {
         get { state.lesson }
         nonmutating set { state.lesson = newValue }
     }
@@ -27,9 +27,9 @@ struct BrowserMobileGettingStartedView: View {
                 VStack(alignment: .leading, spacing: CrestSpacing.extraLarge) {
                     HStack(spacing: 10) {
                         CrestStartPageMark().frame(width: 24, height: 28)
-                        Text("Getting Started").font(.headline)
+                        Text(GuideLabel.title.text).font(.headline)
                         Spacer()
-                        Button("Reset practice", systemImage: "arrow.counterclockwise") {
+                        Button(GuideLabel.resetPractice.text, systemImage: "arrow.counterclockwise") {
                             practice.reset()
                             lesson = .pin
                         }
@@ -45,9 +45,9 @@ struct BrowserMobileGettingStartedView: View {
                         tabLesson
                         sidebar.frame(height: 470)
                     }
-                    Text("Practice uses an example Space. Your tabs are unchanged.")
+                    Text(GuideLabel.touchPracticeIsolationNote.text)
                         .font(.footnote).foregroundStyle(.secondary)
-                    Text("This guide stays in your Saved tabs.")
+                    Text(GuideLabel.staysInSavedTabs.text)
                         .font(.footnote).foregroundStyle(.secondary)
                     HStack(alignment: .top, spacing: CrestSpacing.medium) {
                         Image(systemName: "hand.draw")
@@ -87,7 +87,8 @@ struct BrowserMobileGettingStartedView: View {
         BrowserGettingStartedPracticeSidebar(
             practice: practice,
             capabilities: BrowserInteractionCapabilities(
-                supportsHover: false, supportsTouch: true, pairsRowWithPromotedSurface: false)
+                supportsHover: false, supportsTouch: true, pairsRowWithPromotedSurface: false,
+                supportsMultiSelection: false)
         )
         .clipShape(.rect(cornerRadius: Self.practiceSidebarCornerRadius))
         .overlay(RoundedRectangle(cornerRadius: Self.practiceSidebarCornerRadius).strokeBorder(CrestBrandTheme.line))
@@ -97,9 +98,9 @@ struct BrowserMobileGettingStartedView: View {
     private var tabLesson: some View {
         VStack(alignment: .leading, spacing: CrestSpacing.medium) {
             HStack {
-                Text("Tabs & folders").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                Text(GuideChapter.tabs.pickerTitle).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                 Spacer()
-                Text("\(lesson.number) / \(BrowserGettingStartedLesson.all.count)")
+                Text("\(lesson.number) / \(GuideLesson.all.count)")
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }
             Text(lesson.touchTitle).font(CrestTypography.display(28))
@@ -110,12 +111,15 @@ struct BrowserMobileGettingStartedView: View {
                 VStack(alignment: .leading, spacing: CrestSpacing.medium) { lessonActions }
             }
             HStack {
-                if let previous = lesson.previous {
-                    Button("Previous") { lesson = previous }.frame(minHeight: CrestLayout.minimumHitTarget)
+                if let previous = GuideLesson.named(lesson.previousName) {
+                    Button(GuideLabel.previous.text) { lesson = previous }
+                        .frame(minHeight: CrestLayout.minimumHitTarget)
                 }
                 Spacer()
-                Button(lesson.next == nil ? "Practice again" : "Next", systemImage: "arrow.right") {
-                    if let next = lesson.next {
+                let next = GuideLesson.named(lesson.nextName)
+                let label = next == nil ? GuideLabel.practiceAgain : GuideLabel.next
+                Button(label.text, systemImage: "arrow.forward") {
+                    if let next {
                         lesson = next
                     } else {
                         practice.reset()
@@ -128,17 +132,10 @@ struct BrowserMobileGettingStartedView: View {
         }
     }
 
-    @ViewBuilder private var lessonActions: some View {
-        switch lesson.kind {
-        case .pin:
-            BrowserGettingStartedPinAction(practice: practice)
-        case .save:
-            BrowserGettingStartedSaveAction(
-                practice: practice, title: "Save A weekend away", systemImage: "bookmark")
-        case .folders:
-            BrowserGettingStartedFolderActions(practice: practice)
-        case .clear:
-            BrowserGettingStartedCleanUpAction(practice: practice)
+    private var lessonActions: some View {
+        ForEach(lesson.touchActions, id: \.self) { action in
+            BrowserGettingStartedActionButton(
+                practice: practice, action: action, title: action.touchTitle, symbol: action.touchSymbol)
         }
     }
 

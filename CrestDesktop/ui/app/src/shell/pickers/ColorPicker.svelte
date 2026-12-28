@@ -6,6 +6,7 @@
 
     import { Presence } from "../../animation/Presence";
     import { BrandColorStyle } from "../../appearance/BrandColorStyle";
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { RovingFocus } from "../RovingFocus";
     import { ColorPickerModel, type ColorPickerProps } from "./ColorPickerModel";
@@ -23,9 +24,9 @@
                 type="button"
                 class="picker-reset"
                 aria-label={props.resetTitle}
-                title={props.resetTitle}
                 transition:Presence.transition={PopoverModel.resetPresence}
                 onclick={() => model.reset()}
+                {@attach CommandTooltip.of(() => ({ title: props.resetTitle ?? undefined }))}
             >
                 <SymbolIcon name="trash" role={glyphs.menu} />
             </button>
@@ -39,9 +40,9 @@
                 role="radio"
                 aria-checked={chosen}
                 aria-label={choice.title}
-                title={choice.title}
                 class={["color-swatch", chosen && "chosen"]}
                 onclick={() => model.choose(choice.color)}
+                {@attach CommandTooltip.of(() => ({ title: choice.title }))}
             >
                 <span style:background={BrandColorStyle.css(choice.color)}></span>
             </button>

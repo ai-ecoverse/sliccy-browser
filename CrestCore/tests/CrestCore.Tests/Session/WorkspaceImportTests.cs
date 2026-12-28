@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json.Nodes;
 
 using CrestCore.Application;
@@ -7,66 +6,18 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SetupFixtures;
+
 namespace CrestCore.Tests;
 
 /// Imports into the persistent workspace: what each kind creates, which Space
 /// the importing window shows, the identities sync reads as global, where each
 /// imported tab came from, what is on disk when an import returns, and the
 /// rules that refuse one.
-public sealed partial class BrowserContractsTests {
-    /// Spaces in the stored format, as a review or manual setup carries them.
-    private static byte[] ImportedSpaces(params JsonNode[] spaces) =>
-        Encoding.UTF8.GetBytes(new JsonArray([.. spaces.Select(space => space.DeepClone())]).ToJsonString());
-
-    /// Spaces as `ImportSpaces` carries them, read from the stored format.
-    private static IReadOnlyList<SpaceState> ReadSpaces(params JsonNode[] spaces) =>
-        NativeWorkspaceImport.Decoded(ImportedSpaces(spaces));
-
-    /// A stored-format Space with its own identities, named `name`, holding `tabs`.
-    private static JsonObject ImportedSpace(string name, params JsonObject[] tabs) => new() {
-        ["id"] = SwiftId(Guid.NewGuid()),
-        ["profile"] = new JsonObject { ["id"] = Guid.NewGuid().ToString().ToUpperInvariant() },
-        ["name"] = name,
-        ["symbol"] = "globe",
-        ["accent"] = "indigo",
-        ["tabs"] = new JsonArray([.. tabs]),
-        ["folders"] = new JsonArray(),
-        ["history"] = new JsonArray(),
-        ["archivedTabs"] = new JsonArray()
-    };
-
-    /// A stored-format open tab at `url` in `placement`, in `folder` when named.
-    private static JsonObject ImportedTab(string url, string placement = "current", Guid? folder = null) {
-        var tab = new JsonObject {
-            ["id"] = SwiftId(Guid.NewGuid()),
-            ["title"] = url,
-            ["url"] = url,
-            ["placement"] = placement,
-            ["lastActivatedAt"] = 800000000.0
-        };
-        if (placement != "current") tab["savedURL"] = url;
-        if (folder is { } id) tab["folderID"] = SwiftId(id);
-        return tab;
-    }
-
-    private static SpaceCustomization Customization(string name, string symbol = "star") =>
-        new(name, symbol, SpaceAccent.Teal, SpaceBranding.Normalized(StoredSessionCodec.DecodeBranding(new JsonObject())));
-
+public sealed class WorkspaceImportTests {
     private static Guid TabId(JsonNode tab) => Guid.Parse(tab["id"]!["rawValue"]!.GetValue<string>());
-
-    /// The flow the last `SetupFlowChanged` among `changes` published.
-    private static SetupFlowState Flowing(IReadOnlyList<Change> changes) =>
-        Assert.IsType<SetupFlowChanged>(changes.Last(change => change is SetupFlowChanged)).Flow!;
-
-    /// Opens setup over `device`'s workspace and reviews `spaces`, as Arc
-    /// brought them.
-    private static SetupImportReview Reviewing(TestDevice device, params JsonNode[] spaces) {
-        device.Send(new StartSetup(device.Workspace, SetupEntry.ImportBrowser));
-        device.Send(new OfferImportSources([ImportSource.Arc]));
-        device.Send(new ToggleImportSource(ImportSource.Arc));
-        device.Send(new ContinueImport());
-        return Flowing(device.Send(new ReviewImport(ImportSource.Arc, ReadSpaces(spaces), []))).Review!;
-    }
 
     [Fact]
     public void AFileImportAddsItsSpacesWholeGivingCollidingRecordsNewIdentities() {
@@ -306,5 +257,4 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal((SetupPhase.Idle, new SetupSummary(IsImport: true, TabCount: 15, PasswordCount: 2, SpaceCount: 2, UnsavedPasswordCount: 1)),
             (finished.Phase, finished.Summary));
     }
-
 }

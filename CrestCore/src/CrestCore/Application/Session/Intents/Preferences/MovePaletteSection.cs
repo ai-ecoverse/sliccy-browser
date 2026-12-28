@@ -1,17 +1,12 @@
-using CrestCore.Application;
-
 namespace CrestCore.Contracts;
 
 /// Moves the palette's section `Source` to stand at `Index` among the
 /// sections a person arranges, held to their range.
-public sealed record MovePaletteSection(Guid WorkspaceId, PaletteSource Source, int Index) : SessionIntent(WorkspaceId) {
-    #region Actions - Session
+public sealed record MovePaletteSection(Guid WorkspaceId, PaletteSource Source, int Index) : AppPreferenceIntent(WorkspaceId) {
+    #region Actions - Changing
 
-    internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
-        workspace.RequirePreferenceOwner();
-        var preferences = workspace.Preferences(turn.Basis);
-        return workspace.Preferred(turn.Basis, preferences with { Palette = preferences.Palette.MovingSection(Source, Index) });
-    }
+    internal override AppPreferences Changed(AppPreferences preferences) =>
+        preferences with { Palette = preferences.Palette.MovingSection(Source, Index) };
 
     #endregion
 }

@@ -58,11 +58,11 @@ versions from before versions came from git, and the curated write-ups.
 
 `new`, `improved`, and `fixed` entries are public; `internal` records a change
 that should not be announced. Messages state the user outcome directly and do
-not inherit commit wording. `platforms` lists `mac` or `ios` for a change that
-reaches only that platform; leave it out for a change that reaches both. IDs
-are unique across every file and survive rebases and history rewrites. Never
-reuse, change, move, or delete an entry; release order is version order, then
-a version's file, then its fragments by name, each as written.
+not inherit commit wording. [CONTRIBUTING.md](../CONTRIBUTING.md) says when an
+entry lists `platforms`. IDs are unique across every file and survive rebases
+and history rewrites. Never reuse, change, move, or delete an entry; release
+order is version order, then a version's file, then its fragments by name, each
+as written.
 
 A version published as Stable carries its curated write-up as `release`: a
 `summary` and lists of `added`, `changed`, `fixed`, `security`, `removed`, and
@@ -153,7 +153,7 @@ Tests lock behavior whose regression would break a user workflow, persistence or
 
 Share content, policies, and behavior across platforms while keeping macOS and mobile shells, framework delegates, and system adapters explicit in their platform roots.
 
-UI components are canonical in `CrestShared` and read what their environment can do from `BrowserInteractionCapabilities` — independent bits like touch and hover, never a device or platform identity — with sizing and reveal rules derived in policies such as `BrowserSidebarInteractionPolicy`, and container width and Dynamic Type staying environmental. A platform tree may add a UI file only for a genuine platform seam: an AppKit/UIKit gesture or system adapter, a scene or presentation shell, a `BrowserPlatform*` same-name pair, or a port binding to a platform store. It may not fork a shared component's behavior; a divergence belongs in a capability bit, an explicit shell input, an optional closure on an actions value, or an accessory slot — chosen in that order of preference, and unified outright when the difference is harmless. This is a review rule, not a script: source-topology tests stay forbidden.
+UI components are canonical in `CrestShared` and read what their environment can do from `BrowserInteractionCapabilities` — independent bits like touch and hover, never a device or platform identity — with sizing and reveal rules derived from those bits, as `BrowserInteractionCapabilities+Sidebar` does, and container width and Dynamic Type staying environmental. A platform tree may add a UI file only for a genuine platform seam: an AppKit/UIKit gesture or system adapter, a scene or presentation shell, a `BrowserPlatform*` same-name pair, or a port binding to a platform store. It may not fork a shared component's behavior; a divergence belongs in a capability bit, an explicit shell input, an optional closure on an actions value, or an accessory slot — chosen in that order of preference, and unified outright when the difference is harmless. This is a review rule, not a script: source-topology tests stay forbidden.
 
 ## Isolated validation sessions
 
@@ -194,7 +194,7 @@ Do not add feature-specific source-topology tests. The repository-wide guards
 own framework and dependency direction; feature behavior belongs in focused
 Swift tests or direct app validation.
 
-The supported guards follow the same dependency direction as production code. Framework-neutral default-browser and passkey values and policies stay in Domain, their observable workflow controllers stay in Application, and AuthenticationServices, AppKit, UIKit, and Security bridges stay in shared or platform Infrastructure. Launch flags are parsed by `BrowserLaunchEnvironment`, evaluated by the Application launch policy, and read from the process only by the Infrastructure adapter; BrowserStore composition consumes that typed value.
+The supported guards follow the same dependency direction as production code. The core owns the default-browser and passkey rules, their observable workflow controllers stay in Application, and AuthenticationServices, AppKit, UIKit, and Security bridges stay in shared or platform Infrastructure. Launch flags are parsed by `BrowserLaunchEnvironment`, evaluated by the Application launch policy, and read from the process only by the Infrastructure adapter; BrowserStore composition consumes that typed value.
 
 Structural assertions check current owners and reject superseded paths. Keep those checks recursive where they protect a layer or framework boundary, and match declarations or signatures flexibly enough to allow formatting and typed parameters without accepting a different contract. The tooling and its tests run on the Python mise pins; Xcode's build phases run their tasks through `Config/mise-run.sh`, so they get mise's Python rather than the system's 3.9.
 

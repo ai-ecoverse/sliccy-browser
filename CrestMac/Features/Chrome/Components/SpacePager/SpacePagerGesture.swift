@@ -19,6 +19,8 @@ final class SpacePagerGesture<Content: View> {
     /// choose the axis.
     private var hasMoved = false
     private var samples: [Sample] = []
+    /// Whether the gesture under way began where a swipe pages the Spaces.
+    private var beganInside = false
     private var position: CGFloat = 0
     private let wheel = SpaceScrollGestureEventAdapter()
 
@@ -35,6 +37,16 @@ final class SpacePagerGesture<Content: View> {
         }
     }
 
+    /// Whether `event` stands where a swipe pages the Spaces: over the pager
+    /// or over the window's blank chrome, which acts as its title bar,
+    /// wherever the layout puts it.
+    private func pages(at event: NSEvent, in window: NSWindow, viewport: SpacePagerViewport<Content>) -> Bool {
+        guard !viewport.isHiddenOrHasHiddenAncestor, viewport.bounds.width > 0 else { return false }
+        if viewport.gestureBounds.contains(viewport.convert(event.locationInWindow, from: nil)) { return true }
+        guard let content = window.contentView, let frame = content.superview else { return false }
+        return content.hitTest(frame.convert(event.locationInWindow, from: nil)) is BrowserWindowTitleBarSurfaceView
+    }
+
     func cancelCurrentGesture() {
         candidate = nil
         nativeToken = nil
@@ -47,18 +59,31 @@ final class SpacePagerGesture<Content: View> {
 
     private func handle(_ event: NSEvent) -> NSEvent? {
         guard let viewport, let window = viewport.window, event.window === window else { return event }
-        let inside =
-            !viewport.isHiddenOrHasHiddenAncestor && viewport.bounds.width > 0
-            && viewport.gestureBounds.contains(viewport.convert(event.locationInWindow, from: nil))
+        // A gesture asks where it is as it begins, and a wheel at every
+        // turn, rather than at every move.
+        if event.momentumPhase.isEmpty,
+            event.phase.isEmpty || event.phase.contains(.began) || event.phase.contains(.mayBegin)
+        {
+            beganInside = pages(at: event, in: window, viewport: viewport)
+        }
+        let inside = beganInside
+        // Something laid over the window's stage, as the layout editor is,
+        // keeps the wheel from paging the Spaces beneath it.
+        let isLocked = viewport.isInteractionLocked || viewport.standsUnderInertCovering
         if event.phase.contains(.began) {
-            candidate = inside && !viewport.isInteractionLocked ? SpaceScrollGestureRecognizer() : nil
+            candidate = inside && !isLocked ? SpaceScrollGestureRecognizer() : nil
             nativeToken = nil
             claimedGesture = false
             hasMoved = false
             position = 0
             samples = [Sample(timestamp: event.timestamp, position: 0)]
         }
-        guard !viewport.isInteractionLocked else {
+        guard !isLocked else {
+            // A swipe under way when the stage is covered settles back on
+            // the Space it began on rather than staying part way.
+            if let token = nativeToken {
+                _ = viewport.endInteractiveMotion(velocity: 0, cancelled: true, token: token)
+            }
             cancelCurrentGesture()
             return wheel.handle(
                 event, isInside: inside, layoutDirection: viewport.layoutDirection,

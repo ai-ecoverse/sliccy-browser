@@ -24,11 +24,14 @@ public sealed partial class FilterLibraryTests {
         public string CustomFilters = "";
         public ContentBlockingLevel Level = ContentBlockingLevel.Balanced;
         public readonly BlockingCollection<ContentRuleListSet> Announced = new();
+        public readonly ManualResetEventSlim Unblocked = new();
         public readonly FilterLibrary Filters;
 
-        public Library(IReadOnlyList<string>? languages = null, DevicePlatform? platform = null, string? resourcesDigest = null) {
-            Filters = new(null, platform ?? DevicePlatform.Desktop, languages ?? ["en-US"], () => new FilterPreferences(Level, Choices, CustomLists, CustomFilters, CleansCopiedLinks: false), change => {
+        public Library(IReadOnlyList<string>? languages = null, DevicePlatform? platform = null, string? resourcesDigest = null,
+            string? storageDirectory = null) {
+            Filters = new(storageDirectory, platform ?? DevicePlatform.Desktop, languages ?? ["en-US"], () => new FilterPreferences(Level, Choices, CustomLists, CustomFilters, CleansCopiedLinks: false), change => {
                 if (change is ContentRuleListsChanged changed) Announced.Add(changed.Lists);
+                if (change is ElementsUnblocked) Unblocked.Set();
             }, Clock, resourcesDigest: resourcesDigest);
         }
 
@@ -63,6 +66,16 @@ public sealed partial class FilterLibraryTests {
             Assert.Equal(ContentFilterLibrary.Ok, crest_content_filter_slot_check(slot, &request, &decision));
         }
         return decision.Verdict == ContentFilterLibrary.Block;
+    }
+
+    /// Waits until `holds`, which a worker brings about, and fails with
+    /// `message` when it never does.
+    private static void Until(Func<bool> holds, string message) {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (!holds()) {
+            Assert.True(DateTime.UtcNow < deadline, message);
+            Thread.Sleep(20);
+        }
     }
 
     [Fact]
@@ -120,44 +133,77 @@ public sealed partial class FilterLibraryTests {
         german.Choices[FilterList.EasyListCookie] = true;
         Assert.False(IsOn(german, FilterList.EasyListGermany));
         Assert.True(IsOn(german, FilterList.EasyListCookie));
-        Assert.DoesNotContain(german.Filters.Due(), fetch => fetch.Id == FilterLibrary.IdOf(FilterList.EasyListGermany));
+        Assert.DoesNotContain(german.Filters.Due(), fetch => fetch.Id == FilterCopies.IdOf(FilterList.EasyListGermany));
     }
 
     [Fact]
     public void ListsAreDueUntilDownloadedThenWhenTheyExpireAndFailuresBackOff() {
         var library = new Library();
         var due = library.Filters.Due();
-        Assert.Equal([.. FilterList.All.Where(list => list.IsDefault).Select(FilterLibrary.IdOf), FilterLibrary.ResourcesId], due.Select(fetch => fetch.Id));
-        Assert.Equal(FilterLibrary.PublishedResourcesUrl, due[^1].Url);
+        Assert.Equal([.. FilterList.All.Where(list => list.IsDefault).Select(FilterCopies.IdOf), FilterCopies.ResourcesId], due.Select(fetch => fetch.Id));
+        Assert.Equal(FilterCopies.PublishedResourcesUrl, due[^1].Url);
         Assert.All(due, fetch => Assert.Null(fetch.EntityTag));
         // What was handed out is not handed out again at once.
         Assert.Empty(library.Filters.Due());
 
-        library.Filters.Fetched(FilterLibrary.IdOf(FilterList.EasyList), "! Expires: 1 day\n||ads.example^", "\"v1\"", null);
-        library.Filters.Failed(FilterLibrary.IdOf(FilterList.EasyPrivacy));
+        library.Filters.Fetched(FilterCopies.IdOf(FilterList.EasyList), "! Expires: 1 day\n||ads.example^", "\"v1\"", null);
+        library.Filters.Failed(FilterCopies.IdOf(FilterList.EasyPrivacy));
         library.Clock.Now = Start + TimeSpan.FromMinutes(31);
         var retried = library.Filters.Due();
-        Assert.Contains(retried, fetch => fetch.Id == FilterLibrary.IdOf(FilterList.EasyPrivacy));
-        Assert.DoesNotContain(retried, fetch => fetch.Id == FilterLibrary.IdOf(FilterList.EasyList));
+        Assert.Contains(retried, fetch => fetch.Id == FilterCopies.IdOf(FilterList.EasyPrivacy));
+        Assert.DoesNotContain(retried, fetch => fetch.Id == FilterCopies.IdOf(FilterList.EasyList));
         Assert.True(library.Filters.States().Lists.Single(state => state.List == FilterList.EasyPrivacy).IsFailing);
 
         // A list that asks for a day is kept at least twelve hours and asked
         // for again within a tenth past its day, with its validators.
         library.Clock.Now = Start + TimeSpan.FromHours(23);
-        Assert.DoesNotContain(library.Filters.Due(), fetch => fetch.Id == FilterLibrary.IdOf(FilterList.EasyList));
+        Assert.DoesNotContain(library.Filters.Due(), fetch => fetch.Id == FilterCopies.IdOf(FilterList.EasyList));
         library.Clock.Now = Start + TimeSpan.FromHours(27);
-        var again = Assert.Single(library.Filters.Due(), fetch => fetch.Id == FilterLibrary.IdOf(FilterList.EasyList));
+        var again = Assert.Single(library.Filters.Due(), fetch => fetch.Id == FilterCopies.IdOf(FilterList.EasyList));
         Assert.Equal("\"v1\"", again.EntityTag);
 
-        library.Filters.NotModified(FilterLibrary.IdOf(FilterList.EasyList));
+        library.Filters.NotModified(FilterCopies.IdOf(FilterList.EasyList));
         Assert.Equal(library.Clock.Now, library.Filters.States().Lists.Single(state => state.List == FilterList.EasyList).UpdatedAt);
         // A copy too large to use is refused; the one the device holds stays.
         var held = library.Filters.States().Lists.Single(state => state.List == FilterList.EasyList).UpdatedAt;
-        library.Filters.Fetched(FilterLibrary.IdOf(FilterList.EasyList), new string('x', FilterLibrary.MaximumListBytes + 1),
+        library.Filters.Fetched(FilterCopies.IdOf(FilterList.EasyList), new string('x', FilterLibrary.MaximumListBytes + 1),
             null, null);
         var refused = library.Filters.States().Lists.Single(state => state.List == FilterList.EasyList);
         Assert.True(refused.IsFailing);
         Assert.Equal(held, refused.UpdatedAt);
+    }
+
+    [Fact]
+    public void ADownloadTheDeviceCannotWriteLeavesTheCopyItHoldsAndIsTriedAgain() {
+        var storage = Directory.CreateTempSubdirectory("crest-filter-library-");
+        var library = new Library(storageDirectory: storage.FullName);
+        try {
+            var easyList = FilterCopies.IdOf(FilterList.EasyList);
+            string copy = Path.Combine(storage.FullName, "ContentFilter", "lists", "easylist.txt");
+            library.Filters.Due();
+            Assert.True(library.Filters.Fetched(easyList, "||first.example^", null, null));
+            var held = library.Filters.States().Lists.Single(state => state.List == FilterList.EasyList).UpdatedAt;
+
+            // A folder where the new copy is written makes the write fail, as
+            // storage that refuses it would.
+            Directory.CreateDirectory(copy + ".pending");
+            library.Clock.Now = Start + TimeSpan.FromHours(30);
+            Assert.True(library.Filters.Fetched(easyList, "||second.example^", null, null));
+            var refused = library.Filters.States().Lists.Single(state => state.List == FilterList.EasyList);
+            Assert.True(refused.IsFailing);
+            Assert.Equal(held, refused.UpdatedAt);
+            Assert.Equal("||first.example^", File.ReadAllText(copy));
+
+            Directory.Delete(copy + ".pending");
+            library.Clock.Now += TimeSpan.FromMinutes(31);
+            Assert.Contains(library.Filters.Due(), fetch => fetch.Id == easyList);
+            Assert.True(library.Filters.Fetched(easyList, "||second.example^", null, null));
+            Assert.False(library.Filters.States().Lists.Single(state => state.List == FilterList.EasyList).IsFailing);
+            Assert.Equal("||second.example^", File.ReadAllText(copy));
+        } finally {
+            library.Filters.Stop();
+            storage.Delete(recursive: true);
+        }
     }
 
     [Fact]
@@ -180,7 +226,7 @@ public sealed partial class FilterLibraryTests {
         var list = new StringBuilder("! Title: Large\n");
         for (int index = 0; index < 150_000; index++) list.Append("||host").Append(index).Append(".example^\n");
         list.Append("@@||host1.example/allowed^\n@@||host149999.example/allowed^\n##.generic-ad\nnews.example##.site-ad\n");
-        library.Filters.Fetched(FilterLibrary.IdOf(FilterList.EasyList), list.ToString(), null, null);
+        library.Filters.Fetched(FilterCopies.IdOf(FilterList.EasyList), list.ToString(), null, null);
         var rules = library.NextRules();
 
         Assert.Equal(3, rules.Identifiers.Count);
@@ -210,7 +256,7 @@ public sealed partial class FilterLibraryTests {
     [Fact]
     public void TheCompiledFilterReachesTheSlotAndAnswersWhatADocumentHidesAndCollapses() {
         var library = new Library();
-        library.Filters.Fetched(FilterLibrary.IdOf(FilterList.EasyList), """
+        library.Filters.Fetched(FilterCopies.IdOf(FilterList.EasyList), """
             ! Title: Chromium
             ||ads.example^
             @@||ads.example/allowed^
@@ -233,11 +279,8 @@ public sealed partial class FilterLibraryTests {
         // The library compiles the filter on a worker as the lists change,
         // before any engine asks for the slot; the slot it then makes holds it
         // from the start.
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (library.Filters.Cosmetics("https://other.example/", true, ["ad-banner"], [], []).Style.Length == 0) {
-            Assert.True(DateTime.UtcNow < deadline, "The filter never compiled.");
-            Thread.Sleep(20);
-        }
+        Until(() => library.Filters.Cosmetics("https://other.example/", true, ["ad-banner"], [], []).Style.Length > 0,
+            "The filter never compiled.");
         nint slot = library.Filters.SlotAddress();
         Assert.NotEqual(0, slot);
         Assert.True(SlotBlocks(slot, "https://ads.example/tag.js", "https://other.example/"));
@@ -299,22 +342,25 @@ public sealed partial class FilterLibraryTests {
         library.Filters.SubscriptionsChanged();
 
         nint slot = library.Filters.SlotAddress();
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (!SlotBlocks(slot, "https://own-ads.example/tag.js", "https://other.example/")) {
-            Assert.True(DateTime.UtcNow < deadline, "The person's own filters never reached the filter.");
-            Thread.Sleep(20);
-        }
+        Until(() => SlotBlocks(slot, "https://own-ads.example/tag.js", "https://other.example/"),
+            "The person's own filters never reached the filter.");
         Assert.True(SlotBlocks(slot, "https://mine-ads.example/tag.js", "https://other.example/"));
         Assert.Contains(".own-box{display:none!important}",
             library.Filters.Cosmetics("https://news.example/", first: true, [], [], []).Style);
 
+        // A page reloads for what the person shows again only once the filter
+        // no longer hides it.
+        library.CustomFilters = "||own-ads.example^";
+        library.Filters.SubscriptionsChanged();
+        library.Filters.AnnounceOnceUpdated(new ElementsUnblocked(Guid.NewGuid()), EngineKind.Chromium);
+        Assert.True(library.Unblocked.Wait(TimeSpan.FromSeconds(30)), "The filter's update was never announced.");
+        Assert.DoesNotContain(".own-box", library.Filters.Cosmetics("https://news.example/", first: true, [], [], []).Style);
+
         // Turned off, the added list stops applying; removed, it goes.
         library.CustomLists[0] = added with { IsOn = false };
         library.Filters.SubscriptionsChanged();
-        while (SlotBlocks(slot, "https://mine-ads.example/tag.js", "https://other.example/")) {
-            Assert.True(DateTime.UtcNow < deadline + TimeSpan.FromSeconds(30), "The list turned off kept applying.");
-            Thread.Sleep(20);
-        }
+        Until(() => !SlotBlocks(slot, "https://mine-ads.example/tag.js", "https://other.example/"),
+            "The list turned off kept applying.");
         Assert.DoesNotContain(library.Filters.Due(), fetch => fetch.Id == added.Id);
         library.CustomLists.Clear();
         library.Filters.SubscriptionsChanged();
@@ -328,15 +374,12 @@ public sealed partial class FilterLibraryTests {
               "content":"ZnVuY3Rpb24gc2V0Q29uc3RhbnQoYSwgYikgeyB3aW5kb3dbYV0gPSBiOyB9"}]
             """;
         var library = new Library(resourcesDigest: DigestOf(resources));
-        library.Filters.Fetched(FilterLibrary.IdOf(FilterList.EasyList), "news.example##+js(set, adsOff, true)\n||ads.example^",
+        library.Filters.Fetched(FilterCopies.IdOf(FilterList.EasyList), "news.example##+js(set, adsOff, true)\n||ads.example^",
             null, null);
         Assert.Equal("", library.Filters.Scriptlets("https://news.example/"));
-        library.Filters.Fetched(FilterLibrary.ResourcesId, resources, null, null);
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (!library.Filters.Scriptlets("https://news.example/").Contains("setConstant(", StringComparison.Ordinal)) {
-            Assert.True(DateTime.UtcNow < deadline, "The scriptlets never came with the resources.");
-            Thread.Sleep(20);
-        }
+        library.Filters.Fetched(FilterCopies.ResourcesId, resources, null, null);
+        Until(() => library.Filters.Scriptlets("https://news.example/").Contains("setConstant(", StringComparison.Ordinal),
+            "The scriptlets never came with the resources.");
         Assert.Contains("adsOff", library.Filters.Scriptlets("https://news.example/"));
         Assert.Equal("", library.Filters.Scriptlets("https://other.example/"));
     }
@@ -350,13 +393,13 @@ public sealed partial class FilterLibraryTests {
               "content":"ZnVuY3Rpb24gc2V0Q29uc3RhbnQoYSwgYikgeyB3aW5kb3dbYV0gPSBiOyB9"}]
             """;
         var library = new Library(resourcesDigest: DigestOf(resources));
-        library.Filters.Fetched(FilterLibrary.IdOf(FilterList.EasyList), "news.example##+js(set, adsOff, true)", null, null);
-        library.Filters.Fetched(FilterLibrary.ResourcesId, resources.Replace("adsOff", "other", StringComparison.Ordinal) + " ",
+        library.Filters.Fetched(FilterCopies.IdOf(FilterList.EasyList), "news.example##+js(set, adsOff, true)", null, null);
+        library.Filters.Fetched(FilterCopies.ResourcesId, resources.Replace("adsOff", "other", StringComparison.Ordinal) + " ",
             null, null);
         Thread.Sleep(500);
         Assert.Equal("", library.Filters.Scriptlets("https://news.example/"));
         library.Clock.Now += TimeSpan.FromDays(1);
-        var again = Assert.Single(library.Filters.Due(), fetch => fetch.Id == FilterLibrary.ResourcesId);
+        var again = Assert.Single(library.Filters.Due(), fetch => fetch.Id == FilterCopies.ResourcesId);
         Assert.Null(again.EntityTag);
     }
 
@@ -372,15 +415,12 @@ public sealed partial class FilterLibraryTests {
         var added = new CustomFilterList(Guid.NewGuid(), "https://lists.example/mine.txt", IsOn: true);
         library.CustomLists.Add(added);
         library.CustomFilters = "own.example##+js(trusted-set, fromOwn, 1)";
-        library.Filters.Fetched(FilterLibrary.IdOf(FilterList.EasyList), "chosen.example##+js(trusted-set, fromChosen, 1)",
+        library.Filters.Fetched(FilterCopies.IdOf(FilterList.EasyList), "chosen.example##+js(trusted-set, fromChosen, 1)",
             null, null);
         library.Filters.Fetched(added.Id, "added.example##+js(trusted-set, fromAdded, 1)", null, null);
-        library.Filters.Fetched(FilterLibrary.ResourcesId, resources, null, null);
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (!library.Filters.Scriptlets("https://chosen.example/").Contains("fromChosen", StringComparison.Ordinal)) {
-            Assert.True(DateTime.UtcNow < deadline, "The catalog's trusted scriptlet never ran.");
-            Thread.Sleep(20);
-        }
+        library.Filters.Fetched(FilterCopies.ResourcesId, resources, null, null);
+        Until(() => library.Filters.Scriptlets("https://chosen.example/").Contains("fromChosen", StringComparison.Ordinal),
+            "The catalog's trusted scriptlet never ran.");
         Assert.DoesNotContain("fromAdded", library.Filters.Scriptlets("https://added.example/"));
         Assert.DoesNotContain("fromOwn", library.Filters.Scriptlets("https://own.example/"));
     }
@@ -396,12 +436,12 @@ public sealed partial class FilterLibraryTests {
         var library = new Library(resourcesDigest: DigestOf(resources));
         var filters = library.Filters;
         foreach (var list in FilterList.All) library.Choices[list] = list == FilterList.EasyList;
-        var catalogId = FilterLibrary.IdOf(FilterList.EasyList);
+        var catalogId = FilterCopies.IdOf(FilterList.EasyList);
         var custom = new CustomFilterList(catalogId, "https://lists.example/unreviewed.txt", IsOn: true);
         library.CustomLists.Add(custom);
         library.CustomFilters = "news.example##+js(set, fromOwn, true)";
         filters.Fetched(catalogId, catalogText, "\"legacy\"", null);
-        filters.Fetched(FilterLibrary.ResourcesId, resources, null, null);
+        filters.Fetched(FilterCopies.ResourcesId, resources, null, null);
 
         filters.EnableNativeDownloads(protectsScriptlets: true);
         Assert.Empty(filters.Due());
@@ -413,12 +453,9 @@ public sealed partial class FilterLibraryTests {
 
         Assert.True(filters.Fetched(custom.Id, "news.example##+js(set, fromCustom, true)", null, null, custom.Url));
         Assert.True(filters.Fetched(catalog.Id, catalogText, "\"native\"", null, catalog.Url));
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        string script;
-        while ((script = filters.Scriptlets(page, protectedPage: true)).Length == 0) {
-            Assert.True(DateTime.UtcNow < deadline, "The host-fetched catalog scriptlet never became available.");
-            Thread.Sleep(20);
-        }
+        Until(() => filters.Scriptlets(page, protectedPage: true).Length > 0,
+            "The host-fetched catalog scriptlet never became available.");
+        string script = filters.Scriptlets(page, protectedPage: true);
         Assert.Contains("fromCatalog", script);
         Assert.DoesNotContain("fromInterface", script);
         Assert.DoesNotContain("fromCustom", script);
@@ -426,7 +463,51 @@ public sealed partial class FilterLibraryTests {
         filters.Stop();
     }
 
+    /// A list the device could not read once must not leave protected pages
+    /// without scriptlets until a list changes.
+    [Fact]
+    public void AProtectedBuildThatFailedIsTriedAgainOnTheNextAsk() {
+        const string resources = """
+            [{"name":"set-constant.js","aliases":["set.js"],"kind":{"mime":"application/javascript"},
+              "content":"ZnVuY3Rpb24gc2V0Q29uc3RhbnQoYSwgYikgeyB3aW5kb3dbYV0gPSBiOyB9"}]
+            """;
+        const string page = "https://news.example/";
+        var storage = Directory.CreateTempSubdirectory("crest-filter-library-");
+        // A worker reads the choices again once its build ended.
+        using var buildEnded = new ManualResetEventSlim();
+        int asking = Environment.CurrentManagedThreadId;
+        var chosen = new FilterPreferences(ContentBlockingLevel.Balanced,
+            FilterList.All.ToDictionary(list => list, list => list == FilterList.EasyList), [], "", CleansCopiedLinks: false);
+        var filters = new FilterLibrary(storage.FullName, DevicePlatform.Desktop, ["en-US"], () => {
+            if (Environment.CurrentManagedThreadId != asking) buildEnded.Set();
+            return chosen;
+        }, _ => { }, new TestClock(Start), resourcesDigest: DigestOf(resources));
+        try {
+            filters.EnableNativeDownloads(protectsScriptlets: false);
+            foreach (var due in filters.DueNative())
+                filters.Fetched(due.Id, due.Id == FilterCopies.ResourcesId ? resources : "news.example##+js(set, fromCatalog, true)",
+                    null, null, due.Url);
+            AwaitScriptlets(protectedPage: false);
+
+            string copy = Path.Combine(storage.FullName, "ContentFilter", "lists", "easylist.txt");
+            File.Move(copy, copy + ".away");
+            buildEnded.Reset();
+            filters.EnableNativeDownloads(protectsScriptlets: true);
+            filters.SlotAddress();
+            Assert.True(buildEnded.Wait(TimeSpan.FromSeconds(30)), "The protected scriptlets were never built.");
+            File.Move(copy + ".away", copy);
+            AwaitScriptlets(protectedPage: true);
+        } finally {
+            filters.Stop();
+            storage.Delete(recursive: true);
+        }
+
+        void AwaitScriptlets(bool protectedPage) => Until(() => {
+            filters.SlotAddress();
+            return filters.Scriptlets(page, protectedPage).Length > 0;
+        }, "The scriptlets never became available.");
+    }
+
     private static string DigestOf(string text) =>
         Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
-
 }

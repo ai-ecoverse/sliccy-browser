@@ -1,34 +1,17 @@
 using CrestCore.Application;
 using CrestCore.Contracts;
-using CrestCore.Domain;
 
 using Xunit;
+
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
 
 namespace CrestCore.Tests;
 
 /// A page's live state: what its engine shows reaches readers once per real
 /// change and once per drain, a failure stays until the page moves on, and a
 /// load the person asks for resolves by the core's address rules.
-public sealed partial class BrowserContractsTests {
-    /// A live page for the fixture tab of a saved session's first Space, on
-    /// the default engine of `PageHost`, reading the time from `clock` when given.
-    private static (CrestApp App, Engine Engine, RecordingEngine Binding, Guid Page, Guid Workspace, Guid Window, Guid Space, Guid Tab)
-        LivePage(IClock? clock = null) {
-        var fixture = SavedSession();
-        var session = fixture.Document["session"]!;
-        var (app, engine, binding, workspace, window) = PageHost(session, clock: clock);
-        var page = Guid.NewGuid();
-        app.Send(new OpenPage(page, workspace, fixture.Space, fixture.Tab, window));
-        app.Report(engine, new PageCreated(page));
-        app.Drain();
-        return (app, engine, binding, page, workspace, window, fixture.Space, fixture.Tab);
-    }
-
-    private static PageSnapshot Showing(string url, string title = "", bool isLoading = false) =>
-        PageSnapshot.Blank with { Url = url, Title = title, IsLoading = isLoading };
-
-    private static PageLiveState Live(IReadOnlyList<Change> changes) => Assert.IsType<PageChanged>(Assert.Single(changes)).Page.Live;
-
+public sealed class PageLiveStateTests {
     /// The core judges a page's security from the facts its engine reports,
     /// the same way for every engine: plain HTTP is insecure except on this
     /// device's own host, a secure connection is secure until what it carried,
@@ -133,6 +116,19 @@ public sealed partial class BrowserContractsTests {
         Shows(current);
         Begins(next, named: current);
         Shows(next, isSecure: false);
+
+        // Going back again before it gets there goes one entry further, on an
+        // engine that shows the entry it left until then.
+        entries = [new PageHistoryEntry(Guid.NewGuid(), other, "Other"), .. entries];
+        Commits(current);
+        Report(new PageHistoryReported(page, entries, 2));
+        app.Send(new StepHistory(page, -1));
+        Begins(next, named: current);
+        app.Send(new StepHistory(page, -1));
+        Assert.Equal(new GoToHistoryEntry(page, entries[0].Id), binding.Commands[^1]);
+        Commits(other);
+        Report(new PageHistoryReported(page, entries, 0));
+        Commits(current);
 
         // A tab the page opens for an address names it while its first load
         // heads there, even when its engine names the empty document first.

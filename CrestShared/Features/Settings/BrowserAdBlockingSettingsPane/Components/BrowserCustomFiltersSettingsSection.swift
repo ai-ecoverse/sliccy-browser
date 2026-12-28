@@ -6,6 +6,7 @@ import SwiftUI
 struct BrowserCustomFiltersSettingsSection: View {
     let core: CrestCore
 
+    @Environment(\.browserInteractionCapabilities) private var capabilities
     @State private var draft: String?
     @State private var saveError: String?
 
@@ -36,7 +37,9 @@ struct BrowserCustomFiltersSettingsSection: View {
                 }
                 .accessibilityLabel("My Filters")
                 .accessibilityIdentifier("ad-blocking-my-filters")
-            HStack {
+            // Revert discards what was typed, so a finger gets room between it
+            // and Save.
+            HStack(spacing: capabilities.supportsTouch ? CrestSpacing.extraExtraLarge : nil) {
                 if let saveError {
                     Text(saveError)
                         .font(CrestTypography.metadata)
@@ -51,6 +54,7 @@ struct BrowserCustomFiltersSettingsSection: View {
                     .keyboardShortcut(.defaultAction)
             }
             .disabled(draft == nil)
+            .crestFormRowButtons()
         } header: {
             Text("My Filters")
         } footer: {

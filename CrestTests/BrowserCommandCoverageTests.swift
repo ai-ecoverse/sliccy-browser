@@ -6,7 +6,7 @@ import XCTest
 @MainActor
 final class BrowserCommandCoverageTests: XCTestCase {
     func testEveryCommandTheCoreNamesRunsInTheMacShell() {
-        let missing = ShortcutCommand.all.filter { BrowserMacCommand.of($0) == nil }.map(\.name)
+        let missing = BrowserCommand.all.filter { BrowserMacCommand.of($0) == nil }.map(\.name)
         XCTAssertEqual(missing, [])
     }
 }

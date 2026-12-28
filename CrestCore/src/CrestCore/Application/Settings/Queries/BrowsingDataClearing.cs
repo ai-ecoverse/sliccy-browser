@@ -10,7 +10,7 @@ namespace CrestCore.Contracts;
 /// which the platform names so it can say how the clearing went. Refused with
 /// `UnknownWorkspace`, `UnknownSpace`, or `NoBrowsingDataCategory` when no
 /// category is chosen.
-[RefreshedBy(typeof(SpaceSettingsChanged), typeof(SpacesChanged))]
+[RefreshedBy(typeof(SpaceSettingsChanged), typeof(SpacesChanged), typeof(WorkspaceClosed))]
 public sealed record BrowsingDataClearing(Guid WorkspaceId, Guid SpaceId, Guid RequestId, BrowsingDataRange Range,
     IReadOnlyList<BrowsingDataCategory> Categories) : Query<SettingsConfirmedCommit> {
     #region Actions - Answering

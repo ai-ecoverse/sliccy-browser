@@ -1,5 +1,4 @@
 using CrestCore.Contracts;
-using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
@@ -7,7 +6,7 @@ namespace CrestCore.Application;
 /// asked, started or not, since a profile's store outlives the run that filled
 /// it, and a reading ends with `WebsiteDataRead` once each has answered: the
 /// sites every engine listed, merged by name. Nothing here is saved.
-internal sealed class SiteDataReads(Engines engines, IIdSource ids) {
+internal sealed class SiteDataReads(Engines engines) {
     #region Types
 
     /// One reading, until every engine asked has answered.
@@ -37,16 +36,15 @@ internal sealed class SiteDataReads(Engines engines, IIdSource ids) {
 
     /// Asks every registered engine which sites keep data in profile
     /// `profileId`, keeping only `host`'s own when it is given.
-    internal void Start(Guid requestId, Guid profileId, bool ephemeral, string? host, Device device, ChangeFeed changes,
-        Action<Engine, EngineCommand> issue) {
+    internal void Start(Guid requestId, Guid profileId, bool ephemeral, string? host, CoreTurn turn) {
         var reading = new Reading(requestId, profileId, host);
         foreach (var engine in engines.All) {
-            var id = ids.Next();
+            var id = turn.Ids.Next();
             reading.Waiting[id] = engine;
             ByReading[id] = reading;
-            issue(engine, new ReadSiteData(profileId, ephemeral, id));
+            turn.Issue(engine, new ReadSiteData(profileId, ephemeral, id));
         }
-        if (reading.Waiting.Count == 0) Finish(reading, device, changes);
+        if (reading.Waiting.Count == 0) Finish(reading, turn);
     }
 
     /// Adds one engine's sites to `reading`, merging a site another engine
@@ -74,9 +72,9 @@ internal sealed class SiteDataReads(Engines engines, IIdSource ids) {
     /// Publishes what `reading` listed, or no site at all when a Space locked
     /// its profile while the engines answered, as the lock refuses a new
     /// reading.
-    internal static void Finish(Reading reading, Device device, ChangeFeed changes) {
-        var locked = device.LockedSpace(reading.ProfileId) is not null;
-        changes.Publish(new WebsiteDataRead(reading.RequestId, locked ? [] : [.. reading.Sites.Values], reading.Complete && !locked));
+    internal static void Finish(Reading reading, CoreTurn turn) {
+        var locked = turn.App.Device.LockedSpace(reading.ProfileId) is not null;
+        turn.Changes.Publish(new WebsiteDataRead(reading.RequestId, locked ? [] : [.. reading.Sites.Values], reading.Complete && !locked));
     }
 
     #endregion

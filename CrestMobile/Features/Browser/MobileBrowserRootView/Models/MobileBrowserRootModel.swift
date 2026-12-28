@@ -20,6 +20,11 @@ final class MobileBrowserRootModel {
     var hasPreparedBrowser = false
     var isBrowserPrepared: Bool { hasPreparedBrowser }
     let settings: MobileBrowserSettingsPresentation
+    /// The bar of a narrow window.
+    let bar: MobileBarModel
+    /// The layout of a wide window.
+    let windowLayout: MobileWindowLayoutModel
+    let windowGeometry = MobileWindowGeometry()
 
     var showsSettings: Bool {
         get { settings.showsSheet }
@@ -33,6 +38,11 @@ final class MobileBrowserRootModel {
     /// Whether the window's scene is active, where notices Crest posts for
     /// the window the person looks at show.
     @ObservationIgnored private var isSceneActive = false
+    /// The tabs archived together last that a notice offers to bring back, by
+    /// their clearing, until they are; see `offerUndo(_:)`.
+    @ObservationIgnored var offeredUndo: (clearID: UUID, notice: BrowserNotice)?
+    /// Whether the window already follows the clears it can take back.
+    @ObservationIgnored private var followsClears = false
 
     // MARK: - Initializers
 
@@ -51,6 +61,8 @@ final class MobileBrowserRootModel {
         self.navigation = navigation
         settings = MobileBrowserSettingsPresentation(
             browser: browser, pages: pages, navigation: navigation, spaceAccess: spaceAccess)
+        bar = MobileBarModel(core: browser.core)
+        windowLayout = MobileWindowLayoutModel(core: browser.core)
         self.spaceAccess = spaceAccess
         self.windowState = windowState
         layoutPersistence = BrowserWindowLayoutPersistence(windowState: windowState)
@@ -58,6 +70,9 @@ final class MobileBrowserRootModel {
         sidebarWidthTransaction = BrowserSidebarWidthTransaction(
             persistedWidth: persistedSidebarWidth
         )
+        // The rows of a Space that can lock are picked only by what says it is
+        // unlocked.
+        sidebarInteraction.sidebarSpaceAccess = spaceAccess
     }
 }
 
@@ -65,8 +80,13 @@ final class MobileBrowserRootModel {
 
 extension MobileBrowserRootModel {
     func presentationChanged(to presentation: MobileBrowserPresentation) {
+        let narrows =
+            !navigation.presentation.presentsPageOverTabViewer && presentation.presentsPageOverTabViewer
         navigation.adapt(to: presentation)
         settings.adapt(to: presentation)
+        // Settings can leave its tab for a sheet here, so the page to keep is
+        // the one the window shows after that.
+        if narrows, browser.shownTab != nil, !selectedSpaceIsLocked { navigation.keepPageForNarrowWidth() }
         guard !presentation.presentsPageOverTabViewer else { return }
         // A sidebar put away for a folded split keeps the person's choice.
         windowState?.captureSidebar(
@@ -123,8 +143,9 @@ extension MobileBrowserRootModel {
     func regularSidebarPresentationChanged(
         _ presentation: BrowserSidebarPresentation
     ) {
-        // A sidebar put away for a folded split is not the person's choice.
-        if !navigation.hidSidebarForFoldedSplit {
+        // A sidebar put away for a folded split, or docked because the window
+        // is narrow, is not the person's choice.
+        if !navigation.hidSidebarForFoldedSplit, !navigation.dockedHiddenSidebarWhileNarrow {
             windowState?.captureSidebar(isPresented: presentation.reservesSidebarWidth)
         }
         if !presentation.showsSidebar {
@@ -138,8 +159,14 @@ extension MobileBrowserRootModel {
 extension MobileBrowserRootModel {
     /// Follows the window's scene: while it is active, the notices Crest
     /// posts for the window the person looks at show here, and the scene
-    /// that became active last stands in while several are.
+    /// that became active last stands in while several are. The window's own
+    /// Undo connects here rather than as the model is made, since SwiftUI
+    /// makes models it never keeps.
     func sceneDidChange(to phase: ScenePhase) {
+        if !followsClears {
+            followsClears = true
+            browser.followClears(owner: self) { [weak self] offer in self?.offerUndo(offer) }
+        }
         isSceneActive = phase == .active
         guard isSceneActive else { return }
         BrowserNoticeCenter.shared.register(pages.notices, windowID: browser.windowID) { [weak self] in
@@ -214,8 +241,10 @@ extension MobileBrowserRootModel {
         return true
     }
 
+    /// Opens a page picked outside the tabs, such as a visit in History.
     func openURL(_ url: URL) {
-        browser.openNewTab(url: url)
+        guard let space = browser.shownSpace else { return }
+        browser.openLink(url, in: space.id)
         pages.select()
         address = url.absoluteString
         navigation.selectTab()
@@ -232,7 +261,7 @@ extension MobileBrowserRootModel {
     }
 
     func showTabViewer() {
-        navigation.dismissPageToTabViewer()
+        navigation.showTabViewer()
     }
 
     func activateSelectedTab() {
@@ -256,21 +285,27 @@ extension MobileBrowserRootModel {
         settings.routeSelectedSettingsAction()
     }
 
-    func switchSpace(
-        _ direction: AdjacentDirection,
-        reduceMotion: Bool
-    ) {
-        withAnimation(accessibleAnimation(CrestMotion.navigation, reduceMotion)) {
-            guard browser.selectAdjacentSpace(direction) != nil else { return }
-            pages.select()
-            address = browser.shownTab?.url ?? ""
-        }
-    }
-
     func focusStartPageAddress() {
         address = ""
     }
 
+    /// Makes a new Space from the bar and shows it, or says why there can't
+    /// be another.
+    func addSpaceFromBar(beforeSynchronization: () -> Void) {
+        do throws(Rejection) {
+            try browser.addSpace()
+        } catch {
+            pages.notices.show(.failure(error.explanation))
+            return
+        }
+        beforeSynchronization()
+        address = browser.shownTab?.url ?? ""
+        if browser.shownTab == nil {
+            navigation.showTabViewer()
+        } else {
+            navigation.selectTab()
+        }
+    }
 }
 
 // MARK: - Selection
@@ -315,7 +350,12 @@ extension MobileBrowserRootModel {
             to: current
         )
         guard change != .unchanged, hasPreparedBrowser else { return false }
-        guard !navigation.defersPageActivation else { return true }
+        guard !navigation.defersPageActivation else {
+            // The tab list keeps the page asleep, but unfolding or widening
+            // the window shows the address without choosing a tab again.
+            address = selectedSpaceIsLocked ? "" : browser.shownTab?.url ?? ""
+            return true
+        }
         synchronizeSelection()
         return true
     }
@@ -335,7 +375,6 @@ extension MobileBrowserRootModel {
     }
 
     func synchronizeSelection() {
-        browser.consumeMovedTabActivation()
         guard !selectedSpaceIsLocked else {
             pages.deactivatePagePresentation()
             address = ""
@@ -390,6 +429,36 @@ extension MobileBrowserRootModel {
         }
     }
 
+}
+
+// MARK: - Closed Display
+
+extension MobileBrowserRootModel {
+    /// Pulls the closed display's page toolbar out, or puts it away.
+    func togglePageToolbar() {
+        CrestMotion.perform(.toolbar) {
+            if navigation.pageToolbarIsOut {
+                navigation.putPageToolbarAway()
+            } else {
+                navigation.pullPageToolbarOut()
+            }
+        }
+    }
+
+    /// Docks the toolbar beside the page, or leaves it out over the page.
+    func togglePageToolbarDock() {
+        CrestMotion.perform(.toolbar) {
+            navigation.pullPageToolbarOut()
+            let appearance = BrowserDeviceAppearanceStore.shared
+            appearance.send(SetAppearanceSwitch(choice: .docksClosedToolbar, isOn: !appearance.docksClosedToolbar))
+        }
+    }
+
+    /// Puts away a toolbar that is out over the page. A docked one stays.
+    func putPageToolbarAway() {
+        guard navigation.pageToolbarIsOut else { return }
+        CrestMotion.perform(.toolbar) { navigation.putPageToolbarAway() }
+    }
 }
 
 // MARK: - Split Layout

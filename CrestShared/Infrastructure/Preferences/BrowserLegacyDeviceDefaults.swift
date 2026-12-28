@@ -56,12 +56,7 @@ struct BrowserLegacyDeviceDefaults: Equatable, Sendable {
         standard: UserDefaults = .standard,
         cloudConfiguration: BrowserCloudSyncConfiguration? = .configured()
     ) -> BrowserLegacyDeviceDefaults {
-        let defaults: UserDefaults? =
-            environment.requiresIsolation
-            ? environment.persistentIsolationID.flatMap {
-                UserDefaults(suiteName: BrowserLaunchEnvironment.isolatedDefaultsSuiteName(isolationID: $0))
-            }
-            : standard
+        let defaults = Self.defaults(for: environment, standard: standard)
         let cloudDefaults: UserDefaults? =
             environment.requiresIsolation
             ? environment.persistentIsolationID.flatMap { isolationID in
@@ -80,6 +75,15 @@ struct BrowserLegacyDeviceDefaults: Equatable, Sendable {
             setupCompleted: defaults?.bool(forKey: setupCompletedKey) ?? true,
             preferences: defaults.map { preferences(in: $0, cloud: cloudDefaults) }
                 ?? BrowserLegacyDeviceDefaults().preferences)
+    }
+
+    /// The defaults `environment`'s core store belongs to, or nil for a launch
+    /// that keeps everything in memory.
+    static func defaults(for environment: BrowserLaunchEnvironment, standard: UserDefaults) -> UserDefaults? {
+        guard environment.requiresIsolation else { return standard }
+        return environment.persistentIsolationID.flatMap {
+            UserDefaults(suiteName: BrowserLaunchEnvironment.isolatedDefaultsSuiteName(isolationID: $0))
+        }
     }
 
     /// The page and download choices `defaults` holds, and the iCloud sync

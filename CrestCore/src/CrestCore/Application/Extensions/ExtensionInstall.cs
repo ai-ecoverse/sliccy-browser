@@ -172,7 +172,7 @@ internal sealed class ExtensionInstall {
 
     /// How the consent `question` asks for, under `context`'s prompt, shows on
     /// the install's review, as the Mac's `BrowserChromeWebStoreInstallView`
-    /// shows it (lines 18-113): the review as `Consenting` describes it; the
+    /// shows it: the review as `Consenting` describes it; the
     /// Space it installs in and its version; the caution to install only
     /// what the person trusts; the access it asks for under its heading, as
     /// the engine words each permission, or that it asks for none; the choice
@@ -191,7 +191,7 @@ internal sealed class ExtensionInstall {
             ExtensionReviewLabel.ChooseCopies.Plain(), copies, destinations, ExtensionReviewLabel.VerifiedPackage.Plain());
 
     /// What the review shows while the package is on its way, as the Mac
-    /// shows it while it prepares (lines 22, 31-39): headed Install
+    /// shows it while it prepares: headed Install
     /// Extension, saying it downloads the package until the engine has it
     /// and prepares it after, with Cancel, which stops the install from the
     /// review's window and answers Escape. How far the download got is the engine's to show.
@@ -205,13 +205,13 @@ internal sealed class ExtensionInstall {
         asked is { } question ? Consenting(question, context) : Preparing(context);
 
     /// What the review shows once the person consented, while the package
-    /// goes into its Spaces, as the Mac shows it then (lines 79-111): the
+    /// goes into its Spaces, as the Mac shows it then: the
     /// package's name and summary, with nothing to press while it installs.
     public PromptDisplay Adding(PromptContext context) =>
         Consent is { Question: var question } ? new(Named(question), Summary(question), [], Warns: false) : Preparing(context);
 
     /// The completed review, as the Mac states where the extension is ready
-    /// and how many copies went in (lines 22, 40–48, 97–99).
+    /// and how many copies went in.
     public PromptDisplay Completed(PromptContext context) {
         List<PromptText> paragraphs = [];
         if (context.SpaceName.Length > 0)
@@ -219,17 +219,19 @@ internal sealed class ExtensionInstall {
                 Consent is { Question: var question } && question.Name.Length > 0
                     ? PromptLiteral.ExtensionName.Text(question.Name) : ExtensionReviewLabel.Extension.Plain(),
                 context.Space));
-        if (InstalledCount > 1)
-            paragraphs.Add(new PromptWordsWithCountText(ExtensionReviewLabel.AdditionalSpaces, InstalledCount - 1));
+        if (InstalledCount - 1 is > 0 and var additional)
+            paragraphs.Add(new PromptWordsWithCountText(
+                additional == 1 ? ExtensionReviewLabel.OneAdditionalSpace : ExtensionReviewLabel.AdditionalSpaces, additional));
         return new(ExtensionReviewLabel.Installed.Plain(), paragraphs, [Acknowledging(context)], Warns: false);
     }
 
-    /// The failed review, with the reason as the Mac presents it (lines
-    /// 87–92) and an acknowledgement for the reviewing window.
+    /// The failed review, with the reason as the Mac presents it and an
+    /// acknowledgement for the reviewing window.
     public PromptDisplay Failed(PromptContext context) {
         List<PromptText> paragraphs = Failure is { } failure ? [PromptLiteral.Message.Text(failure.Message)] : [];
         if (InstalledCount > 0)
-            paragraphs.Add(new PromptWordsWithCountText(ExtensionReviewLabel.SpacesBeforeError, InstalledCount));
+            paragraphs.Add(new PromptWordsWithCountText(
+                InstalledCount == 1 ? ExtensionReviewLabel.OneSpaceBeforeError : ExtensionReviewLabel.SpacesBeforeError, InstalledCount));
         var title = context.SpaceName.Length > 0 && Consent is { Question: var question }
             ? Named(question) : ExtensionReviewLabel.InstallExtension.Plain();
         return new(title, paragraphs, [Acknowledging(context)], Warns: true);

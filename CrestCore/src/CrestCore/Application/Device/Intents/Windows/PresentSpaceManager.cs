@@ -11,7 +11,7 @@ namespace CrestCore.Contracts;
 public sealed record PresentSpaceManager(Guid WindowId, bool Shows) : WindowIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         var window = device.Opened(WindowId);
         if (window.ShowsSpaceManager == Shows) return;
         var session = device.Workspace(window.WorkspaceId).Current;

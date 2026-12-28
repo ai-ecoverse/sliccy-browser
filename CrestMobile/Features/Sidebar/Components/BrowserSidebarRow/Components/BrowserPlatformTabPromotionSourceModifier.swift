@@ -12,13 +12,16 @@ struct BrowserPlatformTabPromotionSourceModifier: ViewModifier {
     var namespace: Namespace.ID?
     var usesNativeNavigationTransition = false
     var isEnabled = true
+    /// How far past its bounds the row draws.
+    var outset: CGFloat = 0
 
     func body(content: Content) -> some View {
         content.mobileTabTransitionSource(
             id: id,
             in: namespace,
             usesNativeNavigationTransition: usesNativeNavigationTransition,
-            isEnabled: isEnabled
+            isEnabled: isEnabled,
+            outset: outset
         )
     }
 }

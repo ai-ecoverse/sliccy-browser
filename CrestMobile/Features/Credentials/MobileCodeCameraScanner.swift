@@ -15,15 +15,11 @@ enum MobileCodeCameraScanner {
 
     // MARK: - Actions - Scanning
 
-    /// What the first QR code the camera reads says, or nil when the person
-    /// cancels or there is nowhere to show the camera.
-    static func scan() async -> String? {
-        guard
-            let presenter = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
-                .flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController
-        else { return nil }
-        var top = presenter
-        while let presented = top.presentedViewController { top = presented }
+    /// What the first QR code the camera reads says, shown where `presenter`
+    /// shows things, or nil when the person cancels or there is nowhere to
+    /// show the camera.
+    static func scan(over presenter: MobileBrowserDialogPresenter) async -> String? {
+        guard let top = presenter.topViewController else { return nil }
         let scanner = DataScannerViewController(
             recognizedDataTypes: [.barcode(symbologies: [.qr])], qualityLevel: .balanced, isHighlightingEnabled: true)
         return await withCheckedContinuation { continuation in

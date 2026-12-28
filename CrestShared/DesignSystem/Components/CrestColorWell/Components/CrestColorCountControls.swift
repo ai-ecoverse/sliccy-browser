@@ -6,9 +6,8 @@ import SwiftUI
 struct CrestColorCountControls: View {
     // MARK: - Variables
 
-    @Binding var fill: CrestColorFill
+    @Binding var draft: FillDraft
     @Binding var selection: Int
-    @Binding var stops: CrestColorStops
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -17,10 +16,10 @@ struct CrestColorCountControls: View {
     var body: some View {
         HStack(spacing: CrestColorCountControlsMetrics.spacing) {
             Button("Remove Color", systemImage: "minus", action: remove)
-                .disabled(!fill.canRemoveColor)
+                .disabled(!draft.fill.isGradient)
                 .help(Text("Remove Color"))
             Button("Add Color", systemImage: "plus", action: add)
-                .disabled(!fill.canAddColor)
+                .disabled(!draft.fill.canAddColor)
                 .help(Text("Add Color"))
         }
         .labelStyle(.iconOnly)
@@ -31,16 +30,17 @@ struct CrestColorCountControls: View {
 
     private func add() {
         withAnimation(CrestMotion.colorPop.unlessReducingMotion(reduceMotion)) {
-            stops.add(to: &fill)
-            selection = fill.colors.count - 1
+            draft.apply(.addFillColor(AddFillColor()))
+            selection = draft.fill.colors.count - 1
         }
     }
 
     private func remove() {
+        guard draft.stops.indices.contains(selection) else { return }
         let index = selection
         withAnimation(CrestMotion.colorPop.unlessReducingMotion(reduceMotion)) {
-            stops.remove(at: index, from: &fill)
-            selection = min(index, fill.colors.count - 1)
+            draft.apply(.removeFillColor(RemoveFillColor(key: draft.stops[index].key)))
+            selection = min(index, draft.fill.colors.count - 1)
         }
     }
 }

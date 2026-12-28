@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record OfferImportSources(IReadOnlyList<ImportSource> Installed) : SetupFlowIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) => device.ReviseFlow(turn.Changes, (flow, _) =>
+    internal override void Apply(Device device, CoreTurn turn) => device.ReviseFlow(turn.Changes, (flow, _) =>
         flow with { Offered = Installed, Selected = [.. Installed.Where(flow.Selected.Contains)] });
 
     #endregion

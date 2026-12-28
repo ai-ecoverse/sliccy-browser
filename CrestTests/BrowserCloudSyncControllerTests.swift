@@ -73,28 +73,27 @@ private final class TestBrowserCloudSyncTransportFactory: BrowserCloudSyncTransp
     private(set) var transports: [TestBrowserCloudSyncTransport] = []
 
     func makeTransport(
-        statusHandler: @escaping @Sendable (BrowserCloudSyncStatus) async -> Void,
-        activityHandler: @escaping @Sendable (BrowserCloudSyncActivity) async -> Void
+        reporting report: @escaping @Sendable (BrowserCloudTransportNews) async -> Void
     ) throws -> any BrowserCloudSyncTransport {
-        let transport = TestBrowserCloudSyncTransport(statusHandler: statusHandler)
+        let transport = TestBrowserCloudSyncTransport(report: report)
         transports.append(transport)
         return transport
     }
 }
 
 private actor TestBrowserCloudSyncTransport: BrowserCloudSyncTransport {
-    private let statusHandler: @Sendable (BrowserCloudSyncStatus) async -> Void
+    private let report: @Sendable (BrowserCloudTransportNews) async -> Void
 
-    init(statusHandler: @escaping @Sendable (BrowserCloudSyncStatus) async -> Void) {
-        self.statusHandler = statusHandler
+    init(report: @escaping @Sendable (BrowserCloudTransportNews) async -> Void) {
+        self.report = report
     }
 
     func start() async {
-        await statusHandler(.idle)
+        await report(.idle)
     }
 
     func syncNow() async throws {
-        await statusHandler(.idle)
+        await report(.idle)
     }
 
     func stop() async {}

@@ -8,9 +8,8 @@ public sealed record NameSplit(Guid WorkspaceId, Guid SpaceId, Guid GroupId, str
 
     /// A blank name clears it; a name is kept trimmed.
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) =>
-        workspace.Identifying(turn.Basis, SpaceId, GroupId, turn.Now, group =>
-            group with { CustomTitle = string.IsNullOrWhiteSpace(Name) ? null : Name.Trim() },
-            (group, changedAt) => group with { TitleModifiedAt = changedAt });
+        workspace.Identifying(turn.Basis, SpaceId, GroupId, turn.Now, SplitChoice.Title,
+            group => group with { CustomTitle = string.IsNullOrWhiteSpace(Name) ? null : Name.Trim() });
 
     #endregion
 }

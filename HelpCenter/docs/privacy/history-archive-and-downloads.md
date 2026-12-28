@@ -25,7 +25,9 @@ Press **Command-Y**, or choose **Show History** from the menu or the command pal
 
 ## Archive
 
-Archive contains manually closed or archived tabs, automatic Space cleanup, tabs closed by sync, and expired Quick Windows. Filter by **Archive Reason** when you know how the item left the sidebar. Click an archived tab to restore it to an appropriate live position in that Space. When a sync closed tabs you meant to keep, right-click one of them, or touch and hold it, to restore every tab that sync closed in the Space.
+Archive contains manually closed or archived tabs, automatic Space cleanup, tabs closed by sync, and expired Quick Windows. Filter by **Archive Reason** when you know how the item left the sidebar. Click an archived tab to restore it to an appropriate live position in that Space. **Reopen Closed Tab** in the Space's ••• menu brings back the last one without opening the Library, and on iPhone and iPad, touching and holding New Tab lists the last five. When a sync closed tabs you meant to keep, right-click one of them, or touch and hold it, to restore every tab that sync closed in the Space.
+
+On iPhone and iPad, a tab card's picture of its page is saved on the device only while the tab is open. Closing the tab deletes it, and the Archive keeps the address and title without it.
 
 Use **Shift-Command-E** on Mac, or **Command-E** on iPad, to archive the current tab, **Shift-Command-T** to reopen the last closed tab, and **Shift-Command-K** to clear your other open tabs into Archive, keeping the one you’re on and the rest of its Split View. **Option-Shift-Command-K** clears every open tab, the one you’re on included. Pinned and saved tabs stay either way. **Show Archive** has no default shortcut; assign one in **Settings → Shortcuts** on Mac.
 

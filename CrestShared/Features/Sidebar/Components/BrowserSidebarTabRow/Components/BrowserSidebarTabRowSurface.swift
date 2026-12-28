@@ -36,7 +36,8 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
         content
             .modifier(
                 BrowserSidebarTabRowBand(
-                    configuration: configuration, isHovering: interaction.isHovering, statusMarks: statusMarks)
+                    configuration: configuration, isHovering: interaction.isHovering, statusMarks: statusMarks,
+                    activate: interaction.activate)
             )
             .browserTabPromotionDestination(
                 id: usesMatchedGeometryPromotion ? configuration.promotionID : "",
@@ -49,7 +50,8 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
                     namespace: configuration.isPromotionSource ? configuration.promotionNamespace : nil,
                     usesNativeNavigationTransition:
                         configuration.capabilities.usesNativeNavigationTransition,
-                    isEnabled: configuration.isPromotionSource
+                    isEnabled: configuration.isPromotionSource,
+                    outset: glowOutset
                 )
             )
             .padding(.horizontal, configuration.surfaceHorizontalInset)
@@ -66,12 +68,22 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
             )
             .contentShape(.rect)
             .modifier(BrowserPlatformRowHoverModifier(isHovering: interaction.isHovering))
+            // Inside the room the lift's gap makes beside the row, so the
+            // parts cover the row alone.
+            .modifier(
+                BrowserSidebarTabDropTarget(
+                    tabID: configuration.tab.id,
+                    state: sidebarInteraction.sidebarReorderState,
+                    inset: configuration.surfaceHorizontalInset,
+                    isEnabled: configuration.tab.placement.holdsSplits
+                        && configuration.isAvailableForDisplay && joinsReorder
+                )
+            )
             .browserTabDraggable(
                 tab: configuration.tab,
                 favicons: configuration.favicons,
                 profileID: configuration.profileID,
                 spaceID: configuration.spaceID,
-                dragState: sidebarInteraction.tabDragState,
                 reorder: joinsReorder
                     ? BrowserSidebarReorderContext(
                         browser: configuration.browser,
@@ -84,16 +96,6 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
                     && configuration.capabilities.supportsOrganization,
                 requiresSelectedSpace: true,
                 isTabSelected: configuration.isSelected
-            )
-            .modifier(
-                BrowserSidebarCurrentTabNestTarget(
-                    tabID: configuration.tab.id,
-                    state: sidebarInteraction.sidebarReorderState,
-                    isEnabled: configuration.tab.splitGroupID == nil
-                        && !configuration.tab.placement.isDurable
-                        && configuration.tab.folderID == nil
-                        && configuration.isAvailableForDisplay && joinsReorder
-                )
             )
             .crestCollectionItemTransition()
             .accessibilityElement(children: .contain)
@@ -110,31 +112,25 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
     /// the long press are the same gesture up to the moment one of them wins,
     /// and a menu that opens over a live drag leaves the list mid-reorder.
     private var organizationMenu: some View {
-        BrowserTabOrganizationMenu(
-            tab: configuration.tab,
+        BrowserSidebarMenu(
+            subject: .tab(configuration.tab.id),
             context: configuration.context,
-            assignment: configuration.runtimeAssignment,
-            isLoaded: configuration.isLoaded,
-            renameTab: interaction.beginRenaming,
-            changeIcon: interaction.beginChangingIcon
+            assignment: configuration.assignment,
+            editing: BrowserSidebarMenuEditing(
+                rename: interaction.beginRenaming, changeIcon: interaction.beginChangingIcon)
         )
-        .tint(.primary)
         .onAppear {
-            sidebarInteraction.tabDragState.contextMenuDidOpen(
-                for: configuration.runtimeAssignment
-            )
-            // Both states, because the two lifts are different machines: the
-            // pointer drag reports through `tabDragState`, and the touch lift
-            // through the reorder state, which has no session left to hear
-            // from once this menu has the press.
-            sidebarInteraction.sidebarReorderState
-                .yieldToCompetingInteraction()
+            // The touch lift has no session left to hear from once this menu
+            // has the press.
+            sidebarInteraction.sidebarReorderState.yieldToCompetingInteraction()
         }
-        .onDisappear {
-            sidebarInteraction.tabDragState.contextMenuDidClose(
-                for: configuration.runtimeAssignment
-            )
-        }
+    }
+
+    /// The room the row's glow takes past it while it is selected. A card
+    /// draws none.
+    private var glowOutset: CGFloat {
+        configuration.card == nil && BrowserDeviceAppearanceStore.shared.tabs.pinGlow > 0
+            ? BrowserTabSelectionGlow.outset : 0
     }
 
     private var usesMatchedGeometryPromotion: Bool {
@@ -144,21 +140,37 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
 }
 
 /// The band a tab row draws: its content at the row's height, on the row's
-/// surface, with the room the row keeps from its neighbours. A picture of a
-/// row draws it too, without anything the row answers.
+/// surface, with the room the row keeps from its neighbours, or a card with
+/// the content as its head where the list stands its tabs as cards. A picture
+/// of a row draws it too, without anything the row answers.
 struct BrowserSidebarTabRowBand: ViewModifier {
     let configuration: BrowserSidebarTabRowConfiguration
     @Binding var isHovering: Bool
     var statusMarks: [BrowserTabStatusMark]? = nil
+    /// Shows the tab, for a card to answer a tap on its picture with. None for
+    /// a picture of a row.
+    var activate: (() -> Void)?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var minHeight: CGFloat {
         configuration.capabilities.tabRowHeight(
-            tabScale: BrowserDeviceAppearanceStore.shared.tabScale, dynamicTypeSize: dynamicTypeSize)
+            tabScale: BrowserDeviceAppearanceStore.shared.tabSize, dynamicTypeSize: dynamicTypeSize)
     }
 
+    @ViewBuilder
     func body(content: Content) -> some View {
+        if let card = configuration.card {
+            content.modifier(
+                BrowserSidebarTabRowCard(
+                    configuration: configuration, card: card, isHovering: isHovering, statusMarks: statusMarks,
+                    activate: activate))
+        } else {
+            row(content)
+        }
+    }
+
+    private func row(_ content: Content) -> some View {
         content
             .frame(maxWidth: .infinity)
             .frame(
@@ -173,7 +185,7 @@ struct BrowserSidebarTabRowBand: ViewModifier {
             .padding(
                 .vertical,
                 BrowserSidebarDensity.current.rowSeparation(
-                    hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders == .all) / 2
+                    hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders.bordersEveryTab) / 2
             )
     }
 }
@@ -235,12 +247,8 @@ private struct BrowserSidebarTabRowAppearance: ViewModifier {
     }
 
     private var accent: Color {
-        (BrowserDeviceAppearanceStore.shared.tabs.color ?? branding?.primaryColor ?? SpaceBranding.fallbackColor).color
-    }
-
-    private var branding: SpaceBranding? {
-        configuration.spacePresentation?.branding
-            ?? configuration.context.space.settings.look
+        let own = configuration.spacePresentation?.accent ?? configuration.context.space.settings.paint.primary
+        return (BrowserDeviceAppearanceStore.shared.tabs.color ?? own).color
     }
 }
 
@@ -260,8 +268,8 @@ struct BrowserSelectedTabRowAppearance: ViewModifier {
 
     func body(content: Content) -> some View {
         // Only the selected row reads the style, so changing it leaves the rest be.
-        let style = isSelected ? BrowserDeviceAppearanceStore.shared.tabs.selectedTabStyle : .standard
-        let materialScheme = CrestSurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme)
+        let style = isSelected ? BrowserDeviceAppearanceStore.shared.tabs.drawnSelectedTabStyle : .white
+        let materialScheme = SurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme)
         content
             .foregroundStyle(isSelected ? AnyShapeStyle(style.foreground) : AnyShapeStyle(.primary))
             .environment(\.spaceChromeForeground, isSelected ? nil : spaceForeground)
@@ -278,31 +286,45 @@ extension EnvironmentValues {
 }
 
 /// Leaves a row's place empty while the list's selection carries it. Its badge
-/// goes with it, so this lies over everything the row draws.
+/// goes with it, so this lies over everything the row draws. A list that moves
+/// its selection itself says so on its stage, and any other on its glide.
+///
+/// A card is never carried: the selection is a ring that changes in place.
 struct BrowserSidebarCarriedRow: ViewModifier {
     let tabID: UUID
 
     @Environment(\.browserSidebarSelectionStage) private var selectionStage
+    @Environment(\.browserSidebarSelectionGlide) private var selectionGlide
+    @Environment(\.browserTabCard) private var card
 
     func body(content: Content) -> some View {
-        content.opacity(selectionStage?.look(of: tabID).opacity ?? 1)
+        content.opacity(card == nil ? look?.opacity ?? 1 : 1)
+    }
+
+    /// What the row draws of its tab, or nil where nothing moves its selection.
+    private var look: BrowserSidebarRowLook? {
+        selectionStage?.look(of: tabID) ?? selectionGlide?.look(of: tabID)
     }
 }
 
-private struct BrowserSidebarCurrentTabNestTarget: ViewModifier {
+/// Lays the parts of a drop over an open tab's row while a lift over its
+/// middle would make a split or a folder with it.
+private struct BrowserSidebarTabDropTarget: ViewModifier {
     let tabID: UUID
     let state: BrowserSidebarReorderState
+    let inset: CGFloat
     let isEnabled: Bool
 
+    @Environment(\.sidebarLayerDepth) private var depth
+
     func body(content: Content) -> some View {
-        // Keep the overlay structurally stable around `content` and check the
-        // scoped `createFolderTargetTabID` inside it so picking up or dropping
-        // a tab never destroys and recreates every open tab row subtree.
+        // Keep the overlay structurally stable around `content`; the parts
+        // read the scoped highlight themselves, so picking up or dropping a
+        // tab never destroys and recreates every open tab row subtree.
         content
             .overlay {
-                if isEnabled, state.createFolderTargetTabID == tabID {
-                    BrowserFolderNestDropHighlight(
-                        state: state, target: .currentTab(tabID))
+                if isEnabled {
+                    BrowserSidebarTabDropZones(state: state, rowID: .tab(tabID), inset: inset, depth: depth)
                 }
             }
     }
@@ -335,19 +357,20 @@ private struct BrowserSidebarTabRowContainerHitTargets: ViewModifier {
                 }
                 .onChange(of: tabID) { oldTabID, newTabID in
                     if disabledTabID == oldTabID || !isSelectionEnabled {
-                        clearDisabledSelection(for: oldTabID, in: assignment)
+                        clearDisabledSelection(in: assignment)
                         updateDisabledSelection(tabID: newTabID, assignment: assignment, enabled: isSelectionEnabled)
                     }
                 }
                 .onChange(of: assignment) { oldAssignment, newAssignment in
                     if let disabledTabID {
-                        state.setRowSelectionDisabled(false, for: .tab(disabledTabID), in: oldAssignment, owner: owner)
+                        state.geometry.setRowSelectionDisabled(
+                            false, for: .tab(disabledTabID), in: oldAssignment, owner: owner)
                         self.disabledTabID = nil
                     }
                     updateDisabledSelection(tabID: tabID, assignment: newAssignment, enabled: isSelectionEnabled)
                 }
                 .onDisappear {
-                    clearDisabledSelection(for: disabledTabID ?? tabID, in: assignment)
+                    clearDisabledSelection(in: assignment)
                 }
         } else {
             content
@@ -369,19 +392,21 @@ private struct BrowserSidebarTabRowContainerHitTargets: ViewModifier {
         tabID: UUID, assignment: BrowserSpaceRuntimeAssignment, enabled: Bool
     ) {
         if enabled {
-            clearDisabledSelection(for: tabID, in: assignment)
+            clearDisabledSelection(in: assignment)
         } else {
             if let existing = disabledTabID, existing != tabID {
-                state.setRowSelectionDisabled(false, for: .tab(existing), in: assignment, owner: owner)
+                state.geometry.setRowSelectionDisabled(false, for: .tab(existing), in: assignment, owner: owner)
             }
             disabledTabID = tabID
-            state.setRowSelectionDisabled(true, for: .tab(tabID), in: assignment, owner: owner)
+            state.geometry.setRowSelectionDisabled(true, for: .tab(tabID), in: assignment, owner: owner)
         }
     }
 
-    private func clearDisabledSelection(for tabID: UUID, in assignment: BrowserSpaceRuntimeAssignment) {
-        guard disabledTabID != nil else { return }
+    /// Lets the tab the row last kept from being picked be picked again. The
+    /// row may stand for another tab by now.
+    private func clearDisabledSelection(in assignment: BrowserSpaceRuntimeAssignment) {
+        guard let tabID = disabledTabID else { return }
         disabledTabID = nil
-        state.setRowSelectionDisabled(false, for: .tab(tabID), in: assignment, owner: owner)
+        state.geometry.setRowSelectionDisabled(false, for: .tab(tabID), in: assignment, owner: owner)
     }
 }

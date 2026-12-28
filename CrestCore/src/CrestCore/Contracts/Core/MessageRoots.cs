@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 /// What an intent changed. A change carries the resulting values, never an
@@ -17,6 +19,19 @@ public abstract record Change {
     /// The prompt this change asks the person, which waits until a
     /// `PromptSettled` for it; a change that asks nothing asks none.
     internal virtual Guid? AskedPromptId => null;
+
+    #endregion
+
+    #region Actions - Queueing
+
+    /// Joins `pending`, the changes the host has yet to drain, oldest first.
+    /// A change whose newer copy says all an older one did overrides this, so
+    /// the host hears it once.
+    internal virtual void Join(List<Change> pending) => pending.Add(this);
+
+    /// Does what follows from this change once it is queued, such as letting
+    /// go of the pages it put away. Most changes lead to nothing more.
+    internal virtual void Queued(CrestApp app) { }
 
     #endregion
 }

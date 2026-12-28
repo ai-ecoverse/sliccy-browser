@@ -33,7 +33,7 @@ On iPhone and iPad, touch and hold a link to open it in Peek, which grows from t
 
 ## Quick Window
 
-Quick Window handles a link from another app without dropping it immediately into the durable sidebar. It uses the configured Space’s cookies and passwords. When the page matters, move it into a normal window and choose the right Space.
+Quick Window handles a link from another app without dropping it immediately into the durable sidebar. It uses the configured Space’s cookies and passwords. When the page matters, choose **Open in** to keep it as a tab. On Mac, if a window already shows the chosen Space, Crest opens the tab there without switching Spaces in another window.
 
 To see a link under another account on Mac, right-click it and choose a Space from **Open Link in**: it opens in a Quick Window with that Space's sign-ins, and **Open in** moves it into that Space. **Open This Page in** in Site Controls does the same for the current page.
 

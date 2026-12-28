@@ -148,7 +148,7 @@ extension BrowserMacAgents: BrowserAutomationWindows {
         window.pages.presentPeek(
             BrowserPeekRequest(
                 url: url, sourceTabID: tabID, sourceTitle: tab.title,
-                spaceAssignment: BrowserSpaceRuntimeAssignment(space: space), trigger: .shortcut))
+                spaceAssignment: BrowserSpaceRuntimeAssignment(space: space)))
         bringForward(window)
     }
 

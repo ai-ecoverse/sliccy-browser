@@ -37,12 +37,6 @@ struct BrowserInstalledImportSource: Identifiable {
 
     var id: URL { applicationURL }
 
-    var hasDetectedData: Bool {
-        detectedPayload?.profiles.contains {
-            $0.bookmarksPath != nil || $0.sessionPath != nil
-        } ?? false
-    }
-
     /// Whether this process may already read every file the core found,
     /// without asking the person for access to the data folder.
     var hasReadableDetectedData: Bool {

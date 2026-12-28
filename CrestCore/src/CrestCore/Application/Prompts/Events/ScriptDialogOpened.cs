@@ -8,11 +8,11 @@ public sealed record ScriptDialogOpened(Guid PromptId, Guid PageId, ScriptDialog
     #region Actions - Prompts
 
     /// Its window shows it as `ScriptDialogSurface` shows its kind.
-    internal override void Apply(Prompts prompts, Engine engine, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Apply(Prompts prompts, Engine engine, CoreTurn turn) {
         var surface = ScriptDialogSurface.Of(Question.Kind);
-        if (prompts.Raised(engine, PromptId, PageId, Question, new SettleScriptDialog(PromptId, Accepted: false, Text: null), issue,
+        if (prompts.Raised(engine, PromptId, PageId, Question, new SettleScriptDialog(PromptId, Accepted: false, Text: null), turn,
                 context => surface.Surface(Question, context), asksToLeavePage: surface.AsksToLeavePage))
-            changes.Publish(new ScriptDialogAsked(PromptId, PageId, Question));
+            turn.Changes.Publish(new ScriptDialogAsked(PromptId, PageId, Question));
     }
 
     #endregion

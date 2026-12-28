@@ -34,6 +34,7 @@ struct BrowserRootPeekLayer: View {
                 BrowserWebFocusRestorationGate(
                     browserChromeOwnsFocus: !request.isSelected(in: model.browser), pageChromeOwnsFocus: false)
             )
+            .transformEnvironment(\.browserWindowCommands) { $0?.isInPeek = true }
             // The card keeps Split View from handing the pointer to the card
             // beneath it.
             .environment(\.browserTransientCardFrameReport) { [chrome = model.splitCoveringChrome] frame in

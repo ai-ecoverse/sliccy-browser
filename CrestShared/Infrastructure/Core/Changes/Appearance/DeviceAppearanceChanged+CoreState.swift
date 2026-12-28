@@ -1,5 +1,7 @@
 import Foundation
 
+extension DeviceAppearance: FollowedEvent {}
+
 extension DeviceAppearanceChanged {
     @MainActor func apply(to state: CoreState) {
         state.deviceAppearance = appearance

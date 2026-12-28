@@ -1,17 +1,25 @@
 namespace CrestCore.Contracts;
 
-/// How Crest looks on this device, on every Space and window: every choice
-/// the Mac's `BrowserDeviceAppearanceStore` keeps, with the three window
-/// choices the Mac kept apart (Space page motion, the sidebar over a page in
-/// full screen and after a Space shortcut). The device store keeps it and
-/// never syncs it.
+/// How Crest looks on this device, on every Space and window. The device
+/// store keeps it and never syncs it.
 ///
 /// Every number is held to the range and step its `AppearanceNumber` gives
 /// whenever a value arrives, so a published appearance never holds one out of
 /// range. Durations are in milliseconds, sizes in points, and the rest are
 /// fractions of their full value. `SpaceIcons` stays null until the person
 /// chooses how the Space switcher shows Spaces. `LibraryLayout` is the list or
-/// grid the Library shows on every Space and window.
+/// grid the Library shows on every Space and window. `PinnedExtensionAlignment`
+/// and `WidgetLook` are the choices the layout editor offers on the Pinned
+/// Extensions and Widgets pieces. `WidgetLook` stays null until the person
+/// picks a look, and the platform's `StandardWidgetLook` stands in for it.
+/// `OpenTabsLook` is how a phone or tablet shows open tabs, in rows or as cards.
+/// `CompactSplits` is how a split shows until the person chooses for that
+/// split. `FillsClosedDisplay`, `ShowsClockOnClosedDisplay` and
+/// `DocksClosedToolbar` are how a folding phone lays a page out on its outer
+/// display. `HidesBarWhileScrolling` is whether a phone's bar gives the page
+/// its room while a finger scrolls down it, and `CardsTakeFoldedHalf` whether
+/// a half folded phone's open tabs take a half of their own as cards.
+[Observed]
 public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial SurfaceMaterial, SurfaceTone SurfaceTone,
     double DarkSpaceDimming, double WindowBorderWidth, bool SidebarOnRight, AddressBarPlacement AddressBarPlacement,
     double SidebarRevealWidth, double SidebarRevealDelay, double SidebarSlideLength, bool RevealsSidebarInFullScreen,
@@ -20,7 +28,9 @@ public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial Surfa
     double SpaceIconScale, double PeekSize, double PeekOpenLength, bool ShowsPictureInPictureBorder,
     bool UsesSquarePictureInPictureCorners, bool AllowsFloatingSidebar, bool PreviewsTabsOnHover, bool PreviewsFoldersOnHover,
     TabAppearance Tabs, AddressAppearance Address, FolderAppearance Folders, GroupAppearance Groups, double SpaceManagerOpenLength,
-    LibraryLayout LibraryLayout) {
+    LibraryLayout LibraryLayout, PinnedExtensionAlignment PinnedExtensionAlignment, WidgetLook? WidgetLook,
+    OpenTabsLook OpenTabsLook, bool CompactSplits, bool FillsClosedDisplay, bool ShowsClockOnClosedDisplay, bool DocksClosedToolbar,
+    bool HidesBarWhileScrolling, bool CardsTakeFoldedHalf) {
     #region Static Variables
 
     private const double ContentScaleResponse = 0.5;
@@ -46,14 +56,17 @@ public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial Surfa
             AppearanceSwitch.ShowsAudioVisualizer.Standard),
         new AddressAppearance(AppearanceNumber.AddressFill.Standard, AppearanceNumber.AddressBorder.Standard,
             AppearanceSwitch.UsesAccentWhenEditing.Standard, AppearanceSwitch.AnimatesIntoCommandPalette.Standard,
-            AppearanceSwitch.TintsPaletteWithSpaceAccent.Standard, AppearanceSwitch.ShowsCopyUrlButton.Standard, AddressDisplay.TwoLines,
-            Color: null),
+            AppearanceSwitch.TintsPaletteWithSpaceAccent.Standard, AppearanceSwitch.ShowsCopyUrlButton.Standard,
+            AppearanceSwitch.OpensNewTabAtField.Standard, AddressDisplay.TwoLines, Color: null),
         new FolderAppearance(AppearanceSwitch.FoldersAlwaysVisible.Standard, AppearanceSwitch.FoldersShowTabCounts.Standard,
             AppearanceSwitch.FoldersShowBorders.Standard, AppearanceSwitch.FoldersIconOnly.Standard,
             AppearanceSwitch.FoldersTintTitle.Standard),
         new GroupAppearance(AppearanceSwitch.GroupsAlwaysVisible.Standard, AppearanceSwitch.GroupsShowTabCounts.Standard,
             AppearanceSwitch.GroupsShowBorders.Standard, AppearanceSwitch.GroupsTintTitle.Standard),
-        AppearanceNumber.SpaceManagerOpenLength.Standard, LibraryLayout.List);
+        AppearanceNumber.SpaceManagerOpenLength.Standard, LibraryLayout.List, PinnedExtensionAlignment.Center, WidgetLook: null,
+        OpenTabsLook.Rows, AppearanceSwitch.CompactSplits.Standard, AppearanceSwitch.FillsClosedDisplay.Standard,
+        AppearanceSwitch.ShowsClockOnClosedDisplay.Standard, AppearanceSwitch.DocksClosedToolbar.Standard,
+        AppearanceSwitch.HidesBarWhileScrolling.Standard, AppearanceSwitch.CardsTakeFoldedHalf.Standard);
 
     #endregion
 

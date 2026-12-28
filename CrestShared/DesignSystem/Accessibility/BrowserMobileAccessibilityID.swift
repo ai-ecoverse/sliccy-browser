@@ -22,30 +22,20 @@ enum BrowserMobileAccessibilityID {
 
     // MARK: - Static Variables
 
-    static let progress = "mobile-onboarding-progress"
-    static let featureNext = "mobile-onboarding-feature-next"
-    static let close = "mobile-onboarding-close"
-    static let macImportReviewFeatures =
-        "mobile-onboarding-manual-setup"
-    static let spacesFeature = "mobile-onboarding-feature-spaces"
-    static let tabsFeature = "mobile-onboarding-feature-tabs"
-    static let syncFeatureList = "mobile-onboarding-feature-sync"
-    static let macImportContent = "mobile-onboarding-macos-import"
-
     static let tabViewerButton = "tab-viewer-button"
     static let collapsedDomainChip = "collapsed-domain-chip"
+    static let pageToolsToggle = "page-tools-toggle"
+    static let pageToolsDock = "page-tools-dock"
     static let peekOverlay = "mobile-peek-overlay"
     static let quickWindowOverlay = "mobile-quick-window-overlay"
     static let pageActionsMenu = "page-actions-menu"
     static let pageActionsDownloads = "page-actions-downloads"
     static let pageActionsAddToHomeScreen = "page-actions-add-to-home-screen"
-    static let allowBlockedAutomaticPopups = "allow-blocked-automatic-popups"
 
     static let reloadControl = "reload-control"
     static let sidebarToggle = "browser-sidebar-toggle"
     static let sidebarNewTab = "browser-sidebar-new-tab"
     static let privateBrowsingToggle = "private-browsing-toggle"
-    static let downloadsButton = "downloads-button"
     static let spaceSettingsButton = "space-settings-button"
     static let emojiIconField = "browser-emoji-icon-field"
 
@@ -56,13 +46,6 @@ enum BrowserMobileAccessibilityID {
     static let spaceSettingsActions = "space-settings-actions"
 
     // MARK: - Actions - Identifiers
-
-    static func removeSpace(_ id: UUID) -> String {
-        BrowserAccessibilityID.identifier(
-            prefix: "mobile-space-remove",
-            id: id
-        )
-    }
 
     /// A Space's row in the Space settings list. Its identity is spelled as
     /// Foundation prints it, unlike the lowercased identities elsewhere.

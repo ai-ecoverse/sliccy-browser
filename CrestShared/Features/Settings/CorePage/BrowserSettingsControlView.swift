@@ -8,7 +8,6 @@ struct BrowserSettingsControlView: View {
     let surfaces: BrowserSettingsSurfaceViews
     let openDestination: (SettingsDestination) -> Void
     let openSpace: ((UUID, SettingsSpaceTab) -> Void)?
-    var isAppearanceRow = false
 
     private struct ChoiceIndex: Hashable, Identifiable {
         let id: Int
@@ -18,9 +17,7 @@ struct BrowserSettingsControlView: View {
 
     var body: some View {
         row.control.drawn(by: self)
-            .crestAccessibilityIdentifier(
-                row.item == .contentBlockingLevel || isAppearanceRow ? nil : row.item.accessibilityIdentifier
-            )
+            .crestAccessibilityIdentifier(row.style.showsReset ? nil : row.item.accessibilityIdentifier)
             .disabled(!row.isEnabled)
     }
 }
@@ -29,8 +26,8 @@ extension BrowserSettingsControlView: SettingsControlDrawing {
     @ViewBuilder
     func settingsSwitchControl(_ value: SettingsSwitchControl) -> some View {
         let binding = Binding(get: { value.isOn }, set: { _ in presenter.commit(value.toggle) })
-        if isAppearanceRow {
-            CrestSettingRow(LocalizedStringKey(row.title), setting: resettable) {
+        if row.style.showsReset {
+            CrestSettingRow(LocalizedStringKey(row.title), setting: resettable, wrapsTitle: true) {
                 Toggle(row.title, isOn: binding)
                     .labelsHidden()
                     .crestAccessibilityIdentifier(row.item.accessibilityIdentifier)
@@ -45,8 +42,7 @@ extension BrowserSettingsControlView: SettingsControlDrawing {
 
     @ViewBuilder
     func settingsMenuControl(_ value: SettingsMenuControl) -> some View {
-        if let dismissKeyboard = surfaces.dismissKeyboard,
-            [.spaceSearchSuggestions, .currentTabCleanup].contains(row.item),
+        if row.style.isSpaceChoice, let dismissKeyboard = surfaces.dismissKeyboard,
             let selected = value.options.firstIndex(where: \.isSelected),
             let identifier = row.item.accessibilityIdentifier
         {
@@ -64,7 +60,7 @@ extension BrowserSettingsControlView: SettingsControlDrawing {
                 choiceLabel: { Text(value.options[$0.id].title) },
                 selectedValue: { Text(value.options[selected].title).foregroundStyle(.secondary) }
             )
-        } else if isAppearanceRow {
+        } else if row.style.showsReset {
             CrestSettingRow(LocalizedStringKey(row.title), setting: resettable) {
                 picker(value.options)
                     .labelsHidden()
@@ -78,28 +74,20 @@ extension BrowserSettingsControlView: SettingsControlDrawing {
 
     @ViewBuilder
     func settingsSegmentedControl(_ value: SettingsSegmentedControl) -> some View {
-        if row.item == .contentBlockingLevel {
-            let title = LocalizedStringKey(row.title)
+        if row.style.showsReset, let note = row.note, note.keepsRoom {
             let selected = value.options.first(where: \.isSelected)?.title ?? ""
-            CrestSettingRow(title, setting: resettable) {
-                HStack(spacing: CrestSettingRowMetrics.controlSpacing) {
-                    Text(SettingsLabel.customized.text)
-                        .font(CrestTypography.metadata)
-                        .foregroundStyle(CrestColor.textSecondary)
-                        .opacity(row.note == nil ? 0 : 1)
-                        .accessibilityHidden(true)
-                    picker(value.options)
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .fixedSize()
-                        .accessibilityValue(row.note == nil ? Text(selected) : Text("\(selected), customized"))
-                        .crestAccessibilityIdentifier(row.item.accessibilityIdentifier)
-                }
+            CrestCustomizedChoiceRow(
+                title: LocalizedStringKey(row.title), setting: resettable, note: Text(note.text),
+                isCustomized: note.applies
+            ) {
+                picker(value.options)
+                    .accessibilityValue(note.applies ? Text("\(selected), customized") : Text(selected))
+                    .crestAccessibilityIdentifier(row.item.accessibilityIdentifier)
             }
-        } else if isAppearanceRow {
+        } else if row.style.showsReset {
             CrestSettingRow(LocalizedStringKey(row.title), setting: resettable) {
                 HStack(spacing: CrestSpacing.small) {
-                    if let note = row.note { Text(note).foregroundStyle(.secondary) }
+                    if let note = row.note { Text(note.text).foregroundStyle(.secondary) }
                     picker(value.options)
                         .pickerStyle(.segmented)
                         .labelsHidden()
@@ -151,8 +139,8 @@ extension BrowserSettingsControlView: SettingsControlDrawing {
             LabeledContent {
                 CrestFormDisclosureChevron()
             } label: {
-                if row.item == .spaceAutofill {
-                    Label(row.title, systemImage: value.destination.symbol)
+                if let symbol = value.symbol {
+                    Label(row.title, systemImage: symbol)
                 } else {
                     Text(row.title)
                 }
@@ -212,22 +200,20 @@ extension BrowserSettingsControlView: SettingsControlDrawing {
                 get: { options.firstIndex(where: \.isSelected) },
                 set: { index in
                     guard let index, options.indices.contains(index) else { return }
-                    if row.item == .spaceSearch { surfaces.dismissKeyboard?() }
+                    surfaces.dismissKeyboard?()
                     presenter.commit(options[index].select)
                 }
             )
         ) {
             ForEach(options.indices, id: \.self) { index in
                 let option = options[index]
-                if row.item == .spaceSearch, let browser = surfaces.browser, let space = surfaces.space,
-                    let label = BrowserSettingsSpaceSearchLabels(browser: browser, space: space)
-                        .label(at: index, title: option.title)
-                {
-                    label.tag(Optional(index))
-                } else if [.defaultSearch, .privateSearch].contains(row.item),
-                    let providerLabel = surfaces.searchProviderLabel?(index)
-                {
-                    providerLabel.tag(Optional(index))
+                if let provider = option.provider {
+                    BrowserSearchProviderIdentityLabel(
+                        provider: provider,
+                        profileID: (surfaces.space ?? surfaces.browser?.shownSpace)?.profileID,
+                        title: option.title
+                    )
+                    .tag(Optional(index))
                 } else if let icon = option.icon {
                     icon.drawn(
                         by: BrowserSettingsOptionLabel(title: option.title, browser: surfaces.browser, option: option)

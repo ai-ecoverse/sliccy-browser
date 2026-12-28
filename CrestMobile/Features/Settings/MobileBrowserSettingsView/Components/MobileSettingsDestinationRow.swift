@@ -11,7 +11,6 @@ struct MobileSettingsDestinationRow: View {
             color: destination.color.color
         )
         .padding(.vertical, CrestSpacing.extraExtraSmall)
-        .accessibilityElement(children: .contain)
     }
 }
 

@@ -17,7 +17,7 @@ struct BrowserTabStatusSurfaces: View {
     let style: BrowserTabStatusSurfaceStyle
     var precomputedMarks: [BrowserTabStatusMark]? = nil
 
-    @State private var iconPalette: BrowserFaviconPalette?
+    @State private var iconPalette: FaviconPalette?
 
     var body: some View {
         if let tab {
@@ -55,7 +55,6 @@ struct BrowserTabStatusSurfaces: View {
     // MARK: - Actions - Color
 
     private func barColor(of tab: BrowserTabStatusSource) -> Color {
-        (tab.siteTheme?.preferring(extracted: iconPalette?.primary.iconAccent) ?? iconPalette?.primary.iconAccent)?
-            .color ?? style.accent
+        (tab.siteTheme?.ring ?? iconPalette?.ring)?.color ?? style.accent
     }
 }

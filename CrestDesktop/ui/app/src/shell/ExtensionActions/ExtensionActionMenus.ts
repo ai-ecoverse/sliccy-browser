@@ -67,8 +67,8 @@ export class ExtensionActionMenus {
     }
 
     private async offersSidePanel(pageId: string | null, extensionId: string): Promise<boolean> {
-        const { core, platform, quick, shell } = this.session;
-        if (!pageId || !shell || quick || !platform.supportsExtensionSidePanels) return false;
+        const { core, quick, shell } = this.session;
+        if (!pageId || !shell || quick) return false;
         const scope = await core.request(HasSidePanel({ pageId, extensionId })).catch(() => SidePanelScope.Unavailable);
         return scope !== SidePanelScope.Unavailable;
     }

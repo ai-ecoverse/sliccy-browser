@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 struct MobileBrowserRootContent: View, BrowserChromeAnimating {
-    @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
+    @Environment(BrowserSidebarInteractionState.self) var sidebarInteraction
 
     let model: MobileBrowserRootModel
     let dataDeleter: any BrowserSpaceDataDeleting
@@ -19,31 +19,55 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.accessibilityReduceTransparency) var reduceTransparency
     @Environment(\.layoutDirection) var layoutDirection
+    @Environment(\.colorScheme) var colorScheme
+    @Environment(\.scenePhase) var scenePhase
+    @Environment(\.browserShortcuts) private var shortcuts
+    @Environment(\.commandKeysActHere) private var showsCommandKeys
     @Environment(\.mobileOpenInPrivateBrowsing) var openInPrivateBrowsing
+    @Environment(\.mobileBrowserControlPlacement) var controlPlacement
+    @Environment(\.mobileBrowserIsOnClosedDisplay) var isOnClosedDisplay
+    /// This browser's window, which holds keys typed for its new tabs.
+    @Environment(\.mobileWindowAnchor) var windowAnchor
     /// Whether the window's palettes leave the keyboard down while Crest
     /// opens; absent in setup's copy of the browser.
     @Environment(MobileOpeningKeyboard.self) var openingKeyboard: MobileOpeningKeyboard?
     @State private var spacePagerPresentation = SpacePagerPresentation()
     /// The tab preview of the sidebar that floats over a phone's page.
-    @State private var floatingSidebarPreview = BrowserTabPreviewState()
+    @State var floatingSidebarPreview = BrowserTabPreviewState()
     @State var isAddressEditing = false
     /// Whether Site Controls show from the sidebar, which keeps it up.
     @State private var siteControlsHoldSidebar = false
     @State var addressFocusRequest = 0
     @State var commandPaletteMode: BrowserCommandPaletteMode?
-    /// This browser's window, which holds keys typed for its new tabs.
-    @State var paletteTypeaheadAnchor = BrowserCommandPaletteTypeahead.Anchor()
     @State var presentedListSheet: MobileBrowserSidebarSpaceSheet?
     @State var storedRegularSidebarWidth: Double
     @State var availableRootSize = CGSize.zero
-    @State var keyboardEndFrame = CGRect.null
-    /// The screen the keyboard last reported for, in its own coordinates.
-    @State var keyboardScreenBounds = CGRect.null
+    /// The size the window's layout goes by: the window's own, held while its
+    /// edge is dragged, so the layout changes once.
+    @State var settledRootSize = CGSize.zero
+    @State var keyboard = MobileSoftwareKeyboard.hidden
     @Namespace var compactChromeNamespace
     @Namespace var tabPromotionNamespace
     /// Whether a narrow window may float its sidebar over the page, as the
-    /// person chose it.
-    private var allowsFloatingSidebar: Bool { BrowserDeviceAppearanceStore.shared.allowsFloatingSidebar }
+    /// person chose it. While pages fill the closed iPhone Duo it works as a
+    /// phone that floats none, whatever they chose.
+    var allowsFloatingSidebar: Bool {
+        let appearance = BrowserDeviceAppearanceStore.shared
+        return appearance.allowsFloatingSidebar && !(isOnClosedDisplay && appearance.fillsClosedDisplay)
+    }
+    /// Whether a Quick Window over the tab viewer has its own controls where
+    /// the tab viewer's stand. In the side column they stand clear of it.
+    var quickWindowTakesBottomControls: Bool {
+        transientBrowsing.quickWindowRequest != nil && !controlPlacement.movesControlsToToolbar
+    }
+    /// Whether what the person is doing in a floating sidebar keeps it up. A
+    /// card it shows does while it is read, and so do Site Controls opened
+    /// from it and picking its rows, which would end as it left.
+    var keepsSidebarVisible: Bool {
+        isAddressEditing || sidebarInteraction.sidebarReorderState.isDragging || browser.tabMultiSelection.isPicking
+            || sidebarInteraction.tabPreview.shown != nil || floatingSidebarPreview.shown != nil
+            || siteControlsHoldSidebar
+    }
 
     init(
         model: MobileBrowserRootModel,
@@ -68,9 +92,51 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
         )
     }
 
+    /// The keys the palette's rows show, or nil where they show none.
+    var shownShortcuts: BrowserShortcutStore? { showsCommandKeys ? shortcuts : nil }
+
     var body: some View {
-        // One reading of the window's commands serves the scene's menu and
-        // both Start Page paths.
+        window
+            .background { sizeProbe }
+            .ignoresSafeArea(
+                .keyboard,
+                edges: ignoresKeyboardSafeArea ? .bottom : []
+            )
+            .onReceive(
+                NotificationCenter.default.publisher(
+                    for: UIResponder.keyboardWillChangeFrameNotification
+                )
+            ) { notification in
+                keyboard = keyboard.followed(by: MobileSoftwareKeyboard(notification: notification))
+            }
+            .onReceive(
+                NotificationCenter.default.publisher(
+                    for: UIResponder.keyboardWillHideNotification
+                )
+            ) { _ in
+                keyboard = keyboard.gone()
+            }
+            .onReceive(
+                NotificationCenter.default.publisher(
+                    for: UIResponder.keyboardDidHideNotification
+                )
+            ) { _ in
+                guard keyboard.changedDisplays else { return }
+                keyboard = .hidden
+                windowAnchor?.clearKeyboardRoom()
+            }
+            .onChange(of: navigation.outsideLinkCount) {
+                model.settings.dismissSheet()
+                presentedListSheet = nil
+                dismissCommandPalette()
+            }
+    }
+
+    /// The window's content with what it presents, apart from the room the
+    /// window and the keyboard leave it.
+    @ViewBuilder private var window: some View {
+        // One reading of the window's commands serves the scene's menu, both
+        // Start Page paths and the palette.
         let commandContext = mobileBrowserCommandContext
         MobileBrowserRootSurface(
             presentation: presentation,
@@ -80,292 +146,14 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
             transientBrowsing: transientBrowsing,
             spaceAccess: spaceAccess,
             preferredSidebarWidth: model.sidebarWidth,
+            windowLayout: model.windowLayout,
+            windowGeometry: model.windowGeometry,
             isCommandPalettePresented: commandPaletteMode != nil,
             showsNotices: !model.showsSettings,
             reduceMotion: reduceMotion,
             didPromoteTransientPage: model.activateSelectedTab,
-            compact: MobileCompactBrowserSurface(
-                compactShowsPage: navigation.compactShowsPage,
-                isPagePresented: compactPagePresentation,
-                usesDockedDetailPresentation:
-                    navigation.regularSidebarIsDocked,
-                sidebarPresentation: navigation.regularSidebarPresentation,
-                preferredSidebarWidth: model.sidebarWidthBinding,
-                space: browser.shownSpace,
-                spaces: browser.availableSpaces,
-                reduceTransparency: reduceTransparency,
-                layoutDirection: layoutDirection,
-                usesBorderlessFloatingPageFrame:
-                    usesBorderlessPageFrame,
-                isStartPage: showsStartPage,
-                hasActivePage: model.selectedPage != nil,
-                completedNavigationCount:
-                    model.selectedPage?.completedNavigationCount ?? 0,
-                hasSelectedSpace: browser.shownSpace != nil,
-                selectedPage: model.selectedPage,
-                showSidebar: showRegularSidebar,
-                handlePageInteraction: navigation.handleRegularPageInteraction,
-                commitSidebarWidth: commitRegularSidebarWidth,
-                dockedSidebar: MobileBrowserSidebarSurface(
-                    browser: browser,
-                    pages: pages,
-                    spaceAccess: spaceAccess,
-                    utilityPresentationStyle: .sheet,
-                    showsPageBackdrop: true,
-                    reservesBottomChromeInset: true,
-                    presentsSelectedSpacePage: false,
-                    sidebarToggleUndocks: true,
-                    usesNativeNavigationTransition: true,
-                    compactChromeNamespace: compactChromeNamespace,
-                    commandPaletteHandoff: .neither,
-                    tabPromotionNamespace: tabPromotionNamespace,
-                    address: model.addressBinding,
-                    isAddressEditing: $isAddressEditing,
-                    activateAddress: openLocation,
-                    selectTab: selectTab,
-                    presentSettings: model.openSettings,
-                    submitAddress: submitAddress,
-                    openURL: openURL,
-                    openNewTab: beginNewTab,
-                    showsBottomSpaceSwitcher:
-                        navigation.compactTabViewerChromeIsVisible,
-                    compactPageIsFullyPresented:
-                        navigation.compactPageIsFullyPresented,
-                    togglePrivateBrowsing: togglePrivateBrowsing,
-                    closePrivateBrowsing: closePrivateBrowsing,
-                    toggleSidebar: toggleCompactSidebar,
-                    showsSidebarToggle: allowsFloatingSidebar,
-                    sidebarIsPresented: true,
-                    sidebarIsDocked: true,
-                    utilityPresentation: navigation.utilityPresentation
-                )
-                .overlay {
-                    MobileTabPreviewLayer(
-                        preview: sidebarInteraction.tabPreview, pages: pages, spaceAccess: spaceAccess)
-                },
-                floatingSidebar: MobileBrowserSidebarSurface(
-                    browser: browser,
-                    pages: pages,
-                    spaceAccess: spaceAccess,
-                    utilityPresentationStyle: .inline,
-                    showsPageBackdrop: false,
-                    reservesBottomChromeInset: false,
-                    presentsSelectedSpacePage: true,
-                    sidebarToggleUndocks: false,
-                    usesNativeNavigationTransition: false,
-                    compactChromeNamespace: compactChromeNamespace,
-                    commandPaletteHandoff: .neither,
-                    tabPromotionNamespace: tabPromotionNamespace,
-                    address: model.addressBinding,
-                    isAddressEditing: $isAddressEditing,
-                    activateAddress: nil,
-                    selectTab: selectTab,
-                    presentSettings: model.openSettings,
-                    submitAddress: submitAddress,
-                    openURL: openURL,
-                    openNewTab: beginNewTab,
-                    showsBottomSpaceSwitcher: true,
-                    compactPageIsFullyPresented: false,
-                    togglePrivateBrowsing: togglePrivateBrowsing,
-                    closePrivateBrowsing: closePrivateBrowsing,
-                    toggleSidebar: toggleCompactSidebar,
-                    showsSidebarToggle: true,
-                    sidebarIsPresented:
-                        navigation.compactSidebarPresentation.showsSidebar,
-                    sidebarIsDocked: false,
-                    utilityPresentation: navigation.utilityPresentation
-                )
-                // The floating sidebar over a phone's page has cards of its
-                // own, so the tab viewer's, under the page, never draws one.
-                .environment(\.browserTabPreviewState, floatingSidebarPreview)
-                .overlay {
-                    MobileTabPreviewLayer(preview: floatingSidebarPreview, pages: pages, spaceAccess: spaceAccess)
-                }
-                .modifier(
-                    BrowserPlatformObservedTapModifier(claimsTaps: true) {
-                        navigation.handleRegularSidebarInteraction()
-                    }
-                )
-                // Never zero: this rides over the rows, and a drag that begins
-                // on touch-down takes the press the reorder lift needs.
-                .simultaneousGesture(
-                    DragGesture(
-                        minimumDistance: MobileBrowserChromeLayout
-                            .transientSidebarKeepAliveDistance
-                    ).onChanged { _ in
-                        navigation.handleRegularSidebarInteraction()
-                    }
-                ),
-                page: MobileCompactPageSurface(
-                    selectedTab: browser.shownTab,
-                    notices: pages.notices,
-                    showsNotices: !model.showsSettings,
-                    reduceMotion: reduceMotion,
-                    risesOverSetup: presentsPageOverSetup,
-                    tabPromotionNamespace: tabPromotionNamespace,
-                    completePagePresentation:
-                        navigation.completePagePresentation,
-                    backdrop: MobileCompactPageBackdrop(
-                        isStartPage: showsStartPage,
-                        hasSelectedPage: model.selectedPage != nil,
-                        pageThemeColor: model.selectedPage?.themeColor,
-                        underPageBackgroundColor:
-                            model.selectedPage?.underPageColor,
-                        space: browser.shownSpace
-                    ),
-                    detail: MobileBrowserDetailSurface(
-                        browser: browser,
-                        pages: pages,
-                        spaceAccess: spaceAccess,
-                        address: model.addressBinding,
-                        isAddressEditing: $isAddressEditing,
-                        addressFocusRequest: addressFocusRequest,
-                        isCommandPalettePresented:
-                            commandPaletteMode != nil,
-                        commands: commandContext.paletteRegistry,
-                        isCompact: true,
-                        obscuresSystemSafeAreas:
-                            presentation.usesEdgeToEdgeWebViewport(
-                                isPhone: UIDevice.current.userInterfaceIdiom == .phone,
-                                sidebarPresentation: navigation.regularSidebarPresentation),
-                        showsCompactToolbar: showsCompactPageToolbar,
-                        compactToolbarIsHidden:
-                            navigation.compactToolbarIsHidden,
-                        handleWebContentInteraction:
-                            navigation.handleRegularPageInteraction,
-                        submitAddress: submitAddress,
-                        beginNewTab: beginNewTab,
-                        showTabViewer: showTabViewer,
-                        hideCompactToolbar:
-                            navigation.hideCompactToolbar,
-                        showCompactToolbar:
-                            navigation.showCompactToolbar,
-                        showSwipedTab: showSwipedTab,
-                        compactTransitionEnded: finishCompactTransition,
-                        transientBrowsing: transientBrowsing,
-                        didPromoteTransientPage: model.activateSelectedTab,
-                        showHistory: presentHistoryFromCommand,
-                        showDownloads: { presentListSheet(.downloads) },
-                        paletteMode: $commandPaletteMode,
-                        openLocation: openLocation
-                    )
-                )
-                // The page covers the window while it shows, so Settings,
-                // History and download prompts present from it; the floating
-                // sidebar lives on it too.
-                .sheet(isPresented: settingsSheet(overPage: true)) { settingsSheetContent }
-                .sheet(item: listSheet(overPage: true)) { listSheetContent($0) }
-                .modifier(downloadRiskConfirmation(overPage: true))
-            ),
-            regular: { layout in
-                MobileRegularBrowserLayout(
-                    layout: layout,
-                    sidebarPresentation:
-                        navigation.regularSidebarPresentation,
-                    preferredSidebarWidth: model.sidebarWidthBinding,
-                    reduceTransparency: reduceTransparency,
-                    layoutDirection: layoutDirection,
-                    space: browser.shownSpace,
-                    spaces: browser.availableSpaces,
-                    showSidebar: showRegularSidebar,
-                    commitSidebarWidth: commitRegularSidebarWidth,
-                    sidebar: MobileBrowserSidebarSurface(
-                        browser: browser,
-                        pages: pages,
-                        spaceAccess: spaceAccess,
-                        utilityPresentationStyle: .inline,
-                        showsPageBackdrop: false,
-                        reservesBottomChromeInset: false,
-                        presentsSelectedSpacePage: true,
-                        sidebarToggleUndocks: false,
-                        usesNativeNavigationTransition: false,
-                        compactChromeNamespace: compactChromeNamespace,
-                        commandPaletteHandoff: commandPaletteHandoff,
-                        tabPromotionNamespace: tabPromotionNamespace,
-                        address: model.addressBinding,
-                        isAddressEditing: $isAddressEditing,
-                        activateAddress: openLocation,
-                        selectTab: selectTab,
-                        presentSettings: model.openSettings,
-                        submitAddress: submitAddress,
-                        openURL: openURL,
-                        openNewTab: beginNewTab,
-                        showsBottomSpaceSwitcher: true,
-                        compactPageIsFullyPresented: false,
-                        togglePrivateBrowsing: togglePrivateBrowsing,
-                        closePrivateBrowsing: closePrivateBrowsing,
-                        toggleSidebar: toggleRegularSidebar,
-                        showsSidebarToggle: true,
-                        sidebarIsPresented:
-                            navigation.regularSidebarIsPresented,
-                        sidebarIsDocked:
-                            navigation.regularSidebarIsDocked,
-                        utilityPresentation:
-                            navigation.utilityPresentation
-                    )
-                    .environment(
-                        \.browserSettingsUsesLiveSidebar,
-                        navigation.regularSidebarIsDocked && layout.reservesSidebarWidth
-                    )
-                    .modifier(
-                        BrowserPlatformObservedTapModifier(claimsTaps: true) {
-                            navigation.handleRegularSidebarInteraction()
-                        }
-                    )
-                    // Never zero: this rides over the rows, and a drag that
-                    // begins on touch-down takes the press the reorder lift
-                    // needs.
-                    .simultaneousGesture(
-                        DragGesture(
-                            minimumDistance: MobileBrowserChromeLayout
-                                .transientSidebarKeepAliveDistance
-                        ).onChanged { _ in
-                            navigation.handleRegularSidebarInteraction()
-                        }
-                    ),
-                    detail: regularPageSurface(
-                        adjoinsSidebar:
-                            navigation.regularSidebarIsDocked
-                            && layout.reservesSidebarWidth,
-                        commands: commandContext.paletteRegistry
-                    )
-                    // A Quick Window has the page's place, so the page under
-                    // it gives up the keyboard.
-                    .transformEnvironment(\.spaceContentIsInteractive) {
-                        [covered = transientBrowsing.quickWindowRequest != nil] isInteractive in
-                        if covered { isInteractive = false }
-                    }
-                    .overlay {
-                        MobileTransientBrowsingOverlay(
-                            browser: browser, pages: pages, coordinator: transientBrowsing,
-                            spaceAccess: spaceAccess, didPromote: model.activateSelectedTab)
-                    }
-                    .clipped()
-                    .environment(
-                        \.browserSettingsUsesLiveSidebar,
-                        navigation.regularSidebarIsDocked && layout.reservesSidebarWidth)
-                )
-                .onChange(of: layout.splitsPagesAtFold, initial: true) { _, splits in
-                    navigation.adaptToFoldedSplit(splits)
-                }
-                .overlay {
-                    MobileRegularDownloadFeedbackLayer(
-                        triggerFrameInGlobal: navigation.utilityPresentation
-                            .triggerFrameInGlobal,
-                        sidebarIsPresented:
-                            navigation.regularSidebarIsPresented,
-                        downloadCenter: pages.downloadCenter,
-                        profileID: browser.shownSpace?.profileID,
-                        spaceID: browser.shownSpace?.id
-                    )
-                }
-                .overlay {
-                    MobileTabPreviewLayer(
-                        preview: sidebarInteraction.tabPreview, pages: pages, spaceAccess: spaceAccess,
-                        sidebarEdge: navigation.regularSidebarIsDocked && layout.reservesSidebarWidth
-                            ? layout.sidebarWidth : BrowserSidebarPresentation.floatingCardInset + layout.sidebarWidth)
-                }
-            },
+            compact: compactSurface(commandContext),
+            regular: { regularSurface($0, commandContext) },
             palette: { contentInsets in
                 MobileBrowserCommandPaletteLayer(
                     mode: commandPaletteMode,
@@ -373,7 +161,7 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                     space: browser.shownSpace,
                     selectedTabID: browser.shownTab?.id,
                     didCommit: model.paletteDidCommit,
-                    commands: mobileBrowserCommandContext.paletteRegistry,
+                    commands: commandContext.paletteRegistry(shortcuts: shownShortcuts),
                     isSourceAvailable: model.isPaletteSourceAvailable,
                     dismiss: dismissCommandPalette,
                     morphNamespace: compactChromeNamespace,
@@ -382,12 +170,14 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
             }
         )
         .environment(\.spacePagerPresentation, spacePagerPresentation)
-        .background { BrowserCommandPaletteTypeahead.Marker(anchor: paletteTypeaheadAnchor) }
         .focusedSceneValue(
             \.mobileBrowserCommandContext,
             commandContext
         )
         .environment(\.mobileBrowserCommandContext, commandContext)
+        // The sidebar stays in reach beside a Peek or a Quick Window, which
+        // Close Tab's keys close first.
+        .environment(\.closeTabKeysCloseShownTab, commandContext.canPerform(.closeTabOrWindow))
         .sheet(isPresented: settingsSheet(overPage: false)) { settingsSheetContent }
         .onChange(of: model.selectionSnapshot, initial: true) { _, _ in
             model.settings.reconcile()
@@ -400,6 +190,13 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
             model.settings.reconcile()
         }
         .sheet(item: listSheet(overPage: false)) { listSheetContent($0) }
+        // Below the sheets, which get it too: Settings opens the editor.
+        .environment(
+            \.customizeLayout,
+            MobileCustomizeLayoutAction(
+                model: model, editsBar: presentation.presentsPageOverTabViewer && showsCompactPageToolbar,
+                editsWindow: !presentation.presentsPageOverTabViewer)
+        )
         .onChange(of: browser.shownSpace.map(BrowserSpaceRuntimeAssignment.init(space:))) { _, assignment in
             // A list belongs to the Space it opened for, as the sidebar's do.
             if presentedListSheet?.assignment != assignment { presentedListSheet = nil }
@@ -421,49 +218,35 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
         .onChange(of: allowsFloatingSidebar, initial: true) { _, allows in
             navigation.allowsCompactFloatingSidebar = allows
         }
-        // A card a sidebar shows keeps that sidebar up while it is read, and
-        // so do Site Controls opened from it.
         .onPreferenceChange(MobileSiteControlsHoldsSidebarKey.self) { siteControlsHoldSidebar = $0 }
-        .onChange(
-            of: isAddressEditing || sidebarInteraction.sidebarReorderState.isDragging
-                || sidebarInteraction.tabPreview.shown != nil || floatingSidebarPreview.shown != nil
-                || siteControlsHoldSidebar,
-            initial: true
-        ) { _, keepsSidebarVisible in
+        .onChange(of: keepsSidebarVisible, initial: true) { _, keepsSidebarVisible in
             navigation.setTransientSidebarDismissalPaused(keepsSidebarVisible)
         }
-        .onGeometryChange(for: CGSize.self) { proxy in
-            proxy.size
-        } action: { size in
-            availableRootSize = size
-            guard size.width > 0 else { return }
-            model.presentationChanged(to: MobileBrowserPresentation.fitting(availableWidth: size.width))
-        }
-        .ignoresSafeArea(
-            .keyboard,
-            edges: ignoresKeyboardSafeArea ? .bottom : []
-        )
-        .onReceive(
-            NotificationCenter.default.publisher(
-                for: UIResponder.keyboardWillChangeFrameNotification
-            )
-        ) { notification in
-            keyboardEndFrame =
-                notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey]
-                as? CGRect ?? .null
-            // visionOS has no screen: its keyboard floats apart from the window.
-            #if os(visionOS)
-                keyboardScreenBounds = .null
-            #else
-                keyboardScreenBounds = (notification.object as? UIScreen)?.bounds ?? .null
-            #endif
-        }
-        .onReceive(
-            NotificationCenter.default.publisher(
-                for: UIResponder.keyboardWillHideNotification
-            )
-        ) { _ in
-            keyboardEndFrame = .null
-        }
+    }
+
+    /// Measures the window clear of its safe area but not of the keyboard,
+    /// which takes room for a while and never makes a window a smaller one.
+    private var sizeProbe: some View {
+        Color.clear
+            .onGeometryChange(for: CGSize.self) { proxy in
+                proxy.size
+            } action: { size in
+                availableRootSize = size
+                if !model.windowGeometry.isResizing { settle(at: size) }
+            }
+            .onChange(of: model.windowGeometry.isResizing) { _, isResizing in
+                if !isResizing { settle(at: availableRootSize) }
+            }
+            .modifier(MobileWindowGeometryReader(geometry: model.windowGeometry))
+            .ignoresSafeArea(.keyboard, edges: .bottom)
+            .accessibilityHidden(true)
+    }
+
+    /// Lays the window out for `size`.
+    private func settle(at size: CGSize) {
+        guard size != settledRootSize else { return }
+        settledRootSize = size
+        guard size.width > 0 else { return }
+        model.presentationChanged(to: MobileBrowserPresentation.fitting(size, isPhone: Self.isPhone))
     }
 }

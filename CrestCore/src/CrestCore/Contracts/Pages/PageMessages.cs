@@ -51,16 +51,18 @@ public sealed record OfferedPageAdopted(Guid PageId, Guid WorkspaceId, Guid Wind
 public sealed record OfferedWindowAdopted(Guid PageId, Guid SourcePageId, Guid WorkspaceId, Guid WindowId, Guid SpaceId,
     string Url, bool SourceIsQuickWindow = false, Guid? ShellWindowId = null) : Change;
 
-/// A page moved to another owner, or its engine created, failed or closed it.
-public sealed record PageChanged(PageState Page) : Change;
-
 /// One page this device hosts: the workspace and Space it belongs to, the tab
 /// and window that own it, the engine that hosts it, where it stands there and its live
 /// state. A page without a tab belongs to a transient request: a Quick Window,
 /// a Peek, or one of its engine's own pages that Settings shows.
+/// `MediaDocument` is the identity the core issued for the document the page
+/// last committed, or null before it committed one: the platform asks the
+/// engine for that document's media session with `ActivateMediaSession`, and
+/// passes on what it reports with `ReportMediaSession`.
 [Observed]
 public sealed record PageState(Guid Id, Guid WorkspaceId, Guid SpaceId, Guid? TabId, EngineKind Engine, PagePhase Phase,
-    PageLiveState Live, SiteControlDocument? SiteControlDocument = null, Guid? WindowId = null);
+    PageLiveState Live, SiteControlDocument? SiteControlDocument = null, Guid? WindowId = null,
+    string? MediaDocument = null);
 
 /// A page opened, and its engine is creating it.
 public sealed record PageOpened(PageState Page) : Change;
@@ -79,6 +81,12 @@ public sealed record PageRemoved(Guid PageId) : Change;
 /// its next page restores what this one showed. The page is gone, as
 /// `PageRemoved` also says.
 public sealed record PageUnloaded(Guid PageId, Guid WorkspaceId, Guid TabId) : Change;
+
+/// The page showing the site `Origin` in window `WindowId` asked for protected
+/// media its engine cannot play, and `Engine` can. The page stays unless the
+/// person takes the offer. Published at most once for each site a page shows,
+/// and never for a site with a chosen engine.
+public sealed record ProtectedMediaOffered(Guid PageId, Guid SpaceId, Guid WindowId, SiteOrigin Origin, EngineKind Engine) : Change;
 
 /// A live, shown page asked for a protected-media key system `KeySystem` that
 /// no registered engine on this device can play. Published at most once per

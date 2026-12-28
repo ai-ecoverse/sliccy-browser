@@ -15,7 +15,7 @@ public sealed record RememberWindowsForLaunch(IReadOnlyList<Guid> WindowIds) : W
     /// them, and saves them for the next launch before returning, under the
     /// device lock so no records handed to the store earlier land after them.
     /// Refused with `SaveFailed` when the device store cannot be written.
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         lock (device.Gate) {
             var open = device.OpenWindows.Values.Where(window => window.Saved).Select(window => window.Id).ToHashSet();
             var stacked = WindowIds.Distinct().Where(open.Contains).Reverse().ToList();

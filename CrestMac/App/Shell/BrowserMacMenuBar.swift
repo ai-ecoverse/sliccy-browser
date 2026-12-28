@@ -17,9 +17,15 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     private unowned let shell: BrowserMacShell
     private let shortcuts: BrowserShortcutStore
     private let state: CoreState
+    /// The bar installed, which knows an item pressed on the keyboard from one
+    /// picked.
+    private weak var bar: BrowserMacMainMenu?
+    /// The Mac's own items that have their keys only while no command holds
+    /// them.
+    private var givingWayItems: [(shortcut: FixedShortcut, item: NSMenuItem)] = []
     /// Each command's item, whose chord and visibility follow the read model,
     /// with the title it was made with.
-    private var commandItems: [(command: ShortcutCommand, item: NSMenuItem, title: String)] = []
+    private var commandItems: [(command: BrowserCommand, item: NSMenuItem, title: String)] = []
     /// Each application action's item, whose visibility follows the read
     /// model.
     private var actionItems: [(action: BrowserMacApplicationAction, item: NSMenuItem)] = []
@@ -30,6 +36,8 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     private weak var pageMenu: NSMenu?
     /// The Page menu's engine rows as last built, with their separator.
     private var engineMoveItems: [NSMenuItem] = []
+    /// View › Layout, which holds the layout editor's item.
+    private let layoutMenu: BrowserMacLayoutMenu
 
     // MARK: - Initializers
 
@@ -37,6 +45,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
         self.shell = shell
         self.shortcuts = shortcuts
         self.state = state
+        layoutMenu = BrowserMacLayoutMenu(shell: shell)
     }
 
     // MARK: - Actions - Installation
@@ -49,6 +58,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     func install() {
         let bar = BrowserMacMainMenu()
         bar.shell = shell
+        self.bar = bar
         applicationMenu(in: bar)
         for menu in ShortcutMenu.all {
             let items = submenu(String(localized: menu.title), in: bar)
@@ -58,6 +68,10 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
             }
             commands(menu.groups, in: items)
             if menu == .view {
+                if BrowserCommand.customizeLayout.isOffered(in: state) {
+                    layoutMenu.install(
+                        in: items, customize: commandItems.first { $0.command == .customizeLayout }?.item)
+                }
                 items.addItem(.separator())
                 standard(
                     String(localized: "Enter Full Screen"), #selector(NSWindow.toggleFullScreen(_:)), key: "f",
@@ -82,10 +96,8 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
         applicationItem(.stopAllAgents, in: app)
         NSApp.servicesMenu = submenu(String(localized: "Services"), in: app)
         app.addItem(.separator())
-        standard(String(localized: "Hide Crest"), #selector(NSApplication.hide(_:)), key: "h", in: app, target: NSApp)
-        standard(
-            String(localized: "Hide Others"), #selector(NSApplication.hideOtherApplications(_:)), key: "h",
-            modifiers: [.command, .option], in: app, target: NSApp)
+        givingWay(.hide, #selector(NSApplication.hide(_:)), in: app, target: NSApp)
+        givingWay(.hideOthers, #selector(NSApplication.hideOtherApplications(_:)), in: app, target: NSApp)
         standard(
             String(localized: "Show All"), #selector(NSApplication.unhideAllApplications(_:)), in: app, target: NSApp)
         app.addItem(.separator())
@@ -106,7 +118,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
         let pasteAsPlainText = NSMenuItem(
             title: String(localized: "Paste and Match Style"), action: #selector(pasteAsPlainText(_:)),
             keyEquivalent: "v")
-        pasteAsPlainText.image = NSImage(systemSymbolName: "clipboard", accessibilityDescription: nil)
+        pasteAsPlainText.show(symbol: "clipboard")
         pasteAsPlainText.target = self
         pasteAsPlainText.keyEquivalentModifierMask = [.command, .option, .shift]
         edit.addItem(pasteAsPlainText)
@@ -123,7 +135,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     private func windowMenu(in bar: NSMenu) {
         let window = submenu(String(localized: "Window"), in: bar)
-        standard(String(localized: "Minimize"), #selector(NSWindow.performMiniaturize(_:)), key: "m", in: window)
+        givingWay(.minimize, #selector(NSWindow.performMiniaturize(_:)), in: window)
         standard(String(localized: "Zoom"), #selector(NSWindow.performZoom(_:)), in: window)
         window.addItem(.separator())
         standard(
@@ -142,7 +154,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        if let command = item.representedObject as? ShortcutCommand {
+        if let command = item.representedObject as? BrowserCommand {
             item.state = shell.actions(for: command)?.isOn(command) == true ? .on : .off
             return shell.canPerform(command)
         }
@@ -162,6 +174,11 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     /// first (see `BrowserMacWindowUndo`), and otherwise as the responder
     /// AppKit would send it to validates and names it.
     private func validateUndo(_ item: NSMenuItem) -> Bool {
+        if let editor = layoutEditor {
+            let redoes = item.action == BrowserMacWindowUndo.redo
+            item.title = redoes ? String(localized: "Redo") : String(localized: "Undo")
+            return redoes ? editor.canRedo : editor.canUndo
+        }
         if let windowUndo = BrowserMacWindowUndo(item.action, in: NSApp.keyWindow) {
             item.title = windowUndo.title
             return true
@@ -176,14 +193,21 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
         return true
     }
 
+    /// The layout editor over the key browser window, whose own history
+    /// Edit › Undo and Redo take while it shows.
+    private var layoutEditor: BrowserLayoutEditorSession? {
+        guard NSApp.keyWindow is BrowserMacWindow else { return nil }
+        return shell.activeActions?.chrome.layoutEditor
+    }
+
     /// The Quit menu item, which may ask the person first.
     @objc private func quit(_ item: NSMenuItem) {
         shell.confirmPersonsQuit()
     }
 
     @objc private func runCommand(_ item: NSMenuItem) {
-        guard let command = item.representedObject as? ShortcutCommand else { return }
-        shell.perform(command)
+        guard let command = item.representedObject as? BrowserCommand else { return }
+        shell.perform(command, fromKeys: bar?.isMatchingKeys == true)
     }
 
     /// Edit › Undo: the window's own action when it comes first, and
@@ -198,7 +222,9 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     }
 
     private func undoOrRedo(_ item: NSMenuItem) {
-        if let windowUndo = BrowserMacWindowUndo(item.action, in: NSApp.keyWindow) {
+        if let editor = layoutEditor {
+            if item.action == BrowserMacWindowUndo.redo { editor.redo() } else { editor.undo() }
+        } else if let windowUndo = BrowserMacWindowUndo(item.action, in: NSApp.keyWindow) {
             windowUndo.perform()
         } else if let action = item.action {
             NSApp.sendAction(action, to: nil, from: item)
@@ -238,11 +264,11 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
     }
 
     private func refreshBindings() {
-        for (command, item, _) in commandItems {
-            let shortcut = shortcuts.shortcut(for: command)
-            item.keyEquivalent = shortcut.map { String($0.key.keyEquivalent.character) } ?? ""
-            item.keyEquivalentModifierMask = shortcut?.modifiers.appKitModifierFlags ?? []
+        for (shortcut, item) in givingWayItems {
+            let keys = shortcut.shortcut
+            item.setKeys(keys.map { shortcuts.commands(assignedTo: $0).isEmpty } == true ? keys : nil)
         }
+        for (command, item, _) in commandItems { item.setKeys(shortcuts.shortcut(for: command)) }
         refreshAlternates()
     }
 
@@ -275,7 +301,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
             let item = NSMenuItem(
                 title: String(localized: "Open Page in \(String(localized: engine.title))"),
                 action: #selector(movePage(_:)), keyEquivalent: "")
-            item.image = NSImage(systemSymbolName: "arrow.triangle.swap", accessibilityDescription: nil)
+            item.show(symbol: "arrow.triangle.swap")
             item.target = self
             item.representedObject = engine
             engineMoveItems.append(item)
@@ -315,7 +341,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     /// Adds an item for each command of `groups`, with a separator between
     /// one group and the next.
-    private func commands(_ groups: [[ShortcutCommand]], in menu: NSMenu) {
+    private func commands(_ groups: [[BrowserCommand]], in menu: NSMenu) {
         for (index, group) in groups.enumerated() {
             if index > 0 { menu.addItem(.separator()) }
             for command in group { self.command(command, in: menu) }
@@ -324,11 +350,11 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     /// Adds an item for `command`, named `title` or as the command names
     /// itself in menus.
-    private func command(_ command: ShortcutCommand, titled title: String? = nil, in menu: NSMenu) {
+    private func command(_ command: BrowserCommand, titled title: String? = nil, in menu: NSMenu) {
         if !commandMenus.contains(where: { $0 === menu }) { commandMenus.append(menu) }
         let title = title ?? String(localized: command.menuTitle ?? command.title)
         let item = NSMenuItem(title: title, action: #selector(runCommand(_:)), keyEquivalent: "")
-        item.image = NSImage(systemSymbolName: command.symbol, accessibilityDescription: nil)
+        item.show(symbol: command.symbol)
         item.target = self
         item.representedObject = command
         menu.addItem(item)
@@ -339,7 +365,7 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
         let item = NSMenuItem(
             title: String(localized: action.title), action: #selector(runApplicationAction(_:)),
             keyEquivalent: action.keyEquivalent)
-        item.image = action.symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+        item.show(action.symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) })
         item.target = self
         item.representedObject = action
         menu.addItem(item)
@@ -426,14 +452,23 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
         return menu
     }
 
+    /// Adds the item of keys the Mac gives to a command a person chose them
+    /// for.
+    private func givingWay(_ shortcut: FixedShortcut, _ action: Selector, in menu: NSMenu, target: AnyObject? = nil) {
+        let item = standard(String(localized: shortcut.title), action, in: menu, target: target)
+        givingWayItems.append((shortcut, item))
+    }
+
     /// Adds an item AppKit's responder chain answers, or `target` when given.
+    @discardableResult
     private func standard(
         _ title: String, _ action: Selector, key: String = "", modifiers: NSEvent.ModifierFlags = .command,
         in menu: NSMenu, target: AnyObject? = nil
-    ) {
+    ) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
         item.target = target
         item.keyEquivalentModifierMask = modifiers
         menu.addItem(item)
+        return item
     }
 }

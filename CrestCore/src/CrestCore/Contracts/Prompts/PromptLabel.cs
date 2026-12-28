@@ -48,16 +48,16 @@ public sealed class PromptLabel {
     /// Whose sign-in it is, on a platform that keeps sign-ins, over a
     /// connection that may keep it.
     public static readonly PromptLabel SignInKept = new(name: "signInKept",
-        text: "This sign-in belongs only to the %@ Space. Crest saves it only after the site accepts it.");
+        text: "This sign-in belongs only to the Space “%@”. Crest saves it only after the site accepts it.");
 
-    /// Whose sign-in it is, on a platform that keeps sign-ins, over a
-    /// connection that may not.
+    /// Whose sign-in it is, on a platform that keeps sign-ins, where this one
+    /// is not kept. `InsecureSignIn` says why over a connection that may not.
     public static readonly PromptLabel SignInNotKept = new(name: "signInNotKept",
-        text: "This sign-in belongs only to the %@ Space and cannot be saved because the connection is not protected by HTTPS.");
+        text: "This sign-in belongs only to the Space “%@”. Crest won’t save it.");
 
     /// Whose sign-in it is, on a platform that keeps no sign-ins. Only Windows
     /// shows these words.
-    public static readonly PromptLabel SignInScope = new(name: "signInScope", text: "This sign-in belongs only to the %@ Space.");
+    public static readonly PromptLabel SignInScope = new(name: "signInScope", text: "This sign-in belongs only to the Space “%@”.");
 
     /// That the server refused what the person answered before.
     public static readonly PromptLabel CredentialsRejected =
@@ -132,8 +132,8 @@ public sealed class PromptLabel {
     public static readonly PromptLabel RemovedFromGroup =
         new(name: "removedFromGroup", text: "%@ and its data are removed from every Space in this group.");
 
-    /// That removing it leaves only this Space, naming the extension, as
-    /// `BrowserExtensionSettingsPane.swift:82` says it. Not a String Catalog key.
+    /// That removing it leaves only this Space, naming the extension. Not a
+    /// String Catalog key.
     public static readonly PromptLabel RemovedFromSpace =
         new(name: "removedFromSpace", text: "%@ and its data are removed from this Space only.");
 

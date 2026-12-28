@@ -9,9 +9,7 @@ public sealed record CloudEntitlementChecked(long Attempt, bool Granted) : Cloud
     internal override List<CloudSyncStep> Steps(CloudSyncControl control) {
         if (!control.Current(Attempt)) return control.Finish();
         if (!Granted) {
-            control.Phase = CloudSyncPhase.Failed;
-            control.Problem = CloudSyncProblem.EntitlementMissing;
-            control.FailureMessage = null;
+            control.Fail(CloudSyncProblem.EntitlementMissing);
             control.Account = CloudAccountState.CouldNotDetermine;
             return control.Finish();
         }

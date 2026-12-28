@@ -27,7 +27,7 @@ r/CrestBrowser and Discord.
 ## Local setup
 
 1. Install Xcode with SDKs supporting the macOS 15.0 and iOS 26.1 deployment targets. `swift-format` ships with Xcode; the checks call it through `xcrun`.
-2. Install [mise](https://mise.jdx.dev); building in Xcode needs it too, since the core's build phases run through `Config/mise-run.sh`, which gives them mise's Python. It pins every other tool: the .NET SDK in `global.json`, and Node.js, Python, ripgrep and XcodeGen in `.config/mise/config.toml`.
+2. Install [mise](https://mise.jdx.dev); building in Xcode needs it too, since the core's build phases run through `Config/mise-run.sh`, which gives them mise's Python. It pins every other tool: the .NET SDK in `global.json`, and Node.js, Python, Rust and XcodeGen in `.config/mise/config.toml`.
 3. From the repository root, run `mise trust`, then `mise install`. If your shell sets `CARGO_HOME` or `RUSTUP_HOME`, also set mise's `rust.cargo_home` and `rust.rustup_home` settings to the same folders in your global mise config: Xcode's build phases don't see your shell's variables, and the core build needs mise's Rust when it compiles the content filter from source.
 4. Run `mise run bootstrap`. It generates the contract sources, which the repository does not track, and the Xcode project. Run it again after pulling or switching branches; building the core also regenerates the contract sources.
 
@@ -41,7 +41,7 @@ r/CrestBrowser and Discord.
 
 On Windows, tasks run in Git Bash, which Git for Windows installs: put its `bin` directory ahead of `C:\Windows\System32` on `PATH`, so mise does not start WSL's `bash.exe` instead. Working inside WSL is working on Linux, where every task but the native Windows ones runs.
 
-A task file is also an ordinary script, so a build without mise on its PATH, such as MSBuild or a self-hosted engine builder, runs it by its path. `.config/mise/lib/` holds only the Python modules the tasks share, which have no command line of their own (a task is theirs, as `version` is `crest_version.py`'s); code only one task runs lives in that task. `desktop:snapshots` and `desktop:parity` are Node and Swift tasks, whose `//MISE` and `//USAGE` lines do the same; mise keeps a `.swift` extension in a task's name, so `desktop:parity` is its alias. `.config/mise/tests/` holds the tasks' tests. Some task and library files are engine or content filter inputs, so any edit to one, even a comment, or a move needs a new engine or filter published: see [`CrestEngines/Chromium/README.md`](CrestEngines/Chromium/README.md) and [`CrestCore/native/ContentFilter/README.md`](CrestCore/native/ContentFilter/README.md).
+A task file is also an ordinary script, so a build without mise on its PATH, such as MSBuild or a self-hosted engine builder, runs it by its path. `.config/mise/lib/` holds only the Python modules the tasks share, which have no command line of their own (a task is theirs, as `version` is `crest_version.py`'s); code only one task runs lives in that task. `desktop:parity` is a Swift task, whose `//MISE` lines do the same; mise keeps a `.swift` extension in a task's name, so `desktop:parity` is its alias. `.config/mise/tests/` holds the tasks' tests. Some task and library files are engine or content filter inputs, so any edit to one, even a comment, or a move needs a new engine or filter published: see [`CrestEngines/Chromium/README.md`](CrestEngines/Chromium/README.md) and [`CrestCore/native/ContentFilter/README.md`](CrestCore/native/ContentFilter/README.md).
 
 The desktop shell for Windows and Linux lives in `CrestDesktop/`: its
 interface is TypeScript and Svelte, drawn inside Crest's Chromium. Working on
@@ -115,11 +115,13 @@ ideas, user questions, and compatibility experiences before they become
 actionable engineering work. Use GitHub Issues for reproducible bugs and
 concrete outcomes. The public
 [Crest Roadmap project](https://github.com/orgs/crest-browser/projects/1) and
-release milestones summarize planned work. Only the maintainer adds items to
-them: opening an issue or a pull request doesn't put it on the roadmap or
-commit to building it. [The roadmap](Documentation/ROADMAP.md)
-is generated from public GitHub issues with `mise run roadmap --write`.
-The renderer updates only its marked section, preserving the platform notes.
+release milestones summarize planned work. Every open issue appears on the
+project, and new ones start under **Not reviewed**. That section is not a plan:
+only the maintainer moves an issue into a planned section or a release, so
+opening an issue or a pull request doesn't commit to building it.
+[The roadmap](Documentation/ROADMAP.md) is generated from public GitHub issues
+with `mise run roadmap --write`. The renderer updates only its marked section,
+preserving the platform notes.
 
 See [SUPPORT.md](SUPPORT.md) for reporting routes and
 [GOVERNANCE.md](GOVERNANCE.md) for the current ownership and decision model.
@@ -132,7 +134,6 @@ See [SUPPORT.md](SUPPORT.md) for reporting routes and
 - Keep build products, diagnostic captures, audit reports, submission packets, user state, credentials, signing exports, and local environment files out of Git. Documentation should help public users and contributors; keep private planning and machine-specific instructions local.
 - Do not add task-specific Markdown results or closeout reports, including under Documentation, or upload them as release or issue attachments. Summarize validation in the task or issue discussion. Keep necessary local evidence outside the checkout; maintained docs should describe lasting behavior and instructions, not dated test totals or cleanup narratives.
 - Keep personal editor and coding-assistant state local. The tracked exceptions are the root `AGENTS.md` and the `crest-contribution` skill; `lint:public-source` rejects everything else.
-- Do not enable the managed iOS default-browser entitlement until Apple approves it for the Crest App ID.
 
 ## AI-assisted contributions
 

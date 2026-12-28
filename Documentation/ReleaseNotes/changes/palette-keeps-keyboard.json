@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "palette-keeps-keyboard-while-open",
+      "category": "fixed",
+      "message": "Typing as the command palette opens goes to the palette, even when a page finishes loading behind it. Thanks to Marcel Ruhf (@marcelruhf).",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "start-page-takes-keyboard-back-from-palette",
+      "category": "fixed",
+      "message": "Closing the command palette on a Start Page returns the keyboard to the Start Page’s search field. Thanks to Marcel Ruhf (@marcelruhf).",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "tab-switch-leaves-other-windows-keyboard",
+      "category": "fixed",
+      "message": "A tab or Space change in one window no longer interrupts what you are typing in another. Thanks to Marcel Ruhf (@marcelruhf).",
+      "platforms": ["mac"]
+    }
+  ]
+}

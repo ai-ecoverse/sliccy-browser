@@ -11,6 +11,11 @@ struct MobileBrowserPresentation: Equatable, Sendable {
     /// The narrowest window that keeps its sidebar beside the page.
     static let regularMinimumWidth: CGFloat = 600
 
+    /// The shortest phone window laid out as a regular one. An iPhone on its
+    /// side is as wide as one but far shorter; iPhone Duo's inner display is
+    /// taller than this whichever way it is held.
+    static let regularMinimumPhoneHeight: CGFloat = 500
+
     static let compact: MobileBrowserPresentation = MobileBrowserPresentation(
         name: "compact",
         presentsPageOverTabViewer: true,
@@ -57,18 +62,19 @@ struct MobileBrowserPresentation: Equatable, Sendable {
         name: "regular",
         presentsPageOverTabViewer: false,
         overlayTopPadding: MobileBrowserRootLayout.regularOverlayTopPadding,
-        // A regular window shows the page beside its sidebar already.
         selectsTab: { _ in },
         placesSidebarForTabViewer: { _ in },
         preparesForLockedSpace: { $0.keepLockedSpaceBesidePage() },
         adaptsNavigation: { $0.leaveNarrowWidth() },
         togglesSidebar: { $0.toggleRegularSidebar(reduceMotion: $1) },
-        // A docked sidebar shows the list where it stands; a hidden one
-        // floats in with it.
+        // A docked sidebar shows the list where it stands, as cards on their
+        // own half do; a hidden one floats in with it, and a window with none
+        // takes it as a sheet.
         presentsList: { content, surface in
-            if !content.navigation.regularSidebarIsDocked {
-                content.showRegularSidebar()
+            if content.model.windowLayout.current?.libraryStandsAlone == true {
+                return content.presentListSheet(surface)
             }
+            content.showHiddenRegularSidebar()
             content.navigation.utilityPresentation.present(surface)
         },
         beginsNewTab: { content in
@@ -83,10 +89,15 @@ struct MobileBrowserPresentation: Equatable, Sendable {
                 content.model.pages.keepPageReady()
             }
         },
+        // A docked sidebar holds the address where it stands; a hidden one
+        // floats in with it, unless the window keeps its address elsewhere.
         opensLocation: { content in
-            // A floating sidebar shows the field the palette grows from, and
-            // goes away with it. One that would dock stays out of the way.
-            if BrowserSidebarPresentation.revealed == .floating { content.showRegularSidebar() }
+            // One that would come back docked stays out of the way.
+            if BrowserSidebarPresentation.revealed == .floating,
+                content.model.windowLayout.current?.sidebarHoldsAddress != false
+            {
+                content.showHiddenRegularSidebar()
+            }
             if content.showsStartPage {
                 content.focusStartPageCommandPalette()
             } else {
@@ -153,12 +164,11 @@ struct MobileBrowserPresentation: Equatable, Sendable {
 
     // MARK: - Actions - Sizing
 
-    /// The size a window of `availableWidth` points is.
-    static func fitting(availableWidth: CGFloat) -> MobileBrowserPresentation {
-        if availableWidth >= regularMinimumWidth {
-            return .regular
-        }
-        return .compact
+    /// The size a window with `availableSize` clear of the safe area is, the
+    /// keyboard's room included.
+    static func fitting(_ availableSize: CGSize, isPhone: Bool) -> MobileBrowserPresentation {
+        guard availableSize.width >= regularMinimumWidth else { return .compact }
+        return isPhone && availableSize.height < regularMinimumPhoneHeight ? .compact : .regular
     }
 
     // MARK: - Actions - Page
@@ -175,13 +185,11 @@ struct MobileBrowserPresentation: Equatable, Sendable {
         return preferenceIsEnabled
     }
 
-    /// Only the phone's docked, full-screen page uses WebKit's obscured-inset
-    /// contract. Floating sidebars and tablet cards retain their safe area.
-    func usesEdgeToEdgeWebViewport(
-        isPhone: Bool,
-        sidebarPresentation: BrowserSidebarPresentation
-    ) -> Bool {
-        isPhone && presentsPageOverTabViewer && sidebarPresentation == .docked
+    /// Only a narrow window's docked, full-screen page uses WebKit's
+    /// obscured-inset contract. Floating sidebars and a wide window's cards
+    /// retain their safe area.
+    func usesEdgeToEdgeWebViewport(sidebarPresentation: BrowserSidebarPresentation) -> Bool {
+        presentsPageOverTabViewer && sidebarPresentation == .docked
     }
 
     // MARK: - Actions - Navigation

@@ -248,32 +248,11 @@ final class BrowserCloudSyncController {
             CloudStepFailed(attempt: step.attempt, step: step.kind, message: message, observedCloudRecords: observed))
     }
 
-    private func report(_ status: BrowserCloudSyncStatus, attempt: Int64) async {
-        let (report, message): (CloudTransportReport, String?) =
-            switch status {
-            case .stopped: (.stopped, nil)
-            case .syncing: (.syncing, nil)
-            case .idle: (.idle, nil)
-            case .pausedForAccountConfirmation: (.pausedForAccountConfirmation, nil)
-            case .failed(let message): (.failed, message)
-            }
+    private func report(_ news: BrowserCloudTransportNews, attempt: Int64) async {
         await run(
             CloudTransportReported(
-                attempt: attempt, report: report, message: message, recordCount: 0, requiresAppUpdate: false))
-    }
-
-    private func report(_ activity: BrowserCloudSyncActivity, attempt: Int64) async {
-        let (report, count, needsUpdate): (CloudTransportReport, Int, Bool) =
-            switch activity {
-            case .fetched(let count): (.fetched, count, false)
-            case .uploaded(let count): (.uploaded, count, false)
-            case .accountChanged: (.accountChanged, 0, false)
-            case .skippedRecords(let count, let needsUpdate): (.skippedRecords, count, needsUpdate)
-            case .cloudDataRemoved: (.cloudDataRemoved, 0, false)
-            }
-        await run(
-            CloudTransportReported(
-                attempt: attempt, report: report, message: nil, recordCount: count, requiresAppUpdate: needsUpdate))
+                attempt: attempt, report: news.report, message: news.message, recordCount: news.recordCount,
+                requiresAppUpdate: news.requiresAppUpdate))
     }
 
     // MARK: - Actions - Core
@@ -392,9 +371,9 @@ extension BrowserCloudSyncController: CloudSyncStepPerformer {
         let created: any BrowserCloudSyncTransport
         do {
             guard let transportFactory else { throw BrowserCloudSyncError.remoteChangeNotApplied("No transport.") }
-            created = try transportFactory.makeTransport(
-                statusHandler: { [weak self] status in await self?.report(status, attempt: attempt) },
-                activityHandler: { [weak self] activity in await self?.report(activity, attempt: attempt) })
+            created = try transportFactory.makeTransport { [weak self] news in
+                await self?.report(news, attempt: attempt)
+            }
         } catch {
             return failed(step, error, observed: nil)
         }

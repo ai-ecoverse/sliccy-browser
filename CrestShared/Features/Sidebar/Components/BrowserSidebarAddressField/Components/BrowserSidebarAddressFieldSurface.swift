@@ -18,7 +18,8 @@ struct BrowserSidebarAddressFieldSurface: ViewModifier {
     var progressProvider: (@MainActor () -> Double)? = nil
     let isLoading: Bool
     let isEditing: Bool
-    var branding: SpaceBranding? = nil
+    /// The accent of the Space the field belongs to.
+    var ownAccent: BrandColor? = nil
     /// What a click on the surface means where nothing inside the field takes
     /// it, such as the band above and below a one-line address. Nil leaves
     /// the surface inert, as a picture of the field is.
@@ -28,10 +29,11 @@ struct BrowserSidebarAddressFieldSurface: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     @Environment(\.spaceChromeAccent) private var spaceAccent
+    @Environment(\.browserAddressFieldDrawsSurface) private var drawsSurface
 
-    private var appearance: BrowserAddressAppearance { BrowserDeviceAppearanceStore.shared.address }
+    private var appearance: AddressAppearanceModel { BrowserDeviceAppearanceStore.shared.address }
     private var accent: Color {
-        appearance.color?.color ?? spaceAccent ?? (branding?.primaryColor ?? SpaceBranding.fallbackColor).color
+        appearance.color?.color ?? spaceAccent ?? (ownAccent ?? SpaceBranding.fallbackColor).color
     }
 
     private var fieldShape: RoundedRectangle {
@@ -47,14 +49,16 @@ struct BrowserSidebarAddressFieldSurface: ViewModifier {
                 .padding(.trailing, metrics.horizontalPadding)
         )
         .background {
-            activating(layers)
+            if drawsSurface {
+                activating(layers)
+            }
         }
         .overlay {
             fieldShape
                 .strokeBorder(
                     isEditing
                         ? (appearance.usesAccentWhenEditing ? accent : metrics.editingRingColor)
-                        : accent.opacity(BrowserTabAppearance.intensity(appearance.border)),
+                        : accent.opacity(AppearanceNumber.addressBorder.bounded(appearance.border)),
                     lineWidth: appearance.border > 0 || appearance.usesAccentWhenEditing
                         ? max(1, metrics.editingRingWidth) : metrics.editingRingWidth,
                     antialiased: true
@@ -62,6 +66,7 @@ struct BrowserSidebarAddressFieldSurface: ViewModifier {
                 // The ring is drawn over the field's edge; a click there is
                 // the surface's.
                 .allowsHitTesting(false)
+                .opacity(drawsSurface ? 1 : 0)
         }
     }
 
@@ -70,7 +75,7 @@ struct BrowserSidebarAddressFieldSurface: ViewModifier {
         ZStack(alignment: .leading) {
             CrestSurfaceLayer(shape: fieldShape)
             if !reduceTransparency {
-                fieldShape.fill(accent.opacity(BrowserTabAppearance.intensity(appearance.fill) * 0.4))
+                fieldShape.fill(accent.opacity(AppearanceNumber.addressFill.bounded(appearance.fill) * 0.4))
             }
             BrowserAddressFieldLoadingFill(
                 shape: fieldShape,
@@ -148,7 +153,7 @@ extension View {
         progressProvider: (@MainActor () -> Double)? = nil,
         isLoading: Bool,
         isEditing: Bool,
-        branding: SpaceBranding? = nil,
+        ownAccent: BrandColor? = nil,
         activate: (() -> Void)? = nil
     ) -> some View {
         modifier(
@@ -159,7 +164,7 @@ extension View {
                 progressProvider: progressProvider,
                 isLoading: isLoading,
                 isEditing: isEditing,
-                branding: branding,
+                ownAccent: ownAccent,
                 activate: activate
             )
         )

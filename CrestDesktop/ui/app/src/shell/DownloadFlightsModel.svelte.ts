@@ -3,7 +3,6 @@ import { untrack } from "svelte";
 import { type DownloadState, WindowChromeLabel } from "@crest/contracts";
 
 import { Timed } from "../animation/Timed";
-import type { Downloads } from "../Downloads.svelte";
 import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
 import { WindowNotices } from "../WindowNotices";
 import type { FlightPath } from "./FlyingFileModel.svelte";
@@ -16,8 +15,6 @@ export interface DownloadFlightsSource {
     readonly profileId: string | null;
     readonly shows: boolean;
     readonly utilities: UtilityPresentation | null;
-    readonly completionProfileId: string | null;
-    readonly files: Downloads | null;
 }
 
 /** One active file flying along an arc. */
@@ -48,18 +45,13 @@ export class DownloadFlightsModel {
 
     private readonly source: DownloadFlightsSource;
     private readonly opened: number;
-    private seen: Map<string, boolean> | null;
-    private completionKey: string | null = null;
+    private seen: ReadonlySet<string> | null;
 
     /** The files currently flying toward the control. */
     public flights = $state.raw<readonly DownloadFlight[]>([]);
 
-    /** The records we are watching, with progress reports coalesced by identity and phase. */
-    private readonly downloadChanges = $derived.by(() =>
-        this.source.downloads.map((download) => `${download.id}:${download.phase.isComplete}`).join(),
-    );
-
-    private readonly completionProfile = $derived.by(() => this.source.completionProfileId);
+    /** The records we are watching, which a progress report leaves as they are. */
+    private readonly downloadIds = $derived.by(() => this.source.downloads.map((download) => download.id).join());
 
     /** One live-region update for each batch of flights. */
     public announcement = $state(0);
@@ -79,10 +71,6 @@ export class DownloadFlightsModel {
 
         $effect(() => this.observeDownloads());
         $effect(() => {
-            void this.completionProfile;
-            return () => this.clearCompletion();
-        });
-        $effect(() => {
             if (Timed.reducesMotion()) untrack(() => (this.flights = []));
         });
     }
@@ -98,22 +86,20 @@ export class DownloadFlightsModel {
     }
 
     private observeDownloads(): void {
-        void this.downloadChanges;
+        void this.downloadIds;
         untrack(() => {
             const downloads = this.source.downloads;
             const before = this.seen;
-            this.seen = new Map(downloads.map((download) => [download.id, download.phase.isComplete]));
-            if (!before) return;
+            this.seen = new Set(downloads.map((download) => download.id));
+            if (!before || !this.source.shows || !document.hasFocus()) return;
 
-            const recent = downloads.filter(
+            const arrived = downloads.filter(
                 (download) =>
+                    !before.has(download.id) &&
                     download.profileId === this.source.profileId &&
                     download.createdAt.getTime() >= this.opened - DownloadFlightsModel.startedSlackMs,
             );
-            if (this.source.shows && document.hasFocus())
-                this.showArrivals(recent.filter((download) => !before.has(download.id)));
-            const finished = recent.find((download) => download.phase.isComplete && before.get(download.id) !== true);
-            if (finished) this.showCompletion(finished);
+            this.showArrivals(arrived);
         });
     }
 
@@ -121,38 +107,15 @@ export class DownloadFlightsModel {
         if (!arrived.length) return;
         const path = this.pathFor();
         if (!path) {
-            WindowNotices.shared.post({ message: this.startedLabel, symbol: "arrow.down.circle" });
+            // One that already finished has said so.
+            if (arrived.some((download) => !download.phase.isComplete))
+                WindowNotices.shared.post({ message: this.startedLabel, symbol: "arrow.down.circle" });
             return;
         }
         this.announcement++;
         this.flights = [...this.flights, ...arrived.map((download) => ({ id: download.id, path }))].slice(
             -DownloadFlightsModel.maximumVisible,
         );
-    }
-
-    private showCompletion(download: DownloadState): void {
-        if (download.profileId !== this.source.completionProfileId) return;
-        const { files } = this.source;
-        this.completionKey = download.id;
-        WindowNotices.shared.post({
-            key: download.id,
-            message: WindowChromeLabel.downloadFinished.text.replace("{0}", () => download.filename),
-            symbol: "checkmark.circle.fill",
-            action:
-                files && download.destination
-                    ? {
-                          title: WindowChromeLabel.openFinishedDownload.text,
-                          perform: () => {
-                              if (download.profileId === this.source.completionProfileId) files.openFile(download.id);
-                          },
-                      }
-                    : undefined,
-        });
-    }
-
-    private clearCompletion(): void {
-        if (this.completionKey) WindowNotices.shared.dismiss(this.completionKey);
-        this.completionKey = null;
     }
 
     /** The Mac targets the actual Common Lists control when the drawer is on screen. */

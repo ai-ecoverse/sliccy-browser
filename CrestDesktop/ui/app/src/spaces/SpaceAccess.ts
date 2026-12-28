@@ -3,7 +3,6 @@ import { createSubscriber } from "svelte/reactivity";
 import {
     BeginUnlockingSpace,
     FinishUnlockingSpace,
-    LockSpace,
     SpaceAccessLabel,
     SpaceQuestionLabel,
     type SpaceState,
@@ -44,7 +43,7 @@ export class SpaceAccess {
         null;
 
     /** Shells that answered unavailable while trying to protect a Space. */
-    private readonly unavailable = new WeakSet<Pick<ShellTransport, "verifyOwner">>();
+    private readonly unavailable = new WeakSet<ShellTransport>();
 
     // #endregion
 
@@ -65,9 +64,10 @@ export class SpaceAccess {
 
     // #region Actions - Grants
 
-    /** Whether the Space requires a grant the core has not published for it. */
+    /** Whether this process may not show the Space, as the core now holds it. A view can keep an older copy. */
     public isLocked(core: CrestCore, space: SpaceState): boolean {
-        return space.settings.requiresAuthentication && core.state.spaceAccess.get(space.id)?.isUnlocked !== true;
+        const held = [...core.state.workspaces.values()].flatMap((workspace) => workspace.spaces.get(space.id) ?? []);
+        return (held.length > 0 ? held : [space]).some((current) => current.isLocked);
     }
 
     /** Whether the core is waiting for owner verification, optionally for this Space. */
@@ -79,7 +79,7 @@ export class SpaceAccess {
     /** The last unsuccessful unlock's message, or the setup instructions where the window has no shell. */
     public useAccessFailure(session: Session, spaceId: string): string | null {
         this.trackPresentation();
-        if (!this.verifier(session)) return SpaceAccessLabel.setUpWindowsHello.text;
+        if (!session.shell) return SpaceAccessLabel.setUpWindowsHello.text;
         return this.failure?.spaceId === spaceId ? this.failure.reason.text : null;
     }
 
@@ -92,7 +92,7 @@ export class SpaceAccess {
     /** Why this window cannot offer to protect a Space. */
     public useProtectionUnavailable(session: Session): string | null {
         this.trackPresentation();
-        const verifier = this.verifier(session);
+        const verifier = session.shell;
         return !verifier || this.unavailable.has(verifier) ? SpaceAccessLabel.setUpWindowsHello.text : null;
     }
 
@@ -113,7 +113,7 @@ export class SpaceAccess {
     /** Verifies first, then sends the protection choice for the same profile the prompt named. */
     public async protectSpace(session: Session, action: VerifySpaceProtection): Promise<void> {
         if (this.pending || this.isAuthenticating(session.core)) return;
-        const verifier = this.verifier(session);
+        const verifier = session.shell;
         if (!verifier || this.unavailable.has(verifier)) {
             WindowNotices.shared.postFailure(SpaceAccessLabel.setUpWindowsHello.text);
             return;
@@ -134,7 +134,6 @@ export class SpaceAccess {
             }
             if (space.settings.requiresAuthentication) return;
             await session.core.send(action.intent);
-            await session.core.send(LockSpace({ spaceId: action.spaceId }));
         } catch {
             WindowNotices.shared.postFailure(action.failureMessage);
         } finally {
@@ -152,7 +151,7 @@ export class SpaceAccess {
         const { core } = session;
         if (!this.isLocked(core, space)) return true;
         if (this.pending) return false;
-        const verifier = this.verifier(session);
+        const verifier = session.shell;
         if (!verifier) {
             this.setFailure(space.id, SpaceAccessLabel.setUpWindowsHello);
             return false;
@@ -168,7 +167,7 @@ export class SpaceAccess {
     private async unlock(
         session: Session,
         space: SpaceState,
-        verifier: Pick<ShellTransport, "verifyOwner">,
+        verifier: ShellTransport,
         signal: AbortSignal,
         reason?: string,
         relockedMessage?: string,
@@ -183,7 +182,7 @@ export class SpaceAccess {
             this.setFailure(space.id, SpaceAccessLabel.authenticationUnavailable);
             return false;
         }
-        if (!this.isAuthenticating(core, space.id)) return core.state.spaceAccess.get(space.id)?.isUnlocked === true;
+        if (!this.isAuthenticating(core, space.id)) return !this.isLocked(core, space);
         const result = await this.verify(
             verifier,
             reason ?? this.format.format(SpaceQuestionLabel.unlockReason.text, [space.settings.name]),
@@ -215,10 +214,6 @@ export class SpaceAccess {
 
     // #region Actions - Verification
 
-    private verifier(session: Session): Pick<ShellTransport, "verifyOwner"> | null {
-        return session.shell ?? session.engine?.shellStandIn ?? null;
-    }
-
     private beginVerification(session: Session, spaceId: string): AbortController {
         const cancel = new AbortController();
         this.pending = { session, spaceId, cancel };
@@ -233,7 +228,7 @@ export class SpaceAccess {
     }
 
     private async verify(
-        verifier: Pick<ShellTransport, "verifyOwner">,
+        verifier: ShellTransport,
         reason: string,
         signal: AbortSignal,
         unlock?: { readonly spaceId: string; readonly requestId: string },

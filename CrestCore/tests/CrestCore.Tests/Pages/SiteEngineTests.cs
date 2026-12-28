@@ -4,12 +4,16 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// Which engine a site's pages open on: the device store keeps the choices
 /// made in the persistent session, every other Space's choices live in
 /// memory, and a tab's page opens on the engine chosen for its site.
-public sealed partial class BrowserContractsTests {
+public sealed class SiteEngineTests {
     [Fact]
     public void AnEnginePreferenceSurvivesRelaunchAndAnUnavailableEngineWithoutStartingIt() {
         using var directory = new StorageDirectory();
@@ -45,12 +49,6 @@ public sealed partial class BrowserContractsTests {
 
     private static SiteOrigin? Origin(TabState tab) => tab.Url is { } url ? new WebAddress(url).Origin : null;
 
-    /// The engine of the `CreatePage` that opened `page`, by the binding that ran it.
-    private static EngineKind CreatedOn(Guid page, RecordingEngine chromium, RecordingEngine webKit) =>
-        chromium.Commands.OfType<CreatePage>().Any(command => command.PageId == page) ? EngineKind.Chromium
-        : webKit.Commands.OfType<CreatePage>().Any(command => command.PageId == page) ? EngineKind.WebKit
-        : throw new InvalidOperationException("No engine created the page.");
-
     [Fact]
     public void APageAnotherPageOpensRunsOnItsOpenersEngineWhateverItsSiteAndOnlyThePersonMovesIt() {
         var session = TwoSpaceSession();
@@ -73,7 +71,7 @@ public sealed partial class BrowserContractsTests {
         // A tab, Peek or window the page opens runs on WebKit, though the site it heads to chose Chromium.
         var tab = Guid.NewGuid();
         app.Send(new OpenTab(workspace, window, space, tab, new TabContent(signIn, View: null, Title: null), TabPlacement.Current,
-            AfterTabId: null, Shows: true));
+            AfterTabId: null, Shows: true, TabOpening.Beside));
         var opened = Guid.NewGuid();
         app.Send(new OpenPage(opened, workspace, space, tab, window, OpenerPageId: opener));
         var peek = Guid.NewGuid();

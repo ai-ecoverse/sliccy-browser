@@ -8,7 +8,7 @@ export class SidebarLiftReach {
     // #region Static Variables
 
     /** The window's sidebar: the shown Space's page, its Space tiles and the page row's cards. */
-    public static readonly sidebar = new SidebarLiftReach(".sidebar", true, false, true);
+    public static readonly sidebar = new SidebarLiftReach(".sidebar:not(.pins-place)", true, false, true);
 
     /** The Space manager's board: every presented Space's card, and no cards on show to join. */
     public static readonly board = new SidebarLiftReach(".space-board-cards", false, true, false);
@@ -43,6 +43,33 @@ export class SidebarLiftReach {
     // #endregion
 
     // #region Actions - Reading
+
+    /** The page of each Space a lift from `spaceId` reaches in `area`, by its Space. */
+    public pagesIn(area: HTMLElement, spaceId: string): ReadonlyMap<string, HTMLElement> {
+        if (!this.spansSpaces)
+            return new Map([[spaceId, area.querySelector<HTMLElement>(".space-page:not([aria-hidden])") ?? area]]);
+        const pages = [...area.querySelectorAll<HTMLElement>("[data-space-page]")];
+        return new Map(pages.map((page) => [page.dataset.spacePage ?? "", page]));
+    }
+
+    /**
+     * The row of cards a lift from `area` may join, or null for none: the
+     * window's own, or the practice's for a lift from the practice's sidebar.
+     */
+    public cardsBeside(area: HTMLElement): HTMLElement | null {
+        if (!this.joinsCards) return null;
+        const practice = area.closest("[data-practice-window]");
+        return practice
+            ? practice.querySelector(".page-columns")
+            : document.querySelector(".space-content-page.live .page-columns");
+    }
+
+    /** `page` and, where the window's layout stands its pinned tabs apart from it, what holds them. */
+    public static partsOf(page: Element): readonly Element[] {
+        const spaceId = SidebarLiftReach.spaceOf(page);
+        const pins = spaceId && page.ownerDocument.querySelector(`.pins-place[data-pins-of="${spaceId}"]`);
+        return pins ? [page, pins] : [page];
+    }
 
     /** The Space whose page holds `element`, or null outside a page tagged with its Space. */
     public static spaceOf(element: Element | null | undefined): string | null {

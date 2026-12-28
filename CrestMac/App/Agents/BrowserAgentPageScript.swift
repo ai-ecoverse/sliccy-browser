@@ -20,11 +20,15 @@ struct BrowserAgentPageScript {
         };
         """#
 
+    /// Reads a property of an element, as `BrowserPageTextScript` does.
+    private static let property = BrowserPageTextScript.property
+
     /// The page as an accessibility outline: each meaningful element's role,
     /// name and state with a uid, and the text between them, within a bound.
     /// A password field's value is never part of it.
     static let snapshot = Self(
-        source: state + #"""
+        source: state + "\n" + property + #"""
+
             const limit = 60000;
             const lines = [];
             let size = 0;
@@ -59,14 +63,16 @@ struct BrowserAgentPageScript {
               // A label's own words, not those of a control inside it, such as a menu's options.
               const own = (label) => [...label.childNodes].filter((child) => child.nodeType === Node.TEXT_NODE ||
                 (child.nodeType === Node.ELEMENT_NODE && !child.matches("input, select, textarea, button"))).map((child) => child.textContent).join(" ");
-              if (node.labels?.length) return clean([...node.labels].map(own).join(" "));
-              if (node.alt) return clean(node.alt);
+              const labels = property(node, "labels");
+              if (labels?.length) return clean([...labels].map(own).join(" "));
+              const alt = property(node, "alt");
+              if (alt) return clean(alt);
               if (["link", "button", "heading", "option", "tab", "menuitem", "cell", "columnheader", "listitem", "treeitem"].includes(role))
                 return clean(node.innerText ?? node.textContent);
-              return clean(node.title || node.placeholder || "");
+              return clean(property(node, "title") || property(node, "placeholder") || "");
             };
             const hidden = (node) => {
-              if (node.getAttribute("aria-hidden") === "true" || node.hidden) return true;
+              if (node.getAttribute("aria-hidden") === "true" || property(node, "hidden")) return true;
               if (node.checkVisibility) return !node.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
               const style = getComputedStyle(node);
               return style.display === "none" || style.visibility === "hidden";
@@ -92,10 +98,10 @@ struct BrowserAgentPageScript {
               if (name) parts.push(JSON.stringify(name));
               parts.push(`[uid=${uidOf(node)}]`);
               if (role === "heading") parts.push(`[level=${node.tagName.slice(1) || node.getAttribute("aria-level") || 2}]`);
-              if (node.disabled || node.getAttribute("aria-disabled") === "true") parts.push("[disabled]");
-              if (node.checked || node.getAttribute("aria-checked") === "true") parts.push("[checked]");
+              if (property(node, "disabled") || node.getAttribute("aria-disabled") === "true") parts.push("[disabled]");
+              if (property(node, "checked") || node.getAttribute("aria-checked") === "true") parts.push("[checked]");
               if (node.getAttribute("aria-expanded")) parts.push(`[expanded=${node.getAttribute("aria-expanded")}]`);
-              if (node.selected || node.getAttribute("aria-selected") === "true") parts.push("[selected]");
+              if (property(node, "selected") || node.getAttribute("aria-selected") === "true") parts.push("[selected]");
               if (node === document.activeElement) parts.push("[focused]");
               if (node.tagName === "A" && node.href) parts.push(`[href=${node.href.slice(0, 300)}]`);
               if (node.tagName === "INPUT" && node.type === "password") parts.push("[password]");

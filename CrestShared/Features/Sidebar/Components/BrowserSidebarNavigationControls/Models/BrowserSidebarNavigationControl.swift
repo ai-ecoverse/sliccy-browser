@@ -7,13 +7,13 @@ struct BrowserSidebarNavigationControl: Hashable, Sendable {
     // MARK: - Variables
 
     static let back = BrowserSidebarNavigationControl(
-        name: "back", systemImage: "chevron.left", accessibilityLabel: "Back",
-        accessibilityIdentifier: "browser-back-control", tooltip: "Back (⌘[)", emptyHistoryTitle: "No Earlier Pages",
+        name: "back", systemImage: "chevron.backward", accessibilityLabel: "Back",
+        accessibilityIdentifier: "browser-back-control", command: .back, emptyHistoryTitle: "No Earlier Pages",
         isAvailable: { $0.canGoBack() }, history: { $0.backHistory() }, navigate: { $0.goBack() },
         navigateToItem: { $0.goBackToHistoryItem($1) })
     static let forward = BrowserSidebarNavigationControl(
-        name: "forward", systemImage: "chevron.right", accessibilityLabel: "Forward",
-        accessibilityIdentifier: "browser-forward-control", tooltip: "Forward (⌘])",
+        name: "forward", systemImage: "chevron.forward", accessibilityLabel: "Forward",
+        accessibilityIdentifier: "browser-forward-control", command: .forward,
         emptyHistoryTitle: "No Later Pages",
         isAvailable: { $0.canGoForward() }, history: { $0.forwardHistory() }, navigate: { $0.goForward() },
         navigateToItem: { $0.goForwardToHistoryItem($1) })
@@ -23,9 +23,9 @@ struct BrowserSidebarNavigationControl: Hashable, Sendable {
     let accessibilityLabel: LocalizedStringResource
     let accessibilityIdentifier: String
 
-    /// The tooltip, with the keyboard equivalent every shell that has a
-    /// keyboard honors.
-    let tooltip: LocalizedStringResource
+    /// The command that walks this direction, whose name and keys the tooltip
+    /// shows.
+    let command: BrowserCommand
 
     let emptyHistoryTitle: LocalizedStringResource
 

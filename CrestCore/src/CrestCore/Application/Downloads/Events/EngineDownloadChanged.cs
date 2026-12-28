@@ -10,8 +10,8 @@ namespace CrestCore.Contracts;
 public sealed record EngineDownloadChanged(EngineDownload Download) : EngineDownloadEvent(Download) {
     #region Actions - Downloads
 
-    internal override void Apply(EngineDownloads engineDownloads, Engine engine, EngineDownloadTurn turn) {
-        if (engineDownloads.Track(engine, Download, turn.Changes, turn.Now) is not { } download) {
+    internal override void Apply(EngineDownloads engineDownloads, Engine engine, CoreTurn turn) {
+        if (engineDownloads.Track(engine, Download, turn) is not { } download) {
             turn.Issue(engine, new CancelEngineDownload(Download.ProfileId, Download.DownloadId));
             return;
         }

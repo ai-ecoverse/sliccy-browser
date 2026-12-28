@@ -5,26 +5,15 @@ import SwiftUI
 /// keeps the icon. Setup's Space page and a Space's appearance in Settings
 /// both show them under the Space's colors.
 struct BrowserSpacePalettePicker: View {
+    // MARK: - Static Variables
+
+    /// The presets as the core paints them, which never change.
+    private static let tiles = (try? CrestCore.answer(LookTiles()))?.palettes ?? []
+
     // MARK: - Variables
 
-    /// Whether the Space, or every Space the picker colors, wears a palette.
-    let isWorn: (BrowserSpacePalette) -> Bool
-    /// Gives the Space, or every Space the picker colors, a palette.
-    let choose: (BrowserSpacePalette) -> Void
-
-    // MARK: - Initializers
-
-    /// A picker for one Space's look.
-    init(branding: Binding<SpaceBranding>) {
-        isWorn = { $0.isWorn(by: branding.wrappedValue) }
-        choose = { branding.wrappedValue = $0.applying(to: branding.wrappedValue) }
-    }
-
-    /// A picker that colors as `choose` does, such as every Space setup makes.
-    init(isWorn: @escaping (BrowserSpacePalette) -> Bool, choose: @escaping (BrowserSpacePalette) -> Void) {
-        self.isWorn = isWorn
-        self.choose = choose
-    }
+    /// The look of the Space the picker colors.
+    @Binding var branding: SpaceBranding
 
     // MARK: - Actions - Drawing
 
@@ -39,17 +28,20 @@ struct BrowserSpacePalettePicker: View {
     }
 
     private var grid: some View {
-        LazyVGrid(
+        let worn = branding.choices.wornPalette
+        return LazyVGrid(
             columns: [GridItem(.adaptive(minimum: BrowserSpacePalettePickerMetrics.column), spacing: 6)], spacing: 6
         ) {
-            ForEach(BrowserSpacePalette.all) { palette in
+            ForEach(Self.tiles, id: \.palette) { tile in
+                let palette = tile.palette
                 CrestSelectableCard(
-                    isSelected: isWorn(palette), accessibilityLabel: Text(palette.title), density: .compact, tint: nil
+                    isSelected: palette == worn, accessibilityLabel: Text(palette.title),
+                    density: .compact, tint: nil
                 ) {
-                    choose(palette)
+                    branding = branding.edited(by: .paletteEdit(PaletteEdit(palette: palette)))
                 } content: {
                     VStack(spacing: CrestSpacing.extraSmall) {
-                        swatch(palette)
+                        swatch(tile)
                         Text(palette.title)
                             .font(.caption2)
                             .lineLimit(1)
@@ -65,12 +57,12 @@ struct BrowserSpacePalettePicker: View {
 
     /// A short sidebar in the palette's Background, its Accent a dot where a
     /// Space's icon sits.
-    private func swatch(_ palette: BrowserSpacePalette) -> some View {
+    private func swatch(_ tile: PaletteTilePaint) -> some View {
         RoundedRectangle(cornerRadius: BrowserSpacePalettePickerMetrics.cornerRadius, style: .continuous)
-            .fill(palette.backgroundFill.style)
+            .fill(tile.background.style)
             .overlay(alignment: .leading) {
                 Circle()
-                    .fill(palette.accentFill.style)
+                    .fill(tile.accent.style)
                     .frame(
                         width: BrowserSpacePalettePickerMetrics.accentDot,
                         height: BrowserSpacePalettePickerMetrics.accentDot

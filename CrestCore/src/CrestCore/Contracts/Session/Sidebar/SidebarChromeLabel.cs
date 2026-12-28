@@ -105,8 +105,9 @@ public sealed class SidebarChromeLabel {
     /// The placeholder and accessible name of a Split View header's rename field.
     public static readonly SidebarChromeLabel SplitViewName = new(name: "splitViewName", text: "Split View Name");
 
-    /// What assistive technologies call the sidebar's scroll-down bubble, as
-    /// `SidebarScrollAffordance` labels it.
+    /// What assistive technologies call the desktop sidebar's scroll-down
+    /// bubble. The Apple apps have none: there the shown tab waits as a pill at
+    /// the edge of the list it left by.
     public static readonly SidebarChromeLabel ShowMoreTabs = new(name: "showMoreTabs", text: "Show more tabs");
 
     /// What assistive technologies call the sidebar's resize handle, as
@@ -200,6 +201,18 @@ public sealed class SidebarChromeLabel {
     public static readonly SidebarChromeLabel SidePanelNeedsMainWindow = new(name: "sidePanelNeedsMainWindow",
         text: "Side panels open in the main window. Open this page there to use it.");
 
+    /// What letting a carried tab go on a part of a tab's row makes, as the
+    /// part, or the bubble under the carried tab, names it.
+    public static readonly SidebarChromeLabel DropMakesFolder = new(name: "dropMakesFolder", text: "New Folder");
+    public static readonly SidebarChromeLabel DropMakesSplit = new(name: "dropMakesSplit", text: "Split");
+    public static readonly SidebarChromeLabel DropJoinsSplit = new(name: "dropJoinsSplit", text: "Add to Split");
+
+    /// Where a tab dropped on the empty pinned tabs is pinned, in a bar and down
+    /// a side, as `BrowserPinnedTabsDropZone` says it.
+    public static readonly SidebarChromeLabel DropPinsInBar = new(name: "dropPinsInBar", text: "Drop here to pin");
+    public static readonly SidebarChromeLabel DropPinsInSide = new(name: "dropPinsInSide",
+        text: "Drop a tab here to pin it");
+
     /// Every label, in the order their wire tags count.
     public static IReadOnlyList<SidebarChromeLabel> All { get; } = [
         SavedTabsLabel, CollapsesSavedTabs, ExpandsSavedTabs, PrivateSpace, SpaceActions, HideSidebar, DockSidebar,
@@ -211,7 +224,8 @@ public sealed class SidebarChromeLabel {
         Tabs, PinnedTabs, Pinned, Loaded, NotLoaded, AddressAndSearch, Navigation,
         SidebarWidgets, ChooseSidebarWidget, SidebarWidgetChoice,
         CloseNamedTab, UnloadNamedTab, DeleteNamedTab, FolderActions, GroupActions,
-        CloseSidePanel, ExtensionSidePanel, ResizeSidePanel, SidePanelUnavailable, SidePanelNeedsMainWindow
+        CloseSidePanel, ExtensionSidePanel, ResizeSidePanel, SidePanelUnavailable, SidePanelNeedsMainWindow,
+        DropMakesFolder, DropMakesSplit, DropJoinsSplit, DropPinsInBar, DropPinsInSide
     ];
 
     #endregion

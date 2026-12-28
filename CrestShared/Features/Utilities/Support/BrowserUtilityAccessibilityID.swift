@@ -6,10 +6,6 @@ enum BrowserUtilityAccessibilityID {
         "\(component(for: surface))-utility-list"
     }
 
-    static func destination(_ surface: BrowserUtilitySurface) -> String {
-        "utility-destination-\(component(for: surface))"
-    }
-
     static func historyRow(_ id: UUID) -> String {
         "history-utility-row-\(id.uuidString.lowercased())"
     }

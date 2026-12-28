@@ -5,9 +5,9 @@ import type { DownloadRowWidth } from "./DownloadRowWidth.svelte";
 
 /**
  * One download row in the Downloads list, matching the Mac's
- * `BrowserUtilityDownloadRow` and `BrowserDownloadRowPresentation`: lays the
- * core's presentation out inline or stacked by the row's width, and asks the
- * core for its menus and its buttons' choices (`DownloadRowMenus`).
+ * `BrowserUtilityDownloadRow`: lays the core's presentation out inline or
+ * stacked by the row's width, and asks the core for its menus and its buttons'
+ * choices (`DownloadRowMenus`).
  */
 export class DownloadRowModel {
     // #region Variables

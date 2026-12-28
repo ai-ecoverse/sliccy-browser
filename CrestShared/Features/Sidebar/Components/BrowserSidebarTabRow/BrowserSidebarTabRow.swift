@@ -15,10 +15,17 @@ struct BrowserSidebarTabRow: View {
     /// Set by the container that nests this row inside a split group. See
     /// `BrowserSidebarTabRowConfiguration.isSplitGroupMember`.
     var isSplitGroupMember = false
+    /// The part of a split's one row the tab takes on a touch shell, or nil
+    /// for a row with the sidebar's width to itself. See
+    /// `BrowserSidebarTabRowConfiguration.splitShare`.
+    var splitShare: BrowserSidebarSplitShare? = nil
 
     @Environment(\.sidebarSpacePresentation) private var spacePresentation
     @Environment(\.sidebarRecycledRowOffset) private var recycledRowOffset
     @Environment(\.browserSidebarSelectionStage) private var selectionStage
+    /// The card the row draws itself as, where its list stands its tabs as
+    /// cards.
+    @Environment(\.browserTabCard) private var card
     @State private var isHovering = false
     @State private var renameRequest: BrowserTabRuntimeAssignment?
     @State private var iconRequest: BrowserTabRuntimeAssignment?
@@ -52,6 +59,7 @@ struct BrowserSidebarTabRow: View {
             )
         )
         .modifier(BrowserSidebarCarriedRow(tabID: tab.id))
+        .environment(\.browserDragCard, dragPicture)
         .onChange(of: runtimeAssignment) { _, assignment in
             // A list's cell that shows the next tab in the same place, as
             // when the tab above it closes, is still under the pointer: the
@@ -93,8 +101,19 @@ struct BrowserSidebarTabRow: View {
             isSelected: context.shows(tab.id),
             isLoaded: context.isLoaded(tab.id),
             isSplitGroupMember: isSplitGroupMember,
+            splitShare: splitShare,
+            card: card,
             spacePresentation: spacePresentation
         )
+    }
+
+    /// The whole card a drag carries, also from a pile, which shows a strip of
+    /// it. Nil for a row, whose drag draws its own.
+    private var dragPicture: BrowserDragCard? {
+        guard let card = card?.whole else { return nil }
+        return BrowserDragCard { [tab, context] in
+            BrowserSidebarTabRowPicture(tab: tab, context: context, card: card).frame(width: card.width)
+        }
     }
 
     private var hoverBinding: Binding<Bool> {
@@ -129,7 +148,7 @@ struct BrowserSidebarTabRow: View {
         // reorder also arrives here. Reject it rather than opening the tab that
         // was just moved.
         guard !sidebarInteraction.sidebarReorderState.suppressesActivation else { return }
-        context.select(tab.id)
+        context.press(tab.id)
     }
 
     private func beginRenaming() {
@@ -224,5 +243,6 @@ extension BrowserSidebarTabRow: @MainActor Equatable {
     /// SwiftUI compares a view's inputs: a list that redraws leaves them be.
     static func == (lhs: BrowserSidebarTabRow, rhs: BrowserSidebarTabRow) -> Bool {
         lhs.tab === rhs.tab && lhs.context == rhs.context && lhs.isSplitGroupMember == rhs.isSplitGroupMember
+            && lhs.splitShare == rhs.splitShare
     }
 }

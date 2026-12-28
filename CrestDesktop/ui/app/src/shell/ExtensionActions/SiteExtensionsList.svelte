@@ -4,6 +4,7 @@
     import { type ExtensionAction, SiteControlLabel, type SpaceState } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import type { Session } from "../../Session";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
@@ -90,8 +91,8 @@
                         class={["pin", action.pinned && "pinned"]}
                         aria-label={pin}
                         aria-pressed={action.pinned}
-                        title={pin}
                         onclick={() => void extensions.pin(action)}
+                        {@attach CommandTooltip.of(() => ({ title: pin }))}
                     >
                         <SymbolIcon name={action.pinned ? "pin.fill" : "pin"} role={glyphs.compactControl} />
                     </button>

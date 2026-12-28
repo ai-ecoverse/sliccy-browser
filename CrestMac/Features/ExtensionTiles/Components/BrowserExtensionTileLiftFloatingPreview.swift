@@ -60,6 +60,8 @@ struct BrowserExtensionTileLiftFloatingPreview: View {
                     value: isRevealing)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // The tile's place counts from the window's left edge in every language.
+        .environment(\.layoutDirection, .leftToRight)
         // The window behind this is transparent and click-through; this makes
         // certain nothing in the preview claims a hit test of its own.
         .allowsHitTesting(false)

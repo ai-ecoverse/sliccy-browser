@@ -29,7 +29,7 @@ struct BrowserSidebarNewTabRowMetrics: Equatable, Sendable {
     /// what a touch shell has no way to show.
     let showsHoverSurface: Bool
 
-    /// Whether the row carries its keyboard shortcut as a tooltip.
+    /// Whether the row names itself, with its keys, in a tooltip.
     ///
     /// A tooltip needs a pointer to rest still over the row before it appears,
     /// and the shortcut it names needs a keyboard to reach it.

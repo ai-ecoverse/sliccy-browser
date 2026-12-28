@@ -107,7 +107,7 @@ final class BrowserShortcutKeyboardLayoutTests: XCTestCase {
         ].compactMap { id, typedT in KeyboardLayout(id).map { ($0, typedT) } }
         try XCTSkipIf(layouts.isEmpty, "No keyboard layout with a ⌘ layer is installed")
         let store = BrowserShortcutStore()
-        let commands: [(Int, ShortcutModifiers, ShortcutCommand?)] = [
+        let commands: [(Int, ShortcutModifiers, BrowserCommand?)] = [
             (kVK_ANSI_T, [.command], .newTab), (kVK_ANSI_T, [.command, .shift], .reopenClosedTab),
             (kVK_ANSI_W, [.command], .closeTabOrWindow), (kVK_ANSI_N, [.command], .newWindow),
             (kVK_ANSI_L, [.command], .openLocation), (kVK_ANSI_R, [.command], .reloadPage),

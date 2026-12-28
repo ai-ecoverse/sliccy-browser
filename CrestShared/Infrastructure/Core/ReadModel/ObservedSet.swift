@@ -53,14 +53,6 @@ final class ObservedSet<Element: Hashable> {
 
     // MARK: - Actions - Changes
 
-    func insert(_ element: Element) {
-        update(joining: [element], leaving: [])
-    }
-
-    func remove(_ element: Element) {
-        update(joining: [], leaving: [element])
-    }
-
     /// Takes a whole new membership, announcing only the elements that joined
     /// or left.
     func replace(with newMembers: Set<Element>) {

@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "links-open-in-their-space-window",
+      "category": "fixed",
+      "message": "With a window for each Space, a link from another app now opens in the window that shows its Space, even when another Space's window was used last."
+    }
+  ]
+}

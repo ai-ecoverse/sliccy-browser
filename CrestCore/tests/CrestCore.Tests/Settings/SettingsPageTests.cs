@@ -4,118 +4,16 @@ using CrestCore.Native;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SettingsFixtures;
+
 namespace CrestCore.Tests;
 
-/// The Settings pages the core describes: which groups and rows each platform
-/// offers in order, what the engines and the operating system gate, that
-/// every commit a page carries changes its own row's value and no other, and
-/// that a group that resets together puts back exactly the rows that moved.
-public sealed partial class BrowserContractsTests {
-    #region Static Variables
-
-    public static TheoryData<string> SettingsPlatforms { get; } = [.. DevicePlatform.All.Select(platform => platform.Name)];
-
-    #endregion
-
-    #region Actions - Rows Each Platform Offers
-
-    [Fact]
-    public void MacGeneralAndTabsPagesOfferTheMacsRowsInOrder() {
-        using var device = SettingsDevice(DevicePlatform.Desktop);
-        TranslateAutomatically(device);
-
-        var general = SettingsPage(device, SettingsDestination.General);
-        AssertLayout([
-            (SettingsSection.DefaultBrowser, [SettingsItem.DefaultBrowser]),
-            (SettingsSection.Startup, [SettingsItem.StartupBehavior, SettingsItem.DefaultSpace]),
-            (SettingsSection.Translation, [SettingsItem.OffersTranslation, SettingsItem.AutomaticallyTranslates]),
-            (SettingsSection.TranslationLanguages, [SettingsItem.TranslationLanguages]),
-            (SettingsSection.Webpages, [SettingsItem.ChecksSpelling]),
-            (SettingsSection.PictureInPicture, [
-                SettingsItem.PictureInPicturePreview, SettingsItem.ShowsPictureInPictureBorder,
-                SettingsItem.UsesSquarePictureInPictureCorners, SettingsItem.AutomaticallyEntersPictureInPicture,
-                SettingsItem.FloatsVideoOnAppSwitch, SettingsItem.FloatsVideoOnDesktopSwitch, SettingsItem.FloatsMutedVideo,
-                SettingsItem.RedocksVideoOnFocus
-            ]),
-            (SettingsSection.Developer, [SettingsItem.AutomaticallyShowsDeveloperToolbar]),
-            (SettingsSection.Quitting, [SettingsItem.ConfirmsQuit])
-        ], general);
-        Assert.Equal(new SettingsFootnoteText(SettingsFootnote.TranslationLanguagesInSystemSettings),
-            Section(general, SettingsSection.TranslationLanguages).Footer);
-
-        AssertLayout([
-            (SettingsSection.NewTabs, [
-                SettingsItem.FocusesNewTabs, SettingsItem.FollowsMovedTabs, SettingsItem.NewTabPosition, SettingsItem.NewTabsJoinFolder
-            ]),
-            (SettingsSection.PinnedAndSavedTabs, [
-                SettingsItem.PinnedTabClose, SettingsItem.SavedTabClose, SettingsItem.UnloadedSavedTabsStay,
-                SettingsItem.SavedTabFaviconReturnsToSavedUrl
-            ]),
-            (SettingsSection.SplitView, [SettingsItem.SplitFocusFollowsMouse]),
-            (SettingsSection.Switching, [SettingsItem.ShowsRecentTabs]),
-            (SettingsSection.Tidy, [SettingsItem.TabTidying]),
-            (SettingsSection.SidebarWidgets, [SettingsItem.SidebarWidgets])
-        ], SettingsPage(device, SettingsDestination.Tabs));
-    }
-
-    [Fact]
-    public void IPhoneAndIPadGeneralAndTabsPagesOfferTheirRowsInOrder() {
-        using var device = SettingsDevice(DevicePlatform.Mobile);
-        TranslateAutomatically(device);
-
-        var general = SettingsPage(device, SettingsDestination.General);
-        AssertLayout([
-            (SettingsSection.DefaultBrowser, [SettingsItem.DefaultBrowser]),
-            (SettingsSection.Startup, [SettingsItem.StartsOnNewTab, SettingsItem.DefaultSpace]),
-            (SettingsSection.Sidebar, [SettingsItem.AllowsFloatingSidebar]),
-            (SettingsSection.Translation, [SettingsItem.OffersTranslation, SettingsItem.AutomaticallyTranslates]),
-            (SettingsSection.TranslationLanguages, [SettingsItem.TranslationLanguages])
-        ], general);
-        Assert.Equal(new SettingsFootnoteText(SettingsFootnote.TranslationLanguagesInTranslateApp),
-            Section(general, SettingsSection.TranslationLanguages).Footer);
-
-        AssertLayout([
-            (SettingsSection.NewTabs, [
-                SettingsItem.FocusesNewTabs, SettingsItem.FollowsMovedTabs, SettingsItem.NewTabPosition, SettingsItem.NewTabsJoinFolder
-            ]),
-            (SettingsSection.PinnedAndSavedTabs, [SettingsItem.PinnedTabClose, SettingsItem.SavedTabClose, SettingsItem.UnloadedSavedTabsStay]),
-            (SettingsSection.Tidy, [SettingsItem.TabTidying]),
-            (SettingsSection.SidebarWidgets, [SettingsItem.SidebarWidgets])
-        ], SettingsPage(device, SettingsDestination.Tabs));
-    }
-
-    [Fact]
-    public void WindowsGeneralAndTabsPagesOfferOnlyTheRowsItsInterfaceHasBuilt() {
-        using var device = SettingsDevice(DevicePlatform.Windows);
-        TranslateAutomatically(device);
-
-        AssertLayout([
-            (SettingsSection.DefaultBrowser, [SettingsItem.DefaultBrowser]),
-            (SettingsSection.Startup, [SettingsItem.StartupBehavior, SettingsItem.DefaultSpace]),
-            (SettingsSection.Webpages, [SettingsItem.ChecksSpelling]),
-            (SettingsSection.PictureInPicture, [
-                SettingsItem.AutomaticallyEntersPictureInPicture, SettingsItem.FloatsMutedVideo, SettingsItem.RedocksVideoOnFocus
-            ]),
-            (SettingsSection.Developer, [SettingsItem.AutomaticallyShowsDeveloperToolbar]),
-            (SettingsSection.Quitting, [SettingsItem.ConfirmsQuit])
-        ], SettingsPage(device, SettingsDestination.General));
-
-        AssertLayout([
-            (SettingsSection.NewTabs, [
-                SettingsItem.FocusesNewTabs, SettingsItem.FollowsMovedTabs, SettingsItem.NewTabPosition, SettingsItem.NewTabsJoinFolder
-            ]),
-            (SettingsSection.PinnedAndSavedTabs, [
-                SettingsItem.PinnedTabClose, SettingsItem.SavedTabClose, SettingsItem.UnloadedSavedTabsStay,
-                SettingsItem.SavedTabFaviconReturnsToSavedUrl
-            ]),
-            (SettingsSection.SplitView, [SettingsItem.SplitFocusFollowsMouse]),
-            (SettingsSection.Switching, [SettingsItem.ShowsRecentTabs]),
-            (SettingsSection.SidebarWidgets, [SettingsItem.ShowsNowPlaying])
-        ], SettingsPage(device, SettingsDestination.Tabs));
-    }
-
-    #endregion
-
+/// The Settings pages the core describes: what the engines and the operating
+/// system gate, that every commit a page carries changes its own row's value
+/// and no other, and that a group that resets together puts back exactly the
+/// rows that moved.
+public sealed class SettingsPageTests {
     #region Actions - Engines and the Operating System
 
     [Fact]
@@ -138,10 +36,12 @@ public sealed partial class BrowserContractsTests {
     #region Actions - Commits
 
     [Theory]
-    [MemberData(nameof(SettingsPlatforms))]
+    [MemberData(nameof(SettingsPlatforms), MemberType = typeof(SettingsFixtures))]
     public void EveryCommitOnTheGeneralAndTabsPagesChangesItsOwnRowAndNoOther(string platformName) {
         var platform = DevicePlatform.Named(platformName)!;
         using var device = SettingsDevice(platform);
+        // Links open where new tabs do until they have a place of their own.
+        device.Send(new ChooseLinkTabPosition(device.Workspace, NewTabPosition.Top));
         foreach (var destination in new[] { SettingsDestination.General, SettingsDestination.Tabs }) {
             var rows = SettingsPage(device, destination).Sections.SelectMany(section => section.Rows)
                 .Where(row => row.Control is not SettingsSurfaceControl);
@@ -269,37 +169,10 @@ public sealed partial class BrowserContractsTests {
         #endregion
     }
 
-    /// A device of `platform` over a session of two Spaces, whose engine
-    /// offers `capabilities` beside the ones every engine must, every one
-    /// unless named.
-    private static TestDevice SettingsDevice(DevicePlatform platform, IReadOnlyList<EngineCapability>? capabilities = null) {
-        var device = new TestDevice(TwoSpaceSession(), platform: platform);
-        device.Register([.. capabilities ?? EngineCapability.All.Except(EngineCapability.Required)]);
-        return device;
-    }
-
-    /// The page `destination` describes on a system that offers every
-    /// operating-system feature.
-    private static SettingsPageContentAnswer SettingsPage(TestDevice device, SettingsDestination destination) =>
-        device.Query(new SettingsPageContent(destination, device.Workspace, OperatingSystemFeature.All));
-
     /// Turns automatic translation on, so its languages show where they are
     /// offered.
     private static void TranslateAutomatically(TestDevice device) =>
         device.Send(new SetAppPreferenceSwitch(device.Workspace, AppPreferenceSwitch.AutomaticallyTranslates, IsOn: true));
-
-    private static SettingsPageSection Section(SettingsPageContentAnswer page, SettingsSection section) =>
-        Assert.Single(page.Sections, candidate => candidate.Section == section);
-
-    private static SettingsRow Row(SettingsPageContentAnswer page, SettingsItem item) =>
-        Assert.Single(page.Sections.SelectMany(section => section.Rows), row => row.Item == item);
-
-    private static void AssertLayout(IReadOnlyList<(SettingsSection Section, SettingsItem[] Items)> expected,
-        SettingsPageContentAnswer page) {
-        Assert.Equal(expected.Select(section => section.Section), page.Sections.Select(section => section.Section));
-        Assert.All(expected.Zip(page.Sections),
-            pair => Assert.Equal(pair.First.Items, pair.Second.Rows.Select(row => row.Item)));
-    }
 
     /// The value every switch and menu row of both pages shows now: a switch
     /// on or off, and the index of a menu's chosen option.

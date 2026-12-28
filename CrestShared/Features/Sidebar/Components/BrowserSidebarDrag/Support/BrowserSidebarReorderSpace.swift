@@ -13,6 +13,10 @@ enum BrowserSidebarReorderSpace {
     /// and zones measure themselves in.
     static var scrollContent: NamedCoordinateSpace { .named("browser-sidebar-scroll-content") }
 
+    /// The coordinate space of a line of cards that scrolls sideways inside
+    /// such a list, which its cards measure themselves in instead.
+    static var lineContent: NamedCoordinateSpace { .named("browser-sidebar-line-content") }
+
     static var coordinateSpace: CoordinateSpace { .global }
 
     static var globalSpace: GlobalCoordinateSpace { .global }

@@ -9,7 +9,7 @@ namespace CrestCore.Contracts;
 public sealed record AllowAgentSpace(Guid SpaceId, bool Allowed) : AgentIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         if (Allowed && !device.OffersToAgents(SpaceId)) throw new Rejected(new AgentSpaceUnavailable(SpaceId));
         var group = device.AgentGroup(SpaceId);
         device.ReviseAgents(turn.Changes, preferences => group.Aggregate(preferences, (revised, space) => revised.Allowing(space, Allowed)));

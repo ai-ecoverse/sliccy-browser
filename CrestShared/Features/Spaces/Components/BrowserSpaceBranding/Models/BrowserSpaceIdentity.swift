@@ -12,6 +12,8 @@ struct BrowserSpaceIdentity: Equatable, Identifiable {
     private(set) var symbol: String
     let accent: SpaceAccent
     private(set) var branding: SpaceBranding
+    /// The look's paint where it came with the look, or nil for a draft's.
+    private var ownPaint: SpacePaint?
     /// The Space shows only while this process holds the grant for its
     /// profile, as the core decides from its access policy.
     let requiresAuthentication: Bool
@@ -20,6 +22,12 @@ struct BrowserSpaceIdentity: Equatable, Identifiable {
     var assignment: BrowserSpaceRuntimeAssignment {
         BrowserSpaceRuntimeAssignment(spaceID: id, profileID: profileID)
     }
+
+    /// The look's paint, as chosen whatever the windows dim.
+    var paint: SpacePaint { ownPaint ?? branding.paint }
+
+    /// The look with its paint.
+    var look: PaintedLook { PaintedLook(look: branding, paint: paint) }
 
     // MARK: - Initializers
 
@@ -32,6 +40,7 @@ struct BrowserSpaceIdentity: Equatable, Identifiable {
         symbol = space.settings.symbol
         accent = space.settings.accent
         branding = space.settings.look
+        ownPaint = space.settings.paint
         requiresAuthentication = space.settings.requiresAuthentication
     }
 
@@ -68,6 +77,7 @@ struct BrowserSpaceIdentity: Equatable, Identifiable {
         symbol = crest.symbol
         accent = .indigo
         branding = crest.branding
+        ownPaint = crest.paint
         requiresAuthentication = false
     }
 
@@ -78,6 +88,7 @@ struct BrowserSpaceIdentity: Equatable, Identifiable {
     func wearing(_ branding: SpaceBranding, symbol: String, name: String) -> BrowserSpaceIdentity {
         var draft = self
         draft.branding = branding
+        draft.ownPaint = nil
         draft.symbol = symbol
         draft.name = name
         return draft

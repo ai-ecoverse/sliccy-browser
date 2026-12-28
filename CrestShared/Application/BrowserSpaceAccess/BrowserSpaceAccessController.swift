@@ -3,8 +3,8 @@ import Observation
 
 /// The app's one Space access controller. The core keeps the grants and the
 /// request waiting on the device owner; this controller presents the system's
-/// authentication prompt and answers the core with its result, and views read
-/// each Space's lock from the core's published access.
+/// authentication prompt and answers the core with its result. Whether a Space
+/// is locked is what the core published on the Space itself.
 @Observable
 @MainActor
 final class BrowserSpaceAccessController {
@@ -53,37 +53,18 @@ final class BrowserSpaceAccessController {
 
     // MARK: - Actions - Access
 
-    /// A Space of the read model that asks for authentication shows only
-    /// while this process holds the grant for its profile.
-    func isLocked(_ space: SpaceModel) -> Bool {
-        guard space.settings.requiresAuthentication else { return false }
-        return access(of: space.id)?.isUnlocked != true
-    }
-
-    /// Whether a Space, as its identity views draw it, shows only once this
-    /// process holds the grant for its profile.
-    func isLocked(_ space: BrowserSpaceIdentity) -> Bool {
-        guard space.requiresAuthentication else { return false }
-        return access(of: space.id)?.isUnlocked != true
-    }
+    /// Whether this process may not show the Space, as the core published it.
+    func isLocked(_ space: SpaceModel) -> Bool { space.isLocked }
 
     func isAuthenticating(_ space: BrowserSpaceIdentity) -> Bool {
-        isAuthenticating(space.assignment)
+        isAuthenticating(space.id)
     }
 
-    func isAuthenticating(_ space: SpaceModel) -> Bool {
-        isAuthenticating(BrowserSpaceRuntimeAssignment(space: space))
-    }
-
-    private func isAuthenticating(_ assignment: BrowserSpaceRuntimeAssignment) -> Bool {
-        access(of: assignment.spaceID)?.isAuthenticating == true
-    }
-
-    /// The grant the core holds for the Space `spaceID` names, or nil. The
-    /// core grants each Space under its own profile, which never changes,
-    /// whatever profile it browses with as a member of a group.
-    private func access(of spaceID: UUID) -> SpaceLockChanged? {
-        core?.state.spaceAccess.first { $0.key.spaceID == spaceID }?.value
+    /// Whether an unlock of the Space waits on the device owner. The core
+    /// names each Space under its own profile, which never changes, whatever
+    /// profile it browses with as a member of a group.
+    private func isAuthenticating(_ spaceID: UUID) -> Bool {
+        core?.state.spaceAccess.contains { $0.key.spaceID == spaceID && $0.value.isAuthenticating } == true
     }
 
     /// Authentication authorizes one profile identity. A window may replace or
@@ -105,9 +86,6 @@ final class BrowserSpaceAccessController {
             announce?(String(localized: "Couldn’t change the lock on “\(space.settings.name)”"))
             return false
         }
-        if policy != .open {
-            lock(assignment.spaceID)
-        }
         return true
     }
 
@@ -117,33 +95,22 @@ final class BrowserSpaceAccessController {
     /// keeps it locked.
     @discardableResult
     func unlock(_ space: SpaceModel) async -> Bool {
-        guard isLocked(space) else { return true }
-        return await unlock(BrowserSpaceRuntimeAssignment(space: space), named: space.settings.name)
-    }
-
-    /// Asks the device owner to unlock a Space its identity views draw.
-    @discardableResult
-    func unlock(_ space: BrowserSpaceIdentity) async -> Bool {
-        guard isLocked(space) else { return true }
-        return await unlock(space.assignment, named: space.name)
-    }
-
-    /// Unlocks the locked Space profile `assignment` names.
-    private func unlock(_ assignment: BrowserSpaceRuntimeAssignment, named name: String) async -> Bool {
-        guard let core, let workspace = workspace(showing: assignment) else {
+        guard space.isLocked else { return true }
+        let assignment = BrowserSpaceRuntimeAssignment(space: space)
+        guard let core, let workspace = store(showing: assignment)?.family.workspaceID else {
             failure = .authenticationUnavailable
             return false
         }
-        let space = assignment.spaceID
+        let name = space.settings.name
         let request = UUID()
         do throws(Rejection) {
-            try core.send(BeginUnlockingSpace(workspaceID: workspace, spaceID: space, requestID: request))
+            try core.send(BeginUnlockingSpace(workspaceID: workspace, spaceID: space.id, requestID: request))
         } catch {
             if error.authenticationBusy != nil { return false }
             failure = .authenticationUnavailable
             return false
         }
-        guard isAuthenticating(assignment) else { return access(of: space)?.isUnlocked == true }
+        guard isAuthenticating(space.id) else { return !space.isLocked }
         failure = nil
         do {
             let authenticated = try await authenticator.authenticate(
@@ -151,7 +118,7 @@ final class BrowserSpaceAccessController {
                     localized: "Authenticate to unlock the \(name) Space in Crest."
                 )
             )
-            guard finish(request, for: space, authenticated: authenticated) else {
+            guard finish(request, for: space.id, authenticated: authenticated) else {
                 if authenticated { announce?(String(localized: "“\(name)” locked again. Try again.")) }
                 return false
             }
@@ -161,10 +128,21 @@ final class BrowserSpaceAccessController {
             }
             return true
         } catch {
-            guard finish(request, for: space, authenticated: false) else { return false }
+            guard finish(request, for: space.id, authenticated: false) else { return false }
             failure = .authenticationUnavailable
             return false
         }
+    }
+
+    /// Asks the device owner to unlock a Space its identity views draw, which
+    /// a store must still show.
+    @discardableResult
+    func unlock(_ space: BrowserSpaceIdentity) async -> Bool {
+        guard let shown = store(showing: space.assignment)?.spaceModel(matching: space.assignment) else {
+            failure = .authenticationUnavailable
+            return false
+        }
+        return await unlock(shown)
     }
 
     func lock(_ spaceID: UUID) {
@@ -188,8 +166,8 @@ final class BrowserSpaceAccessController {
             FinishUnlockingSpace(spaceID: spaceID, requestID: request, authenticated: authenticated))) != nil
     }
 
-    /// The workspace of an attached store that shows the Space profile.
-    private func workspace(showing assignment: BrowserSpaceRuntimeAssignment) -> UUID? {
-        stores.compactMap(\.value).first { $0.spaceModel(matching: assignment) != nil }?.family.workspaceID
+    /// The attached store that shows the Space profile.
+    private func store(showing assignment: BrowserSpaceRuntimeAssignment) -> BrowserStore? {
+        stores.compactMap(\.value).first { $0.spaceModel(matching: assignment) != nil }
     }
 }

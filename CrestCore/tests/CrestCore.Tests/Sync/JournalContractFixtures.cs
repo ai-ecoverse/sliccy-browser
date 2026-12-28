@@ -3,277 +3,47 @@ using System.Text.Json.Nodes;
 using CrestCore.Application;
 using CrestCore.Contracts;
 
-using CrestCore.Tests.Session;
-
 using Xunit;
+
+using static CrestCore.Tests.SessionFixtures;
 
 namespace CrestCore.Tests;
 
-/// Sessions, records, journals and devices for the sync journal's contract
-/// tests: a journal staged, merged and acknowledged as the stager and the
-/// transport drive it, and a device that keeps a session and its journal in
-/// its file and takes cloud records through its core.
-public sealed partial class BrowserContractsTests {
-    #region Static Variables
-
-    /// Seconds from 1970 to 2001, the epoch the stored format counts from.
-
-    #endregion
-
-    #region Types
-
-    /// One device's sync journal, driven as the stager and the transport drive
-    /// it: staged from a whole session in the stored format, merged with
-    /// records in the journal's form, and acknowledged at the versions it holds.
-    private sealed class JournalUnderTest {
-        #region Variables
-
-        /// The journal the last transition answered.
-        public NativeSyncJournal Journal { get; private set; }
-
-        /// The journal as it is stored.
-        public JsonObject Document => JsonNode.Parse(Journal.Read())!.AsObject();
-
-        /// Every record the journal holds, in the order of their names.
-        public IReadOnlyList<JsonObject> Records => [.. Document["records"]!.AsArray().Select(record => record!.AsObject())];
-
-        /// The names of the records that wait to upload.
-        public IReadOnlySet<string> Pending =>
-            Document["pendingRecordIDs"]!.AsArray().Select(id => RecordName(id!)).ToHashSet(StringComparer.Ordinal);
-
-        public ulong Clock => Document["logicalClock"]!.GetValue<ulong>();
-
-        #endregion
-
-        #region Constructors
-
-        /// A journal of `device` that has staged nothing, syncing the categories
-        /// named.
-        public JournalUnderTest(Guid device, bool savedStructure = true, bool currentTabs = true, bool historyAndArchive = true) =>
-            Journal = new(Bytes(new JsonObject {
-                ["schemaVersion"] = 1,
-                ["deviceID"] = device.ToString("D").ToUpperInvariant(),
-                ["logicalClock"] = 0,
-                ["preferences"] = new JsonObject {
-                    ["savedStructure"] = savedStructure,
-                    ["currentTabs"] = currentTabs,
-                    ["historyAndArchive"] = historyAndArchive,
-                    ["extensionSettings"] = true
-                },
-                ["records"] = new JsonArray(),
-                ["pendingRecordIDs"] = new JsonArray()
-            }));
-
-        public JournalUnderTest(NativeSyncJournal journal) => Journal = journal;
-
-        #endregion
-
-        #region Actions - Transitions
-
-        /// Stages `session` as the core writes it, `at` seconds after 1970,
-        /// deleting what it no longer holds, where that authorizes a deletion,
-        /// for `reason`, an explicit deletion unless named, and marking the
-        /// folders `emptied` names emptied instead.
-        public void Stage(JsonObject session, SyncDeletionReason? reason = null, double at = 100, params Guid[] emptied) =>
-            Journal = Journal.Stage(Canonical(session), reason ?? SyncDeletionReason.ExplicitDelete, At(at),
-                emptied: emptied.Select(SyncRecordKind.Folder.RecordName).ToHashSet(StringComparer.Ordinal));
-
-        /// Merges `records`, in the journal's form, as they arrived from the
-        /// cloud `at` seconds after 1970.
-        public void Merge(IEnumerable<JsonObject> records, double at = 100) =>
-            Journal = Journal.Merge(new JsonArray([.. records.Select(record => (JsonNode?)record.DeepClone())]), At(at));
-
-        public void Merge(params JsonObject[] records) => Merge(records.AsEnumerable());
-
-        /// Rebases above the cloud's `records` from `session`, `at` seconds after
-        /// 1970, as the person's choice of this device's copy does.
-        public void Overwrite(JsonObject session, IEnumerable<JsonObject> records, double at) =>
-            Journal = Journal.Overwrite(Canonical(session),
-                new JsonArray([.. records.Select(record => (JsonNode?)record.DeepClone())]), At(at));
-
-        /// The cloud saved every record that waits to upload, at the version the
-        /// journal holds it at.
-        public void MarkUploaded() => Acknowledge([.. Pending.Select(name => (name, Version(name)))]);
-
-        /// The cloud saved the record `name` names at `version`.
-        public void MarkUploaded(string name, JsonNode version) => Acknowledge([(name, version)]);
-
-        private void Acknowledge(IReadOnlyList<(string Name, JsonNode Version)> uploads) =>
-            Journal = Journal.Acknowledge([.. uploads.Select(upload => new UploadedRecord(Reference(upload.Name), SyncVersionOf(upload.Version)))]);
-
-        #endregion
-
-        #region Actions - Reading
-
-        /// The session this journal's records make of `local`, a session in the
-        /// stored format, repaired, as the device that holds `local` shows it.
-        public JsonObject Materialize(JsonObject local) {
-            var now = At(1_000_000);
-            var records = NativeSyncEvaluator.Reconcile(Journal.Records).Select(record => record!.AsObject()).ToArray();
-            var session = StoredSessionMaintenance.Materialize(Canonical(local), Journal.Preferences, records, now);
-            return StoredSessionMaintenance.Repair(session, now, ids: new TestIds())["session"]!.AsObject();
-        }
-
-        /// The record of `kind` with identity `id`, or null when the journal
-        /// holds none.
-        public JsonObject? Record(SyncRecordKind kind, Guid id) => Records.SingleOrDefault(record => RecordName(record["id"]!) == Name(kind, id));
-
-        /// The payload value of the record of `kind` with identity `id`, or null
-        /// when it is a tombstone or absent.
-        public JsonObject? Value(SyncRecordKind kind, Guid id) => Record(kind, id)?["payload"]?["value"]?.AsObject();
-
-        /// Every payload value of `kind`.
-        public IReadOnlyList<JsonObject> Values(SyncRecordKind kind) => [.. Records
-            .Where(record => record["id"]!["kind"]!.GetValue<string>() == kind.Name && record["payload"] is not null)
-            .Select(record => record["payload"]!["value"]!.AsObject())];
-
-        /// The version the journal holds the record `name` names at.
-        public JsonNode Version(string name) => Records.Single(record => RecordName(record["id"]!) == name)["version"]!.DeepClone();
-
-        #endregion
-    }
-
-    /// A device whose file holds a session and its journal, opened as a launch
-    /// opens it, which takes cloud records through its core as the transport
-    /// does.
-    private sealed class SyncingDevice : IDisposable {
-        #region Variables
-
-        private readonly StorageDirectory directory = new();
-        private readonly StoredSync stored;
-
-        /// The session the device holds, in the stored format.
-        public JsonObject Session => StoredSessionCodec.Encode(stored.Session.Current);
-
-        /// The journal the device's core accepted last.
-        public JournalUnderTest Journal => new(stored.Sync.Snapshot);
-
-        #endregion
-
-        #region Constructors
-
-        /// A device whose file holds `session` and `journal`.
-        public SyncingDevice(JsonObject session, JournalUnderTest journal) =>
-            stored = StoredSyncing(directory, new JsonObject { ["session"] = Canonical(session) }, journal: journal.Document);
-
-        /// A device whose file holds `session`, which its journal from `device`
-        /// staged `at` seconds after 1970.
-        public SyncingDevice(JsonObject session, Guid device, double at = 100) : this(session, Staged(session, device, at)) { }
-
-        #endregion
-
-        #region Actions - Cloud records
-
-        /// Merges `records` from the cloud and answers the session the device
-        /// holds then.
-        public JsonObject Merge(IEnumerable<JsonObject> records) {
-            stored.App.Send(new MergeSyncRecords([.. records.Select(Cloud)]));
-            stored.App.Drain();
-            return Session;
-        }
-
-        public JsonObject Merge(params JsonObject[] records) => Merge(records.AsEnumerable());
-
-        /// Replaces the session with what the cloud holds and answers the
-        /// session the device holds then.
-        public JsonObject Replace(IEnumerable<JsonObject> records) {
-            stored.App.Send(new ReplaceWithCloudRecords([.. records.Select(Cloud)]));
-            stored.App.Drain();
-            return Session;
-        }
-
-        /// Rebases the journal above what the cloud holds.
-        public void Overwrite(IEnumerable<JsonObject> records) {
-            stored.App.Send(new OverwriteCloud([.. records.Select(Cloud)]));
-            stored.App.Drain();
-        }
-
-        /// The journal the device's file holds now.
-        public JsonObject StoredJournal => JsonNode.Parse(StoredParts(directory.File)["journal"])!.AsObject();
-
-        /// The session the device's file holds now.
-        public JsonObject StoredSession => JsonNode.Parse(StoredParts(directory.File)["core"])!.AsObject();
-
-        /// Sends `intent`, made for the device's workspace, as the person's
-        /// edit, without waiting for a stage it queues.
-        public void Send(Func<Guid, Intent> intent) {
-            stored.App.Send(intent(stored.Workspace));
-            stored.App.Drain();
-        }
-
-        /// Sends `intent`, made for the device's workspace, as the person's
-        /// edit, and stages it as a pause in editing does.
-        public void Edit(Func<Guid, Intent> intent) {
-            stored.App.Send(intent(stored.Workspace));
-            stored.App.Drain();
-            stored.Sync.Flush();
-            stored.App.Drain();
-        }
-
-        /// A window on the device's workspace showing `tab` in `space`.
-        public Guid Open(Guid space, Guid tab) {
-            var window = Guid.NewGuid();
-            stored.App.Send(new OpenWindow(window, stored.Workspace, Saved: false, CopyingWindowId: null, ShowingSpaceId: space,
-                [new ShownTab(space, tab)], RestoresTabs: true));
-            stored.App.Drain();
-            return window;
-        }
-
-        /// The cloud saved every record that waits to upload, at the version
-        /// the journal holds it at.
-        public void MarkUploaded() {
-            var journal = Journal;
-            stored.App.Send(new AcknowledgeUploads([.. journal.Pending.Select(name =>
-                new UploadedRecord(Reference(name), SyncVersionOf(journal.Version(name))))]));
-            stored.App.Drain();
-        }
-
-        public void Dispose() {
-            stored.Dispose();
-            directory.Dispose();
-        }
-
-        private static JournalUnderTest Staged(JsonObject session, Guid device, double at) {
-            var journal = new JournalUnderTest(device);
-            journal.Stage(session, at: at);
-            return journal;
-        }
-
-        #endregion
-    }
-
-    #endregion
-
+/// Sessions and records for the sync journal's contract tests, and how the
+/// journals and devices under test trade them.
+internal static class JournalContractFixtures {
     #region Actions - Names and dates
 
     /// A date `seconds` after 1970, in the stored format's seconds since 2001.
-    private static double At(double seconds) => seconds - StoredSessionCodec.ReferenceEpochUnixSeconds;
+    internal static double At(double seconds) => seconds - StoredSessionCodec.ReferenceEpochUnixSeconds;
+
+    internal static double HoursAgo(double hours) => DateTimeOffset.UtcNow.AddHours(-hours).ToUnixTimeSeconds();
 
     /// The identity numbered `value`.
-    private static Guid Fixed(int value) => Guid.Parse($"00000000-0000-0000-0000-{value:x12}");
+    internal static Guid Fixed(int value) => Guid.Parse($"00000000-0000-0000-0000-{value:x12}");
 
     /// A record's name in the journal.
-    private static string Name(SyncRecordKind kind, Guid id) => kind.Name + ":" + id.ToString("D");
+    internal static string Name(SyncRecordKind kind, Guid id) => kind.Name + ":" + id.ToString("D");
 
     /// The name of the record a journal identity `{kind, value}` names.
-    private static string RecordName(JsonNode id) =>
+    internal static string RecordName(JsonNode id) =>
         id["kind"]!.GetValue<string>() + ":" + Guid.Parse(id["value"]!.GetValue<string>()).ToString("D");
 
-    private static SyncRecordReference Reference(string name) {
+    internal static SyncRecordReference Reference(string name) {
         int colon = name.IndexOf(':');
         return new(SyncRecordKind.Named(name[..colon])!, Guid.Parse(name[(colon + 1)..]));
     }
 
     /// The version a journal record's `{logicalClock, deviceID}` spells.
-    private static SyncVersion SyncVersionOf(JsonNode version) =>
+    internal static SyncVersion SyncVersionOf(JsonNode version) =>
         new(version["logicalClock"]!.GetValue<ulong>(), Guid.Parse(version["deviceID"]!.GetValue<string>()));
 
     /// `session` as the core writes a session it holds.
-    private static JsonObject Canonical(JsonObject session) => StoredSessionCodec.Encode(StoredSessionCodec.DecodeSession(session));
+    internal static JsonObject Canonical(JsonObject session) => StoredSessionCodec.Encode(StoredSessionCodec.DecodeSession(session));
 
     /// `record`, in the journal's form, as the cloud transport carries it: its
     /// body in the CloudKit form, at the schema it needs.
-    private static SyncRecord Cloud(JsonObject record) {
+    internal static SyncRecord Cloud(JsonObject record) {
         var tombstone = record["tombstone"];
         var version = record["version"]!;
         var body = SyncRecordBody.Read(tombstone ?? record["payload"], tombstone is not null, SyncPayloadForm.Journal);
@@ -287,12 +57,12 @@ public sealed partial class BrowserContractsTests {
     #region Actions - Sessions
 
     /// A session in the stored format holding `spaces`.
-    private static JsonObject SessionOf(params JsonObject[] spaces) => new() {
+    internal static JsonObject SessionOf(params JsonObject[] spaces) => new() {
         ["spaces"] = new JsonArray([.. spaces.Select(space => (JsonNode?)space.DeepClone())])
     };
 
     /// A Space in the stored format.
-    private static JsonObject SpaceOf(Guid id, Guid profile, string name = "Test", string symbol = "sparkles", string accent = "indigo",
+    internal static JsonObject SpaceOf(Guid id, Guid profile, string name = "Test", string symbol = "sparkles", string accent = "indigo",
         IEnumerable<JsonObject>? tabs = null, IEnumerable<JsonObject>? folders = null) => new() {
             ["id"] = SwiftId(id),
             ["profile"] = new JsonObject { ["id"] = profile.ToString("D").ToUpperInvariant() },
@@ -307,7 +77,7 @@ public sealed partial class BrowserContractsTests {
         };
 
     /// A tab in the stored format, active `activated` seconds after 1970.
-    private static JsonObject TabOf(Guid id, string title = "Example", string? url = "https://example.com", string symbol = "globe",
+    internal static JsonObject TabOf(Guid id, string title = "Example", string? url = "https://example.com", string symbol = "globe",
         string placement = "current", Guid? folder = null, Guid? split = null, double activated = 100, double? positioned = null) {
         var tab = new JsonObject { ["id"] = SwiftId(id), ["title"] = title, ["symbol"] = symbol, ["placement"] = placement };
         if (url is not null) tab["url"] = url;
@@ -319,7 +89,7 @@ public sealed partial class BrowserContractsTests {
     }
 
     /// A native view's tab in the stored format.
-    private static JsonObject NativeTabOf(Guid id, string kind, string title, string placement = "current") => new() {
+    internal static JsonObject NativeTabOf(Guid id, string kind, string title, string placement = "current") => new() {
         ["id"] = SwiftId(id),
         ["title"] = title,
         ["nativeContent"] = new JsonObject { ["kind"] = kind },
@@ -329,7 +99,7 @@ public sealed partial class BrowserContractsTests {
     };
 
     /// A folder in the stored format.
-    private static JsonObject FolderOf(Guid id, string title, string symbol = "folder", Guid? parent = null, string location = "saved") {
+    internal static JsonObject FolderOf(Guid id, string title, string symbol = "folder", Guid? parent = null, string location = "saved") {
         var folder = new JsonObject { ["id"] = SwiftId(id), ["title"] = title, ["symbol"] = symbol, ["location"] = location };
         if (parent is { } container) folder["parentID"] = SwiftId(container);
         return folder;
@@ -337,14 +107,14 @@ public sealed partial class BrowserContractsTests {
 
     /// `tab` archived `at` seconds after 1970 for the stored `reason`, a
     /// deletion when `origin` names where it was deleted.
-    private static JsonObject ArchivedOf(JsonObject tab, double at, string reason = "closed", string? origin = null) {
+    internal static JsonObject ArchivedOf(JsonObject tab, double at, string reason = "closed", string? origin = null) {
         var archived = new JsonObject { ["tab"] = tab.DeepClone(), ["archivedAt"] = At(at), ["reason"] = reason };
         if (origin is not null) archived["deletionOrigin"] = origin;
         return archived;
     }
 
     /// A visit in the stored format.
-    private static JsonObject VisitOf(Guid id, string path, double first = 10, double last = 20, int count = 1) => new() {
+    internal static JsonObject VisitOf(Guid id, string path, double first = 10, double last = 20, int count = 1) => new() {
         ["id"] = id.ToString("D").ToUpperInvariant(),
         ["url"] = "https://example.com/" + path,
         ["title"] = path,
@@ -355,34 +125,81 @@ public sealed partial class BrowserContractsTests {
 
     /// A session of one Space with one current web tab, identities and dates
     /// fixed unless named.
-    private static JsonObject OneSpaceSession(Guid? space = null, Guid? profile = null, Guid? tab = null, double activated = 100) =>
+    internal static JsonObject OneSpaceSession(Guid? space = null, Guid? profile = null, Guid? tab = null, double activated = 100) =>
         SessionOf(SpaceOf(space ?? Fixed(100), profile ?? Fixed(101), tabs: [TabOf(tab ?? Fixed(102), activated: activated)]));
 
     /// A session of one Space with `count` current web tabs in order.
-    private static JsonObject CurrentTabSession(int count) => SessionOf(SpaceOf(Fixed(700), Fixed(799), "Ordered", "list.number",
+    internal static JsonObject CurrentTabSession(int count) => SessionOf(SpaceOf(Fixed(700), Fixed(799), "Ordered", "list.number",
         tabs: Enumerable.Range(0, count).Select(index =>
             TabOf(Fixed(701 + index), $"Tab {index}", $"https://example.com/{index}", activated: 100 + index))));
 
     /// A session of one Space whose current tabs carry the memberships named,
     /// in order.
-    private static JsonObject SplitSession(IReadOnlyList<Guid?> memberships, Guid? space = null, double? positioned = null) =>
+    internal static JsonObject SplitSession(IReadOnlyList<Guid?> memberships, Guid? space = null, double? positioned = null) =>
         SessionOf(SpaceOf(space ?? Fixed(1_100), Fixed(1_119), "Split", "rectangle.split.2x1",
             tabs: memberships.Select((group, index) => TabOf(Fixed(1_101 + index), $"Split {index}", $"https://example.com/split/{index}",
                 split: group, activated: 100 + index, positioned: positioned))));
 
     /// The first Space of `session`.
-    private static JsonObject FirstSpace(JsonObject session) => session["spaces"]![0]!.AsObject();
+    internal static JsonObject FirstSpace(JsonObject session) => session["spaces"]![0]!.AsObject();
 
     /// The Space of `session` with identity `id`, or null.
-    private static JsonObject? SpaceIn(JsonObject session, Guid id) =>
+    internal static JsonObject? SpaceIn(JsonObject session, Guid id) =>
         session["spaces"]!.AsArray().Select(space => space!.AsObject()).SingleOrDefault(space => SpaceId(space) == id);
 
     /// The identities of `items`, each a stored record with an `id`.
-    private static Guid[] Ids(JsonNode? items) => [.. (items?.AsArray() ?? []).Select(item => StoredSessionCodec.Identity(item!["id"]))];
+    internal static Guid[] Ids(JsonNode? items) => [.. (items?.AsArray() ?? []).Select(item => StoredSessionCodec.Identity(item!["id"]))];
 
     /// The identities of the tabs `archive` holds.
-    private static Guid[] ArchivedIds(JsonNode? archive) =>
+    internal static Guid[] ArchivedIds(JsonNode? archive) =>
         [.. (archive?.AsArray() ?? []).Select(item => StoredSessionCodec.Identity(item!["tab"]!["id"]))];
+
+    /// A session of one Space that archives open tabs as `cleanup` says,
+    /// holding `tabs`, last used `activated` seconds after 1970.
+    internal static JsonObject CleanupSession(Guid space, CurrentTabCleanup cleanup, double activated, params Guid[] tabs) {
+        var held = SpaceOf(space, Fixed(1_589), tabs: tabs.Select(tab => TabOf(tab, url: $"https://example.com/{tab:N}", activated: activated)));
+        held["browsingPreferences"] = StoredSessionCodec.Encode(
+            StoredSessionCodec.DefaultBrowsingPreferences with { CurrentTabCleanup = cleanup });
+        return SessionOf(held);
+    }
+
+    /// A Group of the current tabs in the stored format.
+    internal static JsonObject GroupOf(Guid id, string title = "Trip") {
+        var group = FolderOf(id, title, location: "current");
+        group["isGroup"] = true;
+        return group;
+    }
+
+    /// `space`, a Space in the stored format, as a Sub-Space of `primary`, which
+    /// browses with `profile`, as someone chose `at` seconds after 1970.
+    internal static JsonObject Joined(JsonObject space, Guid primary, Guid profile, double at) {
+        space["primarySpaceID"] = SwiftId(primary);
+        space["sharedProfileID"] = profile.ToString("D").ToUpperInvariant();
+        space["membershipModifiedAt"] = At(at);
+        return space;
+    }
+
+    /// A session of one Space that keeps its history and archive for
+    /// `retention` and holds a visit and an archived tab 31 days old.
+    internal static JsonObject SessionKeepingRecords(Guid space, Guid visit, Guid archived, DataRetention retention) {
+        double old = HoursAgo(24 * 31);
+        var held = SpaceOf(space, Fixed(1_749), tabs: [TabOf(Fixed(1_750))]);
+        held["browsingPreferences"] = StoredSessionCodec.Encode(StoredSessionCodec.DefaultBrowsingPreferences with {
+            CurrentTabCleanup = CurrentTabCleanup.Never,
+            DataRetention = new(retention, retention, DataRetention.Forever)
+        });
+        held["history"] = new JsonArray(VisitOf(visit, "old", first: old, last: old));
+        held["archivedTabs"] = new JsonArray(ArchivedOf(TabOf(archived), old));
+        return SessionOf(held);
+    }
+
+    /// `space`, a Space in the stored format, asking the device owner first,
+    /// as someone chose 100 seconds after 1970.
+    internal static JsonObject Locked(JsonObject space) {
+        space["accessPolicy"] = "deviceOwnerAuthentication";
+        space["accessPolicyModifiedAt"] = At(100);
+        return space;
+    }
 
     #endregion
 
@@ -390,7 +207,7 @@ public sealed partial class BrowserContractsTests {
 
     /// A record in the journal's form, as a device `device` wrote `payload`, a
     /// value of `kind`, at `clock`.
-    private static JsonObject SavedRecord(SyncRecordKind kind, JsonObject value, ulong clock, Guid device) {
+    internal static JsonObject SavedRecord(SyncRecordKind kind, JsonObject value, ulong clock, Guid device) {
         var identity = kind == SyncRecordKind.Archive ? value["tab"]! : value;
         var id = StoredSessionCodec.Identity(identity["id"]);
         var space = kind == SyncRecordKind.Space ? id : StoredSessionCodec.Identity(identity["spaceID"]);
@@ -403,7 +220,7 @@ public sealed partial class BrowserContractsTests {
     }
 
     /// A tombstone in the journal's form.
-    private static JsonObject TombstoneRecord(SyncRecordKind kind, Guid id, Guid space, ulong clock, Guid device,
+    internal static JsonObject TombstoneRecord(SyncRecordKind kind, Guid id, Guid space, ulong clock, Guid device,
         SyncDeletionReason reason, double deletedAt) => new() {
             ["id"] = new JsonObject { ["kind"] = kind.Name, ["value"] = id.ToString("D").ToUpperInvariant() },
             ["spaceID"] = SwiftId(space),
@@ -413,7 +230,7 @@ public sealed partial class BrowserContractsTests {
 
     /// A Space payload value of the first Space of `session`, as a device that
     /// synced it wrote it.
-    private static JsonObject SpaceValue(JsonObject space, string orderToken = "a") => new() {
+    internal static JsonObject SpaceValue(JsonObject space, string orderToken = "a") => new() {
         ["id"] = space["id"]!.DeepClone(),
         ["profileID"] = space["profile"]!["id"]!.DeepClone(),
         ["name"] = space["name"]!.DeepClone(),
@@ -423,7 +240,7 @@ public sealed partial class BrowserContractsTests {
     };
 
     /// A tab payload value of `tab`, a tab in the stored format, in `space`.
-    private static JsonObject TabValue(JsonObject tab, Guid space, string orderToken = "a") {
+    internal static JsonObject TabValue(JsonObject tab, Guid space, string orderToken = "a") {
         var value = new JsonObject {
             ["id"] = tab["id"]!.DeepClone(),
             ["spaceID"] = SwiftId(space),
@@ -439,7 +256,7 @@ public sealed partial class BrowserContractsTests {
     }
 
     /// `record` with its payload value edited by `edit`, written at `clock` by `device`.
-    private static JsonObject Edited(JsonObject record, ulong clock, Guid device, Action<JsonObject> edit) {
+    internal static JsonObject Edited(JsonObject record, ulong clock, Guid device, Action<JsonObject> edit) {
         var copy = record.DeepClone().AsObject();
         edit(copy["payload"]!["value"]!.AsObject());
         copy["version"] = new JsonObject { ["logicalClock"] = clock, ["deviceID"] = device.ToString("D").ToUpperInvariant() };
@@ -447,7 +264,111 @@ public sealed partial class BrowserContractsTests {
     }
 
     /// The date a record member holds, in seconds after 1970.
-    private static double Unix(JsonNode? date) => date!.GetValue<double>() + StoredSessionCodec.ReferenceEpochUnixSeconds;
+    internal static double Unix(JsonNode? date) => date!.GetValue<double>() + StoredSessionCodec.ReferenceEpochUnixSeconds;
+
+    /// Both journals hold the same records, each equivalent as every client reads it.
+    internal static void AssertSameRecords(JournalUnderTest first, JournalUnderTest second) {
+        var (a, b) = (first.Records, second.Records);
+        Assert.Equal(a.Count, b.Count);
+        for (int index = 0; index < a.Count; index++) Assert.True(SameRecord(a[index], b[index]), $"{RecordName(a[index]["id"]!)} differs");
+    }
+
+    /// Whether two records in the journal's form are the same record at the
+    /// same version, carrying what every client reads the same way: a record
+    /// the cloud brought holds the defaults its reader filled in.
+    internal static bool SameRecord(JsonObject? first, JsonObject? second) {
+        if (first is null || second is null) return first is null && second is null;
+        JsonNode Body(JsonObject record) => SyncRecordBody.Read(record["tombstone"] ?? record["payload"], record["tombstone"] is not null,
+            SyncPayloadForm.Journal).Write(SyncPayloadForm.Cloud);
+        return NativeSyncEvaluator.Equivalent(first["id"], second["id"]) && NativeSyncEvaluator.Equivalent(first["spaceID"], second["spaceID"])
+            && NativeSyncEvaluator.Equivalent(first["version"], second["version"]) && NativeSyncEvaluator.Equivalent(Body(first), Body(second));
+    }
+
+    /// The split a tab or tab record names, or null.
+    internal static Guid? SplitOf(JsonNode tab) => StoredSessionCodec.OptionalIdentity(tab["splitGroupID"]);
+
+    /// Why `device` deleted the record of `kind` with identity `id`, or null
+    /// when it holds the record or never had one.
+    internal static string? DeletionReason(SyncingDevice device, SyncRecordKind kind, Guid id) =>
+        device.Journal.Record(kind, id)?["tombstone"]?["reason"]!.GetValue<string>();
+
+    #endregion
+
+    #region Actions - Exchanging records
+
+    /// A journal of the device numbered by its argument that has merged what
+    /// the cloud holds of `session`, staged by the device `seed` names.
+    internal static Func<int, JournalUnderTest> CloudHolding(JsonObject session, int seed) {
+        var cloud = new JournalUnderTest(Fixed(seed));
+        cloud.Stage(session, at: 500);
+        return device => {
+            var journal = new JournalUnderTest(Fixed(device));
+            journal.Merge(cloud.Records);
+            journal.MarkUploaded();
+            return journal;
+        };
+    }
+
+    /// `journal` with its clock moved `by` past the cloud's, as a device's
+    /// own edits move it, so what it stages next is newer than anything the
+    /// cloud holds. The record it learns this from is one it already holds.
+    internal static JournalUnderTest ClockAhead(JournalUnderTest journal, int by) {
+        var newer = journal.Records[0].DeepClone().AsObject();
+        newer["version"] = new JsonObject { ["logicalClock"] = journal.Clock + (ulong)by, ["deviceID"] = Fixed(1_399).ToString("D").ToUpperInvariant() };
+        journal.Merge(newer);
+        return journal;
+    }
+
+    /// The records `journal` waits to upload.
+    internal static IEnumerable<JsonObject> Pending(JournalUnderTest journal) {
+        var pending = journal.Pending;
+        return [.. journal.Records.Where(record => pending.Contains(RecordName(record["id"]!)))];
+    }
+
+    /// Trades what each device waits to upload until neither waits, as the
+    /// cloud carries it, a few rounds at most.
+    internal static void Settle(SyncingDevice first, SyncingDevice second) {
+        for (var round = 0; round < 4; round++) {
+            var (fromFirst, fromSecond) = (Pending(first.Journal).ToArray(), Pending(second.Journal).ToArray());
+            if (fromFirst.Length == 0 && fromSecond.Length == 0) return;
+            first.MarkUploaded();
+            second.MarkUploaded();
+            if (fromSecond.Length > 0) first.Merge(fromSecond);
+            if (fromFirst.Length > 0) second.Merge(fromFirst);
+        }
+        var (left, right) = (first.Journal.Pending, second.Journal.Pending);
+        if (left.Count == 0 && right.Count == 0) return;
+        Assert.Fail($"The devices still write after four rounds: [{string.Join(", ", left)}] and [{string.Join(", ", right)}].");
+    }
+
+    /// Merges `first` then `second` into one journal and `second` then `first`
+    /// into another, asserts both hold the same records, and answers the value
+    /// they resolved for the record of `kind` with identity `id`.
+    internal static JsonObject ConvergedValue(SyncRecordKind kind, Guid id, JsonObject first, JsonObject second) {
+        var forward = new JournalUnderTest(Fixed(9_001));
+        var backward = new JournalUnderTest(Fixed(9_002));
+        forward.Merge(first);
+        forward.Merge(second);
+        backward.Merge(second);
+        backward.Merge(first);
+        AssertSameRecords(forward, backward);
+        return forward.Value(kind, id)!;
+    }
+
+    /// Asserts that `device` holds each of `tabs` open in `space`, and none of
+    /// them in its archive.
+    internal static void AssertOpen(SyncingDevice device, Guid space, params Guid[] tabs) {
+        var held = SpaceIn(device.Session, space)!;
+        Assert.Empty(tabs.Except(Ids(held["tabs"])));
+        Assert.Empty(tabs.Intersect(ArchivedIds(held["archivedTabs"])));
+    }
+
+    /// Asserts that `device` holds `tab` in the archive of `space` and not open.
+    internal static void AssertArchived(SyncingDevice device, Guid space, Guid tab) {
+        var held = SpaceIn(device.Session, space)!;
+        Assert.DoesNotContain(tab, Ids(held["tabs"]));
+        Assert.Contains(tab, ArchivedIds(held["archivedTabs"]));
+    }
 
     #endregion
 }

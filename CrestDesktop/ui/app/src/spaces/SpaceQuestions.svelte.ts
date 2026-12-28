@@ -172,7 +172,7 @@ export class SpaceQuestions {
 
     /**
      * Sends `then` once the person confirms the next change to the group of
-     * `spaceId` the core asks about, as the Mac's `BrowserSpaceGroupChange.followed`
+     * `spaceId` the core asks about, as the Mac's `BrowserSpaceGroupChange.followUp`
      * orders the Spaces after a card let go of joins or leaves a group. A
      * change cancelled, or asked about another Space, drops it.
      */

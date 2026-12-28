@@ -21,6 +21,7 @@ public static class NativeSyncMaterializer {
         var locals = session.Spaces.ToDictionary(space => space.Id);
         var pending = session.DeletingSpaceIds;
         var brandingIds = records.Where(record => record.Kind == SyncRecordKind.Space && record.SuppliesBranding).Select(record => record.Id).ToHashSet();
+        var bySpace = records.ToLookup(record => record.SpaceId);
         var spaces = new List<SpaceState>();
         var profiles = new HashSet<Guid>();
         foreach (var remote in Payloads<SpacePayload>(records).OrderBy(space => space.OrderToken, StringComparer.Ordinal)
@@ -29,11 +30,12 @@ public static class NativeSyncMaterializer {
             locals.TryGetValue(remote.Id, out var local);
             if (local is not null && local.OwnProfileId != remote.ProfileId) throw Error(SyncRecordFlaw.ProfileChanged, remote.Id);
             if (pending.Contains(remote.Id) && local is not null) { spaces.Add(local); continue; }
-            var folders = Folders(remote.Id, records, policy, local, owners, deleted, emptied);
-            var tabs = Tabs(remote.Id, records, policy, local, folders, owners, deletedAt);
+            var own = bySpace[remote.Id].ToArray();
+            var folders = Folders(remote.Id, own, policy, local, owners, deleted, emptied);
+            var tabs = Tabs(remote.Id, own, policy, local, folders, owners, deletedAt);
             folders = Shown(folders, new FolderTree(folders).Holding(tabs), emptied);
-            var archive = Archive(remote.Id, records, policy, local, tabs, closureIds);
-            var history = History(remote.Id, records, policy, local);
+            var archive = Archive(own, policy, local, tabs, closureIds);
+            var history = History(own, policy, local);
             var localSplitIds = (local?.Tabs ?? []).Where(tab => !Portable(tab) && tab.SplitGroupId is not null)
                 .Select(tab => tab.SplitGroupId!.Value).ToHashSet();
             var groups = remote.SplitGroups is { } supplied ? supplied.Select(Group).ToList() : (local?.SplitGroups ?? []).ToList();
@@ -59,14 +61,13 @@ public static class NativeSyncMaterializer {
         return spaces.Count == 0 ? session : session with { Spaces = spaces, DisposableSeedMarker = null };
     }
 
-    private static IEnumerable<T> Payloads<T>(IReadOnlyList<SyncSessionRecord> records, Guid? space = null) where T : SyncPayload =>
-        records.Where(record => space is null || record.SpaceId == space).Select(record => record.Payload).OfType<T>();
+    private static IEnumerable<T> Payloads<T>(IReadOnlyList<SyncSessionRecord> records) where T : SyncPayload =>
+        records.Select(record => record.Payload).OfType<T>();
 
-    private static bool Portable(TabState tab) => SyncedAddress.IncludesTab(tab.Url, tab.NativeContent is not null,
-        tab.SavedUrl ?? (tab.Placement.IsDurable ? tab.Url : null));
+    private static bool Portable(TabState tab) => SyncedAddress.IncludesTab(tab.Url, tab.NativeContent is not null, tab.SavedUrl);
 
-    private static bool Portable(TabPayload tab) => SyncedAddress.IncludesTab(tab.Url?.Text, tab.NativeContent is not null,
-        tab.SavedUrl?.Text ?? (tab.Placement.IsDurable ? tab.Url?.Text : null));
+    private static bool Portable(TabPayload tab) =>
+        SyncedAddress.IncludesTab(tab.Url?.Text, tab.NativeContent is not null, tab.SavedUrl?.Text);
 
     private static Dictionary<Guid, FolderState> LocalFolders(SpaceState? local) => (local?.Folders ?? []).ToDictionary(folder => folder.Id);
 
@@ -126,24 +127,25 @@ public static class NativeSyncMaterializer {
 
     private static SplitGroupState Group(SplitGroupPayload group) => new(group.Id, group.CustomTitle, group.TitleModifiedAt?.Moment,
         group.CustomIconSymbol, group.IconModifiedAt?.Moment, group.Tint, group.TintModifiedAt?.Moment, group.IsCollapsed,
-        group.CollapseModifiedAt?.Moment);
+        group.CollapseModifiedAt?.Moment, group.IsCompact, group.CompactModifiedAt?.Moment, group.IsCollapsedToIcons,
+        group.IconCollapseModifiedAt?.Moment);
 
     #endregion
 
     #region Actions - Folders and tabs
 
-    /// The folders of `space` the records and this device hold, leaving out a
+    /// The folders of `space` its `records` and this device hold, leaving out a
     /// hidden one that no tab could sit in, so hidden folders never count
     /// toward the most a Space keeps. A tab or folder in a deleted folder this
     /// device holds counts toward the folders above it, which it moves up to.
     private static List<FolderState> Folders(Guid space, IReadOnlyList<SyncSessionRecord> records, SyncPreferences policy, SpaceState? local,
         IReadOnlyDictionary<Guid, Guid> owners, HashSet<Guid> deleted, IReadOnlySet<Guid> emptied) {
         var colorIds = records.Where(record => record.Kind == SyncRecordKind.Folder && record.SuppliesFolderColor).Select(record => record.Id).ToHashSet();
-        IReadOnlyList<FolderState> synced = Payloads<FolderPayload>(records, space).Where(folder => policy.Includes(folder.Location))
+        IReadOnlyList<FolderState> synced = Payloads<FolderPayload>(records).Where(folder => policy.Includes(folder.Location))
             .OrderBy(folder => folder.OrderToken, StringComparer.Ordinal).ThenBy(folder => folder.Id.ToString("D"), StringComparer.Ordinal)
             .Select(folder => new FolderState(folder.Id, folder.Location, folder.Title, folder.Symbol, colorIds.Contains(folder.Id) ? folder.Color : null, folder.ParentId,
                 folder.IsCollapsed, folder.CollapseModifiedAt?.Moment, folder.OrderAnchorTabId, folder.IsGroup, folder.MadeByTidy)).ToArray();
-        var places = Payloads<TabPayload>(records, space).Select(tab => tab.FolderId).Concat((local?.Tabs ?? []).Select(tab => tab.FolderId));
+        var places = Payloads<TabPayload>(records).Select(tab => tab.FolderId).Concat((local?.Tabs ?? []).Select(tab => tab.FolderId));
         var bridges = (local?.Folders ?? []).Where(folder => deleted.Contains(folder.Id));
         synced = Shown(synced, new FolderTree([.. synced, .. bridges]).Holding(places), emptied);
         IReadOnlyList<FolderState> resolved;
@@ -187,7 +189,7 @@ public static class NativeSyncMaterializer {
     private static string? SavedPageTitle(TabPayload remote) =>
         remote.SavedTitleUrl is { } titled && titled == remote.SavedUrl ? remote.SavedTitle : null;
 
-    /// The tabs of `space` the records and this device hold. A tab whose
+    /// The tabs of `space` its `records` and this device hold. A tab whose
     /// folder was deleted, at the time `deletedAt` gives, moves to that
     /// folder's nearest ancestor still here, dated a moment after the copy it
     /// came from was placed, or at the deletion for a copy never moved: its
@@ -200,7 +202,7 @@ public static class NativeSyncMaterializer {
         var localOnly = locals.Select((tab, index) => (tab, index)).Where(item => !Portable(item.tab)).ToArray();
         var localOnlyIds = localOnly.Select(item => item.tab.Id).Concat((local?.ArchivedTabs ?? [])
             .Where(archived => !Portable(archived.Tab)).Select(archived => archived.Tab.Id)).ToHashSet();
-        var synced = Payloads<TabPayload>(records, space).Where(tab => Portable(tab) && !localOnlyIds.Contains(tab.Id) && policy.Includes(tab.Placement))
+        var synced = Payloads<TabPayload>(records).Where(tab => Portable(tab) && !localOnlyIds.Contains(tab.Id) && policy.Includes(tab.Placement))
             .OrderBy(tab => tab.OrderToken, StringComparer.Ordinal).ThenBy(tab => tab.Id.ToString("D"), StringComparer.Ordinal)
             .OrderBy(tab => tab.Placement.Rank).ToArray();
         var syncedIds = synced.Select(tab => tab.Id).ToHashSet();
@@ -229,17 +231,17 @@ public static class NativeSyncMaterializer {
 
     #region Actions - Archive and history
 
-    private static List<ArchivedTabState> Archive(Guid space, IReadOnlyList<SyncSessionRecord> records, SyncPreferences policy, SpaceState? local,
+    private static List<ArchivedTabState> Archive(IReadOnlyList<SyncSessionRecord> records, SyncPreferences policy, SpaceState? local,
         IReadOnlyList<TabState> tabs, IIdSource? closureIds) {
         var active = tabs.Select(tab => tab.Id).ToHashSet();
         if (!policy.HistoryAndArchive) return [.. (local?.ArchivedTabs ?? []).Where(archived => !active.Contains(archived.Tab.Id))];
         var byId = (local?.ArchivedTabs ?? []).ToDictionary(archived => archived.Tab.Id);
         var localOnly = byId.Values.Where(archived => !Portable(archived.Tab) && !active.Contains(archived.Tab.Id)).ToArray();
         var localOnlyIds = localOnly.Select(archived => archived.Tab.Id).ToHashSet();
-        var remote = Payloads<ArchivePayload>(records, space).Where(archived => Portable(archived.Tab)
+        var remote = Payloads<ArchivePayload>(records).Where(archived => Portable(archived.Tab)
             && !localOnlyIds.Contains(archived.Tab.Id) && !active.Contains(archived.Tab.Id))
             .OrderBy(archived => archived.Tab.OrderToken, StringComparer.Ordinal).ThenBy(archived => archived.Id.ToString("D"), StringComparer.Ordinal);
-        var deletions = records.Where(record => record.Kind == SyncRecordKind.Tab && record.SpaceId == space
+        var deletions = records.Where(record => record.Kind == SyncRecordKind.Tab
             && record.Tombstone?.Reason.IsExplicit == true).ToDictionary(record => record.Id);
         var localTabs = (local?.Tabs ?? []).Select((tab, index) => (tab, index)).Where(item => Portable(item.tab))
             .ToDictionary(item => item.tab.Id);
@@ -278,11 +280,11 @@ public static class NativeSyncMaterializer {
         return [.. result.Concat(localOnly).OrderByDescending(archived => archived.ArchivedAt)];
     }
 
-    private static List<HistoryEntryState> History(Guid space, IReadOnlyList<SyncSessionRecord> records, SyncPreferences policy, SpaceState? local) {
+    private static List<HistoryEntryState> History(IReadOnlyList<SyncSessionRecord> records, SyncPreferences policy, SpaceState? local) {
         if (!policy.HistoryAndArchive) return [.. local?.History ?? []];
         var localOnly = (local?.History ?? []).Where(entry => !SyncedAddress.Includes(entry.Url)).ToArray();
         var localIds = localOnly.Select(entry => entry.Id).ToHashSet();
-        var synced = Payloads<HistoryPayload>(records, space).Where(entry => SyncedAddress.Includes(entry.Url.Text) && !localIds.Contains(entry.Id))
+        var synced = Payloads<HistoryPayload>(records).Where(entry => SyncedAddress.Includes(entry.Url.Text) && !localIds.Contains(entry.Id))
             .OrderByDescending(entry => entry.LastVisitedAt.ReferenceSeconds).ThenBy(entry => entry.Id.ToString("D"), StringComparer.Ordinal)
             .Take(HistoryEntryState.MaximumEntries).Select(entry => new HistoryEntryState(entry.Id, entry.Url.Spelled ?? entry.Url.Text, entry.Title,
                 entry.FirstVisitedAt.Moment, entry.LastVisitedAt.Moment, checked((int)entry.VisitCount)));

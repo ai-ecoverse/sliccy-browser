@@ -18,7 +18,7 @@ public sealed record PaletteSpaceMove(Guid SpaceId, CommitPalettePick Commit) : 
 /// Runs a command through the window’s existing command path.
 /// `Command`: The catalog command to run.
 /// `Remember`: The memory to send after acceptance.
-public sealed record PaletteCommandMove(ShortcutCommand Command, RememberPalettePick? Remember) : PaletteMove;
+public sealed record PaletteCommandMove(BrowserCommand Command, RememberPalettePick? Remember) : PaletteMove;
 
 /// Opens a page in the host’s Settings presenter.
 /// `Destination`: The Settings page to show.

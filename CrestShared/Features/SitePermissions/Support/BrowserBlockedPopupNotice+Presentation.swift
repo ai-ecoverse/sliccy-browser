@@ -13,18 +13,7 @@ extension BrowserBlockedPopupNotice {
         String(localized: status.guidance)
     }
 
-    var allowActionAccessibilityLabel: String {
-        String(localized: "Allow automatic pop-ups for \(origin.host)")
-    }
-
-    var allowActionAccessibilityHint: String {
-        String(
-            localized:
-                "Saves this permission in the current Space. Retry the action on the site afterward"
-        )
-    }
-
-    func chromeAccessibilityLabel(surfaceName: String) -> String {
-        "\(title). \(surfaceName)"
+    func chromeAccessibilityLabel(surfaceName: LocalizedStringResource) -> String {
+        "\(title). \(String(localized: surfaceName))"
     }
 }

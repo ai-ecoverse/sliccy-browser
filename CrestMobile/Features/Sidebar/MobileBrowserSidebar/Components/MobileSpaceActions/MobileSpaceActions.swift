@@ -25,13 +25,3 @@ struct MobileSpaceActions<Leading: View>: View {
         .glassEffect(.regular, in: .capsule)
     }
 }
-
-extension MobileSpaceActions where Leading == EmptyView {
-    init(
-        browser: BrowserStore,
-        pages: MobileBrowserPageStore,
-        configuration: MobileSpaceActionsConfiguration
-    ) {
-        self.init(browser: browser, pages: pages, configuration: configuration, leading: { EmptyView() })
-    }
-}

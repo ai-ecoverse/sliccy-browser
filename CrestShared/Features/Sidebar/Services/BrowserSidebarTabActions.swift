@@ -36,7 +36,7 @@ struct BrowserSidebarTabActions {
         @MainActor (
             UUID,
             BrowserSpaceRuntimeAssignment
-        ) async -> (data: Data, iconAccent: BrowserTabIconAccent?)?
+        ) async -> (data: Data, iconAccent: TabIconAccent?)?
 
     init(
         assignment: BrowserSpaceRuntimeAssignment,
@@ -48,7 +48,7 @@ struct BrowserSidebarTabActions {
             @escaping @MainActor (
                 UUID,
                 BrowserSpaceRuntimeAssignment
-            ) async -> (data: Data, iconAccent: BrowserTabIconAccent?)?
+            ) async -> (data: Data, iconAccent: TabIconAccent?)?
     ) {
         self.assignment = assignment
         self.browser = browser
@@ -82,12 +82,22 @@ struct BrowserSidebarTabActions {
     /// and the tab the window shows there when `keepingShownTab`.
     @discardableResult
     func clearCurrentTabs(keepingShownTab: Bool) -> Bool {
-        guard
-            actingSpace != nil,
-            browser.clearCurrentTabs(matching: assignment, keepingShownTab: keepingShownTab)
-        else { return false }
+        actingSpace != nil && browser.clearCurrentTabs(matching: assignment, keepingShownTab: keepingShownTab)
+    }
+
+    /// Whether the window shows the Space, unlocked, and has a closed tab of
+    /// it to reopen.
+    var canReopenClosedTab: Bool {
+        browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil
+            && browser.allows(.reopenClosedTab)
+    }
+
+    /// Reopens the tab the Space archived last, which the core chooses, and
+    /// answers it for the shell to show, or nil when there is none to reopen.
+    func reopenClosedTab() -> UUID? {
+        guard canReopenClosedTab, browser.reopenClosedTab() else { return nil }
         syncPagesAfterMutation()
-        return true
+        return browser.shownTab?.id
     }
 
     /// Whether Tidy is ready and the Space is the one shown, unlocked, with

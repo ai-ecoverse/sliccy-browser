@@ -48,14 +48,13 @@ internal sealed class PageContentMenuSubject {
     /// Whether the link opens in a split with the page's tab, as the session
     /// would take it now; a refusal leaves the row out rather than dimming it.
     internal bool CanSplit => Link is not null && Space is { } space && WindowId is { } windowId && Page.TabId is { } tabId
-        && Platform.SupportsSplitView
         && space.Allows(new OpenLinkInSplit(space.WorkspaceId, windowId, space.Space.Id, Guid.NewGuid(), tabId,
             OpenLinkInSplit.ProbeAddress));
 
     /// The other Spaces the link opens in, each in a Quick Window of its own,
-    /// in runs that share a group, while the device has Quick Windows.
+    /// in runs that share a group.
     internal IReadOnlyList<IReadOnlyList<SpaceState>> OtherSpaces =>
-        Link is not null && Space is { } space && Platform.SupportsQuickWindows ? space.Destinations : [];
+        Link is not null && Space is { } space ? space.Destinations : [];
 
     /// The workspace that can commit spelling changes for the device. A
     /// private-only launch can read the stored preference but owns none.
@@ -69,10 +68,9 @@ internal sealed class PageContentMenuSubject {
     }
 
     /// Whether the element picker can start on the page, as the Mac's
-    /// `canPickElementToBlock` asks: the device picks elements, Crest blocks
-    /// content, the page's engine blocks it, and the page shows a site on
-    /// the web.
-    internal bool CanBlockElement => Platform.SupportsElementBlocking && App.Device.ContentBlockingLevel.BlocksContent
+    /// `canPickElementToBlock` asks: Crest blocks content, the page's engine
+    /// blocks it, and the page shows a site on the web.
+    internal bool CanBlockElement => App.Device.ContentBlockingLevel.BlocksContent
         && Page.Engine.Supports(EngineCapability.ContentBlocking) && WebAddress(Page.Live.Url) is not null;
 
     #endregion

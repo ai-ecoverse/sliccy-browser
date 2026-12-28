@@ -5,7 +5,7 @@ import SwiftUI
 struct BrowserGroupNameFont: ViewModifier {
     @Environment(\.browserInteractionCapabilities) private var capabilities
     @ScaledMetric(relativeTo: .caption) private var textSizeScale = 1.0
-    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
+    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabSize }
 
     func body(content: Content) -> some View {
         let size =

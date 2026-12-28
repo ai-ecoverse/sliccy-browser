@@ -37,7 +37,7 @@ internal sealed partial class Device {
         var (window, workspace, space) = PaletteSpace(origin, allowsLocked, allowsStandIn);
         var state = workspace.Current;
         if (origin.Surface.UsesRememberedTabAsStandIn
-            && (workspace.Kind.IsPrivate || origin.TabId is null || window.Entering(space) != origin.TabId))
+            && (workspace.Kind.IsPrivate || origin.TabId is null || window.Entering(Drawn(space)) != origin.TabId))
             throw new Rejected(new PaletteSourceChanged(origin.WindowId));
         if (followsWindow && origin.Surface.FollowsWindow && (window.ShownSpaceId != space.Id
             || (origin.TabId is { } shown ? !window.OnScreen(state).Contains(shown) : window.Tab(space.Id) is not null)))
@@ -77,7 +77,7 @@ internal sealed partial class Device {
 
     /// Captures an immutable palette question's Space, tab exclusion, preferences and memory.
     internal Palette CapturePalette(NativeSessionAuthority workspace, Guid spaceId, Guid? excludedTab, bool allowsInternalPages,
-        DateTimeOffset now, bool searchesCommandTerms = false) {
+        DateTimeOffset now) {
         var session = workspace.Current;
         var space = Available(session, spaceId);
         if (space is not null && workspace.IsLocked(space)) space = null;
@@ -85,7 +85,7 @@ internal sealed partial class Device {
         var preferences = PersistentPreferences() ?? session.AppPreferences ?? AppPreferences.Default;
         var memory = MemoryOf(space is null ? spaceId : session.RecordsOwner(space).Id);
         return new(space is null ? null : session.Searched(space), excludedTab, workspace.Kind.IsPrivate, allowsInternalPages,
-            preferences, SearchCatalog, memory, others, now) { SearchesCommandTerms = searchesCommandTerms };
+            preferences, SearchCatalog, memory, others, now);
     }
 
     #endregion

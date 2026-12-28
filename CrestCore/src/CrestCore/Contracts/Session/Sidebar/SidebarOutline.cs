@@ -247,100 +247,21 @@ public sealed record SidebarOutline(IReadOnlyList<SidebarList> Lists) {
     /// The rows a person steps through, in the order the sidebar shows them: each
     /// tab and split row of the sections <paramref name="isSectionExpanded"/> answers for,
     /// skipping the inside of every folder of <paramref name="folders"/> that is collapsed.
-    /// A split is one stop; a folder and a Start Page are none.
-    public IReadOnlyList<SidebarRow> Stops(IReadOnlyList<FolderState> folders, Func<TabPlacement, bool> isSectionExpanded) {
+    /// A split is one stop; a folder and a Start Page are none. Where <paramref name="kept"/>
+    /// answers which tabs a collapsed folder keeps under its row, the rows that show them are
+    /// stops too, however deep inside it they are.
+    internal SidebarStops Stops(IReadOnlyList<FolderState> folders, Func<TabPlacement, bool> isSectionExpanded,
+        Func<FolderState, IReadOnlySet<Guid>>? kept = null) {
         ArgumentNullException.ThrowIfNull(folders);
         ArgumentNullException.ThrowIfNull(isSectionExpanded);
-        var collapsed = Collapsed(folders);
-        return [.. Rows(isSectionExpanded, id => !collapsed.Contains(id)).Where(row => !row.Kind.OpensList)];
+        var collapsed = folders.Where(folder => folder.IsCollapsed).DistinctBy(folder => folder.Id).ToDictionary(folder => folder.Id);
+        return new(this, [.. Rows(isSectionExpanded, id => !collapsed.ContainsKey(id),
+            id => kept is not null && collapsed.TryGetValue(id, out var folder) ? kept(folder) : null).Where(row => !row.Kind.OpensList)]);
     }
 
-    /// The tab one step in <paramref name="direction"/> from the shown tab
-    /// <paramref name="shownTabId"/> shows among the <see cref="Stops"/>, wrapping at both
-    /// ends: the first tab of the stop the step reaches, or null when there is no stop or
-    /// the step reaches the stop that shows it. A tab no stop shows steps from where it
-    /// lives in the sidebar's order, inside a collapsed folder or section, or from the ends
-    /// when it has no place there, as a Start Page has none.
-    public Guid? Step(Guid shownTabId, AdjacentDirection direction, IReadOnlyList<FolderState> folders,
-        Func<TabPlacement, bool> isSectionExpanded) {
-        ArgumentNullException.ThrowIfNull(direction);
-        var stops = Stops(folders, isSectionExpanded);
-        if (stops.Count == 0) return null;
-        int shown = -1;
-        for (int index = 0; index < stops.Count && shown < 0; index++)
-            if (stops[index].Members.Contains(shownTabId)) shown = index;
-        int reached;
-        if (shown >= 0) {
-            reached = direction.From(shown, stops.Count);
-        } else {
-            var positions = Positions();
-            int gap = positions.TryGetValue(shownTabId, out int place) ? stops.Count(stop => positions[stop.Members[0]] < place) : 0;
-            reached = direction.FromGap(gap, stops.Count);
-        }
-        return reached == shown ? null : stops[reached].Members[0];
-    }
-
-    /// The tab beside <paramref name="tabId"/> among the <see cref="Stops"/> that
-    /// <paramref name="available"/> holds, which a window that shows it shows once it goes and
-    /// nothing it showed before is left: another card of the stop that shows it, else the first
-    /// card of the nearest stop after it, else the last card of the nearest stop before it,
-    /// never wrapping. A tab no stop shows looks from where it lives, inside a collapsed folder
-    /// or section. Null for a tab with no place there, as a Start Page has none, and when no
-    /// stop shows an available tab.
-    public Guid? Neighbor(Guid tabId, IReadOnlySet<Guid> available, IReadOnlyList<FolderState> folders,
-        Func<TabPlacement, bool> isSectionExpanded) {
-        ArgumentNullException.ThrowIfNull(available);
-        var stops = Stops(folders, isSectionExpanded);
-        int shown = -1;
-        for (int index = 0; index < stops.Count && shown < 0; index++)
-            if (stops[index].Members.Contains(tabId)) shown = index;
-        int after;
-        if (shown >= 0) {
-            if (Available(stops[shown].Members.Where(member => member != tabId)).FirstOrDefault() is { } partner) return partner;
-            after = shown + 1;
-        } else {
-            var positions = Positions();
-            if (!positions.TryGetValue(tabId, out int place)) return null;
-            after = stops.Count(stop => positions[stop.Members[0]] < place);
-        }
-        for (int index = after; index < stops.Count; index++)
-            if (Available(stops[index].Members).FirstOrDefault() is { } next) return next;
-        for (int index = (shown >= 0 ? shown : after) - 1; index >= 0; index--)
-            if (Available(stops[index].Members).LastOrDefault() is { } previous) return previous;
-        return null;
-
-        IEnumerable<Guid?> Available(IEnumerable<Guid> members) => members.Where(available.Contains).Cast<Guid?>();
-    }
-
-    /// The tab a swipe in <paramref name="direction"/> from the shown tab
-    /// <paramref name="shownTabId"/> reaches among the <see cref="Stops"/>, which stops at
-    /// both ends: the next card of the split that shows it, or past its last card, the
-    /// next stop, entered at its nearest card. Null past either end. A tab no stop shows
-    /// swipes from where it lives, as <see cref="Step"/> steps, and a tab with no place
-    /// from before the first stop.
-    public Guid? Swipe(Guid shownTabId, AdjacentDirection direction, IReadOnlyList<FolderState> folders,
-        Func<TabPlacement, bool> isSectionExpanded) {
-        ArgumentNullException.ThrowIfNull(direction);
-        var stops = Stops(folders, isSectionExpanded);
-        int shown = -1;
-        int card = -1;
-        for (int index = 0; index < stops.Count && shown < 0; index++) {
-            for (int member = 0; member < stops[index].Members.Count && card < 0; member++)
-                if (stops[index].Members[member] == shownTabId) card = member;
-            if (card >= 0) shown = index;
-        }
-        int? reached;
-        if (shown >= 0) {
-            var members = stops[shown].Members;
-            if (direction.Within(card, members.Count) is { } next) return members[next];
-            reached = direction.Within(shown, stops.Count);
-        } else {
-            var positions = Positions();
-            int gap = positions.TryGetValue(shownTabId, out int place) ? stops.Count(stop => positions[stop.Members[0]] < place) : 0;
-            reached = direction.WithinFromGap(gap, stops.Count);
-        }
-        return reached is { } stop ? direction.Entering(stops[stop].Members) : null;
-    }
+    /// Every row of `section`, in order, each folder's row followed by its
+    /// inside, collapsed or not.
+    internal IEnumerable<SidebarRow> EveryRow(TabPlacement section) => Rows(listed => listed == section, _ => true);
 
     private static HashSet<Guid> Collapsed(IReadOnlyList<FolderState> folders) =>
         folders.Where(folder => folder.IsCollapsed).Select(folder => folder.Id).ToHashSet();
@@ -349,18 +270,25 @@ public sealed record SidebarOutline(IReadOnlyList<SidebarList> Lists) {
         Rows(isSectionExpanded, isFolderExpanded).SelectMany(row => row.Listed);
 
     /// Every row of the sections `isSectionExpanded` answers for, in order, each
-    /// folder row followed by its inside when `isFolderExpanded` answers for it.
-    private IEnumerable<SidebarRow> Rows(Func<TabPlacement, bool> isSectionExpanded, Func<Guid, bool> isFolderExpanded) {
+    /// folder row followed by its inside when `isFolderExpanded` answers for it,
+    /// or else by the rows inside it that show a tab `kept` answers for it.
+    private IEnumerable<SidebarRow> Rows(Func<TabPlacement, bool> isSectionExpanded, Func<Guid, bool> isFolderExpanded,
+        Func<Guid, IReadOnlySet<Guid>?>? kept = null) {
         var insides = new Dictionary<Guid, SidebarList>();
         foreach (var list in Lists)
             if (list.FolderId is { } id) insides.TryAdd(id, list);
         IEnumerable<SidebarRow> List(IReadOnlyList<SidebarRow> rows) {
             foreach (var row in rows) {
                 yield return row;
-                if (row.Kind.OpensList && isFolderExpanded(row.Id) && insides.TryGetValue(row.Id, out var inside))
-                    foreach (var nested in List(inside.Rows)) yield return nested;
+                if (!row.Kind.OpensList || !insides.TryGetValue(row.Id, out var inside)) continue;
+                var shown = isFolderExpanded(row.Id) ? List(inside.Rows) : kept?.Invoke(row.Id) is { } tabs ? Keeping(inside.Rows, tabs) : [];
+                foreach (var nested in shown) yield return nested;
             }
         }
+        // A folder inside a closed one shows only the way to what that one keeps.
+        IEnumerable<SidebarRow> Keeping(IReadOnlyList<SidebarRow> rows, IReadOnlySet<Guid> tabs) => rows.SelectMany(row =>
+            !row.Kind.OpensList ? row.Members.Any(tabs.Contains) ? [row] : []
+            : insides.TryGetValue(row.Id, out var inside) ? Keeping(inside.Rows, tabs) : Enumerable.Empty<SidebarRow>());
         return Lists.Where(list => list.FolderId is null && isSectionExpanded(list.Section)).SelectMany(list => List(list.Rows));
     }
 

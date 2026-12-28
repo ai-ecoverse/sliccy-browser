@@ -11,49 +11,49 @@ internal sealed class EngineDownloadQuestion {
 
     /// The question the platform's file chooser answers.
     public static readonly EngineDownloadQuestion Destination = new(asksAboutEngineWarning: false, answerApproval: Mismatched,
-        answerDestination: (app, answer, prompt, changes) => {
-            var engineDownloads = app.EngineDownloads;
+        answerDestination: (answer, prompt, turn) => {
+            var engineDownloads = turn.App.EngineDownloads;
             var download = prompt.Download;
             // A path that names no file on this device is refused before anything settles, so the
             // question keeps waiting, and the record it makes is ready before the prompt goes.
             SetDownloadDestination? destined = null;
-            var requiresFilename = app.Device.Platform.Downloads.RequiresDestinationFilename;
+            var requiresFilename = turn.App.Device.Platform.Downloads.RequiresDestinationFilename;
             if (answer.Path is { } path && (path.Length > 0 || requiresFilename)) {
                 if (EngineDownloads.LocalFileAddress(path, requiresFilename) is not { } address)
                     throw new Rejected(new InvalidDownloadDestination(answer.PromptId));
                 if (download.IsLive) destined = new(download.DownloadId, address, System.IO.Path.GetFileName(path));
             }
-            engineDownloads.Settle(answer.PromptId, changes);
-            if (destined is not null) engineDownloads.Record(destined, changes);
-            app.Issue(download.Engine, new SettleDownloadDestination(answer.PromptId, answer.Path));
+            engineDownloads.Settle(answer.PromptId, turn.Changes);
+            if (destined is not null) engineDownloads.Record(destined, turn.Changes);
+            turn.Issue(download.Engine, new SettleDownloadDestination(answer.PromptId, answer.Path));
         }, asksForDestination: true);
     public static readonly EngineDownloadQuestion Approval = new(asksAboutEngineWarning: true,
-        answerApproval: (app, answer, prompt, changes) => {
-            var engineDownloads = app.EngineDownloads;
+        answerApproval: (answer, prompt, turn) => {
+            var engineDownloads = turn.App.EngineDownloads;
             var download = prompt.Download;
-            engineDownloads.Settle(answer.PromptId, changes);
+            engineDownloads.Settle(answer.PromptId, turn.Changes);
             if (answer.Approved) {
-                app.Issue(download.Engine, new ApproveEngineDownload(download.ProfileId, download.EngineId, download.ApprovalToken ?? ""));
+                turn.Issue(download.Engine, new ApproveEngineDownload(download.ProfileId, download.EngineId, download.ApprovalToken ?? ""));
             } else {
-                engineDownloads.Cancel(download, app.Issue);
-                engineDownloads.Record(new CancelDownload(download.DownloadId, EngineDownloads.CanceledMessage), changes);
-                engineDownloads.End(download, changes);
+                engineDownloads.Cancel(download, turn);
+                engineDownloads.Record(new CancelDownload(download.DownloadId, EngineDownloads.CanceledMessage), turn.Changes);
+                engineDownloads.End(download, turn.Changes);
             }
         }, answerDestination: Mismatched);
     public static readonly EngineDownloadQuestion Risk = new(asksAboutEngineWarning: false,
-        answerApproval: (app, answer, prompt, changes) => {
-            var engineDownloads = app.EngineDownloads;
+        answerApproval: (answer, prompt, turn) => {
+            var engineDownloads = turn.App.EngineDownloads;
             var download = prompt.Download;
-            engineDownloads.Settle(answer.PromptId, changes);
+            engineDownloads.Settle(answer.PromptId, turn.Changes);
             var held = prompt.Held!;
             if (answer.Approved && engineDownloads.SpaceOf(held.Download) is { } space) {
                 download.ReasonsApproved = true;
-                engineDownloads.AskDestination(download, held, space, changes);
+                engineDownloads.AskDestination(download, held, space, turn.Changes);
             } else {
-                app.Issue(download.Engine, new SettleDownloadDestination(held.PromptId, Path: null));
+                turn.Issue(download.Engine, new SettleDownloadDestination(held.PromptId, Path: null));
                 engineDownloads.Record(new CancelDownload(download.DownloadId,
-                    answer.Approved ? EngineDownloads.CanceledMessage : EngineDownloads.DeclinedMessage), changes);
-                engineDownloads.End(download, changes);
+                    answer.Approved ? EngineDownloads.CanceledMessage : EngineDownloads.DeclinedMessage), turn.Changes);
+                engineDownloads.End(download, turn.Changes);
             }
         }, answerDestination: Mismatched);
 
@@ -70,16 +70,16 @@ internal sealed class EngineDownloadQuestion {
     /// The platform's file chooser answers this question.
     public bool AsksForDestination { get; }
 
-    private readonly Action<CrestApp, AnswerDownloadApproval, EngineDownloads.Waiting, ChangeFeed> answerApproval;
-    private readonly Action<CrestApp, AnswerDownloadDestination, EngineDownloads.Waiting, ChangeFeed> answerDestination;
+    private readonly Action<AnswerDownloadApproval, EngineDownloads.Waiting, CoreTurn> answerApproval;
+    private readonly Action<AnswerDownloadDestination, EngineDownloads.Waiting, CoreTurn> answerDestination;
 
     #endregion
 
     #region Constructors
 
     private EngineDownloadQuestion(bool asksAboutEngineWarning,
-        Action<CrestApp, AnswerDownloadApproval, EngineDownloads.Waiting, ChangeFeed> answerApproval,
-        Action<CrestApp, AnswerDownloadDestination, EngineDownloads.Waiting, ChangeFeed> answerDestination,
+        Action<AnswerDownloadApproval, EngineDownloads.Waiting, CoreTurn> answerApproval,
+        Action<AnswerDownloadDestination, EngineDownloads.Waiting, CoreTurn> answerDestination,
         bool asksForDestination = false) {
         AsksAboutEngineWarning = asksAboutEngineWarning;
         AsksForDestination = asksForDestination;
@@ -92,15 +92,15 @@ internal sealed class EngineDownloadQuestion {
     #region Actions - Answers
 
     /// Whether the person keeps the file `prompt`, which asks this question, is about.
-    public void Answer(CrestApp app, AnswerDownloadApproval answer, EngineDownloads.Waiting prompt, ChangeFeed changes) =>
-        answerApproval(app, answer, prompt, changes);
+    public void Answer(AnswerDownloadApproval answer, EngineDownloads.Waiting prompt, CoreTurn turn) =>
+        answerApproval(answer, prompt, turn);
 
     /// Where the file `prompt`, which asks this question, is about goes.
-    public void Answer(CrestApp app, AnswerDownloadDestination answer, EngineDownloads.Waiting prompt, ChangeFeed changes) =>
-        answerDestination(app, answer, prompt, changes);
+    public void Answer(AnswerDownloadDestination answer, EngineDownloads.Waiting prompt, CoreTurn turn) =>
+        answerDestination(answer, prompt, turn);
 
     /// An answer to a question the prompt does not ask.
-    private static void Mismatched(CrestApp app, PromptIntent answer, EngineDownloads.Waiting prompt, ChangeFeed changes) =>
+    private static void Mismatched(PromptIntent answer, EngineDownloads.Waiting prompt, CoreTurn turn) =>
         throw new Rejected(new PromptAnswerMismatch(answer.PromptId));
 
     #endregion

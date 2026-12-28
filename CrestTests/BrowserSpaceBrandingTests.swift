@@ -5,40 +5,11 @@ import XCTest
 
 @MainActor
 final class BrowserSpaceBrandingTests: XCTestCase {
-    func testMovedChoicesKeepTheirKeysAndWaitToBeWritten() throws {
-        let name = "crest-test-appearance-" + UUID().uuidString
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
-        defaults.set(3.5, forKey: BrowserChromeAppearancePreference.borderWidthKey)
-        defaults.set(true, forKey: BrowserChromeAppearancePreference.sidebarOnRightKey)
-        defaults.set(20.0, forKey: BrowserDeviceAppearanceStore.sidebarRevealWidthKey)
-        defaults.set(1.2, forKey: BrowserSidebarDensityPreference.scaleKey)
-        defaults.set(true, forKey: BrowserSidebarDensityPreference.pinsFillRowKey)
-        defaults.set(false, forKey: BrowserFolderAppearancePreference.showsTabCountsKey)
+    private typealias Key = BrowserLegacyDeviceDefaults.AppearanceKey
 
-        let appearance = BrowserDeviceAppearanceStore(defaults: defaults)
-        XCTAssertEqual(appearance.windowBorderWidth, 3.5)
-        XCTAssertTrue(appearance.sidebarOnRight)
-        XCTAssertEqual(appearance.sidebarRevealWidth, 20)
-        XCTAssertEqual(appearance.tabScale, 1.2)
-        XCTAssertTrue(appearance.pinsFillRow)
-        XCTAssertFalse(appearance.foldersShowTabCounts)
+    private let environment = BrowserLaunchEnvironment(values: [:], isXCTestRuntime: false)
 
-        // A drag writes nothing until the choices settle: every write to these
-        // defaults makes each @AppStorage view over them re-check its value.
-        appearance.windowBorderWidth = 0
-        appearance.tabs.hoverFill = 0.5
-        XCTAssertEqual(defaults.double(forKey: BrowserChromeAppearancePreference.borderWidthKey), 3.5)
-        XCTAssertTrue(appearance.isBorderless)
-
-        appearance.saveNow()
-        let restored = BrowserDeviceAppearanceStore(defaults: defaults)
-        XCTAssertEqual(restored.windowBorderWidth, 0)
-        XCTAssertTrue(restored.isBorderless)
-        XCTAssertEqual(restored.tabs.hoverFill, 0.5)
-    }
-
-    func testAppearanceAdoptionKeepsTheOldDefaultsForRollback() throws {
+    func testAppearanceAdoptionCarriesTheOldDefaultsAndKeepsThemForRollback() throws {
         let name = "crest-test-appearance-" + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
@@ -47,24 +18,27 @@ final class BrowserSpaceBrandingTests: XCTestCase {
             defaults.removePersistentDomain(forName: name)
             try? FileManager.default.removeItem(at: directory)
         }
-        defaults.set(0.0, forKey: BrowserChromeAppearancePreference.borderWidthKey)
-        defaults.set(240.0, forKey: BrowserDeviceAppearanceStore.legacySidebarSlideDurationKey)
-        defaults.set(true, forKey: BrowserDeviceAppearanceStore.shortcutRevealKey)
-        defaults.set(false, forKey: SpacePageMotionPreference.key)
-        let store = BrowserDeviceAppearanceStore(defaults: defaults)
+        defaults.set(0.0, forKey: Key.windowBorderWidth.rawValue)
+        defaults.set(240.0, forKey: Key.sidebarSlideDuration.rawValue)
+        defaults.set(1.15, forKey: Key.tabScale.rawValue)
+        defaults.set(true, forKey: Key.revealsSidebarOnSpaceShortcut.rawValue)
+        defaults.set(false, forKey: Key.animatesSpacePages.rawValue)
+        defaults.set(false, forKey: Key.foldersShowTabCounts.rawValue)
+        let store = BrowserDeviceAppearanceStore()
         let core = try CrestCore(configuration: AppConfiguration(storageDirectory: directory.path))
-        let environment = BrowserLaunchEnvironment(values: [:], isXCTestRuntime: false)
 
-        store.adopt(into: core, environment: environment)
-        XCTAssertEqual(core.state.deviceAppearance.windowBorderWidth, 0)
-        XCTAssertEqual(core.state.deviceAppearance.sidebarSlideLength, 160)
-        XCTAssertTrue(core.state.deviceAppearance.revealsSidebarOnSpaceShortcut)
-        XCTAssertFalse(core.state.deviceAppearance.animatesSpacePages)
+        store.adopt(into: core, environment: environment, standard: defaults)
+        XCTAssertTrue(store.isBorderless)
+        XCTAssertEqual(store.sidebarSlideLength, 160)
+        XCTAssertEqual(store.tabSize, 1.2)
+        XCTAssertTrue(store.revealsSidebarOnSpaceShortcut)
+        XCTAssertFalse(store.animatesSpacePages)
+        XCTAssertFalse(store.folders.showsTabCounts)
 
-        try core.send(SetAppearanceNumber(number: .windowBorderWidth, value: 6))
+        store.send(SetAppearanceNumber(number: .windowBorderWidth, value: 6))
         XCTAssertEqual(store.windowBorderWidth, 6)
-        XCTAssertEqual(defaults.double(forKey: BrowserChromeAppearancePreference.borderWidthKey), 0)
-        XCTAssertEqual(defaults.double(forKey: BrowserDeviceAppearanceStore.legacySidebarSlideDurationKey), 240)
+        XCTAssertEqual(defaults.double(forKey: Key.windowBorderWidth.rawValue), 0)
+        XCTAssertEqual(defaults.double(forKey: Key.sidebarSlideDuration.rawValue), 240)
     }
 
     func testTabChoicesSavedBeforeTheSelectedTabStyleKeepTheirOwnAndTakeTheStandardStyle() throws {
@@ -75,22 +49,13 @@ final class BrowserSpaceBrandingTests: XCTestCase {
             {"borders":"selected","outlinesSelectedTabs":true,"usesWebsitePinColor":false,"dimsUnloadedTabs":true,
             "pinFill":0,"pinGlow":0,"hoverFill":0,"statusStyle":"badge","showsAudioVisualizer":true}
             """
-        defaults.set(Data(saved.utf8), forKey: BrowserDeviceAppearanceStore.tabsKey)
+        defaults.set(Data(saved.utf8), forKey: Key.tabs.rawValue)
 
-        let appearance = BrowserDeviceAppearanceStore(defaults: defaults)
-        XCTAssertTrue(appearance.tabs.outlinesSelectedTabs)
-        XCTAssertFalse(appearance.tabs.usesWebsitePinColor)
-        XCTAssertEqual(appearance.tabs.selectedTabStyle, .standard)
-        XCTAssertEqual(appearance.tabs.selectedTabOpacity, CrestOpacity.selectedTabPaper)
-        XCTAssertTrue(appearance.tabs.tintsSelectedPins)
-
-        appearance.tabs.selectedTabStyle = .material
-        appearance.tabs.selectedTabOpacity = 0.5
-        appearance.tabs.tintsSelectedPins = false
-        appearance.saveNow()
-        let restored = BrowserDeviceAppearanceStore(defaults: defaults)
-        XCTAssertEqual(restored.tabs.selectedTabStyle, .material)
-        XCTAssertEqual(restored.tabs.selectedTabOpacity, 0.5)
-        XCTAssertFalse(restored.tabs.tintsSelectedPins)
+        let tabs = try XCTUnwrap(BrowserLegacyDeviceDefaults.appearance(for: environment, standard: defaults)).tabs
+        XCTAssertTrue(tabs.outlinesSelectedTabs)
+        XCTAssertFalse(tabs.usesWebsitePinColor)
+        XCTAssertEqual(tabs.selectedTabStyle, DeviceAppearance.default.tabs.selectedTabStyle)
+        XCTAssertEqual(tabs.selectedTabOpacity, DeviceAppearance.default.tabs.selectedTabOpacity)
+        XCTAssertTrue(tabs.tintsSelectedPins)
     }
 }

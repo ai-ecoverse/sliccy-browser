@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "webkit-video-returns-to-tab",
+      "category": "fixed",
+      "platforms": ["mac", "ios"],
+      "message": "Returning to the tab of a floating video in a WebKit Space no longer quits Crest on older versions of macOS and iOS."
+    }
+  ]
+}

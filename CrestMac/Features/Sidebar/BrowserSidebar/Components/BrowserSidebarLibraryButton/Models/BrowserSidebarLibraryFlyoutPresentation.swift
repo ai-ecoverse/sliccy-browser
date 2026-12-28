@@ -24,10 +24,15 @@ final class BrowserSidebarLibraryFlyoutPresentation {
     /// the pointer, so its own place shows empty until it is put back. A file
     /// handed on keeps its place empty as it leaves.
     private(set) var carriedID: UUID?
+    /// Whether a file picked up from the corner is still in the hand.
+    private var isCarrying = false
 
     @ObservationIgnored private var isOnList = false
-    @ObservationIgnored private var isCarrying = false
     @ObservationIgnored private var pending: Task<Void, Never>?
+
+    /// Whether the person is using what comes out of the button: its list
+    /// shows, or a file from it is in the hand.
+    var isInUse: Bool { isShown || isCarrying }
 
     // MARK: - Mutators
 

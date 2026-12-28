@@ -12,7 +12,7 @@ public sealed record PageHistoryReported(Guid PageId, IReadOnlyList<PageHistoryE
     : PageEvent(PageId) {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, Page page, PageTurn turn) {
+    internal override void Apply(Pages pages, Page page, CoreTurn turn) {
         if (!PageHistory.Holds(Entries, Current)) return;
         Guid? arrival = null;
         pages.Update(page, turn.Changes, () => arrival = page.History.Report(page.Engine.Kind, Entries, Current));

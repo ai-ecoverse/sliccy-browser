@@ -1,0 +1,60 @@
+using CrestCore.Contracts;
+
+namespace CrestCore.Application;
+
+/// What a menu's command rows, and the menu bar's own, act on: a window and
+/// the page it shows, as the commands read them, with the keys every command
+/// this device offers answers to. A menu makes one for all of its rows.
+internal sealed class CommandMenuSubject {
+    #region Variables
+
+    /// The window and page the rows act on, as the commands read them.
+    internal CommandPlace Place { get; }
+
+    /// The app the rows act in.
+    internal CrestApp App => Place.App;
+
+    /// The binding of every command the platform and its engines offer.
+    private readonly Dictionary<BrowserCommand, ShortcutBinding> bindings;
+
+    #endregion
+
+    #region Constructors
+
+    /// The rows at `place`. Reading them publishes nothing.
+    internal CommandMenuSubject(CommandPlace place) {
+        Place = place;
+        var offered = Engines.OfferedCommands(App.RegisteredEngines(), App.Device.Platform);
+        lock (App.Device.Gate) bindings = App.Device.Shortcuts(offered).Bindings.ToDictionary(binding => binding.Command);
+    }
+
+    #endregion
+
+    #region Actions - Reading
+
+    /// Whether the device offers `command`, by its platform and the engines
+    /// registered.
+    internal bool Offers(BrowserCommand command) => bindings.ContainsKey(command);
+
+    #endregion
+
+    #region Actions - Rows
+
+    /// The row that runs `command`, titled as the command names itself in
+    /// menus, with the keys it answers to on this device, enabled while the
+    /// window could run it; or null where the device does not offer it.
+    internal MenuRow? Row(BrowserCommand command) => Row(command, title: null);
+
+    /// The row that runs `command` titled `title`, or as the command is called
+    /// here now, as `Row` makes it.
+    internal MenuRow? Row(BrowserCommand command, MenuTitle? title) {
+        if (!bindings.TryGetValue(command, out var binding)) return null;
+        var (choice, face) = (new MenuCommandChoice(command), command.FaceAt(Place));
+        if (face is not null && command.ToggleAt(Place) is { } toggle)
+            return new MenuToggleRow(face.Title, new SymbolMenuIcon(face.Symbol), choice, toggle.IsActive, Place.Allows(command), binding.Keys);
+        return new MenuActionRow(title ?? face?.Title ?? new MenuCommandTitle(command), new SymbolMenuIcon(face?.Symbol ?? command.Symbol),
+            choice, Place.Allows(command), IsDestructive: false, binding.Keys, command.IsOptionAlternate);
+    }
+
+    #endregion
+}

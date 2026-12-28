@@ -20,7 +20,8 @@ public sealed class StatusTone {
         light: new(Red: 138, Green: 90, Blue: 8),
         dark: new(Red: 236, Green: 190, Blue: 92));
 
-    /// Something failed, was refused, is unsafe or was deleted.
+    /// Something failed, was refused, is unsafe or was deleted. Dark keeps 3:1 under a white glyph, as a remove
+    /// button draws it.
     public static readonly StatusTone Danger = new(
         name: "danger",
         light: new(Red: 178, Green: 50, Blue: 37),

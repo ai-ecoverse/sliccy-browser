@@ -6,38 +6,16 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// The upgrade every installed reader performs: the session, per-Space history
 /// and sync journal the installed release kept in its defaults are carried into
 /// the core's file once, and a file that cannot be opened is restored from the
 /// recovery checkpoint the last good launch kept.
-public sealed partial class BrowserContractsTests {
-    /// The values an installed release left in its defaults: its session core
-    /// with the selection it stored, each Space's history and its journal, from
-    /// a session the installed app wrote.
-    private static (JsonObject Core, LegacySession Values, JsonObject Journal) InstalledDefaults() {
-        var parts = StoredParts(Path.Combine(AppContext.BaseDirectory, "Storage", "Fixtures", "installed-session.sqlite"));
-        var core = StoredCore(parts);
-        var spaces = core["spaces"]!.AsArray();
-        core["selectedSpaceID"] = spaces[1]!["id"]!.DeepClone();
-        spaces[1]!["selectedTabID"] = spaces[1]!["tabs"]![2]!["id"]!.DeepClone();
-        var history = spaces.Select(space => new LegacyHistory(SpaceId(space!), parts[$"history.{SpaceId(space!).ToString().ToUpperInvariant()}"]))
-            .ToArray();
-        var journal = JsonNode.Parse(parts["journal"])!.AsObject();
-        return (core, new LegacySession(Bytes(core), WholeGraph: null, history, parts["journal"]), journal);
-    }
-
-    /// The seed a platform hands an adoption, as it builds one.
-    private static SessionState SeedSession() => StoredSessionCodec.DecodeInstalledSession(SavedSession().Document["session"]!.AsObject());
-
-    /// The session `app` keeps in its file, opened as a launch opens it.
-    private static NativeSessionAuthority StoredSession(CrestApp app) => app.Workspace(TestWorkspaces.OpenStored(app).Workspace);
-
-    /// The session `app` keeps in its file, opened as a launch opens it, in
-    /// the stored format with each Space's history inside it.
-    private static JsonObject StoredDocument(CrestApp app) => StoredSessionCodec.Encode(StoredSession(app).Current);
-
+public sealed class SessionAdoptionTests {
     private static void AssertSameSession(JsonObject expected, JsonNode actual) {
         var differences = StoredJson.Differences(expected, actual, StoredJson.Comparison.AsSwiftReads);
         Assert.True(differences.Count == 0, string.Join(Environment.NewLine, differences));

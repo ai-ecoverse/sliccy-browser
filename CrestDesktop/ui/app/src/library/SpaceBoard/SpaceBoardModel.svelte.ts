@@ -7,6 +7,7 @@ import {
     messageOfRejection,
     ReorderSpaces,
     SetupLabel,
+    type SpaceCardAim,
     SpaceMenuAction,
     SpaceMenuChoice,
     SpaceSettingsMenu,
@@ -32,7 +33,7 @@ import { SpaceAccess } from "../../spaces/SpaceAccess";
 import type { SpaceQuestions } from "../../spaces/SpaceQuestions.svelte";
 import { WindowNotices } from "../../WindowNotices";
 import type { SpaceBoardSidebarSource } from "./SpaceBoardCardSidebar.svelte";
-import { SpaceBoardDrag, type SpaceBoardPlacement } from "./SpaceBoardDrag.svelte";
+import { type CarryingBoard, SpaceBoardDrag } from "./SpaceBoardDrag.svelte";
 import { SpaceBoardMetrics } from "./SpaceBoardMetrics";
 import { SpaceBoardPace } from "./SpaceBoardPace";
 import type { SpaceBoardState } from "./SpaceBoardState.svelte";
@@ -64,18 +65,6 @@ export interface SpaceBoardSource {
     spaceAccent(space: SpaceState): string;
 }
 
-/** A press on a card under way, as the Mac's card keeps its `Press`. */
-interface CardPress {
-    readonly spaceId: string;
-    readonly pointerId: number;
-    readonly startX: number;
-    readonly startY: number;
-    /** How far the pointer moves before the press carries the card. */
-    readonly distance: number;
-    /** Where the press stands: waiting to move, waiting a pointer event for a row to lift first, or carrying. */
-    phase: number;
-}
-
 // #endregion
 
 /**
@@ -91,15 +80,8 @@ interface CardPress {
  * settings open beside its card, which slides to the board's first place as
  * the others drop away below.
  */
-export class SpaceBoardModel implements SpaceBoardSidebarSource {
+export class SpaceBoardModel implements SpaceBoardSidebarSource, CarryingBoard {
     // #region Static Variables
-
-    /** A press that has not moved the card's way yet. */
-    private static readonly idle = 0;
-    /** A press that moved far enough, waiting a pointer event for a row of the card to lift first. */
-    private static readonly waiting = 1;
-    /** A press that carries the card to a new place in the order. */
-    private static readonly carrying = 2;
 
     /** Where a carried card stacks: above every card lying in its place. */
     private static readonly carriedLayer = 1000;
@@ -112,9 +94,7 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
     // #region Variables
 
     private readonly source: SpaceBoardSource;
-    private press: CardPress | null = null;
     private edgeScroll: ReturnType<typeof setInterval> | null = null;
-    private settling: ReturnType<typeof setTimeout> | null = null;
     private readonly receding = new Map<HTMLElement, { readonly animation: Animation; readonly origin: string }>();
     private readonly inerted = new Map<HTMLElement, boolean>();
 
@@ -128,7 +108,7 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
     public readonly input: SidebarInput;
 
     /** The card carried along the board. */
-    public readonly drag = new SpaceBoardDrag();
+    public readonly drag: SpaceBoardDrag;
 
     /** The board's scrolling area. */
     public scroller = $state<HTMLElement | null>(null);
@@ -199,7 +179,12 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
 
     /** Whether a Space may be added: never in a workspace kept for the moment only (Mac `isTemporaryWorkspace`). */
     public get addsSpaces(): boolean {
-        return this.session.state.workspaces.get(this.session.workspaceId)?.kind.keepsFile ?? false;
+        return this.workspace?.kind.keepsFile ?? false;
+    }
+
+    /** Whether a card may be picked up: not while a Space's settings show, nor while a row is lifted. */
+    public get carriesCards(): boolean {
+        return !this.isEditing && this.lift === null;
     }
 
     /** Whether a Space's settings show beside its card. */
@@ -209,7 +194,7 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
 
     /** What the board's lift carries, or null between lifts. */
     public get lift(): Lift | null {
-        return this.input.drag.lift;
+        return this.input.drag.current;
     }
 
     /** The tab the board's lift carries, from whichever card it was lifted. */
@@ -252,8 +237,12 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
         return -2 * this.ordered.length;
     }
 
-    /** How the card under a group grows and shrinks as a Space joins it or leaves. */
+    /**
+     * How the card under a group grows and shrinks as a Space joins it or
+     * leaves, or only fades where motion is reduced.
+     */
     public get trayTransition(): string {
+        if (this.pace.reducesMotion) return SpaceBoardPace.transition(["opacity"], motion.reducedMotionFade);
         return [
             SpaceBoardPace.transition(["width"], motion.collection),
             SpaceBoardPace.transition(["opacity"], motion.spaceManagerFocus),
@@ -266,24 +255,23 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
         return this.spaces.find((space) => space.id === spaceId);
     }
 
-    /** The Spaces the board shows, as the window keeps them. */
-    private readonly spaces = $derived.by(() => this.source.spaces);
+    /** The workspace whose Spaces the board shows. */
+    private readonly workspace = $derived(this.session.state.workspaces.get(this.session.workspaceId));
 
-    /** The Spaces' groups, each primary then its Sub-Spaces, as the Mac's `spaceGroups`. */
+    /** The Spaces the board shows, as the window keeps them: every one not being deleted, as the Mac's `availableSpaces`. */
+    private readonly spaces = $derived.by(() => this.source.spaces.filter((space) => !space.isDeleting));
+
+    /** The groups of the Spaces the board shows, each primary then its Sub-Spaces. */
     public readonly groups = $derived.by(() => {
-        const groups: string[][] = [];
-        for (const space of this.spaces) {
-            const primaryId = space.membership?.primaryId ?? null;
-            const last = groups.at(-1);
-            if (primaryId !== null && last?.[0] === primaryId) last.push(space.id);
-            else groups.push([space.id]);
-        }
-        return groups;
+        const shown = new Set(this.spaces.map((space) => space.id));
+        return (this.workspace?.spaceGroups ?? [])
+            .map((group) => group.members.map((member) => member.spaceId).filter((spaceId) => shown.has(spaceId)))
+            .filter((group) => group.length > 0);
     });
 
     /** The order the board lays the cards out in: the carried card's, the order let go of, or the window's. */
     public readonly order = $derived.by(
-        () => this.drag.spaceOrder ?? this.heldOrder ?? this.spaces.map((space) => space.id),
+        () => this.drag.order ?? this.heldOrder ?? this.spaces.map((space) => space.id),
     );
 
     /** The Spaces in the order the board lays them out. */
@@ -299,8 +287,7 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
         () =>
             new SpaceBoardTrays(
                 this.groups,
-                this.drag.carry,
-                this.drag.joiningGroup,
+                this.drag,
                 this.ordered.map((space) => space.id),
             ),
     );
@@ -338,8 +325,10 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
             untrack(() => source.menus),
         );
         this.input = new SidebarInput(session, this.owner, this.menus, SidebarLiftReach.board);
+        this.drag = new SpaceBoardDrag(this);
         const state = untrack(() => source.state);
         state.sidebar = this.owner;
+        state.drag = this.drag;
         $effect(() => {
             const { covers } = this.state;
             untrack(() => this.recede(covers));
@@ -349,14 +338,14 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
             untrack(() => (presented ? this.takeKeys() : this.letGo()));
         });
         $effect(() => {
-            const carries = this.drag.isDragging || this.input.drag.lift !== null;
+            const carries = this.drag.isCarrying || this.lift !== null;
             untrack(() => this.scrollAtEdges(carries));
         });
         $effect(() => () => {
             this.letGo();
             this.scrollAtEdges(false);
-            if (this.settling !== null) clearTimeout(this.settling);
             if (state.sidebar === this.owner) state.sidebar = null;
+            if (state.drag === this.drag) state.drag = null;
         });
     }
 
@@ -371,19 +360,22 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
 
     /** How far the card at `index` stands along the board, the carried card where the pointer has taken it. */
     public place(index: number, spaceId: string): number {
-        return SpaceBoardMetrics.margin + index * this.stride + (this.drag.carriedOffset(spaceId) ?? 0);
+        return SpaceBoardMetrics.margin + index * this.stride + (this.drag.offset(spaceId) ?? 0);
     }
 
-    /** How the card's place moves: with the pointer while carried, else on the collection's spring as the order changes. */
+    /**
+     * How the card's place moves: with the pointer while carried, else on the
+     * collection's spring as the order changes, or at once where motion is
+     * reduced.
+     */
     public placeTransition(spaceId: string): string {
-        if (this.drag.carriedOffset(spaceId) !== null) return "none";
+        if (this.drag.carried.includes(spaceId) || this.pace.reducesMotion) return "none";
         return SpaceBoardPace.transition(["transform"], motion.collection);
     }
 
     /** Where the card of `spaceId` stacks: carried or settling above every card, the edited one above the rest. */
     public layer(index: number, spaceId: string): number {
-        if (this.drag.carriedOffset(spaceId) !== null || this.drag.isSettling(spaceId))
-            return SpaceBoardModel.carriedLayer;
+        if (this.drag.isRaised(spaceId)) return SpaceBoardModel.carriedLayer;
         if (index === this.editedIndex) return 2;
         // Layers are whole: a Sub-Space lies half a layer above its primary.
         return Math.round(this.trays.restingLayer(spaceId) * 2);
@@ -422,13 +414,14 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
     /**
      * How the card at `index` stands while a Space's settings show
      * (`BrowserSpaceBoardFocusPath`): that card in the board's first place,
-     * wherever the board was scrolled, and every other dropped below the board.
+     * wherever the board was scrolled, and every other dropped below the
+     * board, or fading where it stands where motion is reduced.
      */
     public focusOffset(index: number): string {
         const edited = this.editedIndex;
         if (edited === null) return "0px 0px";
         if (index === edited) return `${this.scroll - index * this.stride}px 0px`;
-        return `0px ${this.height}px`;
+        return this.pace.reducesMotion ? "0px 0px" : `0px ${this.height}px`;
     }
 
     /** Whether the card at `index` dropped away below the board for another Space's settings. */
@@ -437,8 +430,12 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
         return edited !== null && index !== edited;
     }
 
-    /** How the card at `index` moves for a Space's settings, nearer cards dropping away first. */
+    /**
+     * How the card at `index` moves for a Space's settings, nearer cards
+     * dropping away first, or only fades where motion is reduced.
+     */
     public focusTransition(index: number): string {
+        if (this.pace.reducesMotion) return SpaceBoardPace.transition(["opacity"], motion.reducedMotionFade);
         const edited = this.editedIndex;
         const delay =
             edited !== null && index !== edited ? (Math.abs(index - edited) - 1) * motion.spaceBoardDealStagger : 0;
@@ -528,130 +525,52 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
     // #region Actions - Carrying
 
     /**
-     * A press on the card of `spaceId`, which carries the card once the pointer
-     * moves farther than a row's lift needs. A press on a row, or on a control,
-     * is theirs.
+     * A press on a card, which carries it once the pointer moves farther than a
+     * row's lift needs. A press on a row, or on a control, is theirs.
      */
-    public pressCard(spaceId: string, event: PointerEvent & { currentTarget: HTMLElement }): void {
+    public pressCard(event: PointerEvent & { currentTarget: HTMLElement }): void {
         const target = event.target instanceof Element ? event.target : null;
         if (target?.closest("[data-row], button, input, textarea, select, a, [role='button']")) return;
-        this.beginPress(spaceId, event, SpaceBoardMetrics.cardLiftDistance);
+        this.drag.pressCard(event);
     }
 
-    /** A press on the card's grabber, which picks the card up at once, and is the grabber's alone. */
-    public pressGrabber(spaceId: string, event: PointerEvent & { currentTarget: HTMLElement }): void {
+    /** A press on a card's grabber, which picks the card up at once, and is the grabber's alone. */
+    public pressGrabber(event: PointerEvent & { currentTarget: HTMLElement }): void {
         event.stopPropagation();
-        this.beginPress(spaceId, event, SpaceBoardMetrics.grabberLiftDistance);
-    }
-
-    /** Follows a press under way on a card. */
-    public movePress(event: PointerEvent): void {
-        const press = this.press;
-        if (!press || press.pointerId !== event.pointerId) return;
-        if (press.phase === SpaceBoardModel.carrying) {
-            this.drag.move(event.clientX);
-            return;
-        }
-        if (Math.hypot(event.clientX - press.startX, event.clientY - press.startY) < press.distance) return;
-        // A row's lift can begin with the same pointer event as the card's or the next, so the card waits one.
-        if (this.input.drag.lift !== null || this.drag.isDragging) {
-            this.press = null;
-            return;
-        }
-        if (press.phase === SpaceBoardModel.idle && press.distance > SpaceBoardMetrics.grabberLiftDistance) {
-            press.phase = SpaceBoardModel.waiting;
-            return;
-        }
-        this.drag.pickUp(press.spaceId, press.startX, this.groups, this.stride, this.canJoinGroup(press.spaceId));
-        if (!this.drag.isDragging) {
-            this.press = null;
-            return;
-        }
-        press.phase = SpaceBoardModel.carrying;
-        this.drag.move(event.clientX);
-    }
-
-    /** Lets the card go where it was carried, where it settles. */
-    public endPress(event: PointerEvent): void {
-        const press = this.press;
-        if (!press || press.pointerId !== event.pointerId) return;
-        this.press = null;
-        if (press.phase !== SpaceBoardModel.carrying) return;
-        const result = this.drag.end();
-        if (result?.placement) this.commit(result.spaceId, result.placement);
-        if (this.settling !== null) clearTimeout(this.settling);
-        this.settling = setTimeout(() => {
-            this.settling = null;
-            this.drag.finishSettling();
-        }, SpaceBoardPace.length(motion.collection));
+        this.drag.pressGrabber(event);
     }
 
     /** Takes how far the board has scrolled. */
     public scrolled(): void {
-        const scroll = this.scroller?.scrollLeft ?? 0;
-        this.scroll = scroll;
-        this.drag.scrolled(scroll);
-    }
-
-    private beginPress(spaceId: string, event: PointerEvent & { currentTarget: HTMLElement }, distance: number): void {
-        if (event.button !== 0 || !event.isPrimary || this.isEditing || this.drag.isDragging) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
-        this.press = {
-            spaceId,
-            pointerId: event.pointerId,
-            startX: event.clientX,
-            startY: event.clientY,
-            distance,
-            phase: SpaceBoardModel.idle,
-        };
-    }
-
-    /**
-     * Whether the Space may become a Sub-Space of another group, as the Mac's
-     * `canJoinGroup`: a Space on its own, or a Sub-Space, but never a primary,
-     * which owns its session, nor any Space of private browsing.
-     */
-    private canJoinGroup(spaceId: string): boolean {
-        const workspace = this.session.state.workspaces.get(this.session.workspaceId);
-        const space = workspace?.spaces.get(spaceId);
-        if (!workspace || !space || workspace.kind.isPrivate) return false;
-        const group = this.groups.find((candidate) => candidate.includes(spaceId)) ?? [];
-        const leadsGroup = group.length > 1 && group[0] === spaceId;
-        const isSubSpace = (space.membership?.primaryId ?? null) !== null;
-        return !leadsGroup && (isSubSpace || (space.membership?.sharedProfileId ?? null) === null);
+        this.scroll = this.scroller?.scrollLeft ?? 0;
+        this.drag.scrolled();
     }
 
     /**
      * Does what a card let go of leaves to do (Mac `BrowserSpaceBoardActions.commit`):
-     * puts the Spaces in the order it left them, asking first to separate a
-     * Sub-Space let go outside its group or to join a Space let go among a
-     * group's cards to that group, and ordering them once the person agrees.
+     * puts the Spaces in the order it left them, asking first to join the
+     * group, or to separate the Sub-Space, where the core says so, and ordering
+     * them once the person agrees.
      */
-    private commit(spaceId: string, placement: SpaceBoardPlacement): void {
+    public land(spaceId: string, { order, joins, separates }: SpaceCardAim): void {
         const { workspaceId } = this.session;
-        const all = this.session.state.workspaces.get(workspaceId)?.order ?? [];
+        const all = this.workspace?.order ?? [];
         // The core orders every Space, those the board leaves out too.
-        const order = [...placement.order, ...all.filter((id) => !placement.order.includes(id))];
-        const reorder = ReorderSpaces({ workspaceId, spaceIds: order });
-        if (placement.joins !== null) {
+        const spaceIds = [...order, ...all.filter((id) => !order.includes(id))];
+        const reorder = ReorderSpaces({ workspaceId, spaceIds });
+        if (joins !== null) {
             this.source.spaceQuestions.follow(spaceId, reorder);
-            this.windowMenus.choose(JoinSpaceGroupChoice({ workspaceId, spaceId, primaryId: placement.joins }));
+            this.windowMenus.choose(JoinSpaceGroupChoice({ workspaceId, spaceId, primaryId: joins }));
             return;
         }
-        if (placement.separates !== null) {
-            this.source.spaceQuestions.follow(placement.separates, reorder);
+        if (separates) {
+            this.source.spaceQuestions.follow(spaceId, reorder);
             this.windowMenus.choose(
-                SpaceMenuChoice({
-                    workspaceId,
-                    spaceId: placement.separates,
-                    action: SpaceMenuAction.separateFromPrimary,
-                }),
+                SpaceMenuChoice({ workspaceId, spaceId, action: SpaceMenuAction.separateFromPrimary }),
             );
             return;
         }
-        const current = this.spaces.map((space) => space.id);
-        if (placement.order.length === current.length && placement.order.every((id, at) => id === current[at])) return;
-        this.heldOrder = placement.order;
+        this.heldOrder = order;
         void this.session.core
             .send(reorder)
             .catch((error: unknown) => this.fail(error))
@@ -694,9 +613,8 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
         if (!carries) return;
         this.edgeScroll = setInterval(() => {
             const scroller = this.scroller;
-            const lift = this.input.drag.lift;
-            const x = this.drag.isDragging ? this.drag.location : lift?.pointer.x;
-            if (!scroller || x === undefined) return;
+            const x = this.drag.isCarrying ? this.drag.location : this.lift?.pointer.x;
+            if (!scroller || x == null) return;
             const frame = scroller.getBoundingClientRect();
             const zone = SpaceBoardMetrics.edgeScrollZone;
             const depth =
@@ -755,7 +673,7 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
             (element): element is HTMLElement =>
                 element instanceof HTMLElement &&
                 !element.matches(SpaceBoardModel.staying) &&
-                !element.matches(".window-controls") &&
+                !element.matches(".title-bar-controls") &&
                 // A part drawn as its children only, which has no box of its own, draws nothing to scale.
                 element.getClientRects().length > 0,
         );
@@ -775,8 +693,7 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource {
 
     /** Lets go of whatever the board carries, gives the window's view back, and the keys to what it shows. */
     private letGo(): void {
-        if (this.drag.isDragging) this.drag.cancel();
-        this.press = null;
+        this.drag.cancel();
         for (const [element, { animation, origin }] of this.receding) {
             animation.cancel();
             element.style.transformOrigin = origin;

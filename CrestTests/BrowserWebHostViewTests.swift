@@ -102,6 +102,26 @@ final class BrowserWebHostViewTests: XCTestCase {
         XCTAssertNil(page.window)
     }
 
+    /// A tab switch keeps the page left on screen above the one shown for a
+    /// few frames. A press then belongs to the page shown: the other one
+    /// leaves the window with the drags and the release that follow it.
+    func testAPageHeldAboveItsReplacementTakesNoPress() {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 640, height: 480), styleMask: [.titled], backing: .buffered,
+            defer: true)
+        let host = BrowserWebHostView(frame: NSRect(x: 0, y: 0, width: 640, height: 480))
+        window.contentView = host
+        let left = BrowserHeldPageProbe(frame: host.bounds)
+        let shown = BrowserHeldPageProbe(frame: host.bounds)
+        host.attach(left)
+
+        host.attach(shown)
+
+        XCTAssertTrue(host.subviews.last === left)
+        XCTAssertTrue(host.hitTest(NSPoint(x: 320, y: 240)) === shown)
+        host.detach()
+    }
+
     private func keyboardFallbackEvent(
         in window: NSWindow,
         type: NSEvent.EventType = .keyDown,
@@ -292,6 +312,14 @@ private final class BrowserWindowDepartureProbe: NSView {
         super.viewDidMoveToWindow()
         if window == nil { windowDepartures += 1 }
     }
+}
+
+@MainActor
+private final class BrowserHeldPageProbe: NSView, BrowserNativePageSurfaceLifecycle {
+    var holdsReplacedPageUntilDrawn: Bool { true }
+
+    func didAttach(to host: BrowserWebHostView) {}
+    func willDetach(from host: BrowserWebHostView) {}
 }
 
 private struct FocusHostSetup {

@@ -15,7 +15,7 @@ namespace CrestCore.Contracts;
 public sealed record RehostPage(Guid PageId, EngineKind Engine, bool RemembersSite = false) : PageIntent {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, PageTurn turn) {
+    internal override void Apply(Pages pages, CoreTurn turn) {
         var page = pages.Known(PageId);
         pages.Hosting(pages.Device.Workspace(page.WorkspaceId), page.SpaceId);
         var engine = pages.Engines.Registered(Engine) ?? throw new Rejected(new UnregisteredEngine(Engine));

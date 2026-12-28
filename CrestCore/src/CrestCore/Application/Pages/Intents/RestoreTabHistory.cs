@@ -13,7 +13,7 @@ namespace CrestCore.Contracts;
 public sealed record RestoreTabHistory(Guid WorkspaceId, Guid SpaceId, Guid TabId, byte[] Archive) : PageIntent {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, PageTurn turn) {
+    internal override void Apply(Pages pages, CoreTurn turn) {
         var workspace = pages.Device.Workspace(WorkspaceId);
         var space = pages.Hosting(workspace, SpaceId);
         if (workspace.IsPrivateBrowsing || PageHistory.Unarchive(Archive) is not { } history) return;

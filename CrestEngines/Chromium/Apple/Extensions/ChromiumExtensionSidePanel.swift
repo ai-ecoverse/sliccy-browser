@@ -65,7 +65,7 @@
                     return
                 }
                 ChromiumComposition.showNativeNotice(
-                    "This extension's side panel is unavailable on this page.",
+                    String(localized: SidebarChromeLabel.sidePanelUnavailable.text),
                     icon: "sidebar.right")
                 return
             }
@@ -74,7 +74,7 @@
             BrowserExtensionSidePanelHosts.release(pageID)
             host.present(
                 BrowserExtensionSidePanelHost.Panel(
-                    id: extensionID, pageID: pageID, title: title, icon: icon, view: view,
+                    id: extensionID, pageID: pageID, title: title, icon: icon, view: ChromiumSidePanelView(view),
                     close: { [weak page] in page?.closeSidePanel() },
                     follows: { [weak page] other in page?.sharesSidePanel(extensionID, with: other) ?? false }))
         }

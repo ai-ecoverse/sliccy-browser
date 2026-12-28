@@ -14,10 +14,26 @@ preferences (`LinkBehavior.FocusesNewTabs`); preferences without it use `false`.
 | Scripted new window with the same modifier or button gesture | Background tab | Selected tab |
 | Direct link or scripted same-page navigation | Current page | Current page |
 | Plain click leaving a pinned or saved tab's site, with automatic Peek on | Peek | Peek |
-| Unmodified `target=_blank`, form target, or `window.open` without popup features | Selected tab beside the opener | Selected tab beside the opener |
+| Unmodified `target=_blank` link, form with a named target, or `window.open` without popup features | Selected tab where links open | Selected tab where links open |
+| Form with `target=_blank` | Selected tab where links open on WebKit, after the current tab on Chromium | Selected tab where links open on WebKit, after the current tab on Chromium |
 | `window.open` asking for a popup window, on the Mac | Quick Window over the opener's window | Quick Window over the opener's window |
 | Any new window from a Quick Window or Peek | Loads in that Quick Window or Peek | Loads in that Quick Window or Peek |
 | Explicit window, download, Peek, Quick Window, or Space destination action | Existing action semantics | Existing action semantics |
+
+**Open links at** in the tab settings says where among the open tabs a link's
+tab goes, selected or in the background: at the top, at the bottom, or after the
+current tab, and where new tabs open until the person chooses. It covers every
+link, also one picked from a menu, one its page opens in a tab by itself and one
+another app sends. A visit opened from History, a page Crest itself points to,
+such as a release's notes or a site's change-password page, and a search for
+selected text open as links too. A tab an extension opens by itself and a tab an
+agent opens do not follow it (`TabOpening`).
+
+On Chromium the tab a `target=_blank` form opens has no opener, and the engine
+finds the page such a tab came from only for a link to an HTTP or HTTPS address.
+The core can't tell the form's tab from one an extension opens, so it goes after
+the current tab. A `target=_blank` link to any other address, such as a `blob:`
+one, goes there too.
 
 The Command/Option preference for Peek still determines which modifier means
 "new tab". Shift reverses the focus choice only for a reported new-tab gesture.

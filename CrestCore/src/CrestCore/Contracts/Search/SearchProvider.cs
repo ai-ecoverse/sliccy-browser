@@ -80,7 +80,7 @@ public sealed record SearchProvider(string Name, string Title, SearchProviderKin
     private static string AddressWord(string word) {
         int scheme = word.IndexOf("://", StringComparison.Ordinal);
         string bare = (scheme >= 0 ? word[(scheme + 3)..] : word).TrimEnd('/');
-        return bare.StartsWith("www.", StringComparison.Ordinal) ? bare[4..] : bare;
+        return WebAddress.WithoutWww(bare);
     }
 
     #endregion

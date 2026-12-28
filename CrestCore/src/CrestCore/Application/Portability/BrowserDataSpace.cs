@@ -3,6 +3,8 @@ using System.Text.Json.Nodes;
 using CrestCore.Contracts;
 using CrestCore.Domain;
 
+using Key = CrestCore.Application.BrowserDataFile.Key;
+
 namespace CrestCore.Application;
 
 /// A Space as a Crest browser-data file keeps it: its name and look, folders,
@@ -14,24 +16,17 @@ internal sealed record BrowserDataSpace(string Name, string Symbol, SpaceAccent 
     IReadOnlyList<BrowserDataFolder> Folders, IReadOnlyList<BrowserDataTab> Tabs, IReadOnlyList<BrowserDataSplit>? Splits,
     IReadOnlyList<BrowserDataArchivedTab> ArchivedTabs, IReadOnlyList<BrowserDataHistoryEntry> History,
     BrowsingPreferences BrowsingPreferences, Guid? SelectedTabId) {
-    #region Static Variables
-
-    /// The most open and archived tabs a Space in a file holds.
-    public const int MaximumTabs = 5_000;
-
-    #endregion
-
     #region Actions - Reading
 
     public static BrowserDataSpace Read(BrowserDataValue value) {
-        var accent = SpaceAccent.Named(value.Text("accent")) ?? throw BrowserDataValue.Invalid();
-        var branding = value.OptionalNested("branding") is { } look ? StoredSessionCodec.DecodeBranding(look.Object) : null;
-        var browsing = StoredSessionCodec.DecodeBrowsingPreferences(value.Nested("browsingPreferences").Object);
-        return new(value.Text("name"), value.Text("symbol"), accent, branding,
-            [.. value.Items("folders").Select(BrowserDataFolder.Read)], [.. value.Items("tabs").Select(BrowserDataTab.Read)],
-            value.OptionalItems("splitGroups")?.Select(BrowserDataSplit.Read).ToArray(),
-            [.. value.Items("archivedTabs").Select(BrowserDataArchivedTab.Read)],
-            [.. value.Items("history").Select(BrowserDataHistoryEntry.Read)], browsing, value.OptionalIdentity("selectedTabID"));
+        var accent = SpaceAccent.Named(value.Text(Key.Accent)) ?? throw BrowserDataValue.Invalid();
+        var branding = value.OptionalNested(Key.Branding) is { } look ? StoredSessionCodec.DecodeBranding(look.Object) : null;
+        var browsing = StoredSessionCodec.DecodeBrowsingPreferences(value.Nested(Key.BrowsingPreferences).Object);
+        return new(value.Text(Key.Name), value.Text(Key.Symbol), accent, branding,
+            [.. value.Items(Key.Folders).Select(BrowserDataFolder.Read)], [.. value.Items(Key.Tabs).Select(BrowserDataTab.Read)],
+            value.OptionalItems(Key.SplitGroups)?.Select(BrowserDataSplit.Read).ToArray(),
+            [.. value.Items(Key.ArchivedTabs).Select(BrowserDataArchivedTab.Read)],
+            [.. value.Items(Key.History).Select(BrowserDataHistoryEntry.Read)], browsing, value.OptionalIdentity(Key.SelectedTabId));
     }
 
     /// The Space an import brings: every record with a new identity from
@@ -41,8 +36,8 @@ internal sealed record BrowserDataSpace(string Name, string Symbol, SpaceAccent 
     public SpaceState Materialize(IIdSource ids, DateTimeOffset now) {
         ArgumentNullException.ThrowIfNull(ids);
         Require(ImportText.IsKept(Name, SpaceCustomization.MaximumNameLength) && ImportText.IsKept(Symbol, ImportText.MaximumSymbol));
-        Require(Folders.Count <= FolderTree.MaximumCount && Tabs.Count <= MaximumTabs && ArchivedTabs.Count <= MaximumTabs
-            && History.Count <= HistoryEntryState.MaximumEntries);
+        Require(Folders.Count <= FolderTree.MaximumCount && Tabs.Count <= BrowserTabCollection.MaximumTabs
+            && ArchivedTabs.Count <= BrowserTabCollection.MaximumTabs && History.Count <= HistoryEntryState.MaximumEntries);
 
         Dictionary<Guid, Guid> folderIds = [];
         foreach (var folder in Folders) Require(folderIds.TryAdd(folder.Id, ids.Next()));
@@ -121,18 +116,18 @@ internal sealed record BrowserDataSpace(string Name, string Symbol, SpaceAccent 
 
     public JsonObject Write() {
         var value = new JsonObject {
-            ["name"] = Name,
-            ["symbol"] = Symbol,
-            ["accent"] = Accent.Name
+            [Key.Name] = Name,
+            [Key.Symbol] = Symbol,
+            [Key.Accent] = Accent.Name
         };
-        if (Branding is { } branding) value["branding"] = StoredSessionCodec.Encode(branding);
-        value["folders"] = new JsonArray([.. Folders.Select(folder => (JsonNode)folder.Write())]);
-        value["tabs"] = new JsonArray([.. Tabs.Select(tab => (JsonNode)tab.Write())]);
-        if (Splits is not null) value["splitGroups"] = new JsonArray([.. Splits.Select(split => (JsonNode)split.Write())]);
-        value["archivedTabs"] = new JsonArray([.. ArchivedTabs.Select(archived => (JsonNode)archived.Write())]);
-        value["history"] = new JsonArray([.. History.Select(entry => (JsonNode)entry.Write())]);
-        value["browsingPreferences"] = StoredSessionCodec.Encode(BrowsingPreferences);
-        if (SelectedTabId is { } selected) value["selectedTabID"] = BrowserDataFile.Identity(selected);
+        if (Branding is { } branding) value[Key.Branding] = StoredSessionCodec.Encode(branding);
+        value[Key.Folders] = new JsonArray([.. Folders.Select(folder => (JsonNode)folder.Write())]);
+        value[Key.Tabs] = new JsonArray([.. Tabs.Select(tab => (JsonNode)tab.Write())]);
+        if (Splits is not null) value[Key.SplitGroups] = new JsonArray([.. Splits.Select(split => (JsonNode)split.Write())]);
+        value[Key.ArchivedTabs] = new JsonArray([.. ArchivedTabs.Select(archived => (JsonNode)archived.Write())]);
+        value[Key.History] = new JsonArray([.. History.Select(entry => (JsonNode)entry.Write())]);
+        value[Key.BrowsingPreferences] = StoredSessionCodec.Encode(BrowsingPreferences);
+        if (SelectedTabId is { } selected) value[Key.SelectedTabId] = BrowserDataFile.Identity(selected);
         return value;
     }
 

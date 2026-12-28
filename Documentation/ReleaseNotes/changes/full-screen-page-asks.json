@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "full-screen-page-asks",
+      "category": "fixed",
+      "message": "When a site in full screen asks for a permission, such as your location, the question now stays up until you answer it.",
+      "platforms": ["mac"]
+    }
+  ]
+}

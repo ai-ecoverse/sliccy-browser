@@ -20,11 +20,11 @@ public sealed record BeginExtensionReview(Guid InstallId, Guid WindowId, Guid Sp
     /// `WindowNotOpen` for a window not open over the person's own
     /// workspace, and with `ExtensionReviewPageMismatch` for a listing's page
     /// that does not live there.
-    internal override void Apply(Extensions extensions, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Apply(Extensions extensions, CoreTurn turn) {
         var (space, engine) = extensions.Reachable(SpaceId, Engine);
         var owner = new PromptOwner(extensions.PersonalWorkspaceId, WindowId, space.Id, PageId, IsExtensionReview: true);
-        extensions.Review(new ExtensionInstall(InstallId, engine, space.Id, ExtensionId, CopySpaceIds, preApproved: false, owner), space,
-            changes, issue);
+        extensions.Review(new ExtensionInstall(InstallId, engine, space.Id, ExtensionId, CopySpaceIds, preApproved: false, owner),
+            space, turn);
     }
 
     #endregion

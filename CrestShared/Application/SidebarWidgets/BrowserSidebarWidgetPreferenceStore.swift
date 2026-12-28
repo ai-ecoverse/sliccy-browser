@@ -92,10 +92,6 @@ final class BrowserSidebarWidgetPreferenceStore {
         )
     }
 
-    func isEnabled(_ kindID: BrowserSidebarWidgetKindID) -> Bool {
-        !disabledKindIdentifiers.contains(kindID.rawValue)
-    }
-
     func setEnabled(
         _ isEnabled: Bool,
         for kindID: BrowserSidebarWidgetKindID

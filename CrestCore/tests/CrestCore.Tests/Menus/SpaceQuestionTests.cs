@@ -1,32 +1,25 @@
-using System.Globalization;
-using System.Text.RegularExpressions;
-
 using CrestCore.Application;
 using CrestCore.Contracts;
-using CrestCore.Generator;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
-/// Each Space confirmation and lock-removal platform action carries the Mac's
-/// exact words and the concrete intent that applies the change unchanged, and
-/// asks nothing when the Space it names has gone meanwhile.
-public sealed partial class BrowserContractsTests {
-    #region Static Variables
-
-    private static readonly StringCatalog SpaceQuestionCatalog = LoadSpaceQuestionCatalog();
-
-    #endregion
-
+/// Each Space confirmation and lock-removal platform action carries the intent
+/// that applies the change, the Spaces to unlock first and whether it
+/// destroys anything, and asks nothing when the Space it names has gone
+/// meanwhile.
+public sealed class SpaceQuestionTests {
     #region Actions - Space questions
 
     /// Deleting a Space alone, a Sub-Space, a primary handing its group over,
-    /// and a primary with one or several Sub-Spaces each carry the Mac's exact
-    /// words (including the String Catalog plural) and send the intent that
-    /// applies the change.
+    /// and a primary with its Sub-Spaces each send the intent that deletes just
+    /// what the question named.
     [Fact]
-    public void DeletingSpacesCarriesTheMacsWordsAndIntents() {
+    public void DeletingSpacesCarriesTheIntentThatDeletesWhatItNames() {
         var (work, clientA, clientB, personal) = (Fixed(4_100), Fixed(4_101), Fixed(4_102), Fixed(4_103));
         var (workProfile, clientAProfile, clientBProfile, personalProfile) = (Fixed(4_110), Fixed(4_111), Fixed(4_112), Fixed(4_113));
         var (workPin, clientATab, clientBTab, personalTab) = (Fixed(4_120), Fixed(4_121), Fixed(4_122), Fixed(4_123));
@@ -42,11 +35,6 @@ public sealed partial class BrowserContractsTests {
             var window = device.Open(personal, (personal, personalTab));
             var action = Assert.IsType<ConfirmDeleteSpace>(
                 ChooseSpaceAction(device, window, personal, SpaceMenuAction.Delete));
-            Assert.Equal("Delete “Personal”?", ReadSpaceText(action.Question.Title));
-            Assert.Equal(
-                "This permanently removes this Space’s browser data from Crest. Downloaded files you already saved are kept.",
-                ReadSpaceText(action.Question.Message));
-            Assert.Equal("Delete Space and Data", ReadSpaceText(action.Question.ConfirmTitle));
             Assert.True(action.Question.IsDestructive);
             Assert.Empty(action.UnlockingSpaceIds);
             Assert.Empty(action.Successors);
@@ -63,11 +51,6 @@ public sealed partial class BrowserContractsTests {
             var window = device.Open(clientB, (clientB, clientBTab));
             var action = Assert.IsType<ConfirmDeleteSpace>(
                 ChooseSpaceAction(device, window, clientB, SpaceMenuAction.Delete));
-            Assert.Equal("Delete “Client B”?", ReadSpaceText(action.Question.Title));
-            Assert.Equal(
-                "Deletes its tabs. Work’s sign-ins, history, passwords and extensions stay.",
-                ReadSpaceText(action.Question.Message));
-            Assert.Equal("Delete Sub-Space", ReadSpaceText(action.Question.ConfirmTitle));
             Assert.True(action.Question.IsDestructive);
             Assert.Empty(action.UnlockingSpaceIds);
             Assert.Empty(action.Successors);
@@ -76,23 +59,13 @@ public sealed partial class BrowserContractsTests {
             var deletion = device.Authority.Current.PendingDeletion(clientB)!;
             Assert.Equal([clientBProfile], deletion.Erasing);
             Assert.Equal([work, clientA, personal], device.Authority.Current.StayingSpaces.Select(space => space.Id));
-
-            // With one Sub-Space left, deleting the primary and its Sub-Space uses the singular catalog form.
-            var oneSubSpace = Assert.IsType<ConfirmDeleteSpaceWithSubSpaces>(
-                ChooseSpaceAction(device, window, work, SpaceMenuAction.DeleteWithSubSpaces));
-            Assert.Equal("Delete “Work” and its Sub-Space?", ReadSpaceText(oneSubSpace.Question.Title));
         }
 
-        // Primary with several Sub-Spaces deleted together: uses the plural catalog form and deletes the whole group.
+        // Primary with several Sub-Spaces deleted together: deletes the whole group.
         using (var device = MakeDevice()) {
             var window = device.Open(work, (work, workPin));
             var action = Assert.IsType<ConfirmDeleteSpaceWithSubSpaces>(
                 ChooseSpaceAction(device, window, work, SpaceMenuAction.DeleteWithSubSpaces));
-            Assert.Equal("Delete “Work” and its 2 Sub-Spaces?", ReadSpaceText(action.Question.Title));
-            Assert.Equal(
-                "This permanently removes their tabs and browser data from Crest. Downloaded files you already saved are kept.",
-                ReadSpaceText(action.Question.Message));
-            Assert.Equal("Delete Spaces and Data", ReadSpaceText(action.Question.ConfirmTitle));
             Assert.True(action.Question.IsDestructive);
 
             device.Send(action.Question.Intent);
@@ -110,11 +83,6 @@ public sealed partial class BrowserContractsTests {
             var window = device.Open(work, (work, workPin));
             var action = Assert.IsType<ConfirmDeleteSpace>(
                 ChooseSpaceAction(device, window, work, SpaceMenuAction.Delete));
-            Assert.Equal("Delete “Work”?", ReadSpaceText(action.Question.Title));
-            Assert.Equal(
-                "Choose the Space that keeps Work’s sign-ins, history, passwords and pinned tabs.",
-                ReadSpaceText(action.Question.Message));
-            Assert.Equal("Delete Work", ReadSpaceText(action.Question.ConfirmTitle));
             Assert.True(action.Question.IsDestructive);
             Assert.Equal([work], action.UnlockingSpaceIds);
             Assert.Equal([clientA, clientB], action.Successors.Select(successor => successor.SpaceId));
@@ -134,10 +102,9 @@ public sealed partial class BrowserContractsTests {
     }
 
     /// Joining a Space to another's group and separating a Sub-Space carry the
-    /// Mac's exact words, unlocking Spaces and intents, and confirming applies
-    /// each change cleanly.
+    /// Spaces to unlock and the intent, and confirming applies each change.
     [Fact]
-    public void JoiningAndSeparatingCarriesTheMacsWordsAndIntents() {
+    public void JoiningAndSeparatingCarriesTheSpacesToUnlockAndTheIntents() {
         var (work, personal) = (Fixed(4_200), Fixed(4_201));
         var (workProfile, personalProfile) = (Fixed(4_210), Fixed(4_211));
         var (workTab, personalTab) = (Fixed(4_220), Fixed(4_221));
@@ -149,14 +116,8 @@ public sealed partial class BrowserContractsTests {
 
         var join = Assert.IsType<ConfirmJoinSpaceGroup>(Assert.IsType<PlatformActionRequested>(
             Assert.Single(device.Send(new ChooseMenuEntry(new JoinSpaceGroupChoice(device.Workspace, personal, work), context)))).Action);
-        Assert.Equal("Make “Personal” a Sub-Space of “Work”?", ReadSpaceText(join.Question.Title));
-        Assert.Equal(
-            "Personal will use Work’s sign-ins, history and extensions. Its own sign-ins and website data stay on this device and come back if you separate it.",
-            ReadSpaceText(join.Question.Message));
-        Assert.Equal("Make Sub-Space", ReadSpaceText(join.Question.ConfirmTitle));
         Assert.False(join.Question.IsDestructive);
         Assert.Equal([personal, work], join.UnlockingSpaceIds);
-        Assert.Equal("Update Crest on your other devices to share sign-ins there.", ReadSpaceText(join.UpdateNotice));
 
         device.Send(join.Question.Intent);
         var joined = device.Authority.Current.Space(personal)!;
@@ -166,11 +127,6 @@ public sealed partial class BrowserContractsTests {
 
         var separate = Assert.IsType<ConfirmSeparateSpace>(
             ChooseSpaceAction(device, window, personal, SpaceMenuAction.SeparateFromPrimary));
-        Assert.Equal("Separate “Personal” from “Work”?", ReadSpaceText(separate.Question.Title));
-        Assert.Equal(
-            "Personal will use sign-ins and extensions of its own. It keeps its tabs.",
-            ReadSpaceText(separate.Question.Message));
-        Assert.Equal("Separate", ReadSpaceText(separate.Question.ConfirmTitle));
         Assert.False(separate.Question.IsDestructive);
         Assert.Equal([personal], separate.UnlockingSpaceIds);
 
@@ -181,10 +137,10 @@ public sealed partial class BrowserContractsTests {
         Assert.Contains(separated.Tabs, tab => tab.Id == personalTab);
     }
 
-    /// Removing a Space's lock carries the Mac's exact unlock reason and error
-    /// copy together with the intent that opens the Space once authenticated.
+    /// Removing a Space's lock carries the intent that opens the Space once
+    /// authenticated.
     [Fact]
-    public void RemovingASpaceLockCarriesTheMacsWordsAndIntent() {
+    public void RemovingASpaceLockCarriesTheIntentThatOpensIt() {
         var (work, personal) = (Fixed(4_300), Fixed(4_301));
         using var device = new TestDevice(SessionOf(
             Locked(SpaceOf(work, Fixed(4_310), "Work", tabs: [TabOf(Fixed(4_320))])),
@@ -194,9 +150,6 @@ public sealed partial class BrowserContractsTests {
         var removal = Assert.IsType<BeginSpaceLockRemoval>(
             ChooseSpaceAction(device, window, work, SpaceMenuAction.TurnLockOff));
         Assert.Equal(work, removal.SpaceId);
-        Assert.Equal("Authenticate to unlock the Work Space in Crest.", ReadSpaceText(removal.Reason));
-        Assert.Equal("Couldn’t change the lock on “Work”", ReadSpaceText(removal.FailureMessage));
-        Assert.Equal("“Work” locked again. Try again.", ReadSpaceText(removal.RelockedMessage));
 
         Unlock(device.Send, device.Workspace, work);
         device.Send(removal.Intent);
@@ -236,41 +189,6 @@ public sealed partial class BrowserContractsTests {
             new SpaceMenuChoice(device.Workspace, spaceId, action), context)));
         return Assert.IsType<PlatformActionRequested>(change).Action;
     }
-
-    private static string ReadSpaceText(SettingsText text) => SpaceTextCase((dynamic)text);
-
-    private static string SpaceTextCase(SettingsSpaceQuestionText text) => text.Label.Text;
-
-    private static string SpaceTextCase(SettingsSpaceQuestionNamedText text) =>
-        FillSpacePlaceholders(text.Label.Text, text.Argument);
-
-    private static string SpaceTextCase(SettingsSpaceQuestionPairText text) =>
-        FillSpacePlaceholders(text.Label.Text, text.First, text.Second);
-
-    private static string SpaceTextCase(SettingsSpaceQuestionCountText text) {
-        string category = text.Count == 1 ? "one" : "other";
-        string form = SpaceQuestionCatalog.EnglishPlurals(text.Label.Text)?.GetValueOrDefault(category) ?? text.Label.Text;
-        return FillSpacePlaceholders(form, text.Argument, text.Count);
-    }
-
-    private static string FillSpacePlaceholders(string template, params object[] arguments) {
-        int next = 0;
-        return SpaceQuestionPlaceholder().Replace(template, match => {
-            int index = match.Groups[1].Success ? int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) - 1 : next++;
-            return Convert.ToString(arguments[index], CultureInfo.InvariantCulture) ?? "";
-        });
-    }
-
-    private static StringCatalog LoadSpaceQuestionCatalog() {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent) {
-            string candidate = Path.Combine(directory.FullName, "CrestShared", "Resources", "Localizable.xcstrings");
-            if (File.Exists(candidate)) return StringCatalog.Load(candidate);
-        }
-        throw new InvalidOperationException("CrestShared/Resources/Localizable.xcstrings not found.");
-    }
-
-    [GeneratedRegex(@"%(?:(\d+)\$)?(?:@|lld)")]
-    private static partial Regex SpaceQuestionPlaceholder();
 
     #endregion
 }

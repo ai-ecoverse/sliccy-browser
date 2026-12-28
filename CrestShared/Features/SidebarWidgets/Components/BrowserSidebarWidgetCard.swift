@@ -10,8 +10,15 @@ struct BrowserSidebarWidgetCard: View {
     let activateMediaSession: (BrowserTabRuntimeAssignment) -> Void
     let ownerFaviconData: (BrowserTabRuntimeAssignment) -> Data?
 
+    @Environment(\.browserInteractionCapabilities) private var interaction
+    @State private var isHovering = false
+
     var body: some View {
         presentation
+            .environment(
+                \.browserSidebarWidgetShowsCardControls,
+                depth == 0 && interaction.widgetMetrics.showsControls(isHovering: isHovering)
+            )
             .padding(CrestSpacing.medium)
             .frame(maxWidth: .infinity, alignment: .top)
             .frame(height: fixedHeight, alignment: .top)
@@ -20,41 +27,14 @@ struct BrowserSidebarWidgetCard: View {
             .clipShape(BrowserSidebarWidgetDeckStyle.cardShape)
             .modifier(BrowserSidebarWidgetCardChrome(depth: depth))
             .contentShape(BrowserSidebarWidgetDeckStyle.cardShape)
+            .onHover { isHovering = $0 }
             .accessibilityElement(children: .contain)
     }
 
-    @ViewBuilder
     private var presentation: some View {
-        switch instance.presentation {
-        case .nowPlaying(let session):
-            BrowserNowPlayingSidebarWidget(
-                instance: instance,
-                session: session,
-                faviconData: ownerFaviconData(session.owner),
-                perform: perform,
-                activate: activateMediaSession
-            )
-        case .softwareUpdate(let update):
-            BrowserSoftwareUpdateSidebarWidget(
-                instance: instance,
-                update: update,
-                perform: perform
-            )
-        }
-    }
-
-}
-
-/// Fades rear-card controls before the clipping edge.
-private struct BrowserSidebarWidgetCardContentFade: ViewModifier {
-    let depth: Int
-
-    func body(content: Content) -> some View {
-        if BrowserSidebarWidgetDeckStyle.masksContent(forDepth: depth) {
-            content.mask { BrowserSidebarWidgetDeckStyle.contentMask }
-        } else {
-            content
-        }
+        BrowserSidebarWidgetCardContent(
+            instance: instance, perform: perform, activateMediaSession: activateMediaSession,
+            ownerFaviconData: ownerFaviconData)
     }
 }
 

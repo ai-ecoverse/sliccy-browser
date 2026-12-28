@@ -79,7 +79,7 @@ struct BrowserLibraryFilters: View {
     @State private var adding = false
     @State private var review: LibrarySelection?
     @State private var width: CGFloat = 0
-    @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
+    private let appearance = BrowserDeviceAppearanceStore.shared
     @Environment(\.browserInteractionCapabilities) private var capabilities
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -96,7 +96,8 @@ struct BrowserLibraryFilters: View {
                     clearButton(selection)
                 }
                 BrowserUtilityListLayoutSwitch(
-                    layout: $appearance.libraryLayout, controlSize: CGSize(width: height, height: height))
+                    layout: appearance.binding(appearance.libraryLayout) { ChooseLibraryLayout(layout: $0) },
+                    controlSize: CGSize(width: height, height: height))
             }
             .font(.callout)
             if !chips.isEmpty {

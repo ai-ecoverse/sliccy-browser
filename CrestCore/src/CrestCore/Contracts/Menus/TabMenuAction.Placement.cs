@@ -3,24 +3,33 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// The rows that move a tab between the pinned, open and saved tabs and into
-/// or out of a folder or group, as `BrowserTabOrganizationMenuContent` offers
-/// them. Unpin takes Pin's place and Unsave Save's, so each pair reads as one.
+/// or out of a folder or group. Unpin takes Pin's place and Unsave Save's, so each pair reads as one.
 public sealed partial class TabMenuAction {
     #region Static Variables
 
     public static readonly TabMenuAction Pin = Moving(name: "pin", MenuLabel.PinTab, symbol: "pin", TabPlacement.Pinned,
-        offers: subject => subject.Tab.Placement != TabPlacement.Pinned);
+        offers: subject => subject.Tab.Placement != TabPlacement.Pinned && subject.HasRoomToPin,
+        command: BrowserCommand.ToggleSelectedTabPinned);
+
+    /// Takes Pin's place, dimmed, while the Space, or the window's layout, has
+    /// no room for another pinned tab.
+    public static readonly TabMenuAction PinnedTabsFull = new(name: "pinnedTabsFull", MenuLabel.PinnedTabsIsFull, symbol: "pin",
+        offers: subject => subject.Tab.Placement != TabPlacement.Pinned && !subject.HasRoomToPin, allows: _ => false,
+        perform: (_, _) => { });
 
     /// Moves a pinned tab to the open tabs, as Pin or Unpin Tab does.
     public static readonly TabMenuAction Unpin = Moving(name: "unpin", MenuLabel.UnpinTab, symbol: "pin.slash",
-        TabPlacement.Current, offers: subject => subject.Tab.Placement == TabPlacement.Pinned);
+        TabPlacement.Current, offers: subject => subject.Tab.Placement == TabPlacement.Pinned,
+        command: BrowserCommand.ToggleSelectedTabPinned);
 
     /// Moves a saved tab back among the open tabs, as Save or Unsave Tab does.
     public static readonly TabMenuAction Unsave = Moving(name: "unsave", MenuLabel.UnsaveTab, symbol: "bookmark.slash",
-        TabPlacement.Current, offers: subject => subject.Tab.Placement == TabPlacement.Saved);
+        TabPlacement.Current, offers: subject => subject.Tab.Placement == TabPlacement.Saved,
+        command: BrowserCommand.ToggleSelectedTabSaved);
 
     public static readonly TabMenuAction Save = Moving(name: "save", MenuLabel.SaveTab, symbol: "bookmark", TabPlacement.Saved,
-        offers: subject => subject.Tab.Placement == TabPlacement.Current && !subject.Tab.IsStartPage);
+        offers: subject => subject.Tab.Placement == TabPlacement.Current && !subject.Tab.IsStartPage,
+        command: BrowserCommand.ToggleSelectedTabSaved);
 
     /// Files the tab into a new group, whose name then starts editing.
     public static readonly TabMenuAction NewGroup = MakingFolder(name: "newGroup", MenuLabel.NewGroup,
@@ -31,7 +40,9 @@ public sealed partial class TabMenuAction {
     public static readonly TabMenuAction NewFolder = MakingFolder(name: "newFolder", MenuLabel.NewFolder,
         symbol: "folder.badge.plus", FolderKind.Folder, TabPlacement.Current, Organizes);
 
-    /// Saves the tab into a new folder, opens Saved Tabs and starts renaming the folder.
+    /// Saves the tab into a new folder, taking it alone out of its split as
+    /// Save in Folder's other folders do, then opens Saved Tabs and starts
+    /// renaming the folder.
     public static readonly TabMenuAction NewSavedFolder = MakingFolder(name: "newSavedFolder", MenuLabel.NewFolder,
         symbol: "folder.badge.plus", FolderKind.Folder, TabPlacement.Saved, offers: _ => true);
 
@@ -59,17 +70,19 @@ public sealed partial class TabMenuAction {
     /// open tab other than a Start Page.
     internal static bool Organizes(TabMenuSubject subject) => !subject.Tab.Placement.IsDurable && !subject.Tab.IsStartPage;
 
-    /// A row that files a tab into a new folder or group, then starts renaming it.
+    /// A row that files a tab into a new folder or group, then starts renaming
+    /// it. Filing among the open tabs moves the tab's split as a unit; saving
+    /// takes only the tab.
     private static TabMenuAction MakingFolder(string name, MenuLabel label, string symbol, FolderKind kind,
         TabPlacement placement, Func<TabMenuSubject, bool> offers) {
-        SessionIntent Making(TabMenuSubject subject, Guid folderId) => new CreateFolder(subject.WorkspaceId, subject.SpaceId,
-            folderId, placement, ParentId: null, kind.NewTitle, FolderState.DefaultColor, FolderState.DefaultSymbol,
-            [subject.Tab.Id], LeavesSplits: false, kind.IsGroup);
+        SessionIntent Making(TabMenuSubject subject, Guid folderId, NewFolderTitles? titles) => new CreateFolder(subject.WorkspaceId, subject.SpaceId,
+            folderId, placement, ParentId: null, kind.NewTitleIn(titles), FolderState.DefaultColor, FolderState.DefaultSymbol,
+            [subject.Tab.Id], LeavesSplits: placement.IsDurable, kind.IsGroup);
         return new(name, label, symbol, offers,
-            subject => subject.Scope.Allows(Making(subject, MenuSpace.CheckIds.Next())),
+            subject => subject.Scope.Allows(Making(subject, MenuSpace.CheckIds.Next(), titles: null)),
             (subject, turn) => {
                 var folderId = turn.App.Ids.Next();
-                if (!turn.TryCommit(Making(subject, folderId), announces: false)) return;
+                if (!turn.TryCommit(Making(subject, folderId, turn.Place.Context.FolderTitles), announces: false)) return;
                 if (placement.IsDurable)
                     turn.TryCommit(new ExpandSavedTabs(subject.WorkspaceId, subject.SpaceId, IsExpanded: true), announces: false);
                 turn.Request(new BeginFolderRename(subject.SpaceId, folderId));

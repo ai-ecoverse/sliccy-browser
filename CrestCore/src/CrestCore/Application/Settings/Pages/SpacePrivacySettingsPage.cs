@@ -3,9 +3,9 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// A Space's Privacy tab, as the Mac's `BrowserPrivacySettingsPane` shows it
-/// for one Space: its lock, where the workspace locks Spaces
-/// (`BrowserSpaceAccessPolicySection`), then how long it keeps each kind of
-/// record, where a shorter time asks first since it deletes older records at
+/// for one Space: its lock, on a page of the Space's own where the workspace
+/// locks Spaces (`BrowserSpaceAccessPolicySection`), then how long it keeps
+/// each kind of record, where a shorter time asks first since it deletes older records at
 /// once (`BrowserDataRetentionSettingsSection`); then the choices it saved for
 /// sites, where its engines ask for permissions, with Reset All, which asks
 /// first (`BrowserSavedSitePermissionSection`), the sites that keep data in
@@ -18,7 +18,7 @@ internal sealed class SpacePrivacySettingsPage() : SettingsPageDescription(Secti
 
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [
         new(SettingsSection.SpaceLock, [new SurfaceRowDescription(SettingsItem.SpaceLock, SettingsSurface.SpaceLock)],
-            footnotes: [SettingsFootnote.LocksInBackground], offered: context => context.WorkspaceKind.LocksSpaces),
+            footnotes: [SettingsFootnote.LocksInBackground], offered: context => context.SpacesHavePages && context.WorkspaceKind.LocksSpaces),
         new(SettingsSection.Keep, [
             Keeping(SettingsItem.KeepsHistory, DataRetentionCategory.History),
             Keeping(SettingsItem.KeepsArchivedTabs, DataRetentionCategory.Archive),

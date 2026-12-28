@@ -13,14 +13,14 @@ public sealed record MovePinnedExtension(Guid SpaceId, EngineKind Engine, string
     /// Refused as `Extensions.Reachable` refuses the Space, and, once the
     /// engine listed the profile, with `UnknownExtension` for an extension it
     /// did not list. A move onto the extension itself changes nothing.
-    internal override void Apply(Extensions extensions, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Apply(Extensions extensions, CoreTurn turn) {
         var (space, engine) = extensions.Reachable(SpaceId, Engine);
         if (ExtensionId == BeforeExtensionId) return;
         if (extensions.Listed(engine, space.ProfileId) is { } listed
             && listed.All(extension => extension.Id != ExtensionId)) {
             throw new Rejected(new UnknownExtension(ExtensionId));
         }
-        issue(engine, new MoveEngineExtensionPin(space.ProfileId, ExtensionId, BeforeExtensionId));
+        turn.Issue(engine, new MoveEngineExtensionPin(space.ProfileId, ExtensionId, BeforeExtensionId));
     }
 
     #endregion

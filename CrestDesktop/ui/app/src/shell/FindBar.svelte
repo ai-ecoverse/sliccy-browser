@@ -1,7 +1,8 @@
 <script lang="ts">
-    import { FindLabel } from "@crest/contracts";
+    import { BrowserCommand, FindLabel } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { FindBarModel } from "./FindBarModel.svelte";
     import type { PageFindSession } from "./PageFindSession.svelte";
@@ -11,7 +12,14 @@
      * trailing corner: the query, what the search found, the previous and next
      * match, and close.
      */
-    let { session }: { session: PageFindSession } = $props();
+    let {
+        session,
+        keysActHere = true,
+    }: {
+        session: PageFindSession;
+        /** Whether the window's keys search the page the bar is over. */
+        keysActHere?: boolean;
+    } = $props();
 
     const model = new FindBarModel(() => session);
 </script>
@@ -52,29 +60,37 @@
         <button
             type="button"
             class="find-control"
-            title={FindLabel.previousMatch.text}
             aria-label={FindLabel.previousMatch.text}
             disabled={!model.hasQuery}
             onclick={() => model.previous()}
+            {@attach CommandTooltip.of(() => ({
+                command: BrowserCommand.findPrevious,
+                title: FindLabel.previousMatch.text,
+                showsKeys: keysActHere,
+            }))}
         >
             <SymbolIcon name="chevron.up" size={glyphs.compactControl.size} />
         </button>
         <button
             type="button"
             class="find-control"
-            title={FindLabel.nextMatch.text}
             aria-label={FindLabel.nextMatch.text}
             disabled={!model.hasQuery}
             onclick={() => model.next()}
+            {@attach CommandTooltip.of(() => ({
+                command: BrowserCommand.findNext,
+                title: FindLabel.nextMatch.text,
+                showsKeys: keysActHere,
+            }))}
         >
             <SymbolIcon name="chevron.down" size={glyphs.compactControl.size} />
         </button>
         <button
             type="button"
             class="find-control"
-            title={FindLabel.closeFind.text}
             aria-label={FindLabel.closeFind.text}
             onclick={() => model.close()}
+            {@attach CommandTooltip.of(() => ({ title: FindLabel.closeFind.text }))}
         >
             <SymbolIcon name="xmark" size={glyphs.menuAccessory.size} />
         </button>

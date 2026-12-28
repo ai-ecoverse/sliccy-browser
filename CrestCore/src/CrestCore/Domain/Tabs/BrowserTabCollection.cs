@@ -31,6 +31,8 @@ public sealed partial class BrowserTabCollection {
     public IReadOnlyList<SplitGroupState> SplitGroups => splitGroups.AsReadOnly();
     public IReadOnlyList<ArchivedTabState> Archive => archive.AsReadOnly();
     public IReadOnlyList<TabState> TabStates => [.. tabs.Select(tab => tab.State)];
+    /// How many tabs the Space's sidebar shows pinned.
+    internal int PinnedCount => tabs.Count(tab => tab.Placement == TabPlacement.Pinned);
     /// Whether the Space's sidebar shows a section's rows, which decides the
     /// tabs a selection may fall back to: every section unless restored from a
     /// Space.
@@ -40,11 +42,13 @@ public sealed partial class BrowserTabCollection {
 
     #region Actions - Persistence
 
-    /// The Space's organization for one edit.
-    public static BrowserTabCollection Restore(SpaceState space) {
+    /// The Space's organization for one edit. A selection falls back among the
+    /// tabs `drawn`'s sidebar shows, the Space as a window draws it, or the
+    /// Space itself where none is given.
+    public static BrowserTabCollection Restore(SpaceState space, SpaceState? drawn = null) {
         ArgumentNullException.ThrowIfNull(space);
         var collection = Restore(space.Tabs, space.Folders, space.SplitGroups);
-        collection.showsSection = space.Shows;
+        collection.showsSection = (drawn ?? space).Shows;
         return collection;
     }
 

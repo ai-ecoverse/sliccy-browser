@@ -12,6 +12,10 @@ extension PrepareToClosePages: CloseRequest {
     var quits: Bool { false }
 }
 
+extension CloseRecentTab: CloseRequest {
+    var quits: Bool { false }
+}
+
 extension PrepareToCloseWindows: CloseRequest {
     var quits: Bool { false }
 }

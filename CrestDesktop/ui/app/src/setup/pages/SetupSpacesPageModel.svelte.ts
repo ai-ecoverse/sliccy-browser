@@ -101,10 +101,10 @@ export class SetupSpacesPageModel {
         if (this.adding) return;
         this.adding = true;
         try {
-            const before = new Set(this.draft?.spaces.map((space) => space.spaceId));
-            if (!(await this.run(AddSetupSpace({ fromSpaceId })))) return;
-            const added = this.session.core.state.setupDraft?.spaces.find((space) => !before.has(space.spaceId));
-            if (added) this.walk.openSpace(added.spaceId);
+            const spaceId = crypto.randomUUID();
+            if (!(await this.run(AddSetupSpace({ spaceId, fromSpaceId })))) return;
+            const added = this.session.core.state.setupDraft?.spaces.some((space) => space.spaceId === spaceId);
+            if (added) this.walk.openSpace(spaceId);
         } finally {
             this.adding = false;
         }

@@ -34,13 +34,17 @@ public sealed partial class CrestApp {
 
     /// The changes the core started itself since the last drain, oldest first.
     /// A drain waits for a call that holds the lock, so it never takes part of
-    /// what one report or cloud merge published. Engine commands a call from
-    /// off the host's thread caused, such as a cloud merge closing a borrowed
-    /// workspace's pages, are delivered on the thread that drains, before this
-    /// returns.
+    /// what one report or cloud merge published. A Space a merge locked, or
+    /// took away, takes its media sessions in the same drain, even while the
+    /// merge still saves. Engine commands a call from off the host's thread
+    /// caused, such as a cloud merge closing a borrowed workspace's pages, are
+    /// delivered on the thread that drains, before this returns.
     public IReadOnlyList<Change> Drain() {
         IReadOnlyList<Change> drained;
-        lock (gate) drained = TakePending();
+        lock (gate) {
+            mediaSessions.Publish(Announce);
+            drained = TakePending();
+        }
         Deliver();
         return drained;
     }
@@ -92,38 +96,51 @@ public sealed partial class CrestApp {
     /// batch goes from empty to not empty; a drain is already due otherwise.
     /// A change announced while this thread holds the lock owes the wake to
     /// the call that holds it: an intent drains the batch before it returns,
-    /// and a report or a cloud intent wakes the host once it lets go. An undrained save gives way
-    /// to a newer one and outlasts an older one, which a writer on another
-    /// thread can announce after it. A page's newer state replaces its
-    /// undrained older one, so a page that changes many times between drains
-    /// arrives once, where its latest change falls.
+    /// and a report or a cloud intent wakes the host once it lets go. What the
+    /// change leads to is announced after it.
     private void Announce(Change change) {
         asked.Follow(change);
         bool wakes;
         lock (pendingGate) {
             wakes = pending.Count == 0;
-            if (change is Saved saved && pending.Count > 0 && pending[^1] is Saved earlier) {
-                if (saved.Revision > earlier.Revision) pending[^1] = saved;
-            } else {
-                if (change is PageChanged { Page.Id: var pageId })
-                    pending.RemoveAll(waiting => waiting is PageChanged older && older.Page.Id == pageId);
-                pending.Add(change);
-            }
+            change.Join(pending);
         }
-        if (change is TabPagePutAway putAway && device.Platform.Tabs.PreparesTabDismissal) {
-            var changes = new ChangeFeed();
-            pages.PutAway(putAway, new PageTurn(changes, Issue, closePreparations));
-            foreach (var released in changes.Published) Announce(released);
-        }
+        change.Queued(this);
         if (!wakes) return;
         if (gate.IsHeldByCurrentThread) Volatile.Write(ref wakeOwed, true);
         else Wake();
+    }
+
+    /// Lets go of the pages `putAway` names, on a device whose core releases
+    /// its tabs' pages itself, and announces what that changed. Elsewhere the
+    /// platform's own pages follow the change.
+    internal void ReleasePages(TabPagePutAway putAway) {
+        if (!device.Platform.Tabs.ManagesTabPageResidency) return;
+        var changes = new ChangeFeed();
+        pages.PutAway(putAway, new CoreTurn(this, changes));
+        foreach (var released in changes.Published) Announce(released);
     }
 
     /// Wakes the host for changes announced while the lock was held and not
     /// drained since.
     private void WakeIfOwed() {
         if (Interlocked.Exchange(ref wakeOwed, false)) Wake();
+    }
+
+    /// Runs `commit` under the lock for a caller that answers the host no
+    /// changes: what it publishes joins the pending batch, which the host is
+    /// woken for once the lock is released, and the engine commands it issues
+    /// are delivered after it. The caller holds no lock.
+    internal void Commit(Action<CoreTurn> commit) {
+        lock (gate) {
+            var changes = new ChangeFeed();
+            commit(new CoreTurn(this, changes));
+            mediaSessions.Publish(changes.Publish);
+            foreach (var change in changes.Published) Announce(change);
+        }
+        WakeIfOwed();
+        WakeForRequestedTurn();
+        Deliver();
     }
 
     private void Wake() {
@@ -148,16 +165,7 @@ public sealed partial class CrestApp {
     /// this returns is disposed first, as a report runs: what it publishes
     /// arrives through the next drain, and the commands it issues are
     /// delivered after it. The caller keeps the timer while it waits.
-    internal IDisposable After(TimeSpan delay, Action<ChangeFeed> elapsed) => clock.After(delay, () => {
-        lock (gate) {
-            var changes = new ChangeFeed();
-            elapsed(changes);
-            foreach (var change in changes.Published) Announce(change);
-        }
-        WakeIfOwed();
-        WakeForRequestedTurn();
-        Deliver();
-    });
+    internal IDisposable After(TimeSpan delay, Action<CoreTurn> elapsed) => clock.After(delay, () => Commit(elapsed));
 
     #endregion
 }

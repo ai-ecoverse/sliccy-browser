@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-hides-over-full-screen-page",
+      "category": "fixed",
+      "message": "The sidebar hides again when the pointer leaves it while a video or another part of a page fills the screen.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "icon-sidebar-hides-beside-itself",
+      "category": "fixed",
+      "message": "In the Icons layout, a sidebar shown by hovering hides as soon as the pointer moves away from it.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

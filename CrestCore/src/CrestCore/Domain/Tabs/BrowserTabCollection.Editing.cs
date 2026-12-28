@@ -8,7 +8,8 @@ public sealed partial class BrowserTabCollection {
     #region Actions - Editing
 
     /// Moves a tab into `folder`, or to the top level of `placement`'s section,
-    /// before `before` when it is there, or after the section's last tab.
+    /// before `before` when it is there, or after the section's last tab. An
+    /// empty folder it goes into keeps its place.
     /// Answers whether anything moved. Refused with `UnknownFolder` or
     /// `InvalidFolderPlacement` for a folder that is not there or not in the
     /// section, or a tab named to go before itself, and with `PinnedTabsFull`
@@ -22,14 +23,18 @@ public sealed partial class BrowserTabCollection {
         var remaining = tabs.Where(t => t.Id != id).ToList();
         RequireRoom(placement, remaining.Count(t => t.Placement == placement) + 1);
         bool Matches(BrowserTab tab) => tab.Placement == placement && tab.FolderId == folder;
+        var nextFolders = new FolderTree(folders).PreserveOrder([id], tabs);
         int insertion = before is { } target ? remaining.FindIndex(t => t.Id == target && Matches(t)) : -1;
+        if (insertion < 0 && folder is { } empty && StandingPlace(new FolderTree(nextFolders), empty, remaining) is var (standing, earlier)) {
+            insertion = standing;
+            nextFolders = Standing(nextFolders, earlier, id);
+        }
         if (insertion < 0) {
             int last = remaining.FindLastIndex(t => Matches(t));
             insertion = last >= 0 ? last + 1 : NextSection(remaining, placement);
         }
         if (tabs.IndexOf(tab) == insertion && tab.Placement == placement && tab.FolderId == folder
             && (!detachSplit || tab.SplitGroupId is null)) return false;
-        var nextFolders = new FolderTree(folders).PreserveOrder([id], tabs);
         tab.Place(placement, folder, now, preservesSplit: !detachSplit);
         if (detachSplit) tab.SetSplit(null);
         tab.MarkPosition(now); remaining.Insert(insertion, tab);
@@ -73,12 +78,48 @@ public sealed partial class BrowserTabCollection {
         return true;
     }
 
-    /// Where a tab opened from `origin` goes: directly after it, or after its
-    /// whole split when it is in one, so a new tab never lands inside a split.
-    /// Null when `origin` is not in this Space, which leaves placement to the
-    /// tab's section.
-    public int? InsertionIndexAfter(Guid origin) =>
-        tabs.Any(t => t.Id == origin) ? tabs.IndexOf(SplitMembers(origin)[^1]) + 1 : null;
+    /// Where a tab opened from `origin` goes outside every folder: directly
+    /// after it, or after its whole split when it is in one, so a new tab never
+    /// lands inside a split, and after the outermost folder that holds it,
+    /// since a folder sits where its first tab does and would move once that
+    /// tab left. It goes after the last of `behind` found further down outside
+    /// every folder, so tabs opened behind one page keep the order they opened
+    /// in. Null when `origin` is not in this Space, which leaves placement to
+    /// the tab's section.
+    public int? InsertionIndexAfter(Guid origin, IReadOnlySet<Guid>? behind = null) {
+        if (tabs.Find(t => t.Id == origin) is not { } source) return null;
+        int index = AfterSplit(source);
+        if (source.FolderId is { } folder && folders.Any(f => f.Id == folder)) {
+            var tree = new FolderTree(folders);
+            var held = tree.Subtree(tree.Outermost(folder).Id);
+            index = tabs.FindLastIndex(t => t.FolderId is { } id && held.Contains(id)) + 1;
+        }
+        return AfterLast(behind, index, folder: null);
+    }
+
+    /// Where the split `tab` is in ends, or `tab` itself in none.
+    private int AfterSplit(BrowserTab tab) => tabs.IndexOf(SplitMembers(tab.Id)[^1]) + 1;
+
+    /// `index`, or the end of the last of `behind` directly in `folder`, or
+    /// among the open tabs in none, when that comes later.
+    private int AfterLast(IReadOnlySet<Guid>? behind, int index, FolderState? folder) {
+        if (behind is null) return index;
+        var section = folder?.Location ?? TabPlacement.Current;
+        int last = tabs.FindLastIndex(t => behind.Contains(t.Id) && t.Placement == section && t.FolderId == folder?.Id);
+        return last < index ? index : AfterSplit(tabs[last]);
+    }
+
+    /// Moves `id` to where `position` puts a new tab among the open tabs,
+    /// outside every folder, opened from `current` when there is one.
+    public void MoveToPosition(Guid id, NewTabPosition position, Guid? current, DateTimeOffset now) {
+        var tab = Tab(id);
+        var orderedFolders = new FolderTree(folders).PreserveOrder([id], tabs);
+        tabs.Remove(tab);
+        tab.Place(TabPlacement.Current, folder: null, now);
+        InsertTab(tab, position.InsertionIndex(this, current));
+        folders.Clear(); folders.AddRange(orderedFolders);
+        tab.MarkPosition(now);
+    }
 
     /// Adds a tab to its section, at `requestedIndex` within it, or where its
     /// section puts a new tab. Refused with `PinnedTabsFull`,

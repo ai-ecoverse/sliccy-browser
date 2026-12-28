@@ -1,6 +1,7 @@
 <script lang="ts">
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { TabStatusPresentation } from "./TabStatusPresentation.svelte";
 
@@ -20,12 +21,12 @@
         data-roving-action
         class={["tab-status-badge", onTile && "on-tile", status.replacesIcon && "replaces-icon"]}
         style:--status-tint={status.mark.tint}
-        title={status.mark.title}
         aria-label={status.mark.action.title}
         data-testid="tab-status-badge"
         onpointerdown={(event) => status.hold(event)}
         onkeydown={(event) => status.keyDown(event)}
         onclick={(event) => status.press(event)}
+        {@attach CommandTooltip.of(() => ({ title: status.mark?.title }))}
     >
         <SymbolIcon name={status.mark.symbol} role={glyphs.tabStatusMark} />
     </button>

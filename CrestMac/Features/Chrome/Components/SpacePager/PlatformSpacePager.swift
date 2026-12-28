@@ -3,22 +3,18 @@ import SwiftUI
 
 extension EnvironmentValues {
     @Entry var spacePagerContentTopInsets: [UUID: CGFloat] = [:]
-    /// The address band over the sidebar's pager, or nil where none comes
-    /// and goes over it.
-    @Entry var spacePagerAddressBand: SpacePagerAddressBand? = nil
-}
-
-/// The address band over the sidebar's pager, which comes and goes as the
-/// address bar changes place. As its height changes the pager draws its pages
-/// where they stood and glides them to where they now lie along `spring`, or
-/// moves them at once without one.
-struct SpacePagerAddressBand {
-    let height: CGFloat
-    let spring: Spring?
+    /// Whether the pager only leads the Spaces' motion where no side shows
+    /// one: it draws nothing, takes no presses, and a swipe moves it only
+    /// over the window's blank chrome.
+    @Entry var spacePagerLeadsOnly = false
 }
 
 /// SwiftUI supplies semantic state and content. AppKit owns only sidebar motion.
 struct PlatformSpacePager<Content: View>: NSViewRepresentable {
+    /// What every page draws beyond its own Space: as its key changes, every
+    /// page takes a new root. Read as the pager updates, so a new key
+    /// updates the pager.
+    let pages: BrowserSpacePagerPages?
     let spaces: [SpaceModel]
     let selectedSpaceID: UUID
     let isInteractionLocked: Bool
@@ -44,7 +40,8 @@ struct PlatformSpacePager<Content: View>: NSViewRepresentable {
     func updateNSView(_ view: SpacePagerViewport<Content>, context: Context) {
         let environment = context.environment
         let objects = pageEnvironment.objects
-        view.follow(environment.spacePagerAddressBand)
+        view.follow(environment.browserSidebarArrangement)
+        view.leadsOnly = environment.spacePagerLeadsOnly
         view.update(
             spaces: spaces, selectedSpaceID: selectedSpaceID,
             isInteractionLocked: isInteractionLocked,
@@ -54,6 +51,7 @@ struct PlatformSpacePager<Content: View>: NSViewRepresentable {
             presentation: environment.spacePagerPresentation,
             contentTopInsets: environment.spacePagerContentTopInsets,
             bands: environment.spaceSidebarBands,
+            pagesKey: pages?.key,
             selectSpace: selectSpace
         ) { space, isSelected in
             SpacePageRoot(

@@ -61,7 +61,7 @@ struct BrowserCodeSuggestionPrompt: View {
     }
 
     private func row(_ suggestion: BrowserCodeSuggestion, now: Date) -> some View {
-        let code = browser.oneTimeCode(forLink: suggestion.link, at: now)
+        let code = browser.passwords.oneTimeCode(forLink: suggestion.link, at: now)
         let isSelected = suggestion.id == selectedID
         return Button {
             fill(suggestion)
@@ -103,10 +103,10 @@ struct BrowserCodeSuggestionPrompt: View {
     /// The site's logins that make codes, the one the page just filled first.
     private func load() async {
         suggestions = nil
-        let logins = (try? await browser.credentialSuggestions(for: request.origin, in: port.spaceID)) ?? []
+        let logins = (try? await browser.passwords.credentialSuggestions(for: request.origin, in: port.spaceID)) ?? []
         var found: [BrowserCodeSuggestion] = []
         for login in logins {
-            if let link = try? await browser.credentialExtras(id: login.id, in: port.spaceID)?.codeLink {
+            if let link = try? await browser.passwords.credentialExtras(id: login.id, in: port.spaceID)?.codeLink {
                 found.append(BrowserCodeSuggestion(descriptor: login, link: link))
             }
         }
@@ -141,8 +141,8 @@ struct BrowserCodeSuggestionPrompt: View {
 
     private func fill(_ suggestion: BrowserCodeSuggestion) {
         guard let fields = request.codeFields,
-            let code = browser.oneTimeCode(forLink: suggestion.link, at: .now),
-            let values = browser.spread(code.code, into: fields)
+            let code = browser.passwords.oneTimeCode(forLink: suggestion.link, at: .now),
+            let values = browser.passwords.spread(code.code, into: fields)
         else {
             errorMessage = String(localized: "This code doesn’t fit the page’s fields.")
             return

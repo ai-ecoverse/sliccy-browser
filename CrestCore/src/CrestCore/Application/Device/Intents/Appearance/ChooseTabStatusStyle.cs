@@ -6,7 +6,7 @@ namespace CrestCore.Contracts;
 public sealed record ChooseTabStatusStyle(TabStatusStyle Style) : DeviceAppearanceIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseAppearance(turn.Changes, appearance => appearance with { Tabs = appearance.Tabs with { StatusStyle = Style } });
 
     #endregion

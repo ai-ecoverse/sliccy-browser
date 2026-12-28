@@ -1,9 +1,9 @@
-/// What the core answered when a shortcut was bound to a command. Each answer
-/// says what it does to the settings that recorded the shortcut, so recording
-/// is `result.apply(to: model, …)`.
+/// What the core answered when a person changed a shortcut. Each answer says
+/// what is left for them to decide, so a change is
+/// `question = result.question(about: request, …)`.
 protocol BrowserShortcutAssignmentResult: Sendable {
-    /// Shows the answer for `shortcut`, recorded for `command`, in `model`.
+    /// What the row of `request` asks, whose keys are written as `caps`, or
+    /// nil when the change was made.
     @MainActor
-    func apply(
-        to model: BrowserShortcutSettingsModel, recording shortcut: BrowserShortcut, for command: ShortcutCommand)
+    func question(about request: BrowserShortcutRequest, caps: [KeyCap]) -> BrowserShortcutQuestion?
 }

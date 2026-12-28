@@ -10,9 +10,9 @@ public sealed record CancelExtensionInstall(Guid InstallId) : ExtensionIntent {
 
     /// Refused with `ExtensionInstallNeedsReview` where the platform cancels
     /// an install only through `CancelExtensionReview`.
-    internal override void Apply(Extensions extensions, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Apply(Extensions extensions, CoreTurn turn) {
         extensions.RequireBare(InstallId);
-        extensions.Cancel(InstallId, changes, issue);
+        extensions.Cancel(InstallId, turn);
     }
 
     #endregion

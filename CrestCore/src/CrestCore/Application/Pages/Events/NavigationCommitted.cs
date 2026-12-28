@@ -12,9 +12,9 @@ namespace CrestCore.Contracts;
 public sealed record NavigationCommitted(Guid PageId, string Url, bool SameDocument) : PageEvent(PageId) {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, Page page, PageTurn turn) {
+    internal override void Apply(Pages pages, Page page, CoreTurn turn) {
         var begins = false;
-        pages.Update(page, turn.Changes, () => begins = page.Commit(Url, SameDocument));
+        pages.Update(page, turn.Changes, () => begins = page.Commit(Url, SameDocument, turn.Ids));
         if (begins && page.TabId is { } tabId)
             pages.Edit(page, new CommittedAddressRecord(page.Id, page.SpaceId, pages.Clock.Now, tabId, Url, SameDocument), turn.Changes);
     }

@@ -22,7 +22,14 @@ internal sealed record LoginEditorDetails(string Notes, string Websites, string?
 
 internal sealed record LoginManagementSpace(Guid Id, string Name, bool IsLocked);
 
-internal sealed record LoginManagementFilter(string Search, string Sort, string Concern);
+[HoldsSecrets]
+internal sealed record LoginManagementFilter(string Search, string Sort, string Concern) {
+    #region Actions - Presentation
+
+    public override string ToString() => nameof(LoginManagementFilter);
+
+    #endregion
+}
 
 internal sealed record LoginManagementList(Guid? Space, IReadOnlyList<LoginManagementSpace> Spaces,
     IReadOnlyList<LoginManagementSpace> Group, IReadOnlyList<ManagedLogin> Records, int Unreadable, bool Available, int OwnedCount = 0);
@@ -69,17 +76,11 @@ internal sealed partial class LoginManagement(CrestApp app, LoginVault vault, Gu
                 CryptographicOperations.ZeroMemory(key);
             }
             var sharing = inventory.CountBy(item => item.Digest).ToDictionary();
-            var sort = LoginManagementSort.Named(filter.Sort);
-            string query = filter.Search.Trim();
-            var records = inventory
-                .Select(item => (Item: item, Concerns: item.Concerns(sharing[item.Digest] > 1)))
-                .Where(row => row.Item.Matches(query) && (filter.Concern.Length == 0 || row.Concerns.Contains(filter.Concern)))
-                .OrderBy(row => row.Item, Comparer<HealthReading>.Create((left, right) =>
-                    sort.Compare(left.Descriptor, right.Descriptor)))
-                .ThenBy(row => row.Item.Descriptor.Origin.Host, StringComparer.CurrentCultureIgnoreCase)
-                .ThenBy(row => row.Item.Descriptor.Username, StringComparer.CurrentCultureIgnoreCase)
-                .ThenBy(row => row.Item.Revision.Id)
-                .Select(row => row.Item.Summary(row.Concerns)).ToArray();
+            var readings = inventory.ToDictionary(item => item.Revision.Id);
+            var entries = inventory.ToDictionary(item => item.Revision.Id, item => item.Listed(sharing[item.Digest] > 1));
+            var order = new PasswordListOrder([.. entries.Values], filter.Search, PasswordSort.Named(filter.Sort) ?? PasswordSort.ByName,
+                PasswordConcern.Named(filter.Concern));
+            var records = order.Order().Select(id => readings[id].Summary(entries[id].Concerns)).ToArray();
             return new(spaceId, spaces, group, records, unreadable, true, inventory.Count(item => item.Revision.Owner == spaceId));
         }
     }
@@ -254,19 +255,15 @@ internal sealed partial class LoginManagement(CrestApp app, LoginVault vault, Gu
         bool IsWeak) {
         #region Actions - Reading
 
-        internal IReadOnlyList<string> Concerns(bool reused) =>
-            [.. PasswordConcern.Of(Descriptor.Origin, IsWeak, reused).Select(concern => concern.Name)];
+        internal ListedPassword Listed(bool reused) => new(Revision.Id, Descriptor.Origin, Descriptor.Sites, Descriptor.Username,
+            Descriptor.DisplayName, Descriptor.Notes, Authentication: null, PasswordConcern.Of(Descriptor.Origin, IsWeak, reused),
+            Descriptor.UpdatedAt, Descriptor.LastUsedAt, Descriptor.PasswordChangedAt);
 
-        internal bool Matches(string query) => query.Length == 0
-            || Descriptor.Username.Contains(query, StringComparison.CurrentCultureIgnoreCase)
-            || Descriptor.Origin.Spelling.Contains(query, StringComparison.CurrentCultureIgnoreCase)
-            || Descriptor.Sites.Any(site => site.Spelling.Contains(query, StringComparison.CurrentCultureIgnoreCase))
-            || Descriptor.DisplayName?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true;
-
-        internal ManagedLogin Summary(IReadOnlyList<string> concerns) => new(Revision.Id, Revision.Owner,
+        internal ManagedLogin Summary(IReadOnlyList<PasswordConcern> concerns) => new(Revision.Id, Revision.Owner,
             Revision.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture), Descriptor.Origin.Spelling,
-            Descriptor.Username, Descriptor.DisplayName, concerns, Descriptor.Sites.Select(site => site.Spelling).ToArray(),
-            !string.IsNullOrEmpty(Descriptor.Notes), Descriptor.OneTimeCodeLink is not null);
+            Descriptor.Username, Descriptor.DisplayName, [.. concerns.Select(concern => concern.Name)],
+            [.. Descriptor.Sites.Select(site => site.Spelling)], !string.IsNullOrEmpty(Descriptor.Notes),
+            Descriptor.OneTimeCodeLink is not null);
 
         #endregion
     }

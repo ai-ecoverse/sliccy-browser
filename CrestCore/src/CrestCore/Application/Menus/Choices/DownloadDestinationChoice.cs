@@ -8,7 +8,7 @@ public sealed record DownloadDestinationChoice(Guid WorkspaceId, Guid SpaceId, G
     : MenuChoice {
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (DownloadMenuSubject.Of(turn.App, WorkspaceId, turn.WindowId, SpaceId, DownloadId) is { } subject)
             Destination.Run(subject, turn);
     }

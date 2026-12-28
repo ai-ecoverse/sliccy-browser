@@ -1,6 +1,7 @@
 <script lang="ts">
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { LibraryCalendarModel } from "./LibraryCalendarModel.svelte";
 
@@ -21,9 +22,9 @@
             type="button"
             class="chrome-button"
             aria-label={LibraryCalendarModel.previousMonth}
-            title={LibraryCalendarModel.previousMonth}
             data-testid="library-range-previous-month"
             onclick={() => calendar.move(-1)}
+            {@attach CommandTooltip.of(() => ({ title: LibraryCalendarModel.previousMonth }))}
         >
             <SymbolIcon name="chevron.backward" role={glyphs.compactControl} />
         </button>
@@ -31,10 +32,10 @@
             type="button"
             class="chrome-button"
             aria-label={LibraryCalendarModel.nextMonth}
-            title={LibraryCalendarModel.nextMonth}
             disabled={!calendar.showsNextMonth}
             data-testid="library-range-next-month"
             onclick={() => calendar.move(1)}
+            {@attach CommandTooltip.of(() => ({ title: LibraryCalendarModel.nextMonth }))}
         >
             <SymbolIcon name="chevron.forward" role={glyphs.compactControl} />
         </button>

@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// A Space's pinned extension tiles in the sidebar, in the order the person
-/// left them. Where the strip can be reordered, a tile dragged along it lifts
-/// as a sidebar row does: the window draws it at the pointer, the others close
-/// up around the gap where it would land, and letting go settles it there.
+/// A Space's pinned extension tiles, in the order the person left them: in
+/// the sidebar's strip, or on a layout piece's cells. Where the tiles can be
+/// reordered, one dragged among them lifts as a sidebar row does: the window
+/// draws it at the pointer, the others close up around the gap where it
+/// would land, and letting go settles it there.
 struct BrowserPinnedExtensionActionList: View {
     // MARK: - Types
 
@@ -26,55 +27,59 @@ struct BrowserPinnedExtensionActionList: View {
     var reordering: Reordering?
     /// The Space whose strip this is, whether or not it can be reordered.
     var spaceID: UUID?
+    var arrangement = BrowserPinnedExtensionArrangement.strip
 
     @Environment(BrowserExtensionTileLiftState.self) private var tileLift: BrowserExtensionTileLiftState?
     @Environment(\.sidebarSpaceIsSelected) private var isSelectedSpace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Where the row's first slot is in the window.
-    @State private var rowOrigin = CGPoint.zero
+    /// Where the tiles' room is in the window.
+    @State private var room = CGRect.zero
 
     var body: some View {
         let ordered = orderedActions
         let order = ordered.map(\.id)
-        let layout = slotLayout(for: order)
-        let tiles = ordered.map { action in
+        let shown = arrangement.shown ?? ordered.count
+        let rest = Array(ordered.dropFirst(shown))
+        let layout = slotLayout(for: Array(order.prefix(shown)), overflows: !rest.isEmpty)
+        let tiles = ordered.prefix(shown).map { action in
             (
                 id: action.id,
                 view: BrowserPinnedExtensionActionButton(
                     action: action,
                     perform: { perform(action, $0) },
                     prepare: { prepare(action) },
-                    presentMenu: { presentMenu(action, $0) }
+                    presentMenu: { presentMenu(action, $0) },
+                    tile: arrangement.tile,
+                    isOnCell: arrangement.isOnCells
                 )
                 .opacity(hidesTile(action.id) ? 0 : 1)
-                .modifier(liftSource(for: action, order: order))
+                .modifier(liftSource(for: action, order: order, layout: layout))
             )
         }
-        GeometryReader { proxy in
-            ScrollView(.horizontal) {
+        Group {
+            if arrangement.isOnCells {
+                // On a layout's cells the piece never scrolls: the pins past
+                // its size stand behind the button in its last cell.
                 layout {
                     ForEach(tiles, id: \.id) { @Sendable tile in
                         tile.view
                     }
+                    if !rest.isEmpty {
+                        BrowserPinnedExtensionOverflowButton(
+                            actions: rest, prepare: prepare, choose: { _ in false }, perform: perform,
+                            presentMenu: presentMenu, cell: arrangement.tile)
+                    }
                 }
-                .onGeometryChange(for: CGPoint.self) {
-                    $0.frame(in: BrowserSidebarReorderSpace.globalSpace).origin
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: BrowserSidebarReorderSpace.globalSpace)
                 } action: {
-                    rowOrigin = $0
+                    room = $0
                 }
                 .animation(CrestMotion.dragSource.unlessReducingMotion(reduceMotion), value: layout.slots)
-                // The slots run left to right in every language, as the drag
-                // reads them from the pointer's place in the window.
                 .environment(\.layoutDirection, .leftToRight)
-                // Size the scroll content in both axes so the buttons stay
-                // centered when the viewport is laid out again.
-                .frame(
-                    minWidth: proxy.size.width,
-                    minHeight: proxy.size.height
-                )
+            } else {
+                strip(of: tiles, layout: layout)
             }
-            .scrollIndicators(.hidden)
-            .scrollDisabled(tileLift?.isCarrying == true)
         }
         .onChange(of: actions.map(\.id), initial: true) { _, ids in
             if let reordering { tileLift?.engineReported(ids, profileID: reordering.space.profileID) }
@@ -90,6 +95,38 @@ struct BrowserPinnedExtensionActionList: View {
         }
     }
 
+    /// The sidebar's strip: one row of tiles that scrolls past its width.
+    private func strip(
+        of tiles: [(id: String, view: some View)], layout: BrowserPinnedExtensionSlotLayout
+    ) -> some View {
+        GeometryReader { proxy in
+            ScrollView(.horizontal) {
+                layout {
+                    ForEach(tiles, id: \.id) { @Sendable tile in
+                        tile.view
+                    }
+                }
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: BrowserSidebarReorderSpace.globalSpace)
+                } action: {
+                    room = $0
+                }
+                .animation(CrestMotion.dragSource.unlessReducingMotion(reduceMotion), value: layout.slots)
+                // The slots run left to right in every language, as the drag
+                // reads them from the pointer's place in the window.
+                .environment(\.layoutDirection, .leftToRight)
+                // Size the scroll content in both axes so the buttons stay
+                // centered when the viewport is laid out again.
+                .frame(
+                    minWidth: proxy.size.width,
+                    minHeight: proxy.size.height
+                )
+            }
+            .scrollIndicators(.hidden)
+            .scrollDisabled(tileLift?.isCarrying == true)
+        }
+    }
+
     // MARK: - Actions - Reordering
 
     /// The tiles in the order the strip shows: the engine's, or the one a
@@ -102,9 +139,9 @@ struct BrowserPinnedExtensionActionList: View {
     }
 
     /// The row's slots for `ids`, with the gap a tile carried from this strip
-    /// holds open.
-    private func slotLayout(for ids: [String]) -> BrowserPinnedExtensionSlotLayout {
-        var layout = BrowserPinnedExtensionSlotLayout(ids: ids)
+    /// holds open, and the one of the button for the rest where it `overflows`.
+    private func slotLayout(for ids: [String], overflows: Bool) -> BrowserPinnedExtensionSlotLayout {
+        var layout = BrowserPinnedExtensionSlotLayout(ids: ids, arrangement: arrangement, overflows: overflows)
         if let reordering, let lift = tileLift?.lift, lift.landing == nil, lift.spaceID == reordering.space.id {
             layout.liftedID = lift.extensionID
             layout.gapIndex = lift.gapIndex
@@ -124,10 +161,12 @@ struct BrowserPinnedExtensionActionList: View {
     }
 
     private func liftSource(
-        for action: BrowserExtensionActionPresentation, order: [String]
+        for action: BrowserExtensionActionPresentation, order: [String], layout: BrowserPinnedExtensionSlotLayout
     ) -> BrowserPinnedExtensionLiftSource {
         BrowserPinnedExtensionLiftSource(
-            action: action, order: order, rowOrigin: rowOrigin,
+            action: action, order: order, room: room,
+            slots: BrowserPinnedExtensionSlotLayout(
+                ids: layout.ids, arrangement: layout.arrangement, overflows: layout.overflows),
             reordering: isReorderable ? reordering : nil, tileLift: tileLift)
     }
 }
@@ -138,10 +177,12 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
     // MARK: - Variables
 
     let action: BrowserExtensionActionPresentation
-    /// The strip's tiles, in the order it shows them.
+    /// Every pin, in order, those behind the overflow button among them.
     let order: [String]
-    /// Where the strip's first slot is in the window.
-    let rowOrigin: CGPoint
+    /// Where the tiles' room is in the window.
+    let room: CGRect
+    /// How the tiles stand in that room, with none carried.
+    let slots: BrowserPinnedExtensionSlotLayout
     let reordering: BrowserPinnedExtensionActionList.Reordering?
     let tileLift: BrowserExtensionTileLiftState?
 
@@ -153,7 +194,7 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
     // MARK: - Actions - Presentation
 
     func body(content: Content) -> some View {
-        if reordering != nil, tileLift != nil, order.count > 1 {
+        if reordering != nil, tileLift != nil, slots.ids.count > 1 {
             content.modifier(BrowserPlatformSidebarReorderLiftGesture(moved: moved, released: released))
         } else {
             content
@@ -162,8 +203,8 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
 
     // MARK: - Actions - Lifting
 
-    /// Lifts the tile as the drag first moves, then carries it, holding open
-    /// the slot its leading edge is nearest.
+    /// Lifts the tile as the drag first moves, then carries it over the
+    /// strip's slots.
     private func moved(from start: CGPoint, to location: CGPoint) {
         guard !isRejected, let reordering, let tileLift else { return }
         if ownsLift {
@@ -172,7 +213,7 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
                 isRejected = true
                 return
             }
-            tileLift.update(pointer: location, gapIndex: gapIndex(at: location, grabbing: lift.grabOffset))
+            tileLift.update(pointer: location, over: slotFrames)
             return
         }
         guard tileLift.lift == nil, let index = order.firstIndex(of: action.id) else {
@@ -181,14 +222,14 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
         }
         tileLift.begin(
             extensionID: action.id, spaceID: reordering.space.id, profileID: reordering.space.profileID,
-            icon: action.icon, frame: BrowserPinnedExtensionSlotLayout.frame(ofSlot: index, from: rowOrigin),
+            icon: action.icon, frame: slots.frame(ofSlot: index, width: room.width, from: room.origin),
             pointer: start, order: order)
-        guard let lift = tileLift.lift, lift.extensionID == action.id else {
+        guard tileLift.lift?.extensionID == action.id else {
             isRejected = true
             return
         }
         ownsLift = true
-        tileLift.update(pointer: location, gapIndex: gapIndex(at: location, grabbing: lift.grabOffset))
+        tileLift.update(pointer: location, over: slotFrames)
     }
 
     /// Lets the tile go onto the slot the gap holds, and moves it there.
@@ -196,15 +237,16 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
         defer {
             ownsLift = false
             isRejected = false
+            tileLift?.pointerReleased()
         }
         guard ownsLift, let reordering, let tileLift, tileLift.isCarrying, let lift = tileLift.lift else { return }
-        let frame = BrowserPinnedExtensionSlotLayout.frame(ofSlot: lift.gapIndex, from: rowOrigin)
+        let frame = slots.frame(ofSlot: lift.gapIndex, width: room.width, from: room.origin)
         guard let move = tileLift.drop(landingAt: frame) else { return }
         reordering.move(move.extensionID, move.beforeID)
     }
 
-    private func gapIndex(at location: CGPoint, grabbing grabOffset: CGSize) -> Int {
-        BrowserPinnedExtensionSlotLayout.slot(
-            at: location.x - grabOffset.width, originX: rowOrigin.x, count: order.count)
+    /// Where each tile's slot is in the window.
+    private var slotFrames: [CGRect] {
+        slots.ids.indices.map { slots.frame(ofSlot: $0, width: room.width, from: room.origin) }
     }
 }

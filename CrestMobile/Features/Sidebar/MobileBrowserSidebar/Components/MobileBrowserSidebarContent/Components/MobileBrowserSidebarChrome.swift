@@ -3,19 +3,23 @@ import SwiftUI
 struct MobileBrowserSidebarChrome: View {
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
     @Environment(\.spacePagerPresentation) private var spacePagerPresentation
+    @Environment(\.mobileSideArrangement) private var arrangement
 
     let configuration: MobileBrowserSidebarContentConfiguration
 
     var body: some View {
         VStack(spacing: 0) {
-            MobileBrowserSidebarTopChrome(configuration: configuration)
+            if let arrangement {
+                MobileLayoutSidebarHead(arrangement: arrangement, configuration: configuration)
+            } else {
+                MobileBrowserSidebarTopChrome(configuration: configuration)
 
-            BrowserSpaceSwitcher(
-                browser: configuration.context.browser,
-                downloadCenter: configuration.context.pageAccess.downloadCenter,
-                capabilities: configuration.context.capabilities,
-                selectSpace: chooseSpace
-            )
+                BrowserSpaceSwitcher(
+                    browser: configuration.context.browser,
+                    capabilities: configuration.context.capabilities,
+                    selectSpace: chooseSpace
+                )
+            }
         }
         .modifier(
             SpaceForegroundBlend(
@@ -36,14 +40,14 @@ struct MobileBrowserSidebarChrome: View {
         // Space refuses the tab is shown here, under the picker, while the finger
         // is over it. Releasing ends the drag and clears it with the refusal.
         .overlay(alignment: .bottom) {
-            if let message = sidebarInteraction.sidebarReorderState.constraintMessage {
+            if let message = sidebarInteraction.sidebarReorderState.picture.constraintMessage {
                 Label(message, systemImage: "nosign")
                     .font(CrestTypography.metadata)
                     .padding(CrestSpacing.small)
-                    .frame(maxWidth: 280, alignment: .leading)
                     .background {
                         CrestSurfaceLayer(shape: .rect(cornerRadius: BrowserSidebarMetrics.layerCornerRadius(depth: 0)))
                     }
+                    .frame(maxWidth: 280)
                     .alignmentGuide(.bottom) { $0[.top] - CrestSpacing.small }
                     .allowsHitTesting(false)
             }

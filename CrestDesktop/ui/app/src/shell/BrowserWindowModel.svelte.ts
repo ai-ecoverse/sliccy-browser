@@ -18,6 +18,7 @@ import type { TabPictures } from "../switcher/TabPictures";
 import { ReleasePages } from "../updates/ReleasePages";
 import { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
 import { WindowClipboard } from "../WindowClipboard";
+import { WindowNotices } from "../WindowNotices";
 import { ClearUndo } from "./ClearUndo";
 import { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
@@ -29,6 +30,12 @@ import { HeldModifiers } from "./HeldModifiers.svelte";
 import { HostPages } from "./HostPages";
 import { HostWindow } from "./HostWindow";
 import { WindowInfoBars } from "./InfoBars/WindowInfoBars.svelte";
+import { LayoutEditorState } from "./Layout/Editor/LayoutEditorState.svelte";
+import { LayoutPieces } from "./Layout/LayoutPieces.svelte";
+import { PageBarGlide } from "./Layout/PageBarGlide.svelte";
+import { WindowEdges } from "./Layout/WindowEdges.svelte";
+import { WindowLayout } from "./Layout/WindowLayout.svelte";
+import { WindowLayoutFacts } from "./Layout/WindowLayoutFacts.svelte";
 import { PageDocuments } from "./PageDocuments";
 import { WindowProcessFailures } from "./PageFailure/WindowProcessFailures.svelte";
 import { PageZoom } from "./PageZoom.svelte";
@@ -163,6 +170,18 @@ export class BrowserWindowModel implements CardHost {
     /** The window frame, sidebar placement and page geometry. */
     public readonly layout: WindowChromeLayout;
 
+    /** The window's chrome as the core places this device's layout in it. */
+    public readonly windowLayout: WindowLayout;
+
+    /** What the pieces of the window's layout read and act through. */
+    public readonly pieces: LayoutPieces;
+
+    /** The layout editor over the window, which Customize Layout opens. */
+    public readonly layoutEditor = new LayoutEditorState();
+
+    /** The bars along the window\'s top and bottom, which may hide off their edges. */
+    public readonly edges: WindowEdges;
+
     /** The layer this window supplied to its cards and menu presenters at opening. */
     public readonly menuLayer: MenuLayer;
 
@@ -207,6 +226,18 @@ export class BrowserWindowModel implements CardHost {
         return this.palette.isOpen;
     }
 
+    /** Whether anything but a Peek, which previews its own links, stands over the pages. */
+    public get overlaid(): boolean {
+        return Boolean(
+            this.palette.isOpen ||
+            this.layoutEditor.isPresented ||
+            this.recentTabs.held ||
+            this.windowSidebar.dialog ||
+            this.menus.showsMenu ||
+            this.windowQuestions.current,
+        );
+    }
+
     /** Whether the workspace is private. */
     public get isPrivate(): boolean {
         return this.projection.isPrivate;
@@ -225,18 +256,6 @@ export class BrowserWindowModel implements CardHost {
     /** The workspace’s Spaces in pager order. */
     public get spaces(): CardHost["spaces"] {
         return this.projection.spaces;
-    }
-
-    /** The visible profile whose completed files can be named in a notice. */
-    public get downloadNoticeProfileId(): string | null {
-        const shown = this.projection.space;
-        if (!shown || this.isPrivate) return null;
-        const spaces = [...this.session.state.workspaces.values()]
-            .filter((workspace) => !workspace.kind.isPrivate)
-            .flatMap((workspace) => [...workspace.spaces.values()]);
-        return spaces.some((space) => space.profileId === shown.profileId && this.projection.isLocked(space))
-            ? null
-            : shown.profileId;
     }
 
     /** Downloads from the core read model, which drive the flights. */
@@ -273,6 +292,7 @@ export class BrowserWindowModel implements CardHost {
             };
         });
         const windowPeek = new WindowPeek(opened, contents);
+        windowSidebar.tabCover = windowPeek;
         const recentTabs = new RecentTabHold(opened);
         const pageFinds = new WindowFindPages(opened);
         const spaceQuestions = new SpaceQuestions(opened, windowQuestions);
@@ -280,6 +300,17 @@ export class BrowserWindowModel implements CardHost {
         const projection = new WindowSpaceState(source, opened, contents, spaceQuestions, processFailures);
         this.pagePlacement = new WindowPagePlacement(projection);
         new WindowPictureInPicture(projection);
+        // What says a file finished goes once the window leaves the file's Space, or that Space locks.
+        const namedProfileId = $derived.by(() => {
+            const profileId = projection.space?.profileId;
+            return profileId && !downloads.isLocked(profileId) ? profileId : null;
+        });
+        $effect(() => {
+            const profileId = namedProfileId;
+            return () => {
+                if (profileId) WindowNotices.shared.dismiss(profileId);
+            };
+        });
         const pageZoom = new PageZoom(opened, {
             get livePageIds() {
                 const pageId = windowPeek.commandPageId;
@@ -312,6 +343,7 @@ export class BrowserWindowModel implements CardHost {
             pageZoom,
             reader,
             extensionPopups,
+            this.layoutEditor,
         );
         const windowMenus = new CoreMenuPresenter(
             opened,
@@ -352,6 +384,7 @@ export class BrowserWindowModel implements CardHost {
         const cosmetics = new PageCosmetics(opened, projection);
         const pages = new HostPages(opened, pageFinds);
         $effect(() => opened.state.subscribe((batch) => pages.observe(batch)));
+        const layout = new WindowChromeLayout(opened, projection, windowSidebar);
         new WindowActionPerformer(opened, {
             window: new HostWindow(opened),
             contents,
@@ -377,12 +410,19 @@ export class BrowserWindowModel implements CardHost {
             reader,
             editing,
             guide: new WindowGuide(opened, contents),
+            layoutEditor: this.layoutEditor,
+            layout,
         });
         if (opened.shell && opened.role.savesWindow) void new ReleasePages(opened).showDue();
         const { pictures } = new WindowPagePictures(projection);
         this.currentBindings = $derived(this.session.state.shortcuts?.bindings);
 
-        const layout = new WindowChromeLayout(opened, projection, windowSidebar);
+        const windowLayout = new WindowLayout(opened, new WindowLayoutFacts(opened, projection, layout));
+        $effect(() => {
+            const { hidesSidebar } = windowLayout;
+            if (hidesSidebar !== null) untrack(() => layout.followSidebar(hidesSidebar));
+        });
+        const model = this;
         const linkHover = new WindowLinkHover({
             get shownSpaceId() {
                 return projection.space?.id ?? null;
@@ -391,13 +431,7 @@ export class BrowserWindowModel implements CardHost {
                 return projection.shownTabId;
             },
             get overlayActive() {
-                return Boolean(
-                    palette.isOpen ||
-                    recentTabs.held ||
-                    windowSidebar.dialog ||
-                    windowMenus.showsMenu ||
-                    windowQuestions.current,
-                );
+                return model.overlaid;
             },
         });
         new WindowEngineReports(projection, pageFinds, linkHover, windowPeek, pictures, [
@@ -425,6 +459,7 @@ export class BrowserWindowModel implements CardHost {
         this.projection = projection;
         this.pictures = pictures;
         this.layout = layout;
+        this.windowLayout = windowLayout;
         this.menuLayer = untrack(() => source.menuLayer);
         this.finds = pageFinds;
         this.linkHover = linkHover;
@@ -439,9 +474,42 @@ export class BrowserWindowModel implements CardHost {
             windowQuestions,
             palette,
             recentTabs,
-            windowPeek,
             pictures,
         );
+        this.pieces = new LayoutPieces({
+            session: opened,
+            browsing: untrack(() => this.browsing),
+            projection,
+            layout: windowLayout,
+            chrome: layout,
+            commands,
+            appMenu,
+            menus: windowMenus,
+            utilities,
+            sidebar: windowSidebar,
+            sidebarMenus,
+            layers: this.layers,
+            downloads,
+        });
+        this.edges = new WindowEdges({
+            session: opened,
+            layout: windowLayout,
+            projection,
+            palette,
+            appMenu,
+            menuLayer: this.menuLayer,
+            layoutEditor: this.layoutEditor,
+        });
+        commands.topEdge = this.edges.top;
+        appMenu.bringOut = (button) => this.edges.top.bringOut(button);
+        new PageBarGlide({
+            get root() {
+                return layout.windowRoot;
+            },
+            get top() {
+                return windowLayout.titleBarHeight;
+            },
+        });
     }
 
     // #endregion
@@ -450,14 +518,17 @@ export class BrowserWindowModel implements CardHost {
 
     /**
      * Leaves page fullscreen before the window handles Escape for another
-     * surface; then a verification under way, and then what the Space
+     * surface; then a verification under way, the layout editor, and what the Space
      * manager opened last, unless a menu or a question has the keys.
      */
     public captureKey(event: KeyboardEvent): void {
         if (this.layout.fullscreen.exitOnEscape(event)) return;
         SpaceAccess.shared.verificationKey(this.session, event);
         if (event.defaultPrevented) return;
-        this.spaceBoard.escape(event, this.menus.showsMenu || this.windowQuestions.current !== null);
+        const isCovered = this.menus.showsMenu || this.windowQuestions.current !== null;
+        this.layoutEditor.captureKey(event, isCovered);
+        if (event.defaultPrevented) return;
+        this.spaceBoard.escape(event, isCovered);
     }
 
     // #endregion

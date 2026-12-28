@@ -46,8 +46,4 @@ final class BrowserContentBlockingController {
         reconciledState = state
         return update
     }
-
-    func ruleLists(for policy: ContentBlockingPolicy) -> [WKContentRuleList] {
-        rules.ruleLists(for: policy)
-    }
 }

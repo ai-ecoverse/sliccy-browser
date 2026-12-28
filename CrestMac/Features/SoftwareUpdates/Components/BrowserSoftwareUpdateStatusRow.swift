@@ -30,7 +30,7 @@ struct BrowserSoftwareUpdateStatusRow: View {
             }
 
             if let message = model.message {
-                Text(verbatim: message)
+                Text(verbatim: String(localized: message))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

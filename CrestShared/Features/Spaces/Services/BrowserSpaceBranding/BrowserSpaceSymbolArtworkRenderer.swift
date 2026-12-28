@@ -43,7 +43,7 @@ final class BrowserSpaceSymbolArtworkRenderer {
         for space: BrowserSpaceIdentity, size: CGFloat, lockSize: CGFloat, colorScheme: ColorScheme, scale: CGFloat
     ) -> CGImage? {
         let identity = BrowserSpaceSymbolArtworkIdentity(
-            branding: space.branding, symbol: space.symbol, requiresAuthentication: space.requiresAuthentication,
+            look: space.look, symbol: space.symbol, requiresAuthentication: space.requiresAuthentication,
             size: size, lockSize: lockSize, colorScheme: colorScheme, displayScale: scale)
         if let index = drawings.firstIndex(where: { $0.identity == identity }) {
             let drawing = drawings.remove(at: index)

@@ -8,10 +8,12 @@ namespace CrestCore.Contracts;
 /// commits. Only a destination that describes its page may be asked for;
 /// asking for another is a programming error. Refused with `UnknownWorkspace`
 /// for a workspace this device does not hold. Search's rows read the
-/// device's search catalog, so its change refreshes the page too.
+/// device's search catalog, and Links names the Space the window `WindowId`
+/// shows while none is chosen, so their changes refresh the page too.
 [RefreshedBy(
     typeof(AppPreferencesChanged),
     typeof(DeviceAppearanceChanged),
+    typeof(DeviceLayoutChanged),
     typeof(EnginesChanged),
     typeof(FilterListsChanged),
     typeof(LinkPreferencesChanged),
@@ -21,6 +23,8 @@ namespace CrestCore.Contracts;
     typeof(SiteContentBlockingChanged),
     typeof(SpaceSettingsChanged),
     typeof(SpacesChanged),
+    typeof(WindowChanged),
+    typeof(WindowClosed),
     typeof(WorkspaceChanged),
     typeof(WorkspaceClosed),
     typeof(WorkspaceOpened))]

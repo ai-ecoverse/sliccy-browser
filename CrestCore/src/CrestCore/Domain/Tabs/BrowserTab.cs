@@ -78,13 +78,9 @@ public sealed class BrowserTab {
         if (leaves) State = State.KeepingSavedAppearance();
         if (url is not null) State = State with { NativeContent = null, Url = url };
         if (!string.IsNullOrEmpty(title)) State = State with { Title = title };
-        else if (arrives) State = State with { Title = State.SavedTitle ?? HostTitle(url!) };
+        else if (arrives) State = State with { Title = State.SavedTitle ?? new WebAddress(url!).HostTitle };
         return leaves;
     }
-
-    /// The name of a page that names itself nothing: its host.
-    private static string HostTitle(string url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var address) && address.Host.Length > 0 ? address.Host : url;
 
     /// A closed saved tab reopens at the address it was saved with, showing
     /// that page's title and favicon meanwhile where it knows them.

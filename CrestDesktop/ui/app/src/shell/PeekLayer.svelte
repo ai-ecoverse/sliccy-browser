@@ -5,9 +5,10 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { PeekLabel, SettingsSection } from "@crest/contracts";
+    import { FixedShortcut, PeekLabel, SettingsSection } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import DeveloperPage from "./DeveloperTools/DeveloperPage.svelte";
@@ -79,8 +80,8 @@
             <button
                 class="peek-close"
                 aria-label={PeekLabel.close.text}
-                title={PeekLabel.closeHelp.text}
                 onclick={() => model.close()}
+                {@attach CommandTooltip.of(() => ({ fixed: FixedShortcut.closePeek, title: PeekLabel.close.text }))}
             >
                 <SymbolIcon name="xmark" size={glyphs.toolbar.size} strokeWidth={glyphs.toolbar.strokeWidth} />
             </button>
@@ -94,8 +95,8 @@
                     class="peek-open-in"
                     aria-label={PeekLabel.openIn.text}
                     {...{ "aria-description": model.destination }}
-                    title={model.destinationHelp}
                     onclick={() => model.openIn()}
+                    {@attach CommandTooltip.of(() => ({ title: model.destinationHelp }))}
                 >
                     {#if space}
                         <SpaceIdentityIcon
@@ -103,6 +104,7 @@
                             branding={space.settings.look}
                             paint={space.settings.paint}
                             size={22}
+                            takesTextColor
                         />
                     {:else}
                         <SymbolIcon name="square.grid.2x2" size={glyphs.toolbar.size} />
@@ -115,8 +117,8 @@
                     aria-haspopup="menu"
                     aria-label={PeekLabel.chooseDestinationSpace.text}
                     {...{ "aria-description": model.destination }}
-                    title={PeekLabel.openInAnotherSpace.text}
                     onclick={(event) => model.chooseDestination(event.currentTarget)}
+                    {@attach CommandTooltip.of(() => ({ title: PeekLabel.openInAnotherSpace.text }))}
                 >
                     <SymbolIcon
                         name="chevron.down"

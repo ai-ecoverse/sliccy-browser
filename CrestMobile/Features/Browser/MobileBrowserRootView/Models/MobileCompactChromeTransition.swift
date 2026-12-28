@@ -12,6 +12,9 @@ struct MobileCompactChromeTransition: Equatable, Sendable {
     /// An upward drag from the page brings the sidebar up.
     static let revealTabViewer = MobileCompactChromeTransition(
         name: "revealTabViewer", direction: -1, finishes: { $0.revealSidebarFromCompactChrome() })
+    /// The same from a bar at the page's top, which is dragged down.
+    static let revealTabViewerDown = MobileCompactChromeTransition(
+        name: "revealTabViewerDown", direction: 1, finishes: { $0.revealSidebarFromCompactChrome() })
     /// A downward drag from the tab viewer brings the page back.
     static let revealPage = MobileCompactChromeTransition(
         name: "revealPage", direction: 1, finishes: { $0.model.activateSelectedTab() })
@@ -36,6 +39,12 @@ struct MobileCompactChromeTransition: Equatable, Sendable {
     }
 
     // MARK: - Actions - Gesture
+
+    /// The drag that brings the tab viewer up from a bar at `edge`: away from
+    /// that edge.
+    static func revealTabViewer(from edge: BarEdge) -> MobileCompactChromeTransition {
+        edge == .top ? .revealTabViewerDown : .revealTabViewer
+    }
 
     /// Whether a drag ending at `predictedEndTranslation` commits: mostly
     /// vertical, and past the threshold in this transition's direction.

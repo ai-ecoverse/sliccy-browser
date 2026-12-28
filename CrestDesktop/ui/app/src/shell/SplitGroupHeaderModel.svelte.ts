@@ -1,6 +1,7 @@
 import {
     type BrandColor,
     CollapseSplit,
+    FolderStateStatics,
     SidebarChromeLabel,
     type SpaceState,
     type SplitGroupState,
@@ -10,7 +11,6 @@ import {
 
 import { SpecialKey } from "../core/SpecialKey";
 import type { Session } from "../Session";
-import { FolderColorPalette } from "./pickers/FolderColorPalette";
 import { SidebarItem } from "./Sidebar/SidebarItem";
 import type { SidebarMenus } from "./Sidebar/SidebarMenus";
 import type { SidebarRowMotion } from "./Sidebar/SidebarRowMotion.svelte";
@@ -131,7 +131,7 @@ export class SplitGroupHeaderModel {
 
     /** The currently chosen tint or the default folder tint. */
     public get tintColor(): BrandColor {
-        return this.source.group?.tint ?? FolderColorPalette.folderDefault;
+        return this.source.group?.tint ?? FolderStateStatics.defaultColor;
     }
 
     /** The title and accessible label for the Split View icon picker. */

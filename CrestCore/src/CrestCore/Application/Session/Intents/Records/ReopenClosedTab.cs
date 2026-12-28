@@ -11,7 +11,7 @@ public sealed record ReopenClosedTab(Guid WorkspaceId, Guid WindowId, Guid Space
     /// Reopens the tab the Space archived last, which the issuing window shows.
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
         var space = workspace.Editable(turn.Basis, SpaceId);
-        var newest = space.ArchivedTabs.MaxBy(archived => archived.ArchivedAt) ?? throw new Rejected(new NoArchivedTabs(space.Id));
+        var newest = space.RecentlyClosed.FirstOrDefault() ?? throw new Rejected(new NoArchivedTabs(space.Id));
         return new RestoreArchivedTab(WorkspaceId, WindowId, space.Id, newest.Tab.Id).Edit(workspace, turn);
     }
 

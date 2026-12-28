@@ -10,10 +10,10 @@ namespace CrestCore.Contracts;
 public sealed record PrepareToQuit(Guid RequestId) : CloseIntent(RequestId) {
     #region Actions - Closing
 
-    internal override void Apply(ClosePreparations preparations, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Apply(ClosePreparations preparations, CoreTurn turn) {
         var deleting = preparations.Device.SpacesBeingDeleted(preparations.DataDeletions.Erasing);
         if (deleting.Count > 0) throw new Rejected(new SpaceDeletionUnderway(deleting));
-        preparations.Start(RequestId, quits: true, preparations.Pages.All.Select(page => page.Id), changes, issue);
+        preparations.Start(RequestId, quits: true, preparations.Pages.All.Select(page => page.Id), turn);
     }
 
     #endregion

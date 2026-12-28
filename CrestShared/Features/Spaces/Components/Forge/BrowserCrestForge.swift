@@ -12,7 +12,7 @@ struct BrowserCrestForge: View {
     @Binding var branding: SpaceBranding
     @Binding var symbol: String
     /// The part of the crest More Customization shows.
-    @Binding var step: BrowserCrestStudioStep
+    @Binding var step: CrestStudioStep
     /// The Space's name, for a page that doesn't already let a person edit it.
     var name: Binding<String>? = nil
     /// Whether More Customization lists the crest's parts, each opening on a
@@ -35,8 +35,8 @@ struct BrowserCrestForge: View {
     private var context: BrowserCrestStudioContext {
         BrowserCrestStudioContext(
             branding: $branding,
-            defaults: branding.startingLook ?? initialAppearance ?? branding,
-            compact: false, previewBranding: editingStart)
+            defaults: branding.choices.startingLook ?? initialAppearance ?? branding,
+            galleryLook: editingStart ?? branding, step: step)
     }
 
     private var isCrest: Bool { branding.iconStyle == .layeredCrest }
@@ -121,7 +121,7 @@ struct BrowserCrestForge: View {
                 HStack(spacing: CrestSpacing.small) {
                     Text("More Customization")
                     Spacer(minLength: CrestSpacing.small)
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.forward")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
@@ -158,7 +158,7 @@ struct BrowserCrestForge: View {
             Button {
                 withAnimation(CrestMotion.surface.unlessReducingMotion(reduceMotion)) { showsMore = false }
             } label: {
-                Label("Appearance", systemImage: "chevron.left")
+                Label("Appearance", systemImage: "chevron.backward")
                     .font(.body.weight(.semibold))
             }
             .buttonStyle(CrestChromeButtonStyle())
@@ -204,31 +204,29 @@ struct BrowserCrestForge: View {
 
     private var sidebarSettings: some View {
         Section {
-            BrowserCrestStudioSlider(title: "Intensity", value: context.setting(\.bannerStrength))
-            BrowserCrestStudioSlider(title: "Readability fade", value: context.setting(\.readabilityFade))
-            BrowserCrestStudioSlider(title: "Folder colors", value: context.setting(\.folderColorIntensity))
-            BrowserCrestStudioSlider(
-                title: "Texture", value: context.setting(\.textureStrength),
-                readout: .percent(zero: "None", full: "Full"))
+            ForEach(BrowserCrestStudioLookSlider.all, id: \.number) { slider in
+                BrowserCrestStudioSlider(
+                    title: slider.title, value: context.number(slider), readout: slider.readout)
+            }
             textColor
         }
     }
 
     private func patternChoice(_ pattern: SpaceBannerPattern) -> some View {
-        let isWorn =
-            branding.themeMode == .gradient
-            ? pattern == .solid : branding.bannerPattern == pattern
-        return BrowserCrestStudioChoice(title: pattern.title, selected: isWorn) {
-            context.branding.editorUpdate { $0.wearPattern(pattern) }
+        let wearing = SpaceLookEdit.bannerPatternEdit(BannerPatternEdit(pattern: pattern))
+        return BrowserCrestStudioChoice(
+            title: String(localized: pattern.title), selected: branding.choices.wornPattern == pattern
+        ) {
+            branding = branding.edited(by: wearing)
         } artwork: {
-            BrowserSpaceBannerBackground(branding: context.preview { $0.wearPattern(pattern) })
+            BrowserSpaceBannerBackground(look: context.galleryLook.edited(by: wearing).painted)
                 .frame(width: 56, height: 48)
                 .clipShape(.rect(cornerRadius: CrestRadius.compact))
         }
     }
 
     private var textColor: some View {
-        let text = context.setting(\.textColorMode)
+        let text = context.textColor
         return CrestSettingRow("Text", setting: text.resettable("Text")) {
             Picker("Text", selection: text.binding) {
                 ForEach(SpaceTextColorMode.all, id: \.self) { Text($0.title).tag($0) }
@@ -246,19 +244,19 @@ struct BrowserCrestForge: View {
     @ViewBuilder private var crestSections: some View {
         if listsSteps {
             Section {
-                ForEach(BrowserCrestStudioStep.all) { step in
-                    NavigationLink(value: step) {
+                ForEach(branding.choices.steps, id: \.step) { chosen in
+                    NavigationLink(value: chosen.step) {
                         LabeledContent {
-                            Text(step.summary(branding))
+                            Text(chosen.summary)
                         } label: {
                             Label {
-                                Text(step.title)
+                                Text(chosen.step.title)
                             } icon: {
-                                Image(systemName: step.symbol)
+                                Image(systemName: chosen.step.symbol)
                             }
                         }
                     }
-                    .accessibilityIdentifier("space-forge-step-\(step.name)")
+                    .accessibilityIdentifier("space-forge-step-\(chosen.step.name)")
                 }
                 spaceColorsRow
             } header: {
@@ -272,35 +270,28 @@ struct BrowserCrestForge: View {
 
     /// Gives a crest with colors of its own the Space's back.
     @ViewBuilder private var spaceColorsRow: some View {
-        if !branding.crestFollowsSpace {
+        if !branding.choices.crestFollowsSpace {
             LabeledContent("The crest has colors of its own.") {
                 Button("Use Space Colors") {
-                    context.branding.editorUpdate { $0.followSpaceColors() }
+                    branding = branding.edited(by: .followSpaceColorsEdit(FollowSpaceColorsEdit()))
                 }
             }
+            .crestFormRowButtons()
         }
     }
 
     /// The part of the crest chosen, under the crest's heading and step bar,
-    /// or on its own page under the stage.
-    @ViewBuilder private var stepSections: some View {
-        switch step.kind {
-        case .shape:
-            crestGallery(\.backplate, CrestBackplate.offered)
-        case .field:
-            crestGallery(\.fieldDivision, CrestFieldDivision.offered)
-        case .band:
-            crestGallery(\.ordinary, CrestOrdinary.offered)
-        case .emblem:
-            Section {
-                BrowserCrestStudioEmblem(context: context, symbol: symbol)
-            } header: {
-                stepHeader
+    /// or on its own page under the stage: its gallery, or for the emblem the
+    /// controls of its own.
+    private var stepSections: some View {
+        Section {
+            if step == .emblem {
+                BrowserCrestStudioEmblem(context: context)
+            } else {
+                gallery
             }
-        case .border:
-            crestGallery(\.trim, CrestTrim.offered)
-        case .finish:
-            finishGallery
+        } header: {
+            stepHeader
         }
     }
 
@@ -318,53 +309,25 @@ struct BrowserCrestForge: View {
         .textCase(nil)
     }
 
-    private var finishGallery: some View {
-        gallery(BrowserCrestFinishChoice.all, id: \.self) { choice in
-            BrowserCrestStudioChoice(title: choice.title, selected: choice.isWorn(by: branding.crest)) {
-                context.branding.editorUpdate {
-                    $0.crest = choice.applying(to: $0.crest)
-                    $0.hasCustomAppearance = true
+    private var gallery: some View {
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: 80), spacing: CrestSpacing.small)], spacing: CrestSpacing.small
+        ) {
+            ForEach(context.galleries.flatMap(\.tiles), id: \.name) { tile in
+                BrowserCrestStudioChoice(title: tile.title, selected: tile.isWorn) {
+                    context.edit(tile.edit)
+                } artwork: {
+                    BrowserSpaceCrestIcon(
+                        look: tile.preview, size: BrowserCrestForgeMetrics.tileCrestSize, rasterizesLayers: false
+                    )
+                    .equatable()
                 }
-            } artwork: {
-                crest(context.preview { $0.crest = choice.applying(to: $0.crest) })
             }
         }
-    }
-
-    private func crestGallery<Option: Hashable & BrowserSpaceHeraldicTerm>(
-        _ path: WritableKeyPath<SpaceCrest, Option>, _ offered: [Option]
-    ) -> some View {
-        let value = context.crest(path)
-        // A crest wearing a part no longer offered keeps it among the choices.
-        let options = offered.contains(value.wrappedValue) ? offered : offered + [value.wrappedValue]
-        return gallery(options, id: \.self) { option in
-            BrowserCrestStudioChoice(title: option.title, selected: option == value.wrappedValue) {
-                value.binding.wrappedValue = option
-            } artwork: {
-                crest(context.preview { $0.crest[keyPath: path] = option })
-            }
-        }
-    }
-
-    private func gallery<Item, ID: Hashable, Tile: View>(
-        _ items: [Item], id: KeyPath<Item, ID>, @ViewBuilder tile: @escaping (Item) -> Tile
-    ) -> some View {
-        Section {
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 80), spacing: CrestSpacing.small)], spacing: CrestSpacing.small
-            ) {
-                ForEach(items, id: id) { item in tile(item) }
-            }
-            .padding(.vertical, CrestSpacing.extraSmall)
-            .accessibilityIdentifier("space-forge-gallery")
-        } header: {
-            stepHeader
-        }
-    }
-
-    private func crest(_ look: SpaceBranding) -> some View {
-        BrowserSpaceCrestIcon(branding: look, size: BrowserCrestForgeMetrics.tileCrestSize, rasterizesLayers: false)
-            .equatable()
+        .padding(.vertical, CrestSpacing.extraSmall)
+        .accessibilityIdentifier("space-forge-gallery")
+        // Two steps can offer a choice of the same name, which is not the same tile.
+        .id(step)
     }
 
     // MARK: - History
@@ -380,47 +343,9 @@ struct BrowserCrestForge: View {
         branding = previous
     }
 
+    /// A new crest and colors from the parts More Customization offers.
     private func shuffle() {
-        branding = Self.shuffled(branding)
-    }
-
-    // MARK: - Looks
-
-    /// A new crest and colors, every part chosen afresh from the ones More
-    /// Customization offers: a dark tincture for the Background, a light one
-    /// for the Accent, sometimes running on into the colors the harmony adds,
-    /// and the crest in the Space's colors.
-    static func shuffled(_ branding: SpaceBranding) -> SpaceBranding {
-        let tinctures = Tincture.all.map(\.color)
-        guard let dark = tinctures.filter({ $0.luminance < 0.3 }).randomElement(),
-            let light = tinctures.filter({ $0.luminance > 0.42 }).randomElement()
-        else { return branding }
-        let chance = { (odds: Double) in Double.random(in: 0..<1) < odds }
-        let run = { (color: BrandColor) in
-            chance(0.5)
-                ? CrestColorFill(
-                    [color, CrestColorHarmony.run(beside: color)[0]], degrees: Double(Int.random(in: 0..<8) * 45))
-                : CrestColorFill(color)
-        }
-
-        var look = branding
-        look.iconStyle = .layeredCrest
-        var crest = look.crest
-        crest.backplate = CrestBackplate.offered.randomElement() ?? .shield
-        crest.fieldDivision = chance(0.5) ? .plain : CrestFieldDivision.offered.filter { $0 != .plain }.randomElement()!
-        crest.ordinary = chance(0.5) ? .none : CrestOrdinary.offered.filter { $0 != .none }.randomElement()!
-        crest.symbol = CrestSymbol.selectable.randomElement() ?? .dragon
-        crest.charge = nil
-        crest.chargeLayout = chance(0.75) ? .single : [.paired, .trio].randomElement()!
-        crest.trim = CrestTrim.offered.randomElement() ?? .none
-        crest = (BrowserCrestFinishChoice.all.randomElement() ?? .shadow).applying(to: crest)
-        look.crest = crest
-        look.followSpaceColors()
-        look.wearPattern(.solid)
-        look.backgroundFill = run(dark)
-        look.accentFill = run(light)
-        look.hasCustomAppearance = true
-        return look.normalized()
+        branding = branding.edited(by: .shuffleEdit(ShuffleEdit(seed: Int(Int32.random(in: 0...Int32.max)))))
     }
 }
 
@@ -433,11 +358,11 @@ private enum BrowserCrestForgeHistory {
     /// lists the crest's parts.
     private struct BrowserCrestForgeStepPages<Page: View>: ViewModifier {
         let isEnabled: Bool
-        @ViewBuilder let page: (BrowserCrestStudioStep) -> Page
+        @ViewBuilder let page: (CrestStudioStep) -> Page
 
         func body(content: Content) -> some View {
             if isEnabled {
-                content.navigationDestination(for: BrowserCrestStudioStep.self, destination: page)
+                content.navigationDestination(for: CrestStudioStep.self, destination: page)
             } else {
                 content
             }

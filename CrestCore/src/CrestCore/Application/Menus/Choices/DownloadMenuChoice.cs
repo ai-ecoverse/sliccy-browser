@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record DownloadMenuChoice(Guid WorkspaceId, Guid SpaceId, Guid DownloadId, DownloadRowAction Action) : MenuChoice {
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (DownloadMenuSubject.Of(turn.App, WorkspaceId, turn.WindowId, SpaceId, DownloadId) is { } subject)
             Action.Run(subject.Download, turn);
     }

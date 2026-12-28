@@ -10,7 +10,7 @@ public sealed record PageContentMenuChoice(Guid PageId, string? LinkUrl, string?
 
     /// Runs the row while the page, in the window that chose it, still offers
     /// it for the same link and selection.
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (PageContentMenuSubject.Of(turn.App, turn.WindowId, PageId, LinkUrl, SelectionText) is { } subject)
             Action.Run(subject, turn);
     }

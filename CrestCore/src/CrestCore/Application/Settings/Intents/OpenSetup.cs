@@ -4,12 +4,12 @@ namespace CrestCore.Contracts;
 
 /// Opens Crest Setup starting on `Entry`, as Advanced's Setup actions do. The
 /// window in use performs it, through `PresentSetup`.
-public sealed record OpenSetup(SetupEntry Entry) : Intent {
+public sealed record OpenSetup(SetupEntry Entry) : TurnIntent {
     #region Actions - Routing
 
-    internal override IReadOnlyList<Change> Route(CrestApp app) {
+    internal override void Run(CoreTurn turn) {
         ArgumentNullException.ThrowIfNull(Entry);
-        return app.Turn(changes => changes.Publish(new PlatformActionRequested(WindowId: null, new PresentSetup(Entry))));
+        turn.Changes.Publish(new PlatformActionRequested(WindowId: null, new PresentSetup(Entry)));
     }
 
     #endregion

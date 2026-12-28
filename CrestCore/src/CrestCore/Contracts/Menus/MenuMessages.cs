@@ -11,6 +11,12 @@ public sealed record MenuAnswer(IReadOnlyList<MenuRow> Rows);
 /// opens the link in a new tab leads the menu, ahead of `Leading`.
 public sealed record PageContentMenuAnswer(IReadOnlyList<MenuRow> Leading, IReadOnlyList<MenuRow> Trailing, bool LeadsWithNewTab);
 
+/// What a window that picks by tapping shows of its picks: `Title` in the
+/// Space's header, or `Count` alone where its words have no room, and `Rows`
+/// across the bar in order, each an action or a submenu, off while it cannot
+/// act.
+public sealed record SelectionBarAnswer(MenuTitle Title, int Count, IReadOnlyList<MenuRow> Rows);
+
 #region Rows
 
 /// One row of a `MenuAnswer`: an action, toggle, submenu, informational note,
@@ -67,8 +73,12 @@ public abstract record MenuIcon;
 /// A monochrome SF Symbol icon.
 public sealed record SymbolMenuIcon(string Symbol) : MenuIcon;
 
-/// An SF Symbol icon tinted with a brand color, such as a folder icon.
+/// An SF Symbol icon tinted with a brand color, such as a group's.
 public sealed record TintedSymbolMenuIcon(string Symbol, BrandColor Tint) : MenuIcon;
+
+/// A folder as the sidebar draws it: its artwork in `Tint`, wearing the symbol
+/// the person chose for it.
+public sealed record FolderMenuIcon(string Symbol, BrandColor Tint) : MenuIcon;
 
 /// A Space's crest rendered with its symbol and branding.
 public sealed record SpaceCrestMenuIcon(string Symbol, SpaceBranding Branding) : MenuIcon {
@@ -93,10 +103,10 @@ public abstract record MenuTitle;
 /// A plain title taken from a `MenuLabel`.
 public sealed record MenuLabelTitle(MenuLabel Label) : MenuTitle;
 
-/// A title taken from a `ShortcutCommand`, preferring its `MenuTitle` over its
+/// A title taken from a `BrowserCommand`, preferring its `MenuTitle` over its
 /// `Title`.
-[LocalizedSource(nameof(ShortcutCommand.MenuTitle), Fallback = nameof(ShortcutCommand.Title))]
-public sealed record MenuCommandTitle(ShortcutCommand Command) : MenuTitle;
+[LocalizedSource(nameof(BrowserCommand.MenuTitle), Fallback = nameof(BrowserCommand.Title))]
+public sealed record MenuCommandTitle(BrowserCommand Command) : MenuTitle;
 
 /// A counted title formatting a `MenuLabel` with `Count`.
 public sealed record MenuCountTitle(MenuLabel Label, int Count) : MenuTitle;
@@ -139,18 +149,9 @@ public sealed record MenuDownloadActionTitle(DownloadRowAction Action) : MenuTit
 [LocalizedSource(nameof(DownloadDestination.Title))]
 public sealed record MenuDownloadDestinationTitle(DownloadDestination Destination) : MenuTitle;
 
-/// A title naming a utility list's filter, `UtilityFilter.Title`.
-[LocalizedSource(nameof(UtilityFilter.Title))]
-public sealed record MenuUtilityFilterTitle(UtilityFilter Filter) : MenuTitle;
-
 /// A title naming a utility list, `UtilitySurface.Title`.
 [LocalizedSource(nameof(UtilitySurface.Title))]
 public sealed record MenuUtilitySurfaceTitle(UtilitySurface Surface) : MenuTitle;
-
-/// A title naming the destructive row a utility list's filter menu appends,
-/// `UtilitySurface.ClearActionTitle`, such as "Clear History".
-[LocalizedSource(nameof(UtilitySurface.ClearActionTitle))]
-public sealed record MenuUtilityClearTitle(UtilitySurface Surface) : MenuTitle;
 
 #endregion
 
@@ -165,7 +166,7 @@ public abstract record MenuChoice {
 
     /// Runs what choosing the row asks, in `turn`, or nothing when the row
     /// would no longer be offered or enabled.
-    internal abstract void Perform(MenuTurn turn);
+    internal abstract void Perform(CommandTurn turn);
 
     #endregion
 }

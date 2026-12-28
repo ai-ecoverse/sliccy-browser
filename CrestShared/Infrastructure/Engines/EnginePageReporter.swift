@@ -81,6 +81,9 @@ final class EnginePageReporter {
     /// and the end of an earlier navigation says nothing about where the page
     /// heads.
     private var awaitsStart = false
+    /// The person stayed on a document that had already loaded, so the page
+    /// loads nothing until it heads somewhere again, whatever WebKit says.
+    private var restsAfterStaying = false
     /// Whether the engine is still getting ready to begin what the app asked
     /// for. WebKit loads from the request on, and stops without a navigation
     /// when the request moves within the document, goes nowhere or is stopped.
@@ -162,7 +165,8 @@ final class EnginePageReporter {
 
     private func reportState() {
         isReportDue = false
-        let current = snapshot(pendingURL?.absoluteString)
+        var current = snapshot(pendingURL?.absoluteString)
+        if restsAfterStaying { current.isLoading = false }
         if current != reported {
             reported = current
             report(PageStateChanged(pageID: pageID, snapshot: current), nil)
@@ -178,7 +182,9 @@ final class EnginePageReporter {
         stateChanged()
     }
 
-    private func reportHistory() {
+    /// Publishes the current history. A binding may call this before the end
+    /// of the turn when an input can depend on the new cursor immediately.
+    func reportHistory() {
         let interval = Self.historySignposter.beginInterval("Report Page History")
         defer { Self.historySignposter.endInterval("Report Page History", interval) }
         guard let (entries, current) = history() else { return }
@@ -194,6 +200,7 @@ final class EnginePageReporter {
     /// the engine accepted a navigation of its document to it.
     func heading(to url: URL?) {
         guard let url else { return }
+        restsAfterStaying = false
         pendingURL = url
         stateChanged()
     }
@@ -203,6 +210,7 @@ final class EnginePageReporter {
     /// begins.
     func requested(_ url: URL?) {
         awaitsStart = true
+        restsAfterStaying = false
         heading(to: url)
     }
 
@@ -211,6 +219,7 @@ final class EnginePageReporter {
     func started(_ url: URL?) {
         cancelSettling()
         isLoadingDocument = true
+        restsAfterStaying = false
         awaitsStart = false
         awaitsCommit = true
         if let url { pendingURL = url }
@@ -277,6 +286,7 @@ final class EnginePageReporter {
     func stayed() {
         guard !awaitsCommit else { return }
         awaitsStart = false
+        restsAfterStaying = !isLoadingDocument
         pendingURL = nil
         stateChanged()
     }
@@ -370,8 +380,7 @@ final class EnginePageReporter {
     }
 
     /// The page's theme puts `accent` behind its icon.
-    func themeChanged(_ accent: BrowserTabIconAccent?) {
-        let accent = accent.map { TabIconAccent(red: $0.red, green: $0.green, blue: $0.blue) }
+    func themeChanged(_ accent: TabIconAccent?) {
         guard accent != self.accent else { return }
         self.accent = accent
         reportIcon()

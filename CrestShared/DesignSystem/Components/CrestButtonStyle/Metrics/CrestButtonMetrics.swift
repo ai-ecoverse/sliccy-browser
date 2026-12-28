@@ -2,7 +2,7 @@ import CoreGraphics
 
 /// Measurements and opacity roles shared by every Crest button treatment.
 enum CrestButtonMetrics {
-    static let pressedScale: CGFloat = 0.975
+    static let pressedScale = CGFloat(DesignMotion.buttonPressedScale)
 
     /// A primary or secondary button at its regular size.
     static let height = CrestPlatformLayout.buttonHeight
@@ -23,10 +23,9 @@ enum CrestButtonMetrics {
     static let quietStrokeWidth: CGFloat = 0.75
     static let prominentStrokeWidth: CGFloat = 1.25
 
-    static let inkStrokeOpacity = CrestBrandTheme.lineLightOpacity
-    static let pressedFillOpacity = 0.78
+    static let pressedFillOpacity = DesignOpacity.prominentButtonPress.alpha
     /// The primary pill at rest, short of full so hovering lifts it.
-    static let primaryRestFill = 0.92
+    static let primaryRestFill = DesignOpacity.prominentButtonRest.alpha
     static let sheenOpacity = 0.3
     /// The secondary pill's fill at rest, under the pointer and pressed, and
     /// its rim.

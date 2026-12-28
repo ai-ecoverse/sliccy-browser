@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "step-to-tabs-under-closed-folders",
+      "category": "fixed",
+      "message": "Next Tab and Previous Tab stop on the open tabs a closed folder or group still shows under its name."
+    }
+  ]
+}

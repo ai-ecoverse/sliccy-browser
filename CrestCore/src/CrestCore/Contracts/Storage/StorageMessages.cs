@@ -24,10 +24,6 @@ public sealed record PendingSaveRevision(long? Revision);
 
 #region Changes
 
-/// Everything the core handed its session file up to file revision `Revision`
-/// is on disk: the stored session's edits and this device's saved windows.
-public sealed record Saved(long Revision) : Change;
-
 /// The session file holds its first session. `Favicons` are the images the
 /// adopted session carried inside its tabs, for the host's image store; the
 /// core keeps none of them.

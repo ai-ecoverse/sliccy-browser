@@ -64,9 +64,8 @@ export class SidebarRowMotion {
     private pinProjectionChanged = false;
 
     private readonly pinProjection = $derived.by(() => {
-        const lift = this.lift.lift;
-        const gap = lift?.aim?.gap;
-        return !lift?.refusal && gap?.section.isGrid ? (gap.beforeRowId ?? "") : undefined;
+        const gap = this.lift.current?.gap;
+        return gap?.section.isGrid ? (gap.beforeRowId ?? "") : undefined;
     });
 
     // #endregion
@@ -163,7 +162,7 @@ export class SidebarRowMotion {
         const scrollTop = page.querySelector(".tab-list")?.scrollTop ?? 0;
         const after = this.rowsIn(page);
         const frames = new Map(Array.from(after.values(), (element) => [element, this.frame(element)]));
-        if (!reduces && (!this.lift.lift || this.pinProjectionChanged) && this.resting.size) {
+        if (!reduces && (!this.lift.current || this.pinProjectionChanged) && this.resting.size) {
             this.settle(after, frames, page, timing, origin, scrollTop);
         }
         this.resting.clear();
@@ -189,7 +188,10 @@ export class SidebarRowMotion {
         for (const element of this.springs.keys()) {
             if (!element.isConnected) this.still(element);
         }
-        this.followSelection(page, !reduces && !this.lift.lift && this.session.appearance.current.animatesTabSelection);
+        this.followSelection(
+            page,
+            !reduces && !this.lift.current && this.session.appearance.current.animatesTabSelection,
+        );
     }
 
     private followSelection(page: Element, animates: boolean): void {

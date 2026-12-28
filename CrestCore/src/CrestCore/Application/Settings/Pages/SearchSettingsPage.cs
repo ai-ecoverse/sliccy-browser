@@ -22,12 +22,14 @@ internal sealed class SearchSettingsPage() : SettingsPageDescription(Sections) {
                 options: context => [.. context.Search.DefaultChoices],
                 isSelected: (context, provider) => provider.Name == context.Search.Default.Name,
                 title: provider => new SettingsLiteralText(provider.Title),
-                choosing: (_, provider) => new ChooseDefaultSearch(provider.Name)),
+                choosing: (_, provider) => new ChooseDefaultSearch(provider.Name),
+                provider: (_, provider) => provider),
             new MenuChoiceRowDescription<SearchProvider>(SettingsItem.PrivateSearch,
                 options: context => [.. context.Search.DefaultChoices],
                 isSelected: (context, provider) => provider.Name == context.Search.PrivateDefault.Name,
                 title: provider => new SettingsLiteralText(provider.Title),
-                choosing: (_, provider) => new ChoosePrivateSearch(provider.Name)),
+                choosing: (_, provider) => new ChoosePrivateSearch(provider.Name),
+                provider: (_, provider) => provider),
             new SwitchRowDescription(SettingsItem.SearchSuggestions,
                 isOn: context => context.Search.SuggestionsEnabled,
                 setting: (_, on) => new SetSearchSuggestions(on)),
@@ -71,8 +73,7 @@ internal sealed class SearchSettingsPage() : SettingsPageDescription(Sections) {
                     new SettingsLabelText(SettingsLabel.ClearLearnedChoices), IsDestructive: true, new ClearPaletteChoices()),
                 isDestructive: true)
         ], footnotes: [SettingsFootnote.LearnedChoicesStay]),
-        new(SettingsSection.SearchProviders, [new SurfaceRowDescription(SettingsItem.SearchProviders, SettingsSurface.SearchProviders)],
-            offered: context => context.Platform.SupportsEditingSearchProviders)
+        new(SettingsSection.SearchProviders, [new SurfaceRowDescription(SettingsItem.SearchProviders, SettingsSurface.SearchProviders)])
     ];
 
     #endregion

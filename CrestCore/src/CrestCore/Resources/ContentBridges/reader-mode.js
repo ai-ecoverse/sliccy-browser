@@ -2,8 +2,6 @@ const makeBridge = () => {
   const hostIdentifier = "crest-reader-mode-host";
   const printLayout = typeof readerModePrintLayout !== "undefined" && readerModePrintLayout;
   let host = null;
-  let shadow = null;
-  let articleRoot = null;
   let savedPageState = null;
 
   const normalizedText = (element) =>
@@ -209,7 +207,7 @@ const makeBridge = () => {
       host.style.setProperty(cssName, value, "important");
     }
 
-    shadow = host.attachShadow({ mode: "closed" });
+    const shadow = host.attachShadow({ mode: "closed" });
     const style = document.createElement("style");
     style.textContent = `
       :host { color-scheme: light dark; }
@@ -283,7 +281,7 @@ const makeBridge = () => {
       author.textContent = byline;
       main.appendChild(author);
     }
-    articleRoot = document.createElement("div");
+    const articleRoot = document.createElement("div");
     articleRoot.className = "article";
     articleRoot.appendChild(content);
     main.appendChild(articleRoot);
@@ -330,8 +328,6 @@ const makeBridge = () => {
   const deactivate = () => {
     host?.remove();
     host = null;
-    shadow = null;
-    articleRoot = null;
     const previous = savedPageState;
     if (!previous) return true;
     savedPageState = null;
@@ -351,17 +347,7 @@ const makeBridge = () => {
     return true;
   };
 
-  const snapshot = () => ({
-    isActive: Boolean(host?.isConnected && articleRoot),
-    title: shadow?.querySelector("h1")?.textContent || "",
-    text: articleRoot?.textContent?.replace(/\s+/g, " ").trim() || "",
-    unsafeElementCount: articleRoot?.querySelectorAll(
-      "script, style, iframe, frame, object, embed, form, input, textarea, " +
-      "select, button, video, audio, canvas, svg, [onclick], [onload]"
-    ).length || 0
-  });
-
-  return { document, availability, activate, deactivate, snapshot };
+  return { document, availability, activate, deactivate };
 };
 
 let bridge = globalThis.__crestReaderModeBridge;
@@ -373,6 +359,5 @@ switch (action) {
   case "availability": return current.availability();
   case "activate": return current.activate();
   case "deactivate": return current.deactivate();
-  case "snapshot": return current.snapshot();
   default: return null;
 }

@@ -4,135 +4,82 @@ struct BrowserShortcutSettingsView: View {
     @Environment(\.browserSettingsTabState) private var tabState
     @State private var model: BrowserShortcutSettingsModel
 
-    private let requestedSpaceID: UUID?
-    private let requestRevision: Int
-
-    init(
-        shortcuts: BrowserShortcutStore,
-        requestedSpaceID: UUID? = nil,
-        requestRevision: Int = 0
-    ) {
-        self.init(
-            model: BrowserShortcutSettingsModel(
-                shortcuts: shortcuts,
-                searchProvider: BrowserShortcutPresentationCatalog()
-            ),
-            requestedSpaceID: requestedSpaceID,
-            requestRevision: requestRevision
-        )
+    init(shortcuts: BrowserShortcutStore) {
+        self.init(model: BrowserShortcutSettingsModel(shortcuts: shortcuts))
     }
 
-    init(
-        model: BrowserShortcutSettingsModel,
-        requestedSpaceID: UUID? = nil,
-        requestRevision: Int = 0
-    ) {
+    init(model: BrowserShortcutSettingsModel) {
         _model = State(initialValue: model)
-        self.requestedSpaceID = requestedSpaceID
-        self.requestRevision = requestRevision
     }
 
     var body: some View {
-        BrowserShortcutSettingsContent(
-            model: tabState?.retainShortcuts(model) ?? model,
-            requestedSpaceID: requestedSpaceID,
-            requestRevision: requestRevision
-        )
+        BrowserShortcutSettingsContent(model: tabState?.retainShortcuts(model) ?? model)
     }
 }
 
 private struct BrowserShortcutSettingsContent: View {
-    @Environment(\.locale) private var locale
     @Bindable var model: BrowserShortcutSettingsModel
     @State private var showsResetConfirmation = false
+    @State private var isNarrow = false
 
-    let requestedSpaceID: UUID?
-    let requestRevision: Int
+    /// Whether pressing one of the keys listed can change it, which none of
+    /// the system's own can be.
+    private var takesKeys: Bool { model.filter != .setBySystem }
 
     var body: some View {
-        VStack(
-            alignment: .leading,
-            spacing: BrowserShortcutSettingsMetrics.contentSpacing
-        ) {
+        VStack(alignment: .leading, spacing: CrestSpacing.medium) {
             BrowserShortcutSettingsControls(
-                searchText: $model.searchText,
-                canReset: model.hasCrestCustomizations,
-                requestReset: { showsResetConfirmation = true }
-            )
+                model: model, isNarrow: isNarrow, requestReset: { showsResetConfirmation = true })
 
-            if let issue = model.validationIssue {
-                BrowserShortcutValidationBanner(issue: issue)
+            CrestFillingSegmentedPicker(
+                title: LocalizedStringKey(SettingsLabel.showShortcuts.text.key), choices: ShortcutFilter.all,
+                selection: $model.filter
+            ) { filter in
+                String(localized: filter.title)
             }
+            .accessibilityIdentifier(BrowserShortcutSettingsAccessibilityID.filter)
 
-            BrowserShortcutList(model: model)
+            BrowserShortcutList(model: model, isNarrow: isNarrow)
 
-            Text(BrowserShortcutSettingsPresentation.guidance)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+            if takesKeys {
+                Text((model.recording == nil ? SettingsLabel.shortcutGuidance : .shortcutWaitGuidance).text)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
         .frame(maxWidth: BrowserSettingsLayout.formColumnWidth, maxHeight: .infinity, alignment: .topLeading)
-        .padding(.vertical, 20)
+        .onGeometryChange(for: Bool.self) {
+            $0.size.width < BrowserShortcutSettingsMetrics.narrowPageWidth
+        } action: {
+            isNarrow = $0
+        }
+        .padding(.vertical, CrestSpacing.extraLarge)
         .padding(.horizontal, BrowserSettingsLayout.formMinimumInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .alert(
-            BrowserShortcutSettingsPresentation.shortcutAlreadyInUse,
-            isPresented: $model.isPresentingConflict
-        ) {
-            Button(
-                BrowserShortcutSettingsPresentation.replaceExistingShortcut,
-                action: model.replacePendingConflict
-            )
-            Button(
-                BrowserShortcutSettingsPresentation.cancel,
-                role: .cancel,
-                action: model.cancelPendingConflict
-            )
-        } message: {
-            Text(
-                model.pendingConflict?.messageResource(locale: locale)
-                    ?? BrowserShortcutLocalization.resource(
-                        BrowserShortcutSettingsPresentation
-                            .chooseAnotherShortcut,
-                        locale: locale
-                    )
-            )
-        }
         .confirmationDialog(
-            BrowserShortcutSettingsPresentation.resetAllPrompt,
+            SettingsLabel.resetAllShortcutsQuestion.text,
             isPresented: $showsResetConfirmation,
             titleVisibility: .visible
         ) {
             Button(
-                BrowserShortcutSettingsPresentation.resetCrestShortcuts,
+                SettingsLabel.resetCrestShortcuts.text,
                 role: .destructive,
-                action: model.resetAllCrestShortcuts
+                action: model.resetAll
             )
         } message: {
-            Text(BrowserShortcutSettingsPresentation.resetAllDetail)
+            Text(SettingsLabel.resetAllShortcutsMessage.text)
         }
-        .onDisappear { model.cancelPendingConflict() }
-        .onChange(of: locale.identifier, initial: true) {
-            model.updateSearchProvider(
-                BrowserShortcutPresentationCatalog(locale: locale)
-            )
+        .onChange(of: model.announcement) { _, announcement in
+            if let announcement { AccessibilityNotification.Announcement(announcement.text).post() }
         }
+        .onDisappear { model.disappear() }
     }
 }
 
-private struct BrowserShortcutValidationBanner: View {
-    @Environment(\.locale) private var locale
-
-    let issue: BrowserShortcutValidationIssue
-
-    var body: some View {
-        Label(
-            issue.messageResource(locale: locale),
-            systemImage: "exclamationmark.triangle.fill"
-        )
-        .font(.footnote)
-        .foregroundStyle(CrestColor.warning)
-        .accessibilityIdentifier(
-            BrowserShortcutSettingsAccessibilityID.validationMessage
-        )
+#if DEBUG
+    #Preview("Shortcuts") {
+        BrowserShortcutSettingsView(shortcuts: BrowserShortcutStore())
+            .frame(width: 720, height: 640)
+            .background(CrestBrandTheme.canvas)
     }
-}
+#endif

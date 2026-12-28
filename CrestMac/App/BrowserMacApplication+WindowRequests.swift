@@ -15,7 +15,6 @@ extension BrowserMacApplication {
         let pages: BrowserPagePool
         let chrome: BrowserChromeState
         let settings: BrowserSpaceSettingsPresentationState
-        let windowState: BrowserWindowStateStore?
     }
 
     // MARK: - Actions - Spaces
@@ -43,7 +42,7 @@ extension BrowserMacApplication {
     /// Opens a link another app sent in `space`, in `window`.
     @discardableResult
     func openExternalLink(_ url: URL, in space: BrowserSpaceRuntimeAssignment, window: UUID) -> Bool {
-        guard let host = hostWindow(window), host.browser.openNewTab(url: url, matching: space) != nil
+        guard let host = hostWindow(window), host.browser.openLink(url, matching: space) != nil
         else { return false }
         uncover(host)
         host.pages.select()
@@ -168,11 +167,11 @@ extension BrowserMacApplication {
         if id == privatePages.windowID {
             return HostWindow(
                 browser: privateBrowser, pages: privatePages, chrome: privateChrome,
-                settings: spaceSettingsPresentation, windowState: nil)
+                settings: spaceSettingsPresentation)
         }
         guard let model = windowCoordinator.existingModel(for: id) else { return nil }
         return HostWindow(
             browser: model.browser, pages: model.pages, chrome: model.chrome,
-            settings: model.spaceSettingsPresentation, windowState: model.windowState)
+            settings: model.spaceSettingsPresentation)
     }
 }

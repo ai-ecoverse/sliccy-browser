@@ -6,7 +6,7 @@ enum BrowserNavigationFailureMetrics {
     static let titleSize: CGFloat = 34
     static let iconSymbolScale: CGFloat = 0.48
     static let iconCornerScale: CGFloat = 0.28
-    static let iconBackgroundOpacity = 0.12
+    static let iconBackgroundOpacity = DesignOpacity.failurePlate.alpha
     static let contentSpacing: CGFloat = 26
     static let maximumContentWidth: CGFloat = 660
     static let surfacePadding: CGFloat = 18

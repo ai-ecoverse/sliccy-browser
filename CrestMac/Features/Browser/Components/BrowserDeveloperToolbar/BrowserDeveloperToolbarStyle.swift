@@ -32,9 +32,11 @@ struct BrowserDeveloperToolbarBackground: View {
 }
 
 struct BrowserDeveloperToolbarButton: View {
-    let label: LocalizedStringKey
+    let label: LocalizedStringResource
     let systemImage: String
     var isActive = false
+    /// The command that does the same, whose keys the tooltip shows.
+    var command: BrowserCommand?
     let action: @MainActor () -> Void
 
     var body: some View {
@@ -45,7 +47,7 @@ struct BrowserDeveloperToolbarButton: View {
         }
         .buttonStyle(BrowserDeveloperToolbarButtonStyle(isActive: isActive))
         .accessibilityLabel(Text(label))
-        .help(Text(label))
+        .commandHelp(command, titled: String(localized: label))
     }
 }
 

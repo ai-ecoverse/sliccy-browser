@@ -16,8 +16,9 @@ namespace CrestCore.Contracts;
 /// `SelectionChanged` for a Space the window does not present,
 /// `TabAlreadyExists` when the destination holds one of the tabs, open or in
 /// its archive, `CannotMoveSplitAcrossSpaces` for a split member picked with
-/// anything else, and the rules of moving tabs and folders to another Space
-/// and of filing them there.
+/// anything else, `PinnedTabsFull` when the window's layout has no room for
+/// the pins it would add there, and the rules of moving tabs and folders to
+/// another Space and of filing them there.
 public sealed record FileTabsInSpace(Guid WorkspaceId, Guid WindowId, Guid SpaceId, TabSelection Selection, Guid DestinationSpaceId,
     TabPlacement Placement, Guid? FolderId, Guid? BeforeTabId, Guid? BeforeFolderId) : SessionIntent(WorkspaceId) {
     #region Actions - Session
@@ -35,8 +36,10 @@ public sealed record FileTabsInSpace(Guid WorkspaceId, Guid WindowId, Guid Space
         if (destination.ArchivedTabs.FirstOrDefault(archived => batch.Selected.Holds(archived.Tab.Id)) is { } held)
             throw new Rejected(new TabAlreadyExists(held.Tab.Id));
         var receiving = BrowserTabCollection.Restore(destination);
+        int pinned = receiving.PinnedCount;
         var shown = batch.Edited.FileSelectedInto(receiving, batch.Selected, Placement, FolderId, BeforeTabId, BeforeFolderId,
             batch.Shown, batch.Fallback(), turn.Ids, turn.Now);
+        workspace.RequirePinRoom(WindowId, pinned, receiving);
         receiving.PruneSplitMetadata();
         batch.FollowUp.ShowTab(batch.Space.Id, shown);
         return batch.Result(turn.Basis, batch.Selected.HoldsFolders ? SyncStaging.FolderMove : SyncStaging.Transfer,

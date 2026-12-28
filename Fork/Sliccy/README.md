@@ -91,7 +91,8 @@ Sliccy's `docs/TAB-SYNC.md` describes the records both apps read and write.
   each under `#if SLICCY`: the app's launch and phase changes
   (`CrestMobileApp.swift`), the window in front (`MobileBrowserWindowScene.swift`),
   the Start Page (`BrowserStartPageStack.swift`) and a tab's menu
-  (`BrowserTabOrganizationMenuContent.swift`).
+  (`BrowserSidebarMenu.swift`). The core answers that menu's rows, and
+  `SliccyTabMenuRows` puts Send to Mac after the one that copies the link.
 - `CrestMobileTests/SliccyTabSharingTests.swift` tests it, also under
   `SLICCY`. Run it on the Simulator with the xcconfig, which gives only the app
   and its share extension the generated Info.plist and entitlements:
@@ -263,4 +264,8 @@ after a year. Each profile covers iOS and visionOS alike.
   navy look, and the few labels the core sends as the bare word Crest, such
   as the sender of a page's alerts, keep it, since the word alone also names
   the emblem.
+- The colors the core works out from its own palette: the room setup's window
+  sits in, which softens toward Crest's parchment and slate, the ink a Space's
+  symbol takes where its own color can't be told from what it lies on, the
+  ground of a tab card, and the tiles of Settings' pages.
 - The feedback link, which points at Crest's community.

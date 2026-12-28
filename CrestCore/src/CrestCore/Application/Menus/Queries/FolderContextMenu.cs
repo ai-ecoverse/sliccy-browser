@@ -3,16 +3,18 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// The menu of a folder's or group's header in the window `WindowId`, the
-/// same from its context menu and its `…` button, as the Mac's
-/// `BrowserFolderOrganizationMenuContent` lays it out. A locked Space, or a
-/// folder that is gone, answers no rows. A platform whose sidebar has a
-/// selection engaged asks `SelectionContextMenu` instead.
-public sealed record FolderContextMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid FolderId) : Query<MenuAnswer> {
+/// same from its context menu and its `…` button. A locked Space, or a folder
+/// that is gone, answers no rows. A platform whose sidebar has a selection
+/// engaged asks `SelectionContextMenu` instead.
+public sealed record FolderContextMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid FolderId,
+    SidebarMenuSurface? Surface = null) : Query<MenuAnswer> {
     #region Actions - Answering
 
     internal override MenuAnswer Answer(CrestApp app) {
-        if (FolderMenuSubject.Of(app, WorkspaceId, WindowId, SpaceId, FolderId) is not { } subject) return new([]);
+        if (FolderMenuSubject.Of(app, WorkspaceId, WindowId, SpaceId, FolderId, Surface) is not { } subject) return new([]);
         var menu = new MenuBuilder()
+            .Add(FolderMenuAction.Select.Row(subject))
+            .Separator()
             .Add(FolderMenuAction.NewNestedFolder.Row(subject))
             .Add(FolderMenuAction.RenameFolder.Row(subject))
             .Add(FolderMenuAction.RenameGroup.Row(subject))

@@ -2,13 +2,16 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PaletteFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// What a window's palette reveals and sends away: it asks a search engine for
 /// suggestions only where the person turned them on and never in a private
 /// window, and over a locked Space it offers none of the Space's tabs or
 /// history.
-public sealed partial class BrowserContractsTests {
+public sealed class PaletteTests {
     [Theory]
     [InlineData("persistent", true, true)]
     [InlineData("persistent", false, false)]
@@ -53,12 +56,5 @@ public sealed partial class BrowserContractsTests {
         Unlock(device.Send, device.Workspace, identity.Space);
         Assert.Contains(Asked("reading").Groups, group => group.Section == PaletteSection.Saved);
         Assert.NotNull(Asked("example.co").Continuation);
-    }
-
-    /// What window `window` asks its palette for `text`, completing inline.
-    private static PaletteMatches Asking(TestDevice device, Guid window, string text) {
-        var space = device.Space(window);
-        return new(new(window, space, device.Tab(window, space), null, PaletteSurface.Location), text,
-            new PaletteUnfiltered(), AllowsCompletion: true, Pasteboard: null, Remote: null);
     }
 }

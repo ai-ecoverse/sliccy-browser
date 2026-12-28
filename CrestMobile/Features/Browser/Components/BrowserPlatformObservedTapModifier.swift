@@ -13,6 +13,10 @@ import UIKit
 /// taps: an observer beneath it does not hear a tap inside it. Otherwise a tap
 /// on the sidebar's buttons would also read as a tap on the page, which hides
 /// the sidebar before its button can act.
+///
+/// What is presented over the content, such as a popover, a sheet or a menu,
+/// keeps its touches too: Site Controls reach across a split's other card, and
+/// a tap on their buttons must not choose the card under them.
 struct BrowserPlatformObservedTapModifier: ViewModifier {
     var claimsTaps = false
     let action: @MainActor () -> Void
@@ -66,8 +70,8 @@ private struct BrowserObservedTapAnchor: UIViewRepresentable {
                 self.observer = nil
             }
             guard let window else { return }
-            let observer = BrowserTapObserverRecognizer { [weak self] window, point in
-                guard let self, self.window === window, self.contains(point),
+            let observer = BrowserTapObserverRecognizer { [weak self] window, layer, point in
+                guard let self, self.window === window, layer === self.windowLayer, self.contains(point),
                     self.claimsTaps || !Self.isClaimed(point, in: window)
                 else { return }
                 self.action?()
@@ -104,17 +108,27 @@ private struct BrowserObservedTapAnchor: UIViewRepresentable {
     }
 }
 
+extension UIView {
+    /// The view directly in the window that holds this one. The window keeps
+    /// each presentation in one of its own, beside the content it covers.
+    fileprivate var windowLayer: UIView? {
+        sequence(first: self, next: \.superview).first { $0.superview is UIWindow }
+    }
+}
+
 /// Reports a touch once — when it ends close to where it began, travels far
 /// enough to be a drag, or is joined by a second finger — and fails, so it
 /// never holds up, cancels or outranks anything else the touch reaches. It
-/// reports where the touch began, in the window's coordinates, so a drag is
-/// judged by the content it started on rather than the content it reached.
+/// reports where the touch began, and in which of the window's layers, so a
+/// drag is judged by the content it started on rather than the content it
+/// reached. The point is in the window's coordinates.
 private final class BrowserTapObserverRecognizer: UIGestureRecognizer, UIGestureRecognizerDelegate {
     private static let slop: CGFloat = 10
-    private let observed: @MainActor (UIWindow?, CGPoint) -> Void
+    private let observed: @MainActor (UIWindow?, UIView?, CGPoint) -> Void
     private var start: CGPoint?
+    private weak var startLayer: UIView?
 
-    init(observed: @escaping @MainActor (UIWindow?, CGPoint) -> Void) {
+    init(observed: @escaping @MainActor (UIWindow?, UIView?, CGPoint) -> Void) {
         self.observed = observed
         super.init(target: nil, action: nil)
         cancelsTouchesInView = false
@@ -130,6 +144,7 @@ private final class BrowserTapObserverRecognizer: UIGestureRecognizer, UIGesture
             return
         }
         start = touch.location(in: nil)
+        startLayer = touch.view?.windowLayer
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
@@ -150,11 +165,12 @@ private final class BrowserTapObserverRecognizer: UIGestureRecognizer, UIGesture
     override func reset() {
         super.reset()
         start = nil
+        startLayer = nil
     }
 
     private func report(_ touch: UITouch) {
         guard state == .possible else { return }
-        observed(touch.window, start ?? touch.location(in: nil))
+        observed(touch.window, startLayer ?? touch.view?.windowLayer, start ?? touch.location(in: nil))
         state = .failed
     }
 

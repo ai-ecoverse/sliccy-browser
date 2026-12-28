@@ -47,8 +47,6 @@ final class BrowserSplitCardPointerObserverView: NSView {
     /// Whether chrome is drawn over a point in this view's own space.
     var isCovered: @MainActor @Sendable (CGPoint) -> Bool
 
-    private static let escapeKeyCode: UInt16 = 53
-
     private var eventMonitor: Any?
     private var observers: [NSObjectProtocol] = []
 
@@ -169,7 +167,7 @@ final class BrowserSplitCardPointerObserverView: NSView {
         case .rightMouseDown, .otherMouseDown, .leftMouseDown:
             endCarry(cancelled: true)
             return nil
-        case .keyDown where event.keyCode == Self.escapeKeyCode:
+        case .keyDown where BrowserShortcutHardwareKeyCode(rawValue: event.keyCode) == .escape:
             endCarry(cancelled: true)
             return nil
         default:

@@ -14,7 +14,6 @@ protocol BrowserWindowRootModel: AnyObject {
     var spaceAccess: BrowserSpaceAccessController { get }
     var layoutPersistence: BrowserWindowLayoutPersistence { get }
     var isBrowserPrepared: Bool { get }
-    var address: String { get set }
     var sidebarWidthTransaction: BrowserSidebarWidthTransaction { get set }
     var splitWidthTransaction: BrowserSplitWidthTransaction { get set }
 }
@@ -36,9 +35,11 @@ extension BrowserWindowRootModel {
         Task { await pages.reconcileContentBlocking() }
     }
 
+    /// Gives every page the core's new filter lists. A window still preparing
+    /// takes them as it finishes.
     func reloadContentBlocking() {
-        guard isBrowserPrepared else { return }
-        Task { await pages.reloadContentBlocking() }
+        pages.contentBlocking.invalidateRuleLists()
+        reconcileContentBlocking()
     }
 
     func relockProtectedSpaces(_ spaceIDs: Set<UUID>) {
@@ -47,6 +48,7 @@ extension BrowserWindowRootModel {
         // outlives the resident pages an ID alone can find.
         for space in browser.spaceModels where spaceIDs.contains(space.id) {
             pages.relockProtectedSpace(space)
+            browser.libraryLists.clear(for: space.id)
         }
     }
 }
@@ -113,19 +115,5 @@ extension BrowserWindowRootModel {
 
     func commitSplitColumnFractions(_ resize: BrowserSplitWidthTransaction.Resize) {
         layoutPersistence.commitSplitLayout(resize)
-    }
-}
-
-// MARK: - Actions - Downloads
-
-extension BrowserWindowRootModel {
-    var selectedUtilityDownloads: [DownloadState] {
-        guard let profileID = browser.shownSpace?.profileID else { return [] }
-        return pages.downloadCenter.items(for: profileID)
-    }
-
-    var newUtilityDownloads: [DownloadState] {
-        guard let profileID = browser.shownSpace?.profileID else { return [] }
-        return pages.downloadCenter.unacknowledgedItems(for: profileID)
     }
 }

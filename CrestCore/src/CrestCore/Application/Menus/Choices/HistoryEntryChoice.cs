@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record HistoryEntryChoice(Guid PageId, Guid EntryId) : MenuChoice {
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (turn.App.Pages.Hosted(PageId) is not null) turn.Commit(new ShowHistoryEntry(PageId, EntryId));
     }
 

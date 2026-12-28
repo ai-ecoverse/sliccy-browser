@@ -94,6 +94,7 @@ On Mac, each press of **Open Next Extension** opens the next extension's popup, 
 | Action | Default |
 | --- | --- |
 | Show or Hide Sidebar | Command-S |
+| Page Only (Mac) | Control-Command-P |
 | Show History | Command-Y |
 | Show Archive | Unassigned |
 | Show Downloads | Shift-Command-J |

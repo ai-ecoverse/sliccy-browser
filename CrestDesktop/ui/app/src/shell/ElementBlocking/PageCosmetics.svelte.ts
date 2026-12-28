@@ -6,6 +6,7 @@ import {
     ContentBridge,
     type ContentMessagePosted,
     type CosmeticFilters,
+    DesignBrandTheme,
     DocumentCosmetics,
     EnginePresentationResponder,
     type PageNavigationCommitted,
@@ -15,7 +16,7 @@ import {
     type PageViewClosed,
 } from "@crest/contracts";
 import type { ShellTransport } from "@crest/core-client";
-import { brandTheme } from "@crest/design";
+import { DesignColor } from "@crest/design";
 
 import type { Session } from "../../Session";
 import { ElementPicker, type ElementPickerReport } from "./ElementPicker.svelte";
@@ -181,7 +182,7 @@ export class PageCosmetics extends EnginePresentationResponder {
         if (!this.shown.has(pageId)) return;
         // A new interface can take over a page whose bridge is already running.
         const frameId = this.mainFrames.get(pageId) ?? "main";
-        const accent = `#${brandTheme.accent.light.map((value) => value.toString(16).padStart(2, "0")).join("")}`;
+        const accent = DesignColor.hex(DesignBrandTheme.accent.light);
         void this.session.shell?.beginElementPicker(pageId, frameId, accent, fromContextMenu).catch(() => undefined);
     }
 

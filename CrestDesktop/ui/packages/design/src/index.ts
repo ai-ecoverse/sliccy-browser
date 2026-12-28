@@ -1,45 +1,12 @@
 /**
- * Crest's design tokens for the desktop interface, read from the core's
- * generated contracts (`@crest/contracts`) so every value lives once in
- * `CrestCore`.
+ * What the desktop interface derives from the core's design tokens. Sizes,
+ * colors and opacities are read from the generated sets in `@crest/contracts`,
+ * so every value lives once in `CrestCore`.
  */
 
 import { DesignTokens } from "./DesignTokens";
 
 const tokens = DesignTokens.shared;
-
-/** `CrestRadius`: from a compact control to the rounded band of a large brand surface. */
-export const radius = tokens.radius;
-
-/** `CrestSpacing`. */
-export const spacing = tokens.spacing;
-
-/** `CrestOpacity`. */
-export const opacity = tokens.opacity;
-
-/** `CrestLayout`. */
-export const layout = tokens.layout;
-
-/**
- * `CrestBrandPalette`, as RGB: cream, paper and ink for grounds and text,
- * Crest blue for anything a person can press or select, and butter, coral
- * and sky, the three paper banners of the mark, kept for the mark, crests,
- * gradients and marketing, never for actions.
- */
-export const brand = tokens.brand;
-
-/**
- * `CrestBrandTheme`: the brand's roles in each scheme, as RGB. Cream and paper
- * become cinder and charcoal in dark mode, and Crest blue is lifted so it stays
- * readable without reading as another color.
- */
-export const brandTheme = tokens.brandTheme;
-
-/** `CrestColor`'s status tones, light and dark, each 4.5:1 or more as text on Crest's surfaces. */
-export const status = tokens.status;
-
-/** `CrestTypography` uses the platform text face for body copy and bundled Allo for display roles. */
-export const typography = tokens.typography;
 
 /** Baseline optical size and weight for desktop symbols. */
 export const glyphs = tokens.glyphs;
@@ -53,5 +20,6 @@ export const sidebarSlideDefault = tokens.sidebarSlideDefault;
 /** `CrestMotion` springs and timing curves shared with the native interface. */
 export const motion = tokens.motion;
 
+export { DesignColor } from "./DesignColor";
 export { DesignStylesheet } from "./DesignStylesheet";
 export { type Spring, type SpringCurve, SpringMotion } from "./SpringMotion";

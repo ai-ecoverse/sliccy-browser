@@ -38,6 +38,7 @@ struct BrowserWebsiteDataSection: View {
                         Button("Remove All…", role: .destructive) { confirmsRemoveAll = true }
                             .disabled(list.isRemoving)
                     }
+                    .crestFormRowButtons()
                 }
                 if !list.isComplete {
                     Text("Some sites may be missing.")

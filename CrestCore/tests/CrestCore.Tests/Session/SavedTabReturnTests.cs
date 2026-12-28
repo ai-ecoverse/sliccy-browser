@@ -5,12 +5,15 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// A saved tab that closing returns to its saved address keeps the name the
 /// person gave it, and a record older than saved pages' titles and images
 /// wears no image rather than the page it left.
-public sealed partial class BrowserContractsTests {
+public sealed class SavedTabReturnTests {
     /// A saved tab with no rename, whose icon follows its page, that closes
     /// as `policy` says, showing `url`, and a live page for it.
     private static (CrestApp App, Engine Engine, Guid Page, Guid Workspace, Guid Window, Guid Space, Guid Tab)

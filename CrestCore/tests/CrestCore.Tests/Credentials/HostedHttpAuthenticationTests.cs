@@ -4,9 +4,11 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.LoginFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class HostedHttpAuthenticationTests {
     #region Actions - Native HTTP authentication
 
     [Fact]

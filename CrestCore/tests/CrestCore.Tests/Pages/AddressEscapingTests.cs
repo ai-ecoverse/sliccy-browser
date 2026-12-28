@@ -8,7 +8,7 @@ namespace CrestCore.Tests;
 /// path, query or fragment cannot hold, never an escape the page spelled, so
 /// a saved, restored, imported or agent-loaded address reaches the site with
 /// the query the page asked for. The Apple platforms read addresses this way.
-public sealed partial class BrowserContractsTests {
+public sealed class AddressEscapingTests {
     [Theory]
     // What an engine leaves raw is escaped where it stands, and the page's
     // escapes stay as they are.
@@ -37,4 +37,17 @@ public sealed partial class BrowserContractsTests {
         // An escape escaped again is another query.
         Assert.False(saved.IsSamePage(new WebAddress("https://example.com/search.php?s=%7B%2522com%2522:%5B1%5D%7D")));
     }
+
+    [Theory]
+    [InlineData("https://app.example.com/a", "https://www.example.com/b", true)]
+    [InlineData("https://example.com", "http://EXAMPLE.com:8080/#x", true)]
+    [InlineData("https://a.example.co.uk", "https://b.example.co.uk", true)]
+    [InlineData("https://one.co.uk", "https://two.co.uk", false)]
+    [InlineData("https://example.com", "https://example.org", false)]
+    [InlineData("https://example.com", "https://example.com.other.test", false)]
+    [InlineData("http://127.0.0.1/a", "http://127.0.0.1/b", true)]
+    [InlineData("http://127.0.0.1", "http://10.0.0.1", false)]
+    [InlineData("about:blank", "https://example.com", false)]
+    public void APageStaysOnItsSiteUnderOneRegistrableDomain(string from, string to, bool stays) =>
+        Assert.Equal(stays, new WebAddress(from).IsSameSite(new WebAddress(to)));
 }

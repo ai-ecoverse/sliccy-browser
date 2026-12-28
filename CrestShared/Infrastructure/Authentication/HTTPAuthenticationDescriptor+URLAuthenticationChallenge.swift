@@ -6,7 +6,6 @@ extension BrowserHTTPAuthenticationDescriptor {
         self.init(
             source: Self.sourceLabel(for: protectionSpace),
             realm: protectionSpace.realm,
-            authenticationMethod: protectionSpace.authenticationMethod,
             isSecureTransport: WebScheme.named(protectionSpace.protocol?.lowercased())?.isSecure == true,
             previousFailureCount: challenge.previousFailureCount
         )

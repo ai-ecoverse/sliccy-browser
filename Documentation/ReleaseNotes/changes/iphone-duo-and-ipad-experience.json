@@ -1,0 +1,526 @@
+{
+  "entries": [
+    {
+      "id": "my-filters-save-on-touch",
+      "category": "fixed",
+      "message": "Save in My Filters now keeps the filters you typed on iPhone and iPad, where it used to clear them.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "settings-row-buttons-on-touch",
+      "category": "fixed",
+      "message": "Settings buttons that shared a row on iPhone and iPad now each do only their own job, so editing a search engine you added no longer removes it.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "settings-remove-only-on-touch",
+      "category": "fixed",
+      "message": "Tapping a site’s name in Website data or Never saved, or the text beside other Settings buttons, on iPhone and iPad no longer presses the button.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "iphone-bar-stays-after-turning",
+      "category": "fixed",
+      "message": "The bar at the bottom of the page stays after you turn iPhone or iPad on its side and back.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "iphone-bar-in-one-row-after-setup",
+      "category": "fixed",
+      "message": "Preview during setup no longer moves Back, Forward and Tabs away from the address bar.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "duo-address-in-row-with-tabs",
+      "category": "fixed",
+      "message": "On iPhone Duo’s outer display the address bar now lines up with the Tabs button.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "ipad-address-keeps-sidebar-docked",
+      "category": "fixed",
+      "message": "Tapping the address on iPad no longer makes a docked sidebar leave.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "hidden-sidebar-leaves-button",
+      "category": "improved",
+      "message": "A hidden sidebar on iPad, and on iPhone with Allow floating sidebar on, leaves a small button in the corner of its side that brings it back.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "ipad-sidebar-command-docks",
+      "category": "improved",
+      "message": "The sidebar button and shortcut on iPad now bring a hidden sidebar back beside the page, where it used to float over it for a few seconds.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "ipad-settings-one-page-at-a-time",
+      "category": "improved",
+      "message": "Settings on an upright iPad shows its list and its pages one at a time where both don’t fit, so the list no longer covers the page.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "outside-link-closes-settings",
+      "category": "fixed",
+      "message": "A link you open from another app on iPhone now closes Settings, the Library, Passwords or the address suggestions and shows the page, where it used to open behind them.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "closed-display-full-screen",
+      "category": "new",
+      "message": "Pages now fill the whole display on a closed iPhone Duo. Tap the arrow under the camera for New Tab, Share, Find in Page and Reader, dock the toolbar beside the page to keep it out, or turn Full screen off in General settings.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "hidden-sidebar-keeps-address-field",
+      "category": "fixed",
+      "message": "The address field no longer goes missing from the sidebar on iPad and an open iPhone Duo after Crest opens with the sidebar hidden.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "start-page-buttons-follow-space",
+      "category": "fixed",
+      "message": "The buttons beside the Start Page on iPhone now match a dark Space, where they used to stay pale.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "floating-sidebar-off-keeps-page",
+      "category": "fixed",
+      "message": "Turning off Allow floating sidebar on iPhone no longer leaves a blank screen in place of the page.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "settings-pages-named-for-voiceover",
+      "category": "fixed",
+      "message": "VoiceOver on iPhone and iPad now reads the name of each page in the Settings list.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "quick-window-alone-over-tabs",
+      "category": "fixed",
+      "message": "A Quick Window over the tab list on iPhone no longer shows the list’s buttons around its own.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "hardware-keyboard-bar-after-turning",
+      "category": "fixed",
+      "message": "The bar no longer stays halfway up the page when you turn an iPhone while typing on a hardware keyboard.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "settings-search-finds-translate",
+      "category": "fixed",
+      "message": "Searching Settings for “translate” now finds the translation settings.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    },
+    {
+      "id": "narrower-window-keeps-page",
+      "category": "fixed",
+      "message": "Folding iPhone Duo or narrowing an iPad window keeps the page you’re reading on screen, instead of going to the tab list.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "site-controls-work-over-split",
+      "category": "fixed",
+      "message": "A tap in Site Controls or a Peek over a Split View on iPad now stays there, where it used to choose the page beneath.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "split-page-find-and-offers",
+      "category": "fixed",
+      "message": "Find in Page and password offers now show on a page in a Split View on iPad and an open iPhone Duo.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "sidebar-stays-on-its-space",
+      "category": "fixed",
+      "message": "The sidebar on iPad no longer rests on another Space after the window changes size.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "find-lets-go-of-last-match",
+      "category": "fixed",
+      "message": "Closing Find in Page on iPhone and iPad no longer leaves the last match selected.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "background-link-notice-on-touch",
+      "category": "improved",
+      "message": "Opening a link in a background tab on iPhone and iPad now shows a short notice in the window you opened it from.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "every-link-opens-where-chosen",
+      "category": "improved",
+      "message": "Open links at in Settings › Tabs now covers every link, also links that open a tab by themselves, links from other apps, pages from History and searches for text you select. Choose After current tab to keep them beside the page you were on."
+    },
+    {
+      "id": "menu-links-follow-setting",
+      "category": "fixed",
+      "message": "A link you open in a new tab from a page’s menu now goes where Open links at says from the start, where it used to open beside the page until you changed the setting."
+    },
+    {
+      "id": "new-tab-moves-unused-start-page",
+      "category": "fixed",
+      "message": "New Tab on iPhone and in a narrow iPad window now opens where Open new tabs at says, also when an unused Start Page was left open.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "now-playing-starts-compact-on-touch",
+      "category": "improved",
+      "message": "Now Playing starts as a small row on iPhone and iPad, with the artwork, title, tab and Play or Pause, so it no longer hides your tabs when iPhone is on its side. Tap its arrow for the full card, and Crest stays on the one you pick.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "now-playing-drag-compact-row",
+      "category": "improved",
+      "message": "With more than one tab playing, drag the small Now Playing row up or down for the next one.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "sidebar-address-after-adding-space",
+      "category": "fixed",
+      "message": "The sidebar no longer shows the last Space’s address when you add a Space from the tab list, then unfold iPhone Duo or widen the window.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "reload-dims-on-start-page",
+      "category": "fixed",
+      "message": "Reload now dims on a Start Page on iPad and the open iPhone Duo, where there is nothing to load again.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "quick-window-clear-of-duo-buttons",
+      "category": "fixed",
+      "message": "A Quick Window or Peek on the open iPhone Duo now keeps clear of the buttons beside it.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "space-switcher-highlight-on-its-side",
+      "category": "fixed",
+      "message": "The Space switcher’s highlight now sits on its Space when you turn iPhone on its side.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "peek-dims-whole-page-on-iphone",
+      "category": "fixed",
+      "message": "A Peek or Quick Window on iPhone now dims the whole page behind it, where bright strips showed behind the status bar and the page’s buttons.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "splits-in-one-row-on-touch",
+      "category": "improved",
+      "message": "A split on iPhone and iPad now shows in one row with its tabs side by side. Tap the arrow at its start to list them one under another, or turn off Compact splits in Appearance to list every split.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "archive-tabs-undo",
+      "category": "improved",
+      "message": "Archiving a group’s tabs or the tabs you selected now shows Undo, which puts them back where they were, in their group and Split View. Edit › Undo on Mac offers it too."
+    },
+    {
+      "id": "clear-tabs-undo-on-touch",
+      "category": "improved",
+      "message": "Clearing a Space’s tabs on iPhone and iPad now shows Undo, so one tap brings them back.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "hold-new-tab-recently-closed",
+      "category": "new",
+      "message": "Hold New Tab on iPhone or iPad to reopen a tab you recently closed or to go to the Archive.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "space-menu-reopen-closed-tab",
+      "category": "improved",
+      "message": "The Space menu now has Reopen Closed Tab."
+    },
+    {
+      "id": "tab-list-follows-shown-tab-on-touch",
+      "category": "improved",
+      "message": "The tab list on iPhone and iPad now keeps the tab you’re on in view, and opens with it in the middle when you come back to the list, switch Spaces or unfold iPhone Duo.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "selected-tab-pill-on-touch",
+      "category": "new",
+      "message": "When you scroll away from the tab you’re on, its icon waits at the edge of the list on iPhone and iPad. Tap it to go back to the tab, also when Saved is closed. It takes the place of the arrow at the foot of the list.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "opened-tabs-come-into-view-on-touch",
+      "category": "improved",
+      "message": "Tabs you open now come into view in the tab list on iPhone and iPad, including links you open in the background.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "open-tabs-as-cards-on-touch",
+      "category": "new",
+      "message": "Your open tabs on iPhone and iPad can show as cards with a picture of each page. Choose Grid, Stack or Deck under Open Tabs in Appearance settings, or keep Rows. Swipe a card left in Stack, or up in Deck, to close its tab.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "tab-card-pictures-on-touch",
+      "category": "new",
+      "message": "Tab cards on iPhone and iPad keep the pictures of your pages on the device, so they show right away when Crest opens again. Crest never saves pictures of private tabs or of Spaces that ask for Face ID or a passcode.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "lowest-tab-takes-taps-on-iphone",
+      "category": "fixed",
+      "message": "The lowest tab in the list on iPhone now opens when you tap it between the round buttons.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "sidebar-buttons-under-keyboard",
+      "category": "fixed",
+      "message": "The keyboard on iPad and an open iPhone Duo no longer pushes the sidebar’s buttons and Now Playing up over your tabs.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "settings-long-rows-on-touch",
+      "category": "fixed",
+      "message": "Long settings on iPhone and iPad keep their switch beside the title, and Blocking lines up with its label.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "tab-list-open-to-voiceover",
+      "category": "fixed",
+      "message": "VoiceOver on iPhone and iPad can now reach every tab, folder and button in the tab list.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "select-tabs-on-touch",
+      "category": "new",
+      "message": "Choose Select Tabs in the Space menu on iPhone or iPad, or Select in a tab’s menu, and tap or slide down the circles to pick tabs, splits and folders. Then save, group, move or archive them together.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "drag-selected-tabs-together-on-touch",
+      "category": "improved",
+      "message": "Dragging one of the tabs you selected on iPhone and iPad now moves them all.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "selected-folders-every-action",
+      "category": "improved",
+      "message": "The menu of selected folders can now archive them, move them to another Space, and pin, copy the links of or unload every tab inside them. Undo brings archived folders back with their tabs."
+    },
+    {
+      "id": "stacked-split-pages-on-touch",
+      "category": "improved",
+      "message": "Pages in a Split View on iPad and an open iPhone Duo now stand one under another where they don’t fit side by side, instead of running off the screen.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "arrange-the-bar-on-touch",
+      "category": "new",
+      "message": "Choose what stands in the bar on iPhone, a closed iPhone Duo and narrow iPad windows. Open Customize under Layout in Appearance settings, or hold Tabs in the bar, then drag buttons in, out and around the address, or start from one of four bars.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "bar-at-top-on-touch",
+      "category": "new",
+      "message": "The bar on iPhone and in narrow iPad windows can stand at the top of the page.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "bar-hides-while-scrolling",
+      "category": "new",
+      "message": "The bar on iPhone and a closed iPhone Duo now shrinks to the site’s name while you scroll down a page, and comes back when you scroll up. Turn off Hide bar while scrolling in Appearance settings to keep it.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "spaces-button-in-bar",
+      "category": "new",
+      "message": "Add the Spaces button to the bar on iPhone to switch Spaces, or make one, without opening the tab list.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "iphone-buttons-beside-page-on-its-side",
+      "category": "improved",
+      "message": "iPhone on its side now shows its buttons in a column beside the page, clear of the camera. The arrow puts them away.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "narrow-ipad-window-bar",
+      "category": "improved",
+      "message": "A narrow iPad window now has the same bar as iPhone, clear of the window’s own buttons.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "touch-layouts",
+      "category": "new",
+      "message": "Arrange Crest on iPad and an open iPhone Duo your way: start from six layouts, then drag the buttons, tabs and address where you want them.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "half-folded-cards",
+      "category": "new",
+      "message": "Fold iPhone Duo halfway and your open tabs become cards on their own half, beside the page like a book or below it like a laptop. Turn it off in General settings.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "field-above-keyboard-on-touch",
+      "category": "fixed",
+      "message": "A field near the end of a page on iPhone and iPad now comes up above the keyboard, where it could stay hidden behind it.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "duo-unfold-while-page-opens",
+      "category": "fixed",
+      "message": "Unfolding iPhone Duo while a page opens or closes no longer leaves Crest sideways, or pages blank, until it is started again.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "find-shows-each-match-on-touch",
+      "category": "fixed",
+      "message": "Find in Page on iPhone and iPad now scrolls to each match, where the page stayed where it was, and keeps to a match as you type on.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "ipad-window-buttons-clear",
+      "category": "fixed",
+      "message": "In a smaller iPad window, the window’s own buttons no longer lie on the page while the sidebar is hidden, or on the Spaces above the tab list.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "narrow-address-list-keeps-titles",
+      "category": "fixed",
+      "message": "On an open iPhone Duo held upright, the list under the address field shows tab titles in full, where “Switch to Tab” cut them short.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "voiceover-skips-covered-page-touch",
+      "category": "fixed",
+      "message": "On iPhone and iPad, VoiceOver no longer reads the page underneath while a Peek, a Quick Window or the address palette is open.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

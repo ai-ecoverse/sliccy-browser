@@ -9,7 +9,7 @@ namespace CrestCore.Contracts;
 public sealed record BeginAgentSession(Guid SessionId, AgentIdentity Identity, string Name) : AgentIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.BeginAgentSession(turn.Changes, SessionId, Identity, Name);
 
     #endregion

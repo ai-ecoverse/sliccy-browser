@@ -6,12 +6,15 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// How current-tab cleanup travels: a device that was away cleans up from an
 /// old copy before it hears from the cloud, and what it archived must never
 /// close a tab its Space still keeps on another device.
-public sealed partial class BrowserContractsTests {
+public sealed class CleanupSyncContractTests {
     #region Actions - Cleanup
 
     /// A device that was away sweeps at launch, before it hears that another
@@ -831,32 +834,6 @@ public sealed partial class BrowserContractsTests {
         AssertOpen(device, space, tab);
         Assert.Equal(page, SpaceIn(device.Session, space)!["tabs"]!.AsArray()
             .Single(held => StoredSessionCodec.Identity(held!["id"]) == tab)!["url"]!.GetValue<string>());
-    }
-
-    private static double HoursAgo(double hours) => DateTimeOffset.UtcNow.AddHours(-hours).ToUnixTimeSeconds();
-
-    /// A session of one Space that archives open tabs as `cleanup` says,
-    /// holding `tabs`, last used `activated` seconds after 1970.
-    private static JsonObject CleanupSession(Guid space, CurrentTabCleanup cleanup, double activated, params Guid[] tabs) {
-        var held = SpaceOf(space, Fixed(1_589), tabs: tabs.Select(tab => TabOf(tab, url: $"https://example.com/{tab:N}", activated: activated)));
-        held["browsingPreferences"] = StoredSessionCodec.Encode(
-            StoredSessionCodec.DefaultBrowsingPreferences with { CurrentTabCleanup = cleanup });
-        return SessionOf(held);
-    }
-
-    /// Asserts that `device` holds each of `tabs` open in `space`, and none of
-    /// them in its archive.
-    private static void AssertOpen(SyncingDevice device, Guid space, params Guid[] tabs) {
-        var held = SpaceIn(device.Session, space)!;
-        Assert.Empty(tabs.Except(Ids(held["tabs"])));
-        Assert.Empty(tabs.Intersect(ArchivedIds(held["archivedTabs"])));
-    }
-
-    /// Asserts that `device` holds `tab` in the archive of `space` and not open.
-    private static void AssertArchived(SyncingDevice device, Guid space, Guid tab) {
-        var held = SpaceIn(device.Session, space)!;
-        Assert.DoesNotContain(tab, Ids(held["tabs"]));
-        Assert.Contains(tab, ArchivedIds(held["archivedTabs"]));
     }
 
     #endregion

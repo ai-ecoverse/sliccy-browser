@@ -3,12 +3,14 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// A Quick Window's or Peek's page becomes a tab or an archived tab once, at
 /// the address and title the page shows, and a tab takes the live page only
 /// where the page already lives.
-public sealed partial class BrowserContractsTests {
+public sealed class NativeTransientTests {
     /// A Quick Window's page in `space`, hosted by `window`, showing `address`
     /// titled `title`.
     private static Guid TransientPage(TestDevice device, Guid space, Guid window, string address, string title = "") =>

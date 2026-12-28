@@ -62,7 +62,6 @@ enum BrowserPasswordImportReader {
                     else { continue }
                     imported.append(
                         BrowserImportedPassword(
-                            sourceApplication: application,
                             sourceProfileID: store.id,
                             sourceProfileName: store.profileName,
                             origin: record.origin,
@@ -101,8 +100,6 @@ enum BrowserPasswordImportReader {
                 candidates.append(
                     contentsOf: records.map { record in
                         BrowserPasswordImportCandidate(
-                            sourceApplication: application,
-                            sourceProfileID: store.id,
                             sourceProfileName: store.profileName,
                             origin: record.origin
                         )

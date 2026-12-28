@@ -27,9 +27,9 @@ public sealed record DownloadRiskVerdict(DownloadRiskAssessment Assessment, bool
 /// no page of its Space started, begins without one.
 public sealed record DownloadStarted(Guid DownloadId, Guid PageId) : Change;
 
-/// A download record changed or began. `Position` is its place in the
-/// newest-first list after the change.
-public sealed record DownloadUpdated(DownloadState Download, int Position) : Change;
+/// A download record changed or began, as its row now shows it. `Position` is
+/// its place in the newest-first list after the change.
+public sealed record DownloadUpdated(DownloadRowPresentation Row, int Position) : Change;
 
 /// One download record owned by a browsing profile. `Failure` says why a
 /// failed record stopped, when that is known; `Message` explains a canceled or

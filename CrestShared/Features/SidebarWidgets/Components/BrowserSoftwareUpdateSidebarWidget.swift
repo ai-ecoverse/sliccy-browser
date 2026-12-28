@@ -16,7 +16,10 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
             actions
         }
         .overlay(alignment: .topTrailing) {
-            hideButton
+            HStack(spacing: 0) {
+                BrowserSidebarWidgetLookChevron()
+                hideButton
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Crest software update")
@@ -41,33 +44,7 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: CrestSpacing.extraExtraSmall) {
-                HStack(spacing: CrestSpacing.extraSmall) {
-                    headerTitle
-                        .font(.subheadline.weight(.semibold))
-                    if update.isFixture {
-                        Text("TEST")
-                            .font(CrestTypography.badge)
-                            .padding(.horizontal, CrestSpacing.extraSmall)
-                            .padding(
-                                .vertical,
-                                BrowserSidebarWidgetDeckStyle.badgeVerticalPadding
-                            )
-                            .background(
-                                CrestColor.warningFill,
-                                in: .capsule
-                            )
-                            .accessibilityLabel("Test fixture")
-                    }
-                }
-                .lineLimit(1)
-
-                if let versionLine {
-                    Text(verbatim: versionLine)
-                        .font(CrestTypography.metadata)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-
+                titleLines
                 if let version = update.version, let openReleasePage {
                     Button("What's New") { openReleasePage(version: version) }
                         .buttonStyle(.plain)
@@ -77,13 +54,48 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
                         .help("Open the update's release notes")
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(
-                .trailing,
-                canHide ? BrowserSidebarWidgetDeckStyle.quietControlDiameter + CrestSpacing.extraSmall : 0
-            )
             .layoutPriority(1)
         }
+    }
+
+    /// The title and the version, which stand beside the corner controls and
+    /// fade under the chevron while it shows. The link below them stays clear
+    /// of both.
+    private var titleLines: some View {
+        VStack(alignment: .leading, spacing: CrestSpacing.extraExtraSmall) {
+            HStack(spacing: CrestSpacing.extraSmall) {
+                headerTitle
+                    .font(.subheadline.weight(.semibold))
+                if update.isFixture {
+                    Text("TEST")
+                        .font(CrestTypography.badge)
+                        .padding(.horizontal, CrestSpacing.extraSmall)
+                        .padding(
+                            .vertical,
+                            BrowserSidebarWidgetDeckStyle.badgeVerticalPadding
+                        )
+                        .background(
+                            CrestColor.warningFill,
+                            in: .capsule
+                        )
+                        .accessibilityLabel("Test fixture")
+                }
+            }
+            .lineLimit(1)
+
+            if let versionLine {
+                Text(verbatim: versionLine)
+                    .font(CrestTypography.metadata)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(
+            .trailing,
+            canHide ? BrowserSidebarWidgetDeckStyle.quietControlDiameter + CrestSpacing.extraSmall : 0
+        )
+        .modifier(BrowserSidebarWidgetLookChevronClearance(hasHide: canHide))
     }
 
     @ViewBuilder
@@ -121,35 +133,39 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
         }
 
         if let message = update.message, update.phase.showsMessage {
-            Text(verbatim: message)
+            Text(verbatim: String(localized: message))
                 .font(CrestTypography.metadata)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
         }
     }
 
+    /// The card's buttons side by side, as wide as one another, where each
+    /// has room for the longest of their names, and one above the other
+    /// where a name would break.
     @ViewBuilder
     private var actions: some View {
         if !buttonActions.isEmpty {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: CrestSpacing.small) {
-                    actionButtons
+                    actionButtons(alike: true)
                 }
                 VStack(spacing: CrestSpacing.small) {
-                    actionButtons
+                    actionButtons(alike: false)
                 }
             }
         }
     }
 
     /// Each button the card offers, in order, the first prominent one as the
-    /// card's primary button.
+    /// card's primary button, each asking for the room of the longest name
+    /// where they stand `alike`.
     @ViewBuilder
-    private var actionButtons: some View {
+    private func actionButtons(alike: Bool) -> some View {
         let primary = buttonActions.first { $0.cardButton?.isProminent == true }
         ForEach(buttonActions, id: \.self) { action in
             if let button = action.cardButton {
-                actionButton(action, button, style: action == primary ? .crestPrimary : .crestSecondary)
+                actionButton(action, button, alike: alike, style: action == primary ? .crestPrimary : .crestSecondary)
             }
         }
         // The design system's buttons at the card's compact size.
@@ -162,16 +178,17 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
     private func actionButton(
         _ action: BrowserSidebarWidgetAction,
         _ button: BrowserSidebarWidgetAction.CardButton,
+        alike: Bool,
         style: CrestButtonStyle
     ) -> some View {
-        let label = Label {
-            Text(button.title)
-        } icon: {
-            Image(systemName: button.symbol)
+        let label = ZStack {
+            if alike {
+                ForEach(buttonActions, id: \.self) { other in
+                    if let other = other.cardButton { buttonLabel(other).hidden() }
+                }
+            }
+            buttonLabel(button)
         }
-        .labelStyle(.titleAndIcon)
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity)
         if button.opensReleasePage {
             if let informationURL = update.informationURL {
@@ -188,6 +205,17 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
             .accessibilityLabel(Text(button.accessibilityLabel ?? button.title))
             .help(Text(button.accessibilityLabel ?? button.title))
         }
+    }
+
+    private func buttonLabel(_ button: BrowserSidebarWidgetAction.CardButton) -> some View {
+        Label {
+            Text(button.title)
+        } icon: {
+            Image(systemName: button.symbol)
+        }
+        .labelStyle(.titleAndIcon)
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var headerTitle: Text {

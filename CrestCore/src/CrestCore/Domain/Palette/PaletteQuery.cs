@@ -22,6 +22,11 @@ public sealed class PaletteQuery {
     private static readonly string[] SiteNameSeparators = [" - ", " – ", " — ", " | ", " · "];
     /// The fewest characters of one word that may name a title's site.
     private const int MinimumSiteNameLength = 3;
+    /// The small accented letters matching ignores, from `à` on, each as the
+    /// letter without its accent; one that has none stands for itself.
+    private const string Unaccented = "aaaaaaæceeeeiiiiðnooooo÷øuuuuyþyAaAaAaCcCcCcCcDdĐđEeEeEeEeEeGgGgGgGgHhĦħIiIiIiIiIıĲĳJjKkĸLlLlLlĿŀŁłNnNnNnŉŊŋ"
+        + "OoOoOoŒœRrRrRrSsSsSsSsTtTtŦŧUuUuUuUuUuUuWwYyYZzZzZzſ";
+    private const int FirstAccented = 'à';
 
     #endregion
 
@@ -36,6 +41,12 @@ public sealed class PaletteQuery {
     /// One word of at least two characters with nothing typed after it,
     /// which may name a place, such as a tab or a site, rather than a search.
     public bool IsName { get; }
+
+    /// One letter or digit alone, which among shortcuts means the key it types.
+    internal bool IsOneKey => terms is [{ Length: 1 } term] && !IsBoundary(term[0]);
+
+    /// The one typed word long enough to abbreviate a title, or null.
+    private Rune[]? Abbreviation => terms is [{ Length: >= 2 } term] ? term : null;
 
     private readonly Rune[][] terms;
 
@@ -129,40 +140,77 @@ public sealed class PaletteQuery {
     }
 
     /// How well one typed word abbreviates `title`: as the initials of its
-    /// words ("tsv" for Toggle Split View), or as letters it holds in order;
-    /// null for neither, or for more than one word or a single letter.
-    public int? Abbreviates(string title) {
+    /// words, or as letters it holds in order; null for neither.
+    public int? Abbreviates(string title) => Initials(title) ?? Scatters(title);
+
+    /// How well one typed word is the initials of `title`'s words, as "tsv"
+    /// is Toggle Split View's; null when it is not.
+    public int? Initials(string title) {
         ArgumentNullException.ThrowIfNull(title);
-        if (terms.Length != 1 || terms[0].Length < 2) return null;
-        var term = terms[0];
+        if (Abbreviation is not { } term) return null;
         List<Rune> initials = [];
         Rune? previous = null;
         foreach (var rune in title.EnumerateRunes()) {
-            if (!IsBoundary(rune) && (previous is not { } before || IsBoundary(before))) initials.Add(Folded(rune));
+            if (!IsBoundary(rune) && (previous is not { } before || IsBoundary(before))) initials.Add(rune);
             previous = rune;
         }
-        if (initials.Count >= term.Length && term.Select((rune, index) => initials[index] == rune).All(matches => matches))
-            return InitialsPoints;
+        return initials.Count >= term.Length && term.Select((rune, index) => IsSameLetter(initials[index], rune)).All(matches => matches)
+            ? InitialsPoints : null;
+    }
+
+    /// How well `title` holds the letters of one typed word in order, whatever
+    /// stands between them; null when it does not.
+    public int? Scatters(string title) {
+        ArgumentNullException.ThrowIfNull(title);
+        if (Abbreviation is not { } term) return null;
         int found = 0;
         foreach (var rune in title.EnumerateRunes())
-            if (found < term.Length && Folded(rune) == term[found]) found++;
+            if (found < term.Length && IsSameLetter(rune, term[found])) found++;
         return found == term.Length ? SubsequencePoints : null;
     }
 
+    /// The word of `detail` that what was typed was found by where `title`
+    /// does not hold it, or null when `title` holds every term.
+    internal string? WordOutside(string title, string detail) {
+        foreach (var term in terms)
+            if (Match(term, title) is null && Place(term, detail) is { } place) return WordAt(place.Offset, detail);
+        return null;
+    }
+
+    private static string WordAt(int offset, string text) {
+        int start = offset, end = offset;
+        while (start > 0 && !char.IsWhiteSpace(text[start - 1])) start--;
+        while (end < text.Length && !char.IsWhiteSpace(text[end])) end++;
+        return text[start..end];
+    }
+
+    /// Whether every term names a shortcut's keys: part of them as `written`,
+    /// or the start of a word they are read as, `spoken`. One letter or digit
+    /// alone names only the key it types.
+    internal bool NamesKeys(string written, string spoken) => !IsEmpty && terms.All(term => {
+        bool isOneKey = term.Length == 1 && !IsBoundary(term[0]);
+        if (!isOneKey && Match(term, written) is not null) return true;
+        return spoken.Split(' ').Any(word => isOneKey ? word.EnumerateRunes().Count() == 1 && Match(term, word) is not null
+            : Match(term, word) == TextMatch.TextStart);
+    });
+
     /// The best place `term` appears in `text`: where it starts the text, where
     /// it starts a word, or anywhere else; null when it does not appear.
-    private static TextMatch? Match(Rune[] term, string text) {
-        TextMatch? best = null;
+    private static TextMatch? Match(Rune[] term, string text) => Place(term, text)?.Match;
+
+    /// That place, with its UTF-16 offset.
+    private static (TextMatch Match, int Offset)? Place(Rune[] term, string text) {
+        (TextMatch Match, int Offset)? best = null;
         Rune? previous = null;
         var runes = text.EnumerateRunes();
         int index = 0;
         foreach (var rune in runes) {
-            if (Folded(rune) == term[0] && Matches(term, text, index)) {
+            if (IsSameLetter(rune, term[0]) && Matches(term, text, index)) {
                 var match = previous is not { } before ? TextMatch.TextStart
                     : IsBoundary(before) ? TextMatch.WordStart : TextMatch.Inside;
-                if (match == TextMatch.TextStart) return match;
-                best = best?.Better(match) ?? match;
-                if (best == TextMatch.WordStart) return best;
+                if (match == TextMatch.TextStart) return (match, index);
+                if (best is null || best.Value.Match.Better(match) != best.Value.Match) best = (match, index);
+                if (match == TextMatch.WordStart) return best;
             }
             previous = rune;
             index += rune.Utf16SequenceLength;
@@ -175,7 +223,7 @@ public sealed class PaletteQuery {
         int position = start;
         foreach (var expected in term) {
             if (position >= text.Length || Rune.DecodeFromUtf16(text.AsSpan(position), out var rune, out int length)
-                != System.Buffers.OperationStatus.Done || Folded(rune) != expected) return false;
+                != System.Buffers.OperationStatus.Done || !IsSameLetter(rune, expected)) return false;
             position += length;
         }
         return true;
@@ -189,6 +237,19 @@ public sealed class PaletteQuery {
         if (rune.IsAscii) return rune.Value is >= 'A' and <= 'Z' ? new Rune(rune.Value + 32) : rune;
         if (rune == FinalSigma) return Sigma;
         return Rune.IsUpper(rune) ? Rune.ToLowerInvariant(rune) : rune;
+    }
+
+    /// Whether `rune` is the folded `letter`, whatever accent either has.
+    private static bool IsSameLetter(Rune rune, Rune letter) {
+        var folded = Folded(rune);
+        if (folded == letter) return true;
+        if (folded.IsAscii && letter.IsAscii) return false;
+        return WithoutAccent(folded) == WithoutAccent(letter);
+    }
+
+    private static Rune WithoutAccent(Rune folded) {
+        int index = folded.Value - FirstAccented;
+        return index >= 0 && index < Unaccented.Length ? new Rune(Unaccented[index]) : folded;
     }
 
     private static bool IsWhitespace(Rune rune) => rune.IsAscii ? rune.Value is ' ' or '\t' : Rune.IsWhiteSpace(rune);

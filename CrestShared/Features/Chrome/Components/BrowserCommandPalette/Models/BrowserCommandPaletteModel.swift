@@ -7,7 +7,7 @@ import SwiftUI
 /// A question the palette asks the core off the main thread, the edit it
 /// answers, and whether its answer keeps the selected row selected.
 private struct PaletteRank {
-    let question: LocalizedPaletteMatches
+    let question: PaletteMatches
     let revision: Int
     let keepsSelection: Bool
 }
@@ -44,7 +44,7 @@ final class BrowserCommandPaletteModel {
     /// of paper as the sidebar's selected tab is.
     var selectionAccent: Color? {
         guard BrowserDeviceAppearanceStore.shared.address.tintsPaletteWithSpaceAccent else { return nil }
-        return space?.settings.look.primaryColor.color
+        return space?.settings.paint.primary.color
     }
     let selectedTabID: UUID?
     let commands: BrowserCommandPaletteCommandRegistry?
@@ -620,10 +620,10 @@ final class BrowserCommandPaletteModel {
     }
 
     /// Tells the person, at the top of the window, that what they picked did
-    /// not open, and notes `reason` in the palette's log.
-    private func refuse(_ reason: String) {
+    /// not open, or as `notice` says, and notes `reason` in the palette's log.
+    private func refuse(_ reason: String, saying notice: BrowserNotice = .pickRefused) {
         logRefusal(reason)
-        BrowserNoticeCenter.shared.post(.pickRefused, for: browser.windowID)
+        BrowserNoticeCenter.shared.post(notice, for: browser.windowID)
     }
 
     /// Refuses a pick the palette cannot act on now because it no longer
@@ -659,6 +659,13 @@ final class BrowserCommandPaletteModel {
 
     // MARK: - Actions - Presentation
 
+    /// The keys of the command `row` runs, or nil for a row that runs none or
+    /// one without keys.
+    func keyCaps(for row: PaletteRow) -> [KeyCap]? {
+        guard let caps = row.command.flatMap({ commands?.keyCaps($0) }), !caps.isEmpty else { return nil }
+        return caps
+    }
+
     /// The tab a row shows, for its icon.
     func tab(for row: PaletteRow) -> TabStateModel? {
         row.tabID.flatMap { space?.shownTab($0) }
@@ -684,7 +691,7 @@ final class BrowserCommandPaletteModel {
 
     // MARK: - Actions - Answers
 
-    private func question(remote: PaletteRemoteReply? = nil) -> LocalizedPaletteMatches? {
+    private func question(remote: PaletteRemoteReply? = nil) -> PaletteMatches? {
         guard let origin else { return nil }
         let narrowing: PaletteNarrowing
         if let activeProvider {
@@ -694,14 +701,12 @@ final class BrowserCommandPaletteModel {
         } else {
             narrowing = .paletteUnfiltered(PaletteUnfiltered())
         }
-        let match = PaletteMatches(
+        return PaletteMatches(
             origin: origin, text: query, narrowing: narrowing,
             allowsCompletion: isUnscoped && completionEditing.canPropose(for: query),
             pasteboard: query.isEmpty || query.utf16.elementsEqual(openedWith.utf16) ? pasteboard : nil,
             remote: remote, pageFacts: nil,
             externalApplicationName: isUnscoped ? commands?.externalApplicationName(query) : nil)
-        return LocalizedPaletteMatches(
-            match: match, aliases: BrowserCommandPaletteCommandRegistry.aliases(for: .current))
     }
 
     private func prepareInitialAnswer() {
@@ -767,7 +772,7 @@ final class BrowserCommandPaletteModel {
     }
 
     private func install(_ result: Result<PaletteFrame, Rejection>, of rank: PaletteRank) {
-        let mergesSuggestions = rank.question.match.remote != nil
+        let mergesSuggestions = rank.question.remote != nil
         guard rank.revision == sequence, !mergesSuggestions || isCurrent else { return }
         switch result {
         case .success(let answer):
@@ -852,7 +857,7 @@ final class BrowserCommandPaletteModel {
         }
     }
 
-    private nonisolated static func answer(_ question: LocalizedPaletteMatches, from core: CrestCore) async -> Result<
+    private nonisolated static func answer(_ question: PaletteMatches, from core: CrestCore) async -> Result<
         PaletteFrame, Rejection
     > {
         await Task.detached(priority: .userInitiated) {
@@ -887,7 +892,9 @@ extension BrowserCommandPaletteModel: PaletteMovePerformer {
     }
 
     func paletteCommandMove(_ value: PaletteCommandMove) {
-        guard commands?.perform(value.command) == true else { return refuse("commandUnavailable") }
+        guard commands?.perform(value.command) == true else {
+            return refuse("commandUnavailable", saying: .commandRefused(value.command))
+        }
         finish(value.remember)
     }
 

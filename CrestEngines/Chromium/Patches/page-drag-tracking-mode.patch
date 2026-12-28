@@ -1,0 +1,97 @@
+# Crest: a page's drag starts again on macOS 27.3 and later. Chromium refuses to
+# start a drag while a menu is tracking, and took NSEventTrackingRunLoopMode as
+# the sign of one. From macOS 27.3, AppKit's top-level event loop waits in that
+# mode whenever a mouse button is held down, so nearly every page drag ended as
+# it began (crest-browser/Crest#2013). Menu tracking is now counted from its own
+# notifications, and a page's drag asked for inside a control's tracking loop,
+# which the mode also refused, is refused by the event being sent. Drop this
+# patch once upstream's check no longer reads the run loop's mode.
+--- a/content/app_shim_remote_cocoa/web_contents_view_cocoa.mm
++++ b/content/app_shim_remote_cocoa/web_contents_view_cocoa.mm
+@@ -143,6 +143,9 @@
+   // `remote_cocoa::features::kTrackAllTopLevelWindowsForOcclusion` is enabled
+   // by default and cleaned up.
+   [WindowOcclusionCheckerMac sharedInstance];
++
++  // Crest: before any page can start a drag.
++  ui::ObserveMenuTracking();
+ }
+ 
+ - (instancetype)initWithViewsHostableView:(ui::ViewsHostableView*)v {
+--- a/content/browser/web_contents/web_contents_view_mac.mm
++++ b/content/browser/web_contents/web_contents_view_mac.mm
+@@ -229,6 +229,15 @@
+   if ([drag_dest_ didInitiateDrag] || drag_source_start_rwh_) {
+     return;
+   }
++  // Crest: the renderer's request is running inside a control's own tracking
++  // loop, such as a scroll bar's or a slider's, which owns the held mouse
++  // button. The run loop's mode no longer tells such a loop from the top-level
++  // one (see ui/base/cocoa/drag_permission.mm), but only a nested one runs while
++  // an event is being sent. Checked before `sending_event_scoper` below.
++  if (base::message_pump_apple::IsHandlingSendEvent()) {
++    web_contents_->SystemDragEnded(source_rwh);
++    return;
++  }
+   // A window move loop already owns the held mouse button; refuse to start a
+   // dragging session that would interfere with it.
+   if (remote_cocoa::CocoaWindowMoveLoop::IsActive()) {
+--- a/ui/base/cocoa/drag_permission.h
++++ b/ui/base/cocoa/drag_permission.h
+@@ -24,6 +24,12 @@
+ 
+ namespace ui {
+ 
++// Crest: starts counting menu tracking sessions, so a menu already open when
++// the first drag is decided is known. Call it before any page can start a
++// drag; calling it again does nothing.
++COMPONENT_EXPORT(UI_BASE)
++void ObserveMenuTracking();
++
+ // Returns whether a drag session may be initiated.
+ COMPONENT_EXPORT(UI_BASE)
+ bool IsDragSessionInitiationAllowed();
+--- a/ui/base/cocoa/drag_permission.mm
++++ b/ui/base/cocoa/drag_permission.mm
+@@ -17,12 +17,39 @@
+ // to do so, and it is easy in this case.
+ bool gDragSessionIsInProgress;
+ 
++// Crest: the menu tracking sessions under way. The run loop's mode can't stand
++// in for them: from macOS 27.3, AppKit's own top-level event loop waits in
++// NSEventTrackingRunLoopMode while a mouse button is held down, as it is at the
++// start of every drag, so the mode refused ordinary drags too.
++int gMenuTrackingSessions;
++
+ }  // namespace
+ 
++void ObserveMenuTracking() {
++  static dispatch_once_t once;
++  dispatch_once(&once, ^{
++    NSNotificationCenter* center = NSNotificationCenter.defaultCenter;
++    [center addObserverForName:NSMenuDidBeginTrackingNotification
++                        object:nil
++                         queue:nil
++                    usingBlock:^(NSNotification*) {
++                      ++gMenuTrackingSessions;
++                    }];
++    [center addObserverForName:NSMenuDidEndTrackingNotification
++                        object:nil
++                         queue:nil
++                    usingBlock:^(NSNotification*) {
++                      if (gMenuTrackingSessions > 0) {
++                        --gMenuTrackingSessions;
++                      }
++                    }];
++  });
++}
++
+ bool IsDragSessionInitiationAllowed() {
+   CHECK_EQ(NSRunLoop.currentRunLoop, NSRunLoop.mainRunLoop);
+-  return !gDragSessionIsInProgress &&
+-         NSRunLoop.currentRunLoop.currentMode != NSEventTrackingRunLoopMode;
++  ObserveMenuTracking();
++  return !gDragSessionIsInProgress && gMenuTrackingSessions == 0;
+ }
+ 
+ void SetDragSessionInProgress(bool in_progress) {

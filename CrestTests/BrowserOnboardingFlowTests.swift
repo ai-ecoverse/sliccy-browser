@@ -115,7 +115,6 @@ final class BrowserOnboardingFlowTests: XCTestCase {
         spaces: [SpaceState.Seed]
     ) -> BrowserOnboardingImportReadOutput {
         BrowserOnboardingImportReadOutput(
-            payload: BrowserDetectedImportPayload(application: application, profiles: []),
             imported: BrowserStore(seed: SessionState.Seed(spaces: spaces)).snapshot.spaces,
             passwordCandidates: []
         )
@@ -164,10 +163,6 @@ private struct StubDataAccessProvider: BrowserOnboardingDataAccessProviding {
         completion: @escaping @MainActor (URL?) -> Void
     ) {
         completion(nil)
-    }
-
-    func hasSavedAccess(for application: ImportSource) -> Bool {
-        false
     }
 }
 

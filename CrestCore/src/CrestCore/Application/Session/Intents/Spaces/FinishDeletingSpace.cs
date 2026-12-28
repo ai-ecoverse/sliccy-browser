@@ -24,7 +24,7 @@ public sealed record FinishDeletingSpace(Guid WorkspaceId, Guid WindowId, Guid S
         SessionState.RequireRemovable(turn.Basis.Spaces.Count);
         var index = turn.Basis.Spaces.ToList().IndexOf(space);
         var remaining = turn.Basis.SpaceDeletions.Where(deletion => deletion != pending).Select(deletion => deletion.SpaceId).ToHashSet();
-        var spaces = SpaceGroup.Regrouped([.. turn.Basis.Spaces.Where(candidate => candidate.Id != space.Id)], remaining);
+        var spaces = new SpaceGroups([.. turn.Basis.Spaces.Where(candidate => candidate.Id != space.Id)], remaining).Regrouped();
         var neighbor = spaces[Math.Min(index, spaces.Count - 1)].Id;
         var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId));
         if (followUp.Window?.ShownSpaceId == space.Id) followUp.ShowSpace(neighbor);

@@ -6,7 +6,7 @@ namespace CrestCore.Contracts;
 public sealed record RemoveLibraryRecord(Guid WorkspaceId, Guid SpaceId, UtilitySurface Surface, LibrarySelection Selection) : MenuChoice {
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (MenuSpace.Unlocked(turn.App, WorkspaceId, turn.WindowId, SpaceId) is not null)
             turn.TryCommit(new ClearLibrary(WorkspaceId, SpaceId, Surface, Selection), announces: false);
     }

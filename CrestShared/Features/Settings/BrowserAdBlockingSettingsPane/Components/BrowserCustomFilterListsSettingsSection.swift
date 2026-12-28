@@ -28,6 +28,7 @@ struct BrowserCustomFilterListsSettingsSection: View {
                 Button("Add List", action: addList)
                     .disabled(newListAddress.trimmingCharacters(in: .whitespaces).isEmpty)
             }
+            .crestFormRowButtons()
             if let addError {
                 Text(addError)
                     .font(CrestTypography.metadata)

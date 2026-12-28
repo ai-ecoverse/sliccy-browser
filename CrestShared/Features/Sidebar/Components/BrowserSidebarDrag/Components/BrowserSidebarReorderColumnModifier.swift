@@ -19,8 +19,8 @@ struct BrowserSidebarReorderColumnModifier: ViewModifier {
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: BrowserSidebarReorderSpace.globalSpace)
             } action: { frame in
-                state.register(column: frame, of: space, sidebarViewportID: sidebarViewportID, for: identity)
+                state.geometry.register(column: frame, of: space, sidebarViewportID: sidebarViewportID, for: identity)
             }
-            .onDisappear { state.removeColumn(for: identity) }
+            .onDisappear { state.geometry.removeColumn(for: identity) }
     }
 }

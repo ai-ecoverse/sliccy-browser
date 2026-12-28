@@ -129,23 +129,3 @@ extension BrowserStore {
         family.send(intent, from: self)
     }
 }
-
-// MARK: - Data Retention
-
-extension BrowserStore {
-    /// Sets how long a Space keeps what it browses. The core sweeps the Space
-    /// under the new retention as it accepts it, so a changed retention is
-    /// never held back by the last sweep.
-    func updateDataRetentionPreferences(
-        _ retention: DataRetentionPreferences,
-        in spaceID: UUID
-    ) {
-        guard var preferences = spaceModel(spaceID)?.settings.browsingPreferences,
-            preferences.dataRetention != retention
-        else {
-            return
-        }
-        preferences.dataRetention = retention
-        updateBrowsingPreferences(preferences, in: spaceID)
-    }
-}

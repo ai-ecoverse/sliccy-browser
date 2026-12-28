@@ -44,7 +44,7 @@ struct BrowserSitePermissionRecordRow: View {
                 }
                 .crestMenuActionLabelStyle()
             }
-            .crestMenuActionLabelStyle()
+            .labelStyle(.titleAndIcon)
             #if os(macOS)
                 .menuStyle(.borderlessButton)
                 .fixedSize()

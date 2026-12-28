@@ -1,4 +1,7 @@
 <script lang="ts">
+    import { FixedShortcut } from "@crest/contracts";
+
+    import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { ChromeButtonPress } from "./ChromeButtonPress";
     import CrestMark from "./CrestMark.svelte";
@@ -19,11 +22,11 @@
     aria-label={menu.label}
     aria-haspopup="menu"
     aria-expanded={menu.isOpen}
-    title={menu.label}
     onpointerdown={() => menu.pointerDown()}
     onclick={(event) => menu.click(event)}
     onkeydown={(event) => menu.keyDown(event)}
     {@attach ChromeButtonPress.surface}
+    {@attach CommandTooltip.of(() => ({ fixed: FixedShortcut.showAppMenu, title: menu.label }))}
 >
     <CrestMark size={18} />
     <span class="app-menu-chevron" aria-hidden="true">

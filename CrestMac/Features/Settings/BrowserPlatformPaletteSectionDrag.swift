@@ -31,7 +31,7 @@ struct BrowserPlatformPaletteSectionDrag: ViewModifier {
 
         func dropEntered(info: DropInfo) {
             guard let dragged, dragged != target else { return }
-            withAnimation(.snappy(duration: CrestMotion.hoverTransition)) { move(dragged, target) }
+            CrestMotion.perform(.sectionReorder) { move(dragged, target) }
         }
 
         func dropUpdated(info: DropInfo) -> DropProposal? {

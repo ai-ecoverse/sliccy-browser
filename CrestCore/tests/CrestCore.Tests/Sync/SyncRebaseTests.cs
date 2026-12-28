@@ -6,9 +6,11 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class SyncRebaseTests {
     #region Types
 
     /// An item of a list a merge rebases, by its identity.

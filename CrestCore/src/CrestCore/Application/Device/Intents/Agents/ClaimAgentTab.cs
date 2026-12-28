@@ -10,7 +10,7 @@ namespace CrestCore.Contracts;
 public sealed record ClaimAgentTab(Guid SessionId, Guid TabId) : AgentIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) => device.ClaimAgentTab(turn.Changes, SessionId, TabId);
+    internal override void Apply(Device device, CoreTurn turn) => device.ClaimAgentTab(turn.Changes, SessionId, TabId);
 
     #endregion
 }

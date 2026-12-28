@@ -5,17 +5,20 @@ struct MobileSpacePrivateBrowsingButton: View {
     let accentColor: Color
     let action: () -> Void
 
+    private var title: LocalizedStringResource {
+        isPrivateBrowsing ? "Leave Private Browsing" : "Private Browsing"
+    }
+
     var body: some View {
         Button(action: action) {
             MobileSpaceUtilityButtonLabel(
-                title: isPrivateBrowsing ? "Leave Private Browsing" : "Private Browsing",
-                systemImage: ShortcutCommand.newPrivateWindow.symbol
+                title: title,
+                systemImage: BrowserCommand.newPrivateWindow.symbol
             )
         }
         .foregroundStyle(isPrivateBrowsing ? accentColor : Color.primary)
-        .accessibilityLabel(
-            isPrivateBrowsing ? "Leave Private Browsing" : "Private Browsing"
-        )
+        .commandHelp(.newPrivateWindow, titled: String(localized: title))
+        .accessibilityLabel(Text(title))
         .accessibilityValue(isPrivateBrowsing ? "On" : "Off")
         .accessibilityIdentifier(BrowserMobileAccessibilityID.privateBrowsingToggle)
     }

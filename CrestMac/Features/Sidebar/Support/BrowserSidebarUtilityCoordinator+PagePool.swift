@@ -11,16 +11,16 @@ extension BrowserSidebarUtilityCoordinator {
     init(
         browser: BrowserStore,
         pages: BrowserPagePool,
-        spaceAccess: BrowserSpaceAccessController
+        spaceAccess: BrowserSpaceAccessController,
+        showsUtilityPane: @escaping @MainActor () -> Bool = { true }
     ) {
         self.init(
             browser: browser,
             downloadCenter: pages.downloadCenter,
             spaceAccess: spaceAccess,
             platformActions: BrowserSidebarUtilityPlatformActions(
-                downloadDestinations: [.open, .revealInFinder],
                 openHistoryEntry: { url, assignment in
-                    guard browser.openNewTab(url: url, matching: assignment) != nil
+                    guard browser.openLink(url, matching: assignment) != nil
                     else { return }
                     pages.select()
                     pages.load(url)
@@ -34,14 +34,9 @@ extension BrowserSidebarUtilityCoordinator {
                         let destinationURL = item.destinationURL
                     else { return }
                     destination.send(destinationURL, to: BrowserWorkspaceFileOpener())
-                },
-                cancelDownload: { itemID in
-                    pages.downloadCenter.cancel(itemID)
-                },
-                clearDownload: { itemID in
-                    pages.downloadCenter.clear(itemID)
                 }
-            )
+            ),
+            showsUtilityPane: showsUtilityPane
         )
     }
 }

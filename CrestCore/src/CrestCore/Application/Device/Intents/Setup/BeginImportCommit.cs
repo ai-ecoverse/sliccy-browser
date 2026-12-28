@@ -11,7 +11,7 @@ public sealed record BeginImportCommit() : SetupFlowIntent {
 
     /// The flow imports its review. Throws `Rejected` with `NoIncludedSpaces`
     /// for a review that brings no Space.
-    internal override void Apply(Device device, DeviceTurn turn) => device.ReviseFlow(turn.Changes, (flow, _) => {
+    internal override void Apply(Device device, CoreTurn turn) => device.ReviseFlow(turn.Changes, (flow, _) => {
         var idle = Device.Idle(flow);
         if (idle.Review is not { } review) throw new Rejected(new NoSetup());
         if (!review.HasIncludedSpaces) throw new Rejected(new NoIncludedSpaces());

@@ -222,7 +222,7 @@ targets:
         weak: true
     settings:
       base:
-        CREST_NATIVE_CORE_ENTITLEMENTS: CrestNative/Apple/Composition/ControlPlane.entitlements
+        CREST_NATIVE_CORE_ENTITLEMENTS: CrestMac/Configuration/ControlPlane.entitlements
         CODE_SIGN_ENTITLEMENTS: "$(CREST_NATIVE_CORE_ENTITLEMENTS)"
         # Release scripts supply the app profile without provisioning bundled plug-ins.
         PROVISIONING_PROFILE_SPECIFIER: "$(CREST_PROVISIONING_PROFILE_SPECIFIER)"
@@ -341,7 +341,6 @@ targets:
     sources:
       - path: CrestDockTilePlugin
       - path: CrestMac/Features/AppIcon/BrowserMacAppIconAssets.swift
-      - path: CrestShared/Features/Settings/Models/BrowserAppearanceMode.swift
       - path: CrestMac/Features/AppIcon/BrowserMacCustomAppIcon.swift
       - path: CrestMac/Features/AppIcon/BrowserMacCustomAppIcon+Drawing.swift
       - path: CrestMac/Features/AppIcon/BrowserMacCustomAppIconTile.swift
@@ -396,7 +395,7 @@ targets:
       - sdk: Security.framework
     settings:
       base:
-        "CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]": CrestNative/Apple/Composition/MobileCloudReview.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]": CrestMobile/Configuration/MobileCloudReview.entitlements
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: CrestMobile/Configuration/CrestMobile-Info.plist
         IPHONEOS_DEPLOYMENT_TARGET: "26.1"

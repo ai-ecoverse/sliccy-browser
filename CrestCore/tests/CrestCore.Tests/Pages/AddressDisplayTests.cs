@@ -8,7 +8,7 @@ namespace CrestCore.Tests;
 /// core: each expectation is what the Mac's `BrowserAddressPresentation`
 /// showed for the same spelling, run on macOS over Foundation's
 /// `URLComponents`.
-public sealed partial class BrowserContractsTests {
+public sealed class AddressDisplayTests {
     [Theory]
     // An empty address shows nothing of its own, so the field shows its
     // prompt; text that names no host shows whole.

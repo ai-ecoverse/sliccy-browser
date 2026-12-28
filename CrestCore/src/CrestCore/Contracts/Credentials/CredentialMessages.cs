@@ -76,6 +76,9 @@ public sealed record CredentialHealth(Guid Id, IReadOnlyList<PasswordConcern> Co
 /// its order. It names no password.
 public sealed record PasswordHealthReport(IReadOnlyList<CredentialHealth> Credentials);
 
+/// The saved passwords a `PasswordListOrder` question shows, in order.
+public sealed record PasswordListing(IReadOnlyList<Guid> Ids);
+
 #endregion
 
 #region Rejections

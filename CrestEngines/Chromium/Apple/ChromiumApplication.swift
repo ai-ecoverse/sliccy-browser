@@ -1,11 +1,20 @@
 #if CREST_CHROMIUM_HOST
     import AppKit
+    import Carbon.HIToolbox
     import ObjectiveC
 
     /// Crest's application exists before Chromium loads. It implements the
     /// event scope Chromium's AppKit pump requires, without linking that pump.
     @MainActor
     final class ChromiumApplication: NSApplication, CrestEngineApplicationHosting {
+        // MARK: - Static Variables
+
+        private static let jisInputKeyCodes: Set<UInt16> = [UInt16(kVK_JIS_Eisu), UInt16(kVK_JIS_Kana)]
+        /// Chromium's own input views. First read once an engine is attached, so
+        /// its framework has loaded and the names resolve.
+        private static let chromiumInputResponderClasses: [AnyClass] =
+            ["RenderWidgetHostViewCocoa", "BridgedContentView"].compactMap(NSClassFromString)
+
         // MARK: - Variables
 
         private var handlingSendEvent = false
@@ -36,7 +45,7 @@
             let previous = handlingSendEvent
             handlingSendEvent = true
             defer { handlingSendEvent = previous }
-            if let engineEvents {
+            if let engineEvents, !Self.isJISKeyOutsideChromium(event, responder: keyWindow?.firstResponder) {
                 engineEvents.processEvent(event) { self.forward(event) }
             } else {
                 forward(event)
@@ -44,6 +53,22 @@
         }
 
         private func forward(_ event: NSEvent) { super.sendEvent(event) }
+
+        /// Chromium's application event adapter diverts JIS Eisu and Kana key-down
+        /// events straight to `keyWindow.sendEvent(_:)` so web pages still see
+        /// them, relying on Chromium's own views to switch the input source.
+        /// Native AppKit responders and WebKit views rely on
+        /// `[NSApplication sendEvent:]` instead; bypassing it prevents input-source
+        /// switching and lets `NSTextView` insert `U+0010` from the unconsumed
+        /// event.
+        private static func isJISKeyOutsideChromium(_ event: NSEvent, responder: NSResponder?) -> Bool {
+            event.type == .keyDown && jisInputKeyCodes.contains(event.keyCode) && !isChromiumInputResponder(responder)
+        }
+
+        private static func isChromiumInputResponder(_ responder: NSResponder?) -> Bool {
+            guard let responder else { return false }
+            return chromiumInputResponderClasses.contains { responder.isKind(of: $0) }
+        }
 
         // MARK: - Actions - Accessibility
 

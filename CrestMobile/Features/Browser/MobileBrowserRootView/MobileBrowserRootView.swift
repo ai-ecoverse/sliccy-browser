@@ -72,7 +72,8 @@ struct MobileBrowserRootView: View {
         )
         // The side toolbar sits over the Space's atmosphere, so its glass
         // follows the Space's tone as the sidebar's controls do.
-        .modifier(MobileBrowserSideToolbarHost(browser: model.browser))
+        .modifier(MobileBrowserSideToolbarHost(browser: model.browser, navigation: model.navigation))
+        .overlay { MobileLayoutColumnTouches(session: model.windowLayout.editing) }
         .environment(model.sidebarInteraction)
         .environment(\.browserNativeTabs, model.pages.nativeTabs)
         .environment(\.browserTabPictures, model.pages.tabPictures)

@@ -13,12 +13,12 @@ struct BrowserOnboardingWindowPreview<Page: View>: View {
     var editableName: Binding<String>? = nil
     var showsNameHint = false
     /// How the switcher shows the Spaces, or nil to show this Space alone.
-    var spaceIcons: BrowserSpaceIconDisplay? = nil
+    var spaceIcons: SpaceIconDisplay? = nil
     /// The look the other Spaces in the switcher wear, or nil for their own.
     var companionLook: SetupLook? = nil
     /// Where the window shows the address: in the sidebar, or in a bar along
     /// the top of the page card.
-    var addressBarPlacement = BrowserAddressBarPlacement.sidebar
+    var addressBarPlacement = AddressBarPlacement.sidebar
     @ViewBuilder let page: Page
 
     @State private var favicons = FaviconAssets()
@@ -33,7 +33,7 @@ struct BrowserOnboardingWindowPreview<Page: View>: View {
     var body: some View {
         let space = space
         ZStack {
-            BrowserSpaceBannerBackground(branding: branding)
+            BrowserSpaceBannerBackground(look: branding.painted)
             HStack(spacing: 0) {
                 sidebar(space)
                     .frame(width: BrowserChromeLayout.sidebarIdealWidth)
@@ -43,10 +43,10 @@ struct BrowserOnboardingWindowPreview<Page: View>: View {
         .clipShape(.rect(cornerRadius: BrowserOnboardingWindowPreviewMetrics.cornerRadius, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: BrowserOnboardingWindowPreviewMetrics.cornerRadius, style: .continuous)
-                .strokeBorder(.primary.opacity(0.14), lineWidth: CrestLayout.hairline)
+                .strokeBorder(.primary.opacity(CrestOpacity.windowOutline), lineWidth: CrestLayout.hairline)
         }
         .crestElevation(.window)
-        .environment(\.colorScheme, branding.colorScheme(over: colorScheme))
+        .environment(\.colorScheme, branding.paint.colorScheme(over: colorScheme))
         .environment(\.sidebarSpacePresentation, SidebarSpacePresentation(space: space, isUnlocked: true))
         .accessibilityElement(children: editableName == nil ? .ignore : .contain)
         .accessibilityLabel("Preview of \(space.settings.name) in a Crest window")
@@ -76,8 +76,8 @@ struct BrowserOnboardingWindowPreview<Page: View>: View {
     /// the field, with equal room above and below.
     private var cardBar: some View {
         HStack(spacing: BrowserPageBarMetrics.pageCard.spacing) {
-            Image(systemName: "chevron.left")
-            Image(systemName: "chevron.right").opacity(0.45)
+            Image(systemName: "chevron.backward")
+            Image(systemName: "chevron.forward").opacity(0.45)
             addressField
         }
         .font(.system(size: BrowserChromeLayout.sidebarNavigationSymbolPointSize, weight: .medium))
@@ -135,8 +135,8 @@ struct BrowserOnboardingWindowPreview<Page: View>: View {
             }
             Spacer()
             if !addressBarPlacement.showsBarInPageCards {
-                Image(systemName: "chevron.left")
-                Image(systemName: "chevron.right").opacity(0.45)
+                Image(systemName: "chevron.backward")
+                Image(systemName: "chevron.forward").opacity(0.45)
                 Image(systemName: "arrow.clockwise")
                     .padding(.leading, 4)
             }
@@ -158,7 +158,7 @@ struct BrowserOnboardingWindowPreview<Page: View>: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, 12)
         .frame(height: BrowserChromeLayout.addressHeight)
-        .browserAddressFieldSurface(progress: 0, isLoading: false, isEditing: false, branding: branding)
+        .browserAddressFieldSurface(progress: 0, isLoading: false, isEditing: false, ownAccent: branding.paint.primary)
         .accessibilityHidden(true)
     }
 
@@ -208,7 +208,7 @@ extension BrowserOnboardingWindowPreview {
 
     /// The switcher with this Space shown, two Spaces in its group beside it
     /// and one on its own.
-    fileprivate func switcher(_ space: SpaceModel, icons: BrowserSpaceIconDisplay) -> some View {
+    fileprivate func switcher(_ space: SpaceModel, icons: SpaceIconDisplay) -> some View {
         let shades: [BrowserSpaceDot.Shade] = [.shown, .grouped, .grouped, .other]
         let members = [space] + companions
         return HStack(spacing: 0) {

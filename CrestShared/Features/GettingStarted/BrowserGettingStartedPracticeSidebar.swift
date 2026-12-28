@@ -10,7 +10,7 @@ struct BrowserGettingStartedPracticeSidebar: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: CrestSpacing.medium) {
                 HStack(spacing: 9) {
-                    BrowserSpaceCrestIcon(branding: space.settings.look, size: 30)
+                    BrowserSpaceCrestIcon(look: space.chosen, size: 30)
                     VStack(alignment: .leading, spacing: CrestSpacing.extraExtraSmall) {
                         Text("Practice").font(CrestTypography.sans(14, weight: .semibold))
                         Text("Your example Space").font(CrestTypography.sans(10)).foregroundStyle(.secondary)
@@ -21,12 +21,12 @@ struct BrowserGettingStartedPracticeSidebar: View {
                             Group {
                                 Button("New Tab", systemImage: "plus", action: practice.openExampleTab)
                                 Button("New Folder", systemImage: "folder.badge.plus") {
-                                    practice.addFolder(nested: false)
+                                    practice.perform(.addFolder)
                                 }
-                                Button(ShortcutCommand.clearOtherTabs) {
+                                Button(BrowserCommand.clearOtherTabs) {
                                     _ = practice.tabActions.clearCurrentTabs(keepingShownTab: true)
                                 }
-                                Button(ShortcutCommand.clearAllTabs) {
+                                Button(BrowserCommand.clearAllTabs) {
                                     _ = practice.tabActions.clearCurrentTabs(keepingShownTab: false)
                                 }
                             }
@@ -48,6 +48,8 @@ struct BrowserGettingStartedPracticeSidebar: View {
             }.padding(CrestSpacing.small)
         }
         .environment(practice.sidebarInteraction)
+        // The window's keys act on its own tabs, never on the practice ones.
+        .environment(\.commandKeysActHere, false)
         .browserNativeScrollState(practice.sidebarScroll)
         .scrollIndicators(.automatic)
         .background(CrestBrandTheme.surface)

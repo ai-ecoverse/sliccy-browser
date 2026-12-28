@@ -11,7 +11,7 @@ struct BrowserTabSelectionTarget: ViewModifier {
 
     func body(content: Content) -> some View {
         content.modifier(
-            BrowserPlatformTabSelectionTarget(
+            BrowserSidebarSelectionTargetFrame(
                 itemID: folderID.map(BrowserSelectionItemID.folder) ?? tabID.map(BrowserSelectionItemID.tab),
                 browser: browser,
                 assignment: assignment,
@@ -63,23 +63,37 @@ struct BrowserFolderSelectionAccessibility: ViewModifier {
     }
 }
 
-private struct BrowserSidebarSelectionAccessibilityActions: ViewModifier {
+/// VoiceOver's way to pick `item` in the sidebar, alone or with every row up
+/// to it.
+struct BrowserSidebarSelectionAccessibilityActions: ViewModifier {
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction: BrowserSidebarInteractionState?
 
-    let item: BrowserSelectionItemID
+    /// What it picks, or nil for a split that lost its tabs.
+    let item: BrowserSelectionItemID?
     let browser: BrowserStore?
     @Environment(\.browserInteractionCapabilities) private var capabilities
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if capabilities.allowsMultiSelection, let browser, sidebarInteraction != nil {
+        if let item, capabilities.picksByTapping, let browser, sidebarInteraction != nil {
+            let isPicking = browser.tabMultiSelection.isPicking
+            content.accessibilityActions {
+                // While the sidebar picks, a press on the row picks it.
+                if isPicking {
+                    Button("Select Range to Here") { BrowserSidebarPicks.pickRange(to: item, in: browser) }
+                } else {
+                    Button("Select") { BrowserSidebarPicks.begin(with: item, in: browser) }
+                }
+            }
+        } else if let item, capabilities.allowsMultiSelection, let browser, sidebarInteraction != nil {
             content
                 .accessibilityAction(
                     named: browser.tabMultiSelection.contains(item) ? "Remove from Selection" : "Add to Selection"
                 ) {
                     browser.tabMultiSelection.click(
                         item,
-                        units: BrowserSidebarSelection.itemUnits(in: browser), command: true)
+                        units: BrowserSidebarSelection.itemUnits(in: browser), command: true,
+                        activeItem: browser.selectedTabID(in: browser.selectedSpaceID).map(BrowserSelectionItemID.tab))
                 }
                 .accessibilityAction(named: "Select Range to Here") {
                     browser.tabMultiSelection.click(

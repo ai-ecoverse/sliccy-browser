@@ -1,37 +1,33 @@
 import SwiftUI
 
-/// The group's own row, standing as a folder's header does: the stacked
-/// icons in the folder symbol's column, a chevron in their place while the
-/// split is collapsed, the title in a folder title's font, and the same
-/// height. A click opens or closes the split's tabs under it, and a double
-/// click renames it.
+/// The group's own row over its listed tabs, standing as a folder's header
+/// does: the stacked icons in the folder symbol's column, the title in a
+/// folder title's font, and the same height. A chevron shows in the icons'
+/// place under the pointer, and always before them in a touch sidebar. A click
+/// puts the split back into one row, and a double click renames it.
 ///
 /// It is also the only part of the split that belongs to the group rather
 /// than to one of its tabs, so it carries the group's drag and its menu,
-/// which holds "Separate All Tabs", behind the trailing ellipsis too.
+/// which holds "Separate All Tabs", behind the trailing ellipsis too. While the
+/// sidebar picks, the circle that picks the split stands there.
 struct BrowserSidebarSplitGroupHeader: View {
     let configuration: BrowserSidebarSplitGroupRowConfiguration
     let interaction: BrowserSidebarSplitGroupRowInteractionContext
 
     @Environment(\.sidebarRowContentIndent) private var folderIndent
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
+    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabSize }
 
     var body: some View {
         HStack(spacing: BrowserFolderLayout.headerSpacing) {
             if interaction.isRenaming {
                 HStack(spacing: BrowserFolderLayout.headerSpacing) {
                     icon
-                    TextField("Split View Name", text: interaction.draftTitle)
-                        .textFieldStyle(.plain)
-                        .browserSidebarRenameFocus(commit: interaction.commitTitle)
-                        .submitLabel(.done)
-                        .onSubmit(interaction.commitTitle)
-                        .onKeyPress(.escape) {
-                            interaction.cancelTitleEditing()
-                            return .handled
-                        }
-                        .accessibilityIdentifier("split-group-rename-field")
+                    BrowserSidebarNameField(
+                        prompt: "Split View Name", draft: interaction.draftTitle, commit: interaction.commitTitle,
+                        cancel: interaction.cancelTitleEditing
+                    )
+                    .accessibilityIdentifier("split-group-rename-field")
                     Spacer(minLength: CrestSpacing.small)
                 }
             } else {
@@ -58,13 +54,29 @@ struct BrowserSidebarSplitGroupHeader: View {
                     )
                 )
                 .accessibilityLabel(configuration.shownTitle)
-                .accessibilityValue(BrowserChromeAccessibility.folderValue(isExpanded: !configuration.isCollapsed))
-                .accessibilityHint(configuration.isCollapsed ? "Expands this Split View" : "Collapses this Split View")
+                .accessibilityValue(BrowserChromeAccessibility.folderValue(isExpanded: !configuration.isCompact))
+                .accessibilityHint(
+                    configuration.isCompact ? "Expands this Split View" : "Collapses this Split View",
+                    isEnabled: configuration.fitsOneRow
+                )
                 .accessibilityAddTraits(configuration.isPresented ? .isSelected : [])
             }
-            actionsMenu
+            if configuration.context.isPicking {
+                BrowserSplitPickButton(configuration: configuration)
+            } else {
+                actionsMenu
+            }
         }
-        .browserFolderHeaderLayout(metrics: headerMetrics, leadingInset: leadingInset)
+        .browserFolderHeaderLayout(
+            metrics: headerMetrics, leadingInset: leadingInset,
+            trailingInset: configuration.context.isPicking
+                ? BrowserFolderLayout.headerTrailingInset(tabRowMetrics: configuration.tabRowMetrics) : nil
+        )
+        // The header stands at its own height. Where that height is only a
+        // floor, as on a touch screen, the label that fills it would take
+        // all the room the list offers, such as the rest of a short list's
+        // screen.
+        .fixedSize(horizontal: false, vertical: true)
         .modifier(
             BrowserSidebarDensityFont(scale: tabScale, supportsTouch: configuration.capabilities.supportsTouch)
         )
@@ -72,7 +84,7 @@ struct BrowserSidebarSplitGroupHeader: View {
         .padding(
             .vertical,
             BrowserSidebarDensity.current.rowSeparation(
-                hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders == .all) / 2
+                hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders.bordersEveryTab) / 2
         )
         .contentShape(.rect)
         .browserSplitGroupDraggable(
@@ -87,9 +99,8 @@ struct BrowserSidebarSplitGroupHeader: View {
             requiresSelectedSpace: true
         )
         .contextMenu {
-            if configuration.capabilities.supportsOrganization {
-                BrowserSidebarSplitGroupContextMenu(configuration: configuration, interaction: interaction)
-                    .tint(.primary)
+            if configuration.capabilities.supportsOrganization, !configuration.context.isPicking {
+                BrowserSidebarMenu(splitOf: configuration, interaction: interaction)
                     .onAppear {
                         configuration.sidebarInteraction.sidebarReorderState.yieldToCompetingInteraction()
                     }
@@ -101,19 +112,21 @@ struct BrowserSidebarSplitGroupHeader: View {
         configuration.capabilities.savedFolderHeaderMetrics
     }
 
-    /// The icons' column: the member favicons' own, past any folders around
-    /// the split.
+    /// Where the icons' column starts: the member favicons' own, past any
+    /// folders around the split. A chevron that always shows starts its own
+    /// column there instead, where it stood while the split was one row.
     private var leadingInset: CGFloat {
-        configuration.headerLeadingInset + folderIndent
+        configuration.metrics.alwaysShowsChevron
+            ? configuration.chevronIndent(past: folderIndent) : configuration.headerLeadingInset + folderIndent
     }
 
-    /// The symbol column: the stacked icons, or a chevron while the split is
-    /// collapsed, turning as the Space header's does.
+    /// The symbol column: the stacked icons, with the chevron in their place
+    /// or before them.
     private var icon: some View {
-        CrestDisclosureIcon(isCollapsed: configuration.isCollapsed, glyphSize: chevronSize) {
-            BrowserSidebarSplitGroupIcon(configuration: configuration)
-        }
-        .frame(width: (headerMetrics.iconWidth + 6) * BrowserSidebarDensity(tabScale).contentScale)
+        BrowserSidebarSplitGroupDisclosure(
+            configuration: configuration, glyphSize: chevronSize,
+            iconWidth: (headerMetrics.iconWidth + 6) * BrowserSidebarDensity(tabScale).contentScale
+        )
         .browserIconCustomizationPopover(
             BrowserIconCustomizationPresentation(
                 isPresented: interaction.isChoosingIcon,
@@ -127,16 +140,18 @@ struct BrowserSidebarSplitGroupHeader: View {
         )
     }
 
-    /// A collapsed split's chevron, sized to sit in the column the stacked
-    /// icons fill.
+    /// The split's chevron: the size it has in one row where it stays on
+    /// show, and otherwise sized to sit in the column the stacked icons fill.
     private var chevronSize: CGFloat {
-        configuration.metrics.headerGlyphSize * 0.75 * BrowserSidebarDensity(tabScale).contentScale
+        configuration.metrics.alwaysShowsChevron
+            ? configuration.chevronSize
+            : configuration.metrics.headerGlyphSize * 0.75 * BrowserSidebarDensity(tabScale).contentScale
     }
 
     /// The group's actions, the same ones its context menu holds.
     private var actionsMenu: some View {
         Menu {
-            BrowserSidebarSplitGroupContextMenu(configuration: configuration, interaction: interaction)
+            BrowserSidebarMenu(splitOf: configuration, interaction: interaction)
         } label: {
             Image(systemName: "ellipsis")
                 .frame(width: headerMetrics.iconWidth, height: headerMetrics.iconWidth)
@@ -144,7 +159,7 @@ struct BrowserSidebarSplitGroupHeader: View {
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
-        .crestMenuActionLabelStyle()
+        .labelStyle(.titleAndIcon)
         .tint(.primary)
         .fixedSize()
         .accessibilityLabel("Split View actions")
@@ -168,141 +183,17 @@ private struct BrowserSidebarSplitGroupTitle: View {
     let configuration: BrowserSidebarSplitGroupRowConfiguration
 
     @Environment(\.colorScheme) private var colorScheme
-    private var tintsTitle: Bool { BrowserDeviceAppearanceStore.shared.foldersTintTitle }
-    private var alwaysVisible: Bool { BrowserDeviceAppearanceStore.shared.foldersAlwaysVisible }
+    private var tintsTitle: Bool { BrowserDeviceAppearanceStore.shared.folders.tintsTitle }
+    private var alwaysVisible: Bool { BrowserDeviceAppearanceStore.shared.folders.alwaysVisible }
 
     var body: some View {
         Text(configuration.shownTitle)
             .foregroundStyle(
                 tintsTitle
-                    ? (configuration.tint ?? .folderDefault).folderTitleColor(onDarkBackground: colorScheme == .dark)
-                        .color
+                    ? (configuration.tint ?? .folderDefault).folderInk(over: colorScheme).title.color
                     : .primary
             )
             .fontWeight(tintsTitle || (alwaysVisible && configuration.isPresented) ? .semibold : .regular)
             .lineLimit(1)
-    }
-}
-
-private struct BrowserSidebarSplitGroupIcon: View {
-    let configuration: BrowserSidebarSplitGroupRowConfiguration
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
-
-    /// How large each card of the stack draws: a member favicon's size, at
-    /// the sidebar's density.
-    private var glyphSize: CGFloat {
-        configuration.metrics.headerGlyphSize * BrowserSidebarDensity(tabScale).contentScale
-    }
-
-    var body: some View {
-        Group {
-            if let emoji = configuration.emojiIcon {
-                Text(emoji)
-                    .font(.system(size: glyphSize))
-            } else {
-                faviconStack
-            }
-        }
-        .frame(
-            width: glyphSize * 1.45,
-            height: glyphSize
-        )
-        .accessibilityHidden(true)
-    }
-
-    private var faviconStack: some View {
-        ZStack(alignment: .leading) {
-            ForEach(
-                Array(deckMembers.enumerated()),
-                id: \.element.id
-            ) { index, member in
-                let isFocused = member.id == configuration.focusedMemberID
-                let shouldAnimateLift = !reduceMotion
-                // Read on the main actor: SwiftUI may build the keyframes on
-                // its render thread, where the closure must not reach back.
-                let liftHeight = -glyphSize * 0.18
-
-                TabStateFaviconView(
-                    tab: member,
-                    favicons: configuration.context.favicons,
-                    profileID: configuration.profileID,
-                    size: glyphSize
-                )
-                .padding(1)
-                .background { CrestSurfaceLayer(shape: Circle()) }
-                .overlay {
-                    Circle()
-                        .strokeBorder(
-                            Color.primary.opacity(CrestOpacity.border),
-                            lineWidth: CrestLayout.hairline
-                        )
-                }
-                .scaleEffect(deckScale(at: index))
-                .rotationEffect(
-                    .degrees(deckRotation(at: index)),
-                    anchor: .bottom
-                )
-                .offset(
-                    x: deckHorizontalOffset(at: index),
-                    y: deckVerticalOffset(at: index)
-                )
-                .zIndex(Double(index))
-                .transition(.scale(scale: CrestMotion.entranceScale).combined(with: .opacity))
-                .animation(deckAnimation, value: configuration.focusedMemberID)
-                .keyframeAnimator(
-                    initialValue: CGFloat.zero,
-                    trigger: configuration.focusedMemberID
-                ) { content, lift in
-                    content.offset(
-                        y: isFocused && shouldAnimateLift ? lift : 0
-                    )
-                } keyframes: { @Sendable _ in
-                    CubicKeyframe(
-                        liftHeight,
-                        duration: CrestMotion.collectionTransition / 2
-                    )
-                    CubicKeyframe(
-                        0,
-                        duration: CrestMotion.collectionTransition / 2
-                    )
-                }
-            }
-        }
-    }
-
-    private var deckMembers: [TabStateModel] {
-        let cards = configuration.context.window.cards(in: configuration.spaceID)
-        guard let cards, cards.splitGroupID == configuration.groupID, !cards.focusedDeck.isEmpty else {
-            return Array(configuration.members.prefix(3))
-        }
-        return cards.focusedDeck.compactMap { id in
-            configuration.members.first { $0.id == id }
-        }
-    }
-
-    private var frontIndex: Int {
-        max(deckMembers.count - 1, 0)
-    }
-
-    private func deckScale(at index: Int) -> CGFloat {
-        1 - CGFloat(frontIndex - index) * 0.055
-    }
-
-    private func deckRotation(at index: Int) -> Double {
-        Double(index - frontIndex) * 3.5
-    }
-
-    private func deckHorizontalOffset(at index: Int) -> CGFloat {
-        CGFloat(index) * glyphSize * 0.28
-    }
-
-    private func deckVerticalOffset(at index: Int) -> CGFloat {
-        CGFloat(frontIndex - index) * glyphSize * 0.045
-    }
-
-    private var deckAnimation: Animation? {
-        CrestMotion.collection.unlessReducingMotion(reduceMotion)
     }
 }

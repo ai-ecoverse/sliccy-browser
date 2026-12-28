@@ -16,7 +16,7 @@ public sealed record ReorderSpaces(Guid WorkspaceId, IReadOnlyList<Guid> SpaceId
         if (SpaceIds.Count != byId.Count || SpaceIds.Distinct().Count() != byId.Count || SpaceIds.Any(id => !byId.ContainsKey(id)))
             throw new Rejected(new InvalidSpaceOrder());
         var pending = turn.Basis.DeletingSpaceIds;
-        var spaces = SpaceGroup.Regrouped([.. SpaceIds.Select(id => byId[id])], pending);
+        var spaces = new SpaceGroups([.. SpaceIds.Select(id => byId[id])], pending).Regrouped();
         return new(turn.Basis.Spaces.SequenceEqual(spaces) ? turn.Basis : turn.Basis with { Spaces = spaces }, SyncStaging.Edit);
     }
 

@@ -15,6 +15,9 @@ final class BrowserMacMainMenu: NSMenu {
     /// shows one. AppKit matches these chords as it matches the menu's own, so
     /// a layout that moves letters while ⌘ is held still finds them.
     let aliases = NSMenu()
+    /// Whether its items are being matched to keys, so an item that runs now
+    /// was pressed rather than picked.
+    private(set) var isMatchingKeys = false
 
     // MARK: - Actions - Key equivalents
 
@@ -24,10 +27,16 @@ final class BrowserMacMainMenu: NSMenu {
         nonisolated(unsafe) let event = event
         nonisolated(unsafe) let editMenu = editMenu
         if let shell, MainActor.assumeIsolated({ shell.menuBarReceives(event, editMenu: editMenu) }) { return true }
-        if super.performKeyEquivalent(with: event) { return true }
-        if performAlias(for: event) { return true }
+        if matchesItem(for: event) { return true }
         guard let shell else { return false }
         return MainActor.assumeIsolated { shell.handleShortcut(event, at: .menuBar) }
+    }
+
+    /// Runs the item `event`'s chord matches, the menus' own before an alias.
+    private func matchesItem(for event: NSEvent) -> Bool {
+        isMatchingKeys = true
+        defer { isMatchingKeys = false }
+        return super.performKeyEquivalent(with: event) || performAlias(for: event)
     }
 
     /// Runs the alias item `event`'s chord matches, if it is enabled.

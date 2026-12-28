@@ -7,13 +7,15 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// How the core reads and writes what synced records carry, as every Apple
 /// client reads and writes it: each kind round-trips through both forms, the
 /// fields older clients left out take the defaults those clients read, fields
 /// a newer build added survive, and a record no client takes is unreadable.
-public sealed partial class BrowserContractsTests {
+public sealed class SyncPayloadCodecTests {
     #region Static Variables
 
     private static readonly Guid CodecSpace = Guid.Parse("00000000-0000-4000-8000-00000000A001");

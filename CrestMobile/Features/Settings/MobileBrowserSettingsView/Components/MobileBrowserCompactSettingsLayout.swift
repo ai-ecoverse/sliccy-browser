@@ -1,36 +1,31 @@
 import SwiftUI
 
+/// Settings in the sheet a narrow window shows them in, as a stack of its own.
 struct MobileBrowserCompactSettingsLayout: View {
+    // MARK: - Variables
+
     let browser: BrowserStore
     let pages: MobileBrowserPageStore
     let spaceAccess: BrowserSpaceAccessController
     let dataDeleter: any BrowserSpaceDataDeleting
-    @Binding var searchText: String
-    @Binding var path: [BrowserSettingsDestination]
+    @Bindable var state: MobileBrowserSettingsState
     let dismiss: (() -> Void)?
 
-    @Environment(\.locale) private var locale
+    // MARK: - Actions - Drawing
 
     var body: some View {
-        NavigationStack(path: $path) {
-            List {
-                Section {
-                    MobileSettingsBuildHeader()
-                }
-                Section {
-                    ForEach(filteredDestinations) { destination in
-                        NavigationLink(value: destination) {
-                            MobileSettingsDestinationRow(destination: destination)
-                        }
-                        .accessibilityIdentifier(BrowserMobileAccessibilityID.settingsDestination(destination))
-                    }
+        NavigationStack(path: $state.path) {
+            MobileBrowserSettingsPageList(
+                searchText: $state.searchText,
+                state: browser.core.state,
+                lastOpened: state.lastOpened
+            ) { destination in
+                NavigationLink(value: destination) {
+                    MobileSettingsDestinationRow(destination: destination)
                 }
             }
-            .navigationTitle("Settings")
             .toolbar { MobileBrowserSettingsToolbar(dismiss: dismiss) }
-            .searchable(text: $searchText, prompt: "Search settings")
-            .navigationDestination(for: BrowserSettingsDestination.self) {
-                destination in
+            .navigationDestination(for: BrowserSettingsDestination.self) { destination in
                 MobileBrowserSettingsDestinationPage(
                     destination: destination,
                     browser: browser,
@@ -43,13 +38,5 @@ struct MobileBrowserCompactSettingsLayout: View {
                 .toolbar { MobileBrowserSettingsToolbar(dismiss: dismiss) }
             }
         }
-    }
-
-    private var filteredDestinations: [BrowserSettingsDestination] {
-        BrowserSettingsDestination.visible(
-            matching: searchText,
-            locale: locale,
-            in: browser.core.state
-        )
     }
 }

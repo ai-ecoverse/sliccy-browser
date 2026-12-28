@@ -18,10 +18,6 @@ public enum TearOffRefusal {
     SeveralTabs
 }
 
-/// The index of a draft Space's fallback tab among the placements asked
-/// about, or null for a Space without tabs.
-public sealed record FallbackTabIndex(int? Index);
-
 /// What a window's person switches between in the Space it shows: up to five
 /// items, the one on screen first, then the rest most recent first. Empty
 /// when the window shows no tab there.

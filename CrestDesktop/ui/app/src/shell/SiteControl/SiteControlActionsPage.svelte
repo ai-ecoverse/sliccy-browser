@@ -57,7 +57,8 @@
                         <SiteControlRow
                             title={item.title}
                             symbol={item.symbol}
-                            value={strip.keys(item)}
+                            command={item.action.command}
+                            keysActHere={model.keysActHere(item.action.command)}
                             inactive={!item.isAvailable}
                             onClick={() => model.actions.press(item, content.target)}
                         />

@@ -5,11 +5,11 @@ namespace CrestCore.Contracts;
 
 /// Binds `Keys` to `Command`, taking them from every other offered command
 /// that answers to them, which is left without a chord.
-public sealed record ReassignShortcut(ShortcutCommand Command, KeyCombination Keys) : ShortcutIntent {
+public sealed record ReassignShortcut(BrowserCommand Command, KeyCombination Keys) : ShortcutIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, ShortcutTurn turn) =>
-        device.ReviseShortcuts(turn, shortcuts => shortcuts.Reassigning(Command, Device.Chord(Keys), turn.Offered, device.Platform));
+    internal override void Apply(Device device, CoreTurn turn) =>
+        device.ReviseShortcuts(turn, (shortcuts, catalog) => shortcuts.Reassigning(Command, device.Chord(Keys), catalog));
 
     #endregion
 }

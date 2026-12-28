@@ -24,6 +24,9 @@ The Mac shell receives the live video view from each engine through the native
 picture-in-picture presentation entry point. It preserves the engine's playback
 and presentation callbacks while hosting the view in its own AppKit panel.
 Placement, gesture state and border appearance belong to the shell.
+The panel keeps its window and video-surface dimensions on whole points across
+initial placement, live resize, aspect-ratio updates, and frame animations so
+QuartzCore's flipped autoresizing layer does not accumulate rounding drift.
 The panel refreshes the hosted video at its settled size and after app or
 desktop transitions, including transitions that leave its geometry unchanged.
 The core owns behavior preferences and routes the return to the source page. When the presentation

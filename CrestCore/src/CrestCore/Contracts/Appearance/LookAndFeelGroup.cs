@@ -43,7 +43,7 @@ public sealed class LookAndFeelGroup {
         ],
         switches: [
             AppearanceSwitch.PinsFillRow, AppearanceSwitch.OutlinesSelectedTabs, AppearanceSwitch.TintsSelectedPins,
-            AppearanceSwitch.UsesWebsitePinColor, AppearanceSwitch.DimsUnloadedTabs
+            AppearanceSwitch.UsesWebsitePinColor, AppearanceSwitch.DimsUnloadedTabs, AppearanceSwitch.CompactSplits
         ],
         choices: (appearance, standard) => appearance with {
             SidebarSpacing = standard.SidebarSpacing,
@@ -62,7 +62,7 @@ public sealed class LookAndFeelGroup {
         numbers: [AppearanceNumber.AddressFill, AppearanceNumber.AddressBorder],
         switches: [
             AppearanceSwitch.UsesAccentWhenEditing, AppearanceSwitch.AnimatesIntoCommandPalette,
-            AppearanceSwitch.TintsPaletteWithSpaceAccent, AppearanceSwitch.ShowsCopyUrlButton
+            AppearanceSwitch.TintsPaletteWithSpaceAccent, AppearanceSwitch.ShowsCopyUrlButton, AppearanceSwitch.OpensNewTabAtField
         ],
         choices: (appearance, standard) => appearance with { Address = appearance.Address with { Display = standard.Address.Display } });
 

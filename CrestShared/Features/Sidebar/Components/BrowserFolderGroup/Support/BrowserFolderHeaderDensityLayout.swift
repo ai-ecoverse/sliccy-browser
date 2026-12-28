@@ -28,7 +28,7 @@ private struct BrowserFolderHeaderDensityLayout: ViewModifier {
     let leadingInset: CGFloat
     let trailingInset: CGFloat
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
+    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabSize }
 
     func body(content: Content) -> some View {
         let rowHeight = BrowserSidebarDensity(dynamicTypeSize.isAccessibilitySize ? max(1, tabScale) : tabScale)

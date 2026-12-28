@@ -316,7 +316,7 @@ internal sealed partial class InstalledBrowser {
         List<ImportSpaceExtensions> extensions = [];
         List<ImportLeftOut> leftOut = [];
         foreach (var profile in profiles) {
-            int room = BrowserDataFile.MaximumSpaces - spaces.Count;
+            int room = SessionState.MaximumSpaces - spaces.Count;
             if (Source.NamesItsSpaces) {
                 if (profile.SessionPath is not { } path) continue;
                 IReadOnlyList<SessionDraft> drafts;

@@ -1,14 +1,11 @@
 #!/usr/bin/env python3
-"""Behavioral coverage for interrupted GitHub Release publication recovery."""
+"""Behavioral coverage for resolving what a channel last published."""
 
 from __future__ import annotations
 
-import hashlib
 import importlib.util
-import json
 import pathlib
 import sys
-import tempfile
 import unittest
 
 
@@ -52,94 +49,6 @@ class PublishedReleaseResolutionTests(unittest.TestCase):
         commit = self.resolver.published_commit_prefix(appcast, "development")
 
         self.assertEqual(commit, "3e67cd3")
-
-
-class FakeGitHub:
-    def __init__(self, asset_name: str, asset_size: int, asset_digest: str) -> None:
-        self.asset_name = asset_name
-        self.asset_size = asset_size
-        self.asset_digest = asset_digest
-        self.assets: list[dict[str, object]] = []
-        self.commands: list[tuple[str, ...]] = []
-        self.delete_failures_remaining = 0
-        self.upload_failures_remaining = 0
-        self.next_asset_id = 100
-
-    def run(self, arguments: list[str]) -> str:
-        self.commands.append(tuple(arguments))
-        if arguments[:2] == ["api", "repos/crest-browser/Crest/releases/tags/development"]:
-            return json.dumps({"id": 42})
-        if arguments[:3] == ["api", "--paginate", "--slurp"]:
-            return json.dumps([self.assets])
-        if arguments[:2] == ["api", "--method"]:
-            asset_id = int(arguments[-1].rsplit("/", 1)[-1])
-            self.assets = [asset for asset in self.assets if asset["id"] != asset_id]
-            if self.delete_failures_remaining:
-                self.delete_failures_remaining -= 1
-                raise RuntimeError("HTTP 503")
-            return ""
-        if arguments[:2] == ["release", "upload"]:
-            self.next_asset_id += 1
-            state = "uploaded"
-            digest: str | None = self.asset_digest
-            if self.upload_failures_remaining:
-                self.upload_failures_remaining -= 1
-                state = "starter"
-                digest = None
-            self.assets.append(
-                {
-                    "id": self.next_asset_id,
-                    "name": self.asset_name,
-                    "state": state,
-                    "size": self.asset_size,
-                    "digest": digest,
-                }
-            )
-            if state == "starter":
-                raise RuntimeError("HTTP 503")
-            return ""
-        raise AssertionError(f"Unexpected gh command: {arguments}")
-
-
-class ReleaseAssetRecoveryTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.reconciler = load_script_module("reconcile_release_assets", ".config/mise/tasks/release/reconcile-assets.py",
-        )
-
-    def make_asset(self, directory: pathlib.Path) -> tuple[pathlib.Path, FakeGitHub]:
-        asset = directory / "Installer-Crest-0.4.0-development-test-arm64.dmg"
-        asset.write_bytes(b"notarized crest installer")
-        digest = f"sha256:{hashlib.sha256(asset.read_bytes()).hexdigest()}"
-        github = FakeGitHub(asset.name, asset.stat().st_size, digest)
-        return asset, github
-
-    def test_starter_asset_is_deleted_before_the_installer_is_reuploaded(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary_directory:
-            asset, github = self.make_asset(pathlib.Path(temporary_directory))
-            github.assets.append(
-                {
-                    "id": 8,
-                    "name": github.asset_name,
-                    "state": "starter",
-                    "size": github.asset_size,
-                    "digest": None,
-                }
-            )
-
-            self.reconciler.reconcile_asset(
-                repository="crest-browser/Crest",
-                release_tag="development",
-                asset_path=asset,
-                run_github=github.run,
-                sleep=lambda _: None,
-            )
-
-            self.assertEqual(github.assets[0]["state"], "uploaded")
-            self.assertEqual(github.assets[0]["digest"], github.asset_digest)
-            self.assertTrue(
-                any(command[:2] == ("api", "--method") for command in github.commands)
-            )
 
 
 if __name__ == "__main__":

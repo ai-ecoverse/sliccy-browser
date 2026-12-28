@@ -6,8 +6,8 @@ namespace CrestCore.Contracts;
 public sealed record PrepareToClosePages(Guid RequestId, IReadOnlyList<Guid> PageIds) : CloseIntent(RequestId) {
     #region Actions - Closing
 
-    internal override void Apply(ClosePreparations preparations, ChangeFeed changes, Action<Engine, EngineCommand> issue) =>
-        preparations.Start(RequestId, quits: false, PageIds, changes, issue);
+    internal override void Apply(ClosePreparations preparations, CoreTurn turn) =>
+        preparations.Start(RequestId, quits: false, PageIds, turn);
 
     #endregion
 }

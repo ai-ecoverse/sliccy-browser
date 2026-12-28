@@ -24,7 +24,7 @@ internal static partial class StoredSessionCodec {
     /// build raises when it adds a synced field the stored session keeps. A
     /// session an earlier build saved could not hold a field added since, which
     /// the journal's record of it kept instead; see `SyncPayload.AddedField`.
-    internal const int SyncedFieldsVersion = 1;
+    internal const int SyncedFieldsVersion = 2;
 
     /// The stored member names, shared by every record that uses one.
     internal static class Key {
@@ -53,6 +53,8 @@ internal static partial class StoredSessionCodec {
         public const string ChargeWeight = "chargeWeight";
         public const string ChecksSpelling = "checksSpelling";
         public const string CollapseModifiedAt = "collapseModifiedAt";
+        public const string CompactModifiedAt = "compactModifiedAt";
+        public const string IconCollapseModifiedAt = "iconCollapseModifiedAt";
         public const string Color = "color";
         public const string ColorGradients = "colorGradients";
         public const string Colors = "colors";
@@ -97,6 +99,8 @@ internal static partial class StoredSessionCodec {
         public const string IconStyle = "iconStyle";
         public const string Id = "id";
         public const string IsCollapsed = "isCollapsed";
+        public const string IsCompact = "isCompact";
+        public const string IsCollapsedToIcons = "isCollapsedToIcons";
         public const string IsEnabled = "isEnabled";
         public const string IsGroup = "isGroup";
         public const string IsSavedTabsExpanded = "isSavedTabsExpanded";
@@ -112,6 +116,7 @@ internal static partial class StoredSessionCodec {
         public const string LegacySelectedSpace = "selectedSpaceID";
         public const string LegacySelectedTab = "selectedTabID";
         public const string Limit = "limit";
+        public const string LinkTabPosition = "linkTabPosition";
         public const string Location = "location";
         public const string MadeByTidy = "madeByTidy";
         public const string MembershipModifiedAt = "membershipModifiedAt";
@@ -272,6 +277,9 @@ internal static partial class StoredSessionCodec {
         long whole = Math.DivRem((date - ReferenceEpoch).Ticks, TimeSpan.TicksPerSecond, out long remainder);
         return whole + remainder / (double)TimeSpan.TicksPerSecond;
     }
+
+    /// `date` as the session stores it, so the next load reads the same value.
+    internal static DateTimeOffset Stamp(DateTimeOffset date) => Date(Seconds(date));
 
     /// An edit clock. One the domain wrote is whole milliseconds and takes Swift's
     /// own arithmetic, so both sides agree to the bit and repair cannot invent an

@@ -4,6 +4,7 @@
     import { DesignLayout, SidebarWidgetAction as Actions, type SidebarWidgetAction } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import type { Session } from "../../Session";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import AppIcon from "../AppIcon.svelte";
@@ -52,8 +53,8 @@
                         type="button"
                         class={["widget-icon chrome-button", placement, action.isProminent && "prominent"]}
                         aria-label={label}
-                        title={action.help}
                         onclick={() => model.perform(selected, action)}
+                        {@attach CommandTooltip.of(() => ({ title: action.help }))}
                     >
                         <SymbolIcon name={action.symbol} role={glyphs.compactControl} />
                     </button>
@@ -67,8 +68,8 @@
                         class="widget-title owner"
                         type="button"
                         aria-label={media.ownerLabel}
-                        title={Actions.showTab.title}
                         onclick={() => model.perform(selected, Actions.showTab)}
+                        {@attach CommandTooltip.of(() => ({ title: Actions.showTab.title }))}
                     >
                         {media.ownerTitle}
                     </button>
@@ -76,8 +77,8 @@
                         class="media-identity"
                         type="button"
                         aria-label={media.mediaLabel}
-                        title={Actions.showTab.title}
                         onclick={() => model.perform(selected, Actions.showTab)}
+                        {@attach CommandTooltip.of(() => ({ title: Actions.showTab.title }))}
                     >
                         <span class="media-artwork" aria-hidden="true">
                             {#if model.artworkUrl}
@@ -97,8 +98,8 @@
                                 type="button"
                                 class="chrome-button widget-icon favicon"
                                 aria-label={media.mediaLabel}
-                                title={Actions.showTab.title}
                                 onclick={() => model.perform(selected, Actions.showTab)}
+                                {@attach CommandTooltip.of(() => ({ title: Actions.showTab.title }))}
                             >
                                 {#if model.favicon(media)}
                                     <img src={model.favicon(media)} alt="" />
@@ -134,8 +135,8 @@
                                         type="button"
                                         class="update-release-notes"
                                         aria-label={notes.accessibilityLabel}
-                                        title={notes.help}
                                         onclick={() => model.perform(selected, notes)}
+                                        {@attach CommandTooltip.of(() => ({ title: notes.help }))}
                                     >
                                         {notes.title}
                                     </button>
@@ -159,8 +160,8 @@
                                         type="button"
                                         class={["crest-capsule-button", action === primary ? "primary" : "secondary"]}
                                         aria-label={action.accessibilityLabel}
-                                        title={action.help}
                                         onclick={() => model.perform(selected, action)}
+                                        {@attach CommandTooltip.of(() => ({ title: action.help }))}
                                     >
                                         <SymbolIcon name={action.symbol} role={glyphs.compactControl} />
                                         <span>{action.title}</span>
@@ -358,9 +359,11 @@
         align-items: center;
     }
 
+    /* From left to right whichever way the interface reads. */
     .media-playback {
         grid-column: 2;
         display: flex;
+        direction: ltr;
         align-items: center;
         gap: var(--crest-space-small);
     }
@@ -371,7 +374,6 @@
     }
 
     .update-card {
-        --update-accent: light-dark(rgb(var(--crest-accent-light)), rgb(var(--crest-accent-dark)));
         position: relative;
         display: flex;
         flex-direction: column;
@@ -416,7 +418,7 @@
         justify-self: start;
         padding: 0;
         border-radius: var(--crest-radius-compact);
-        color: light-dark(rgb(var(--crest-accent-text-light)), rgb(var(--crest-accent-text-dark)));
+        color: var(--crest-accent-text);
         font: var(--crest-type-metadata);
         font-weight: 500;
         text-align: start;
@@ -445,11 +447,11 @@
 
     .update-progress::-webkit-progress-value {
         border-radius: inherit;
-        background: var(--update-accent);
+        background: var(--crest-accent);
     }
 
     .update-activity {
-        --download-progress-ink: var(--update-accent);
+        --download-progress-ink: var(--crest-accent);
         display: flex;
         align-items: center;
         gap: var(--crest-space-small);

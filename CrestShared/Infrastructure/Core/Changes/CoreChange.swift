@@ -2,37 +2,37 @@ import Foundation
 
 // MARK: - Types
 
+/// A batch changed which Spaces may show notifications: a Space locked, went
+/// away, or changed its permission choices.
+struct NotificationAccessChanged: FollowedEvent {}
+
 /// What one batch of changes tells those who follow it, which `CrestCore`
 /// hands them once `state` has applied the whole batch. Each change notes
 /// itself here as it applies.
 struct CoreChangeBatch {
     /// The navigations and icons the core recorded from pages' reports.
     var pageRecords = Engines.PageRecords()
+    /// The appearance the batch left.
     var deviceAppearance: DeviceAppearance?
-    var permissionChanges: [SitePermissionsChanged] = []
-    /// The site zoom each profile keeps that the batch changed.
-    var siteZoomChanges: [SiteZoomChanged] = []
-    /// The questions the core asks the person, and each one that settles.
-    var prompts: [any CorePromptChange] = []
-    var downloads: [DownloadState] = []
-    var startedDownloads: [DownloadStarted] = []
-    var unloadedPages: [PageUnloaded] = []
-    var putAwayPages: [TabPagePutAway] = []
     /// The pages whose engine the batch changed.
     var movedPages: [UUID] = []
-    var rehostedPages: [PageRehosted] = []
-    var adoptedPages: [OfferedPageAdopted] = []
-    /// The tabs each window's commands opened.
-    var openedTabs: [TabsOpened] = []
-    var broughtForward: [WindowBroughtForward] = []
-    var adoptedWindows: [OfferedWindowAdopted] = []
-    var closedTransientPages: [TransientPageClosed] = []
-    var closesReady: [CloseReady] = []
-    var dataDeleted: [DataDeleted] = []
-    var websiteDataRead: [WebsiteDataRead] = []
-    /// Whether the batch changed which Spaces may show notifications: a Space
-    /// locked, went away, or changed its permission choices.
     var notificationAccessChanged = false
+    /// The events told one by one, in order, by their type.
+    private var events: [ObjectIdentifier: [Any]] = [:]
+
+    /// Whether every event noted was taken.
+    var isTold: Bool { events.isEmpty }
+
+    /// Notes an event for those who hear its `kind`.
+    mutating func note<Event>(_ event: Event, as kind: Event.Type) {
+        events[ObjectIdentifier(kind), default: []].append(event)
+    }
+
+    /// Takes out the events of one kind, in the order they were noted.
+    mutating func take<Event>(_ kind: Event.Type) -> [Event] {
+        guard !events.isEmpty else { return [] }
+        return events.removeValue(forKey: ObjectIdentifier(kind))?.compactMap { $0 as? Event } ?? []
+    }
 }
 
 /// A change the core published. It applies itself to the read model, and it

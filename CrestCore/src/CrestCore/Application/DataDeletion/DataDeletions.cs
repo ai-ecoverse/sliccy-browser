@@ -1,5 +1,4 @@
 using CrestCore.Contracts;
-using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
@@ -11,7 +10,7 @@ namespace CrestCore.Application;
 /// profile whose data this run erased may finish its Space's deletion; a
 /// relaunch erases it again before that deletion finishes. Nothing here is
 /// saved.
-internal sealed class DataDeletions(Engines engines, IIdSource ids, IClock clock) {
+internal sealed class DataDeletions(Engines engines) {
     #region Types
 
     /// One deletion, until every engine asked has answered.
@@ -38,26 +37,22 @@ internal sealed class DataDeletions(Engines engines, IIdSource ids, IClock clock
     /// The profiles whose data this run erased in full.
     internal HashSet<Guid> ErasedProfiles => erasedProfiles;
 
-    /// The time a deletion's range ends at.
-    internal IClock Clock => clock;
-
     #endregion
 
     #region Actions - Intents
 
     /// Runs one data deletion intent, handing each engine its part.
-    public void Handle(DataDeletionIntent intent, ChangeFeed changes, Action<Engine, EngineCommand> issue) => intent.Apply(this, changes, issue);
+    public void Handle(DataDeletionIntent intent, CoreTurn turn) => intent.Apply(this, turn);
 
     /// Asks every registered engine for its part of `deletion`.
-    internal void Start(Deletion deletion, Func<Guid, EngineCommand> erasing, ChangeFeed changes,
-        Action<Engine, EngineCommand> issue) {
+    internal void Start(Deletion deletion, Func<Guid, EngineCommand> erasing, CoreTurn turn) {
         foreach (var engine in engines.All) {
-            var erasure = ids.Next();
+            var erasure = turn.Ids.Next();
             deletion.Waiting[erasure] = engine;
             byErasure[erasure] = deletion;
-            issue(engine, erasing(erasure));
+            turn.Issue(engine, erasing(erasure));
         }
-        if (deletion.Waiting.Count == 0) Finish(deletion, changes);
+        if (deletion.Waiting.Count == 0) Finish(deletion, turn.Changes);
     }
 
     #endregion

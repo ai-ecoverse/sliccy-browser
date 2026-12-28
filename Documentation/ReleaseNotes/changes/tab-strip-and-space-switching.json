@@ -1,0 +1,28 @@
+{
+  "entries": [
+    {
+      "id": "space-switch-one-motion",
+      "category": "fixed",
+      "message": "Switching Spaces no longer flashes a widget placeholder or holds the old Space's tabs in place while its colors change. Everything slides together.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "tab-strip-folder-open-tabs",
+      "category": "improved",
+      "message": "A closed folder in the tab strip keeps showing its open tabs beside its name, as it does in the sidebar.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "tab-strip-middle-click",
+      "category": "fixed",
+      "message": "Middle-clicking a tab in the tab strip closes it, or unloads it when it is saved, as in the sidebar.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

@@ -12,13 +12,8 @@ internal sealed class UpdateRules {
 
     /// Whether Crest checks for and installs its own updates on this platform,
     /// as the Mac and Windows do; on iPhone and iPad, the App Store and
-    /// TestFlight deliver updates. The core's own rule, which no platform reads.
+    /// TestFlight deliver updates.
     internal bool SupportsSoftwareUpdates { get; }
-
-    /// Whether About links to this build's release notes on Crest's site,
-    /// where the platform ships a release-notes channel. The core's own rule,
-    /// which no platform reads.
-    internal bool SupportsReleaseNotes { get; }
 
     /// Whether the first window of a launch that follows an update opens the
     /// release's notes, as the Mac and Windows do. On iPhone and iPad, the App
@@ -28,20 +23,12 @@ internal sealed class UpdateRules {
 
     /// Whether the updater forgets the channel the person chose when a build
     /// packaged for another channel replaces the one they chose it in, and
-    /// follows the new build's channel, as the Mac's
-    /// `BrowserSoftwareUpdateService.launchChannel` does
-    /// (BrowserSoftwareUpdateService.swift:155-178). Windows follows the Mac;
-    /// iPhone and iPad have no updater (`SupportsSoftwareUpdates`). The core's
-    /// own rule, which no platform reads.
+    /// follows the new build's channel.
     internal bool ResetsChannelWhenRepackaged { get; }
 
-    /// Whether the updater refuses a release whose shown version is not
-    /// newer than the running one's, where both spell comparable versions,
-    /// even when its build number is greater, as the Mac's
-    /// `BrowserSoftwareUpdateUserDriver.isNewerThanRunning` refuses a stale
-    /// offer (BrowserSoftwareUpdateUserDriver.swift:350-358). Windows follows
-    /// the Mac; iPhone and iPad have no updater. The core's own rule, which no
-    /// platform reads.
+    /// Whether the updater refuses a release whose shown version is not newer
+    /// than the running one's, where both spell comparable versions, even when
+    /// its build number is greater.
     internal bool RefusesOlderDisplayedVersion { get; }
 
     private string ReleasePagePlatform { get; }
@@ -55,7 +42,6 @@ internal sealed class UpdateRules {
     /// Sets the rules for one platform.
     internal UpdateRules(
         bool supportsSoftwareUpdates,
-        bool supportsReleaseNotes,
         bool opensReleaseNotesAfterUpdate,
         bool resetsChannelWhenRepackaged,
         bool refusesOlderDisplayedVersion,
@@ -63,7 +49,6 @@ internal sealed class UpdateRules {
         ReleasePageChannel defaultReleasePageChannel,
         IReadOnlyList<ReleasePageChannel> releasePageChannels) {
         SupportsSoftwareUpdates = supportsSoftwareUpdates;
-        SupportsReleaseNotes = supportsReleaseNotes;
         OpensReleaseNotesAfterUpdate = opensReleaseNotesAfterUpdate;
         ResetsChannelWhenRepackaged = resetsChannelWhenRepackaged;
         RefusesOlderDisplayedVersion = refusesOlderDisplayedVersion;

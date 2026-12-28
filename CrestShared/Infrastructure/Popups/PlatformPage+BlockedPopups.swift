@@ -50,6 +50,10 @@ extension BrowserPlatformPage {
         blockedPopupState = nextState
     }
 
+    /// The person closed the card over the page that offered to allow the
+    /// blocked site's pop-ups.
+    func closeBlockedPopupCard() { blockedPopupState.closeCard() }
+
     /// Allows the blocked site's pop-ups from now on, in the page's Space.
     /// Given the origin a control showed, it allows them only while the
     /// notice is still that site's.

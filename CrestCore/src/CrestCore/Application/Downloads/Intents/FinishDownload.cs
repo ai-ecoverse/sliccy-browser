@@ -7,7 +7,7 @@ public sealed record FinishDownload(Guid DownloadId, long? FinalByteCount) : Dow
     #region Actions - Downloads
 
     internal override void Apply(Downloads downloads, ChangeFeed changes) =>
-        downloads.Updated(downloads.Ledger.Finish(DownloadId, FinalByteCount), changes);
+        downloads.Finished(downloads.Ledger.Finish(DownloadId, FinalByteCount), changes);
 
     #endregion
 }

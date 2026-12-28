@@ -7,7 +7,7 @@ struct BrowserSpaceGroupSharingNote: View {
     let spaceID: UUID?
 
     var body: some View {
-        if let space = spaceID.flatMap({ browser.spaceModel($0) }), browser.groupMembers(of: space).count > 1 {
+        if let space = spaceID.flatMap({ browser.spaceModel($0) }), space.groupMembers.count > 1 {
             Section {
             } footer: {
                 Text("Shared by \(browser.primary(of: space).settings.name)’s Sub-Spaces.").crestFormFootnote()

@@ -11,39 +11,24 @@ namespace CrestCore.Application;
 public sealed record NativeSyncSessionTransition {
     #region Variables
 
-    private readonly JsonObject? legacyLocal;
-
     public NativeSyncJournal Journal { get; }
     internal SessionState Session { get; }
     internal IReadOnlyList<NativeSessionMaintenance.TabOrigin> Origins { get; }
-
-    /// The legacy native checkpoint answer, encoded only when the caller needs
-    /// that boundary. In-process convergence uses Session and Origins directly.
-    public JsonObject Materialization => NativeSyncCheckpointCodec.Encode(Session, Origins, legacyLocal);
 
     #endregion
 
     #region Constructors
 
     private NativeSyncSessionTransition(NativeSyncJournal journal, SessionState session,
-        IReadOnlyList<NativeSessionMaintenance.TabOrigin> origins, JsonObject? legacyLocal = null) {
+        IReadOnlyList<NativeSessionMaintenance.TabOrigin> origins) {
         Journal = journal;
         Session = session;
         Origins = origins;
-        this.legacyLocal = legacyLocal;
     }
 
     #endregion
 
     #region Actions - Sync
-
-    internal static NativeSyncSessionTransition Prepare(NativeSyncJournal journal, JsonObject local, JsonArray incoming,
-        bool replacing, double now, JsonObject? emptySpace, SpaceAccessAuthority? access, IIdSource? ids,
-        IReadOnlyDictionary<string, SyncDeletionReason>? removals = null, IReadOnlySet<string>? emptied = null) {
-        var prepared = Prepare(journal, StoredSessionCodec.DecodeSession(local), incoming, replacing, StoredSessionCodec.Date(now),
-            emptySpace is null ? null : StoredSessionCodec.DecodeSpace(emptySpace), access, ids ?? new SystemIdSource(), removals, emptied);
-        return new(prepared.Journal, prepared.Session, prepared.Origins, local.DeepClone().AsObject());
-    }
 
     /// Stage local edits, accept incoming records, materialize and repair a typed
     /// session, retaining local deletion work and device preferences throughout.
@@ -55,7 +40,7 @@ public sealed record NativeSyncSessionTransition {
         if (!replacing && local.DisposableSeedMarker is null)
             next = next.Stage(local, SyncDeletionReason.Superseded, seconds, removals, emptied);
         next = replacing ? next.Replace(incoming) : next.Merge(incoming, seconds);
-        var records = NativeSyncEvaluator.ReconcileRecords(next.Records).Select(SyncSessionRecord.Read).ToArray();
+        var records = NativeSyncEvaluator.Reconcile(next.Records).Select(SyncSessionRecord.Read).ToArray();
         // Only accepted explicit Space tombstones authorize erasing a local
         // profile. Cleanup remains pending until that device acknowledges it.
         var pending = local.SpaceDeletions.ToList();
@@ -106,5 +91,4 @@ public sealed record NativeSyncSessionTransition {
     }
 
     #endregion
-
 }

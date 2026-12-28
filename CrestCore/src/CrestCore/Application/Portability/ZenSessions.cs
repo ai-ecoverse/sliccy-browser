@@ -158,7 +158,7 @@ internal static class ZenSessions {
             var space = spaces[index];
             if (ImportJson.Object(space) is null || ImportJson.Text(ImportJson.Member(space, "uuid")) is not { } workspace) continue;
             string name = ImportJson.Text(ImportJson.Member(space, "name")) ?? $"Zen Space {index + 1}";
-            if (drafts.Count >= BrowserDataFile.MaximumSpaces) {
+            if (drafts.Count >= SessionState.MaximumSpaces) {
                 drafts.Add(new SessionDraft(index + 1, name, [], []));
                 continue;
             }

@@ -14,7 +14,7 @@ struct BrowserDownloadFeedbackEvent: Identifiable, Equatable, @unchecked Sendabl
     let id: UUID
     let profileID: UUID
     let spaceID: UUID
-    let filename: String
+    let fileKind: DownloadFileKind
     let source: BrowserDownloadFeedbackSource
 
     // MARK: - Actions - Showing

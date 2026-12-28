@@ -3,9 +3,11 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.ImportFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class InstalledImportTests {
     #region Actions - Installed Imports
 
     [Theory]

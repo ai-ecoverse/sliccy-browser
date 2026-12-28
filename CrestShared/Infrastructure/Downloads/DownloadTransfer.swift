@@ -1,6 +1,19 @@
 import Foundation
 
 enum BrowserDownloadTransfer {
+    /// Crest's own folder for files still downloading, made when it is missing.
+    static var stagingDirectory: URL {
+        get throws {
+            let directory = try FileManager.default.url(
+                for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+            )
+            .appendingPathComponent(ProductIdentity.storageDirectoryName, isDirectory: true)
+            .appendingPathComponent("Download Staging", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            return directory
+        }
+    }
+
     static func stagingURL(
         itemID: UUID,
         suggestedFilename: String,

@@ -1,5 +1,6 @@
 import type { SpaceState } from "@crest/contracts";
 
+import { CarryMenus } from "../core/CarryMenus";
 import { SpecialKey } from "../core/SpecialKey";
 import { PointerHold } from "../shell/PointerHold";
 import type { SpacePager } from "./SpacePager";
@@ -45,9 +46,9 @@ interface SpaceDrag {
 
 /**
  * Temporary horizontal drag reordering for Space crests in the Space switcher,
- * matching the Mac's `CrestSpacePickerReordering` and `CrestSpaceIconPicker`:
- * lifts the dragged crest, displaces neighbors, autoscrolls near lane edges,
- * and commits the new Space order on release.
+ * which the Mac's `CrestSpaceIconPicker` does without: lifts the dragged crest,
+ * displaces neighbors, autoscrolls near lane edges, and commits the new Space
+ * order on release.
  */
 export class SpacePickerReordering {
     // #region Static Variables
@@ -80,6 +81,7 @@ export class SpacePickerReordering {
     // #region Variables
 
     private readonly host: SpacePickerReorderingHost;
+    private readonly menus = new CarryMenus(() => this.active !== null);
     private active = $state.raw<SpaceDrag | null>(null);
     private quietUntil = 0;
     private stopTracking: (() => void) | null = null;
@@ -113,7 +115,7 @@ export class SpacePickerReordering {
         return this.active?.sourceId === spaceId;
     }
 
-    /** How far `spaceId` moves during an active drag, matching `CrestSpacePickerReordering.offset`. */
+    /** How far `spaceId` moves during an active drag. */
     public offsetOf(spaceId: string): SpaceDragOffset {
         const drag = this.active;
         if (!drag) return SpacePickerReordering.zeroOffset;
@@ -166,6 +168,7 @@ export class SpacePickerReordering {
         let scrollTranslation = 0;
         let boxes = new Map<string, SegmentBox>();
         let releaseHold: (() => void) | null = null;
+        const menus = this.menus;
         let scrollFrame: number | null = null;
 
         const update = (): void => {
@@ -239,6 +242,11 @@ export class SpacePickerReordering {
 
         const onMove = (move: PointerEvent): void => {
             if (move.pointerId !== pointerId) return;
+            // Let go with another button still down, which reaches the window as a move.
+            if (move.button === 0) {
+                onUp(move);
+                return;
+            }
             pointerX = move.clientX;
             pointerY = move.clientY;
             if (!lifted) {
@@ -277,6 +285,7 @@ export class SpacePickerReordering {
             window.removeEventListener("pointerup", onUp);
             window.removeEventListener("pointercancel", onCancel);
             window.removeEventListener("keydown", onKeyDown, true);
+            menus.rest();
             if (scrollFrame !== null) {
                 cancelAnimationFrame(scrollFrame);
                 scrollFrame = null;
@@ -289,6 +298,7 @@ export class SpacePickerReordering {
         };
 
         this.stopTracking = cleanup;
+        menus.watch();
         window.addEventListener("pointermove", onMove);
         window.addEventListener("pointerup", onUp);
         window.addEventListener("pointercancel", onCancel);
@@ -319,7 +329,7 @@ export class SpacePickerReordering {
         return boxes;
     }
 
-    /** Horizontal lane scroll near its edges, matching `CrestSpacePickerReordering.autoscrollStep`. */
+    /** Horizontal lane scroll near its edges. */
     private autoscrollStep(pointerX: number, pointerY: number, viewport: DOMRect): number {
         if (viewport.width <= 0 || viewport.height <= 0) return 0;
         if (

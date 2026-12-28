@@ -61,8 +61,8 @@ export class SidebarElements {
         if (!row || !list?.clientHeight || !row.getClientRects().length) return;
         const viewport = list.getBoundingClientRect();
         const bounds = row.getBoundingClientRect();
-        const offset =
-            bounds.top < viewport.top ? bounds.top - viewport.top : Math.max(0, bounds.bottom - viewport.bottom);
+        const bottom = viewport.bottom - parseFloat(getComputedStyle(list).scrollPaddingBottom);
+        const offset = bounds.top < viewport.top ? bounds.top - viewport.top : Math.max(0, bounds.bottom - bottom);
         if (offset) list.scrollBy({ top: offset, behavior: "instant" });
     }
 

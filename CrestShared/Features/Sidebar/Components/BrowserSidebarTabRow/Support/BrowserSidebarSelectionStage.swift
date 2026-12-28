@@ -21,6 +21,10 @@ final class BrowserSidebarSelectionStage {
         #if os(macOS)
             /// The accent last read by the pin, including a late favicon.
             @ObservationIgnored var tileAccent: Color?
+            /// The corner radius the pin's tile wears where it wears one of
+            /// its own, as a line of pins outside the sidebar does, or nil
+            /// for the sidebar's.
+            @ObservationIgnored var tileCornerRadius: CGFloat?
         #endif
     }
 
@@ -64,6 +68,10 @@ final class BrowserSidebarSelectionStage {
     var rowDidEndRenaming: ((UUID) -> Void)?
     /// The tab whose row shows its rename field, unobserved.
     private(set) var renamingTabID: UUID?
+    /// The list that last took the stage, which alone lets the tiles go: a
+    /// list that comes back for the Space can take it before the one it
+    /// replaces lets go.
+    private weak var holder: AnyObject?
 
     // MARK: - Actions - Reading
 
@@ -88,9 +96,19 @@ final class BrowserSidebarSelectionStage {
         return shownElsewhere.contains(tabID) ? .selected : look
     }
 
+    /// Whether a list leads the pinned tiles, moving the selection to and
+    /// from them itself. Reading it observes whether one does.
+    var leadsTiles: Bool { tiles.shownElsewhere != nil }
+
     #if os(macOS)
         func tileAccent(of tabID: UUID) -> Color? {
             rows[tabID]?.tileAccent
+        }
+
+        /// The corner radius the tile of `tabID` wears, where it wears one
+        /// of its own, so the selection lands on it in its shape.
+        func tileCornerRadius(of tabID: UUID) -> CGFloat? {
+            rows[tabID]?.tileCornerRadius
         }
     #endif
 
@@ -116,12 +134,27 @@ final class BrowserSidebarSelectionStage {
         tiles.shownElsewhere = shownElsewhere
     }
 
+    /// Has `holder` move the selection on the stage from now on.
+    func take(by holder: AnyObject) {
+        self.holder = holder
+    }
+
+    /// Whether `holder` was the last to take the stage.
+    func isHeld(by holder: AnyObject) -> Bool {
+        self.holder === holder
+    }
+
     #if os(macOS)
         func recordAccent(_ accent: Color, of tabID: UUID) {
             let row = row(of: tabID)
             guard row.tileAccent != accent else { return }
             row.tileAccent = accent
             tileAccentDidChange?(tabID)
+        }
+
+        /// The tile of `tabID` wears `cornerRadius`, or the sidebar's for nil.
+        func recordCornerRadius(_ cornerRadius: CGFloat?, of tabID: UUID) {
+            row(of: tabID).tileCornerRadius = cornerRadius
         }
     #endif
 

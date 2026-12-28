@@ -40,6 +40,7 @@ struct BrowserClearBrowsingDataSection: View {
                 Button("Clear…", role: .destructive) { confirmsClear = true }
                     .disabled(categories.isEmpty || isClearing)
             }
+            .crestFormRowButtons()
         }
         .confirmationDialog(
             "Clear browsing data in “\(space.settings.name)”?", isPresented: $confirmsClear, titleVisibility: .visible

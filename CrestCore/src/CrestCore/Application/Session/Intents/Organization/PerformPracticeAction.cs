@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 /// shown tab. Refused with `UnknownWorkspace` when the workspace is not a
 /// practice workspace, `UnknownSpace` when its practice Space is missing,
 /// `UnknownTab` when a required practice tab is gone, or the underlying edit's
-/// refusal such as `NoCurrentTabs` or `AlreadyInSplit`.
+/// refusal such as `NoCurrentTabs`.
 public sealed record PerformPracticeAction(Guid WorkspaceId, Guid WindowId, PracticeAction Action)
     : SessionIntent(WorkspaceId) {
     #region Actions - Session

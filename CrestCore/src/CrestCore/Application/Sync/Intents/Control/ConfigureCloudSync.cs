@@ -10,7 +10,7 @@ public sealed record ConfigureCloudSync(bool CanReachCloud) : CloudSyncControlIn
     internal override List<CloudSyncStep> Steps(CloudSyncControl control) {
         control.IsEnabled = control.Transport.Device.SyncsWithICloud;
         control.CanReachCloud = CanReachCloud;
-        control.Phase = control.IsEnabled ? CloudSyncPhase.Checking : CloudSyncPhase.Disabled;
+        control.Rest();
         return [];
     }
 

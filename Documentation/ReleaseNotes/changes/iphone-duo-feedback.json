@@ -1,0 +1,36 @@
+{
+  "entries": [
+    {
+      "id": "iphone-duo-feedback-fixes",
+      "category": "fixed",
+      "message": "On an open iPhone Duo, the Spaces stay on the left, the sidebar starts closer to the top corner, a page without a window border keeps its rounded corners, and cards in Settings have the same margin on both sides.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "touch-layout-remove-now-playing",
+      "category": "improved",
+      "message": "Customize Layout on iPad and an open iPhone Duo can remove Now Playing, and its Undo and Redo buttons are smaller and further apart.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "selected-tab-glow-while-zooming",
+      "category": "fixed",
+      "message": "The selected tab's glow is whole as a page shrinks back into the tab list, and no longer appears only at the end.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "touch-unsaved-page-question",
+      "category": "fixed",
+      "message": "iPhone and iPad ask before closing a page with text or changes that are not saved.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

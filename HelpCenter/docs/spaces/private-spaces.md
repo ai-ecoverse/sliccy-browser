@@ -13,7 +13,7 @@ import HelpVideo from '@site/src/components/HelpVideo';
 
 Open a private window with **New Private Window** (**Shift-Command-N**) when the browsing session should not become part of normal durable browser state.
 
-Private Spaces use non-persistent website storage. They do not write normal history or participate in ordinary Crest sync. Closing the private session discards its transient pages and website data.
+Private Spaces use non-persistent website storage. They do not write normal history or participate in ordinary Crest sync. Closing the private session discards its transient pages and website data. On iPhone and iPad, the pictures of pages on tab cards are never saved to the device for a private window, or for a Space that asks for authentication.
 
 ## Lock a Space instead
 

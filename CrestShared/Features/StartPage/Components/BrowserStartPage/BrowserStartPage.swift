@@ -22,12 +22,6 @@ struct BrowserStartPage: View {
     let isPrivateBrowsing: Bool
     let selectedTabID: UUID?
     let isSourceAvailable: (BrowserTabRuntimeAssignment) -> Bool
-    let selectTab:
-        (
-            BrowserTabRuntimeAssignment,
-            BrowserTabRuntimeAssignment
-        ) -> Bool
-    let openURL: (BrowserTabRuntimeAssignment, URL) -> Bool
     let isCommandPaletteObscured: Bool
     let layout: BrowserStartPageLayout
     /// Bumped by a shell whose address field asks the palette to take focus
@@ -65,11 +59,12 @@ struct BrowserStartPage: View {
         if layout.scrollsContent {
             GeometryReader { viewport in
                 ScrollView {
-                    BrowserStartPageStack(page: self)
+                    BrowserStartPageStack(page: self, width: viewport.size.width)
                         .frame(maxWidth: .infinity)
-                        .frame(minHeight: viewport.size.height, alignment: .top)
+                        .frame(minHeight: viewport.size.height, alignment: layout.alignment)
                         .background { editingDismissal }
                 }
+                .scrollBounceBehavior(layout.alwaysBounces ? .automatic : .basedOnSize)
                 #if !os(visionOS)
                     .scrollDismissesKeyboard(.interactively)
                 #endif

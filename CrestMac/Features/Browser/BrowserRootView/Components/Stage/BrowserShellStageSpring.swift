@@ -93,6 +93,15 @@ struct BrowserShellStageSpring {
             settlingDuration: move.settlingDuration)
     }
 
+    /// Holds a move under way back by `delay`, so it goes on from where it
+    /// stood: for a move whose next frame came late.
+    mutating func hold(by delay: TimeInterval) {
+        guard let move else { return }
+        self.move = Move(
+            origin: move.origin, velocity: move.velocity, start: move.start + delay, spring: move.spring,
+            settlingDuration: move.settlingDuration)
+    }
+
     /// Ends a move that has settled by `time`.
     mutating func settle(at time: TimeInterval) {
         guard let move, time - move.start >= move.settlingDuration else { return }

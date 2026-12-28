@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "quick-window-locked-space",
+      "category": "fixed",
+      "message": "A Quick Window now locks together with its Space.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

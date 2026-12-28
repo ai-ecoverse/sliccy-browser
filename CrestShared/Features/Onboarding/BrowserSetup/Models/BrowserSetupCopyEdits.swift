@@ -100,7 +100,7 @@ struct BrowserSetupCopyEdits: Equatable {
                     _ = try? store.core.send(
                         MoveTab(
                             workspaceID: workspaceID, spaceID: spaceID, tabID: tabID, placement: list.place.placement,
-                            folderID: list.place.folderID, beforeTabID: after, leavesSplit: false))
+                            folderID: list.place.folderID, beforeTabID: after, leavesSplit: false, windowID: nil))
                     after = tabID
                 }
             }

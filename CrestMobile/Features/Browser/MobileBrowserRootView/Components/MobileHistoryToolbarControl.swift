@@ -9,6 +9,9 @@ import SwiftUI
 struct MobileHistoryToolbarControl: View {
     let direction: BrowserSidebarNavigationControl
     let port: BrowserSidebarNavigationPort
+    /// The rows the menu ends with where the button is a piece of the window's
+    /// own layout, or nil.
+    var ending: MobileLayoutMenuEnding?
 
     var body: some View {
         Menu {
@@ -18,6 +21,7 @@ struct MobileHistoryToolbarControl: View {
                 action: { direction.navigateToItem(port, $0) },
                 showFullHistory: port.showHistory
             )
+            ending
         } label: {
             Label {
                 Text(direction.accessibilityLabel)

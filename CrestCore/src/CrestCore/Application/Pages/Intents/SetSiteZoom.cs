@@ -11,7 +11,7 @@ namespace CrestCore.Contracts;
 public sealed record SetSiteZoom(Guid PageId, string Url, double? Factor) : PageIntent {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, PageTurn turn) {
+    internal override void Apply(Pages pages, CoreTurn turn) {
         var page = pages.Known(PageId);
         pages.Device.KeepSiteZoom(page, pages.Browsing(page), Url, Factor, turn.Changes);
     }

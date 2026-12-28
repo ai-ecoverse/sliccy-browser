@@ -22,7 +22,7 @@ struct BrowserPlatformCurrentAppIcon: View {
     private var storedCustomIcon: Data?
     /// Whether every icon keeps to one appearance, which redraws it too.
     @AppStorage(BrowserMacAppIconAssets.appearancePreferenceKey, store: BrowserMacDockTile.shared.defaults)
-    private var appearanceName = BrowserAppearanceMode.standard.name
+    private var appearanceName = AppearanceMode.system.name
     @State private var appearanceRevision = 0
     @State private var appearanceObserver: BrowserMacAppIconAppearanceObserver?
 

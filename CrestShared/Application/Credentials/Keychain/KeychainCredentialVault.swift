@@ -106,6 +106,13 @@ actor KeychainCredentialVault: CredentialVault {
         )
     }
 
+    func credentials(in spaceID: UUID) async throws -> [BrowserCredential] {
+        try await store.items(in: service(for: spaceID)).compactMap { item in
+            guard let descriptor = try? codec.descriptor(from: item, expectedSpaceID: spaceID) else { return nil }
+            return try? codec.credential(from: item, expectedID: descriptor.id, expectedSpaceID: spaceID)
+        }
+    }
+
     // MARK: - Actions - Writing
 
     func save(_ credential: BrowserCredential, in spaceID: UUID) async throws {
@@ -254,6 +261,15 @@ actor KeychainCredentialVault: CredentialVault {
         }
         guard let extras = codec.extras(from: item, expectedID: id) else {
             throw CredentialVaultError.malformedStoredCredential
+        }
+        return extras
+    }
+
+    func extras(in spaceID: UUID) async throws -> [UUID: BrowserCredentialExtras] {
+        var extras: [UUID: BrowserCredentialExtras] = [:]
+        for item in try await store.items(in: extrasService(for: spaceID)) {
+            guard let ownerID = UUID(uuidString: item.account) else { continue }
+            extras[ownerID] = extras[ownerID] ?? codec.extras(from: item, expectedID: ownerID)
         }
         return extras
     }

@@ -2,6 +2,7 @@
     import type { SiteConnectionReading } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import { GlyphReplacement } from "../../palette/CommandPalette/GlyphReplacement";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { ChromeButtonPress } from "../ChromeButtonPress";
@@ -21,9 +22,9 @@
     class={["address-security", connection.isHazardous && "insecure"]}
     disabled={!connection.reviewTitle}
     aria-label={connection.addressTitle}
-    title={connection.addressTitle}
     onclick={onReview}
     {@attach ChromeButtonPress.surface}
+    {@attach CommandTooltip.of(() => ({ title: connection.addressTitle }))}
 >
     {#key connection.addressSymbol}
         <span transition:GlyphReplacement.show aria-hidden="true">

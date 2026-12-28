@@ -19,7 +19,8 @@ struct BrowserPeekDestinationControl: View {
     }
 
     private var spaceTint: Color {
-        selectedSpace?.branding.backgroundColor.color ?? CrestBrandTheme.accent
+        guard let selectedSpace else { return CrestBrandTheme.accent }
+        return (selectedSpace.branding.colors.first ?? SpaceBranding.fallbackColor).color
     }
 
     var body: some View {

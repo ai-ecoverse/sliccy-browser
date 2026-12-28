@@ -5,7 +5,7 @@ using Xunit;
 
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class SidebarWidgetTests {
     #region Actions - Sidebar widgets
 
     [Fact]

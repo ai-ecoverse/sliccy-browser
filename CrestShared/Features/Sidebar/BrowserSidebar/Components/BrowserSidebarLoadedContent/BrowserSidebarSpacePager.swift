@@ -9,15 +9,21 @@ import SwiftUI
 /// lives here and the page arrives as a builder.
 struct BrowserSidebarSpacePager<Page: View>: View {
     let context: BrowserSidebarContext
+    /// What every page draws beyond its own Space; see
+    /// `BrowserSpacePagerPages`.
+    var pagesKey: Int? = nil
     @ViewBuilder let page: (SpaceModel, Bool) -> Page
 
     @State private var dropViewportID = UUID()
+    /// Holds `pagesKey` where the pager follows it.
+    @State private var pages = BrowserSpacePagerPages()
 
     var body: some View {
         if context.availableSpaces.isEmpty {
             ContentUnavailableView("No Spaces", systemImage: "square.grid.2x2")
         } else {
             BrowserSpacePager(
+                pages: pages,
                 spaces: context.availableSpaces,
                 selectedSpaceID: context.browser.selectedSpaceID,
                 isInteractionLocked: isInteractionLocked,
@@ -34,24 +40,20 @@ struct BrowserSidebarSpacePager<Page: View>: View {
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: BrowserSidebarReorderSpace.globalSpace)
             } action: { frame in
-                context.sidebarInteraction.sidebarReorderState.register(sidebarViewport: frame, for: dropViewportID)
+                context.sidebarInteraction.sidebarReorderState.geometry.register(
+                    sidebarViewport: frame, for: dropViewportID)
             }
             .onDisappear {
-                context.sidebarInteraction.sidebarReorderState.removeSidebarViewport(for: dropViewportID)
+                context.sidebarInteraction.sidebarReorderState.geometry.removeSidebarViewport(for: dropViewportID)
+            }
+            .onChange(of: pagesKey, initial: true) { _, key in
+                pages.key = key
             }
         }
     }
 
-    /// A drag in flight owns the horizontal axis: paging under it would move
-    /// the rows the drop is aimed at.
-    ///
-    /// The reorder state counts first, and used not to. The two drag states
-    /// answer for the pointer path, which is the only lift macOS had when this
-    /// lock was written; a touch lift runs entirely through the reorder state
-    /// and leaves both of them nil, so the pager stayed live under it. Dragging
-    /// a row to the edge of a touch shell then paged the strip and changed
-    /// Space mid-lift — a move no lifted tab can make, and one that swaps the
-    /// rows its drop was aimed at for another Space's.
+    /// Any lift in the sidebar, by pointer or touch, stops the pager: paging
+    /// under it would move the rows the drop is aimed at.
     private var isInteractionLocked: Bool {
         context.sidebarInteraction.ownsHorizontalAxis
     }

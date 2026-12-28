@@ -3,6 +3,8 @@ using System.Text.Json.Nodes;
 using CrestCore.Contracts;
 using CrestCore.Domain;
 
+using Key = CrestCore.Application.BrowserDataFile.Key;
+
 namespace CrestCore.Application;
 
 /// A tab as a Crest browser-data file keeps it: identities as the file spells
@@ -26,12 +28,12 @@ internal sealed record BrowserDataTab(Guid Id, string Title, NativeTabContent? N
     #region Actions - Reading
 
     public static BrowserDataTab Read(BrowserDataValue value) {
-        var native = value.OptionalNested("nativeContent") is { } content
-            ? new NativeTabContent(content.Text("kind"), content.OptionalIdentity("resourceID")) : null;
-        var placement = TabPlacement.Named(value.Text("placement")) ?? throw BrowserDataValue.Invalid();
-        return new(value.Identity("id"), value.Text("title"), native, value.OptionalText("url"), value.OptionalText("savedURL"),
-            value.Text("symbol"), placement, value.OptionalIdentity("folderID"), value.OptionalIdentity("splitGroupID"),
-            value.Date("lastActivatedAt"));
+        var native = value.OptionalNested(Key.NativeContent) is { } content
+            ? new NativeTabContent(content.Text(Key.Kind), content.OptionalIdentity(Key.ResourceId)) : null;
+        var placement = TabPlacement.Named(value.Text(Key.Placement)) ?? throw BrowserDataValue.Invalid();
+        return new(value.Identity(Key.Id), value.Text(Key.Title), native, value.OptionalText(Key.Url), value.OptionalText(Key.SavedUrl),
+            value.Text(Key.Symbol), placement, value.OptionalIdentity(Key.FolderId), value.OptionalIdentity(Key.SplitGroupId),
+            value.Date(Key.LastActivatedAt));
     }
 
     /// The tab a Space keeps, with its new identity and the folder and split
@@ -81,19 +83,19 @@ internal sealed record BrowserDataTab(Guid Id, string Title, NativeTabContent? N
     }
 
     public JsonObject Write() {
-        var value = new JsonObject { ["id"] = BrowserDataFile.Identity(Id), ["title"] = Title };
+        var value = new JsonObject { [Key.Id] = BrowserDataFile.Identity(Id), [Key.Title] = Title };
         if (NativeContent is { } native) {
-            var content = new JsonObject { ["kind"] = native.Kind };
-            if (native.ResourceId is { } resource) content["resourceID"] = BrowserDataFile.Identity(resource);
-            value["nativeContent"] = content;
+            var content = new JsonObject { [Key.Kind] = native.Kind };
+            if (native.ResourceId is { } resource) content[Key.ResourceId] = BrowserDataFile.Identity(resource);
+            value[Key.NativeContent] = content;
         }
-        if (Url is not null) value["url"] = Url;
-        if (SavedUrl is not null) value["savedURL"] = SavedUrl;
-        value["symbol"] = Symbol;
-        value["placement"] = Placement.Name;
-        if (FolderId is { } folder) value["folderID"] = BrowserDataFile.Identity(folder);
-        if (SplitGroupId is { } split) value["splitGroupID"] = BrowserDataFile.Identity(split);
-        value["lastActivatedAt"] = ImportDate.UnixMilliseconds(LastActivatedAt);
+        if (Url is not null) value[Key.Url] = Url;
+        if (SavedUrl is not null) value[Key.SavedUrl] = SavedUrl;
+        value[Key.Symbol] = Symbol;
+        value[Key.Placement] = Placement.Name;
+        if (FolderId is { } folder) value[Key.FolderId] = BrowserDataFile.Identity(folder);
+        if (SplitGroupId is { } split) value[Key.SplitGroupId] = BrowserDataFile.Identity(split);
+        value[Key.LastActivatedAt] = ImportDate.UnixMilliseconds(LastActivatedAt);
         return value;
     }
 

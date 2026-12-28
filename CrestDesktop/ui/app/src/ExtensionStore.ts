@@ -15,6 +15,7 @@ import {
     type SpaceState,
     type StoreInstallRequested,
     type StoreRemovalRequested,
+    TabOpening,
     TabPlacement,
     ToastNotice,
 } from "@crest/contracts";
@@ -242,8 +243,7 @@ export class ExtensionStore extends EnginePresentationResponder<Session> {
                 placement: TabPlacement.current,
                 afterTabId: null,
                 shows: true,
-                placesAsNewTab: true,
-                savesInSavedFolder: false,
+                opening: TabOpening.link,
             }),
         );
     }

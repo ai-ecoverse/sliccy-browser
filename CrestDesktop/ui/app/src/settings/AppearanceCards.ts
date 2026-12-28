@@ -1,3 +1,5 @@
+import type { Component } from "svelte";
+
 import type { Intent } from "@crest/contracts";
 
 import type { Session } from "../Session";
@@ -5,14 +7,12 @@ import { RadioNavigation } from "./controls/RadioNavigation";
 
 // #region Types
 
-/** One card of an Appearance choice: its title, whether it is chosen, what its window draws, and the intent it sends. */
+/** One card of an Appearance choice: its title, what it says of itself, whether it is chosen, and the intent it sends. */
 export interface AppearanceCard {
     readonly title: string;
+    /** What the choice does, in a few words, where the title leaves it open. */
+    readonly note: string | null;
     readonly isChosen: boolean;
-    /** Whether the card's window carries the address bar along its page's top, rather than in its sidebar. */
-    readonly showsBarAbovePage: boolean;
-    /** Whether the card's window draws its Space switcher as dots, rather than icons. */
-    readonly showsDots: boolean;
     readonly choosing: Intent;
 }
 
@@ -21,43 +21,14 @@ export interface AppearanceCard {
 /**
  * An Appearance choice drawn as one window preview for each option, the
  * chosen one marked, as the Mac's `CrestPreviewButton` rows on Settings ›
- * Appearance: the cards, whether each draws its window cropped to the
- * sidebar's foot where the Space switcher sits, and the keys that move
+ * Appearance: the cards, the picture each draws, and the keys that move
  * among them. Each choice the core leaves to the platform is a subclass that
- * says what its cards are. The sample a preview window shows is Windows' own
- * art, as the Mac's previews draw a sample Space of their own.
+ * says what its cards are and draws their pictures.
  */
-export abstract class AppearanceCards {
-    // #region Static Variables
-
-    /** The sample tabs a preview window lists, each with its emoji. */
-    public static readonly sampleTabs: readonly (readonly [string, string])[] = [
-        ["🗂️", "Monday overview"],
-        ["📄", "Launch notes"],
-        ["🧠", "Decision log"],
-        ["✅", "Launch checklist"],
-    ];
-
-    /** The window buttons, the navigation strip, the address field, the pins and the Space a preview window draws. */
-    public static readonly sample = {
-        caption: "● ● ●",
-        navigation: "‹　›　⟳",
-        address: "⌕　Search or enter website",
-        pins: "🌐　　 📐　　 📅　　 📁",
-        space: "♜　Personal",
-        dots: "●　●　●　●",
-    } as const;
-
-    // #endregion
-
+export abstract class AppearanceCards<Card extends AppearanceCard = AppearanceCard> {
     // #region Variables
 
     protected readonly session: Session;
-
-    /** The sample tabs each card lists: all of them, or those the crop leaves in view. */
-    public get tabs(): readonly (readonly [string, string])[] {
-        return this.cropsToSwitcher ? AppearanceCards.sampleTabs.slice(1) : AppearanceCards.sampleTabs;
-    }
 
     // #endregion
 
@@ -71,18 +42,18 @@ export abstract class AppearanceCards {
 
     // #region Abstract Methods
 
-    /** Whether each card crops its window to the sidebar's foot, where the Space switcher sits. */
-    public abstract readonly cropsToSwitcher: boolean;
+    /** The picture a card draws. */
+    public abstract readonly picture: Component<{ card: Card }>;
 
     /** The cards, in the order of the choice's options. */
-    public abstract get cards(): readonly AppearanceCard[];
+    public abstract get cards(): readonly Card[];
 
     // #endregion
 
     // #region Actions - Choosing
 
     /** Chooses `card`'s option. */
-    public choose(card: AppearanceCard): void {
+    public choose(card: Card): void {
         void this.session.core.send(card.choosing).catch(() => undefined);
     }
 

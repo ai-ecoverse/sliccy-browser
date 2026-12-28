@@ -48,8 +48,8 @@ enum BrowserPageSurfacePresentation {
     ///     two layouts hands the live web view to a different host, while the
     ///     placeholder coming and going inside the columns layout is only a
     ///     width change.
-    ///   - resolvedTarget: Where the lift in flight would land. Only a
-    ///     `.splitInsert` aimed at this very Space opens a slot in this row.
+    ///   - resolvedTarget: Where the lift in flight would land. Only a slot
+    ///     among the cards of this very Space opens one in this row.
     ///   - presentsCardsInRow: Whether even a lone card is drawn in the row,
     ///     as the Mac draws it: a card that joins or leaves is then only a
     ///     width change, and the cards resize into place instead of the page
@@ -59,7 +59,7 @@ enum BrowserPageSurfacePresentation {
         isLocked: Bool,
         cards: [TabStateModel],
         hasEnteredSplitContent: Bool,
-        resolvedTarget: BrowserSidebarReorderTarget?,
+        resolvedTarget: CarryTarget?,
         presentsTrailingPanel: Bool = false,
         presentsCardsInRow: Bool = false
     ) {
@@ -142,8 +142,8 @@ enum BrowserPageSurfacePresentation {
     }
 
     /// The slot a drag in flight would drop a card into, for this Space.
-    private static func placeholderIndex(resolvedTarget: BrowserSidebarReorderTarget?, spaceID: UUID) -> Int? {
-        guard let split = resolvedTarget?.kind.splitInsertion, split.assignment.spaceID == spaceID
+    private static func placeholderIndex(resolvedTarget: CarryTarget?, spaceID: UUID) -> Int? {
+        guard let split = resolvedTarget?.splitInsertion, split.spaceID == spaceID
         else { return nil }
         return split.index
     }

@@ -1,10 +1,4 @@
-import {
-    ArrangeSiteControlExtensions,
-    type ExtensionAction,
-    ExtensionChange,
-    SiteControlLabel,
-    type SpaceState,
-} from "@crest/contracts";
+import { type ExtensionAction, ExtensionChange, SiteControlLabel, type SpaceState } from "@crest/contracts";
 
 import { ExtensionStore } from "../../ExtensionStore";
 import type { Session } from "../../Session";
@@ -36,13 +30,6 @@ interface SiteExtensionContext extends ExtensionActionContext {
  * on a click and keeps its pin and menu.
  */
 export class SiteExtensions {
-    // #region Static Variables
-
-    /** The tiles to a row, as `BrowserSiteControlMetrics.extensionColumnCount`. */
-    public static readonly columns = 4;
-
-    // #endregion
-
     // #region Variables
 
     private readonly input: SiteExtensionContext;
@@ -51,26 +38,10 @@ export class SiteExtensions {
     private readonly menus: ExtensionActionMenus;
 
     /** Moves a tile along the grid and keeps the order it leaves. */
-    public readonly drag: SiteExtensionDrag;
+    public readonly drag: SiteExtensionDrag<ActionPresentation>;
 
     /** Every action the page offers, in the person's order. */
     public readonly ordered: readonly ActionPresentation[];
-
-    /** The tiles as they show now, a lifted one in the place it would land. */
-    public get shown(): readonly ActionPresentation[] {
-        return this.drag.shown(this.ordered);
-    }
-
-    /** The order the tiles stand in, by extension. */
-    public get order(): readonly string[] {
-        return this.ordered.map((action) => action.id);
-    }
-
-    /** The action the lifted tile shows, or null with none lifted. */
-    public get preview(): ActionPresentation | null {
-        const id = this.drag.preview;
-        return id ? (this.ordered.find((action) => action.id === id) ?? null) : null;
-    }
 
     // #endregion
 
@@ -87,13 +58,10 @@ export class SiteExtensions {
         this.session = session;
         this.menus = new ExtensionActionMenus(session, menus);
         this.actions = new ExtensionActions(session, input, prepared);
-        this.drag = new SiteExtensionDrag(SiteExtensions.columns, {
-            get published() {
-                return session.state.siteControlExtensionOrder;
-            },
-            arrange: (extensionIds) => session.core.sendQuietly(ArrangeSiteControlExtensions({ extensionIds })),
-        });
-        this.ordered = $derived(SiteExtensions.ordering(this.actions.onPage, this.drag.ranking));
+        this.drag = new SiteExtensionDrag(session, this);
+        this.ordered = $derived(
+            SiteExtensions.ordering(this.actions.onPage, session.state.siteControlExtensionOrder.extensionIds),
+        );
     }
 
     // #endregion
@@ -146,7 +114,7 @@ export class SiteExtensions {
      * tile stood, unless the click ended a drag.
      */
     public run(event: MouseEvent & { currentTarget: Element }, action: ActionPresentation): void {
-        if (!this.drag.activates(event)) return;
+        if (!this.drag.strip.pointer.activates(event)) return;
         const bounds = event.currentTarget.getBoundingClientRect();
         const { pageId } = this.input;
         this.input.onRun(() => void this.actions.run(action, pageId, bounds));

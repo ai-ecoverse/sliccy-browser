@@ -46,7 +46,7 @@ The notices list the license texts of every crate the filter is built from, each
 
 ### uBlock resources are data behind a reviewed pin
 
-`mise run catalog:ublock-resources` builds the resources the filter loads for scriptlets (`##+js(...)`) and `$redirect` filters from a uBlock Origin source release, in adblock-rust's resource format. uBlock Origin's resources are GPL-3.0, so Crest fetches the generated file at runtime as data and never compiles it in. Scriptlets uBlock runs only for trusted lists carry a permission only Crest's own lists hold, and those it runs only in an isolated world are left out. The core requires the SHA-256 of the resources built for the pinned release before it loads them, so code it runs in pages comes only from a reviewed pin. Code: `.config/mise/tasks/catalog/ublock-resources.py` (`GENERATE`, `build`), `CrestCore/src/CrestCore/Application/ContentBlocking/FilterLibrary.cs` (`FilterLibrary.ResourcesSHA256`).
+`mise run catalog:ublock-resources` builds the resources the filter loads for scriptlets (`##+js(...)`) and `$redirect` filters from a uBlock Origin source release, in adblock-rust's resource format. uBlock Origin's resources are GPL-3.0, so Crest fetches the generated file at runtime as data and never compiles it in. Scriptlets uBlock runs only for trusted lists carry a permission only Crest's own lists hold, and those it runs only in an isolated world are left out. The core requires the SHA-256 of the resources built for the pinned release before it loads them, so code it runs in pages comes only from a reviewed pin. Code: `.config/mise/tasks/catalog/ublock-resources.py` (`GENERATE`, `build`), `CrestCore/src/CrestCore/Application/ContentBlocking/FilterCopies.cs` (`FilterCopies.ResourcesSHA256`).
 
 ## Consequences
 

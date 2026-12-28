@@ -7,27 +7,24 @@
 
     /**
      * The Space's sidebar field at `width` by `height`, as its banner draws it,
-     * in the colors the core draws the look in (`paint`) under its readability
-     * `fade`.
+     * in the colors and at the opacities the core draws the look in (`paint`).
      */
     let {
         branding,
         paint,
-        fade: shownFade,
         width,
         height,
-    }: { branding: SpaceBranding; paint: SpacePaint; fade?: number; width: number; height: number } = $props();
+    }: { branding: SpaceBranding; paint: SpacePaint; width: number; height: number } = $props();
 
     const uid = $props.id();
     const appearance = new BannerAppearance(uid);
-    const fieldOpacity = $derived(appearance.fieldOpacity(branding));
-    const fade = $derived(appearance.fade(branding, shownFade));
+    const opacity = $derived(appearance.opacity(paint));
     const grain = $derived(appearance.grainOpacity(branding));
     const field = $derived(appearance.field(branding, paint, width, height));
 </script>
 
 <div class="space-banner-window"></div>
-<svg class="space-banner-field" {width} {height} viewBox="0 0 {width} {height}" style:opacity={fieldOpacity}>
+<svg class="space-banner-field" {width} {height} viewBox="0 0 {width} {height}" style:opacity={opacity.field}>
     {#if field.definitions.length > 0}
         <defs>
             {#each field.definitions as definition (definition.id)}
@@ -49,5 +46,5 @@
         <polygon points={polygon.points} fill={polygon.fill} fill-opacity={polygon.fillOpacity} />
     {/each}
 </svg>
-{#if fade > 0}<div class="space-banner-fade" style:opacity={fade}></div>{/if}
+{#if opacity.veil > 0}<div class="space-banner-fade" style:opacity={opacity.veil}></div>{/if}
 {#if branding.textureStrength > 0}<Grain {width} {height} opacity={grain} />{/if}

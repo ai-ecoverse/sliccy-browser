@@ -5,19 +5,15 @@ internal sealed class PaletteRules {
     #region Variables
 
     /// Whether the palette offers the address a person copied when it opens,
-    /// which a person turns on or off, where the platform reads its
-    /// pasteboard as the palette opens. The core's own rule, which no
-    /// platform reads.
+    /// which a person turns on or off, where the platform reads its pasteboard
+    /// as the palette opens.
     internal bool SupportsPasteAndGo { get; }
 
-    /// The Mac offers Quick Window in BrowserRootCommandPaletteLayer.swift:44.
-    /// Mobile has only here and tabs in MobileBrowserCommandPaletteLayer.swift:42.
-    /// Windows offers only tab and split alternates in palette-model.ts:220–224.
+    /// Whether the palette can open an address in a Quick Window.
     internal bool OffersQuickWindowOpening { get; }
 
-    /// The Mac offers Split View in BrowserRootCommandPaletteLayer.swift:44.
-    /// Mobile has only here and tabs in MobileBrowserCommandPaletteLayer.swift:42.
-    /// Windows offers split with a source tab in palette-model.ts:223.
+    /// Whether the palette can open an address in a split beside the current
+    /// tab.
     internal bool OffersSplitOpening { get; }
 
     /// Whether the host offers a foreground or background alternate without a source tab.

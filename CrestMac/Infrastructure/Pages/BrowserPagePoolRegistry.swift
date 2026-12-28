@@ -21,15 +21,27 @@ final class BrowserPagePoolRegistry: BrowserSpaceDataDeleting {
         }
     }
 
-    private weak var spaceAccess: BrowserSpaceAccessController?
     private let primary: BrowserPagePool
     private var pools: [ObjectIdentifier: WeakPool] = [:]
     private var windowRuntimes: [UUID: WeakWindowRuntime] = [:]
     private var spacesDeletingData: Set<UUID> = []
 
-    init(primary: BrowserPagePool, spaceAccess: BrowserSpaceAccessController? = nil) {
+    init(primary: BrowserPagePool) {
         self.primary = primary
-        self.spaceAccess = spaceAccess
+        primary.browser.core.follow(TabPagesDismissed.self, owner: self) { [weak self] in self?.letGo($0) }
+    }
+
+    /// Lets go of the pages of the tabs a workspace closed, and shows what
+    /// each of its windows shows now. A pool no window presents, as the
+    /// primary one, would load the page of a tab nobody sees.
+    private func letGo(_ dismissed: TabPagesDismissed) {
+        for runtime in windowRuntimes.values {
+            guard let browser = runtime.browser, let pages = runtime.pages, !browser.isClosed,
+                browser.window.workspaceID == dismissed.workspaceID
+            else { continue }
+            pages.reconcile()
+            pages.select()
+        }
     }
 
     func register(_ pool: BrowserPagePool) {
@@ -45,7 +57,6 @@ final class BrowserPagePoolRegistry: BrowserSpaceDataDeleting {
     ) {
         guard browser.isOpen(as: windowID) else { return }
         register(pool)
-        browser.family.pageDismissalAuthorizer = self
         windowRuntimes[windowID] = WeakWindowRuntime(
             browser: browser,
             pages: pool
@@ -93,84 +104,5 @@ final class BrowserPagePoolRegistry: BrowserSpaceDataDeleting {
             await pool.releaseWindowRuntime(for: deletion)
         }
         try await primary.deleteData(for: deletion)
-    }
-}
-
-extension BrowserPagePoolRegistry: BrowserPageDismissalAuthorizing {
-    // MARK: - Actions - Dismissal
-
-    func performDismissal(
-        of assignments: [BrowserTabRuntimeAssignment], unloading: [BrowserTabRuntimeAssignment],
-        in browser: BrowserStore,
-        completion: @escaping @MainActor (Bool) -> Void,
-        operation: @escaping @MainActor () -> Bool
-    ) -> Bool {
-        func isDurable(_ tab: BrowserTabRuntimeAssignment) -> Bool {
-            browser.spaceModel(matching: tab.spaceAssignment)?.shownTab(tab.tabID)?.placement.isDurable == true
-        }
-        func ownedPages() -> [BrowserPage] {
-            var seen = Set<ObjectIdentifier>()
-            let runtime = runtime(for: browser.windowID)
-            let pool = runtime?.browser === browser ? runtime?.pages : nil
-            // Deleting a tab closes its page everywhere. Putting it away
-            // releases only a page no other window still presents.
-            let putAway = unloading.filter { isDurable($0) && pool?.isPresentedElsewhere($0.tabID) != true }
-            let closing = assignments + putAway
-            let tabPages = windowRuntimes.values.compactMap { runtime -> BrowserPagePool? in
-                runtime.browser?.family === browser.family ? runtime.pages : nil
-            }.flatMap { pool in closing.compactMap { pool.residentPage(matching: $0) } }
-            let peeks = (assignments.filter { isDurable($0) } + unloading).flatMap { pool?.peekPages(over: $0) ?? [] }
-            return (tabPages + peeks).filter { seen.insert(ObjectIdentifier($0)).inserted }
-        }
-        func isAvailable() -> Bool {
-            (assignments + unloading).allSatisfy { assignment in
-                guard let space = browser.spaceModel(matching: assignment.spaceAssignment),
-                    !spacesDeletingData.contains(space.id)
-                else { return false }
-                return spaceAccess?.isLocked(space) != true
-            }
-        }
-        guard isAvailable() else {
-            completion(false)
-            return false
-        }
-        let pages = ownedPages()
-        guard !pages.isEmpty else {
-            let closed = operation()
-            completion(closed)
-            return closed
-        }
-        let identities = Set(pages.map { ObjectIdentifier($0) })
-        var committed = false
-        // The core asks each page in turn whether it may go. A page that needs
-        // no answer may still finish asynchronously. Completion, rather than
-        // the immediate return value, reports the final dismissal result.
-        let request = PrepareToClosePages(requestID: UUID(), pageIDs: pages.map(\.corePage.id))
-        browser.core.prepareToClose(request) { [weak self, weak browser] allowed in
-            guard let self, let browser, allowed, isAvailable(),
-                Set(ownedPages().map { ObjectIdentifier($0) }) == identities
-            else {
-                completion(false)
-                return
-            }
-            committed = operation()
-            guard committed else {
-                completion(false)
-                return
-            }
-            // An open tab unloaded by hand keeps its card, which selecting it
-            // again would load.
-            guard !assignments.isEmpty || unloading.contains(where: { isDurable($0) }) else {
-                completion(true)
-                return
-            }
-            for runtime in self.windowRuntimes.values where runtime.browser?.family === browser.family {
-                guard runtime.browser != nil, let pool = runtime.pages else { continue }
-                pool.reconcile()
-                pool.select()
-            }
-            completion(true)
-        }
-        return committed
     }
 }

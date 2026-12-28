@@ -1,4 +1,4 @@
-import { NavigationHistoryMenu, type PageState, SidebarChromeLabel } from "@crest/contracts";
+import { BrowserCommand, NavigationHistoryMenu, type PageState, SidebarChromeLabel } from "@crest/contracts";
 
 import type { Browsing } from "../core/Browsing";
 import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
@@ -55,6 +55,11 @@ export class NavigationButtonsModel {
 
     public get reloadLabel(): string {
         return this.isLoading ? "Stop" : "Reload";
+    }
+
+    /** The command the third button does the same as. */
+    public get reloadCommand(): BrowserCommand {
+        return this.isLoading ? BrowserCommand.stopLoading : BrowserCommand.reloadPage;
     }
 
     // #endregion

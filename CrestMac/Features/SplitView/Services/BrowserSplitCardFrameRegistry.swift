@@ -34,25 +34,36 @@ final class BrowserSplitCardFrameRegistry {
         .named(coordinateSpaceName)
     }
 
-    private var framesByTabID: [UUID: CGRect] = [:]
-
-    func register(_ frame: CGRect, for tabID: UUID) {
-        framesByTabID[tabID] = frame
+    /// A card's frame, and the view of it that measured the frame.
+    private struct Card {
+        let owner: UUID
+        let frame: CGRect
     }
 
-    func removeFrame(for tabID: UUID) {
-        framesByTabID[tabID] = nil
+    private var cards: [UUID: Card] = [:]
+
+    func register(_ frame: CGRect, for tabID: UUID, owner: UUID) {
+        cards[tabID] = Card(owner: owner, frame: frame)
     }
 
-    /// Hands the frame registered for `oldTabID` to `newTabID`, for a lone
-    /// card that now shows another tab where it stands.
-    func moveFrame(from oldTabID: UUID, to newTabID: UUID) {
-        guard let frame = framesByTabID.removeValue(forKey: oldTabID) else { return }
-        framesByTabID[newTabID] = frame
+    /// Forgets the frame `owner` measured for `tabID`. SwiftUI runs a departing
+    /// view's `onDisappear` after the view that takes its place has measured
+    /// itself, so a frame another view registered since stays.
+    func removeFrame(for tabID: UUID, owner: UUID) {
+        guard cards[tabID]?.owner == owner else { return }
+        cards[tabID] = nil
+    }
+
+    /// Hands the frame `owner` measured for `oldTabID` to `newTabID`, for a
+    /// lone card that now shows another tab where it stands.
+    func moveFrame(from oldTabID: UUID, to newTabID: UUID, owner: UUID) {
+        guard let card = cards[oldTabID], card.owner == owner else { return }
+        cards[oldTabID] = nil
+        cards[newTabID] = card
     }
 
     func frame(for tabID: UUID) -> CGRect? {
-        framesByTabID[tabID]
+        cards[tabID]?.frame
     }
 
     /// Every measured card, by tab. A carry compares the pointer against the
@@ -67,12 +78,12 @@ final class BrowserSplitCardFrameRegistry {
     /// members — see `BrowserSplitCardLift.card(at:members:cardFrames:)`
     /// and `orderedMemberFrames(members:cardFrames:)`.
     var frames: [UUID: CGRect] {
-        framesByTabID
+        cards.mapValues(\.frame)
     }
 
     /// The card `point` falls inside. Cards never overlap, so the first hit is
     /// the only hit.
     func tabID(containing point: CGPoint) -> UUID? {
-        framesByTabID.first { $0.value.contains(point) }?.key
+        cards.first { $0.value.frame.contains(point) }?.key
     }
 }

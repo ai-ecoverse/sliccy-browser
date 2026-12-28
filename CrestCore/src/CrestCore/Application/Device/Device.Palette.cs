@@ -32,7 +32,7 @@ internal sealed partial class Device {
     #region Actions - Palette intents
 
     /// Runs one palette intent.
-    public void Handle(PaletteIntent intent, DeviceTurn turn) => intent.Apply(this, turn);
+    public void Handle(PaletteIntent intent, CoreTurn turn) => intent.Apply(this, turn);
 
     /// Remembers the destination selected in a palette's frozen origin Space.
     internal void RememberPick(Guid windowId, Guid spaceId, string text, PaletteDestination destination, string? address,

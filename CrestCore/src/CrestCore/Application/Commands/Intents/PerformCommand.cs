@@ -7,14 +7,13 @@ namespace CrestCore.Contracts;
 /// `PlatformActionRequested` when the host platform must act, and doing
 /// nothing when the device does not offer the command or the window cannot
 /// run it now.
-public sealed record PerformCommand(ShortcutCommand Command, CommandContext Context) : Intent {
+public sealed record PerformCommand(BrowserCommand Command, CommandContext Context) : TurnIntent {
     #region Actions - Routing
 
-    internal sealed override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(changes => {
-        var run = CommandExecution.Create(app, Context, changes);
-        run.Perform(Command);
-        app.Pages.RecoverShown(changes, app.Issue);
-    });
+    internal sealed override void Run(CoreTurn turn) {
+        new CommandTurn(turn, Context).Perform(new CommandCall(Command));
+        turn.App.Pages.RecoverShown(turn);
+    }
 
     #endregion
 }

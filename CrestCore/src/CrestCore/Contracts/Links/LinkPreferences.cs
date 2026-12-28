@@ -92,7 +92,7 @@ public sealed record LinkPreferences(ExternalLinkDestination Destination, Guid? 
     /// Remembers `spaceId` for `url`'s site while the preferences remember
     /// Spaces by site and the address has a host; otherwise changes nothing.
     internal LinkPreferences Remembering(string url, Guid spaceId) {
-        if (!RemembersSpaceBySite || RememberedSite.SiteOf(url) is not { } site) return this;
+        if (!RemembersSpaceBySite || new WebAddress(url).Site is not { } site) return this;
         return this with {
             RememberedSites = [.. RememberedSites.Where(remembered => remembered.Site != site), new RememberedSite(site, spaceId)]
         };
@@ -139,7 +139,7 @@ public sealed record LinkPreferences(ExternalLinkDestination Destination, Guid? 
         ArgumentNullException.ThrowIfNull(context);
         var route = MatchingRoute(url, context.IsAvailable, includesInternalLinks: false);
         if (route is not null) return new(false, route.DestinationSpaceId);
-        var remembered = RememberedSite.SiteOf(url) is { } site ? RememberedSites.FirstOrDefault(entry => entry.Site == site)?.SpaceId : null;
+        var remembered = new WebAddress(url).Site is { } site ? RememberedSites.FirstOrDefault(entry => entry.Site == site)?.SpaceId : null;
         var destination = Destination;
         return new(destination.OpensQuickWindow, destination.Space(this, remembered, context));
     }

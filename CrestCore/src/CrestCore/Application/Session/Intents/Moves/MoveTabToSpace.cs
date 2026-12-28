@@ -12,9 +12,9 @@ namespace CrestCore.Contracts;
 /// manager, it moves to the destination and shows the moved tab. Saved with the
 /// sync journal before the intent returns. Refused with `AlreadyInSpace` for
 /// the Space the tab is in, with `TabLimitReached` or `PinnedTabsFull` when the
-/// destination has no room, and with `UnknownFolder` or
-/// `InvalidFolderPlacement` for a folder that is not there or not in the
-/// section.
+/// destination has no room, whatever the window's layout holds, and with
+/// `UnknownFolder` or `InvalidFolderPlacement` for a folder that is not there
+/// or not in the section.
 public sealed record MoveTabToSpace(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId, Guid DestinationSpaceId,
     TabPlacement? Placement, Guid? FolderId, Guid? BeforeTabId) : SessionIntent(WorkspaceId) {
     #region Actions - Session
@@ -25,28 +25,23 @@ public sealed record MoveTabToSpace(Guid WorkspaceId, Guid WindowId, Guid SpaceI
     /// there.
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
         if (DestinationSpaceId == SpaceId) throw new Rejected(new AlreadyInSpace(SpaceId));
-        var space = workspace.Editable(turn.Basis, SpaceId);
+        var edit = workspace.Editing(turn.Basis, WindowId, SpaceId);
+        var followUp = edit.FollowUp;
         var destination = workspace.Editable(turn.Basis, DestinationSpaceId);
-        var edited = BrowserTabCollection.Restore(space);
         var receiving = BrowserTabCollection.Restore(destination);
-        _ = edited.Tab(TabId);
-        var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId));
+        _ = edit.Edited.Tab(TabId);
         var follows = workspace.FollowsMovedTabs && followUp.Follows;
         var shownThere = followUp.Window?.Tab(destination.Id);
-        var fallback = followUp.FallbackAfterDismissing(space.Id, TabId,
-            space.Tabs.Select(tab => tab.Id).Where(id => id != TabId).ToHashSet());
-        var shown = edited.TransferTo(receiving, TabId, followUp.Window?.Tab(space.Id), fallback, Placement,
+        var shown = edit.Edited.TransferTo(receiving, TabId, edit.Shown, edit.FallbackWithout(new HashSet<Guid> { TabId }), Placement,
             FolderId, BeforeTabId, afterSelection: false, shownThere, turn.Now);
         if (follows) {
             receiving.Tab(TabId).Activate(turn.Now);
             shownThere = TabId;
         }
-        edited.PruneSplitMetadata();
         receiving.PruneSplitMetadata();
-        followUp.ShowTab(space.Id, shown).ShowTab(destination.Id, shownThere);
+        followUp.ShowTab(SpaceId, shown).ShowTab(destination.Id, shownThere);
         if (follows) followUp.ShowSpace(destination.Id);
-        return new(turn.Basis.Replacing(edited.Capture(space), receiving.Capture(destination)),
-            SyncStaging.Transfer, followUp);
+        return edit.Result(turn.Basis, SyncStaging.Transfer, alsoEdited: receiving.Capture(destination));
     }
 
     #endregion

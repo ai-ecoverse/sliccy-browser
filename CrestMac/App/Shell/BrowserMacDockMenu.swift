@@ -71,7 +71,7 @@ final class BrowserMacDockMenu: NSObject {
         for command in content.commands {
             let item = NSMenuItem(
                 title: String(localized: command.title), action: #selector(runCommand(_:)), keyEquivalent: "")
-            item.image = NSImage(systemSymbolName: command.command.symbol, accessibilityDescription: nil)
+            item.show(symbol: command.command.symbol)
             item.representedObject = CommandChoice(command: command, windowID: content.windowID)
             item.target = self
             menu.addItem(item)
@@ -79,7 +79,7 @@ final class BrowserMacDockMenu: NSObject {
         if !content.spaces.isEmpty { menu.addItem(.separator()) }
         for space in content.spaces {
             let item = NSMenuItem(title: space.name, action: #selector(showSpace(_:)), keyEquivalent: "")
-            item.image = BrowserSpaceSymbolArtworkRenderer.shared.menuImage(for: BrowserSpaceIdentity(dockSpace: space))
+            item.show(BrowserSpaceSymbolArtworkRenderer.shared.menuImage(for: BrowserSpaceIdentity(dockSpace: space)))
             item.state = space.isShown ? .on : .off
             item.representedObject = SpaceChoice(space: space, windowID: content.windowID)
             item.target = self

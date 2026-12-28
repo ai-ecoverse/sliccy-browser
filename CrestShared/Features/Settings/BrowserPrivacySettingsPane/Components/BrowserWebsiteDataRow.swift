@@ -21,6 +21,7 @@ struct BrowserWebsiteDataRow: View {
                 .disabled(isRemoving)
                 .accessibilityLabel("Remove data for \(site.site)")
         }
+        .crestFormRowButtons()
         .frame(minHeight: CrestFormRowMetrics.minimumHeight)
         .contextMenu {
             Button("Remove", systemImage: "trash", role: .destructive, action: remove)

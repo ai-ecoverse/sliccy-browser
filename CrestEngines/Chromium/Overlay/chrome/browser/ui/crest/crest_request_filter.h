@@ -45,11 +45,12 @@ class PageFilter final : public base::RefCountedThreadSafe<PageFilter> {
 // the core's content filter blocks fails with ERR_BLOCKED_BY_CLIENT, and one it
 // redirects to a replacement resource is answered with that resource; each
 // redirect a request it allows is about to follow is checked the same way. The
-// filter judges each request as part of the top-level page, which
-// `isolation_info` names for a document's requests. The check runs on a
-// sequence of its own, through the core's slot, without the core's locks or
-// managed code; a top-level document is never blocked. Factories for anything
-// but a Crest page are left alone.
+// filter judges each request as the document's that asks, or for a frame's
+// navigation, as the document's around it; one that names no document is the
+// top-level page's, which `isolation_info` names. The check runs on a sequence
+// of its own, through the core's slot, without the core's locks or managed
+// code; a top-level document is never blocked. Factories for anything but a
+// Crest page are left alone.
 void FilterRequests(content::RenderFrameHost* frame,
                     content::ContentBrowserClient::URLLoaderFactoryType type,
                     const net::IsolationInfo& isolation_info,

@@ -9,6 +9,7 @@ struct BrowserCommandPaletteStage<Palette: View>: NSViewRepresentable {
     let palette: Palette?
     let handle: BrowserCommandPaletteStageLayer<Palette>.Handle
     let scrim: NSColor?
+    let comesFromBelow: Bool
     let spring: Spring?
     let dismiss: () -> Void
     /// Told once the palette has left.
@@ -32,7 +33,7 @@ struct BrowserCommandPaletteStage<Palette: View>: NSViewRepresentable {
     func updateNSView(_ view: BrowserCommandPaletteStageView<Palette>, context: Context) {
         view.dismiss = dismiss
         view.didLeave = didLeave
-        view.show(palette, scrim: scrim, along: spring)
+        view.show(palette, scrim: scrim, fromBelow: comesFromBelow, along: spring)
     }
 
     static func dismantleNSView(_ view: BrowserCommandPaletteStageView<Palette>, coordinator: ()) {

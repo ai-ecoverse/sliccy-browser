@@ -62,7 +62,7 @@ struct BrowserSidebarAddressFieldMetrics: Equatable, Sendable {
     /// How strongly the accent fills an address field from its leading edge
     /// as its page loads. The fill is the window's only loading indicator, so
     /// it reads clearly over the field's own tint.
-    static let loadingFillOpacity = 0.55
+    static let loadingFillOpacity = DesignOpacity.addressLoading.alpha
 
     /// The square a pointer shell's site security control claims: the same
     /// hit target as a row's trailing control.

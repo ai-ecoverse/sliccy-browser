@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record IncludeImportSpace(Guid SourceSpaceId, bool Included) : SetupFlowIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) => device.ReviseFlow(turn.Changes, (flow, session) =>
+    internal override void Apply(Device device, CoreTurn turn) => device.ReviseFlow(turn.Changes, (flow, session) =>
         Device.Editing(flow, review => review.IncludingSpace(SourceSpaceId, Included, session)));
 
     #endregion

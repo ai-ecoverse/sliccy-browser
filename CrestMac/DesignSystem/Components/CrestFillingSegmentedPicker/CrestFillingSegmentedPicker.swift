@@ -33,6 +33,9 @@ private struct CrestFillingSegmentedControl: NSViewRepresentable {
             labels: labels, trackingMode: .selectOne, target: context.coordinator,
             action: #selector(Coordinator.changed(_:)))
         control.segmentDistribution = .fillEqually
+        // SwiftUI's tint, which colors every other segmented picker, stops at
+        // an AppKit control.
+        control.selectedSegmentBezelColor = NSColor(CrestBrandTheme.accent)
         control.setContentHuggingPriority(.defaultLow, for: .horizontal)
         control.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return control

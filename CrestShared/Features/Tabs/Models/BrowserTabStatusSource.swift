@@ -42,20 +42,15 @@ struct BrowserTabStatusSource {
     var audioSpectrum: BrowserAudioSpectrumFeed? { context.audioSpectrum(of: tabID) }
 
     /// The color the tab's page declares for itself, when it declares one.
-    var siteTheme: BrowserTabIconAccent? { context.siteThemeAccent(of: tabID) }
+    var siteTheme: TabIconAccent? { context.siteThemeAccent(of: tabID) }
 
     /// The icon the tab wears, whose colors stand in for a page that declares
     /// none.
     var favicon: FaviconAssets.Image? { context.favicons.icon(of: tabID) }
 
-    // MARK: - Actions - Page
-
-    /// Mutes or unmutes the sound the tab's page plays.
-    func setMuted(_ muted: Bool) {
-        context.setMuted(muted, of: tabID)
-    }
-
     #if os(macOS)
+        // MARK: - Actions - Agents
+
         /// Stops every agent using the tab from using it.
         func stopAgent() {
             _ = try? context.browser.core.send(StopAgentTab(tabID: tabID))
@@ -67,15 +62,37 @@ struct BrowserTabStatusSource {
             _ = try? context.browser.core.send(EndAgentSession(sessionID: session.sessionID))
         }
     #endif
+}
+
+/// What each action the core names does to the tab now, or nil while it cannot
+/// act on it.
+extension BrowserTabStatusSource: TabStatusActionVisitor {
+    // MARK: - Types
+
+    typealias Performance = @MainActor () -> Void
+
+    // MARK: - Actions - Page
+
+    func mute() -> Performance? {
+        { context.setMuted(true, of: tabID) }
+    }
+
+    func unmute() -> Performance? {
+        { context.setMuted(false, of: tabID) }
+    }
+
+    func goToSharingTab() -> Performance? { showsSharingCounterpart }
+
+    func goToSharedTab() -> Performance? { showsSharingCounterpart }
 
     /// Stops every tab sharing the tab's page takes part in.
-    func stopSharing() {
-        context.stopTabSharing(tabID)
+    func stopSharing() -> Performance? {
+        { context.stopTabSharing(tabID) }
     }
 
     /// Shows the tab at the other end of the tab sharing.
-    func showSharingCounterpart() {
-        guard let counterpart = sharingCounterpart else { return }
-        context.select(counterpart.id)
+    private var showsSharingCounterpart: Performance? {
+        guard let counterpart = sharingCounterpart else { return nil }
+        return { context.select(counterpart.id) }
     }
 }

@@ -21,16 +21,17 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
     : SessionIntent(WorkspaceId) {
     #region Actions - Routing
 
-    internal override void Commit(CrestApp app, ChangeFeed changes) =>
-        CommitDismissing(app, changes, WindowId, _ => [TabId],
-            affectedPages: (workspace, tabs) => workspace.Editable(workspace.Current, SpaceId).Tabs
-                .Any(tab => tab.Id == TabId && tab.Placement.IsDurable)
-                ? app.Pages.PagesPutAway(WorkspaceId, WindowId, SpaceId, TabId)
-                : app.Pages.PagesOfTabs(WorkspaceId, tabs));
+    internal override void Commit(CrestApp app, ChangeFeed changes) => CommitDismissing(app, changes, WindowId);
 
     #endregion
 
     #region Actions - Session
+
+    /// A saved or pinned tab keeps its place and only puts its page away.
+    internal override TabDismissal Dismissal(NativeSessionAuthority workspace) =>
+        workspace.Editable(workspace.Current, SpaceId).Tabs.Any(tab => tab.Id == TabId && tab.Placement.IsDurable)
+            ? new(SpaceId, Closing: [], [TabId])
+            : new(SpaceId, [TabId], Unloading: []);
 
     /// Closes the tab the way its section closes one: a saved or pinned tab
     /// puts its page away, and an open tab is archived. A window that showed
@@ -41,7 +42,7 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
     /// again.
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
         var space = workspace.Editable(turn.Basis, SpaceId);
-        var edited = BrowserTabCollection.Restore(space);
+        var edited = workspace.Restoring(space);
         var tab = edited.Tab(TabId);
         var action = TabDismissalAction.Of(tab.Placement, tab.Content.IsStartPage, space.Tabs.Count);
         if (action.ClosesWindow) throw new Rejected(new LastStartPage(tab.Id));
@@ -52,7 +53,7 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
         var cards = space.Tabs.Where(candidate => group is not null && candidate.SplitGroupId == group && candidate.Id != tab.Id)
             .Select(candidate => candidate.Id).Where(loaded.Contains).ToHashSet();
         var ready = loaded.Where(id => id != tab.Id && !(action.KeepsTab && cards.Contains(id))).ToHashSet();
-        var fallback = Fallback(followUp, space, ready, action.KeepsTab ? new HashSet<Guid>() : cards, walksOpened: group is null);
+        var fallback = Fallback(followUp, workspace.Drawn(space), ready, action.KeepsTab ? new HashSet<Guid>() : cards, walksOpened: group is null);
         Guid? selected;
         SessionTabEvents? events = null;
         if (action.KeepsTab) {
@@ -72,8 +73,9 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
         return new(turn.Basis.Replacing(edited.Capture(space)), SyncStaging.Creation, followUp, events);
     }
 
-    /// The tab a window that showed the closed tab shows next among `ready`,
-    /// the tabs it shows without loading a page: `ReturnTabId` when it is
+    /// The tab a window that showed the closed tab shows next in `space`, as
+    /// it draws it, among `ready`, the tabs it shows without loading a page:
+    /// `ReturnTabId` when it is
     /// one; else the nearest of `cards`, the other cards of the closed card's
     /// split. When `walksOpened`, it next tries the nearest tab the window
     /// opened behind the closed one and has not shown yet, handing those tabs
@@ -86,9 +88,10 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
         var history = followUp.ShownBeforeDismissing(space.Id, TabId);
         if (followUp.Window?.Tab(space.Id) != TabId) return null;
         if (ReturnTabId is { } returning && ready.Contains(returning)) return returning;
-        if (cards.Count > 0 && space.Neighbor(TabId, cards) is { } card) return card;
+        var stops = space.Stops();
+        if (cards.Count > 0 && stops.Neighbor(TabId, cards) is { } card) return card;
 
-        var visible = space.Stops().SelectMany(row => row.Members).ToHashSet();
+        var visible = stops.Rows.SelectMany(row => row.Members).ToHashSet();
         visible.UnionWith(space.Tabs.Where(tab => tab.IsStartPage).Select(tab => tab.Id));
         var before = history.Where(id => ready.Contains(id) && visible.Contains(id)).Cast<Guid?>().FirstOrDefault();
         if (!walksOpened) return before;
@@ -96,12 +99,12 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
         var held = space.Tabs.Select(tab => tab.Id).ToHashSet();
         var previous = history.Where(held.Contains).Cast<Guid?>().FirstOrDefault();
         if (followUp.UnvisitedBehind(space.Id, TabId, ready) is { Count: > 0 } opened
-            && space.Neighbor(TabId, opened) is { } nearest) {
+            && stops.Neighbor(TabId, opened) is { } nearest) {
             followUp.HandOver(space.Id, TabId, previous);
             return nearest;
         }
         if (followUp.UnvisitedSiblings(space.Id, TabId, previous, ready) is { Count: > 0 } siblings
-            && space.Neighbor(TabId, siblings) is { } sibling) return sibling;
+            && stops.Neighbor(TabId, siblings) is { } sibling) return sibling;
         return before;
     }
 

@@ -14,7 +14,7 @@ struct BrowserFolderPreviewSearchField: View {
     @Environment(\.browserInteractionCapabilities) private var capabilities
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
+    private var tabScale: Double { BrowserDeviceAppearanceStore.shared.tabSize }
 
     // MARK: - Actions - Presentation
 

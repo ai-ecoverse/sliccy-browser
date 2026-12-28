@@ -7,6 +7,7 @@
     import { Presence } from "../animation/Presence";
     import { Timed } from "../animation/Timed";
     import { BrandColorStyle } from "../appearance/BrandColorStyle";
+    import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import type { CoreConnection } from "../Session";
     import SymbolIcon from "../SymbolIcon.svelte";
     import AngleKnob from "./AngleKnob.svelte";
@@ -60,9 +61,9 @@
                     type="button"
                     class="color-popover-button"
                     aria-label="Remove Color"
-                    title="Remove Color"
                     disabled={!draft.canRemove}
                     onclick={() => draft.remove()}
+                    {@attach CommandTooltip.of(() => ({ title: "Remove Color" }))}
                 >
                     <SymbolIcon name="minus" size={17} strokeWidth={2.25} />
                 </button>
@@ -70,9 +71,9 @@
                     type="button"
                     class="color-popover-button"
                     aria-label="Add Color"
-                    title="Add Color"
                     disabled={!draft.canAdd}
                     onclick={() => draft.add()}
+                    {@attach CommandTooltip.of(() => ({ title: "Add Color" }))}
                 >
                     <SymbolIcon name="plus" size={17} strokeWidth={2.25} />
                 </button>
@@ -102,8 +103,8 @@
                         data-testid="color-link"
                         aria-label={draft.isLinked ? "Unlink Colors" : "Link Colors"}
                         aria-pressed={draft.isLinked}
-                        title={draft.isLinked ? "Unlink Colors" : "Link Colors"}
                         onclick={() => draft.toggleLink()}
+                        {@attach CommandTooltip.of(() => ({ title: draft.isLinked ? "Unlink Colors" : "Link Colors" }))}
                     >
                         <SymbolIcon name="link" size={16} strokeWidth={2.25} />
                     </button>
@@ -124,8 +125,8 @@
                     class={["color-spectrum-swatch", selected && "selected"]}
                     aria-label={hue.title}
                     aria-pressed={selected}
-                    title={hue.title}
                     onclick={() => draft.pick(hue)}
+                    {@attach CommandTooltip.of(() => ({ title: hue.title }))}
                 >
                     <span class="color-spectrum-dot" style:background={BrandColorStyle.css(hue.color)}></span>
                 </button>

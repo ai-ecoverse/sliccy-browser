@@ -95,6 +95,10 @@ public sealed class SettingsSurface {
     /// the chosen one marked, each choosing its place.
     public static readonly SettingsSurface AddressBarPlacement = new(name: "addressBarPlacement");
 
+    /// One preview card for each layout the window starts from, drawn as this
+    /// device would wear it, the one it wears marked, each choosing it.
+    public static readonly SettingsSurface WindowLayout = new(name: "windowLayout");
+
     /// One preview card for each way the Space switcher shows Spaces, the
     /// chosen one marked, each choosing its way.
     public static readonly SettingsSurface SpaceIconDisplay = new(name: "spaceIconDisplay");
@@ -148,7 +152,7 @@ public sealed class SettingsSurface {
         AdsAndTrackersFilterLists, RegionalFilterLists, AnnoyancesFilterLists, FilterListUpdates,
         CustomFilterLists, CustomFilters, BlockingSites, Shortcuts, EngineFeatureFlags, LookAndFeelPreview,
         AddressBarPlacement, SpaceIconDisplay, AppearanceAccent, AppIcon, DownloadLocation, SpaceLock, SystemPermissions,
-        ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions, WebsiteData, ClearBrowsingData
+        ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions, WebsiteData, ClearBrowsingData, WindowLayout
     ];
 
     #endregion

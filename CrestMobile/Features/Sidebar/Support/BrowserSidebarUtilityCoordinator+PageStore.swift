@@ -19,17 +19,10 @@ extension BrowserSidebarUtilityCoordinator {
             downloadCenter: pages.downloadCenter,
             spaceAccess: spaceAccess,
             platformActions: BrowserSidebarUtilityPlatformActions(
-                downloadDestinations: MobileBrowserFilePresenter.downloadDestinations,
                 openHistoryEntry: { url, _ in openURL(url) },
                 selectRestoredTab: selectTab,
                 openFinishedDownload: { item, destination in
                     pages.openDownload(item.id, in: destination)
-                },
-                cancelDownload: { itemID in
-                    pages.cancelDownload(itemID)
-                },
-                clearDownload: { itemID in
-                    pages.clearDownload(itemID)
                 }
             )
         )

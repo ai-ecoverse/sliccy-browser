@@ -4,7 +4,7 @@ namespace CrestCore.Contracts;
 
 /// The question whether to remove the extension `ExtensionId` the engine of
 /// `Engine` installed in Space `SpaceId`, as the Mac's
-/// `BrowserExtensionSettingsPane` asks it (lines 69-84): headed Remove
+/// `BrowserExtensionSettingsPane` asks it: headed Remove
 /// Extension?, saying that it leaves every Space of the group where other
 /// Spaces share the Space's profile, and this Space only otherwise; then Remove from the Space, drawn as destructive and
 /// pressed by neither Return nor Escape, which commits `ChangeExtension` with

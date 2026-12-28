@@ -50,7 +50,7 @@ public sealed partial class NativeSessionAuthority {
         ArgumentNullException.ThrowIfNull(initial);
         workspaceKind = kind;
         privateBrowsing = kind.IsPrivate;
-        session = kind.LocksSpaces ? initial : initial.OpeningFreely();
+        session = (kind.LocksSpaces ? initial : initial.OpeningFreely()) with { IsPrivate = kind.IsPrivate };
         Index(session);
     }
 

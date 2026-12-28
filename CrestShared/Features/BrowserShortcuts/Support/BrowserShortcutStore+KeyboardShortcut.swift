@@ -2,7 +2,7 @@ import SwiftUI
 
 extension BrowserShortcutStore {
     func keyboardShortcut(
-        for command: ShortcutCommand
+        for command: BrowserCommand
     ) -> KeyboardShortcut? {
         shortcut(for: command).map(\.keyboardShortcut)
     }

@@ -12,8 +12,8 @@ public sealed record SetSplitIcon(Guid WorkspaceId, Guid SpaceId, Guid GroupId, 
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
         string? symbol = Emoji is null ? null
             : (EmojiIcon.Chosen(Emoji) ?? throw new Rejected(new InvalidSplitIcon(GroupId))).Symbol;
-        return workspace.Identifying(turn.Basis, SpaceId, GroupId, turn.Now, group => group with { CustomIconSymbol = symbol },
-            (group, changedAt) => group with { IconModifiedAt = changedAt });
+        return workspace.Identifying(turn.Basis, SpaceId, GroupId, turn.Now, SplitChoice.Icon,
+            group => group with { CustomIconSymbol = symbol });
     }
 
     #endregion

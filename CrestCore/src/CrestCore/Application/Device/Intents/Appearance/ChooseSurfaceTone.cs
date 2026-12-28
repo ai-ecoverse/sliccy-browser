@@ -6,7 +6,7 @@ namespace CrestCore.Contracts;
 public sealed record ChooseSurfaceTone(SurfaceTone Tone) : DeviceAppearanceIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseAppearance(turn.Changes, appearance => appearance with { SurfaceTone = Tone });
 
     #endregion

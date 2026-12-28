@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "external-app-questions-follow-page",
+      "category": "fixed",
+      "message": "Questions about opening a link in another app now stay with the page that asked, and close with it.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    }
+  ]
+}

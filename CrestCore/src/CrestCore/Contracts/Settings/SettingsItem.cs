@@ -82,6 +82,9 @@ public sealed class SettingsItem {
     public static readonly SettingsItem NewTabPosition = new(name: "newTabPosition", title: "Open new tabs at",
         accessibilityIdentifier: "new-tab-position");
 
+    public static readonly SettingsItem LinkTabPosition = new(name: "linkTabPosition", title: "Open links at",
+        accessibilityIdentifier: "link-tab-position");
+
     public static readonly SettingsItem NewTabsJoinFolder = new(name: "newTabsJoinFolder", title: "Open new tabs in the current folder",
         accessibilityIdentifier: "new-tabs-join-folder-toggle");
 
@@ -318,6 +321,13 @@ public sealed class SettingsItem {
     public static readonly SettingsItem AddressBarPlacement = new(name: "addressBarPlacement", title: "Address bar",
         accessibilityIdentifier: "address-bar-placement");
 
+    /// How the window lays out its sidebar, tabs and buttons, as one preview card for each layout.
+    public static readonly SettingsItem WindowLayout = new(name: "windowLayout", title: "Layout");
+
+    /// Whether the title bar hides until the pointer reaches the window's top edge.
+    public static readonly SettingsItem HidesTitleBar = new(name: "hidesTitleBar", title: "Hide title bar",
+        subtitle: "Point at the top of the window to show it.");
+
     /// How the Space switcher shows every Space, as one preview card for icons and one for dots.
     public static readonly SettingsItem SpaceIconDisplay = new(name: "spaceIconDisplay", title: "Space icons");
 
@@ -370,6 +380,7 @@ public sealed class SettingsItem {
     public static readonly SettingsItem UsesWebsitePinColor = new(name: "usesWebsitePinColor", title: "Website colors for pins");
 
     public static readonly SettingsItem DimsUnloadedTabs = new(name: "dimsUnloadedTabs", title: "Dim unloaded tabs");
+    public static readonly SettingsItem CompactSplits = new(name: "compactSplits", title: "Compact splits");
 
     /// How tabs show what their pages are doing.
     public static readonly SettingsItem TabStatusStyle = new(name: "tabStatusStyle", title: "Status");
@@ -571,6 +582,20 @@ public sealed class SettingsItem {
     public static readonly SettingsItem ShowsNowPlaying = new(name: "showsNowPlaying", title: "Now Playing",
         accessibilityIdentifier: "sidebar-widget-crest.now-playing-toggle");
 
+    public static readonly SettingsItem FillsClosedDisplay = new(name: "fillsClosedDisplay", title: "Full screen",
+        subtitle: "Pages fill the display. Tap the arrow under the camera for the toolbar.", accessibilityIdentifier: "fills-closed-display");
+
+    public static readonly SettingsItem ShowsClockOnClosedDisplay = new(name: "showsClockOnClosedDisplay", title: "Show clock",
+        accessibilityIdentifier: "shows-clock-on-closed-display");
+
+    /// Whether a phone's bar shrinks out of the page's way while a finger scrolls down it.
+    public static readonly SettingsItem HidesBarWhileScrolling = new(name: "hidesBarWhileScrolling", title: "Hide bar while scrolling",
+        accessibilityIdentifier: "hides-bar-while-scrolling");
+
+    /// Whether a half folded phone's open tabs take a half of their own as cards.
+    public static readonly SettingsItem CardsTakeFoldedHalf = new(name: "cardsTakeFoldedHalf", title: "Cards on their own half",
+        subtitle: "Open tabs become a grid beside or below the page.", accessibilityIdentifier: "cards-take-folded-half");
+
     public static IReadOnlyList<SettingsItem> All { get; } = [
         DefaultBrowser, StartupBehavior, StartsOnNewTab, DefaultSpace, AllowsFloatingSidebar, OffersTranslation,
         AutomaticallyTranslates, TranslationLanguages, ChecksSpelling, PictureInPicturePreview, ShowsPictureInPictureBorder,
@@ -590,8 +615,8 @@ public sealed class SettingsItem {
         EngineFeatureFlags, LookAndFeelPreview, AddressBarPlacement, SpaceIconDisplay, SidebarOnRight, FollowsSpaceAccent,
         AppearanceMode, AnimatesSpacePages, SidebarRevealDelay, SidebarSlideLength, RevealsSidebarInFullScreen,
         RevealsSidebarOnSpaceShortcut, DefaultPageZoom, CornerRadius, TabSize, SidebarSpacing, PinLayout, UsesWebsitePinColor,
-        DimsUnloadedTabs, TabStatusStyle, AddressDisplay, TintsPaletteWithSpaceAccent, ShowsCopyUrlButton, CleansCopiedLinks,
-        FoldersIconOnly, FoldersShowTabCounts, GroupsShowTabCounts, PreviewsTabsOnHover, PreviewsFoldersOnHover, AppIcon,
+        DimsUnloadedTabs, CompactSplits, TabStatusStyle, AddressDisplay, TintsPaletteWithSpaceAccent, ShowsCopyUrlButton,
+        CleansCopiedLinks, FoldersIconOnly, FoldersShowTabCounts, GroupsShowTabCounts, PreviewsTabsOnHover, PreviewsFoldersOnHover, AppIcon,
         MoreCustomization, ResetLookAndFeel, FitsSpaceIcons, SpaceIconScale, WindowBorderWidth, SurfaceMaterial, SurfaceTone,
         DarkSpaceDimming, SidebarRevealWidth, PinsFillRow, TabBorders, OutlinesSelectedTabs, SelectedTabStyle, SelectedTabOpacity,
         TintsSelectedPins, PinFill, PinGlow, HoverFill, ShowsAudioVisualizer, AddressFill, AddressBorder, UsesAccentWhenEditing,
@@ -599,7 +624,9 @@ public sealed class SettingsItem {
         GroupsAlwaysVisible, GroupsShowBorders, SpaceSearch, SpaceSearchSuggestions, CurrentTabCleanup, ArchiveCurrentTabsNow,
         SpaceAutofill, SeparatePinnedTabs, AsksWhereToSaveDownloads, DownloadLocation, SpaceLock, KeepsHistory, KeepsArchivedTabs,
         KeepsDownloadRecords, SystemPermissions, SpacePrivacyLinks, ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions,
-        ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying, AnimatesTabSelection
+        ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying, AnimatesTabSelection,
+        LinkTabPosition, FillsClosedDisplay, ShowsClockOnClosedDisplay, HidesBarWhileScrolling, CardsTakeFoldedHalf,
+        WindowLayout, HidesTitleBar
     ];
 
     #endregion

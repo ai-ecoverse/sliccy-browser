@@ -23,7 +23,10 @@ struct BrowserFolderSectionSurface: ViewModifier {
     /// Whether the surface steps itself in from the sidebar's edges, as a
     /// folder's does; a Split View's row already stands in place.
     var insetsSurface = true
-    private var isTargeted: Bool { folderID.map(reorder.isTargetedFolder) ?? false }
+    /// How far in front of its leading edge the container still takes a press
+    /// for what it holds, such as a split's chevron on a touch screen.
+    var leadingReach: CGFloat = 0
+    private var isTargeted: Bool { folderID.map(reorder.picture.isTargetedFolder) ?? false }
 
     @Environment(\.folderPreviewShowsHighlight) private var previewShowsHighlight
     @State private var isHovered = false
@@ -42,7 +45,9 @@ struct BrowserFolderSectionSurface: ViewModifier {
         content
             .padding(.top, BrowserSidebarMetrics.containerPadding)
             .padding(.bottom, BrowserSidebarMetrics.containerBottomPadding)
+            .padding(.leading, leadingReach)
             .contentShape(.rect)
+            .padding(.leading, -leadingReach)
             .modifier(
                 BrowserFolderHighlightSurface(
                     color: color, intensity: intensity,

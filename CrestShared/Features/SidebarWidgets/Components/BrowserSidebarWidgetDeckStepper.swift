@@ -5,14 +5,23 @@ struct BrowserSidebarWidgetDeckStepper: View {
     let selectedInstanceID: BrowserSidebarWidgetID?
     let select: (BrowserSidebarWidgetID) -> Void
     let cycle: (BrowserSidebarWidgetCarouselDirection) -> Void
+    /// Keeps the dots beside a deck too short for all of them, where the arrow
+    /// stepper would stand out past it.
+    var keepsPageIndicator = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        ViewThatFits(in: .vertical) {
-            fullPageIndicator
-            compactStepper
+        Group {
+            if keepsPageIndicator {
+                fullPageIndicator
+            } else {
+                ViewThatFits(in: .vertical) {
+                    fullPageIndicator
+                    compactStepper
+                }
+            }
         }
         .frame(width: BrowserSidebarWidgetDeckStyle.sideStepperRailWidth)
         .focusable(interactions: .activate)

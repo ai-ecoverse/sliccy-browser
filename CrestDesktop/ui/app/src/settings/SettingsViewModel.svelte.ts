@@ -1,4 +1,5 @@
-import { untrack } from "svelte";
+import { tick, untrack } from "svelte";
+import type { Attachment } from "svelte/attachments";
 
 import { MenuLabel, SettingsDestination, SettingsLabel, type SpaceState, UpdateLabel } from "@crest/contracts";
 
@@ -159,6 +160,39 @@ export class SettingsViewModel {
     /** Whether the sidebar row represents the current catalog page or its parent. */
     public selectsPage(destination: SettingsDestination): boolean {
         return this.destination === destination || this.destination?.parent === destination;
+    }
+
+    /** Scrolls the sidebar to a page's row as it is picked, or as a search that hid it ends. */
+    public revealing(destination: SettingsDestination): Attachment<HTMLElement> {
+        return (row) => {
+            const list = this.selectsPage(destination) ? row.closest(".settings-nav") : null;
+            if (list) SettingsViewModel.reveal(row, list);
+        };
+    }
+
+    /**
+     * Shows the sidebar's first results at each letter of a search, as the Mac's list does, and the picked page's
+     * row again as the search ends. It waits for the rows the search brings back, which reveal themselves.
+     */
+    public followingSearch(): Attachment<HTMLElement> {
+        return (list) => {
+            const isSearching = !this.query.isEmpty;
+            void tick().then(() => {
+                const picked = isSearching ? null : list.querySelector("[aria-current]");
+                if (isSearching) list.scrollTop = 0;
+                if (picked) SettingsViewModel.reveal(picked, list);
+            });
+        };
+    }
+
+    /**
+     * Scrolls `list` as far as it takes to show `row`. Only the list scrolls: scrollIntoView would also pull a Space
+     * that is still sliding in out of its place.
+     */
+    private static reveal(row: Element, list: Element): void {
+        const shown = list.getBoundingClientRect();
+        const place = row.getBoundingClientRect();
+        list.scrollTop += Math.min(0, place.top - shown.top) + Math.max(0, place.bottom - shown.bottom);
     }
 
     /** The colour of a page's sidebar symbol in the window's appearance. */

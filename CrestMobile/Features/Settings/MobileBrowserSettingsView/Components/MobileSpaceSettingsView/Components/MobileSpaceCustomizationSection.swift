@@ -14,7 +14,7 @@ struct MobileSpaceCustomizationSection: View {
                         Text("Name, crest, colors, and background").font(.subheadline).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: CrestSpacing.extraSmall)
-                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.forward").font(.caption).foregroundStyle(.secondary)
                 }
                 .padding(.vertical, CrestSpacing.small)
                 .contentShape(.rect)

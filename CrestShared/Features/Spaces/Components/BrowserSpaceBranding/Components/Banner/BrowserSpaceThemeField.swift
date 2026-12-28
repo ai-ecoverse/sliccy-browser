@@ -1,22 +1,19 @@
 import SwiftUI
 
-/// A Space's sidebar field: its banner, or its color as a gradient.
+/// A Space's sidebar field: its banner in the palette's fills, or its colors
+/// as one gradient, which its Background then is.
 struct BrowserSpaceThemeField: View {
-    let themeMode: SpaceThemeMode
-    let bannerPattern: SpaceBannerPattern
-    /// The sidebar's color, one or a gradient, which a gradient field wears.
-    let sidebarFill: CrestColorFill
-    /// The palette's colors as the banner fills them, each with its gradient.
-    let fills: [AnyShapeStyle]
+    let look: PaintedLook
     let size: CGSize
 
     @ViewBuilder
     var body: some View {
-        switch themeMode.kind {
+        switch look.look.themeMode.kind {
         case .banner:
-            BrowserSpaceBannerField(pattern: bannerPattern, fills: fills, size: size)
+            BrowserSpaceBannerField(
+                pattern: look.look.bannerPattern, fills: look.paint.slots.map(\.style), size: size)
         case .gradient:
-            BrowserSpaceGradientField(fill: sidebarFill)
+            Rectangle().fill(look.paint.fill(of: .background).style)
         }
     }
 }

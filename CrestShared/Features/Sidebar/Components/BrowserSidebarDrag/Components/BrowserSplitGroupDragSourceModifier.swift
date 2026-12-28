@@ -10,6 +10,8 @@ struct BrowserSplitGroupDragSourceModifier: ViewModifier {
     let placement: TabPlacement
     let folderID: UUID?
     var reorder: BrowserSidebarReorderContext?
+    /// Whether the split shows as one row, for the same preview.
+    var showsOneRow = false
     var isEnabled = true
     var requiresSelectedSpace = false
 
@@ -29,6 +31,7 @@ struct BrowserSplitGroupDragSourceModifier: ViewModifier {
                         placement: placement,
                         folderID: folderID,
                         reorder: reorder,
+                        showsOneRow: showsOneRow,
                         isEnabled: isEnabled
                     )
                 )

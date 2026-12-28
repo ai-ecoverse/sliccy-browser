@@ -18,8 +18,8 @@ enum BrowserEngineRegistration {
     /// only a GET link's URL and referrer: WebKit has no public way to carry the
     /// initiating frame's origin, user activation or sandbox into another page.
     /// Find reports whether a match exists but not how many, because WebKit's
-    /// public find API has no match count. On the Mac, before-unload uses
-    /// WebKit's desktop close and prompt SPI; a WebKit without it closes pages
+    /// public find API has no match count. Before-unload uses WebKit's close
+    /// and prompt SPI; a WebKit without it closes pages
     /// without asking.
     static let webKit = BrowserAdapterRegistration(
         kind: .webKit,
@@ -28,7 +28,7 @@ enum BrowserEngineRegistration {
             .pages, .navigation, .find, .zoom, .interactionState, .pageResidency,
             .popups, .workspaceProfiles, .workspaceTransfer, .profileDeletion,
             .contentBlocking, .downloads, .permissions, .reader, .translation,
-            .selectionTranslation, .localFiles, .protectedMedia, .pdf, .webArchive, .print,
+            .selectionTranslation, .localFiles, .protectedMedia, .pdf, .webArchive, .print, .beforeUnload,
         ] + desktopWebKit,
         archiveFormat: .webArchive)
 
@@ -70,7 +70,7 @@ enum BrowserEngineRegistration {
 
     private static var desktopWebKit: [EngineCapability] {
         #if os(macOS)
-            [.viewportCapture, .fullPageCapture, .inspector, .featureFlags, .beforeUnload]
+            [.viewportCapture, .fullPageCapture, .inspector, .featureFlags]
         #else
             []
         #endif

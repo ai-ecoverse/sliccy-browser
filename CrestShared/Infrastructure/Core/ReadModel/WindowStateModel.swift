@@ -85,7 +85,7 @@ final class WindowStateModel: ObservedModel, Identifiable {
     let shownTabIDs: ObservedSet<UUID>
     /// The commands the window cannot run now, each observed on its own, so a
     /// menu item redraws only when its own command changes.
-    let unavailableCommands: ObservedSet<ShortcutCommand>
+    let unavailableCommands: ObservedSet<BrowserCommand>
     /// Whether the window lays every Space out over its pages, as the Space
     /// manager does.
     private(set) var showsSpaceManager: Bool {
@@ -93,13 +93,27 @@ final class WindowStateModel: ObservedModel, Identifiable {
         set { publish(newValue, into: \.showsSpaceManagerStorage, as: \.showsSpaceManager) }
     }
     @ObservationIgnored private var showsSpaceManagerStorage: Bool
+    /// Whether the window went to the Space it shows for the tab it shows
+    /// there, which then opens, rather than for the Space itself.
+    private(set) var cameForTab: Bool {
+        get { observed(\.cameForTabStorage, as: \.cameForTab) }
+        set { publish(newValue, into: \.cameForTabStorage, as: \.cameForTab) }
+    }
+    @ObservationIgnored private var cameForTabStorage: Bool
+    /// How many more tabs may be pinned in the Space the window shows, as its
+    /// layout has room for them: none or less while its pinned tabs are full.
+    private(set) var pinnedRoom: Int {
+        get { observed(\.pinnedRoomStorage, as: \.pinnedRoom) }
+        set { publish(newValue, into: \.pinnedRoomStorage, as: \.pinnedRoom) }
+    }
+    @ObservationIgnored private var pinnedRoomStorage: Int
 
     var value: WindowState {
         WindowState(
             id: id, workspaceID: workspaceID, shownSpaceID: shownSpaceID, shownTabs: shownTabs,
             splitColumnShares: splitColumnShares, cards: cards,
-            unavailableCommands: ShortcutCommand.all.filter(unavailableCommands.members.contains),
-            showsSpaceManager: showsSpaceManager)
+            unavailableCommands: BrowserCommand.all.filter(unavailableCommands.members.contains),
+            showsSpaceManager: showsSpaceManager, cameForTab: cameForTab, pinnedRoom: pinnedRoom)
     }
 
     // MARK: - Initializers
@@ -114,6 +128,8 @@ final class WindowStateModel: ObservedModel, Identifiable {
         shownTabIDs = ObservedSet(Set(value.shownTabs.compactMap(\.tabID)))
         unavailableCommands = ObservedSet(Set(value.unavailableCommands))
         showsSpaceManagerStorage = value.showsSpaceManager
+        cameForTabStorage = value.cameForTab
+        pinnedRoomStorage = value.pinnedRoom
     }
 
     // MARK: - Actions - Reading
@@ -155,6 +171,8 @@ final class WindowStateModel: ObservedModel, Identifiable {
     func update(_ value: WindowState) {
         precondition(value.id == id, "A WindowStateModel takes only its own WindowState's values.")
         workspaceID = value.workspaceID
+        // Said before the Space, so whoever hears the window arrive knows why.
+        cameForTab = value.cameForTab
         shownSpaceID = value.shownSpaceID
         shownTabs = value.shownTabs
         splitColumnShares = value.splitColumnShares
@@ -162,6 +180,7 @@ final class WindowStateModel: ObservedModel, Identifiable {
         shownTabIDs.replace(with: Set(value.shownTabs.compactMap(\.tabID)))
         unavailableCommands.replace(with: Set(value.unavailableCommands))
         showsSpaceManager = value.showsSpaceManager
+        pinnedRoom = value.pinnedRoom
         // Store the whole record before announcing any scoped presentation.
         // A reader notified of one Space can already read the others' values.
         for (spaceID, presentation) in spacePresentations {

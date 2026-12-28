@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record ResetSitePermission(Guid RecordId) : SitePermissionIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         var groups = device.PermissionGroups();
         lock (device.Gate) {
             var kept = device.KeptPermissions.ResetRecord(RecordId, groups);

@@ -25,6 +25,9 @@ struct MobilePageActionsMenu: View {
     var downloadsAccess: MobileDownloadsMenuAccess? = nil
     var hideToolbar: (() -> Void)? = nil
     var controlSize = CGSize(width: CrestLayout.minimumHitTarget, height: CrestLayout.minimumHitTarget)
+    /// The glyph's color while nothing waits on the person, as the controls
+    /// beside it have it.
+    var ink = Color.secondary
     /// Whether the menu is a toolbar item, whose label the system draws so a
     /// side toolbar can stand it on end with the others.
     var isToolbarItem = false
@@ -45,7 +48,7 @@ struct MobilePageActionsMenu: View {
             menu {
                 chromeLabel
             }
-            .crestMenuActionLabelStyle()
+            .labelStyle(.titleAndIcon)
             .tint(.primary)
             .menuStyle(.button)
             .buttonStyle(.plain)
@@ -119,7 +122,7 @@ struct MobilePageActionsMenu: View {
         ZStack(alignment: .topTrailing) {
             Image(systemName: systemImage)
                 .font(CrestTypography.compactControlGlyph)
-                .foregroundStyle(waits ? CrestColor.warning : Color.secondary)
+                .foregroundStyle(waits ? CrestColor.warning : ink)
             if waits {
                 Circle()
                     .fill(CrestColor.warning)
@@ -147,7 +150,8 @@ struct MobilePageActionsMenu: View {
             if waitsOnPermission {
                 String(localized: "Page Actions, permission request waiting")
             } else {
-                pages.blockedPopupNotice?.chromeAccessibilityLabel(surfaceName: "Page Actions") ?? "Page Actions"
+                pages.blockedPopupNotice?.chromeAccessibilityLabel(surfaceName: "Page Actions")
+                    ?? String(localized: "Page Actions")
             }
         if let downloadsAccess, downloadsAccess.newItemCount > 0 {
             label += ", \(downloadsAccess.unreadAccessibilityValue)"
@@ -157,9 +161,9 @@ struct MobilePageActionsMenu: View {
 
     private var accessibilityHint: String {
         guard !waitsOnPermission, pages.blockedPopupNotice != nil else {
-            return "Opens controls for this webpage"
+            return String(localized: "Opens controls for this webpage")
         }
-        return "Opens the Automatic Pop-ups permission and retry guidance"
+        return String(localized: "Opens the Automatic Pop-ups permission and retry guidance")
     }
 }
 

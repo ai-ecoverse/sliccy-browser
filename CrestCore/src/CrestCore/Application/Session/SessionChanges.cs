@@ -11,9 +11,10 @@ namespace CrestCore.Application;
 /// for it; a kept one is usually the same object, which is checked first.
 ///
 /// Every change is idempotent: a reader that applies a batch twice holds the
-/// same state as one that applies it once. The Spaces arrive first, then each
-/// Space's own changes in session order, with the lists its sidebar shows
-/// differently after its records, then the workspace's own members.
+/// same state as one that applies it once. Which Spaces this process may show
+/// comes first, then the Spaces that arrived, then each Space's own changes in
+/// session order, with the lists its sidebar shows differently after its
+/// records, then the workspace's own members.
 internal static class SessionChanges {
     #region Static Variables
 
@@ -47,10 +48,13 @@ internal static class SessionChanges {
         if (ReferenceEquals(previous, next)) return [];
         var changes = new List<Change>();
         var spaceChanges = new List<Change>();
+        var availability = new List<Change>();
         var before = previous.Spaces.ToDictionary(space => space.Id);
         var resent = new HashSet<Guid>();
         foreach (var space in next.Spaces) {
             if (!before.TryGetValue(space.Id, out var old)) continue;
+            if (next.Availability(space) is var available && available != previous.Availability(old))
+                availability.Add(new SpaceAvailabilityChanged(workspaceId, space.Id, available.IsLocked, available.IsDeleting));
             if (!ReferenceEquals(old, space)) {
                 // A Space whose profile, group or pinned tabs' owner changed,
                 // or whose records cannot be told apart by identity, arrives
@@ -71,14 +75,18 @@ internal static class SessionChanges {
         var placed = previous.Spaces.Select(space => space.Id).Where(retained.Contains).Concat(added.Select(space => space.Id));
         if (added.Count > 0 || removed.Count > 0 || !placed.SequenceEqual(order))
             changes.Add(new SpacesChanged(workspaceId, added, removed, placed.SequenceEqual(order) ? null : order));
+        // A Space that joins or leaves a group arrives again whole, so only the Spaces' list and their deletions regroup them.
+        var deletionsChanged = !previous.SpaceDeletions.SequenceEqual(next.SpaceDeletions);
+        if ((changes.Count > 0 || deletionsChanged) && next.SpaceGroups is var groups && !previous.SpaceGroups.SequenceEqual(groups))
+            changes.Add(new SpaceGroupsChanged(workspaceId, groups));
         changes.AddRange(spaceChanges);
         if (previous.DefaultSpaceId != next.DefaultSpaceId
             || previous.DisposableSeedMarker is null != next.DisposableSeedMarker is null
-            || !previous.SpaceDeletions.SequenceEqual(next.SpaceDeletions))
+            || deletionsChanged)
             changes.Add(new WorkspaceChanged(workspaceId, next.DefaultSpaceId, next.DisposableSeedMarker is not null, next.SpaceDeletions));
         if (!ReferenceEquals(previous.AppPreferences, next.AppPreferences) && previous.AppPreferences != next.AppPreferences)
             changes.Add(new AppPreferencesChanged(workspaceId, next.AppPreferences));
-        return changes;
+        return availability.Count == 0 ? changes : [.. availability, .. changes];
     }
 
     /// One retained Space's changes, settings first and then each record list,

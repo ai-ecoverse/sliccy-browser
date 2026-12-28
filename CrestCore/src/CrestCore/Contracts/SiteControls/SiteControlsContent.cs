@@ -63,14 +63,6 @@ public sealed record SiteControlPermissionAsk(SitePermission Permission) : Setti
 [LocalizedSource(nameof(SitePermissionDecision.Title))]
 public sealed record SiteControlDecisionTitle(SitePermissionDecision Decision) : SettingsText;
 
-/// The quick action name.
-[LocalizedSource(nameof(SiteControlAction.Title))]
-public sealed record SiteControlActionTitle(SiteControlAction Action) : SettingsText;
-
-/// The quick action's compact name.
-[LocalizedSource(nameof(SiteControlAction.ShortTitle))]
-public sealed record SiteControlActionShortTitle(SiteControlAction Action) : SettingsText;
-
 /// The title of one category's site-data action.
 [LocalizedSource(nameof(BrowsingDataCategory.ClearSiteTitle), Fallback = nameof(BrowsingDataCategory.Title))]
 public sealed record SiteControlDataTitle(BrowsingDataCategory Category) : SettingsText;

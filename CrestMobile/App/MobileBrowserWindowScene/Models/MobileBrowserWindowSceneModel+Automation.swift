@@ -101,7 +101,7 @@ extension MobileBrowserWindowSceneModel {
         transientBrowsing.presentPeek(
             BrowserPeekRequest(
                 url: url, sourceTabID: tabID, sourceTitle: tab.title,
-                spaceAssignment: BrowserSpaceRuntimeAssignment(space: space), trigger: .shortcut))
+                spaceAssignment: BrowserSpaceRuntimeAssignment(space: space)))
         return true
     }
 }

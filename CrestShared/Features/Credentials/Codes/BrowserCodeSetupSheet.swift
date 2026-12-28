@@ -104,7 +104,7 @@ struct BrowserCodeSetupSheet: View {
     }
 
     private func read(_ text: String) {
-        switch browser.codeSetup(from: text) {
+        switch browser.passwords.codeSetup(from: text) {
         case .success(let preview):
             found = preview
             problem = nil
@@ -146,7 +146,7 @@ struct BrowserCodeSetupSheet: View {
         // The first QR code that sets up a code wins; another, such as a link
         // to an app store, is passed over.
         for payload in payloads {
-            if case .success(let preview) = browser.codeSetup(from: payload) {
+            if case .success(let preview) = browser.passwords.codeSetup(from: payload) {
                 found = preview
                 problem = nil
                 return
@@ -166,12 +166,12 @@ struct BrowserCodeSetupPreviewRow: View {
             HStack {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: preview.title).font(CrestTypography.controlTitle)
-                    if let code = browser.oneTimeCode(forLink: preview.link, at: context.date) {
+                    if let code = browser.passwords.oneTimeCode(forLink: preview.link, at: context.date) {
                         Text(verbatim: code.spaced).font(.title3.monospacedDigit())
                     }
                 }
                 Spacer()
-                if let code = browser.oneTimeCode(forLink: preview.link, at: context.date) {
+                if let code = browser.passwords.oneTimeCode(forLink: preview.link, at: context.date) {
                     BrowserOneTimeCodeRing(code: code, now: context.date)
                 }
             }

@@ -222,7 +222,7 @@ downloads. Launch cleanup and retention run as the core's
 | Downloads | The download intents and changes, and the `DownloadProgress` and `DownloadRisk` queries; the engine download events and commands |
 | Credentials and passkeys | The capture, fill, save-check, recency, save-match, save, strong-password, passkey and system-password queries, which carry no password; `CredentialImportPreview`, `PasswordImportPreview` and `CredentialExport`, which carry passwords the core never keeps |
 | Site permissions | The permission intents and the `SiteDecision` and `CaptureDecision` queries |
-| Search, completion and the palette | `SearchProvider`, the search engine intents, `PaletteSuggestions` |
+| Search, completion and the palette | `SearchProvider`, the search catalog intents, `PaletteMatches` |
 | Windows, sidebar and setup | The window intents, the sidebar outline and drop targets, `SelectionPreview`, the setup draft and flow intents and `FinishSetup` |
 | Shortcuts, menus, launch and media | The shortcut intents, `NumberedSelections` and the `ShortcutMenu` layout; `LaunchIsolation`, the launch plan, `LaunchWindows`, `WindowToReopen`, `EngineWindowPlacement` and `PrepareToQuit`; media session arbitration |
 | Behavior preferences | The session's `appPreferences` record behind `SetAppPreferences`, `SetTranslationRule` and `ImportAppPreferences` |
@@ -238,9 +238,8 @@ unavailable preference is retained but falls back to the product's default.
 Chromium is the dual-engine product's recommended default. WebKit preference
 keeps Chromium unloaded until a Chromium website or extension is opened.
 
-These stay in Swift by design: heraldry vocabulary and composition, favicon
-palette extraction, sidebar widgets, Peek motion and presentation phases,
-tear-off placement geometry, drag geometry and default-browser prompt cadence.
+[What stays in Swift](ControlPlane.md#what-stays-in-swift) lists what the core
+leaves to the platform by design.
 
 ## Builds and packaging
 

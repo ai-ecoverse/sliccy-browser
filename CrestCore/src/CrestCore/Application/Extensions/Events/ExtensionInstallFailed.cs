@@ -9,19 +9,19 @@ public sealed record ExtensionInstallFailed(Guid InstallId, Guid ProfileId, Exte
 
     /// A failed download, or the first Space's install, ends the install; a
     /// copy that failed leaves the others to go.
-    internal override void Apply(Extensions extensions, Engine engine, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Apply(Extensions extensions, Engine engine, CoreTurn turn) {
         if (extensions.Running(InstallId, engine) is not { } install) return;
         if (install.InstallingProfile is null) {
-            if (!install.HasPackage) extensions.End(install, Reason, changes, issue);
+            if (!install.HasPackage) extensions.End(install, Reason, turn);
             return;
         }
         if (install.InstallingProfile != ProfileId) return;
         if (install.InstallingFirst) {
-            extensions.End(install, Reason, changes, issue);
+            extensions.End(install, Reason, turn);
             return;
         }
         install.Skipped();
-        extensions.Advance(install, changes, issue);
+        extensions.Advance(install, turn);
     }
 
     #endregion

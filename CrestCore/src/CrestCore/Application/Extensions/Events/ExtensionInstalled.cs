@@ -7,10 +7,10 @@ public sealed record ExtensionInstalled(Guid InstallId, Guid ProfileId) : Extens
     #region Actions - Extensions
 
     /// The install goes on to its next Space, or ends once none is left.
-    internal override void Apply(Extensions extensions, Engine engine, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Apply(Extensions extensions, Engine engine, CoreTurn turn) {
         if (extensions.Running(InstallId, engine) is not { } install || install.InstallingProfile != ProfileId) return;
         install.Installed();
-        extensions.Advance(install, changes, issue);
+        extensions.Advance(install, turn);
     }
 
     #endregion

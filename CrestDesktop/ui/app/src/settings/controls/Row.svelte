@@ -4,6 +4,7 @@
     import { motion as tokens } from "@crest/design";
 
     import { Timed } from "../../animation/Timed";
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import { ChromeButtonPress } from "../../shell/ChromeButtonPress";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { SettingsRowTitle } from "./SettingsRowTitle";
@@ -63,9 +64,9 @@
                     inert={!onReset}
                     style:transition={Timed.transitionStyle("opacity", tokens.surface)}
                     aria-label="Reset to Default"
-                    title="Reset to Default"
                     onclick={onReset}
                     {@attach ChromeButtonPress.surface}
+                    {@attach CommandTooltip.of(() => ({ title: "Reset to Default" }))}
                 >
                     <SymbolIcon name="arrow.counterclockwise" size={10} strokeWidth={2.75} />
                 </button>

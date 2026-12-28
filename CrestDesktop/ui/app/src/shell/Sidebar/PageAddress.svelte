@@ -1,7 +1,8 @@
 <script lang="ts">
+    import type { Snippet } from "svelte";
     import { untrack } from "svelte";
 
-    import type { PageState, SpaceState, TabState } from "@crest/contracts";
+    import type { BrowserCommand, LayoutHeldButton, PageState, SpaceState, TabState } from "@crest/contracts";
 
     import type { Browsing } from "../../core/Browsing";
     import type { Session } from "../../Session";
@@ -18,8 +19,11 @@
         page,
         tab,
         focused = true,
-        showsAddress = true,
+        pageKeysActHere = true,
         activate,
+        held,
+        asksForSite,
+        renderHeld,
     }: {
         session: Session;
         /** The window's menus, which Site Controls' open on. */
@@ -31,8 +35,14 @@
         page: PageState | null;
         tab: TabState | undefined;
         focused?: boolean;
-        showsAddress?: boolean;
+        /** Whether the keys of a page's command act on `page` while it is focused, rather than on a Peek over it. */
+        pageKeysActHere?: boolean;
         activate?: () => void;
+        /** The buttons the window's layout puts in the field. */
+        held: readonly LayoutHeldButton[];
+        /** Whether the page's requests ask from the field, rather than from a button elsewhere. */
+        asksForSite: boolean;
+        renderHeld: Snippet<[BrowserCommand]>;
     } = $props();
 
     const model = new PageAddressModel(
@@ -53,6 +63,9 @@
             get focused() {
                 return focused;
             },
+            get holdsSite() {
+                return asksForSite;
+            },
             get activate() {
                 return activate;
             },
@@ -62,8 +75,9 @@
 
 <AddressField
     space={space.id}
-    {showsAddress}
     activate={() => model.activateAddress()}
+    keysActHere={focused}
+    pageKeysActHere={focused && pageKeysActHere}
     displayAddress={model.displayAddress}
     route={model.displayRoute}
     oneLine={model.inlinesRoute}
@@ -78,6 +92,8 @@
     loading={model.loading}
     progress={model.progress}
     accent="var(--chrome-accent)"
+    {held}
+    {renderHeld}
 />
 {#if model.showsSiteControlPanel && model.siteControlPage}
     <SiteControlPanel
@@ -89,5 +105,6 @@
         page={model.siteControlPage}
         reader={model.reader}
         notice={model.popupNotice}
+        {pageKeysActHere}
     />
 {/if}

@@ -36,7 +36,7 @@ public sealed record SettingsFootnoteText(SettingsFootnote Footnote) : SettingsT
 /// What a new window shows first, `StartupBehavior.Title`.
 public sealed record SettingsStartupBehaviorText(StartupBehavior Behavior) : SettingsText;
 
-/// Where a new tab goes, `NewTabPosition.Title`.
+/// Where a new tab or a link opens, `NewTabPosition.Title`.
 public sealed record SettingsNewTabPositionText(NewTabPosition Position) : SettingsText;
 
 /// Where a closed pinned or saved tab opens, `SavedTabClosePolicy.Title`.
@@ -130,6 +130,21 @@ public sealed record SettingsTabStatusStyleText(TabStatusStyle Style) : Settings
 
 /// How much of the address the address field shows, `AddressDisplay.Title`.
 public sealed record SettingsAddressDisplayText(AddressDisplay Display) : SettingsText;
+
+/// How the Space switcher shows Spaces, `SpaceIconDisplay.Title`.
+public sealed record SettingsSpaceIconDisplayText(SpaceIconDisplay Display) : SettingsText;
+
+/// How the Space switcher sizes its Spaces, `SpaceIconSizing.Title`.
+public sealed record SettingsSpaceIconSizingText(SpaceIconSizing Sizing) : SettingsText;
+
+/// How large a piece draws the Spaces' icons, `LayoutIconSize.Title`.
+public sealed record SettingsLayoutIconSizeText(LayoutIconSize Size) : SettingsText;
+
+/// Where pinned extensions hold in their room, `PinnedExtensionAlignment.Title`.
+public sealed record SettingsPinnedExtensionAlignmentText(PinnedExtensionAlignment Alignment) : SettingsText;
+
+/// Whether the widgets show compact or as cards, `WidgetLook.Title`.
+public sealed record SettingsWidgetLookText(WidgetLook Look) : SettingsText;
 
 /// A tab of a Space's page, `SettingsSpaceTab.Title`.
 [LocalizedSource(nameof(SettingsSpaceTab.Title))]

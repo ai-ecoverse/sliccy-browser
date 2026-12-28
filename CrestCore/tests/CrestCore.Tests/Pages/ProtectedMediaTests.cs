@@ -3,13 +3,16 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// The protected media fallback: a page whose engine cannot play the key
-/// system it asked for moves, once, to an engine that plays protected media
-/// through the platform, and its site opens there from then on, unless the
-/// person chose an engine for it.
-public sealed partial class BrowserContractsTests {
+/// system it asked for stays, signed in, and offers an engine that plays
+/// protected media through the platform once for each site it shows, unless
+/// the person chose an engine for the site.
+public sealed class ProtectedMediaTests {
     /// A live page of the fixture tab on a default Chromium binding, with a
     /// WebKit binding beside it that plays protected media when `webKitPlays`.
     private static (CrestApp App, Engine Chromium, RecordingEngine ChromiumBinding, Engine WebKit, RecordingEngine WebKitBinding,
@@ -37,31 +40,39 @@ public sealed partial class BrowserContractsTests {
         app.Workspace(workspace).Current.Spaces.Single(held => held.Id == space).Tabs.Single(held => held.Id == tab).Url!;
 
     [Fact]
-    public void APageMovesOnceToAnEngineThatPlaysProtectedMediaAndItsSiteOpensThere() {
-        var (app, chromium, chromiumBinding, webKit, webKitBinding, page, workspace, window, space, tab) = ChromiumPage();
+    public void APageStaysAndOffersAnEngineThatPlaysProtectedMediaOnceForEachSite() {
+        var (app, chromium, chromiumBinding, _, webKitBinding, page, workspace, window, space, tab) = ChromiumPage();
         using var disposal = app;
         var url = TabUrl(app, workspace, space, tab);
         var site = new WebAddress(url).Origin!;
+        const string other = "https://video.example.com/watch";
+        void Show(string address) {
+            app.Report(chromium, new NavigationCommitted(page, address, SameDocument: false));
+            app.Drain();
+        }
+        IReadOnlyList<Change> Ask() {
+            app.Report(chromium, new ProtectedMediaUnavailable(page, KeySystem.Widevine));
+            return [.. app.Drain()];
+        }
+        int sent = chromiumBinding.Commands.Count;
 
-        app.Report(chromium, new ProtectedMediaUnavailable(page, KeySystem.Widevine));
-        Assert.Empty(app.Drain());
-        Assert.Equal(new CheckBeforeUnload(page), chromiumBinding.Commands[^1]);
-        app.Report(chromium, new BeforeUnloadAnswered(page, Proceeds: true));
-        var moved = app.Drain();
-        Assert.Equal(new PageRehosted(page, space, site, EngineKind.Chromium, EngineKind.WebKit, RehostReason.ProtectedMedia),
-            Assert.Single(moved.OfType<PageRehosted>()));
-        Assert.Equal(EngineKind.WebKit, Assert.Single(moved.OfType<PageChanged>()).Page.Engine);
-        Assert.Equal(new ClosePage(page, KeepsState: true), chromiumBinding.Commands[^1]);
-        app.Report(webKit, new PageCreated(page));
-        Assert.Equal(new LoadPage(page, url), webKitBinding.Commands[^1]);
+        Assert.Equal(new ProtectedMediaOffered(page, space, window, site, EngineKind.WebKit), Assert.Single(Ask()));
+        Assert.Equal(sent, chromiumBinding.Commands.Count);
+        Assert.Empty(webKitBinding.Commands);
+        Assert.Null(app.Device.ChosenEngine(space, site));
 
-        // A repeat from the engine it left changes nothing, and the site's next page opens on WebKit directly.
-        app.Report(chromium, new ProtectedMediaUnavailable(page, KeySystem.Widevine));
-        Assert.Empty(app.Drain().OfType<PageRehosted>());
-        app.Send(new ReleasePage(page, KeepsState: false));
-        var next = Guid.NewGuid();
-        app.Send(new OpenPage(next, workspace, space, tab, window));
-        Assert.Equal(next, Assert.IsType<CreatePage>(webKitBinding.Commands[^1]).PageId);
+        // The same site never repeats the offer, in this document or the next; another site makes its own.
+        Assert.Empty(Ask());
+        Show(url);
+        Assert.Empty(Ask());
+        Show(other);
+        Assert.Equal(new WebAddress(other).Origin, Assert.IsType<ProtectedMediaOffered>(Assert.Single(Ask())).Origin);
+
+        // A site the person chose an engine for offers nothing.
+        const string chosen = "https://chosen.example.com/watch";
+        app.Send(new ChooseSiteEngine(space, new WebAddress(chosen).Origin!, EngineKind.Chromium));
+        Show(chosen);
+        Assert.Empty(Ask());
     }
 
     [Fact]
@@ -106,5 +117,4 @@ public sealed partial class BrowserContractsTests {
         app.Report(chromium, new ProtectedMediaUnavailable(page, KeySystem.Widevine));
         Assert.Empty(app.Drain().OfType<ProtectedMediaUnplayable>());
     }
-
 }

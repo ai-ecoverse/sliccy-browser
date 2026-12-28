@@ -443,12 +443,17 @@ internal sealed partial class PageHistory {
         || going is { } asked && Entry(asked) is { } entry && new WebAddress(entry.Url).IsSamePage(new WebAddress(url));
 
     /// The entry `offset` steps from the current one, back when negative, or
-    /// null when the history has none there.
-    public PageHistoryEntry? Step(int offset) {
+    /// null when the history has none there. While the page is still `heading`
+    /// to the address of the entry it was asked to go to, another step the
+    /// same way counts from that entry, where the history has one past it.
+    public PageHistoryEntry? Step(int offset, string? heading) {
         int current = Current;
-        int index = current + offset;
         var entries = Entries;
-        return offset != 0 && current >= 0 && index >= 0 && index < entries.Count ? entries[index] : null;
+        if (offset == 0 || current < 0) return null;
+        int next = going is { } asked ? entries.ToList().FindIndex(entry => entry.Id == asked) : -1;
+        bool continues = next >= 0 && heading is not null && Math.Sign(next - current) == Math.Sign(offset)
+            && new WebAddress(entries[next].Url).IsSamePage(new WebAddress(heading));
+        return (continues ? entries.ElementAtOrDefault(next + offset) : null) ?? entries.ElementAtOrDefault(current + offset);
     }
 
     /// Whether the history holds the entry `entryId` names, other than the

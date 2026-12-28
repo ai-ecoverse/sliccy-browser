@@ -23,6 +23,36 @@ final class SidebarListCell<Content: View>: NSView {
         override var isFlipped: Bool { true }
     }
 
+    /// A row's hosting view, which follows the pointer only while its list
+    /// does: a picture of the list neither hovers nor shows tooltips.
+    ///
+    /// AppKit removes a tooltip by the tag it gave it, so a picture's
+    /// tooltips still get one, over nothing.
+    private final class RowHost: NSHostingView<Content> {
+        var tracksPointer = true {
+            didSet {
+                guard !tracksPointer else { return }
+                for area in trackingAreas where area.owner as? NSView === self { removeTrackingArea(area) }
+            }
+        }
+
+        override func addTrackingArea(_ trackingArea: NSTrackingArea) {
+            guard tracksPointer else { return }
+            super.addTrackingArea(trackingArea)
+        }
+
+        override func addToolTip(_ rect: NSRect, owner: Any, userData data: UnsafeMutableRawPointer?) -> ToolTipTag {
+            super.addToolTip(tracksPointer ? rect : .zero, owner: owner, userData: data)
+        }
+
+        override func addTrackingRect(
+            _ rect: NSRect, owner: Any, userData data: UnsafeMutableRawPointer?, assumeInside flag: Bool
+        ) -> TrackingRectTag {
+            super.addTrackingRect(
+                tracksPointer ? rect : .zero, owner: owner, userData: data, assumeInside: tracksPointer && flag)
+        }
+    }
+
     // MARK: - Static Variables
 
     private static var glideKey: String { "sidebar-list-glide" }
@@ -40,7 +70,12 @@ final class SidebarListCell<Content: View>: NSView {
     /// The kind of row the cell draws, or last drew.
     var reuseKind = SidebarListEntry.ReuseKind.other
     /// What the cell hosts, made once it first draws.
-    private var host: NSHostingView<Content>?
+    private var host: RowHost?
+    /// Whether what the cell draws follows the pointer: its hover, and the
+    /// tooltips SwiftUI shows over it.
+    var tracksPointer = true {
+        didSet { host?.tracksPointer = tracksPointer }
+    }
     /// What shows of the row the cell draws, or nil for a cell that draws
     /// a surface filling it.
     private let rowClip: RowClip?
@@ -102,7 +137,8 @@ final class SidebarListCell<Content: View>: NSView {
             host.rootView = view
             return
         }
-        let host = NSHostingView(rootView: view)
+        let host = RowHost(rootView: view)
+        host.tracksPointer = tracksPointer
         host.sizingOptions = []
         // A row ignores the window's safe area. Following it, each row would
         // update itself on every frame the list scrolls.

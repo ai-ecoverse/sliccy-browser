@@ -30,6 +30,9 @@ struct BrowserSplitCardLiftFloatingPreview: View {
             art
                 .environment(\.layoutDirection, layoutDirection)
                 .scaleEffect(scale, anchor: grabAnchor)
+                // The card fades as one, so neither its shadow nor what is
+                // under its picture shows through as it goes.
+                .compositingGroup()
                 .opacity(content.isSettling ? 0 : 1)
                 .offset(x: content.origin.x, y: content.origin.y)
         }

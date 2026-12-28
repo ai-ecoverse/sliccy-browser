@@ -9,10 +9,6 @@ namespace CrestCore.Contracts;
 /// digits and is not complete.
 public sealed record CardSummary(CardNetwork Network, string LastFour, bool IsValid);
 
-/// The section of a form that holds the focused field, or null when that
-/// field is in none worth filling.
-public sealed record AutofillSectionAnswer(AutofillSection? Section);
-
 #endregion
 
 #region Rejections

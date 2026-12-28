@@ -1,9 +1,11 @@
-import { type CommandContext, type CommandPageFacts, InterfaceLayoutDirection } from "@crest/contracts";
+import { type CommandContext, CommandFront, type CommandPageFacts } from "@crest/contracts";
 
+import { ReadingDirection } from "../core/ReadingDirection";
 import type { Session } from "../Session";
 import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
 import { DeveloperTools } from "./DeveloperTools/DeveloperTools";
 import type { WindowExtensionPopups } from "./ExtensionActions/WindowExtensionPopups.svelte";
+import type { LayoutEditorState } from "./Layout/Editor/LayoutEditorState.svelte";
 import type { PageZoom } from "./PageZoom.svelte";
 import type { WindowReaderMode } from "./ReaderMode/WindowReaderMode.svelte";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
@@ -17,7 +19,8 @@ import { WindowRegionFocus } from "./WindowRegionFocus";
  * menu choice it runs there (`CommandContext`): the window; the page the
  * command acts on, a Peek's while one shows over the tab, as the Mac's
  * `commandPage`; the facts about that page only the window knows; which way
- * the window reads; and the revision of its sidebar selection.
+ * the window reads; the revision of its sidebar selection; and what stands in
+ * front of its tab.
  */
 export class WindowCommandContext {
     // #region Variables
@@ -31,13 +34,7 @@ export class WindowCommandContext {
     private readonly zoom: PageZoom;
     private readonly reader: WindowReaderMode;
     private readonly extensionPopups: WindowExtensionPopups;
-
-    /** Which way the window reads, as its document's direction says. */
-    private get layoutDirection(): InterfaceLayoutDirection {
-        return document.documentElement.matches(":dir(rtl)")
-            ? InterfaceLayoutDirection.rightToLeft
-            : InterfaceLayoutDirection.leftToRight;
-    }
+    private readonly layoutEditor: LayoutEditorState;
 
     // #endregion
 
@@ -53,6 +50,7 @@ export class WindowCommandContext {
         zoom: PageZoom,
         reader: WindowReaderMode,
         extensionPopups: WindowExtensionPopups,
+        layoutEditor: LayoutEditorState,
     ) {
         this.session = session;
         this.contents = contents;
@@ -63,11 +61,25 @@ export class WindowCommandContext {
         this.zoom = zoom;
         this.reader = reader;
         this.extensionPopups = extensionPopups;
+        this.layoutEditor = layoutEditor;
     }
 
     // #endregion
 
     // #region Actions - Context
+
+    /**
+     * Settles once the sidebar holds the rows the person picked together last,
+     * which stand in front of the tab. Answers whether the picks and the shown
+     * tab are still the ones they were, so a command meant for them may run.
+     */
+    public async settled(): Promise<boolean> {
+        const { selection, shownTabId } = this.sidebar;
+        if (!selection.isPicking || !selection.isEngaged) return true;
+        const expected = selection.revision;
+        await selection.settled();
+        return !selection.changedSince(expected) && this.sidebar.shownTabId === shownTabId;
+    }
 
     /** The context of a command run in the window now. */
     public current(): CommandContext {
@@ -86,13 +98,23 @@ export class WindowCommandContext {
         this.zoom.step(pageId, zoomIn, () => this.forPage(pageId));
     }
 
+    /** The context of a command run while the palette is open, from anywhere but the palette. */
+    public behindPalette(): CommandContext {
+        const context = this.current();
+        return { ...context, inFront: [CommandFront.palette, ...(context.inFront ?? [])] };
+    }
+
     private contextFor(pageId: string | null, readerPageId: string | null): CommandContext {
         return {
             windowId: this.session.windowId,
             pageId,
-            layoutDirection: this.layoutDirection,
+            layoutDirection: ReadingDirection.current,
             pageFacts: this.facts(pageId, readerPageId),
             selectionRevision: this.sidebar.selection.revision,
+            folderTitles: null,
+            spaceId: null,
+            inFront: this.standing(),
+            fromKeys: false,
         };
     }
 
@@ -101,14 +123,14 @@ export class WindowCommandContext {
         void WindowRegionFocus.move(this.sidebar, backwards);
     }
 
-    /** Shows the new Space in an undocked sidebar after a keyboard switch. */
-    public revealSidebarForSpaceShortcut(): void {
-        this.sidebar.revealForSpaceShortcut();
-    }
-
-    /** Scrolls the sidebar to the tab the window stepped to. */
-    public revealSidebarTab(spaceId: string, tabId: string): Promise<void> {
-        return this.sidebar.revealTab(spaceId, tabId);
+    /** What stands in front of the tab, but for the palette, which its owner adds. */
+    private standing(): CommandFront[] {
+        const standing: CommandFront[] = [];
+        if (this.layoutEditor.isPresented) standing.push(CommandFront.layoutEditor);
+        if (this.utilities.hasSearch) standing.push(CommandFront.librarySearch);
+        if (this.peek.isShown) standing.push(CommandFront.peek);
+        if (this.sidebar.input?.standsInFront) standing.push(CommandFront.sidebarSelection);
+        return standing;
     }
 
     /** What only the window knows of the page `pageId` and of itself. */
@@ -122,7 +144,6 @@ export class WindowCommandContext {
             canToggleReaderMode: reader.canToggle,
             isReaderModeActive: reader.isActive,
             canFindAgain: pageId !== null && this.finds.canFindAgain(pageId),
-            canSearchUtility: this.utilities.hasSearch,
             ...DeveloperTools.of(this.session).facts(pageId),
             canOpenNextExtension: this.extensionPopups.canOpen(pageId),
             canAddToHomeScreen: false,

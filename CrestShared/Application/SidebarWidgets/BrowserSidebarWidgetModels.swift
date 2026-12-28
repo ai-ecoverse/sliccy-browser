@@ -47,7 +47,6 @@ struct BrowserSidebarWidgetRegistration: Equatable, Identifiable, Sendable {
     let requiredCapabilities: BrowserSidebarWidgetCapabilities
     let instanceLimit: BrowserSidebarWidgetInstanceLimit
     let visibility: BrowserSidebarWidgetVisibility
-    let backgroundActivityID: String?
 }
 
 extension BrowserSidebarWidgetRegistration {
@@ -58,8 +57,7 @@ extension BrowserSidebarWidgetRegistration {
         platforms: .all,
         requiredCapabilities: [.mediaSessions],
         instanceLimit: .multiple,
-        visibility: .userControllable,
-        backgroundActivityID: "crest.media-session-observation"
+        visibility: .userControllable
     )
 
     static let softwareUpdate = Self(
@@ -69,17 +67,16 @@ extension BrowserSidebarWidgetRegistration {
         platforms: .macOS,
         requiredCapabilities: [.directSoftwareUpdates],
         instanceLimit: .single,
-        visibility: .mandatory,
-        backgroundActivityID: "crest.software-update-observation"
+        visibility: .mandatory
     )
 }
 
 struct BrowserMediaSessionID: Hashable, Identifiable, Sendable {
-    let tabID: UUID
+    let pageID: UUID
     let documentIdentifier: String
 
     var id: String {
-        "\(tabID.uuidString.lowercased()):\(documentIdentifier)"
+        "\(pageID.uuidString.lowercased()):\(documentIdentifier)"
     }
 }
 
@@ -100,6 +97,12 @@ struct BrowserMediaSessionSnapshot: Equatable, Identifiable, Sendable {
     let isMuted: Bool
     let availableActions: Set<MediaSessionAction>
     let orderingOrdinal: UInt64
+    /// The person hid the session's card. The session goes on, and so does its
+    /// tab's mark.
+    var isHidden = false
+    /// What the tab's mark says about the sound its page plays, or nil while it
+    /// plays none.
+    var status: TabStatusKind?
 
     var ownerDisplayTitle: String { ownerTitle ?? String(localized: "Media tab") }
 
@@ -126,7 +129,7 @@ struct BrowserSoftwareUpdateWidgetSnapshot: Equatable, Sendable {
     let version: String?
     let build: String?
     let informationURL: URL?
-    let message: String?
+    let message: LocalizedStringResource?
     let progress: Double?
     let isInformationOnly: Bool
     let allowsInstallation: Bool
@@ -138,8 +141,28 @@ struct BrowserSoftwareUpdateWidgetSnapshot: Equatable, Sendable {
 }
 
 struct BrowserSidebarWidgetInstance: Equatable, Identifiable, Sendable {
+    // MARK: - Variables
+
     let id: BrowserSidebarWidgetID
     let orderingOrdinal: UInt64
     let presentation: BrowserSidebarWidgetPresentation
     let availableActions: Set<BrowserSidebarWidgetAction>
+
+    /// What a compact face titles the widget: what plays, or where the
+    /// update stands.
+    var faceTitle: String {
+        switch presentation {
+        case .nowPlaying(let session): session.mediaDisplayTitle
+        case .softwareUpdate(let update):
+            update.phase.isTitledByUpdate ? update.title : String(localized: update.phase.title)
+        }
+    }
+
+    /// The step an update waits on: its card's primary button, where it
+    /// performs rather than opening a page.
+    var updateStep: BrowserSidebarWidgetAction? {
+        availableActions
+            .filter { $0.cardButton?.isProminent == true && $0.cardButton?.opensReleasePage == false }
+            .max { ($0.cardButton?.priority ?? 0) < ($1.cardButton?.priority ?? 0) }
+    }
 }

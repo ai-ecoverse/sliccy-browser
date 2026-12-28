@@ -7,7 +7,6 @@ enum MobileCompactAddressBarLayout {
     static let horizontalPadding: CGFloat = 14
     static let itemSpacing = CrestSpacing.small
     static let pageActionsControlSize = CGSize(width: 30, height: 36)
-    static let reloadControlSize = CGSize(width: 30, height: 36)
     static let reloadMenuControlSize = CGSize(width: 22, height: 36)
     static let clearControlSize = CGSize(width: 28, height: 36)
     /// The lock or magnifying glass that leads the field while it edits.

@@ -30,61 +30,70 @@ public sealed class ExtensionReviewLabel {
     /// The button that chooses other Spaces to install a copy in.
     public static readonly ExtensionReviewLabel ChooseCopies = new(name: "chooseCopies", text: "Install in other Spaces…");
 
-    /// The review's heading before the package's name is known
-    /// (`BrowserChromeWebStoreInstallView.swift:22`). Not a String Catalog key.
+    /// The review's heading before the package's name is known. Not a String
+    /// Catalog key.
     public static readonly ExtensionReviewLabel InstallExtension = new(name: "installExtension", text: "Install Extension");
 
     /// What the review calls a package with no name where it names it, as in
-    /// the sentence that says it is ready (line 42). Not a String Catalog key.
+    /// the sentence that says it is ready. Not a String Catalog key.
     public static readonly ExtensionReviewLabel Extension = new(name: "extension", text: "Extension");
 
-    /// The caution above the access the package asks for (line 57). Not a
-    /// String Catalog key.
+    /// The caution above the access the package asks for. Not a String Catalog
+    /// key.
     public static readonly ExtensionReviewLabel Caution = new(name: "caution",
         text: "Only install extensions you trust. Review the access below before installing.");
 
-    /// The heading of the access the package asks for (line 63). Not a String
-    /// Catalog key.
+    /// The heading of the access the package asks for. Not a String Catalog
+    /// key.
     public static readonly ExtensionReviewLabel AccessHeading = new(name: "accessHeading", text: "Permissions and Website Access");
 
-    /// That the package asks for no access (line 65). Not a String Catalog key.
+    /// That the package asks for no access. Not a String Catalog key.
     public static readonly ExtensionReviewLabel NoAccess = new(name: "noAccess", text: "No additional browser permissions requested.");
 
-    /// The choice to keep the package's site access back (line 67). Not a
-    /// String Catalog key.
+    /// The choice to keep the package's site access back. Not a String Catalog
+    /// key.
     public static readonly ExtensionReviewLabel Withhold = new(name: "withhold", text: "Withhold website access until I grant it");
 
-    /// That the package is downloading (line 33). Not a String Catalog key.
+    /// That the package is downloading. Not a String Catalog key.
     public static readonly ExtensionReviewLabel Downloading = new(name: "downloading", text: "Downloading extension…");
 
-    /// That the engine is preparing the package it downloaded (line 37). Not a
-    /// String Catalog key.
+    /// That the engine is preparing the package it downloaded. Not a String
+    /// Catalog key.
     public static readonly ExtensionReviewLabel Preparing = new(name: "preparing", text: "Preparing extension…");
 
-    /// The completed review's heading (line 22).
+    /// The completed review's heading.
     public static readonly ExtensionReviewLabel Installed = new(name: "installed", text: "Extension Installed");
 
-    /// That the named extension is ready in the named Space (line 42).
+    /// That the named extension is ready in the named Space.
     public static readonly ExtensionReviewLabel ReadyIn = new(name: "readyIn", text: "%@ is ready in %@.");
 
-    /// How many additional Spaces received the extension (line 47).
+    /// How many additional Spaces received the extension.
     public static readonly ExtensionReviewLabel AdditionalSpaces =
         new(name: "additionalSpaces", text: "Installed in %lld additional Spaces.");
 
-    /// How many Spaces received the extension before a failure (line 91).
+    /// How many Spaces received the extension before a failure.
     public static readonly ExtensionReviewLabel SpacesBeforeError =
         new(name: "spacesBeforeError", text: "Installed in %lld Spaces before this error.");
 
-    /// The button that acknowledges the result (line 98).
+    /// The button that acknowledges the result.
     public static readonly ExtensionReviewLabel Done = new(name: "done", text: "Done");
 
     /// Identifies the verified package in the consent's heading.
     public static readonly ExtensionReviewLabel VerifiedPackage =
         new(name: "verifiedPackage", text: "Verified Chrome Web Store package");
 
+    /// That one additional Space received the extension.
+    public static readonly ExtensionReviewLabel OneAdditionalSpace =
+        new(name: "oneAdditionalSpace", text: "Installed in %lld additional Space.");
+
+    /// That one Space received the extension before a failure.
+    public static readonly ExtensionReviewLabel OneSpaceBeforeError =
+        new(name: "oneSpaceBeforeError", text: "Installed in %lld Space before this error.");
+
     /// Every label, in wire order.
     public static IReadOnlyList<ExtensionReviewLabel> All { get; } = [AddExtension, InstallIn, NamedSpace, Version, ReviewAccess, ChooseCopies,
-        InstallExtension, Extension, Caution, AccessHeading, NoAccess, Withhold, Downloading, Preparing, Installed, ReadyIn, AdditionalSpaces, SpacesBeforeError, Done, VerifiedPackage];
+        InstallExtension, Extension, Caution, AccessHeading, NoAccess, Withhold, Downloading, Preparing, Installed, ReadyIn, AdditionalSpaces, SpacesBeforeError, Done, VerifiedPackage,
+        OneAdditionalSpace, OneSpaceBeforeError];
 
     #endregion
 

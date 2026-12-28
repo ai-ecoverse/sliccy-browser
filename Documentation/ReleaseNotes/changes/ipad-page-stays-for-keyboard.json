@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "ipad-page-stays-for-keyboard",
+      "category": "fixed",
+      "message": "On iPad, a page keeps its place when the keyboard opens, so a form no longer slides up and back down. It scrolls only when the keyboard would cover the field.",
+      "platforms": ["ios"]
+    }
+  ]
+}

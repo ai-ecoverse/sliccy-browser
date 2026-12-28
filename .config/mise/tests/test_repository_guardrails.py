@@ -136,45 +136,6 @@ extension Compatibility where Body == TupleView<(Text, Text)> {}
             },
         )
 
-class SwiftFormatGuardTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.temporary_directory = tempfile.TemporaryDirectory()
-        self.fixture_root = Path(self.temporary_directory.name)
-        subprocess.run(["git", "init", "-q"], cwd=self.fixture_root, check=True)
-        subprocess.run(
-            ["git", "config", "user.email", "crest-tests@example.com"],
-            cwd=self.fixture_root,
-            check=True,
-        )
-        subprocess.run(
-            ["git", "config", "user.name", "Crest Tests"],
-            cwd=self.fixture_root,
-            check=True,
-        )
-        (self.fixture_root / ".swift-format").write_text('{"version": 1}\n')
-        (self.fixture_root / "Changed.swift").write_text("struct Changed {}\n")
-        subprocess.run(
-            ["git", "add", "."], cwd=self.fixture_root, check=True
-        )
-        subprocess.run(
-            ["git", "commit", "-qm", "fixture"],
-            cwd=self.fixture_root,
-            check=True,
-        )
-        (self.fixture_root / "Changed.swift").write_text("struct Changed{ }\n")
-        (self.fixture_root / "Untracked.swift").write_text("struct New{ }\n")
-        (self.fixture_root / "notes.txt").write_text("not Swift\n")
-
-        self.argument_log = self.fixture_root / "formatter-arguments.txt"
-        self.fake_formatter = self.fixture_root / "swift-format"
-        self.fake_formatter.write_text(
-            "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$CREST_TEST_ARGUMENT_LOG\"\n"
-        )
-        self.fake_formatter.chmod(0o755)
-
-    def tearDown(self) -> None:
-        self.temporary_directory.cleanup()
-
 class CacheHygieneTests(unittest.TestCase):
     CORE_SYMBOLS = "CrestCore.Native.dylib.dSYM"
     MAC_CORE = "CrestCore/artifacts/mac-core"

@@ -3,6 +3,8 @@ using System.Text.Json.Nodes;
 
 using CrestCore.Contracts;
 
+using Key = CrestCore.Application.BrowserDataFile.Key;
+
 namespace CrestCore.Application;
 
 /// One member of a Crest browser-data file, read as strictly as the Apple
@@ -64,8 +66,8 @@ internal readonly struct BrowserDataValue(JsonObject value) {
         if (node is JsonValue name && name.GetValueKind() == JsonValueKind.String
             && Tincture.Named(name.GetValue<string>()) is { } tincture) return tincture.Color;
         var color = Of(node);
-        return new(Unit(color.Number("red")), Unit(color.Number("green")), Unit(color.Number("blue")),
-            Unit(color.OptionalNumber("alpha") ?? 1));
+        return new(Unit(color.Number(Key.Red)), Unit(color.Number(Key.Green)), Unit(color.Number(Key.Blue)),
+            Unit(color.OptionalNumber(Key.Alpha) ?? 1));
     }
 
     private bool IsAbsent(string key) => !Object.TryGetPropertyValue(key, out var node) || node is null;

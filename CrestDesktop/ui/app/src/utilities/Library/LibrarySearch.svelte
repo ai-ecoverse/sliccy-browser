@@ -3,6 +3,7 @@
 
     import type { SpaceState } from "@crest/contracts";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import AddressSwap from "../../shell/Sidebar/AddressSwap.svelte";
     import { SpaceIdentityIcon } from "../../spaces/SpaceIdentity";
     import SymbolIcon from "../../SymbolIcon.svelte";
@@ -58,8 +59,8 @@
             type="button"
             class="library-search-clear"
             aria-label={model.clearLabel}
-            title={model.clearLabel}
             onclick={() => model.clear()}
+            {@attach CommandTooltip.of(() => ({ title: model.clearLabel }))}
         >
             <SymbolIcon name="xmark.circle.fill" size={13} />
         </button>

@@ -16,8 +16,16 @@ struct MobileCompactPageBackdrop: View {
     let underPageBackgroundColor: UIColor?
     let space: SpaceModel?
 
+    @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
+    @Environment(\.mobileBrowserIsOnClosedDisplay) private var isOnClosedDisplay
+
+    /// Whether the closed iPhone Duo's toolbar stands beside the page, on the
+    /// Space's theme.
+    private var showsSpaceBesidePage: Bool { isOnClosedDisplay && controlPlacement.pageStandsBesideToolbar }
+
     var body: some View {
         if Self.usesPageThemeBackdrop,
+            !showsSpaceBesidePage,
             !isStartPage,
             hasSelectedPage
         {

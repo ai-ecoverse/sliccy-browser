@@ -7,8 +7,8 @@ namespace CrestCore.Contracts;
 public sealed record CancelQuitPreparation(Guid RequestId) : CloseIntent(RequestId) {
     #region Actions - Closing
 
-    internal override void Apply(ClosePreparations preparations, ChangeFeed changes, Action<Engine, EngineCommand> issue) =>
-        preparations.CancelQuit(RequestId, changes);
+    internal override void Apply(ClosePreparations preparations, CoreTurn turn) =>
+        preparations.CancelQuit(RequestId, turn);
 
     #endregion
 }

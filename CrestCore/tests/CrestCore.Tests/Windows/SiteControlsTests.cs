@@ -5,10 +5,13 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// Site Controls reads and acts for the document its window shows.
-public sealed partial class BrowserContractsTests {
+public sealed class SiteControlsTests {
     #region Actions - Access
 
     /// Refuses every previously offered mutation after a same-site reload or a cross-site navigation.
@@ -581,7 +584,7 @@ public sealed partial class BrowserContractsTests {
             if (hostsTab) {
                 tab = Guid.NewGuid();
                 App.Send(new OpenTab(Workspace, Window, Space, tab.Value, new TabContent(Address: "https://news.example/", View: null, Title: null),
-                    TabPlacement.Current, AfterTabId: null, Shows: true));
+                    TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
             }
             App.Send(new OpenPage(PageId: Page, WorkspaceId: Workspace, SpaceId: Space, TabId: tab, WindowId: Window));
             App.Report(Engine, new PageCreated(PageId: Page));

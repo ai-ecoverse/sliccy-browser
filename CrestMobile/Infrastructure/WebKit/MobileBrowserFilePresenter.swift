@@ -5,14 +5,9 @@ import UIKit
 /// device without a Finder. A file staged in `temporaryDirectoryURL` for the
 /// export is removed once the person is done with it.
 struct MobileBrowserFilePresenter: BrowserFileDestinationOpener {
-    // MARK: - Static Variables
-
-    /// Where a finished download can go from its row, the first being where
-    /// the row itself takes it.
-    static let downloadDestinations: [BrowserUtilityDownloadDestination] = [.quickLook, .share, .files]
-
     // MARK: - Variables
 
+    let dialogPresenter: MobileBrowserDialogPresenter
     let temporaryDirectoryURL: URL?
 
     // MARK: - Actions - Presenting
@@ -30,7 +25,7 @@ struct MobileBrowserFilePresenter: BrowserFileDestinationOpener {
             shareFile(fileURL)
             return
         }
-        MobileBrowserDialogPresenter.present(MobileBrowserFilePreviewController(fileURL: fileURL), fallback: {})
+        dialogPresenter.present(MobileBrowserFilePreviewController(fileURL: fileURL), fallback: {})
     }
 
     func shareFile(_ fileURL: URL) {
@@ -38,7 +33,7 @@ struct MobileBrowserFilePresenter: BrowserFileDestinationOpener {
             fileURL: fileURL,
             temporaryDirectoryURL: temporaryDirectoryURL
         )
-        MobileBrowserDialogPresenter.present(controller) {
+        dialogPresenter.present(controller) {
             controller.cleanupTemporaryFiles()
         }
     }
@@ -49,7 +44,7 @@ struct MobileBrowserFilePresenter: BrowserFileDestinationOpener {
                 fileURL: fileURL,
                 temporaryDirectoryURL: temporaryDirectoryURL
             )
-            MobileBrowserDialogPresenter.present(controller) {
+            dialogPresenter.present(controller) {
                 controller.cleanupTemporaryFiles()
             }
             return
@@ -59,6 +54,6 @@ struct MobileBrowserFilePresenter: BrowserFileDestinationOpener {
             asCopy: true
         )
         controller.shouldShowFileExtensions = true
-        MobileBrowserDialogPresenter.present(controller, fallback: {})
+        dialogPresenter.present(controller, fallback: {})
     }
 }

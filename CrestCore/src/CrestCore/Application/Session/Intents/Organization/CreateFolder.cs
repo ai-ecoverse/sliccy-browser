@@ -13,9 +13,19 @@ namespace CrestCore.Contracts;
 public sealed record CreateFolder(Guid WorkspaceId, Guid SpaceId, Guid FolderId, TabPlacement Placement, Guid? ParentId,
     string? Title, BrandColor? Color, string? Symbol, IReadOnlyList<Guid> TabIds, bool LeavesSplits, bool IsGroup = false)
     : SessionIntent(WorkspaceId) {
+    #region Variables
+
+    /// The tab of `TabIds` whose place the folder takes, the tabs going in as
+    /// `TabIds` orders them, as a drop on that tab asks, or null for the place
+    /// of the first the Space holds. Only the core sets it.
+    internal Guid? InPlaceOf { get; init; }
+
+    #endregion
+
     #region Actions - Session
 
-    /// Creates the folder and files its tabs in one edit.
+    /// Creates the folder and files its tabs in one edit. Tabs taken out of
+    /// their splits leave split metadata no tab uses, which goes with them.
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) =>
         workspace.Organizing(turn.Basis, SpaceId, SyncStaging.Creation, edited => {
             if (IsGroup && TabIds.Count == 0) throw new Rejected(new CannotBecomeGroup(FolderId));
@@ -23,7 +33,8 @@ public sealed record CreateFolder(Guid WorkspaceId, Guid SpaceId, Guid FolderId,
             if (Color is { } color) edited.SetFolderColor(FolderId, color);
             if (Symbol is { } symbol) edited.SetFolderSymbol(FolderId, symbol);
             if (TabIds.Count > 0)
-                edited.FileTabs(TabIds, Placement, FolderId, turn.Now, null, null, LeavesSplits);
+                edited.FileTabs(TabIds, Placement, FolderId, turn.Now, null, null, LeavesSplits, InPlaceOf, isNew: true);
+            if (LeavesSplits) edited.PruneSplitMetadata();
         });
 
     #endregion

@@ -21,8 +21,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel TabsSelected = new(name: "tabsSelected", text: "%lld tabs selected");
     public static readonly MenuLabel DeleteSpace = new(name: "deleteSpace", text: "Delete “%@”…");
 
-    // A tab's menu (BrowserTabOrganizationMenuContent, BrowserTabEditActions,
-    // BrowserTabIconActions, BrowserSidebarSelectionMenu).
+    // A tab's menu.
     public static readonly MenuLabel RenameTab = new(name: "renameTab", text: "Rename Tab…");
     public static readonly MenuLabel EditTab = new(name: "editTab", text: "Edit Tab");
     public static readonly MenuLabel ReplaceWithCurrentUrl = new(name: "replaceWithCurrentUrl", text: "Replace with Current URL");
@@ -58,7 +57,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel AddToSelection = new(name: "addToSelection", text: "Add to Selection");
     public static readonly MenuLabel SelectAllTabs = new(name: "selectAllTabs", text: "Select All Tabs");
 
-    // A folder's or group's menu (BrowserFolderOrganizationMenuContent, BrowserFolderKind).
+    // A folder's or group's menu.
     public static readonly MenuLabel NewNestedFolder = new(name: "newNestedFolder", text: "New Nested Folder");
     public static readonly MenuLabel RenameFolder = new(name: "renameFolder", text: "Rename Folder");
     public static readonly MenuLabel RenameGroup = new(name: "renameGroup", text: "Rename Group");
@@ -84,7 +83,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel Ungroup = new(name: "ungroup", text: "Ungroup");
     public static readonly MenuLabel SelectAllItems = new(name: "selectAllItems", text: "Select All Items");
 
-    // The menu of a selection of tabs and folders (BrowserTabBatchMenu).
+    // The menu of a selection of tabs and folders.
     public static readonly MenuLabel ItemsSelected = new(name: "itemsSelected", text: "%lld items selected");
     public static readonly MenuLabel CopyLinkUrls = new(name: "copyLinkUrls", text: "Copy Link URLs");
     public static readonly MenuLabel UnpinTabs = new(name: "unpinTabs", text: "Unpin %lld Tabs");
@@ -105,7 +104,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel DeleteTabs = new(name: "deleteTabs", text: "Delete %lld Tabs");
     public static readonly MenuLabel DeselectAll = new(name: "deselectAll", text: "Deselect All");
 
-    // A split's menu (BrowserSidebarSplitGroupContextMenu).
+    // A split's menu.
     public static readonly MenuLabel RenameSplitView = new(name: "renameSplitView", text: "Rename Split View…");
     public static readonly MenuLabel ChangeColor = new(name: "changeColor", text: "Change Color…");
     public static readonly MenuLabel SeparateAllTabs = new(name: "separateAllTabs", text: "Separate All Tabs");
@@ -139,12 +138,14 @@ public sealed class MenuLabel {
     public static readonly MenuLabel ResetAppearance = new(name: "resetAppearance", text: "Reset Appearance");
     public static readonly MenuLabel ArtworkCredits = new(name: "artworkCredits", text: "Artwork Credits");
 
-    // A shortcut's row in Settings (BrowserShortcutList, BrowserShortcutSettingsPresentation).
+    // A shortcut's row in Settings (BrowserShortcutList, BrowserShortcutRowMenu).
     public static readonly MenuLabel ClearShortcut = new(name: "clearShortcut", text: "Clear Shortcut");
     public static readonly MenuLabel ResetToDefault = new(name: "resetToDefault", text: "Reset to Default");
     public static readonly MenuLabel WhenWebsiteUsesTheseKeys = new(
         name: "whenWebsiteUsesTheseKeys",
         text: "When a Website Uses These Keys");
+    public static readonly MenuLabel ChangeOneNumber = new(name: "changeOneNumber", text: "Change One Number");
+    public static readonly MenuLabel RepeatWhileHeld = new(name: "repeatWhileHeld", text: "Repeat While Held");
 
     // A site's permissions (BrowserSitePermissionRecordRow, SiteControlsPermissionsPage).
     public static readonly MenuLabel Ask = new(name: "ask", text: "Ask");
@@ -185,7 +186,6 @@ public sealed class MenuLabel {
         text: "Getting Started with Crest");
     public static readonly MenuLabel TranslatePage = new(name: "translatePage", text: "Translate Page");
     public static readonly MenuLabel OpenPageIn = new(name: "openPageIn", text: "Open Page in %@");
-    public static readonly MenuLabel Help = new(name: "help", text: "Help");
 
     // A page's context menu (BrowserPageContextMenuAction, BrowserPageContextMenu).
     public static readonly MenuLabel OpenLinkInPeek = new(name: "openLinkInPeek", text: "Open Link in Peek");
@@ -231,6 +231,34 @@ public sealed class MenuLabel {
     public static readonly MenuLabel RemoveHistoryEntry = new(name: "removeHistoryEntry", text: "Remove from History");
     public static readonly MenuLabel RemoveArchivedTab = new(name: "removeArchivedTab", text: "Remove from Archive");
 
+    public static readonly MenuLabel PinnedTabsIsFull = new(name: "pinnedTabsIsFull", text: "Pinned Tabs Is Full");
+
+    // What a notice that offers Undo says went to the Archive.
+    public static readonly MenuLabel TabsCleared = new(name: "tabsCleared", text: "Tabs Cleared");
+    public static readonly MenuLabel TabArchived = new(name: "tabArchived", text: "Tab Archived");
+    public static readonly MenuLabel TabsArchived = new(name: "tabsArchived", text: "%lld Tabs Archived");
+    public static readonly MenuLabel GroupArchived = new(name: "groupArchived", text: "Group Archived");
+    public static readonly MenuLabel FolderArchived = new(name: "folderArchived", text: "Folder Archived");
+
+    // Picking by tapping: what starts it in a held row's menu, the header's
+    // title while nothing is picked, and the bar's buttons (`SelectionBar`).
+    public static readonly MenuLabel Select = new(name: "select", text: "Select");
+    public static readonly MenuLabel SelectTabs = new(
+        name: "selectTabs",
+        text: "Select tabs",
+        textComment: "The title over the tabs of a Space while the person selects some and none is selected yet.");
+    public static readonly MenuLabel Save = new(name: "save", text: "Save");
+    public static readonly MenuLabel Group = new(
+        name: "group",
+        text: "Group",
+        textComment: "A button whose menu puts the selected tabs in a new group or folder.");
+    public static readonly MenuLabel Move = new(
+        name: "move",
+        text: "Move",
+        textComment: "A button whose menu moves the selected tabs to another Space.");
+    public static readonly MenuLabel Archive = new(name: "archive", text: "Archive");
+    public static readonly MenuLabel More = new(name: "more", text: "More");
+
     public static IReadOnlyList<MenuLabel> All { get; } = [
         StopSharing, CopyLinkUrl, PinTab, PinTabs, TabsSelected, DeleteSpace,
         RenameTab, EditTab, ReplaceWithCurrentUrl, ReturnToSavedUrl, PullNewIcon, ClearIcon, ChangeIcon, UnpinTab, UnsaveTab,
@@ -253,12 +281,14 @@ public sealed class MenuLabel {
         NoEarlierPages, NoLaterPages, ShowFullHistory,
         OpenSidePanel, ExtensionSettings, PinToToolbar, UnpinFromToolbar, DisableExtension, EnableExtension, ManageExtension,
         ManageExtensions, ViewOnChromeWebStore, RemoveExtension,
-        AboutCrest, CheckForUpdates, SettingsEllipsis, StopAllAgents, GettingStartedWithCrest, TranslatePage, OpenPageIn, Help,
+        AboutCrest, CheckForUpdates, SettingsEllipsis, StopAllAgents, GettingStartedWithCrest, TranslatePage, OpenPageIn,
         UnloadAllTabs,
         OpenLinkInPeek, OpenLinkInSplitView, OpenLinkIn, OpenLinkInNewQuickWindow, SearchWith, BlockElement,
         Edit, Undo, Redo, Cut, Copy, Paste, PasteAndMatchStyle, Delete, SelectAll, Find, FindEllipsis, EnterFullScreen,
         ExitFullScreen, Window, Minimize, Maximize, Restore, BringAllToFront, QuitCrest, Spelling, CheckSpellingWhileTyping,
-        OnlyWebsite, ExcludeWebsite, RemoveHistoryEntry, RemoveArchivedTab
+        OnlyWebsite, ExcludeWebsite, RemoveHistoryEntry, RemoveArchivedTab, PinnedTabsIsFull, ChangeOneNumber, RepeatWhileHeld,
+        TabsCleared, TabArchived, TabsArchived, GroupArchived, FolderArchived,
+        Select, SelectTabs, Save, Group, Move, Archive, More
     ];
 
     #endregion

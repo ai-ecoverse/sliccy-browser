@@ -9,7 +9,7 @@ public sealed record AnswerExtensionInstall(Guid PromptId, bool Accepted, bool W
     IReadOnlyList<Guid> CopySpaceIds) : PromptIntent(PromptId) {
     #region Actions - Prompts
 
-    internal override void Apply(CrestApp app, ChangeFeed changes) => app.Extensions.Answer(this, changes, app.Issue);
+    internal override void Apply(CoreTurn turn) => turn.App.Extensions.Answer(this, turn);
 
     #endregion
 }

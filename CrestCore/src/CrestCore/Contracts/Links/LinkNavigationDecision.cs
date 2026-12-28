@@ -93,7 +93,7 @@ public sealed class LinkNavigationDecision {
 
     // Match Crest's saved-site contract: ignore www, but keep other subdomains
     // distinct. IdnHost also compares Unicode and punycode URL spellings equally.
-    private static string NormalizeHost(Uri url) => RememberedSite.WithoutWww(url.IdnHost.ToLowerInvariant());
+    private static string NormalizeHost(Uri url) => WebAddress.WithoutWww(url.IdnHost.ToLowerInvariant());
 
     #endregion
 }

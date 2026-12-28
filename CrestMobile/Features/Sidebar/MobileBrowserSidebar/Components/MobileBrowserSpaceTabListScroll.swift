@@ -2,11 +2,11 @@ import SwiftUI
 
 /// The compact shell's scrolling chrome around the shared tab list.
 ///
-/// What belongs to this shell rather than to the list is the prepositioning: the
-/// page a row opens grows out of that row in place, so the row has to be on
-/// screen with a real resting frame before the morph starts. The lists are lazy,
-/// and scrolling to the shown tab's row by its identity makes that row before
-/// the morph reads its frame.
+/// What belongs to this shell rather than to the list is that it follows the
+/// tab the window shows, which `MobileSidebarListFollower` does: the list opens
+/// with that tab's row in the middle, so the row is laid out with a real
+/// resting frame before the page it shows grows out of it or shrinks back into
+/// it, and a tab that opens or takes its place comes into view.
 ///
 /// The list's sections are stacked as they are: each makes its own tab rows
 /// lazily, and a lazy stack around them would size every section from an
@@ -18,138 +18,154 @@ struct MobileBrowserSpaceTabListScroll<Content: View>: View {
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
 
     let context: BrowserSidebarListContext
-    /// The moving selection, whose rows this list scrolls.
-    let selectionGlide: BrowserSidebarSelectionGlide
-    let compactPageIsFullyPresented: Bool
+    /// Where the list sits and how far it has scrolled, and what moves it.
+    /// Both change on every scroll frame and never rebuild this view.
+    let follower: MobileSidebarListFollower
+    /// Whether the person sees the list, or would with its Space shown.
+    let listIsOnScreen: Bool
+    /// Whether the list ends where its section does, as it does while the
+    /// window is being arranged, instead of running on under what stands below.
+    let endsWithSection: Bool
     let openNewTab: () -> Void
+    /// Whether rows have scrolled under what stands over the list.
+    @Binding var runsUnderHead: Bool
     @ViewBuilder let content: () -> Content
 
-    /// Where the list sits and how far it has scrolled. Both change on every
-    /// scroll frame and only the reorder state reads them, so they are kept by
-    /// reference and never rebuild this view while the list moves.
-    @State private var scrollOrigin = MobileSidebarScrollOrigin()
+    @Environment(\.openTabsLook) private var openTabsLook
+    @Environment(\.mobileFoldShowsCards) private var foldShowsCards
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.layoutDirection) private var layoutDirection
+    /// Which of the follower's lists this is.
+    @State private var listID = UUID()
 
-    private var scrollRegionID: UUID { selectionGlide.scrollRegionID }
+    private var scrollRegionID: UUID { follower.glide.scrollRegionID }
 
     var body: some View {
         GeometryReader { geometry in
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(spacing: 0) {
-                        content()
-                    }
-                    .sidebarScrollContent()
-                    .padding(.bottom, CrestSpacing.small)
-                    .sidebarRemainderBackground(viewportHeight: geometry.size.height) {
-                        Color.clear
-                            .contentShape(.rect)
-                            .modifier(
-                                BrowserSidebarEmptySpaceNewTabGesture(
-                                    tabActions: context.tabActions,
-                                    openNewTab: openNewTab
-                                )
-                            )
-                            .accessibilityHidden(true)
-                    }
-                    .coordinateSpace(BrowserSidebarReorderSpace.scrollContent)
-                    .environment(\.browserSidebarScrollContentSpace, BrowserSidebarReorderSpace.scrollContent)
+            ScrollView {
+                VStack(spacing: 0) {
+                    content()
                 }
-                .environment(\.browserSidebarScrollRegionID, scrollRegionID)
-                .onScrollGeometryChange(for: CGRect.self) {
-                    $0.visibleRect
-                } action: { previous, rect in
-                    // A row that scrolls away takes its selection along.
-                    if previous.origin != rect.origin { selectionGlide.land() }
-                    scrollOrigin.visibleOrigin = rect.origin
-                    scrollOrigin.publish(for: scrollRegionID, to: sidebarInteraction.sidebarReorderState)
-                }
-                .background {
+                .padding(.bottom, CrestSpacing.small)
+                .sidebarRemainderBackground(viewportHeight: geometry.size.height) {
                     Color.clear
-                        .onGeometryChange(for: CGRect.self) { proxy in
-                            proxy.frame(in: BrowserSidebarReorderSpace.globalSpace)
-                        } action: { frame in
-                            scrollOrigin.regionFrame = frame
-                            sidebarInteraction.sidebarReorderState.register(
-                                scrollRegionFrame: frame,
-                                for: scrollRegionID
+                        .contentShape(.rect)
+                        .modifier(
+                            BrowserSidebarEmptySpaceNewTabGesture(
+                                tabActions: context.tabActions,
+                                openNewTab: openNewTab
                             )
-                            scrollOrigin.publish(for: scrollRegionID, to: sidebarInteraction.sidebarReorderState)
-                        }
-                        .allowsHitTesting(false)
+                        )
                         .accessibilityHidden(true)
                 }
-                .onDisappear {
-                    sidebarInteraction.sidebarReorderState.removeScrollRegion(for: scrollRegionID)
-                }
-                // Named before the scroll affordance, so its "Show more tabs"
-                // button keeps its own label and identifier.
-                .accessibilityLabel("Saved and current tabs")
-                .accessibilityIdentifier(
-                    BrowserSpaceAccessibilityID.tabs(context.space.id)
-                )
-                .modifier(SidebarScrollAffordance(isDragging: sidebarInteraction.sidebarReorderState.isDragging))
-                .scrollClipDisabled(
-                    !BrowserSidebarReorderVisuals.clipsScrollableRegion(
+                .coordinateSpace(BrowserSidebarReorderSpace.scrollContent)
+                .environment(\.browserSidebarScrollContentSpace, BrowserSidebarReorderSpace.scrollContent)
+                // Only what the list holds stands as cards. The pill over it
+                // stays a row.
+                .environment(\.browserOpenTabsCards, cards(in: geometry.size))
+            }
+            .environment(\.browserSidebarScrollRegionID, scrollRegionID)
+            // The one place that takes a scroll frame, so what follows the list
+            // takes it in order. None of it scrolls the list from in here.
+            .onScrollGeometryChange(for: MobileSidebarListState.Metrics.self) {
+                MobileSidebarListState.Metrics($0)
+            } action: { _, metrics in
+                follower.listDidScroll(to: metrics, in: sidebarInteraction, as: listID)
+            }
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top > 1
+            } action: { _, isScrolled in
+                runsUnderHead = isScrolled
+            }
+            .background {
+                Color.clear
+                    .onGeometryChange(for: CGRect.self) { proxy in
+                        proxy.frame(in: BrowserSidebarReorderSpace.globalSpace)
+                    } action: { frame in
+                        follower.listDidMove(to: frame, in: sidebarInteraction, as: listID)
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            // Named before the list follows its shown tab, so the pill that
+            // brings that tab back keeps its own label and identifier.
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Saved and current tabs")
+            .accessibilityIdentifier(
+                BrowserSpaceAccessibilityID.tabs(context.space.id)
+            )
+            .modifier(SidebarScrollAffordance())
+            // A line of cards that fits leaves nothing to scroll down to, and a
+            // drag up on a card is a flick.
+            .scrollBounceBehavior(openTabsLook.movesSideways ? .basedOnSize : .automatic)
+            .modifier(
+                MobileSidebarListFollowing(
+                    context: context, follower: follower, listID: listID, listIsOnScreen: listIsOnScreen)
+            )
+            .scrollClipDisabled(
+                sidebarInteraction.isFlickingCard
+                    || !BrowserSidebarReorderVisuals.clipsScrollableRegion(
                         clipsWhenIdle: BrowserSidebarReorderVisuals.clipsScrollableRegionWhenIdle,
                         isDragging: sidebarInteraction.sidebarReorderState.isDragging
                     )
-                )
-                .simultaneousGesture(
-                    TapGesture().onEnded {
-                        BrowserAddressFocusDismissal.dismiss()
-                    }
-                )
-                .onChange(of: selectedPromotionTarget) { previous, current in
-                    guard compactPageIsFullyPresented, let current, previous != current
-                    else { return }
-
-                    var transaction = Transaction(animation: nil)
-                    transaction.disablesAnimations = true
-                    withTransaction(transaction) {
-                        proxy.scrollTo(current.tabID, anchor: .center)
-                    }
+            )
+            .mask { reach(beyond: geometry.safeAreaInsets) }
+            .simultaneousGesture(
+                TapGesture().onEnded {
+                    BrowserAddressFocusDismissal.dismiss()
+                    sidebarInteraction.forgetRowMenu()
                 }
-            }
+            )
+            #if !os(visionOS)
+                .gesture(
+                    MobileTabPickSweep(
+                        list: context, reorderState: sidebarInteraction.sidebarReorderState,
+                        scrollRegionID: scrollRegionID, width: geometry.size.width,
+                        layoutDirection: layoutDirection, isEnabled: context.isPicking))
+            #endif
         }
     }
 
-    /// Where the page the window shows would grow out of, which reads only the
-    /// Space's shown tab, not any list.
-    private var selectedPromotionTarget: MobileTabPromotionTarget? {
-        let spaceID = context.space.id
-        guard let tabID = context.window.shownTabs.first(where: { $0.spaceID == spaceID })?.tabID,
-            let tab = context.space.shownTab(tabID)
-        else { return nil }
-        return MobileTabPromotionTarget(shownTab: tab)
-    }
-}
+    // MARK: - Actions - Reach
 
-/// The list's frame in the window and its live scroll offset, which the
-/// reorder state reads to hit-test rows frozen at a lift. A plain reference,
-/// so the scroll frames that change it never invalidate a view.
-@MainActor
-private final class MobileSidebarScrollOrigin {
-    // MARK: - Variables
-
-    var regionFrame = CGRect.zero
-    var visibleOrigin = CGPoint.zero
-    private var lastContentOrigin: CGPoint?
-
-    // MARK: - Actions - Publishing
-
-    /// Forwards live scroll-origin changes and lift-time scroll movement to
-    /// the reorder state so frozen-origin hit testing stays aligned while
-    /// scrolling during a lift.
-    func publish(for regionID: UUID, to reorderState: BrowserSidebarReorderState) {
-        guard !regionFrame.isEmpty else { return }
-        let origin = CGPoint(x: regionFrame.minX - visibleOrigin.x, y: regionFrame.minY - visibleOrigin.y)
-        reorderState.register(scrollContentOrigin: origin, for: regionID)
-        if let previous = lastContentOrigin, reorderState.isDragging {
-            let visualOffset = origin.y - previous.y
-            if visualOffset != 0 {
-                reorderState.scrollableContentDidMove(in: regionID, by: visualOffset)
-            }
+    /// What shows of the list: all of it down to the window's foot, under the
+    /// controls there, or to the round corners of its section, and upward
+    /// until it has faded out behind the Space's name, so nothing of it crowds
+    /// the name or lies behind the pinned tabs.
+    private func reach(beyond insets: EdgeInsets) -> some View {
+        let fade = min(MobileListHeadBlur.reach, insets.top)
+        return VStack(spacing: 0) {
+            LinearGradient(
+                stops: [.init(color: .clear, location: 0.5), .init(color: .black, location: 1)], startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: fade + MobileListHeadBlur.foot)
+            UnevenRoundedRectangle(
+                bottomLeadingRadius: endsWithSection ? MobileLayoutPieceEditing.cornerRadius : 0,
+                bottomTrailingRadius: endsWithSection ? MobileLayoutPieceEditing.cornerRadius : 0,
+                style: .continuous)
         }
-        lastContentOrigin = origin
+        .padding(.top, -fade)
+        .padding(.bottom, endsWithSection ? 0 : -insets.bottom)
+    }
+
+    // MARK: - Actions - Cards
+
+    /// How the open tabs stand as cards in a list of `size`, or nil for rows.
+    /// The Space's page hands down the look, and this the room: a phone, an
+    /// open Duo and a narrow iPad sidebar all take what fits.
+    private func cards(in size: CGSize) -> BrowserOpenTabsCards? {
+        let appearance = BrowserDeviceAppearanceStore.shared
+        let rowHeight = context.capabilities.tabRowHeight(
+            tabScale: appearance.tabSize, dynamicTypeSize: dynamicTypeSize)
+        // One line of cards leaves room for the New Tab row alone, so it fills
+        // the list while the saved tabs are collapsed. Open, they push it
+        // down whole, and the list scrolls to it.
+        let separation = BrowserSidebarDensity.current.rowSeparation(
+            hasBorders: appearance.tabs.borders.bordersEveryTab)
+        return BrowserOpenTabsCards(
+            look: openTabsLook, room: size, headHeight: rowHeight,
+            isAccessibilitySize: dynamicTypeSize.isAccessibilitySize, heightAbove: rowHeight + separation,
+            isHalfFolded: foldShowsCards)
     }
 }

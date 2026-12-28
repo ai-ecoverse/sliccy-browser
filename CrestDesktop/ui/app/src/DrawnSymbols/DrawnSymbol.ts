@@ -72,7 +72,17 @@ export class DrawnSymbol {
         ],
     );
 
+    /** A window's outline, rounded, which a layout's symbols fill a part of. */
+    private static readonly window =
+        "M2 1.5h8a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H2A1.5 1.5 0 0 1 .5 9V3A1.5 1.5 0 0 1 2 1.5Zm0 .9a.6.6 0 0 0-.6.6v6a.6.6 0 0 0 .6.6h8a.6.6 0 0 0 .6-.6V3a.6.6 0 0 0-.6-.6Z";
+
     public static readonly all: readonly DrawnSymbol[] = [
+        DrawnSymbol.windowFilled("rectangle.inset.topleft.filled", "M2 3h3.2v2.4H2Z"),
+        DrawnSymbol.windowFilled("rectangle.inset.topright.filled", "M6.8 3H10v2.4H6.8Z"),
+        DrawnSymbol.windowFilled("rectangle.inset.bottomleft.filled", "M2 6.6h3.2V9H2Z"),
+        DrawnSymbol.windowFilled("rectangle.inset.bottomright.filled", "M6.8 6.6H10V9H6.8Z"),
+        DrawnSymbol.windowFilled("rectangle.bottomthird.inset.filled", "M2 7h8v2H2Z"),
+        DrawnSymbol.windowFilled("sidebar.squares.left", "M2 3h1.6v1.6H2Zm0 2.2h1.6v1.6H2Zm0 2.2h1.6V9H2Z"),
         DrawnSymbol.lockFill,
         DrawnSymbol.lockOpenFill,
         DrawnSymbol.sliders,
@@ -93,6 +103,10 @@ export class DrawnSymbol {
             "M2.5 1.4h7M1.7 3h8.6M6.1 10.4H1V4.7h10v1.1m-1.9.6v4.8M6.7 8.8h4.8",
         ),
         DrawnSymbol.outline("rectangle.stack.badge.minus", "M2.5 1.4h7M1.7 3h8.6M6.1 10.4H1V4.7h10v1.1M6.7 8.8h4.8"),
+        DrawnSymbol.outline(
+            "1.magnifyingglass",
+            "M10.5 10.5 8.35 8.35M9.5 5.5a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4.7 4.45l.95-.7v3.5",
+        ),
         DrawnSymbol.outline("rectangle.badge.minus", "M6.1 10H1V2h10v3.4M6.7 8.7h4.8"),
         DrawnSymbol.filled(
             "rectangle.inset.filled.and.person.filled",
@@ -204,10 +218,10 @@ export class DrawnSymbol {
             "info.circle.fill",
             "M5.45 5.1h1.1v3.6h-1.1ZM6 3.2a.65.65 0 1 0 0 1.3.65.65 0 0 0 0-1.3Z",
         ),
-        DrawnSymbol.circleFill("checkmark.circle.fill", "m3.1 5.8.8-.8 1.4 1.4L8 3.7l.8.8L5.3 8Z"),
+        DrawnSymbol.circleFill("checkmark.circle.fill", "M3.1 5.8l.8-.8 1.4 1.4L8 3.7l.8.8L5.3 8Z"),
         DrawnSymbol.circleFill(
             "xmark.circle.fill",
-            "m3.4 4.2.8-.8L6 5.2l1.8-1.8.8.8L6.8 6l1.8 1.8-.8.8L6 6.8 4.2 8.6l-.8-.8L5.2 6Z",
+            "M3.4 4.2l.8-.8L6 5.2l1.8-1.8.8.8L6.8 6l1.8 1.8-.8.8L6 6.8 4.2 8.6l-.8-.8L5.2 6Z",
         ),
         DrawnSymbol.circleFill("minus.circle.fill", "M3 5.45h6v1.1H3Z"),
         DrawnSymbol.circleFill("arrow.down.circle.fill", "M5.45 3h1.1v4.1l1.6-1.6.8.8L6 9.2 3.1 6.3l.8-.8 1.55 1.6Z"),
@@ -324,6 +338,11 @@ export class DrawnSymbol {
         return new DrawnSymbol(name, { fill: "currentColor", "fill-rule": "evenodd" }, [
             { tag: "path", attributes: { d } },
         ]);
+    }
+
+    /** A window's outline with `fill`, the part of it the symbol names, filled in. */
+    private static windowFilled(name: string, fill: string): DrawnSymbol {
+        return DrawnSymbol.filled(name, `${DrawnSymbol.window} ${fill}`);
     }
 
     private static circleFill(name: string, cutout: string): DrawnSymbol {

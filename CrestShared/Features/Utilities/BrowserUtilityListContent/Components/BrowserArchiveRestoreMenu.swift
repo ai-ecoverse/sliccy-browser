@@ -52,10 +52,10 @@ struct BrowserArchiveRestoreMenu: ViewModifier {
                     if history != nil { removeHistory(visits) }
                 case .history(let entry):
                     removeHistory([LibraryRecord(id: entry.id, date: entry.lastVisitedAt)])
-                case .download(let download):
-                    if !download.phase.isLive {
+                case .download(let row):
+                    if !row.download.phase.isLive {
                         Button("Remove from Downloads", systemImage: "trash", role: .destructive) {
-                            actions.performDownloadAction(.clear(download.id), assignment)
+                            actions.performDownloadAction(row.download.id, .remove, assignment)
                         }
                     }
                 }
@@ -68,7 +68,7 @@ struct BrowserArchiveRestoreMenu: ViewModifier {
         switch item {
         case .history(let visit): URL(string: visit.url)?.host
         case .archive(let archived, _, _, _): archived.tab.url.flatMap { URL(string: $0)?.host }
-        case .download(let download): download.sourceHost
+        case .download(let row): row.download.sourceHost
         }
     }
 

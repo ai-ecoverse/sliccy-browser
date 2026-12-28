@@ -1,11 +1,11 @@
 namespace CrestCore.Contracts;
 
-/// A Space's colors as the color well picks them and the sidebar, crest and icon draw them, as
-/// the Mac's `SpaceBranding+Fill`: each one color, or a gradient of its kind toward its angle. A Space is
-/// two wells, Background and Accent, the palette's first two colors, each running on into the further
-/// colors its own gradient keeps, which builds before gradients ignore, drawing the first. Its third
-/// color, Pattern, is a shade of Background until a sidebar pattern shows it. A Space from before the
-/// wells may draw its colors as one gradient, or give its icon a color of its own.
+/// A Space's colors as the color well picks them and the sidebar, crest and icon draw them: each one color,
+/// or a gradient of its kind toward its angle. A Space is two wells, Background and Accent, the palette's
+/// first two colors, each running on into the further colors its own gradient keeps, which builds before
+/// gradients ignore, drawing the first. Its third color, Pattern, is a shade of Background until a sidebar
+/// pattern shows it. A Space from before the wells may draw its colors as one gradient, or give its icon a
+/// color of its own.
 public sealed partial record SpaceBranding {
     #region Variables
 
@@ -34,14 +34,14 @@ public sealed partial record SpaceBranding {
     internal bool ShowsPattern => ThemeMode == SpaceThemeMode.Banner && BannerPattern != SpaceBannerPattern.Solid;
 
     /// The sidebar pattern the look wears, which its pattern tile shows chosen: its own, or Solid for a sidebar
-    /// that draws its colors as one gradient, as the Mac's `BrowserCrestForge.patternChoice(_:)`.
+    /// that draws its colors as one gradient.
     internal SpaceBannerPattern WornPattern => ThemeMode == SpaceThemeMode.Gradient ? SpaceBannerPattern.Solid : BannerPattern;
 
-    /// Whether the crest wears the Space's colors, each layer its role's, as the Mac's `crestFollowsSpace`.
+    /// Whether the crest wears the Space's colors, each layer its role's.
     internal bool CrestFollowsSpace =>
         Crest.Palette is null && CrestLayer.All.All(layer => layer.ColorIndex(Crest) == layer.Role.Slot);
 
-    /// Whether every crest layer already has a palette entry of its own, as the Mac's `hasLayeredCrestPalette`.
+    /// Whether every crest layer already has a palette entry of its own.
     private bool HasLayeredCrestPalette =>
         Crest.Palette?.Colors.Count == CrestLayer.All.Count
         && CrestLayer.All.All(layer => layer.ColorIndex(Crest) == layer.Slot);
@@ -98,7 +98,7 @@ public sealed partial record SpaceBranding {
         return this with { Colors = new(colors), ColorGradients = Gradients(ColorGradients, fill, slot), HasCustomAppearance = true };
     }
 
-    /// This look drawing `pattern` on the sidebar, in the Space's wells, as the Mac's `wearPattern(_:)`.
+    /// This look drawing `pattern` on the sidebar, in the Space's wells.
     /// The solid sidebar takes its Pattern back as a shade of its Background.
     internal SpaceBranding WearingPattern(SpaceBannerPattern pattern) {
         ArgumentNullException.ThrowIfNull(pattern);
@@ -108,15 +108,14 @@ public sealed partial record SpaceBranding {
         return look with { HasCustomAppearance = true };
     }
 
-    /// This look with the crest wearing the Space's colors again, each layer its role's, as the Mac's
-    /// `followSpaceColors()`.
+    /// This look with the crest wearing the Space's colors again, each layer its role's.
     internal SpaceBranding FollowingSpaceColors() {
         var crest = CrestLayer.All.Aggregate(Crest with { Palette = null, PaletteGradients = null },
             (current, layer) => layer.WithColorIndex(current, layer.Role.Slot));
         return this with { Crest = crest, HasCustomAppearance = true };
     }
 
-    /// This look with `layer` painted `fill`, as the Mac's `setForgeFill(_:of:)`. An icon's figure
+    /// This look with `layer` painted `fill`. An icon's figure
     /// paints the Accent. The first time a crest layer is painted, the crest takes a palette of its own
     /// with an entry for each layer, copied from what each layer wears, gradients too.
     internal SpaceBranding WithCrestLayerFill(CrestLayer layer, ColorFill fill) {

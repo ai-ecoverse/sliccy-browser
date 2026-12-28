@@ -13,6 +13,68 @@ namespace CrestCore.Application;
 /// Its keys are written sorted and indented, and reading accepts every schema
 /// version since the first.
 internal static class BrowserDataFile {
+    #region Types
+
+    /// The names of the file's members, in every record it holds. The format is
+    /// versioned on its own, so they never follow the stored session's.
+    internal static class Key {
+        public const string Accent = "accent";
+        public const string Alpha = "alpha";
+        public const string ArchivedAt = "archivedAt";
+        public const string ArchivedTabs = "archivedTabs";
+        public const string Blue = "blue";
+        public const string Branding = "branding";
+        public const string BrowsingPreferences = "browsingPreferences";
+        public const string CollapseModifiedAt = "collapseModifiedAt";
+        public const string Color = "color";
+        public const string CompactModifiedAt = "compactModifiedAt";
+        public const string CustomIconSymbol = "customIconSymbol";
+        public const string CustomTitle = "customTitle";
+        public const string ExportedAt = "exportedAt";
+        public const string FirstVisitedAt = "firstVisitedAt";
+        public const string FolderId = "folderID";
+        public const string Folders = "folders";
+        public const string Format = "format";
+        public const string Green = "green";
+        public const string History = "history";
+        public const string IconCollapseModifiedAt = "iconCollapseModifiedAt";
+        public const string IconModifiedAt = "iconModifiedAt";
+        public const string Id = "id";
+        public const string IsCollapsed = "isCollapsed";
+        public const string IsCollapsedToIcons = "isCollapsedToIcons";
+        public const string IsCompact = "isCompact";
+        public const string IsGroup = "isGroup";
+        public const string Kind = "kind";
+        public const string LastActivatedAt = "lastActivatedAt";
+        public const string LastVisitedAt = "lastVisitedAt";
+        public const string Location = "location";
+        public const string Name = "name";
+        public const string NativeContent = "nativeContent";
+        public const string OrderAnchorTabId = "orderAnchorTabID";
+        public const string ParentId = "parentID";
+        public const string Placement = "placement";
+        public const string Reason = "reason";
+        public const string Red = "red";
+        public const string ResourceId = "resourceID";
+        public const string SavedUrl = "savedURL";
+        public const string SchemaVersion = "schemaVersion";
+        public const string SelectedTabId = "selectedTabID";
+        public const string Spaces = "spaces";
+        public const string SplitGroupId = "splitGroupID";
+        public const string SplitGroups = "splitGroups";
+        public const string Symbol = "symbol";
+        public const string Tab = "tab";
+        public const string Tabs = "tabs";
+        public const string Tint = "tint";
+        public const string TintModifiedAt = "tintModifiedAt";
+        public const string Title = "title";
+        public const string TitleModifiedAt = "titleModifiedAt";
+        public const string Url = "url";
+        public const string VisitCount = "visitCount";
+    }
+
+    #endregion
+
     #region Static Variables
 
     public const string Format = "com.pauldavis.crest.browser-data";
@@ -21,8 +83,6 @@ internal static class BrowserDataFile {
     /// in bytes.
     public const int MaximumMegabytes = 50;
     public const int MaximumBytes = MaximumMegabytes * 1024 * 1024;
-    /// The most Spaces a file holds.
-    public const int MaximumSpaces = 64;
 
     private static readonly JsonDocumentOptions Document = JsonDepth.Session.Options;
     private static readonly JsonWriterOptions Writer = new() {
@@ -52,16 +112,16 @@ internal static class BrowserDataFile {
         IReadOnlyList<BrowserDataSpace> spaces;
         try {
             file = BrowserDataValue.Of(root);
-            format = file.Text("format");
-            version = file.Integer("schemaVersion");
-            _ = file.Date("exportedAt");
-            spaces = [.. file.Items("spaces").Select(BrowserDataSpace.Read)];
+            format = file.Text(Key.Format);
+            version = file.Integer(Key.SchemaVersion);
+            _ = file.Date(Key.ExportedAt);
+            spaces = [.. file.Items(Key.Spaces).Select(BrowserDataSpace.Read)];
         } catch (Exception error) when (error is InvalidOperationException or FormatException or BrowserRuleException) {
             throw BrowserDataValue.Invalid();
         }
         if (format != Format) throw new Rejected(new NotAnArchive());
         if (version is < 1 or > SchemaVersion) throw new Rejected(new UnsupportedArchiveVersion(version));
-        if (spaces.Count is 0 or > MaximumSpaces) throw BrowserDataValue.Invalid();
+        if (spaces.Count is 0 or > SessionState.MaximumSpaces) throw BrowserDataValue.Invalid();
         return spaces;
     }
 
@@ -73,10 +133,10 @@ internal static class BrowserDataFile {
     /// `ArchiveTooLarge` when it would be larger than an import reads.
     public static byte[] Write(IEnumerable<BrowserDataSpace> spaces, DateTimeOffset exportedAt) {
         var root = new JsonObject {
-            ["format"] = Format,
-            ["schemaVersion"] = SchemaVersion,
-            ["exportedAt"] = ImportDate.UnixMilliseconds(exportedAt),
-            ["spaces"] = new JsonArray([.. spaces.Select(space => (JsonNode)space.Write())])
+            [Key.Format] = Format,
+            [Key.SchemaVersion] = SchemaVersion,
+            [Key.ExportedAt] = ImportDate.UnixMilliseconds(exportedAt),
+            [Key.Spaces] = new JsonArray([.. spaces.Select(space => (JsonNode)space.Write())])
         };
         var buffer = new MemoryStream();
         using (var writer = new Utf8JsonWriter(buffer, Writer)) WriteSorted(writer, root);
@@ -89,7 +149,7 @@ internal static class BrowserDataFile {
     /// A color as the file spells it.
     public static JsonObject Color(BrandColor color) {
         ArgumentNullException.ThrowIfNull(color);
-        return new() { ["red"] = color.Red, ["green"] = color.Green, ["blue"] = color.Blue, ["alpha"] = color.Alpha };
+        return new() { [Key.Red] = color.Red, [Key.Green] = color.Green, [Key.Blue] = color.Blue, [Key.Alpha] = color.Alpha };
     }
 
     /// `node` with every object's keys in order, as the Apple platforms'

@@ -19,7 +19,7 @@ struct MobileLibrarySheet: View {
     let openSettings: () -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
+    private let appearance = BrowserDeviceAppearanceStore.shared
     @State private var surface: BrowserUtilitySurface
     @State private var searches: [BrowserUtilitySurface: String] = [:]
     /// Whether the sheet opens Settings as it goes.
@@ -97,14 +97,20 @@ struct MobileLibrarySheet: View {
         return pages.downloadCenter.items(for: space.profileID)
     }
 
+    /// The sidebar's own utility actions, which put the sheet away as they
+    /// take the person to a tab.
     private var actions: BrowserUtilityListActions {
-        BrowserUtilityListActions(
-            restoreArchivedTab: { tabID, _ in restoreArchivedTab(tabID) },
-            restoreSyncedTabs: restoreSyncedTabs,
-            openHistoryEntry: { entry, _ in openHistoryEntry(entry) },
-            downloadDestinations: MobileBrowserFilePresenter.downloadDestinations,
-            performDownloadAction: performDownloadAction
-        )
+        BrowserSidebarUtilityCoordinator(
+            browser: browser, pages: pages, spaceAccess: spaceAccess,
+            selectTab: {
+                selectTab($0)
+                dismiss()
+            },
+            openURL: {
+                openURL($0)
+                dismiss()
+            }
+        ).actions
     }
 
     // MARK: - Actions - Library
@@ -124,69 +130,5 @@ struct MobileLibrarySheet: View {
     private func acknowledgeDownloads() {
         guard surface.reads(.downloads), space != nil else { return }
         _ = pages.downloadCenter.acknowledgeItems(for: request.assignment.profileID)
-    }
-
-    private func restoreArchivedTab(_ tabID: UUID) {
-        guard space != nil, browser.restoreArchivedTab(tabID, matching: request.assignment) else { return }
-        selectTab(tabID)
-        dismiss()
-    }
-
-    private func restoreSyncedTabs(_ restore: SyncedTabRestore, matching assignment: BrowserSpaceRuntimeAssignment) {
-        guard assignment == request.assignment, space != nil,
-            browser.restoreSyncedTabs(restore, matching: assignment)
-        else { return }
-        selectTab(restore.tabID)
-        dismiss()
-    }
-
-    private func openHistoryEntry(_ entry: HistoryEntryState) {
-        guard space != nil, let url = URL(string: entry.url) else { return }
-        openURL(url)
-        dismiss()
-    }
-
-    // MARK: - Actions - Downloads
-
-    private func performDownloadAction(
-        _ action: BrowserUtilityDownloadAction,
-        matching rowAssignment: BrowserSpaceRuntimeAssignment
-    ) {
-        guard rowAssignment == request.assignment,
-            let item = action.downloadItem(
-                matching: request.assignment, in: browser, accessController: spaceAccess,
-                itemsForProfile: pages.downloadCenter.items(for:))
-        else { return }
-        action.perform(on: self, for: item, matching: request.assignment)
-    }
-}
-
-// MARK: - Actions - Downloads
-
-extension MobileLibrarySheet: BrowserDownloadActionPerformer {
-    func openDownload(_ item: DownloadState, in destination: BrowserUtilityDownloadDestination) {
-        pages.openDownload(item.id, in: destination)
-    }
-
-    func retryDownload(_ item: DownloadState, matching assignment: BrowserSpaceRuntimeAssignment) {
-        pages.downloadCenter.retryAutomaticDownload(item.id, matching: assignment) { expectedAssignment in
-            browser.unlockedSpace(matching: expectedAssignment, accessController: spaceAccess) != nil
-        }
-    }
-
-    func pauseDownload(_ item: DownloadState) {
-        pages.downloadCenter.pause(item.id)
-    }
-
-    func resumeDownload(_ item: DownloadState) {
-        pages.downloadCenter.resume(item.id)
-    }
-
-    func cancelDownload(_ item: DownloadState) {
-        pages.cancelDownload(item.id)
-    }
-
-    func clearDownload(_ item: DownloadState) {
-        pages.clearDownload(item.id)
     }
 }

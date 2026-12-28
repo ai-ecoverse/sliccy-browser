@@ -19,6 +19,9 @@ internal sealed class SplitGroupMenuSubject {
     /// The window that asked.
     internal Guid WindowId { get; }
 
+    /// What the surface that shows the menu can do for its rows.
+    internal SidebarMenuSurface Surface { get; private init; } = SidebarMenuSurface.Full;
+
     internal Guid WorkspaceId => Scope.WorkspaceId;
 
     internal Guid SpaceId => Scope.Space.Id;
@@ -48,10 +51,11 @@ internal sealed class SplitGroupMenuSubject {
     /// The split `groupId` of the unlocked Space `spaceId`, as the window
     /// `windowId` shows it, or null when the window or Space is gone, the
     /// Space is locked, or the sidebar draws no such split.
-    internal static SplitGroupMenuSubject? Of(CrestApp app, Guid workspaceId, Guid? windowId, Guid spaceId, Guid groupId) {
+    internal static SplitGroupMenuSubject? Of(CrestApp app, Guid workspaceId, Guid? windowId, Guid spaceId, Guid groupId,
+        SidebarMenuSurface? surface = null) {
         if (windowId is not { } window || MenuSpace.Unlocked(app, workspaceId, window, spaceId) is not { } scope) return null;
         var members = scope.Space.SplitMembers(groupId);
-        return members.Count > 1 ? new(scope, groupId, members, window) : null;
+        return members.Count > 1 ? new(scope, groupId, members, window) { Surface = surface ?? SidebarMenuSurface.Full } : null;
     }
 
     #endregion

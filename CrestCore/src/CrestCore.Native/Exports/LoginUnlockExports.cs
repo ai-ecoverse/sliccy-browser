@@ -14,25 +14,21 @@ public static unsafe partial class Exports {
     public static int HostLoginUnlockName(ulong handle, byte* space, byte* request, CrestBuffer* result) {
         if (result == null) return CoreStatus.InvalidArgument;
         *result = default;
-        if (space == null || request == null || !LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidArgument;
-        try {
-            if (entry.Window.Management.PendingUnlockName(LoginGuid(space), LoginGuid(request)) is not { } name) return CoreStatus.Empty;
+        if (space == null || request == null) return CoreStatus.InvalidArgument;
+        return OnLoginWindow(handle, window => {
+            if (window.Management.PendingUnlockName(LoginGuid(space), LoginGuid(request)) is not { } name) return CoreStatus.Empty;
             *result = Allocate(Encoding.UTF8.GetBytes(name));
             return CoreStatus.Ok;
-        } catch {
-            return CoreStatus.InternalError;
-        }
+        }, unknown: CoreStatus.InvalidArgument);
     }
 
     /// Records native verification before allowing the renderer to complete the pending request.
     [UnmanagedCallersOnly(EntryPoint = "crest_host_login_unlock_attest_v1", CallConvs = [typeof(CallConvCdecl)])]
     public static int HostLoginUnlockAttest(ulong handle, byte* space, byte* request) {
-        if (space == null || request == null || !LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidArgument;
-        try {
-            return entry.Window.Management.AttestUnlock(LoginGuid(space), LoginGuid(request)) ? CoreStatus.Ok : CoreStatus.Empty;
-        } catch {
-            return CoreStatus.InternalError;
-        }
+        if (space == null || request == null) return CoreStatus.InvalidArgument;
+        return OnLoginWindow(handle, window =>
+            window.Management.AttestUnlock(LoginGuid(space), LoginGuid(request)) ? CoreStatus.Ok : CoreStatus.Empty,
+            unknown: CoreStatus.InvalidArgument);
     }
 
     #endregion

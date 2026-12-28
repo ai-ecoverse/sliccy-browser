@@ -5,7 +5,6 @@ struct BrowserPlatformTabDragSourceModifier: ViewModifier {
     let favicons: FaviconAssets
     let profileID: UUID
     let spaceID: UUID
-    let dragState: BrowserTabDragState
     var reorder: BrowserSidebarReorderContext?
     var parentSplitGroupID: UUID?
     var isEnabled = true

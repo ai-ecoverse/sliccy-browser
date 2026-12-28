@@ -10,10 +10,17 @@ struct BrowserSidebarResizeHandle: View {
     /// well as presses on the page's side. Where the list's scroll bar runs
     /// down that edge they reach the bar instead.
     var reachesIntoSidebar = true
+    /// The narrowest a drag takes the sidebar, or nil for the shell's least.
+    /// A sidebar already narrower keeps its width.
+    var floor: CGFloat? = nil
+    /// Called each time a drag meets the floor.
+    var hitFloor: () -> Void = {}
 
     @Environment(\.layoutDirection) private var layoutDirection
     @State private var dragStartWidth: CGFloat?
     @State private var isActive = false
+    /// Whether the drag rests against the floor, so it says so once.
+    @State private var isAtFloor = false
     /// Whether the drag is still under way. A drag the system cancels never
     /// ends, so this answers for it when it resets.
     @GestureState private var isDragging = false
@@ -79,10 +86,18 @@ struct BrowserSidebarResizeHandle: View {
             let start = dragStartWidth ?? width
             dragStartWidth = start
             isActive = true
-            width = BrowserChromeLayout.clampedSidebarWidth(
-                start
-                    + layoutDirection.sidebarResizeDelta(value.translation.width) * (edge == .leading ? 1 : -1)
-            )
+            let proposed =
+                start + layoutDirection.sidebarResizeDelta(value.translation.width) * (edge == .leading ? 1 : -1)
+            // The drag stops at the floor, and says so once each time it
+            // meets it.
+            if let floor, proposed < min(floor, start) {
+                width = BrowserChromeLayout.clampedSidebarWidth(min(floor, start))
+                if !isAtFloor { hitFloor() }
+                isAtFloor = true
+            } else {
+                width = BrowserChromeLayout.clampedSidebarWidth(proposed)
+                isAtFloor = false
+            }
         }
     }
 
@@ -94,6 +109,7 @@ struct BrowserSidebarResizeHandle: View {
     private func finishResize() {
         dragStartWidth = nil
         isActive = false
+        isAtFloor = false
         onResizeEnded(width)
     }
 
@@ -108,7 +124,10 @@ struct BrowserSidebarResizeHandle: View {
             delta = 0
         }
         guard delta != 0 else { return }
-        width = BrowserChromeLayout.clampedSidebarWidth(width + delta)
+        // A step stops at the floor as a drag does.
+        let least = floor.map { min($0, width) } ?? 0
+        if width + delta < least { hitFloor() }
+        width = BrowserChromeLayout.clampedSidebarWidth(max(width + delta, least))
         onResizeEnded(width)
     }
 }

@@ -13,6 +13,8 @@ struct BrowserQuickWindowWindowSurface: View {
     /// Quick Window keys pressed there, came from.
     var source: BrowserQuickWindowSourceApp?
 
+    @Environment(BrowserChromeState.self) private var chrome: BrowserChromeState?
+
     var body: some View {
         BrowserQuickWindowContent(
             model: model,
@@ -37,10 +39,13 @@ struct BrowserQuickWindowWindowSurface: View {
             )
         }
         .background {
-            BrowserNativeWindowControlsBridge(isVisible: true)
-                .frame(width: 0, height: 0)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            BrowserNativeWindowControlsBridge(
+                isVisible: true,
+                leavingFullScreenChanged: { [chrome] in chrome?.isLeavingFullScreen = $0 }
+            )
+            .frame(width: 0, height: 0)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
         .onDisappear(perform: model.releaseForDismissal)
     }

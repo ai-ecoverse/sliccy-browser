@@ -26,13 +26,19 @@ public sealed record SettingsPageSection(SettingsSection Section, SettingsText? 
     IReadOnlyList<SettingsRow> Rows, SettingsCommit? Reset);
 
 /// One row of a page: what it is, its title and the line under it, whether
-/// the person can change it now, the control that shows and changes its
-/// value, the quiet note beside that control while one applies, such as
-/// "Customized", and what putting the row back as it ships commits, present
-/// only while the row has moved off its default, as the Mac's
-/// `CrestSettingRow` shows its reset.
+/// the person can change it now, how the row is drawn, the control that shows
+/// and changes its value, the quiet note beside that control where it has one,
+/// and what putting the row back as it ships commits, present only while the
+/// row has moved off its default, as the Mac's `CrestSettingRow` shows its
+/// reset.
 public sealed record SettingsRow(SettingsItem Item, SettingsText Title, SettingsText? Subtitle, bool IsEnabled,
-    SettingsControl Control, SettingsText? Note, SettingsCommit? Reset);
+    SettingsRowStyle Style, SettingsControl Control, SettingsRowNote? Note, SettingsCommit? Reset);
+
+/// The quiet note beside a row's control, such as "Customized": its words,
+/// whether they are true now, and whether the row keeps their room while they
+/// are not, so its control never moves. A row that keeps no room has no note
+/// while the words are not true.
+public sealed record SettingsRowNote(SettingsText Text, bool Applies, bool KeepsRoom);
 
 #endregion
 
@@ -74,8 +80,9 @@ public sealed record SettingsActionControl(SettingsText Title, string? Symbol, b
     bool StandsAtEnd) : SettingsControl;
 
 /// A row that opens another Settings page, `Destination`, as Settings opens
-/// any destination.
-public sealed record SettingsDestinationControl(SettingsDestination Destination) : SettingsControl;
+/// any destination, with the SF Symbol drawn beside its title where it has
+/// one.
+public sealed record SettingsDestinationControl(SettingsDestination Destination, string? Symbol) : SettingsControl;
 
 /// A row that leaves Settings for a page on the web: the whole row is pressed,
 /// and an arrow at its end says it leaves, as About's community and support
@@ -83,8 +90,11 @@ public sealed record SettingsDestinationControl(SettingsDestination Destination)
 public sealed record SettingsLinkControl(SettingsCommit Open) : SettingsControl;
 
 /// One option of a menu: its title, the icon drawn beside it where it has
-/// one, whether it is the one chosen now, and what choosing it commits.
-public sealed record SettingsOption(SettingsText Title, MenuIcon? Icon, bool IsSelected, SettingsCommit Select);
+/// one, whether it is the one chosen now, what choosing it commits, and, for
+/// one that names a search provider, that provider, whose own icon a platform
+/// that keeps those icons draws beside the title.
+public sealed record SettingsOption(SettingsText Title, MenuIcon? Icon, bool IsSelected, SettingsCommit Select,
+    SearchProvider? Provider = null);
 
 /// A choice among a few options shown side by side, one of which may be
 /// selected, as a segmented control shows them; choosing one commits what

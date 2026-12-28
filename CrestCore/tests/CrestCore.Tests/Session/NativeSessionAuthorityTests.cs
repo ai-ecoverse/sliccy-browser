@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json.Nodes;
 
 using CrestCore.Application;
@@ -7,17 +6,11 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
-    private static byte[] Bytes(JsonNode value) => Encoding.UTF8.GetBytes(value.ToJsonString());
-
-    /// Names the first tab of `session`'s first Space `title`, in `workspace`.
-    private static RenameTab Renaming(Guid workspace, JsonNode session, string title) {
-        var space = session["spaces"]![0]!;
-        return new(workspace, SpaceId(space), SpaceId(space["tabs"]![0]!), title);
-    }
-
+public sealed class NativeSessionAuthorityTests {
     [Fact]
     public void NativeAuthorityKeepsEarlierCheckpointStable() {
         var session = SavedSession().Document["session"]!;

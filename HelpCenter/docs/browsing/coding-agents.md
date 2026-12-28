@@ -48,7 +48,7 @@ When the program is a general interpreter, such as node or python, allowing it c
 - Never into a private window, even one an agent opened for you, and never Crest's own pages, such as Settings, a browser or extension page, or a file. An agent opens an address in a private window only when it opens a new one.
 - History only in the Spaces you turned on, never private history.
 - Only `http` and `https` pages, and blank ones.
-- Not your saved passwords. Crest's password and autofill suggestions open and fill only for your own clicks and keys, never an agent's. A password field's value is left out of what agents read, cookies and sign-in headers are hidden in the requests they read, and request and response bodies are never shown.
+- Not your saved passwords. Crest's password and autofill suggestions open and fill only for your own clicks and keys, never an agent's. A password field's value is left out of what agents read, the requests they read show only standard headers, without cookies or a redirect's `#` part, and request and response bodies are never shown.
 - Scripts in a page's own world only when you turn on **Let agents run scripts in pages**. A script runs with the page's own access, so it can read anything the page holds, including a password filled in on it.
 
 Any program that runs as you on your Mac can run an agent you allowed. Crest's question tells agents apart so you can see and control them; it is not a defense against harmful software already on your Mac. Allow only agents you trust, and turn agents off when you don't need them.

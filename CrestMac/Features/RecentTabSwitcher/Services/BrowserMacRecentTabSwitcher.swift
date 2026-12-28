@@ -161,14 +161,11 @@ final class BrowserMacRecentTabSwitcher {
     // MARK: - Actions - Closing
 
     private func close(_ item: RecentTabItem, in current: Hold) {
-        let action = RecentTabSwitcherCloseAction(
-            browser: current.model.browser, spaceAccess: current.actions.spaceAccess)
-        action.perform(item, in: current.space, clearsSelection: current.model.session.items.count == 1) {
-            [weak self] closed in
-            if closed {
-                current.actions.pages.reconcile()
-                current.actions.pages.select()
-            }
+        let request = CloseRecentTab(
+            requestID: UUID(), windowID: current.model.browser.windowID, heldSpaceID: current.space.spaceID,
+            spaceID: item.spaceID, tabID: item.focusedTabID, isLastHeld: current.model.session.items.count == 1)
+        current.model.browser.core.prepareToClose(request) { [weak self] closed in
+            if closed { current.actions.pages.select() }
             guard let self, self.hold?.model === current.model else { return }
             if let outcome = current.model.session.closeCompleted(
                 item, succeeded: closed, currentItems: current.model.browser.recentTabItems())

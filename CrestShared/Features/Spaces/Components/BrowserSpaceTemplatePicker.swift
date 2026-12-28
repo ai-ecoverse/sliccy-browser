@@ -17,6 +17,7 @@ struct BrowserSpaceTemplatePicker: View {
     // MARK: - Actions - Drawing
 
     var body: some View {
+        let worn = branding.choices.wornHouse
         VStack(alignment: .leading, spacing: BrowserSpaceIconPickerMetrics.styleSpacing) {
             ForEach(SpaceHouseStyle.all, id: \.self) { style in
                 VStack(alignment: .leading, spacing: CrestSpacing.small) {
@@ -28,7 +29,7 @@ struct BrowserSpaceTemplatePicker: View {
                         spacing: CrestSpacing.small
                     ) {
                         ForEach(SpaceHouse.all.filter { $0.style == style }, id: \.self) { house in
-                            template(house)
+                            template(house, isWorn: house == worn)
                         }
                     }
                 }
@@ -40,8 +41,8 @@ struct BrowserSpaceTemplatePicker: View {
 
     /// One template, drawn in its own colors and nothing of the Space's, so
     /// editing the Space never redraws it.
-    private func template(_ house: SpaceHouse) -> some View {
-        BrowserCrestStudioChoice(title: house.title, selected: house.isWorn(by: branding)) {
+    private func template(_ house: SpaceHouse, isWorn: Bool) -> some View {
+        BrowserCrestStudioChoice(title: String(localized: house.title), selected: isWorn) {
             apply(house)
         } artwork: {
             BrowserSpaceTemplateArtwork(house: house)
@@ -56,11 +57,11 @@ struct BrowserSpaceTemplatePicker: View {
     /// colors it replaces when the person made them.
     private func apply(_ house: SpaceHouse) {
         let previous = branding
-        let applied = house.applying(to: previous)
+        let applied = previous.edited(by: .houseEdit(HouseEdit(house: house)))
         guard applied != previous else { return }
         branding = applied
         guard offersUndo, previous.colors != applied.colors || previous.colorGradients != applied.colorGradients,
-            !SpaceHouse.all.contains(where: { $0.isWorn(by: previous) })
+            previous.choices.wornHouse == nil
         else { return }
         let restore = $branding
         BrowserNoticeCenter.shared.post(
@@ -80,14 +81,14 @@ private struct BrowserSpaceTemplateArtwork: View, Equatable {
 
     var body: some View {
         ZStack {
-            BrowserSpaceBannerBackground(branding: house.look)
+            BrowserSpaceBannerBackground(look: house.look.painted)
                 .clipShape(.rect(cornerRadius: CrestRadius.compact, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: CrestRadius.compact, style: .continuous)
                         .strokeBorder(CrestBrandTheme.line, lineWidth: CrestLayout.hairline)
                 }
             BrowserSpaceCrestIcon(
-                branding: house.look, size: BrowserSpaceTemplatePickerMetrics.crestSize, rasterizesLayers: false
+                look: house.look.painted, size: BrowserSpaceTemplatePickerMetrics.crestSize, rasterizesLayers: false
             )
             .equatable()
         }

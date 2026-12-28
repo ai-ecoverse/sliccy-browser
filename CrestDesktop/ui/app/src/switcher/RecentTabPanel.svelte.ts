@@ -4,15 +4,16 @@ import { innerWidth } from "svelte/reactivity/window";
 import {
     DesignLayout,
     DesignOpacity,
+    DesignSpacing,
     type RecentTabItem,
     RecentTabLabel,
     RecentTabs,
-    ShowTab,
+    RevealTab,
     type SpaceState,
     type TabState,
     TextFormat,
 } from "@crest/contracts";
-import { motion, spacing } from "@crest/design";
+import { motion } from "@crest/design";
 
 import type { PresenceOptions } from "../animation/MotionTypes";
 import { Timed } from "../animation/Timed";
@@ -121,13 +122,13 @@ export class RecentTabPanel implements SwitcherControls {
         this.widths = $derived(this.list.map((item) => this.cardWidth(item.tabIds.length)));
         this.naturalWidth = $derived(
             this.widths.reduce((sum, width) => sum + width, 0) +
-                spacing.small * Math.max(this.widths.length - 1, 0) +
-                spacing.large * 2,
+                DesignSpacing.small.points * Math.max(this.widths.length - 1, 0) +
+                DesignSpacing.large.points * 2,
         );
         this.scale = $derived(
             Math.min(
                 1,
-                Math.max(0, (innerWidth.current ?? globalThis.innerWidth) - spacing.large * 2) /
+                Math.max(0, (innerWidth.current ?? globalThis.innerWidth) - DesignSpacing.large.points * 2) /
                     Math.max(this.naturalWidth, 1),
             ),
         );
@@ -137,8 +138,8 @@ export class RecentTabPanel implements SwitcherControls {
         this.height = $derived(
             (DesignLayout.recentTabThumbnailHeight.points +
                 DesignLayout.recentTabTitleHeight.points +
-                spacing.small * 3 +
-                spacing.large * 2) *
+                DesignSpacing.small.points * 3 +
+                DesignSpacing.large.points * 2) *
                 this.scale,
         );
         this.scaleTransform = $derived(this.scale < 1 ? `scale(${this.scale})` : undefined);
@@ -187,7 +188,7 @@ export class RecentTabPanel implements SwitcherControls {
         const item = commits && this.items && this.index > 0 ? this.items[this.index] : undefined;
         const { core, windowId } = this.window.session;
         if (item)
-            void core.send(ShowTab({ windowId, spaceId: item.spaceId, tabId: item.focusedTabId })).catch(() => {});
+            void core.send(RevealTab({ windowId, spaceId: item.spaceId, tabId: item.focusedTabId })).catch(() => {});
         this.window.onEnd();
     }
 
@@ -374,7 +375,7 @@ export class RecentTabPanel implements SwitcherControls {
         const widths = this.widths;
         let offset = 0;
         for (let card = 0, count = Math.min(index, widths.length); card < count; card++)
-            offset += (widths[card] ?? 0) + spacing.small;
+            offset += (widths[card] ?? 0) + DesignSpacing.small.points;
         return offset;
     }
 
@@ -385,7 +386,7 @@ export class RecentTabPanel implements SwitcherControls {
 
     private cardWidth(count: number): number {
         const pages = Math.max(count, 1);
-        const { small } = spacing;
+        const small = DesignSpacing.small.points;
         return this.pageWidth(count) * pages + small * (pages - 1) + small * 2;
     }
 

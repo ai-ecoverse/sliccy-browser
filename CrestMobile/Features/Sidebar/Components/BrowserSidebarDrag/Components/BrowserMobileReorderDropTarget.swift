@@ -24,6 +24,8 @@ final class BrowserMobileReorderDropView: UIView, UIDropInteractionDelegate {
     var state: BrowserSidebarReorderState?
     var commit: ((BrowserSidebarReorderDrop) -> Void)?
     var globalOrigin = CGPoint.zero
+    private let edgeScroller = BrowserMobileDragEdgeScroller()
+
     init() {
         super.init(frame: .zero)
         addInteraction(UIDropInteraction(delegate: self))
@@ -44,11 +46,16 @@ final class BrowserMobileReorderDropView: UIView, UIDropInteractionDelegate {
         -> UIDropProposal
     {
         track(session)
-        return UIDropProposal(operation: state?.resolvedTarget == nil ? .forbidden : .move)
+        return UIDropProposal(operation: state?.picture.resolvedTarget == nil ? .forbidden : .move)
+    }
+
+    func dropInteraction(_ interaction: UIDropInteraction, sessionDidExit session: any UIDropSession) {
+        edgeScroller.stop()
     }
 
     func dropInteraction(_ interaction: UIDropInteraction, performDrop session: any UIDropSession) {
         track(session)
+        edgeScroller.stop()
         guard let state, let local = session.localDragSession,
             let active = BrowserMobileDragRouter.activeSession(for: local)
         else { return }
@@ -75,6 +82,9 @@ final class BrowserMobileReorderDropView: UIView, UIDropInteractionDelegate {
 
     private func track(_ session: any UIDropSession) {
         let point = session.location(in: self)
-        state?.update(pointer: CGPoint(x: globalOrigin.x + point.x, y: globalOrigin.y + point.y))
+        let pointer = CGPoint(x: globalOrigin.x + point.x, y: globalOrigin.y + point.y)
+        guard let state else { return }
+        state.update(pointer: pointer)
+        if let window { edgeScroller.follow(pointer, in: window, for: state) }
     }
 }

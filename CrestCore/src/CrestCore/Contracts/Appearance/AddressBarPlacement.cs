@@ -1,10 +1,9 @@
 namespace CrestCore.Contracts;
 
 /// Where a window shows a page's address, navigation and site controls: in the
-/// sidebar, or in a bar along the top of every page's card, as the Mac's
-/// `BrowserAddressBarPlacement`. The device store spells a placement as its
-/// `Name`, so a name never changes, and a placement travels as its index in
-/// `All`, so `All` is append-only.
+/// sidebar, or in a bar along the top of every page's card. The device store
+/// spells a placement as its `Name`, so a name never changes, and a placement
+/// travels as its index in `All`, so `All` is append-only.
 public sealed class AddressBarPlacement {
     #region Static Variables
 

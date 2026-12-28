@@ -8,7 +8,7 @@ struct MobileBrowserSpaceSwitchDestination: Equatable {
     static let tabViewer = MobileBrowserSpaceSwitchDestination(
         name: "tabViewer",
         settles: { model in
-            model.navigation.prepareForSpaceSwitch()
+            model.navigation.showTabViewer()
             model.pages.deactivatePagePresentation()
             model.address = model.browser.shownTab?.url ?? ""
         }

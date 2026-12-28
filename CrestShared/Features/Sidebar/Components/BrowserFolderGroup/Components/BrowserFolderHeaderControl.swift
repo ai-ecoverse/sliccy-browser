@@ -7,6 +7,10 @@ import SwiftUI
 /// closes it all: a − on a saved folder and an archive box on a group or an
 /// open folder. Both show on hover where a pointer can reveal them, and
 /// always on a touch shell.
+///
+/// While the sidebar picks, a press on the header picks the folder with all it
+/// holds, the folder's icon or the group's name opens and closes it, and the
+/// folder's circle stands at the trailing edge.
 struct BrowserFolderHeaderControl: View {
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
 
@@ -17,14 +21,11 @@ struct BrowserFolderHeaderControl: View {
     @Environment(\.browserInteractionCapabilities) private var capabilities
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovering = false
-    /// The rename field's selection, which takes the whole name as renaming
-    /// begins, so typing replaces it on every platform.
-    @State private var nameSelection: TextSelection?
     private var appearance: BrowserDeviceAppearanceStore { BrowserDeviceAppearanceStore.shared }
     private var showsTabCounts: Bool { appearance[keyPath: folder.kind.showsTabCounts] }
     private var alwaysVisible: Bool { appearance[keyPath: folder.kind.showsHighlights] }
     private var tintsTitle: Bool { appearance[keyPath: folder.kind.tintsTitle] }
-    private var textScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
+    private var textScale: Double { BrowserDeviceAppearanceStore.shared.tabSize }
 
     private var isEditing: Bool {
         interaction.editingFolderRequest.wrappedValue
@@ -51,6 +52,10 @@ struct BrowserFolderHeaderControl: View {
             } else {
                 Button {
                     guard !sidebarInteraction.sidebarReorderState.suppressesActivation else { return }
+                    guard !isPicking else {
+                        BrowserSidebarPicks.press(.folder(folder.id), in: configuration.context)
+                        return
+                    }
                     // The folder reads the selection, so a click that moves it
                     // redraws the folder. Moved with the folder's own motion,
                     // that redraw carries the opening too, rather than drawing
@@ -111,9 +116,15 @@ struct BrowserFolderHeaderControl: View {
                 .accessibilityValue(
                     BrowserChromeAccessibility.folderValue(isExpanded: interaction.isExpanded.wrappedValue)
                 )
-                .accessibilityHint(accessibilityHint)
+                .accessibilityHint(accessibilityHint, isEnabled: !isPicking)
+                .overlay(alignment: .leading) {
+                    if isPicking { disclosure }
+                }
                 .overlay(alignment: .trailing) {
                     HStack(spacing: 0) {
+                        if isPicking {
+                            BrowserTabPickButton(item: .folder(folder.id), context: configuration.context)
+                        }
                         if showsCloseAll {
                             BrowserFolderCloseAllButton(
                                 configuration: configuration, interaction: interaction, metrics: menuMetrics,
@@ -137,6 +148,32 @@ struct BrowserFolderHeaderControl: View {
         .modifier(BrowserSidebarDensityFont(scale: textScale, supportsTouch: capabilities.supportsTouch))
     }
 
+    /// Opens and closes the folder while the rest of its header picks it: over
+    /// a folder's icon, or a group's name.
+    private var disclosure: some View {
+        Button {
+            guard !sidebarInteraction.sidebarReorderState.suppressesActivation else { return }
+            interaction.toggleExpansion()
+        } label: {
+            Group {
+                if folder.kind.showsArtwork {
+                    folderIcon
+                } else {
+                    BrowserGroupHeaderTitle(folder: folder, tintsTitle: tintsTitle)
+                }
+            }
+            .hidden()
+            .padding(.leading, configuration.headerLeadingInset)
+            .padding(.trailing, CrestSpacing.small)
+            .frame(minWidth: menuMetrics.controlSize.width, maxHeight: .infinity, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .padding(.trailing, trailingControlsWidth)
+        .accessibilityLabel(accessibilityHint)
+        .accessibilityValue(BrowserChromeAccessibility.folderValue(isExpanded: interaction.isExpanded.wrappedValue))
+    }
+
     /// The folder's symbol in the tab rows' favicon column.
     private var folderIcon: some View {
         BrowserFolderIcon(
@@ -148,27 +185,11 @@ struct BrowserFolderHeaderControl: View {
 
     /// The field the folder is renamed in.
     private var nameField: some View {
-        TextField(folder.kind.namePrompt, text: interaction.draftTitle, selection: $nameSelection)
-            .textFieldStyle(.plain)
-            .modifier(BrowserFolderNameFieldFont(kind: folder.kind))
-            .browserSidebarRenameFocus(commit: interaction.commitTitle, focused: selectWholeName)
-            .submitLabel(.done)
-            .onSubmit(interaction.commitTitle)
-            .onKeyPress(.escape) {
-                interaction.cancelTitleEditing()
-                return .handled
-            }
-    }
-
-    /// Selects the whole name once the field has it, which it takes as focus
-    /// arrives.
-    private func selectWholeName() {
-        Task { @MainActor in
-            await Task.yield()
-            let name = interaction.draftTitle.wrappedValue
-            guard !name.isEmpty else { return }
-            nameSelection = TextSelection(range: name.startIndex..<name.endIndex)
-        }
+        BrowserSidebarNameField(
+            prompt: folder.kind.namePrompt, draft: interaction.draftTitle,
+            commit: interaction.commitTitle, cancel: interaction.cancelTitleEditing
+        )
+        .modifier(BrowserFolderNameFieldFont(kind: folder.kind))
     }
 
     private var accessibilityLabel: LocalizedStringKey { folder.kind.spokenName(folder.shownTitle) }
@@ -177,9 +198,12 @@ struct BrowserFolderHeaderControl: View {
         folder.kind.disclosureHint(isExpanded: interaction.isExpanded.wrappedValue)
     }
 
+    /// Whether a press on the header picks the folder.
+    private var isPicking: Bool { configuration.context.isPicking }
+
     /// Whether the header offers its menu as a button: wherever the shell
-    /// organizes folders, as the context menu does.
-    private var showsMenuButton: Bool { capabilities.supportsOrganization }
+    /// organizes folders, as the context menu does, but while it picks.
+    private var showsMenuButton: Bool { capabilities.supportsOrganization && !isPicking }
 
     /// The size and reveal rule a tab row's trailing control follows, so the
     /// header's matches it.
@@ -196,11 +220,13 @@ struct BrowserFolderHeaderControl: View {
     /// the folder holds to close. Reading it observes the folder's pages.
     private var showsCloseAll: Bool {
         _ = configuration.residencyRevision
-        return configuration.hasTabsToClose
+        return !isPicking && configuration.hasTabsToClose
     }
 
     /// How many controls stand at the header's trailing edge.
-    private var trailingControlCount: Int { (showsMenuButton ? 1 : 0) + (showsCloseAll ? 1 : 0) }
+    private var trailingControlCount: Int {
+        isPicking ? 1 : (showsMenuButton ? 1 : 0) + (showsCloseAll ? 1 : 0)
+    }
 
     /// The width the trailing controls take together.
     private var trailingControlsWidth: CGFloat { menuMetrics.controlSize.width * CGFloat(trailingControlCount) }
@@ -263,7 +289,7 @@ private struct BrowserFolderMenuButton: View {
 
     var body: some View {
         Menu {
-            BrowserFolderOrganizationMenu(configuration: configuration, interaction: interaction)
+            BrowserSidebarMenu(folderOf: configuration, interaction: interaction)
         } label: {
             BrowserSidebarTabTrailingControlLabel(systemName: "ellipsis", metrics: metrics)
         }
@@ -298,7 +324,7 @@ private struct BrowserFolderHeaderTitle: View, @MainActor Equatable {
         Text(folder.shownTitle)
             .foregroundStyle(
                 tintsTitle
-                    ? folder.displayColor.folderTitleColor(onDarkBackground: colorScheme == .dark).color
+                    ? folder.displayColor.folderInk(over: colorScheme).title.color
                     : .primary
             )
             .fontWeight(tintsTitle || holdsShownTab ? .semibold : .regular)

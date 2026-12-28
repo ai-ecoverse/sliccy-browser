@@ -61,7 +61,7 @@ public sealed class SpaceTextColorMode {
     #region Actions - Text
 
     /// The tone this mode keeps a Space's text in over a window whose own text reads `window`, or null
-    /// where the Space's colors decide, as the Mac's `SpaceTextColorMode.foregroundTone(system:)`.
+    /// where the Space's colors decide.
     internal SpaceTextTone? Forced(SpaceTextTone window) {
         ArgumentNullException.ThrowIfNull(window);
         return forcing(window);

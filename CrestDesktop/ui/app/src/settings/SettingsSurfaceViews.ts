@@ -9,10 +9,8 @@ import {
 import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import { ReleasePages } from "../updates/ReleasePages";
-import { AddressBarPlacementCards } from "./AddressBarPlacementCards";
 import { AppearanceAccent } from "./AppearanceAccent";
 import AppearanceAccentSurface from "./AppearanceAccentSurface.svelte";
-import AppearanceCardsSurface from "./AppearanceCardsSurface.svelte";
 import AppIdentitySurface from "./AppIdentitySurface.svelte";
 import BlockingSitesSurface from "./BlockingSitesSurface.svelte";
 import ClearBrowsingDataSurface from "./ClearBrowsingDataSurface.svelte";
@@ -43,14 +41,16 @@ import SearchProvidersSurface from "./SearchProvidersSurface.svelte";
 import type { SettingsCommits } from "./SettingsCommits";
 import { SettingsControlView } from "./SettingsControlView";
 import type { SettingsPageModel } from "./SettingsPageModel.svelte";
-import ShortcutsSurface from "./ShortcutsSurface.svelte";
+import ShortcutsSurface from "./Shortcuts/ShortcutsSurface.svelte";
 import { SoftwareUpdatesFootnote } from "./SoftwareUpdatesFootnote";
 import SoftwareUpdatesSurface from "./SoftwareUpdatesSurface.svelte";
 import { SpaceDownloadFolder } from "./SpaceDownloadFolder";
 import { SpaceIconDisplayCards } from "./SpaceIconDisplayCards";
+import SpaceIconDisplaySurface from "./SpaceIconDisplaySurface.svelte";
 import SpaceLockSurface from "./SpaceLockSurface.svelte";
 import { SpaceLockSwitch } from "./SpaceLockSwitch.svelte";
 import WebsiteDataSurface from "./WebsiteDataSurface.svelte";
+import WindowLayoutSurface from "./WindowLayoutSurface.svelte";
 
 /**
  * Chooses the component that draws each row the core leaves to the platform
@@ -74,7 +74,6 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     private readonly routes: LinkRoutes;
     private readonly paletteSectionList: PaletteSections;
     private readonly filterLists: FilterListsModel;
-    private readonly addressBarCards: AddressBarPlacementCards;
     private readonly spaceIconCards: SpaceIconDisplayCards;
     private readonly accent: AppearanceAccent;
     private readonly lock: SpaceLockSwitch;
@@ -106,7 +105,6 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
         this.routes = new LinkRoutes(session);
         this.paletteSectionList = new PaletteSections(session);
         this.filterLists = new FilterListsModel(session);
-        this.addressBarCards = new AddressBarPlacementCards(session);
         this.spaceIconCards = new SpaceIconDisplayCards(session);
         this.accent = new AppearanceAccent(session, spaceOf);
         this.lock = new SpaceLockSwitch(session, menus, spaceOf);
@@ -237,11 +235,15 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     }
 
     public addressBarPlacement(): SettingsControlView {
-        return SettingsControlView.row(AppearanceCardsSurface, { cards: this.addressBarCards });
+        return this.neverOffered(SettingsSurface.addressBarPlacement);
     }
 
     public spaceIconDisplay(): SettingsControlView {
-        return SettingsControlView.row(AppearanceCardsSurface, { cards: this.spaceIconCards });
+        return SettingsControlView.row(SpaceIconDisplaySurface, { cards: this.spaceIconCards });
+    }
+
+    public windowLayout(): SettingsControlView {
+        return SettingsControlView.row(WindowLayoutSurface, { session: this.session, preview: this.lookAndFeel });
     }
 
     public appearanceAccent(): SettingsControlView {

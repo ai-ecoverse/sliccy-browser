@@ -84,14 +84,14 @@ internal sealed partial class SessionStorage {
     /// Captures accepted deletions in the transaction that saves their first
     /// pending state. Ordinary finish removes a receipt with the session save
     /// only after vault maintenance succeeds.
-    private void WriteVaultDeletionReceipts(SessionState session, List<(string Part, byte[] Data)> puts, List<string> removals) {
+    private void WriteVaultDeletionReceipts(SessionState session, List<HashedPart> puts, List<string> removals) {
         if (hostedVault is not { } vault) return;
         var begun = session.SpaceDeletions.Where(deletion => writtenSession?.PendingDeletion(deletion.SpaceId)?.Id != deletion.Id).ToArray();
         if (begun.Length > 0) {
             var identity = vault.DeletionVaultId() ?? Guid.Empty;
             foreach (var deletion in begun) {
                 string part = VaultDeletionReceipt.PartFor(deletion.Id);
-                if (ReadUnchangedReceipt(part) is not null || puts.Any(value => value.Part == part))
+                if (ReadUnchangedReceipt(part) is not null || puts.Any(put => put.Name == part))
                     throw new StorageException(StorageFailure.Damaged, "The credential vault's deletion operation is already recorded.");
                 var retained = deletion.SuccessorId is { } successor ? session.Space(successor) : null;
                 if (session.Space(deletion.SpaceId) is not { } source || deletion.SuccessorId.HasValue != (retained is not null))

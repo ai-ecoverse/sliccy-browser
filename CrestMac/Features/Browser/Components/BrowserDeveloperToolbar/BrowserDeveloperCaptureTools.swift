@@ -21,6 +21,8 @@ struct BrowserDeveloperCaptureControls: View {
                 label: "Capture",
                 systemImage: "camera",
                 isActive: page.isRegionCapturePresented,
+                // Its keys put the capture away again; the button doesn't.
+                command: page.isRegionCapturePresented ? nil : .capturePage,
                 action: page.beginRegionCapture
             )
             .disabled(!page.canCapture)

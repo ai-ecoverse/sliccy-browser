@@ -1,6 +1,10 @@
 import SwiftUI
 
 struct BrowserSitePermissionRow: View {
+    /// The column every permission's symbol is centered in, so their titles
+    /// start in one line.
+    private static let symbolWidth: CGFloat = 16
+
     let permission: SitePermission
     let origin: SiteOrigin
     let spaceID: UUID
@@ -8,8 +12,12 @@ struct BrowserSitePermissionRow: View {
 
     var body: some View {
         HStack(spacing: CrestSpacing.small) {
-            Label(permission.title, systemImage: permission.symbol)
-                .font(.caption)
+            Label {
+                Text(permission.title)
+            } icon: {
+                Image(systemName: permission.symbol).frame(width: Self.symbolWidth)
+            }
+            .font(.caption)
             Spacer(minLength: CrestSpacing.small)
             Menu(permission.title(for: currentDecision)) {
                 Group {
@@ -30,7 +38,7 @@ struct BrowserSitePermissionRow: View {
                 .crestMenuActionLabelStyle()
             }
             .menuStyle(.borderlessButton)
-            .crestMenuActionLabelStyle()
+            .labelStyle(.titleAndIcon)
             .fixedSize()
         }
     }

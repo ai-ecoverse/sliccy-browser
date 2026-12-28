@@ -7,14 +7,13 @@ struct BrowserNativeWindowControlsBridge: NSViewRepresentable {
     /// moves. Nil where no sidebar card stands in the window.
     var anchor: BrowserWindowControlsAnchor?
     var carriesControls = false
-    /// Where the window's buttons are centred, down from its top, while no
-    /// card carries them and a split's cards carry bars of their own; nil at
-    /// the height AppKit gives them.
-    var centerY: CGFloat?
+    /// Hears when the window starts to leave full screen, and when it has left
+    /// with its toolbar showing again.
+    var leavingFullScreenChanged: (Bool) -> Void = { _ in }
 
     func makeNSView(context: Context) -> BrowserNativeWindowControlsHostView {
         let view = BrowserNativeWindowControlsHostView()
-        view.centerY = centerY
+        view.leavingFullScreenChanged = leavingFullScreenChanged
         view.configure(isVisible: isVisible, anchor: anchor, carriesControls: carriesControls)
         return view
     }
@@ -23,19 +22,9 @@ struct BrowserNativeWindowControlsBridge: NSViewRepresentable {
         _ nsView: BrowserNativeWindowControlsHostView,
         context: Context
     ) {
+        nsView.leavingFullScreenChanged = leavingFullScreenChanged
         nsView.configure(isVisible: isVisible, anchor: anchor, carriesControls: carriesControls)
-        guard !carriesControls, nsView.centerY != centerY else {
-            nsView.centerY = centerY
-            nsView.applyBrowserChrome()
-            return
-        }
-        // The cards' bars come or go in this update's animation, and the
-        // buttons go with them on the same curve.
-        context.animate {
-            nsView.moveWindowControls(centerY: centerY)
-        } completion: {
-            nsView.finishMovingWindowControls()
-        }
+        nsView.applyBrowserChrome()
     }
 
     static func dismantleNSView(
