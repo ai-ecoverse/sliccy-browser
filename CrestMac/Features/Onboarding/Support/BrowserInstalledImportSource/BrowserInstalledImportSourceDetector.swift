@@ -2,6 +2,21 @@ import AppKit
 
 @MainActor
 enum BrowserInstalledImportSourceDetector {
+    // MARK: - Static Variables
+
+    /// Whether this app may look through other apps' data for browsers setup
+    /// does not list. The App Store's sandbox lets it read only the folders the
+    /// person opens.
+    static var findsUnlistedSources: Bool {
+        #if SLICCY
+            false
+        #else
+            true
+        #endif
+    }
+
+    // MARK: - Actions - Finding
+
     /// Each browser Crest imports from that is installed, found by its app
     /// alone. Reading another app's data can make macOS warn that Crest
     /// looked at it, so setup reads none until the person asks.

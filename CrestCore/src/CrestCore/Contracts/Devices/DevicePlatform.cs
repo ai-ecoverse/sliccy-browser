@@ -123,7 +123,9 @@ public sealed class DevicePlatform {
             supportsTranslation: true,
             supportsSpellChecking: true,
             supportsAutomaticPictureInPicture: true,
-            usesCustomPictureInPictureWindow: true,
+            // Sliccy Browser shows the system's own window, which has neither
+            // Crest's border nor its corners.
+            usesCustomPictureInPictureWindow: false,
             supportsPerformanceSettings: true,
             requiresReaderFacts: false,
             tracksOfferedWindowHandoffs: false,

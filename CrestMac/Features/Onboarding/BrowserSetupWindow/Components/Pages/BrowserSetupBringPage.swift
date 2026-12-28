@@ -27,7 +27,7 @@ struct BrowserSetupBringPage: View {
             }
             .browserSetupRaisedRows()
             Section {
-                if !flow.hasScanned {
+                if BrowserInstalledImportSourceDetector.findsUnlistedSources, !flow.hasScanned {
                     Button("Look for Other Browsers", systemImage: "magnifyingglass", action: flow.scanForMore)
                         .buttonStyle(.crestSecondary)
                         .disabled(flow.isImportSelectionLocked)
