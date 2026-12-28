@@ -74,7 +74,6 @@ and an app from the App Store can't or needn't have:
 - Passkeys for websites. A Mac browser needs Apple's
   `com.apple.developer.web-browser.public-key-credential` entitlement for them,
   which the team doesn't have.
-- Sharing tabs with other devices, described below.
 
 The app runs in the App Store's sandbox. `MAC_SANDBOX` in `brand.py` lists what
 it may do there. So it can't do two things Crest can: warn about
@@ -124,7 +123,7 @@ Its pages' delegate also answers five private WebKit callbacks: saving a
 document's data, video entering or leaving Picture in Picture, leaving a page
 with unsaved changes, unused scrolling and leaving full screen.
 
-## Tabs on the Mac
+## Sharing tabs
 
 Sliccy, ai-ecoverse's Mac app for SLICC
 (`ai-ecoverse/sliccy-app`, `ai.sliccy.mac`), joins this app's iCloud container
@@ -148,18 +147,28 @@ Sliccy's `docs/TAB-SYNC.md` describes the records both apps read and write.
   tabs of its live SLICC instances, one group each. This app lists the web tabs of
   every Space that isn't locked, one group each, with the addresses Super Copy
   cleans.
-- The Start Page offers the Mac's tabs once a Mac shares some. A tab opens in the
-  Space shown, and Open All opens an instance's tabs at once.
-- A tab's menu sends it to a Mac as a `SliccyTabRequest`. Tabs a Mac sends here
-  open behind the tab shown in the window in front: in the Space the Mac named,
+- A record's `platform` is `ios`, `visionos`, `mac-browser` for Sliccy Browser
+  on a Mac, or `mac` for Sliccy. The Mac app keeps a device ID of its own in its
+  own settings, never in the app group it shares with Sliccy, or the two would
+  overwrite each other's record. It publishes the Mac's exact computer name, as
+  Sliccy does, since the name alone says that two records are of one Mac.
+- The Start Page offers the tabs of SLICC instances once a Mac shares some. A tab
+  opens in the Space shown, and Open All opens an instance's tabs at once.
+- A tab's menu sends it to a Mac as a `SliccyTabRequest`. On a Mac with both apps
+  the Mac's name means Sliccy Browser, which opens any web tab, and Sliccy comes
+  below it as "SLICC on" that Mac (`SliccyTabReceiver`). A Mac with Sliccy alone
+  has just its name. Two Macs of one name both stay in the menu. Tabs sent here
+  open behind the tab shown in the window in front: in the Space the sender named,
   else the one shown, else the first, whichever isn't locked. A request is
   deleted only once its tab opened; until then every sync tries again.
 - `Sources/TabSharing` holds the sharing, under the `SLICCY` condition. It
   fetches when the app comes to the front and every 30 seconds while it is there,
-  without a second sync engine beside Crest's. A page of changes that failed is
-  read again, since its token isn't kept. Four upstream files call into it,
+  and on the Mac every five minutes behind other apps, without a second sync
+  engine beside Crest's. A page of changes that failed is
+  read again, since its token isn't kept. Six upstream files call into it,
   each under `#if SLICCY`: the app's launch and phase changes
-  (`CrestMobileApp.swift`), the window in front (`MobileBrowserWindowScene.swift`),
+  (`CrestMobileApp.swift`, `BrowserMacShell.swift`), the window in front
+  (`MobileBrowserWindowScene.swift`, `BrowserMacWindowScene.swift`),
   the Start Page (`BrowserStartPageStack.swift`) and a tab's menu
   (`BrowserSidebarMenu.swift`). The core answers that menu's rows, and
   `SliccyTabMenuRows` puts Send to Mac after the one that copies the link.

@@ -50,8 +50,12 @@
                         Text(failure).font(.footnote).foregroundStyle(.secondary)
                     }
                 }
-                .navigationTitle("Tabs on Your Mac")
-                .navigationBarTitleDisplayMode(.inline)
+                #if os(macOS)
+                    .navigationTitle("Tabs from SLICC")
+                #else
+                    .navigationTitle("Tabs on Your Mac")
+                    .navigationBarTitleDisplayMode(.inline)
+                #endif
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }
@@ -59,6 +63,10 @@
                 }
                 .refreshable { await sharing.sync() }
             }
+            #if os(macOS)
+                // A Mac's sheet takes the size of its content, and a list has none.
+                .frame(width: 420, height: 440)
+            #endif
             .task { await sharing.sync() }
         }
 

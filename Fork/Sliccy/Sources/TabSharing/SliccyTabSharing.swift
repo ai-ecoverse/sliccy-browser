@@ -3,13 +3,20 @@
     import Foundation
     import Observation
     import SwiftUI
-    import UIKit
+
+    #if os(macOS)
+        import AppKit
+        import SystemConfiguration
+    #else
+        import UIKit
+    #endif
 
     /// Sliccy Browser's side of tab sharing with Sliccy on the Mac. It publishes
     /// the web tabs of every Space nobody locked, with addresses Super Copy
     /// cleaned, shows the tabs Sliccy shares from the SLICC instances on each
     /// Mac, and opens the tabs another device sends here. It runs only while
-    /// the app is in front and the core syncs with the iCloud account signed in
+    /// the app is in front, on the Mac less often behind other apps too, and
+    /// while the core syncs with the iCloud account signed in
     /// (`SliccySharingAuthorization`), and reads and writes only the
     /// `SliccyTabs` zone, never the records Crest syncs Spaces through.
     @MainActor
@@ -24,6 +31,9 @@
         static let heartbeat: TimeInterval = 24 * 60 * 60
         /// How often it syncs while the app is in front.
         static let interval: Duration = .seconds(30)
+        /// How long the Mac app, which keeps running behind others, goes
+        /// without a sync there. Sliccy waits as long.
+        static let backgroundInterval: TimeInterval = 5 * 60
 
         // MARK: - Variables
 
@@ -31,10 +41,19 @@
         private(set) var devices: [SliccySharedDevice] = []
         /// Why the last sync failed, or nil once one worked.
         private(set) var failure: String?
+        /// The Macs whose SLICC tabs Sliccy shares.
         var macs: [SliccySharedDevice] { devices.filter(\.isMac) }
+        /// The apps on a Mac a tab can be sent to.
+        var receivers: [SliccyTabReceiver] {
+            #if os(macOS)
+                SliccyTabReceiver.all(among: devices, thisMac: deviceName)
+            #else
+                SliccyTabReceiver.all(among: devices)
+            #endif
+        }
 
         @ObservationIgnored let deviceID: String
-        @ObservationIgnored private let deviceName: String
+        @ObservationIgnored private var deviceName: String
         @ObservationIgnored private var browser: BrowserStore?
         /// The window the person last brought to the front, whose Space a tab
         /// sent here opens in.
@@ -63,9 +82,13 @@
         /// count moved on.
         @ObservationIgnored private(set) var accountGeneration = 0
         @ObservationIgnored private var isActive = true
+        @ObservationIgnored private var lastSync = Date.distantPast
+        @ObservationIgnored private var appObservations: [any NSObjectProtocol] = []
 
         private var platform: String {
-            #if os(visionOS)
+            #if os(macOS)
+                SliccySharedDevice.macBrowserPlatform
+            #elseif os(visionOS)
                 "visionos"
             #else
                 "ios"
@@ -74,16 +97,22 @@
 
         // MARK: - Initializers
 
-        init(deviceID: String? = nil, deviceName: String = UIDevice.current.name, defaults: UserDefaults = .standard) {
+        init(deviceID: String? = nil, deviceName: String? = nil, defaults: UserDefaults = .standard) {
+            // The iPad app may have kept its own in the same container.
+            let key = ProductContainer.setting(Self.deviceIDKey)
             if let deviceID = deviceID.flatMap(SliccySharedTabCodec.identity) {
                 self.deviceID = deviceID
-            } else if let existing = defaults.string(forKey: Self.deviceIDKey).flatMap(SliccySharedTabCodec.identity) {
+            } else if let existing = defaults.string(forKey: key).flatMap(SliccySharedTabCodec.identity) {
                 self.deviceID = existing
             } else {
                 self.deviceID = UUID().uuidString.lowercased()
-                defaults.set(self.deviceID, forKey: Self.deviceIDKey)
+                defaults.set(self.deviceID, forKey: key)
             }
-            self.deviceName = deviceName
+            #if os(macOS)
+                self.deviceName = deviceName ?? "Mac"
+            #else
+                self.deviceName = deviceName ?? UIDevice.current.name
+            #endif
         }
 
         // MARK: - Actions - Lifecycle
@@ -96,10 +125,6 @@
                 let container = cloudSync.containerIdentifier
             else { return }
             let core = browser.core
-            attach(
-                browser: browser, database: SliccyCloudKitTabDatabase(containerIdentifier: container),
-                authorization: { [weak cloudSync] in cloudSync.map { .of($0, core: core) } ?? .paused })
-            followSyncPreference()
             // What this device knows of one account's zone means nothing in
             // another's, so it goes the moment the account changes.
             accountObservation = NotificationCenter.default.addObserver(
@@ -107,14 +132,51 @@
             ) { [weak self] _ in
                 Task { @MainActor in self?.accountDidChange() }
             }
-            loop = Task { [weak self] in
+            #if os(macOS)
+                followApplication()
+            #endif
+            loop = Task { [weak self, weak cloudSync] in
+                #if os(macOS)
+                    // Sliccy names its record of this Mac exactly so, and only
+                    // the name says that both are on one Mac.
+                    let name = await Task.detached { SCDynamicStoreCopyComputerName(nil, nil) as String? }.value
+                    if let name, !name.isEmpty { self?.deviceName = name }
+                #endif
+                self?.attach(
+                    browser: browser, database: SliccyCloudKitTabDatabase(containerIdentifier: container),
+                    authorization: { [weak cloudSync] in cloudSync.map { .of($0, core: core) } ?? .paused })
+                self?.followSyncPreference()
                 while !Task.isCancelled {
                     guard let self else { return }
-                    if self.isActive { await self.sync() }
+                    if self.isDue { await self.sync() }
                     do { try await Task.sleep(for: Self.interval) } catch { return }
                 }
             }
         }
+
+        /// Whether the next turn of the loop syncs.
+        private var isDue: Bool {
+            #if os(macOS)
+                isActive || Date().timeIntervalSince(lastSync) >= Self.backgroundInterval
+            #else
+                isActive
+            #endif
+        }
+
+        #if os(macOS)
+            /// Syncs when the app comes to the front, and publishes once more
+            /// as it goes behind another.
+            private func followApplication() {
+                appObservations = [
+                    (NSApplication.didBecomeActiveNotification, ScenePhase.active),
+                    (NSApplication.didResignActiveNotification, ScenePhase.background),
+                ].map { name, phase in
+                    NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                        MainActor.assumeIsolated { self?.appPhaseDidChange(to: phase) }
+                    }
+                }
+            }
+        #endif
 
         /// Shares over `browser`'s Spaces through `database` as `authorization`
         /// allows, without syncing on its own.
@@ -153,7 +215,9 @@
         }
 
         /// The window a person brought to the front, where tabs sent here open.
+        /// A private one never takes them.
         func windowDidBecomeActive(_ window: BrowserStore) {
+            guard !window.isPrivateBrowsing else { return }
             activeWindow = window
         }
 
@@ -180,6 +244,7 @@
             }
             isSyncing = true
             defer { isSyncing = false }
+            lastSync = Date()
             repeat {
                 needsAnotherSync = false
                 await syncOnce(with: database)
@@ -418,7 +483,11 @@
         private static func describe(_ error: Error) -> String {
             switch (error as? CKError)?.code {
             case .notAuthenticated:
-                String(localized: "Sign in to iCloud in Settings to see the tabs on your Mac.")
+                #if os(macOS)
+                    String(localized: "Sign in to iCloud in System Settings to share tabs.")
+                #else
+                    String(localized: "Sign in to iCloud in Settings to see the tabs on your Mac.")
+                #endif
             case .networkFailure, .networkUnavailable:
                 String(localized: "iCloud isn’t reachable. Tabs will sync when this device is online.")
             case .quotaExceeded:

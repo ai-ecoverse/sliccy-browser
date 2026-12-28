@@ -40,10 +40,8 @@ SLICCY_MAC_LINKED_Crest = -Xlinker -needed_framework -Xlinker AVKit
 OTHER_LDFLAGS = $(inherited) $(SLICCY_MAC_LINKED_$(TARGET_NAME))
 
 // Beside the files Sliccy.xcconfig leaves out: the updater, whose stand-ins
-// never check, with its tests; the exports of Crest's alternate icons; Crest's
-// Picture in Picture window, which loads a private framework; and tab sharing,
-// which runs on iPhone, iPad and Apple Vision Pro. Each file is named, as a
-// pattern would also leave out the tests of the same prefix.
+// never check, with its tests; the exports of Crest's alternate icons; and
+// Crest's Picture in Picture window, which loads a private framework. Each file
+// is named, as a pattern would also leave out the tests of the same prefix.
 SLICCY_LEFT_OUT_UPDATES = BrowserSoftwareUpdateService.swift BrowserSoftwareUpdateUserDriver.swift BrowserSoftwareUpdateRefreshCoordinator.swift BrowserSoftwareUpdateCheck.swift BrowserSoftwareUpdateSettingsSection.swift BrowserPlatformReleaseChannel.swift BrowserSoftwareUpdateTests.swift BrowserSoftwareUpdateRefreshTests.swift
-SLICCY_LEFT_OUT_TAB_SHARING = SliccyCloudKitTabDatabase.swift SliccyMacTabsSheet.swift SliccySendToMacMenu.swift SliccySharedTabCodec.swift SliccySharedTabDatabase.swift SliccySharingAuthorization.swift SliccyStartPageMacTabs.swift SliccyTabMenuRows.swift SliccyTabSharing.swift
-EXCLUDED_SOURCE_FILE_NAMES = $(inherited) CrestBrandPalette.swift CrestBrandTheme.swift CrestDisplayFace.swift CrestStartPageMark.swift BrowserPlatformAppIconSettingsSection.swift ProductIdentity.swift AlloVariable.ttf AlloVariable-OFL.txt AppIconPreviews.xcassets BrowserPictureInPicturePresenter.swift $(SLICCY_LEFT_OUT_TAB_SHARING) $(SLICCY_LEFT_OUT_UPDATES) $(SLICCY_LEFT_OUT_PRODUCTS)
+EXCLUDED_SOURCE_FILE_NAMES = $(inherited) CrestBrandPalette.swift CrestBrandTheme.swift CrestDisplayFace.swift CrestStartPageMark.swift BrowserPlatformAppIconSettingsSection.swift ProductIdentity.swift AlloVariable.ttf AlloVariable-OFL.txt AppIconPreviews.xcassets BrowserPictureInPicturePresenter.swift $(SLICCY_LEFT_OUT_UPDATES) $(SLICCY_LEFT_OUT_PRODUCTS)

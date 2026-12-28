@@ -91,6 +91,10 @@ struct BrowserMacWindowScene: View {
                 },
                 focusChanged: { focused in
                     pages.setWindowFocused(focused)
+                    #if SLICCY
+                        // Tabs another device sends open in the window in front.
+                        if focused { SliccyTabSharing.shared.windowDidBecomeActive(browser) }
+                    #endif
                 },
                 close: closeWindowRuntime)
         )

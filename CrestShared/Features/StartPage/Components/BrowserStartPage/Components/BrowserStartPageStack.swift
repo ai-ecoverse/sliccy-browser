@@ -23,7 +23,7 @@ struct BrowserStartPageStack: View {
                 .environment(
                     \.colorScheme,
                     SurfaceTone.shownScheme(over: page.headerColorScheme ?? colorScheme, window: colorScheme))
-            #if SLICCY && !os(macOS)
+            #if SLICCY
                 // Sliccy Browser's way to the tabs Sliccy shares from the Mac.
                 SliccyStartPageMacTabs(
                     browser: page.browser, textColorScheme: page.headerColorScheme ?? colorScheme)

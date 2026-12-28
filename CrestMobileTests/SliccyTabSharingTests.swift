@@ -229,6 +229,28 @@
             XCTAssertNotNil(SliccySharedTabCodec.decode(record))
         }
 
+        /// On a Mac with both apps, its name means Sliccy Browser and Sliccy
+        /// comes below it; every app stays reachable, however Macs are named.
+        func testSendToMacNamesSliccyBrowserBeforeSliccyOnTheSameMac() {
+            func device(_ id: String, _ platform: String, _ name: String) -> SliccySharedDevice {
+                .init(id: id, platform: platform, modifiedAt: Date(), name: name, groups: [])
+            }
+            let devices = [
+                device("s1", "mac", "Studio"), device("alone", "mac", "Mini"), device("b1", "mac-browser", "Studio"),
+                device("pad", "ios", "Studio"), device("s2", "mac", "Studio"), device("b2", "mac-browser", "Studio"),
+            ]
+
+            let receivers = SliccyTabReceiver.all(among: devices)
+            XCTAssertEqual(receivers.map(\.id), ["b1", "b2", "s1", "s2", "alone"])
+            XCTAssertEqual(
+                receivers.map(\.label), ["Studio", "Studio", "SLICC on Studio", "SLICC on Studio", "Mini"])
+
+            // Sliccy Browser on the Mac itself, which doesn't send to itself.
+            XCTAssertEqual(
+                SliccyTabReceiver.all(among: [device("s", "mac", "Mini")], thisMac: "Mini").map(\.label),
+                ["SLICC on Mini"])
+        }
+
         // MARK: - Actions - Fixtures
 
         private func sentRequest(_ id: String) throws -> CKRecord {
