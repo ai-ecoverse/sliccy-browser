@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Brand a build of this fork as Sliccy Browser.
 
-Run without a command before each build (build-ios.sh does): it checks that
+Run without a command before each build (build-ios.sh and build-mac.sh do): it checks that
 the upstream files Fork/Sliccy/Sources stands in for are the ones its copies
 were made from, then copies the iOS app's, its share extension's and the Mac
 app's Info.plist and entitlements into Fork/Sliccy/.generated with the fork's

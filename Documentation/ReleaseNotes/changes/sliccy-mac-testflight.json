@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-mac-testflight",
+      "category": "internal",
+      "message": "Every push to main sends Sliccy Browser for Mac to TestFlight.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}
