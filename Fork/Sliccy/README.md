@@ -93,6 +93,13 @@ see the same ones. The keys of SLICC's vault and the DevTools port's certificate
 never leave the device, and the Mac app names its own apart
 (`ProductContainer`), so neither app can delete the other's.
 
+Deleting a Space deletes its passwords and saved cards. With iCloud sync on, the
+Space goes from the other app too. If sync has been turned off in either app
+since both got the Space, the other app on the same Mac keeps the Space but
+loses its passwords and cards. Passwords in iCloud Keychain go from every
+device, as they do between an iPhone and an iPad. Spaces the two apps never
+synced are unrelated, whatever their names.
+
 The app still calls these private WebKit and AppKit methods, each only where
 the running system has it:
 
