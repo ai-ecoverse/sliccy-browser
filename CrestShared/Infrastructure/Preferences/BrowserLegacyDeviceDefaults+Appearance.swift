@@ -83,6 +83,7 @@ extension BrowserLegacyDeviceDefaults {
     static func takeLibraryLayout(
         for environment: BrowserLaunchEnvironment, standard: UserDefaults = .standard
     ) -> LibraryLayout? {
+        guard !ProductContainer.isShared else { return nil }
         guard let defaults = Self.defaults(for: environment, standard: standard) else { return nil }
         let layout = LibraryLayout.named(defaults.string(forKey: AppearanceKey.libraryLayout.rawValue))
         defaults.removeObject(forKey: AppearanceKey.libraryLayout.rawValue)

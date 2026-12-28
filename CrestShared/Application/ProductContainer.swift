@@ -14,6 +14,16 @@ import WebKit
 enum ProductContainer {
     // MARK: - Static Variables
 
+    /// Whether another app's data may lie beside this one's, so what this app
+    /// didn't put there stays as it is.
+    static let isShared: Bool = {
+        #if SLICCY && os(macOS)
+            true
+        #else
+            false
+        #endif
+    }()
+
     /// Where the app keeps files outside its storage directory.
     static var files: URL {
         #if SLICCY && os(macOS)

@@ -122,6 +122,8 @@ REPLACED = {
         "eaf31796109d65ec887e5bca307ac370143e3f8e99ace135d141725c096deaed",
     "CrestMac/Features/SoftwareUpdates/Models/BrowserPlatformReleaseChannel.swift":
         "990ccd536a643be82f6ce9adc5f8373f23f7b0e09ab7942c762f6f0726c537cf",
+    "CrestMac/Infrastructure/Pages/PictureInPicture/BrowserPictureInPicturePresenter.swift":
+        "a0046b3ac910b5f60af202e986bb1a7bc89e02675522758e3032d787e368cb8f",
     "CrestMobile/Infrastructure/BrowserReleases/BrowserPlatformReleaseChannel.swift":
         "445cf676ecbcc3147f6f1efd623d03432cd8d08c21f325f78a4f2e5ebed028fb",
 }

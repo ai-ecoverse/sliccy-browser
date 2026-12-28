@@ -69,6 +69,8 @@ and an app from the App Store can't or needn't have:
   [DevToolsPort.md](../../Documentation/Architecture/DevToolsPort.md) describes.
 - The Engines page in Settings, as there is one engine.
 - The Dock tile plug-in, which draws Crest's alternate icons.
+- Crest's Picture in Picture window, which takes the private `PIP.framework`.
+  WebKit shows its video in the system's window instead.
 - Passkeys for websites. A Mac browser needs Apple's
   `com.apple.developer.web-browser.public-key-credential` entitlement for them,
   which the team doesn't have.
@@ -90,6 +92,25 @@ iPad, so iCloud Keychain carries them between the apps, and on one Mac both apps
 see the same ones. The keys of SLICC's vault and the DevTools port's certificate
 never leave the device, and the Mac app names its own apart
 (`ProductContainer`), so neither app can delete the other's.
+
+The app still calls these private WebKit and AppKit methods, each only where
+the running system has it:
+
+| For | Methods |
+| --- | --- |
+| Web Inspector | `_inspector`, `_setDeveloperExtrasEnabled:` |
+| Feature flags | `_features`, `_isEnabledForFeature:`, `_setEnabled:forFeature:` |
+| Closing a page | `_close`, `_tryClose` |
+| Page zoom | `_viewScale`, `_setViewScale:` |
+| Visited links | `_visitedLinkStore` |
+| Picture in Picture | `_setAllowsPictureInPictureMediaPlayback:` |
+| Popup windows | `_wantsPopup` |
+| Swiping back | `_pageRefForTransitionToWKWebView`, `WKPageRubberBandsAtLeft` and `WKPageRubberBandsAtRight` with their setters |
+| Double-clicking the title bar | `_zoomFill:` |
+
+Its pages' delegate also answers five private WebKit callbacks: saving a
+document's data, video entering or leaving Picture in Picture, leaving a page
+with unsaved changes, unused scrolling and leaving full screen.
 
 ## Tabs on the Mac
 
