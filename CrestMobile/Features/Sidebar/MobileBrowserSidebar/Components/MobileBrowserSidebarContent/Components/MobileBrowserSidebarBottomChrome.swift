@@ -31,6 +31,7 @@ struct MobileBrowserSidebarBottomChrome: View {
                 .frame(height: 0)
                 .accessibilityHidden(true)
                 .toolbar { toolbarItems }
+                .mobileOrnamentInk()
                 // The system's toolbar stands above an open tab group, whose
                 // ground covers the controls anywhere else.
                 .disabled(openFolder.isOpen)
