@@ -6,6 +6,8 @@
         // MARK: - Variables
 
         let browser: BrowserStore
+        /// The appearance the page's text reads in over the Space's colors.
+        let textColorScheme: ColorScheme
         var sharing = SliccyTabSharing.shared
 
         @State private var isShowingTabs = false
@@ -28,6 +30,8 @@
                 }
                 .buttonStyle(.crestSecondary)
                 .accessibilityIdentifier("sliccy-mac-tabs")
+                // Set inside the sheet, which reads in the window's own.
+                .environment(\.colorScheme, textColorScheme)
                 .sheet(isPresented: $isShowingTabs) {
                     SliccyMacTabsSheet(browser: browser)
                 }

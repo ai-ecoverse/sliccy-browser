@@ -25,7 +25,8 @@ struct BrowserStartPageStack: View {
                     SurfaceTone.shownScheme(over: page.headerColorScheme ?? colorScheme, window: colorScheme))
             #if SLICCY
                 // Sliccy Browser's way to the tabs Sliccy shares from the Mac.
-                SliccyStartPageMacTabs(browser: page.browser)
+                SliccyStartPageMacTabs(
+                    browser: page.browser, textColorScheme: page.headerColorScheme ?? colorScheme)
             #endif
         }
         .padding(.horizontal, page.layout.padding(in: width))
