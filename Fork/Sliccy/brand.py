@@ -9,9 +9,9 @@ container and capabilities, so each build follows upstream's current keys.
 Sliccy.xcconfig names the copies. Pass --web-browser once Apple has granted
 the team the Default Web Browser entitlement for ai.sliccy.browser.
 
-`brand.py strings <resources folder>` is the build phase that renames the
-app in a built bundle's string tables. Sliccy.xcconfig turns it on; every
-other build skips it.
+`brand.py strings <resources folder> <target build folder>` is the build
+phase that renames the app in a built bundle's string tables. Sliccy.xcconfig
+turns it on; every other build skips it.
 """
 
 import argparse
@@ -42,13 +42,24 @@ PRODUCT = re.compile(r"\bCrest(?: Browser)?\b")
 # Strings where Crest is a Space's emblem, the heraldic crest Crest Studio
 # draws, rather than the app. They keep the word. The word alone is also the
 # name of the Crest template, palette and emblem, which keep Crest's look.
-EMBLEM_KEYS = frozenset({
+# So do its tinctures, its browser-data file format, and strings that name
+# upstream's own website and releases.
+KEPT_KEYS = frozenset({
     "Choose Crest under Emblem to color the crest",
     "Crest",
+    "Crest Browser Data",
+    "Crest Ink",
     "Crest preview",
+    "Crest Sky",
     "Crest Studio",
     "Crest Studio step",
     "Edit Crest…",
+    "This Crest browser-data version (%lld) is not supported.",
+    "This file does not contain valid Crest browser data.",
+    "This is not a Crest browser-data file.",
+    "This release is available from the Crest website.",
+    "The update isn't signed by Crest's releases, so Crest didn't install it.",
+    "What's New in Crest %@",
 })
 
 # The upstream files Fork/Sliccy/Sources stands in for, which Sliccy.xcconfig
@@ -139,10 +150,14 @@ def write_configuration(web_browser):
 
 # MARK: - String tables
 
-def product_keys():
-    """The catalog's strings that name the app."""
-    strings = json.loads(CATALOG.read_text())["strings"]
-    return [key for key in strings if key not in EMBLEM_KEYS and PRODUCT.search(key)]
+def product_keys(intermediates):
+    """The strings that name the app, from the catalog and those the compiler found."""
+    strings = set(json.loads(CATALOG.read_text())["strings"])
+    found = [json.loads(path.read_text())["tables"] for path in Path(intermediates).rglob("*.stringsdata")]
+    if not found:
+        sys.exit(f"The compiler listed no strings under {intermediates}")
+    strings.update(entry["key"] for tables in found for entry in tables.get("Localizable", []))
+    return [key for key in strings if key not in KEPT_KEYS and PRODUCT.search(key)]
 
 
 def read_table(path):
@@ -152,7 +167,7 @@ def read_table(path):
     return plistlib.loads(converted)
 
 
-def brand_strings(resources):
+def brand_strings(resources, intermediates):
     """Renames the app in every table of a built bundle's resources.
 
     The source language's table holds only the strings whose English differs
@@ -160,14 +175,14 @@ def brand_strings(resources):
     string that names the app, its translation or its key renamed. Plural
     and other variable strings live in the .stringsdict beside it.
     """
-    keys = product_keys()
+    keys = product_keys(intermediates)
     tables = sorted(Path(resources).glob("*.lproj/Localizable.strings"))
     if not tables:
         sys.exit(f"No Localizable.strings under {resources}")
     for table in tables:
         variable = table.with_suffix(".stringsdict")
         rules = read_table(variable) if variable.exists() else {}
-        for key in [key for key in rules if key not in EMBLEM_KEYS]:
+        for key in [key for key in rules if key not in KEPT_KEYS]:
             rules[key] = renamed(rules[key])
         strings = read_table(table)
         for key in keys:
@@ -186,9 +201,10 @@ def main():
     commands = parser.add_subparsers(dest="command")
     strings = commands.add_parser("strings", help="rename the app in a built bundle's string tables")
     strings.add_argument("resources", help="the bundle's resources folder")
+    strings.add_argument("intermediates", help="the target's build folder, where the compiler lists its strings")
     arguments = parser.parse_args()
     if arguments.command == "strings":
-        brand_strings(arguments.resources)
+        brand_strings(arguments.resources, arguments.intermediates)
     else:
         write_configuration(arguments.web_browser)
 
