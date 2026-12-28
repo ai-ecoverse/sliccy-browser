@@ -23,6 +23,14 @@ extension BrowserPage {
 
     var geolocationCoordinator: BrowserGeolocationCoordinator? { webKitAdapter?.geolocationCoordinator }
 
+    /// Tells WebKit what the page keeps doing out of sight once it shows
+    /// `url`. WebKit reads this as the page joins the process that loads the
+    /// address, so telling it once the document is there comes too late.
+    func synchronizeBackgroundActivity(headingTo url: URL?) {
+        guard let preferences = webKitView?.configuration.preferences else { return }
+        BrowserWebKitFeatureFlagStore.active.applyBackgroundActivity(to: preferences, headingTo: url)
+    }
+
     /// Whether the page may fetch from any site for an allowed origin: never
     /// in a private window, nor in a locked Space.
     var mayReachAnySite: Bool {

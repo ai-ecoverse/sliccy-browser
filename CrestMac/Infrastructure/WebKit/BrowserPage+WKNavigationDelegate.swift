@@ -334,6 +334,8 @@ extension BrowserPage: WKNavigationDelegate {
         if isCurrent {
             linkHover?.didFailNavigation()
             linkDrag?.didFinishNavigation()
+            // A link that became a download leaves the page where it was.
+            synchronizeBackgroundActivity(headingTo: webView.url)
         }
         httpAuthenticationSession.authenticationFailed()
         reportDownloadNavigationEnded(navigation, error: error)

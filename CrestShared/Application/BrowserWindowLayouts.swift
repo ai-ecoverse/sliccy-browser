@@ -54,9 +54,10 @@ final class BrowserWindowLayouts {
     /// each window showed into its device store once, and keeps the layouts
     /// they held. A core that adopted them before answers nothing.
     func adoptLegacyRecords(into core: CrestCore) {
+        let older = defaults === UserDefaults.standard ? ProductContainer.olderSettings : defaults
         let changes: [Change]
         do {
-            changes = try core.send(AdoptWindowRecords(records: defaults?.data(forKey: Self.legacyRecordsKey)))
+            changes = try core.send(AdoptWindowRecords(records: older?.data(forKey: Self.legacyRecordsKey)))
         } catch {
             DiagnosticLog.windows.error("The core could not adopt the window records: \(DiagnosticLog.describe(error))")
             return

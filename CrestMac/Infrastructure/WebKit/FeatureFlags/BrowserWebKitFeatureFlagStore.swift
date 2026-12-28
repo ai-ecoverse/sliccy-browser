@@ -174,8 +174,16 @@ final class BrowserWebKitFeatureFlagStore {
     }
 
     func apply(to preferences: WKPreferences) {
-        preferences.inactiveSchedulingPolicy = backgroundActivity.webKitValue
+        applyBackgroundActivity(to: preferences, headingTo: nil)
         registry.apply(overrides, to: preferences)
+    }
+
+    /// Sets what a page heading to `url` keeps doing out of sight: what the
+    /// person chose, but for a page of an origin allowed to reach the DevTools
+    /// port, whose agent goes on working in a tab nobody looks at.
+    func applyBackgroundActivity(to preferences: WKPreferences, headingTo url: URL?) {
+        preferences.inactiveSchedulingPolicy =
+            DevToolsAllowedPages.current.exemptsFromBlocking(url) ? .none : backgroundActivity.webKitValue
     }
 
     /// Keeps the live WebKit override and restart notice in step with the core's preferences.

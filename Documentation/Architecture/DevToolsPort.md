@@ -39,6 +39,12 @@ it arrives after the page started.
 const socket = new WebSocket(crestDevTools.webSocketDebuggerUrl);
 ```
 
+On the Mac, a page of an allowed origin also goes on running in a tab out of
+sight, where WebKit otherwise suspends or slows a page, as the person chose in
+Settings. WebKit reads that choice as a page joins the process that loads it. A
+page that reaches an allowed origin through a redirect from another origin
+therefore keeps the person's choice until it is opened in a new tab.
+
 ## TLS
 
 WebKit refuses `http` and `ws` to loopback from an `https` page, even with

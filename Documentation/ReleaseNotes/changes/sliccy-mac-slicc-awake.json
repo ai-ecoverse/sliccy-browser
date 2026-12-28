@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-mac-slicc-awake",
+      "category": "improved",
+      "message": "SLICC keeps working on the Mac while its tab is in the background.",
+      "platforms": ["mac"]
+    }
+  ]
+}

@@ -1323,6 +1323,7 @@ final class BrowserPage: NSObject {
         focusRestoration.invalidate()
         beginBlockedPopupNavigation()
         synchronizePopupPermission(for: url)
+        synchronizeBackgroundActivity(headingTo: url)
         faviconSession?.invalidate()
         engineAdapter.reporter?.heading(to: url)
         // A capture describes one document's DOM. A right-click whose menu

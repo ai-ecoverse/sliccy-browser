@@ -80,7 +80,8 @@ final class BrowserWebCompatibilityTests: XCTestCase {
     }
 
     /// A page of an origin allowed to reach the DevTools port opens windows
-    /// without a grant; any other site still needs one.
+    /// without a grant and keeps running out of sight; any other site needs a
+    /// grant, does what the person chose, and changes nothing for its opener.
     func testADevToolsAllowedOriginOpensWindowsWithoutAGrant() async throws {
         let allowed = try XCTUnwrap(URL(string: "https://agent-popups.crest.test/"))
         let other = try XCTUnwrap(URL(string: "https://other-popups.crest.test/"))
@@ -98,6 +99,15 @@ final class BrowserWebCompatibilityTests: XCTestCase {
 
         page.synchronizePopupPermission(for: other)
         XCTAssertFalse(page.webView.configuration.preferences.javaScriptCanOpenWindowsAutomatically)
+
+        page.prepareForNavigation(to: allowed)
+        let popup = BrowserDesktopWebKit.makeWebView(configuration: page.webView.configuration)
+        BrowserWebKitFeatureFlagStore.active.applyBackgroundActivity(
+            to: popup.configuration.preferences, headingTo: other)
+        XCTAssertEqual(page.webView.configuration.preferences.inactiveSchedulingPolicy, .none)
+
+        page.prepareForNavigation(to: other)
+        XCTAssertEqual(page.webView.configuration.preferences.inactiveSchedulingPolicy, .suspend)
     }
 
     func testUnapprovedAutomaticWindowOpenIsBlockedAndCoalesced() async throws {

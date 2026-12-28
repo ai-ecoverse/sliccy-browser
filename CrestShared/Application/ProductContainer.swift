@@ -1,5 +1,4 @@
 import Foundation
-import WebKit
 
 /// The names this app keeps its data under where the system gives it one
 /// container by its bundle identifier: its settings, the files beside its
@@ -14,16 +13,6 @@ import WebKit
 enum ProductContainer {
     // MARK: - Static Variables
 
-    /// Whether another app's data may lie beside this one's, so what this app
-    /// didn't put there stays as it is.
-    static let isShared: Bool = {
-        #if SLICCY && os(macOS)
-            true
-        #else
-            false
-        #endif
-    }()
-
     /// Where the app keeps files outside its storage directory.
     static var files: URL {
         #if SLICCY && os(macOS)
@@ -34,15 +23,30 @@ enum ProductContainer {
         #endif
     }
 
-    /// The store of the content rule lists the app compiles, whose stale ones
-    /// it deletes.
-    @MainActor static var contentRuleLists: WKContentRuleListStore? {
+    /// The settings an older version of this app may have left, which a first
+    /// launch takes over: the app's own. Sliccy Browser for Mac has no older
+    /// version, so what lies there is the iPad app's. It gets a suite nothing
+    /// writes to, and takes over nothing.
+    static var olderSettings: UserDefaults {
         #if SLICCY && os(macOS)
-            let folder = files.appendingPathComponent("ContentRuleLists", isDirectory: true)
-            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            return WKContentRuleListStore(url: folder)
+            guard let nothing = UserDefaults(suiteName: "mac.no-older-version") else {
+                preconditionFailure("The settings suite has a name the system refuses.")
+            }
+            return nothing
         #else
-            return .default()
+            return .standard
+        #endif
+    }
+
+    // MARK: - Actions - Older versions
+
+    /// The settings an older version of this app may have left in `suite`, or
+    /// nil for the app that has none.
+    static func olderSettings(in suite: String) -> UserDefaults? {
+        #if SLICCY && os(macOS)
+            nil
+        #else
+            UserDefaults(suiteName: suite)
         #endif
     }
 
