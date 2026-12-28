@@ -76,7 +76,7 @@ struct BrowserTabDragPreview: View {
 
     /// How the selected tab is drawn on this device.
     private var selectedStyle: SelectedTabStyle {
-        BrowserDeviceAppearanceStore.shared.tabs.selectedTabStyle
+        BrowserDeviceAppearanceStore.shared.tabs.drawnSelectedTabStyle
     }
 
     private var rowIconCenter: CGFloat {

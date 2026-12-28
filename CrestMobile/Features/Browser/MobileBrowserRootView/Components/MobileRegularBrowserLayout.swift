@@ -196,9 +196,10 @@ struct MobileRegularBrowserLayout<Sidebar: View, Detail: View>: View,
     /// above holds it off. With its controls in the side toolbar its address
     /// field leads, out in the rounded corner, so it clears the corner;
     /// beside the status bar its controls lead, clear of the corner, and keep
-    /// the layout margin.
+    /// the layout margin. The first line of a layout's sidebar clears a
+    /// visionOS window's corner alike.
     private var sidebarTopMargin: CGFloat {
-        if controlPlacement.runsDownSide {
+        if controlPlacement.runsDownSide || controlPlacement.standsInOrnament && layout.placement != nil {
             return MobileBrowserRootLayout.displayCornerClearance
         }
         return runsSidebarToTopEdge ? MobileBrowserRootLayout.displayEdgeMargin : layout.buttonsRoom.overSidebar

@@ -10,9 +10,11 @@ struct MobileLayoutOtherSide: View {
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
 
     /// The room over its first line: for the window's own buttons, and for the
-    /// round corners of a display with the system's column.
+    /// round corners of a display with the system's column or of a visionOS
+    /// window.
     private var topInset: CGFloat {
-        controlPlacement.runsDownSide ? MobileBrowserRootLayout.displayCornerClearance : CGFloat(side.topInset)
+        controlPlacement.runsDownSide || controlPlacement.standsInOrnament
+            ? MobileBrowserRootLayout.displayCornerClearance : CGFloat(side.topInset)
     }
 
     var body: some View {

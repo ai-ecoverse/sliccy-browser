@@ -15,6 +15,15 @@ struct MobileLayoutGround: @MainActor Equatable {
     static let closedEdge: CGFloat = 32
     /// The room between the tray and a bar.
     private static let barGap: CGFloat = 6
+    /// How far visionOS's toolbar reaches up over the window it hangs under,
+    /// which the button of a closed bottom edge stays clear of.
+    private static let ornamentReach: CGFloat = {
+        #if os(visionOS)
+            20
+        #else
+            0
+        #endif
+    }()
     /// The narrowest the system's column stands beside the window.
     private static let leastColumn: CGFloat = 40
 
@@ -34,7 +43,7 @@ struct MobileLayoutGround: @MainActor Equatable {
     /// The room between the sides and the bars, which is the page's.
     var page: CGRect {
         let (leading, trailing) = (width(of: side(at: .leading)), width(of: side(at: .trailing)))
-        let top = depth(of: placement.top, off: startsInCorners ? MobileLayoutBar.cornerTopInset : 0)
+        let top = depth(of: placement.top, off: topBarClearsCorners ? MobileLayoutBar.cornerTopInset : 0)
         // A bar under the page stands off the window's own edge, and takes the
         // room the system keeps free there into its own.
         let bottom =
@@ -61,7 +70,7 @@ struct MobileLayoutGround: @MainActor Equatable {
         let leading = isOpen(side(at: .leading)) ? 0 : Self.closedEdge
         let trailing = isOpen(side(at: .trailing)) ? 0 : Self.closedEdge
         let top = isOpen(.top) ? Self.barGap : Self.closedEdge
-        let bottom = isOpen(.bottom) ? Self.barGap : Self.closedEdge
+        let bottom = isOpen(.bottom) ? Self.barGap : Self.closedEdge + Self.ornamentReach
         return CGRect(
             x: page.minX + leading, y: page.minY + top, width: max(0, page.width - leading - trailing),
             height: max(0, page.height - top - bottom))
@@ -86,6 +95,16 @@ struct MobileLayoutGround: @MainActor Equatable {
     /// beside the system's column, where a top bar stands lower.
     private var startsInCorners: Bool {
         placement.column != nil && !columnRunsAcross && width(of: side(at: .leading)) == 0
+    }
+
+    /// Whether a top bar stands lower for round corners: the display's, or a
+    /// visionOS window's own.
+    private var topBarClearsCorners: Bool {
+        #if os(visionOS)
+            true
+        #else
+            startsInCorners
+        #endif
     }
 
     /// Where the system draws its column: beside the window's room, on the side

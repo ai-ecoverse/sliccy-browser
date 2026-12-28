@@ -268,7 +268,7 @@ struct BrowserSelectedTabRowAppearance: ViewModifier {
 
     func body(content: Content) -> some View {
         // Only the selected row reads the style, so changing it leaves the rest be.
-        let style = isSelected ? BrowserDeviceAppearanceStore.shared.tabs.selectedTabStyle : .white
+        let style = isSelected ? BrowserDeviceAppearanceStore.shared.tabs.drawnSelectedTabStyle : .white
         let materialScheme = SurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme)
         content
             .foregroundStyle(isSelected ? AnyShapeStyle(style.foreground) : AnyShapeStyle(.primary))

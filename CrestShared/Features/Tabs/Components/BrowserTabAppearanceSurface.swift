@@ -48,22 +48,11 @@ struct BrowserTabAppearanceSurface: ViewModifier {
         SurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme)
     }
 
-    /// What the selection lies on. visionOS draws text in its own light over
-    /// glass, never ink on paper, so there every selection lies on the
-    /// material.
-    private var selectedStyle: SelectedTabStyle {
-        #if os(visionOS)
-            .material
-        #else
-            appearance.selectedTabStyle
-        #endif
-    }
-
     // MARK: - Body
 
     func body(content: Content) -> some View {
         let fill = isPinned ? AppearanceNumber.pinFill.bounded(appearance.pinFill) : 0
-        let style = isSelected ? selectedStyle : .white
+        let style = isSelected ? appearance.drawnSelectedTabStyle : .white
         let showsSelection = isSelected && drawsSelection
         // Keep the selection ground on the icon in both paths. Its contrast
         // plate needs the color even when only the background zooms.

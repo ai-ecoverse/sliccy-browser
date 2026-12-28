@@ -41,7 +41,13 @@ struct MobileWindowGeometryReader: ViewModifier {
     /// any still says how round its corners are, alike on both sides, and
     /// buttons reach further in than that, closed or opened.
     private nonisolated static func buttonsEdge(of corners: RectangleCornerInsets) -> HorizontalEdge? {
-        guard corners.topLeading.width != corners.topTrailing.width else { return nil }
-        return corners.topLeading.width > corners.topTrailing.width ? .leading : .trailing
+        // visionOS keeps a window's buttons under it, whatever it says of its
+        // corners.
+        #if os(visionOS)
+            return nil
+        #else
+            guard corners.topLeading.width != corners.topTrailing.width else { return nil }
+            return corners.topLeading.width > corners.topTrailing.width ? .leading : .trailing
+        #endif
     }
 }

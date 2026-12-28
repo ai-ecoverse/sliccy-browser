@@ -100,15 +100,18 @@ struct MobileLayoutPageFrame<Page: View>: View {
     }
 
     /// The room round a bar: a little beside a side, more at the window's
-    /// edge, and more still in the display's round corners.
+    /// edge, and more still in the display's round corners, or in either corner
+    /// of a visionOS window.
     private func insets(for bar: VerticalEdge) -> EdgeInsets {
         func inset(at edge: HorizontalEdge) -> CGFloat {
             if dockedEdge == edge || otherEdge == edge { return MobileLayoutBar.sideInset }
+            if controlPlacement.standsInOrnament { return MobileLayoutBar.cornerInset }
             return edge == .leading && startsInCorners
                 ? MobileLayoutBar.cornerInset : MobileLayoutBar.edgeInset
         }
         return EdgeInsets(
-            top: bar == .top && startsInCorners ? MobileLayoutBar.cornerTopInset : 0, leading: inset(at: .leading),
+            top: bar == .top && (startsInCorners || controlPlacement.standsInOrnament)
+                ? MobileLayoutBar.cornerTopInset : 0, leading: inset(at: .leading),
             bottom: bar == .bottom ? MobileLayoutBar.bottomInset : 0, trailing: inset(at: .trailing))
     }
 }
