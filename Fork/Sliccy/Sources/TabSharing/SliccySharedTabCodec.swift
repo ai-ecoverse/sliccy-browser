@@ -13,7 +13,7 @@
         var active: Bool?
     }
 
-    /// One Space's tabs on iPhone and iPad, or one SLICC instance's on a Mac.
+    /// One Space's tabs in Sliccy Browser, or one SLICC instance's in Sliccy.
     struct SliccySharedTabGroup: Codable, Equatable, Hashable, Sendable, Identifiable {
         var id: String
         var name: String
@@ -28,13 +28,20 @@
 
     /// Another device's tabs, as its `SliccyDevice` record holds them.
     struct SliccySharedDevice: Identifiable, Equatable, Sendable {
+        /// Sliccy Browser on a Mac. Releases that look for "mac" alone don't
+        /// take it for Sliccy, whose record has that platform.
+        static let macBrowserPlatform = "mac-browser"
+
         var id: String
         var platform: String
         var modifiedAt: Date
         var name: String
         var groups: [SliccySharedTabGroup]
 
+        /// Sliccy, which shares the tabs of the SLICC instances on a Mac.
         var isMac: Bool { platform == "mac" }
+        /// Sliccy Browser on a Mac.
+        var isMacBrowser: Bool { platform == Self.macBrowserPlatform }
         var tabCount: Int { groups.reduce(0) { $0 + $1.tabs.count } }
     }
 

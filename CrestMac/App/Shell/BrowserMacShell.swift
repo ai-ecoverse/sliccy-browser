@@ -154,6 +154,10 @@ final class BrowserMacShell {
         if let agents = running?.agents { automation.run(agents) }
         application.devTools.openAtLaunch()
         application.filterLists.start()
+        #if SLICCY
+            // Sliccy Browser shares its tabs with Sliccy and its other devices.
+            SliccyTabSharing.shared.start(browser: application.browser, cloudSync: application.cloudSync)
+        #endif
         Task { await application.cloudSync.start() }
         if !background { NSApp.activate(ignoringOtherApps: true) }
         openPending()

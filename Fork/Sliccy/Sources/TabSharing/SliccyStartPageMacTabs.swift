@@ -14,6 +14,14 @@
 
         private var tabCount: Int { sharing.macs.reduce(0) { $0 + $1.tabCount } }
 
+        private var title: LocalizedStringKey {
+            #if os(macOS)
+                tabCount == 1 ? "1 tab from SLICC" : "\(tabCount) tabs from SLICC"
+            #else
+                tabCount == 1 ? "1 tab on your Mac" : "\(tabCount) tabs on your Mac"
+            #endif
+        }
+
         // MARK: - Actions - Drawing
 
         var body: some View {
@@ -22,7 +30,7 @@
                     isShowingTabs = true
                 } label: {
                     Label {
-                        Text(tabCount == 1 ? "1 tab on your Mac" : "\(tabCount) tabs on your Mac")
+                        Text(title)
                     } icon: {
                         Image(systemName: "laptopcomputer")
                     }
