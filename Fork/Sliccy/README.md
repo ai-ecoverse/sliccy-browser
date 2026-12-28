@@ -76,8 +76,11 @@ and an app from the App Store can't or needn't have:
 
 It keeps its data in folders of its own name, so it can be installed beside
 Crest, and a copy built under another identifier keeps folders of that name.
-Keychain entries are named as on iPhone and iPad, so iCloud Keychain carries
-passwords between them.
+Passwords have the names and the keychain access group they have on iPhone and
+iPad, so iCloud Keychain carries them between the apps, and on one Mac both apps
+see the same ones. The keys of SLICC's vault and the DevTools port's certificate
+never leave the device, and the Mac app names its own apart
+(`ProductContainer`), so neither app can delete the other's.
 
 ## Tabs on the Mac
 

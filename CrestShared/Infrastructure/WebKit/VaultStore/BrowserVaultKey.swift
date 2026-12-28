@@ -39,7 +39,7 @@ struct BrowserVaultKey: Sendable {
     static let maximumBytes = 1024 * 1024
     /// What a sealed box adds to its contents: the nonce and the tag.
     static let sealingBytes = 12 + 16
-    private static let service = "com.pauldavis.crest.vault-key"
+    static let service = ProductContainer.deviceKeychainItem("com.pauldavis.crest.vault-key")
     private static let keyBytes = 32
     private static let idBytes = 16
 

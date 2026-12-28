@@ -29,7 +29,6 @@ NAME = "Sliccy Browser"
 # truncates "Sliccy Browser". Everywhere else the app keeps its full name.
 SHORT_NAME = "Sliccy"
 CONTAINER = "iCloud.ai.sliccy.browser"
-BUNDLE_IDENTIFIER = "ai.sliccy.browser"
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 OUT = HERE / ".generated"
@@ -166,7 +165,12 @@ def mac_info():
 def mac_entitlements():
     entitlements = plistlib.loads((ROOT / "CrestMac/Configuration/Crest.entitlements").read_bytes())
     entitlements["com.apple.developer.icloud-container-identifiers"] = [CONTAINER]
-    entitlements["keychain-access-groups"] = [f"$(AppIdentifierPrefix){BUNDLE_IDENTIFIER}"]
+    # The iPhone and iPad app's group, which is still named after Crest because
+    # its people's passwords and vault keys are in it. A new item goes to the
+    # first group, and iCloud Keychain keeps each password in the group it was
+    # saved in, so with any other first group neither app would find the
+    # other's passwords.
+    entitlements["keychain-access-groups"] = app_entitlements(web_browser=False)["keychain-access-groups"]
     # Apple grants it by request, and hasn't been asked for this app.
     entitlements.pop("com.apple.developer.web-browser.public-key-credential", None)
     return entitlements

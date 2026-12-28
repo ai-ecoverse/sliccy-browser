@@ -33,7 +33,7 @@ struct BrowserVaultStore: Sendable {
 
     /// The most an origin keeps in a Space, across all its entries.
     static let maximumBytes = 16 * 1024 * 1024
-    private static let service = "com.pauldavis.crest.vault-store"
+    static let service = ProductContainer.deviceKeychainItem("com.pauldavis.crest.vault-store")
     private static let files = Mutex(())
     private static let spaces = Mutex(Spaces())
 

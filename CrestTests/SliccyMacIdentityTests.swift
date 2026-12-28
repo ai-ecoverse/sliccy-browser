@@ -17,6 +17,14 @@
                 "com.pauldavis.crest.space.0e5b3b5c-3c43-4e0a-9c0b-6d1b4c1f7a10.credential")
         }
 
+        /// The iPad app on the same Mac reaches the Mac app's keychain items.
+        /// Under one name, erasing a Space in either app would delete the key
+        /// the other one's vault is sealed with.
+        func testTheMacAppKeepsVaultKeysOfItsOwn() {
+            XCTAssertNotEqual(BrowserVaultKey.service, "com.pauldavis.crest.vault-key")
+            XCTAssertNotEqual(BrowserVaultStore.service, "com.pauldavis.crest.vault-store")
+        }
+
         /// The iPad app on a Mac keeps its data in the folder Crest, in the
         /// container the Mac app shares with it.
         func testTheMacAppStaysOutOfTheFolderTheMobileAppAndCrestUse() {

@@ -63,7 +63,7 @@ final class BrowserVaultStoreTests: XCTestCase {
 
         /// Every vault key's bytes, without its id.
         var vaultKeys: [Data] {
-            items.filter { $0[kSecAttrService] as? String == "com.pauldavis.crest.vault-key" }
+            items.filter { $0[kSecAttrService] as? String == BrowserVaultKey.service }
                 .compactMap { ($0[kSecValueData] as? Data)?.prefix(32) }
         }
     }
@@ -218,7 +218,7 @@ final class BrowserVaultStoreTests: XCTestCase {
         let key = try XCTUnwrap(keychain.vaultKeys.first)
         XCTAssertEqual(keychain.vaultKeys.count, 1)
         let item = try XCTUnwrap(
-            keychain.items.first { $0[kSecAttrService] as? String == "com.pauldavis.crest.vault-key" })
+            keychain.items.first { $0[kSecAttrService] as? String == BrowserVaultKey.service })
         XCTAssertEqual(
             item[kSecAttrAccessible] as? String, kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String)
         XCTAssertEqual(item[kSecAttrSynchronizable] as? Bool, false)
@@ -271,7 +271,7 @@ final class BrowserVaultStoreTests: XCTestCase {
         let stays = try await post(["op": "keyEnsure"], to: bridge(kept)).get()
         XCTAssertNotNil(stays)
         XCTAssertEqual(
-            keychain.items.filter { $0[kSecAttrService] as? String == "com.pauldavis.crest.vault-store" }.count, 0)
+            keychain.items.filter { $0[kSecAttrService] as? String == BrowserVaultStore.service }.count, 0)
     }
 
     func testACallStillRunningWhenASpaceIsDeletedLeavesNothingBehind() async throws {

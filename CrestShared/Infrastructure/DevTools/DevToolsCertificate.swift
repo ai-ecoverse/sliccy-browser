@@ -19,7 +19,7 @@ struct DevToolsCertificate {
 
     // MARK: - Static Variables
 
-    private static let label = "ai.crest.devtools.loopback"
+    private static let label = ProductContainer.deviceKeychainItem("ai.crest.devtools.loopback")
     private static let lifetime: TimeInterval = 7 * 24 * 60 * 60
 
     // MARK: - Variables
