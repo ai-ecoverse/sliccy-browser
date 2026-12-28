@@ -201,6 +201,35 @@
             XCTAssertTrue(space.tabs.models.contains { $0.url == "https://example.com/sent" })
         }
 
+        /// A tab sent here never goes to private browsing, nor to a window
+        /// whose tabs go with it, nor to one that closed.
+        func testATabSentHereOpensOnlyInAWindowThatKeepsIt() async throws {
+            let database = SliccyMemoryTabDatabase()
+            let sharing = SliccyTabSharing(deviceID: Self.pad, deviceName: "iPad")
+            let app = makeBrowser()
+            let shown = try XCTUnwrap(app.shownSpace)
+            let temporary = try XCTUnwrap(app.makeTemporaryWindowStore(in: .init(space: shown)))
+            let privateWindow = BrowserStore(
+                seed: SessionState.Seed(spaces: [SpaceState.Seed(name: "Private", tabs: [])]), workspaceKind: .private)
+            let closed = app.makeWindowStore()
+            sharing.attach(browser: app, database: database, authorization: { .allowed })
+
+            sharing.windowDidBecomeActive(closed)
+            closed.close()
+            sharing.windowDidBecomeActive(temporary)
+            sharing.windowDidBecomeActive(privateWindow)
+            let request = try sentRequest("5d1c9a1e-0000-4000-8000-000000000003")
+            database.records[request.recordID.recordName] = request
+            await sharing.sync()
+
+            XCTAssertNil(database.records[request.recordID.recordName])
+            XCTAssertTrue(try opened("https://example.com/sent", in: app))
+            XCTAssertFalse(try opened("https://example.com/sent", in: temporary))
+            XCTAssertFalse(try opened("https://example.com/sent", in: privateWindow))
+            temporary.close()
+            temporary.family.close()
+        }
+
         func testAPageThatFailedIsReadAgain() async throws {
             let database = SliccyMemoryTabDatabase()
             let sharing = SliccyTabSharing(deviceID: Self.pad, deviceName: "iPad")

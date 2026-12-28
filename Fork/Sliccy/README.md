@@ -159,7 +159,9 @@ Sliccy's `docs/TAB-SYNC.md` describes the records both apps read and write.
   below it as "SLICC on" that Mac (`SliccyTabReceiver`). A Mac with Sliccy alone
   has just its name. Two Macs of one name both stay in the menu. Tabs sent here
   open behind the tab shown in the window in front: in the Space the sender named,
-  else the one shown, else the first, whichever isn't locked. A request is
+  else the one shown, else the first, whichever isn't locked. A private window
+  and a temporary one on the Mac never take them; with no other window open they
+  join the app's own Spaces and show once a window does. A request is
   deleted only once its tab opened; until then every sync tries again.
 - `Sources/TabSharing` holds the sharing, under the `SLICCY` condition. It
   fetches when the app comes to the front and every 30 seconds while it is there,

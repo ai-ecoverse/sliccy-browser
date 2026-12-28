@@ -87,15 +87,10 @@ struct BrowserMacWindowScene: View {
                 attach: { window in
                     guard coordinator.attach(window, to: id) else { return }
                     activateWindow()
-                    pages.setWindowFocused(window.isKeyWindow)
+                    // A window that is key already posts no notification for it.
+                    setWindowFocused(window.isKeyWindow)
                 },
-                focusChanged: { focused in
-                    pages.setWindowFocused(focused)
-                    #if SLICCY
-                        // Tabs another device sends open in the window in front.
-                        if focused { SliccyTabSharing.shared.windowDidBecomeActive(browser) }
-                    #endif
-                },
+                focusChanged: setWindowFocused,
                 close: closeWindowRuntime)
         )
         .onAppear(perform: activateWindow)
@@ -157,6 +152,14 @@ struct BrowserMacWindowScene: View {
             browser: browser,
             for: id
         )
+    }
+
+    private func setWindowFocused(_ focused: Bool) {
+        pages.setWindowFocused(focused)
+        #if SLICCY
+            // Tabs another device sends open in the window in front.
+            if focused { SliccyTabSharing.shared.windowDidBecomeActive(browser) }
+        #endif
     }
 
     private func closeWindowRuntime() {

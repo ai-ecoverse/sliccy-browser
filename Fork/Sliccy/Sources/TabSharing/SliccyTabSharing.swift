@@ -215,9 +215,10 @@
         }
 
         /// The window a person brought to the front, where tabs sent here open.
-        /// A private one never takes them.
+        /// A private one never takes them, nor does a temporary one, whose tabs
+        /// go when it closes.
         func windowDidBecomeActive(_ window: BrowserStore) {
-            guard !window.isPrivateBrowsing else { return }
+            guard !window.isPrivateBrowsing, !window.isTemporaryWorkspace else { return }
             activeWindow = window
         }
 
@@ -462,11 +463,12 @@
         }
 
         /// Opens a tab sent here behind the tab shown in the window the person
-        /// last brought to the front: in the Space the sender named, or the
-        /// one shown, or the first, whichever is unlocked first. Answers
-        /// whether a tab opened.
+        /// last brought to the front, or among the app's own Spaces once that
+        /// window closed: in the Space the sender named, or the one shown, or
+        /// the first, whichever is unlocked first. Answers whether a tab opened.
         private func open(_ request: SliccySharedTabRequest) -> Bool {
-            guard let window = activeWindow ?? browser, let url = URL(string: request.payload.url) else { return false }
+            let front = activeWindow.flatMap { $0.isClosed ? nil : $0 }
+            guard let window = front ?? browser, let url = URL(string: request.payload.url) else { return false }
             func unlocked(_ space: SpaceModel?) -> SpaceModel? {
                 guard let space, space.settings.accessPolicy == .open, !window.isDeleting(space.id) else { return nil }
                 return space
