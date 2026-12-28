@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-mac-tabs-button-and-name",
+      "category": "fixed",
+      "message": "Fixed the Start Page’s button for the tabs on your Mac, which was hard to read in light mode over a dark Space, and Settings and Shortcuts text in Sliccy Browser that still called it Crest.",
+      "platforms": ["ios"]
+    }
+  ]
+}

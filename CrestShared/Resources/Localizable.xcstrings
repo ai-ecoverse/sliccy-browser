@@ -1914,6 +1914,16 @@
     "Allow…" : {
 
     },
+    "Allow shortcuts to use “%@” on %@? Crest won’t ask again for this tool on this site." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allow shortcuts to use “%1$@” on %2$@? Crest won’t ask again for this tool on this site."
+          }
+        }
+      }
+    },
     "Allowed" : {
 
     },
@@ -3672,6 +3682,9 @@
         }
       }
     },
+    "Closes an open Crest tab. Pinned and saved tabs stay." : {
+
+    },
     "Cloud records observed" : {
       "localizations" : {
         "ar" : {
@@ -4384,6 +4397,9 @@
         }
       }
     },
+    "Crest couldn’t clean that address." : {
+
+    },
     "Crest couldn’t complete that. Try again." : {
 
     },
@@ -4432,6 +4448,9 @@
 
     },
     "Crest couldn’t move every selected password." : {
+
+    },
+    "Crest couldn’t open a window." : {
 
     },
     "Crest couldn’t open itself to agents. Turn agents off and on again to try again." : {
@@ -4639,6 +4658,9 @@
       }
     },
     "Crest Is Up to Date" : {
+
+    },
+    "Crest isn’t open. Open it and try again." : {
 
     },
     "Crest lost track of an iCloud download it was applying." : {
@@ -6601,6 +6623,9 @@
     "Find…" : {
 
     },
+    "Finds Crest tabs by Space, by whether they are pinned, or by words in their titles or addresses." : {
+
+    },
     "Finds Settings pages by name." : {
 
     },
@@ -6975,6 +7000,15 @@
           }
         }
       }
+    },
+    "Gets the readable text of the page in a Crest tab as Markdown." : {
+
+    },
+    "Gets the tab the Crest window in front shows, with its title and clean address." : {
+
+    },
+    "Gets the tools the page in a Crest tab offers, with the arguments each takes." : {
+
     },
     "Getting Started" : {
 
@@ -9195,6 +9229,9 @@
         }
       }
     },
+    "No Crest window shows a tab shortcuts can use." : {
+
+    },
     "No downloaded languages" : {
 
     },
@@ -10035,6 +10072,15 @@
     "Opens a new tab in this Space." : {
 
     },
+    "Opens an address as a new tab in a Crest Space." : {
+
+    },
+    "Opens an address in a Crest Quick Window, which you can keep as a tab or let go." : {
+
+    },
+    "Opens an address in Peek over the tab the Crest window in front shows." : {
+
+    },
     "Opens controls for this webpage" : {
       "localizations" : {
         "ar" : {
@@ -10052,6 +10098,9 @@
 
     },
     "Opens in %@" : {
+
+    },
+    "Opens private browsing in Crest, at an address when one is given." : {
 
     },
     "Opens Settings." : {
@@ -11838,6 +11887,9 @@
     "Remove…" : {
 
     },
+    "Removes trackers and redirect wrappers from an address, as Crest does when it copies a link." : {
+
+    },
     "Removing download records doesn’t delete the files." : {
 
     },
@@ -12444,6 +12496,9 @@
 
     },
     "Rows" : {
+
+    },
+    "Runs a tool the page in a Crest tab offers, and returns what it answered." : {
 
     },
     "Runs in Chromium" : {
@@ -13480,6 +13535,12 @@
     "Shortcuts and options you changed go back to how they ship. Providers you added stay." : {
 
     },
+    "Shortcuts can use a page’s read-only tools, and any tool of a pinned tab’s own site. Crest asks once before a shortcut uses another tool on a site." : {
+
+    },
+    "Shortcuts can’t use Crest on this device." : {
+
+    },
     "Shorter" : {
 
     },
@@ -13742,6 +13803,15 @@
     "Shows" : {
 
     },
+    "Shows a Crest Space while this Focus is on." : {
+
+    },
+    "Shows a Space in the Crest window in front." : {
+
+    },
+    "Shows a tab in the Crest window in front." : {
+
+    },
     "Shows ads and trackers on this site" : {
 
     },
@@ -13994,6 +14064,9 @@
 
     },
     "Some sites may be missing." : {
+
+    },
+    "Something other than Sliccy answered. Crest keeps trying." : {
 
     },
     "Songs" : {
@@ -15129,6 +15202,9 @@
     "That’s as many pieces as fit there." : {
 
     },
+    "The %@ Space is locked. Unlock it in Crest first." : {
+
+    },
     "The address field keeps Site Controls unless they stand somewhere else." : {
 
     },
@@ -15264,6 +15340,9 @@
       }
     },
     "The others fill its place while it can’t be used. It comes back once you’ve moved away." : {
+
+    },
+    "The page answered something Crest can’t read." : {
 
     },
     "The page could not be exported." : {
