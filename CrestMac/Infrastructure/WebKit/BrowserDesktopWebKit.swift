@@ -20,6 +20,11 @@ enum BrowserDesktopWebKit {
     static func makeWebView(configuration: WKWebViewConfiguration) -> WKWebView {
         let interval = BrowserPage.lifecycleSignposter.beginInterval("Initialize WKWebView")
         defer { BrowserPage.lifecycleSignposter.endInterval("Initialize WKWebView", interval) }
+        // WebKit hands a popup its opener's own preferences, where a choice
+        // made for one page's site would also change the other page's.
+        if let preferences = configuration.preferences.copy() as? WKPreferences {
+            configuration.preferences = preferences
+        }
         BrowserWebInspectorAccess.enableDeveloperExtras(in: configuration.preferences)
         BrowserDesktopPictureInPictureAccess.enable(in: configuration.preferences)
         BrowserPictureInPictureContentBridge.shared.install(in: configuration.userContentController)
