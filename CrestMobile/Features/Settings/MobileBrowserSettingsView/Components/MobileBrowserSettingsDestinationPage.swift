@@ -24,7 +24,7 @@ struct MobileBrowserSettingsDestinationPage: View {
                 pages.contentBlockingErrorDescription,
             setupActions: setupActions,
             passwordLayout: .mobilePage,
-            showsMacOSImportRequirement: true,
+            showsMacOSImportRequirement: showsMacOSImportRequirement,
             managePasswords: { presentsPasswords = true }
         )
         .sheet(isPresented: $presentsPasswords) {
@@ -33,6 +33,16 @@ struct MobileBrowserSettingsDestinationPage: View {
                 spaceAccess: spaceAccess
             )
         }
+    }
+
+    /// Whether Advanced says that importing from another browser needs the Mac
+    /// app. Sliccy Browser has none, and can't sync with Crest's.
+    private var showsMacOSImportRequirement: Bool {
+        #if SLICCY
+            false
+        #else
+            true
+        #endif
     }
 
     private var setupActions: [BrowserAdvancedSetupAction] {

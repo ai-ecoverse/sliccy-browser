@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-hide-mac-import-note",
+      "category": "fixed",
+      "message": "Sliccy Browser’s Advanced settings no longer point to a Mac app that doesn’t exist for importing from another browser.",
+      "platforms": ["ios"]
+    }
+  ]
+}
