@@ -90,6 +90,7 @@ struct MobileBrowserWindowScene: View {
 
     var body: some View {
         sceneSurface
+            .mobileWindowInk()
             .modifier(BrowserChromeAppearancePersistence())
             .environment(model.browser.core)
             .environment(model.browser.core.engines)

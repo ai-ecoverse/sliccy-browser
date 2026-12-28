@@ -26,9 +26,9 @@ extension SelectedTabStyle {
 extension TabAppearanceModel {
     // MARK: - Variables
 
-    /// What a selection lies on where it is drawn. visionOS draws text in its
-    /// own light over glass, never ink on paper, so there every selection lies
-    /// on the material, whichever style the person chose.
+    /// What a selection lies on where it is drawn. A visionOS window
+    /// stands on glass, so there every selection lies on the material,
+    /// whichever style the person chose.
     var drawnSelectedTabStyle: SelectedTabStyle {
         #if os(visionOS)
             .material

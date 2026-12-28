@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "vision-pro-text-over-pale-spaces",
+      "category": "fixed",
+      "message": "On Apple Vision Pro, the Start Page, the sidebar, and a customized layout’s bars use dark text over a pale Space, as on iPad, instead of staying white.",
+      "platforms": ["ios"]
+    }
+  ]
+}

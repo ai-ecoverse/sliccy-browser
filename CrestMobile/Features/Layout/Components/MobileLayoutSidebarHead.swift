@@ -30,6 +30,7 @@ struct MobileLayoutSidebarHead: View {
                             placement: controlPlacement.pageControlsPlacement, context: context)
                         ornamentAddress
                     }
+                    .mobileOrnamentInk()
             }
             VStack(spacing: arrangement.isRail ? MobileLayoutSideLines.spacing : MobileLayoutSideLines.lineSpacing) {
                 ForEach(Array(arrangement.headLines.enumerated()), id: \.element.id) { index, line in

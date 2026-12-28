@@ -24,6 +24,7 @@ struct MobileBrowserSidebarTopChrome: View {
                     )
                     .accessibilityHidden(true)
                     .toolbar { navigationToolbarItems }
+                    .mobileOrnamentInk()
             } else {
                 BrowserSidebarNavigationControls(
                     port: navigationPort,

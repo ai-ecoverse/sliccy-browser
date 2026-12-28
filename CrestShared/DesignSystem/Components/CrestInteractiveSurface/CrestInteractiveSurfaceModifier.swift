@@ -87,8 +87,7 @@ struct CrestInteractiveSurfaceModifier: ViewModifier {
     private var showsMaterial: Bool { isSelected || isPressed || showsRestingSurface }
 
     /// The sheet of paper the surface is now, or nil where it is material.
-    /// visionOS draws content in its own light over glass, never dark on
-    /// paper, so there a selection stays material.
+    /// A visionOS window stands on glass, so there a selection stays material.
     private var paper: CrestPaperSheet? {
         #if os(visionOS)
             nil
