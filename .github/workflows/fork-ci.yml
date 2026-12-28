@@ -6,9 +6,9 @@ name: Fork CI
 # npm test) and the Claude and Codex reviews on the org's cloud-run-job
 # runners; the Apple jobs build the apps on GitHub's Xcode 27 runners, run the
 # app tests (CrestTests, and CrestMobileTests on one simulator) and run the
-# checks that need Crest's mise tasks. The iOS job builds Sliccy Browser, the
-# iOS app this fork ships, since its tab-sharing tests compile only there, and
-# the visionOS job compiles the same app for Apple Vision Pro.
+# checks that need Crest's mise tasks. The iOS and macOS jobs build Sliccy
+# Browser, the app this fork ships, and the visionOS job compiles it for Apple
+# Vision Pro. The Chromium host still compiles Crest's own Mac sources.
 # Nothing is signed, so the tests need no secrets. A test that can't run on a
 # hosted runner is skipped by name in its job, with the reason beside it.
 
@@ -45,7 +45,7 @@ jobs:
 
         This repository is ai-ecoverse's fork of Crest (upstream: crest-browser/Crest), a browser with a C# core (CrestCore), Swift apps for macOS (CrestMac) and iPhone and iPad (CrestMobile) with shared code in CrestShared, and a patched Chromium engine (CrestEngines/Chromium). AGENTS.md and .agents/skills/crest-contribution/SKILL.md are the contract every change follows; CONTRIBUTING.md and Documentation/RepositoryGuardrails.md are the base rules. `git diff origin/main...HEAD`, or `$RUNNER_TEMP/review/context/pr.diff`, is the change.
 
-        You run on Linux, so you can't build the Apple apps: this workflow's Apple jobs build the Mac app, the iOS app (as Sliccy Browser) and the Chromium host on macOS in parallel with you, and run CrestTests on the Mac and CrestMobileTests on an iPhone simulator. The pull request's Validation section says what else ran. `npm run lint` runs the public-source, license, architecture and release-note checks, and `npm test` the core's tests; run them, or the parts a change touches. The .NET analyzers, the generated-contract check, swift-format and the script contracts run through Crest's mise tasks, so they run in the macOS job. The four browsers are unused for this repository.
+        You run on Linux, so you can't build the Apple apps: this workflow's Apple jobs build the Mac and iOS apps (as Sliccy Browser) and the Chromium host on macOS in parallel with you, and run CrestTests on the Mac and CrestMobileTests on an iPhone simulator. The pull request's Validation section says what else ran. `npm run lint` runs the public-source, license, architecture and release-note checks, and `npm test` the core's tests; run them, or the parts a change touches. The .NET analyzers, the generated-contract check, swift-format and the script contracts run through Crest's mise tasks, so they run in the macOS job. The four browsers are unused for this repository.
 
         Look for real defects, in this order:
         1. Security and privacy: Space and browsing-profile isolation, private windows, locked Spaces, Keychain access, the agent endpoint and DevTools port (who may connect, which pages they reach), download and update trust, and secrets that must never reach a log.
@@ -108,19 +108,21 @@ jobs:
 
       - uses: ./.github/actions/prepare-apple-build
 
+      # SliccyMac.xcconfig outranks the command line, as Sliccy.xcconfig does in
+      # the iOS job.
       - name: Build macOS and its tests
         run: |
-          # $(inherited) is xcodebuild's, not the shell's.
-          # shellcheck disable=SC2016
+          python3 Fork/Sliccy/brand.py
           xcodebuild build-for-testing \
             -project Crest.xcodeproj \
             -scheme Crest \
+            -xcconfig Fork/Sliccy/SliccyMac.xcconfig \
             -configuration Release \
             -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath "$RUNNER_TEMP/crest-build-derived-data" \
             CODE_SIGNING_ALLOWED=NO \
             ENABLE_TESTABILITY=YES \
-            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) CREST_TEST_FIXTURES'
+            SLICCY_TEST_CONDITIONS=CREST_TEST_FIXTURES
 
       - name: Test macOS
         id: test
@@ -129,6 +131,7 @@ jobs:
           xcodebuild test-without-building \
             -project Crest.xcodeproj \
             -scheme Crest \
+            -xcconfig Fork/Sliccy/SliccyMac.xcconfig \
             -configuration Release \
             -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath "$RUNNER_TEMP/crest-build-derived-data" \

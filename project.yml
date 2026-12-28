@@ -267,6 +267,11 @@ targets:
       - path: CrestShared
       - path: CrestMac
       - path: CrestAgents
+      # The fork's Sliccy Browser brand, which only
+      # Fork/Sliccy/SliccyMac.xcconfig selects.
+      - path: Fork/Sliccy/Sliccy.xcassets
+      - path: Fork/Sliccy/Sources
+      - path: Fork/Sliccy/Resources
     dependencies:
       - target: CrestDockTilePlugin
         embed: true
@@ -309,14 +314,11 @@ targets:
         PRODUCT_NAME: Crest
         CREST_DEFAULT_UPDATE_CHANNEL: development
     postBuildScripts:
-      # Sliccy Browser for Mac leaves agents to Sliccy, its launcher, which
-      # reaches it through the DevTools link, so Fork/Sliccy/Sliccy.xcconfig's
-      # build ships no agent helper. It runs before the app is signed.
-      - name: Leave out the agent helper
+      - &sliccyStrings
+        name: Name the app Sliccy Browser
         script: |
           [ "${SLICCY_BRAND:-NO}" = YES ] || exit 0
-          rm -f "$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers/crest-browser"
-          rmdir "$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers" 2>/dev/null || true
+          python3 "$SRCROOT/Fork/Sliccy/brand.py" strings "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH" "$TARGET_TEMP_DIR"
         basedOnDependencyAnalysis: false
   # crest-browser, the helper agents run over stdio to reach the Crest app it
   # ships inside (Contents/Helpers). Mac only.
@@ -451,12 +453,7 @@ targets:
       - path: Fork/Sliccy/Sources
       - path: Fork/Sliccy/Resources
     postBuildScripts:
-      - &sliccyStrings
-        name: Name the app Sliccy Browser
-        script: |
-          [ "${SLICCY_BRAND:-NO}" = YES ] || exit 0
-          python3 "$SRCROOT/Fork/Sliccy/brand.py" strings "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH" "$TARGET_TEMP_DIR"
-        basedOnDependencyAnalysis: false
+      - *sliccyStrings
     dependencies:
       - target: CrestShareExtension
       # Weak, so the iPad app launches on visionOS, which lacks the web
