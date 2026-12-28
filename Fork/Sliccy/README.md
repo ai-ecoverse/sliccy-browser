@@ -210,6 +210,20 @@ xcodebuild -project Crest.xcodeproj -scheme Crest -xcconfig Fork/Sliccy/SliccyMa
   SLICCY_BUNDLE_IDENTIFIER=ai.sliccy.browser.test build
 ```
 
+`build-mac.sh` makes the Mac app for TestFlight. It archives it with the Mac App
+Store profile, checks its identity, build number, sandbox and signature, puts it
+in an installer package signed with the team's Mac installer identity, and
+uploads that with the key `build-ios.sh` takes. `package` stops before the
+upload. `MAC_INSTALLER_KEYCHAIN` names the unlocked keychain that has the
+installer identity, when it isn't one in use. Don't open or install the app it
+makes on a Mac with Sliccy Browser: it has the installed app's identity and would
+open its data.
+
+```sh
+ASC_KEY_ID=… ASC_ISSUER_ID=… Fork/Sliccy/build-mac.sh testflight
+Fork/Sliccy/build-mac.sh package <folder> ARCHS=arm64
+```
+
 ## Checks on pull requests
 
 `.github/workflows/fork-ci.yml` builds the iOS and Mac apps only as Sliccy
@@ -227,15 +241,18 @@ that workflow does.
 ## TestFlight from main
 
 Every push to `main` runs `.github/workflows/fork-testflight.yml` for iPhone
-and iPad and `.github/workflows/fork-testflight-visionos.yml`, which calls it
-for Apple Vision Pro. Either can also be started by hand on `main`. Each
-platform's runs queue, so each push gets its own build and no two uploads of a
-platform overlap, and neither platform waits for the other or fails with it.
+and iPad, and `fork-testflight-visionos.yml` and `fork-testflight-macos.yml`
+beside it, which call it for Apple Vision Pro and the Mac. Each can also be
+started by hand on `main`. Each platform's runs queue, so each push gets its own
+build and no two uploads of a platform overlap, and no platform waits for
+another or fails with it.
 
 1. On GitHub's Xcode 27 runner, `.github/fork/signing.sh` imports the Apple
    Distribution identity into a keychain of its own and installs the two App
    Store profiles, after checking each is the App Store profile of its
-   bundle. `build-ios.sh testflight <platform>` builds, checks and uploads with
+   bundle. For the Mac it installs the Mac App Store profile and the Mac
+   installer identity as well, and `build-mac.sh testflight` builds, checks and
+   uploads. For the others `build-ios.sh testflight <platform>` does with
    `SLICCY_WEB_BROWSER=1`, numbered with the UTC time, or one more than the
    newest build in App Store Connect when that is higher. The keychain,
    profiles and key are deleted afterwards.
@@ -248,16 +265,17 @@ platform overlap, and neither platform waits for the other or fails with it.
    account on the team, who get the build at once; Public's testers get it when
    Apple approves it. The Vision Pro app is the iPhone and iPad app built for
    visionOS, so both get the same notes; a note about Vision Pro alone says so.
+   The Mac build gets the notes that reach the Mac.
    Apple reviews one build of a platform's version at a time: while another
    waits for review, the build stays in Public as Ready to Submit and the run
    still succeeds. Submit it in App Store Connect once that review ends.
 
 To keep a platform's builds from Public and from Beta App Review for a while,
-list it in the repository variable `TESTFLIGHT_INTERNAL_ONLY`: `visionos`,
-`ios`, or both separated by a comma. Its builds then go to Internal and stop
+list it in the repository variable `TESTFLIGHT_INTERNAL_ONLY`: `ios`,
+`visionos` or `macos`, several separated by commas. Its builds then go to Internal and stop
 there, and the run succeeds with a notice. As Internal is then the only group
 that gets them, a run that can't add its build to it fails. Any other name in
-the list fails the runs of both platforms, so a misspelt one never lets a build
+the list fails the runs of every platform, so a misspelt one never lets a build
 through.
 
 ```sh
@@ -279,7 +297,7 @@ that is never sent to them.
 
 `testflight.py builds` lists the newest builds and their states, and
 `distribute --dry-run` reads everything and says what it would change, for the
-Vision Pro build with `--platform visionos`. Both take the key as
+Vision Pro or Mac build with `--platform visionos` or `macos`. Both take the key as
 `build-ios.sh` does.
 
 The secrets live in the `testflight` environment, which only `main` deploys
@@ -294,8 +312,11 @@ to:
 | `SLICCY_DISTRIBUTION_P12_PASSWORD` | The `.p12`'s password |
 | `SLICCY_APP_STORE_PROFILE_BASE64` | Sliccy Browser App Store, base64-encoded |
 | `SLICCY_SHARE_APP_STORE_PROFILE_BASE64` | Sliccy Browser Share App Store, base64-encoded |
+| `SLICCY_MAC_APP_STORE_PROFILE_BASE64` | Sliccy Browser Mac App Store, base64-encoded |
+| `SLICCY_MAC_INSTALLER_P12_BASE64` | The team's Mac Installer Distribution certificate and private key as a `.p12`, base64-encoded |
+| `SLICCY_MAC_INSTALLER_P12_PASSWORD` | That `.p12`'s password |
 
-The run warns 30 days before the certificate or a profile expires and fails
+The run warns 30 days before a certificate or profile it uses expires and fails
 once one has: renew it and replace its secret.
 
 ## Apple Vision Pro
@@ -331,11 +352,14 @@ identities in its keychain and these profiles in
 | Sliccy Browser Share Development | iOS App Development | `ai.sliccy.browser.share` |
 | Sliccy Browser App Store | App Store | `ai.sliccy.browser` |
 | Sliccy Browser Share App Store | App Store | `ai.sliccy.browser.share` |
+| Sliccy Browser Mac App Store | Mac App Store | `ai.sliccy.browser` |
 
 The app's App ID has iCloud (CloudKit, with the `iCloud.ai.sliccy.browser`
 container) and Push Notifications. A development profile lists the devices it
 installs on, so a new device needs the profile made again. Profiles expire
-after a year. Each profile covers iOS and visionOS alike.
+after a year. Each iOS profile covers visionOS
+as well. The Mac app's upload also needs the team's Mac Installer Distribution
+identity, which signs its package.
 
 ## What's still Crest's
 

@@ -22,7 +22,10 @@ SLICCY_TEST_HOST_CrestTests = $(BUILT_PRODUCTS_DIR)/Sliccy Browser.app/Contents/
 // A test copy on a Mac where Sliccy Browser is installed passes a
 // SLICCY_BUNDLE_IDENTIFIER of its own, so it never shares the app's data.
 CREST_MAC_BUNDLE_IDENTIFIER = $(SLICCY_BUNDLE_IDENTIFIER:default=ai.sliccy.browser)
-PROVISIONING_PROFILE_SPECIFIER =
+// build-mac.sh archives for the App Store. Any other build is unsigned or
+// signs with an identity of its own, so it names no profile.
+SLICCY_MAC_PROFILE_Crest_appstore = Sliccy Browser Mac App Store
+PROVISIONING_PROFILE_SPECIFIER = $(SLICCY_MAC_PROFILE_$(TARGET_NAME)_$(SLICCY_SIGNING_MODE))
 
 // Neither linked nor copied into the app: the agent helper, since Sliccy, its
 // launcher, reaches the browser through the DevTools link; Sparkle; and the

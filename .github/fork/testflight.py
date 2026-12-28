@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Send a Sliccy Browser build on through TestFlight once build-ios.sh uploaded it.
+"""Send a Sliccy Browser build on through TestFlight once build-ios.sh or build-mac.sh uploaded it.
 
     testflight.py builds [--limit N]
         lists the app's newest builds with their platform and their
@@ -8,13 +8,14 @@
         prints a build number for the next upload: the UTC time as yymmddHHMM,
         or one more than the newest build App Store Connect lists when that is
         higher
-    testflight.py notes [--since COMMIT] [--title TITLE]
+    testflight.py notes [--platform ios|visionos|macos] [--since COMMIT]
+                        [--title TITLE]
         prints the build's What to Test: the public release-note entries for
-        iPhone and iPad that HEAD has and COMMIT, the previous TestFlight
+        the platform that HEAD has and COMMIT, the previous TestFlight
         build, lacked; without COMMIT, the ones HEAD adds to its first parent.
         Without such entries, TITLE, the merged pull request's title, or else
         HEAD's subject
-    testflight.py distribute --build B [--platform ios|visionos]
+    testflight.py distribute --build B [--platform ios|visionos|macos]
                              [--what-to-test FILE] [--internal-only] [--dry-run]
         waits until App Store Connect has processed build B of the platform,
         by default ios, sets its What to Test to FILE's text, adds it to the
@@ -32,8 +33,8 @@ for iPhone and iPad are its notes too.
 
 `builds`, `build-number` and `distribute` use the App Store Connect API key
 ASC_KEY_ID of issuer ASC_ISSUER_ID, read from ASC_KEY_PATH, by default
-~/.appstoreconnect/private_keys/AuthKey_<ASC_KEY_ID>.p8, as build-ios.sh
-does. The key needs the App Manager role.
+~/.appstoreconnect/private_keys/AuthKey_<ASC_KEY_ID>.p8, as the build
+scripts do. The key needs the App Manager role.
 """
 
 from __future__ import annotations
@@ -74,11 +75,11 @@ TOKEN_LIFETIME = 15 * 60
 POLL_INTERVAL = 30
 # App Store Connect keeps at most 4,000 characters of What to Test.
 WHAT_TO_TEST_LIMIT = 4000
-# The release notes' name for the app this fork ships.
-NOTES_PLATFORM = "ios"
-# The platforms the app is on: the names build-ios.sh takes, and App Store
-# Connect's, which numbers and reviews each platform's builds on their own.
-PLATFORMS = {"ios": "IOS", "visionos": "VISION_OS"}
+# The platforms the app is on: the names the build scripts give them, and App
+# Store Connect's, which numbers and reviews each platform's builds on their own.
+PLATFORMS = {"ios": "IOS", "visionos": "VISION_OS", "macos": "MAC_OS"}
+# The release notes' name for each platform's app.
+NOTES_PLATFORMS = {"ios": "ios", "visionos": "ios", "macos": "mac"}
 CATEGORY_HEADINGS = (("new", "New"), ("improved", "Improved"), ("fixed", "Fixed"))
 # What to Test is plain text, so release-note markup (bold, code and links)
 # gives way to its words.
@@ -354,8 +355,8 @@ class AppStoreConnect:
 # MARK: - What to Test
 
 
-def changes_since(since: Optional[str]) -> list[ReleaseNoteEntry]:
-    """The public entries for iPhone and iPad that HEAD has and `since` (by default HEAD's first parent) lacked."""
+def changes_since(since: Optional[str], platform: str) -> list[ReleaseNoteEntry]:
+    """The public entries for `platform` that HEAD has and `since` (by default HEAD's first parent) lacked."""
     catalog = read_catalog_at(REPOSITORY_ROOT, "HEAD")
     if catalog is None:
         return []
@@ -364,7 +365,7 @@ def changes_since(since: Optional[str]) -> list[ReleaseNoteEntry]:
     return [
         entry
         for identifier, entry in catalog.entries.items()
-        if identifier not in published and entry.is_public and entry.reaches(NOTES_PLATFORM)
+        if identifier not in published and entry.is_public and entry.reaches(NOTES_PLATFORMS[platform])
     ]
 
 
@@ -452,7 +453,7 @@ def build_number(arguments: argparse.Namespace) -> None:
 
 
 def notes(arguments: argparse.Namespace) -> None:
-    print(what_to_test(changes_since(arguments.since), arguments.title or head_subject()))
+    print(what_to_test(changes_since(arguments.since, arguments.platform), arguments.title or head_subject()))
 
 
 def distribute(arguments: argparse.Namespace) -> None:
@@ -506,12 +507,13 @@ def parse_arguments() -> argparse.Namespace:
     commands.add_parser("build-number").set_defaults(run=build_number)
 
     notes_command = commands.add_parser("notes")
+    notes_command.add_argument("--platform", choices=sorted(PLATFORMS), default="ios", help="the build's platform")
     notes_command.add_argument("--since", help="the commit of the previous TestFlight build")
     notes_command.add_argument("--title", help="the merged pull request's title, for a build without release notes")
     notes_command.set_defaults(run=notes)
 
     distribute_command = commands.add_parser("distribute")
-    distribute_command.add_argument("--build", required=True, help="the build number build-ios.sh uploaded")
+    distribute_command.add_argument("--build", required=True, help="the build number the build script uploaded")
     distribute_command.add_argument("--platform", choices=sorted(PLATFORMS), default="ios", help="the build's platform")
     distribute_command.add_argument("--what-to-test", type=pathlib.Path, help="a file with the build's What to Test")
     distribute_command.add_argument("--timeout-minutes", type=float, default=60)
