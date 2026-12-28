@@ -77,7 +77,10 @@ and an app from the App Store can't or needn't have:
 - Sharing tabs with other devices, described below.
 
 The app runs in the App Store's sandbox. `MAC_SANDBOX` in `brand.py` lists what
-it may do there.
+it may do there. So it can't do two things Crest can: warn about
+fraudulent websites, since the sandbox refuses WebKit's Safe Browsing service,
+and look through other apps' data for browsers setup doesn't list. It reads a
+listed browser's folder once the person allows it in the panel setup opens.
 
 It keeps its data in folders of its own name, so it can be installed beside
 Crest, and a copy built under another identifier keeps folders of that name.

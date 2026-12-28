@@ -32,6 +32,13 @@ PROVISIONING_PROFILE_SPECIFIER = $(SLICCY_MAC_PROFILE_$(TARGET_NAME)_$(SLICCY_SI
 // Dock tile plug-in.
 SLICCY_LEFT_OUT_PRODUCTS = crest-browser Sparkle Sparkle.framework Sparkle.xcframework CrestDockTilePlugin.bundle CrestDockTilePlugin.docktileplugin
 
+// The sandbox lets an app reach the system's Picture in Picture only when the
+// framework behind it loads with the app. WebKit loads it later, and the video
+// then leaves the page without appearing anywhere. AVKit, which nothing in the
+// app names, brings it in at launch.
+SLICCY_MAC_LINKED_Crest = -Xlinker -needed_framework -Xlinker AVKit
+OTHER_LDFLAGS = $(inherited) $(SLICCY_MAC_LINKED_$(TARGET_NAME))
+
 // Beside the files Sliccy.xcconfig leaves out: the updater, whose stand-ins
 // never check, with its tests; the exports of Crest's alternate icons; Crest's
 // Picture in Picture window, which loads a private framework; and tab sharing,
