@@ -30,6 +30,14 @@ struct BrowserReleasePage: Equatable, Sendable {
         return url
     }()
 
+    #if SLICCY
+        /// TestFlight and the App Store say what changed in Sliccy Browser, on
+        /// the Mac as well.
+        private static let opensAfterUpdates = false
+    #else
+        private static let opensAfterUpdates = true
+    #endif
+
     // MARK: - Variables
 
     let version: String
@@ -62,7 +70,7 @@ struct BrowserReleasePage: Equatable, Sendable {
     /// nil for every other window, after any other launch, and on iPhone and
     /// iPad, where the App Store and TestFlight say what changed.
     @MainActor static func dueAtLaunch(in browser: BrowserStore) async -> BrowserReleasePage? {
-        guard browser.family.keepsWindowRecords else { return nil }
+        guard opensAfterUpdates, browser.family.keepsWindowRecords else { return nil }
         let due = ((try? browser.core.send(TakeReleaseNotes())) ?? []).lazy.compactMap { change -> ReleaseNotesDue? in
             if case .releaseNotesDue(let due) = change { return due }
             return nil

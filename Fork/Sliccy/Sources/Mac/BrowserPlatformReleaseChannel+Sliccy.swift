@@ -1,17 +1,7 @@
 #if SLICCY && os(macOS)
-    import StoreKit
-
-    /// The release line this build of Sliccy Browser came from, read as the
-    /// iPhone and iPad app reads its own: the App Store signs the builds it
-    /// sells for production, and every other build follows TestFlight.
+    /// The release line whose notes Sliccy Browser for Mac links to. It takes
+    /// its changes from Crest's main branch, as Crest's Mac nightlies do.
     enum BrowserPlatformReleaseChannel {
-        static func current() async -> BrowserReleasePage.Channel {
-            if case .verified(let transaction)? = try? await AppTransaction.shared,
-                transaction.environment == .production
-            {
-                return .appStore
-            }
-            return .testFlight
-        }
+        static func current() async -> BrowserReleasePage.Channel { .nightly }
     }
 #endif
