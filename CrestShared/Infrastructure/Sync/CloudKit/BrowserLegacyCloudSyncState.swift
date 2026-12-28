@@ -25,7 +25,7 @@ struct BrowserLegacyCloudSyncState {
 
     /// The production state: the file under Application Support, or the
     /// defaults blob `defaults` kept before it.
-    static func production(defaults: UserDefaults = .standard) -> BrowserLegacyCloudSyncState {
+    static func production(defaults: UserDefaults = ProductContainer.olderSettings) -> BrowserLegacyCloudSyncState {
         let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
             .appendingPathComponent(ProductIdentity.storageDirectoryName, isDirectory: true)
             .appendingPathComponent(directoryName, isDirectory: true)

@@ -86,6 +86,8 @@ container. `ProductContainer` gives the Mac app names of its own there for
 settings, files and website data, and it leaves the iPad app's alone. It doesn't
 take them over: Spaces, tabs and other synced data come through iCloud, but
 website logins, settings of the device and the values of SLICC's vault don't.
+The Mac app has no older version, so it also skips what Crest does on a first
+launch: taking over the session and settings an older version left.
 
 Passwords have the names and the keychain access group they have on iPhone and
 iPad, so iCloud Keychain carries them between the apps, and on one Mac both apps

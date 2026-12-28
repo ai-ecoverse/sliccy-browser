@@ -71,7 +71,7 @@ extension BrowserLegacyDeviceDefaults {
     /// the standard one. Its numbers are as stored: the core holds each to
     /// its range. The keys stay in place, so an older build still finds them.
     static func appearance(
-        for environment: BrowserLaunchEnvironment, standard: UserDefaults = .standard
+        for environment: BrowserLaunchEnvironment, standard: UserDefaults = ProductContainer.olderSettings
     ) -> DeviceAppearance.Seed? {
         guard let defaults = Self.defaults(for: environment, standard: standard) else { return nil }
         let look = appearance(in: defaults)
@@ -81,9 +81,8 @@ extension BrowserLegacyDeviceDefaults {
     /// The Library layout an older release kept, which joins the core even
     /// where the core already keeps the look, and is then forgotten.
     static func takeLibraryLayout(
-        for environment: BrowserLaunchEnvironment, standard: UserDefaults = .standard
+        for environment: BrowserLaunchEnvironment, standard: UserDefaults = ProductContainer.olderSettings
     ) -> LibraryLayout? {
-        guard !ProductContainer.isShared else { return nil }
         guard let defaults = Self.defaults(for: environment, standard: standard) else { return nil }
         let layout = LibraryLayout.named(defaults.string(forKey: AppearanceKey.libraryLayout.rawValue))
         defaults.removeObject(forKey: AppearanceKey.libraryLayout.rawValue)

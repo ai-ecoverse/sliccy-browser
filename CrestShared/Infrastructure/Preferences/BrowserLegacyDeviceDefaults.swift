@@ -53,7 +53,7 @@ struct BrowserLegacyDeviceDefaults: Equatable, Sendable {
 
     static func read(
         for environment: BrowserLaunchEnvironment,
-        standard: UserDefaults = .standard,
+        standard: UserDefaults = ProductContainer.olderSettings,
         cloudConfiguration: BrowserCloudSyncConfiguration? = .configured()
     ) -> BrowserLegacyDeviceDefaults {
         let defaults = Self.defaults(for: environment, standard: standard)
