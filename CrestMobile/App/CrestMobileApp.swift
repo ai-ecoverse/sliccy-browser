@@ -8,6 +8,10 @@ struct CrestMobileApp: App {
 
     /// Hands the App Intents shortcuts run the app's pages once it launched.
     init() {
+        #if SLICCY
+            // First of all, while no file there can belong to this launch.
+            SliccyWritableStreamLeftovers.removeAfterLaunch()
+        #endif
         let automation = BrowserAutomation()
         AppDependencyManager.shared.add(dependency: automation)
         _launch = State(

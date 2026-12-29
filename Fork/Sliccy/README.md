@@ -154,6 +154,21 @@ platform, so its tabs come back signed in after a quit, an update or a crash.
   or the cache leaves it alone. Erasing a profile deletes its file and key. So
   does a launch at which none of the profile's Spaces has a tab.
 
+## Files WebKit leaves behind
+
+WebKit keeps a temporary copy of each file a page writes with `createWritable()`,
+even once the stream is closed, and SLICC writes thousands a day. On iPhone, iPad
+and Apple Vision Pro they lie in the app's own temporary folder.
+`Sources/SliccyWritableStreamLeftovers.swift` lists those of earlier launches
+before the app uses WebKit, and deletes them in the background 30 seconds later.
+A file made since then is never touched. The log's `WritableStreamLeftovers`
+category says how many went and their size. The Mac app's sandbox can't reach
+WebKit's folder, so it deletes none.
+
+It is [WebKit bug 337393](https://bugs.webkit.org/show_bug.cgi?id=337393). Once
+every iOS and visionOS the app supports has the fix, remove the file, its test
+and its call in `CrestMobileApp.swift`.
+
 ## Sharing tabs
 
 Sliccy, ai-ecoverse's Mac app for SLICC
