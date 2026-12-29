@@ -60,7 +60,9 @@ struct DevToolsPageEvent: Sendable {
 protocol DevToolsBrowsing: AnyObject {
     /// What `Browser.getVersion` and `/json/version` name.
     var product: String { get }
-    var userAgent: String { get }
+    /// The user agent the pages send, which `Browser.getVersion` and
+    /// `/json/version` name too.
+    func userAgent() async -> String
     /// The pages a client can reach now, in tab order.
     func targets() -> [DevToolsTarget]
     /// Attaches to target `id`, or nil when it is gone or out of reach.

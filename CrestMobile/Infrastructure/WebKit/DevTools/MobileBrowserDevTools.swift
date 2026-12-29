@@ -40,6 +40,7 @@ final class MobileBrowserDevTools: DevToolsBrowsing {
     @ObservationIgnored private var server: DevToolsServer?
     @ObservationIgnored private var parking: Task<Void, Never>?
     @ObservationIgnored private let parkingLot = MobileWebViewParkingLot()
+    @ObservationIgnored private let pageUserAgent = WebKitPageUserAgent()
     @ObservationIgnored private var activation: (any NSObjectProtocol)?
     /// Whether the port speaks TLS, as it does unless a validation run asked for plain.
     @ObservationIgnored private var usesTLS = true
@@ -50,7 +51,6 @@ final class MobileBrowserDevTools: DevToolsBrowsing {
     var isOn: Bool { endpoint != nil }
 
     let product = "\(ProductIdentity.name) (WebKit)"
-    var userAgent: String { BrowserPlatformUserAgent.applicationName ?? "" }
 
     // MARK: - Initializers
 
@@ -278,6 +278,8 @@ final class MobileBrowserDevTools: DevToolsBrowsing {
         }
         return reachable
     }
+
+    func userAgent() async -> String { await pageUserAgent.value() }
 
     func targets() -> [DevToolsTarget] {
         reachableTabs().compactMap { tab, _, _ in

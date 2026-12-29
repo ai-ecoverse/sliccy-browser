@@ -122,7 +122,8 @@ the field:
 - The hold on a client's own session stays in place whatever other sessions do,
   including their interception, bypass and observation. `Network.setBypassServiceWorker`
   changes nothing here, and `Fetch` and `Network` have no browser-level commands.
-- `Input` stays in the main document and never reaches a child frame.
+- `Input` stays in the main document and never reaches a child frame. Of the
+  editing commands a key can carry, it runs `selectAll`, `undo` and `redo`.
 - `Page.getFrameTree` and `DOM.getDocument` list child frames by address, and never
   return a child frame's content.
 - That frame evidence gives every frame its `url` and `securityOrigin`, within the
@@ -198,7 +199,7 @@ values:
 
 | From | Line | Means |
 | --- | --- | --- |
-| Browser | `{"hello":{"version":1,"product":"Crest (WebKit)","userAgent":"Crest","protocolVersion":"1.3"}}` | Its first line: the link's revision and what `/json/version` names, which starts with the app's own name. A launcher that doesn't speak the revision hangs up |
+| Browser | `{"hello":{"version":1,"product":"Crest (WebKit)","userAgent":"Mozilla/5.0 (Macintosh; …","protocolVersion":"1.3"}}` | Its first line: the link's revision and what `/json/version` names, which starts with the app's own name, and the user agent WebKit's pages send. A launcher that doesn't speak the revision hangs up |
 | Sliccy | `{"open":{"channel":7}}` | A client connected; Sliccy numbers it |
 | Sliccy | `{"message":{"channel":7,"text":"{\"id\":1,\"method\":\"Target.getTargets\"}"}}` | One DevTools message from the client, as text |
 | Browser | `{"message":{"channel":7,"text":"…"}}` | One reply or event for the client |

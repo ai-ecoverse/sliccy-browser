@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-devtools-user-agent",
+      "category": "fixed",
+      "message": "Tools that control the browser can tell it runs on a Mac or an iPad, so their shortcuts use the Command key.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}
