@@ -208,8 +208,13 @@ final class DevToolsLauncherLink {
                 }
                 switch attempt {
                 case .success(let socket):
+                    let userAgent = await browser.userAgent()
+                    guard !Task.isCancelled else {
+                        socket.close()
+                        return
+                    }
                     dialing = nil
-                    connected(socket)
+                    connected(socket, userAgent: userAgent)
                     return
                 case .failure(.impostor):
                     status = .impostor
@@ -234,7 +239,7 @@ final class DevToolsLauncherLink {
         dial()
     }
 
-    private func connected(_ socket: DevToolsLauncherSocket) {
+    private func connected(_ socket: DevToolsLauncherSocket, userAgent: String) {
         self.socket = socket
         settling = Task { [weak self, clock] in
             try? await clock.sleep(for: Self.settlingTime)
@@ -249,7 +254,7 @@ final class DevToolsLauncherLink {
         }
         send(
             .hello(
-                version: Self.version, product: browser.product, userAgent: browser.userAgent,
+                version: Self.version, product: browser.product, userAgent: userAgent,
                 protocolVersion: DevToolsServer.protocolVersion), on: socket)
         startRefreshing()
     }

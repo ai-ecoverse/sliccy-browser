@@ -41,6 +41,8 @@ final class BrowserMacDevTools: DevToolsBrowsing {
         WebKitDevToolsDocument.releaseAll()
     }
 
+    @ObservationIgnored private let pageUserAgent = WebKitPageUserAgent()
+
     var isOn: Bool { endpoint != nil }
 
     /// A client tells WebKit's emulation from Chromium by the product's name,
@@ -49,7 +51,6 @@ final class BrowserMacDevTools: DevToolsBrowsing {
     let product =
         BrowserEngineRegistration.current.kind == .webKit
         ? "\(ProductIdentity.name) (WebKit)" : ProductIdentity.name
-    var userAgent: String { ProductIdentity.name }
 
     // MARK: - Initializers
 
@@ -164,6 +165,12 @@ final class BrowserMacDevTools: DevToolsBrowsing {
     }
 
     // MARK: - Actions - Browsing
+
+    /// The dual-engine build's engines send one each, so it names none.
+    func userAgent() async -> String {
+        guard BrowserEngineRegistration.current.kind == .webKit else { return ProductIdentity.name }
+        return await pageUserAgent.value()
+    }
 
     private func isProtected(_ url: URL) -> Bool {
         url.devToolsOrigin.map(allowedOrigins.contains) ?? false

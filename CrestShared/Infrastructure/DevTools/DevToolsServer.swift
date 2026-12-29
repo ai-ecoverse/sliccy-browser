@@ -130,7 +130,7 @@ final class DevToolsServer {
         let handler = DevToolsConnection(
             connection: connection, gate: gate,
             makeClient: { [browser] send in DevToolsClient(browser: browser, send: send) },
-            answerRoute: { [weak self] route in self?.answer(route) },
+            answerRoute: { [weak self] route in await self?.answer(route) },
             closed: { [weak self] closed in self?.connections[ObjectIdentifier(closed)] = nil })
         connections[ObjectIdentifier(handler)] = handler
         handler.start()
@@ -138,13 +138,13 @@ final class DevToolsServer {
 
     // MARK: - Actions - Discovery
 
-    private func answer(_ route: DevToolsGate.Route) -> DevToolsValue? {
+    private func answer(_ route: DevToolsGate.Route) async -> DevToolsValue? {
         switch route {
         case .version:
             guard let endpoint else { return nil }
             return .object([
                 "Browser": .string(browser.product), "Protocol-Version": .string(Self.protocolVersion),
-                "User-Agent": .string(browser.userAgent), "webSocketDebuggerUrl": .string(endpoint.socketURL),
+                "User-Agent": .string(await browser.userAgent()), "webSocketDebuggerUrl": .string(endpoint.socketURL),
             ])
         case .list:
             return .array(browser.targets().map(\.listing))

@@ -144,10 +144,10 @@ final class DevToolsClient {
 
     // MARK: - Actions - Browser domain
 
-    fileprivate func version() -> DevToolsValue {
+    fileprivate func version() async -> DevToolsValue {
         .object([
             "protocolVersion": .string(DevToolsServer.protocolVersion), "product": .string(browser.product),
-            "revision": .string(""), "userAgent": .string(browser.userAgent), "jsVersion": .string(""),
+            "revision": .string(""), "userAgent": .string(await browser.userAgent()), "jsVersion": .string(""),
         ])
     }
 
@@ -353,7 +353,7 @@ private struct Request: Decodable {
 /// The commands the browser target answers itself, which know what they do.
 private struct BrowserMethod {
     private static let all: [String: @MainActor (DevToolsClient, DevToolsValue) async throws -> DevToolsValue] = [
-        "Browser.getVersion": { client, _ in client.version() },
+        "Browser.getVersion": { client, _ in await client.version() },
         "Slicc.action": { client, _ in
             client.verifiesInput = true
             return .object([:])

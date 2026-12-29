@@ -152,8 +152,8 @@ private final class Launcher: @unchecked Sendable {
 /// A browser with no page to reach.
 private final class PagelessBrowser: DevToolsBrowsing {
     let product = "Crest (WebKit)"
-    let userAgent = "Crest"
 
+    func userAgent() async -> String { "Crest" }
     func targets() -> [DevToolsTarget] { [] }
     func attach(
         _ id: String, events: @escaping @MainActor (DevToolsPageEvent) -> Void
