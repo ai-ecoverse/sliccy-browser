@@ -52,6 +52,9 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     private readonly Dictionary<Guid, PageGroup> groups =
         device.KeptTabGroups().ToDictionary(record => record.Id, record => new PageGroup(record));
 
+    /// Whether the app is in the background, where nobody sees its windows.
+    private bool inBackground;
+
     /// What each tab's last page kept for its next one.
     internal KeptTabPages Kept { get; } = new();
 
@@ -374,16 +377,28 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     #region Actions - Reports
 
+    /// The app went to the background or came back from it, which brings back
+    /// the pages it shows whose renderers stopped meanwhile.
+    internal void FollowApp(bool inBackground, CoreTurn turn) {
+        if (this.inBackground == inBackground) return;
+        this.inBackground = inBackground;
+        if (inBackground) return;
+        foreach (var page in open.Values) page.ReturnFromBackground();
+        RecoverShown(turn);
+    }
+
     /// Brings back each page whose renderer stopped while nobody saw it and
-    /// that a window now shows, or shows its failure once the recovery budget
-    /// is spent.
+    /// that somebody sees now.
     internal void RecoverShown(CoreTurn turn) {
-        foreach (var page in open.Values.Where(page => page.RecoversWhenShown && page.Phase == PagePhase.Live && IsShown(page))) {
-            var recovers = false;
-            Update(page, turn.Changes, () => recovers = page.Recover());
-            if (recovers) turn.Issue(page.Engine, new RecoverPage(page.Id));
+        foreach (var page in open.Values.Where(page => page.RecoversWhenShown && page.Phase == PagePhase.Live && IsSeen(page))) {
+            page.Recover(turn.Now);
+            turn.Issue(page.Engine, new RecoverPage(page.Id));
         }
     }
+
+    /// Whether somebody can see the page: a window shows it, and the app isn't
+    /// in the background.
+    internal bool IsSeen(Page page) => !inBackground && IsShown(page);
 
     /// Whether a window shows the page: a Quick Window's or Peek's page always,
     /// a tab's page when a window over its workspace shows the tab or a split
@@ -417,17 +432,19 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     #region Actions - Residency
 
-    /// Stamps each tab's page with whether a window shows it now, and ends the
-    /// Picture in Picture of every page that may not keep one; see
-    /// `EndPictureInPicture`.
+    /// Stamps each tab's page with whether a window shows it now, and every
+    /// page with whether somebody sees it, and ends the Picture in Picture of
+    /// every page that may not keep one; see `EndPictureInPicture`.
     internal void Stamp(CoreTurn turn) {
         var shown = new Dictionary<Guid, IReadOnlySet<Guid>>();
         foreach (var page in open.Values) {
-            var shownAgain = false;
+            var (isShown, shownAgain) = (true, false);
             if (page.TabId is { } tabId) {
                 if (!shown.TryGetValue(page.WorkspaceId, out var tabs)) shown[page.WorkspaceId] = tabs = device.OnScreenTabs(page.WorkspaceId);
-                shownAgain = page.Seen(tabs.Contains(tabId), turn.Now);
+                isShown = tabs.Contains(tabId);
+                shownAgain = page.Seen(isShown, turn.Now);
             }
+            page.Watch(isShown && !inBackground, turn.Now);
             EndPictureInPicture(page, shownAgain, turn);
         }
     }

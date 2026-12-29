@@ -733,9 +733,13 @@ core no longer hosts, or that another engine hosts, changes nothing.
   come straight from the engine, because no rule reads them.
 - **Crashes.** A page whose renderer stopped in view reloads through
   `RecoverPage` while its recovery budget lasts, and past it shows the
-  failure until the person asks for the page again. A renderer that stopped
-  while nobody saw it spends none of the budget and comes back when a window
-  shows the page.
+  failure until the person asks for the page again. The budget starts over
+  once the page has stayed alive in view for a minute (`Page.CrashMemory`). A
+  renderer that stopped while nobody saw it spends none of the budget and
+  comes back when somebody sees the page: a window shows it, and the app isn't
+  in the background, which iPhone and iPad report with `ReportAppBackground`.
+  iOS may report a renderer it ended there only once the app is back, so the
+  first stop reported after a return counts as one nobody saw.
 - **Closing.** A page whose script asks to close its window, as
   `window.close()` does once its document agreed to go, reports
   `PageCloseRequested` and stays open: WebKit from `webViewDidClose`,
