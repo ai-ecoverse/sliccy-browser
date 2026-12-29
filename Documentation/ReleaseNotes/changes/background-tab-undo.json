@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "background-tab-undo",
+      "category": "fixed",
+      "message": "On the Mac, Undo and Redo work when a tool driving Crest through its DevTools protocol presses them in a background tab.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "devtools-tab-close",
+      "category": "fixed",
+      "message": "Tools driving Crest through its DevTools protocol, such as playwright-cli, can close tabs again.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    }
+  ]
+}

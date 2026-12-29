@@ -21,7 +21,8 @@ final class WebKitDevToolsEditingCommandTests: XCTestCase {
     override func setUp() async throws {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
-        webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 200, height: 200), configuration: configuration)
+        webView = BrowserDesktopWebView(
+            frame: CGRect(x: 0, y: 0, width: 200, height: 200), configuration: configuration)
         window = NSWindow(contentRect: webView.frame, styleMask: .borderless, backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
         window.contentView = webView
@@ -68,6 +69,29 @@ final class WebKitDevToolsEditingCommandTests: XCTestCase {
         try await press("redo")
         let redone = try await page("field.value")
         XCTAssertEqual(redone, "one")
+    }
+
+    /// A client types in background tabs, which are in no window. What it does
+    /// there and what a person does in the window stay apart.
+    func testAPageInNoWindowUndoesOnlyWhatWasDoneThere() async throws {
+        window.contentView = nil
+        // Typing that goes on where the last stopped is one step with it.
+        _ = try await page("(field.setSelectionRange(0, 0), field.setSelectionRange(3, 3))")
+        _ = try await page("document.execCommand('insertText', false, 'two')")
+        try await press("undo")
+        let undone = try await page("field.value")
+        XCTAssertEqual(undone, "one")
+        try await press("undo")
+        let kept = try await page("field.value")
+        XCTAssertEqual(kept, "one")
+        try await press("redo")
+        let redone = try await page("field.value")
+        XCTAssertEqual(redone, "onetwo")
+
+        window.contentView = webView
+        try await press("undo")
+        let shown = try await page("field.value")
+        XCTAssertEqual(shown, "onetwo")
     }
 
     func testAPageThatHandlesTheKeyKeepsTheCommandFromRunning() async throws {
