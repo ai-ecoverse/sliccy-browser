@@ -46,8 +46,10 @@ final class BrowserMacDevTools: DevToolsBrowsing {
     /// A client tells WebKit's emulation from Chromium by the product's name,
     /// as it does on iPhone and iPad. The dual-engine build serves both
     /// engines' pages under the one name.
-    let product = BrowserEngineRegistration.current.kind == .webKit ? "Crest (WebKit)" : "Crest"
-    var userAgent: String { "Crest" }
+    let product =
+        BrowserEngineRegistration.current.kind == .webKit
+        ? "\(ProductIdentity.name) (WebKit)" : ProductIdentity.name
+    var userAgent: String { ProductIdentity.name }
 
     // MARK: - Initializers
 
