@@ -77,11 +77,24 @@ final class WebKitEnginePage: EngineHostedPage {
     /// WebKit refuses that history.
     func attach(_ host: any WebKitPageHosting) {
         self.host = host
-        guard let restoring else { return }
-        self.restoring = nil
-        guard let url = URL(address: restoring.url) else { return }
-        host.prepareToLoad(url)
-        if !engine.restoreHistory(restoring.state) { engine.load(URLRequest(url: url)) }
+        guard restoring != nil else { return }
+        whenStoreIsReady { page in
+            guard let restoring = page.restoring else { return }
+            page.restoring = nil
+            guard let url = URL(address: restoring.url) else { return }
+            page.host?.prepareToLoad(url)
+            if !page.engine.restoreHistory(restoring.state) { page.engine.load(URLRequest(url: url)) }
+        }
+    }
+
+    /// Runs `load` once the page's store has the session cookies kept for its
+    /// profile, or the page would load signed out. That is now for a popup,
+    /// whose opener already loaded, and for a private page, which has none.
+    func whenStoreIsReady(_ load: @escaping @MainActor (WebKitEnginePage) -> Void) {
+        guard ownsUserContentController, !isPrivate, let cookies = binding?.sessionCookies else { return load(self) }
+        cookies.whenRestored(forProfile: profileID) { [weak self] in
+            if let self { load(self) }
+        }
     }
 
     // MARK: - Actions - Navigation
@@ -143,6 +156,8 @@ final class WebKitEnginePage: EngineHostedPage {
     /// the page shows. A popup and a private page keep nothing, and neither
     /// does a page that never committed a document.
     var restoreState: PageRestoreState? {
+        // Still waiting for the store: what the page was given comes back.
+        if let restoring { return restoring }
         guard ownsUserContentController, !isPrivate, let url = webView.url, let state = engine.savedHistory()
         else { return nil }
         return PageRestoreState(url: url.absoluteString, state: state)

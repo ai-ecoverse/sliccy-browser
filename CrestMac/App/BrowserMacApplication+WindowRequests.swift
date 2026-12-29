@@ -148,6 +148,9 @@ extension BrowserMacApplication {
         // Reading each resident page's session state has to happen while the
         // pages are still resident.
         for pool in pools { pool.archiveResidentTabStates() }
+        #if SLICCY
+            await SliccySessionCookies.flushBeforeQuit()
+        #endif
         await BrowserPersistenceFlush().run { [browser] in
             await browser.flushPendingSyncPersistenceUntilSettled()
             for pool in pools { await pool.flushPendingTabStateWrites() }

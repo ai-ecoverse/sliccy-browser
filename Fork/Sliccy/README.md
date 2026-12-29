@@ -123,6 +123,37 @@ Its pages' delegate also answers five private WebKit callbacks: saving a
 document's data, video entering or leaving Picture in Picture, leaving a page
 with unsaved changes, unused scrolling and leaving full screen.
 
+## Session cookies
+
+Many sites sign people in with a cookie that has no date, which WebKit forgets
+when the app quits. Sliccy Browser keeps these session cookies on every
+platform, so its tabs come back signed in after a quit, an update or a crash.
+`Sources/SessionCookies/` holds the code, behind `WebKitSessionCookieKeeping`.
+
+- **What is written.** One file for each profile, in `SessionCookies` beside the
+  session file, in the app's own container and out of its backups. It holds the
+  profile's session cookies with all their attributes, sealed with AES-GCM and
+  bound to the profile. The profile's key is a Keychain item that never leaves
+  the device and can be read from its first unlock on. A cookie with a property
+  that couldn't be brought back isn't kept. Private profiles live in memory, and
+  nothing of theirs is written.
+- **When.** WebKit tells of each change to a store's cookies. A cookie the site
+  replaced or deleted leaves the file at once, a new one is in it within a
+  second. Quitting and going to the background read the store once more and wait
+  for the save. The file is replaced in one step, and deleted if that fails. WebKit
+  tells of a change a few milliseconds after it made it, so a crash in between
+  can bring back a cookie the site just deleted.
+- **At launch.** A profile's pages wait for its cookies, for five seconds at
+  most. After that they open without them, the file is deleted, and the log's
+  `SessionCookies` category says so. A cookie WebKit takes only then is taken
+  back again, for the site's newer one if there is one. A cookie the store already has is never
+  replaced. While the device hasn't been unlocked since it started, the file
+  stays and the pages wait.
+- **When it goes.** Clearing website data, for one site or all, deletes the file
+  first, and what is left in the store is saved again. Clearing only the history
+  or the cache leaves it alone. Erasing a profile deletes its file and key. So
+  does a launch at which none of the profile's Spaces has a tab.
+
 ## Sharing tabs
 
 Sliccy, ai-ecoverse's Mac app for SLICC

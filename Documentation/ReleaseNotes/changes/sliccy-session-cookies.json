@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-session-cookies",
+      "category": "improved",
+      "message": "Websites that sign you in only until the browser quits keep you signed in when your tabs come back.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

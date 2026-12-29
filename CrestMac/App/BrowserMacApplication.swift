@@ -119,8 +119,8 @@ final class BrowserMacApplication {
         // both browsing modes shares it, and standard and private windows each
         // share one download center over it.
         let core = try BrowserStore.launchCore(for: launchEnvironment)
-        core.engines.register(
-            WebKitEngineBinding(keepsProfilesInMemory: usesEphemeralProfileStorage), isDefault: defaultEngine == nil)
+        let webKit = WebKitEngineBinding(keepsProfilesInMemory: usesEphemeralProfileStorage)
+        core.engines.register(webKit, isDefault: defaultEngine == nil)
         if let defaultEngine { core.engines.register(defaultEngine, isDefault: true) }
         // The core's device store keeps what an older release kept in its
         // defaults, carried once; the link preferences come first, since every
@@ -138,6 +138,9 @@ final class BrowserMacApplication {
         BrowserWebKitFeatureFlagStore.configureForLaunch(usesIsolatedLaunch: usesIsolatedLaunch, core: core)
         BrowserPlatformDownloadPreferences.configure(core: core)
         let browser = try BrowserStore.production(core: core, launchEnvironment: launchEnvironment)
+        #if SLICCY
+            SliccySessionCookies.keep(for: webKit, opening: browser, in: launchEnvironment)
+        #endif
         // The search catalog carries the engines the Spaces chose before the
         // device kept one, so it restores once the stored session is open.
         BrowserSearchCatalog.restore(into: core)
