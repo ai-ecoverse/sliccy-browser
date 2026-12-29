@@ -19,6 +19,12 @@ internal sealed class Page {
     public static readonly TimeSpan HistoryTitleWindow = TimeSpan.FromSeconds(5);
     public const int HistoryTitleChanges = 5;
 
+    /// How long a page stays alive in view before its earlier crashes no
+    /// longer count. WebKit forgets its own 30 seconds after a load finishes;
+    /// this starts as the reload is asked for, so it leaves a slow load as
+    /// long again. A page that stops on every reload never lasts that long.
+    public static readonly TimeSpan CrashMemory = TimeSpan.FromMinutes(1);
+
     /// How many loads pages have been asked for, which orders them.
     private static long loads;
 
@@ -280,18 +286,23 @@ internal sealed class Page {
     /// whatever memory pressure or cleanup would otherwise take.
     public bool RunsMedia => Phase == PagePhase.Live && shown.Media != PageMediaActivity.None;
 
-    /// How many times in a row the page's renderer stopped where a window
-    /// showed it, or came back once shown, since a document last finished
-    /// loading or the person asked for one.
+    /// How many times in a row the page's renderer stopped where somebody saw
+    /// it, since the page last stayed alive in view for `CrashMemory`, reached
+    /// another page or was asked to load.
     private int crashes;
 
-    /// Why the page's renderer stopped while nobody could see it, until a
-    /// window shows the page and the core brings it back.
-    private (string Domain, long Code)? stoppedUnseen;
+    /// Since when somebody has seen the page with its renderer alive, or null
+    /// while nobody does.
+    private DateTimeOffset? aliveInViewSince;
+
+    /// Whether the page's renderer may have stopped in the background without
+    /// a report of it yet: a system that suspends the app there reports it
+    /// only once the app runs again, before or after the app says it is back.
+    private bool mayHaveStoppedInBackground;
 
     /// The page's renderer stopped while nobody could see it, and the core
-    /// brings it back once a window shows it.
-    public bool RecoversWhenShown => stoppedUnseen is not null;
+    /// brings it back once somebody can.
+    public bool RecoversWhenShown { get; private set; }
 
     /// The address a page that moved to another engine loads once that
     /// engine has created it, and the history entry the load stands for when
@@ -386,7 +397,9 @@ internal sealed class Page {
         record = null;
         Icon = null;
         crashes = 0;
-        stoppedUnseen = null;
+        RecoversWhenShown = false;
+        aliveInViewSince = null;
+        mayHaveStoppedInBackground = false;
     }
 
     /// Records the current document's protected-media probe once per document,
@@ -457,7 +470,7 @@ internal sealed class Page {
             if (DocumentAddress is { } previous && !new WebAddress(previous).IsSamePage(new WebAddress(url))) crashes = 0;
             failure = null;
             httpFallback = null;
-            stoppedUnseen = null;
+            RecoversWhenShown = false;
             Documents++;
             Media = new($"{ids.Next():N}");
             isLeaving = false;
@@ -546,7 +559,7 @@ internal sealed class Page {
         failure = null;
         httpFallback = null;
         crashes = 0;
-        stoppedUnseen = null;
+        RecoversWhenShown = false;
         loadedAt = Interlocked.Increment(ref loads);
         requested = byPage ? null : (url, Began: false);
         shown = shown with { PendingUrl = url };
@@ -683,36 +696,54 @@ internal sealed class Page {
 
     #region Actions - Crashes
 
-    /// The page's renderer stopped, for the engine's reason `domain` and
-    /// `code`. Answers whether the engine brings the page back now. A page a
-    /// window shows reloads at once while the recovery budget lasts, and past
+    /// The page's renderer stopped at `now`, for the engine's reason `domain`
+    /// and `code`. Answers whether the engine brings the page back now. A page
+    /// somebody sees reloads at once while the recovery budget lasts, and past
     /// it shows the failure until the person asks for the page again. A page
     /// nobody sees spends none of the budget and shows no failure, because the
     /// system most often ends a renderer nobody sees to take its memory back:
-    /// it comes back once it is shown.
-    public bool Crash(bool isShown, string domain, long code) {
+    /// it comes back once it is seen. So does, at once, a page first reported
+    /// stopped after the app came back from the background, where it most
+    /// likely stopped.
+    public bool Crash(bool isSeen, string domain, long code, DateTimeOffset now) {
+        Watch(isSeen, now);
         Documents++;
         Media?.End();
-        if (isShown) return Stopped(domain, code);
-        stoppedUnseen = (domain, code);
+        if (isSeen && !mayHaveStoppedInBackground) return Stopped(domain, code, now);
         CancelLoad();
-        return false;
+        RecoversWhenShown = true;
+        if (isSeen) Recover(now);
+        return isSeen;
     }
 
-    /// A window shows the page that stopped while nobody saw it. Bringing it
-    /// back counts against the budget as a stop in view does, so a page that
-    /// stops again once shown still ends at the failure. Answers whether its
-    /// engine brings it back.
-    public bool Recover() {
-        if (stoppedUnseen is not var (domain, code)) return false;
-        stoppedUnseen = null;
-        return Stopped(domain, code);
+    /// Somebody sees the page that stopped while nobody did, and its engine
+    /// brings it back at `now`. That spends none of the budget: a page that
+    /// stops again in view does, and still ends at the failure.
+    public void Recover(DateTimeOffset now) {
+        RecoversWhenShown = false;
+        mayHaveStoppedInBackground = false;
+        aliveInViewSince = now;
     }
 
-    /// The renderer of a page a window shows stopped: it reloads while the
+    /// Whether somebody sees the page as of `now`. One that stayed alive in
+    /// view for `CrashMemory` starts its crash budget over.
+    public void Watch(bool isSeen, DateTimeOffset now) {
+        if (now - aliveInViewSince >= CrashMemory) {
+            crashes = 0;
+            mayHaveStoppedInBackground = false;
+        }
+        aliveInViewSince = isSeen ? aliveInViewSince ?? now : null;
+    }
+
+    /// The app came back from the background, where the page's renderer may
+    /// have stopped without a report of it yet.
+    public void ReturnFromBackground() => mayHaveStoppedInBackground = !RecoversWhenShown;
+
+    /// The renderer of a page somebody sees stopped: it reloads while the
     /// budget lasts, and past it the page shows the failure.
-    private bool Stopped(string domain, long code) {
+    private bool Stopped(string domain, long code, DateTimeOffset now) {
         crashes++;
+        aliveInViewSince = now;
         if (ProcessRecoveryAction.For(crashes).Reloads) return true;
         var reason = new PageFailure(NavigationError.WebContentProcessStopped, ShownAddress, ReplacedDocument: true, domain, code);
         failure = reason;

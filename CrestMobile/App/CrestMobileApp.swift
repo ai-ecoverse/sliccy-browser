@@ -39,6 +39,12 @@ struct CrestMobileApp: App {
                 MobileBrowserCommands(shortcuts: application.shortcuts)
             }
         }
+        .onChange(of: scenePhase == .background, initial: true) { _, isInBackground in
+            // The app's phase is its most active window's, so it is in the
+            // background only once all its windows are. iOS ends the pages'
+            // processes there, which the core takes for no crash.
+            _ = try? launch.value?.browser.core.send(ReportAppBackground(inBackground: isInBackground))
+        }
         .onChange(of: scenePhase) { _, phase in
             launch.value?.cloudSyncLifecycle.appPhaseDidChange(to: phase)
             #if SLICCY
