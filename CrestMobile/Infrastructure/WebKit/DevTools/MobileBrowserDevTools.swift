@@ -152,6 +152,7 @@ final class MobileBrowserDevTools: DevToolsBrowsing {
             observeActivation()
         } catch {
             DevToolsCertificate.remove()
+            DiagnosticLog.devTools.error("The port couldn’t open: \(error)")
             failure = "The port couldn’t open."
         }
     }

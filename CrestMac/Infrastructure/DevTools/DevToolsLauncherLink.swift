@@ -44,10 +44,14 @@ enum DevToolsLauncherReport: Codable, Sendable {
 final class DevToolsLauncherLink {
     // MARK: - Types
 
+    /// Tries the launcher once. It may block, so it runs off the main actor.
+    typealias Dialer = @Sendable () throws(DevToolsLauncherSocket.Failure) -> DevToolsLauncherSocket
+
     /// Where the link stands, while it is on.
-    struct Status: Sendable {
+    struct Status: Equatable, Sendable {
         static let waiting = Self(message: "Waiting for Sliccy to open.")
         static let connected = Self(message: "Connected to Sliccy.")
+        static let refused = Self(message: "Sliccy ended the connection. Crest keeps trying.")
         static let impostor = Self(message: "Something other than Sliccy answered. Crest keeps trying.")
 
         let message: LocalizedStringResource
@@ -72,6 +76,9 @@ final class DevToolsLauncherLink {
     /// How long the browser waits between tries, doubling to the longest.
     private static let firstRetry: Duration = .seconds(1)
     private static let longestRetry: Duration = .seconds(30)
+    /// How long a connection must last before it counts. Sliccy says nothing
+    /// when it takes one, and hangs up at once on a browser it won't talk to.
+    private static let settlingTime: Duration = .seconds(2)
     /// How often a client hears which pages opened, closed or changed, as the
     /// port's clients do.
     private static let refreshInterval: Duration = .seconds(1)
@@ -85,30 +92,47 @@ final class DevToolsLauncherLink {
     var servesClients: Bool { !clients.isEmpty }
 
     @ObservationIgnored private unowned let browser: any DevToolsBrowsing
-    @ObservationIgnored private let path: String
+    @ObservationIgnored private let dialer: Dialer
+    /// What the waits between tries, and for a connection to count, go by.
+    @ObservationIgnored private let clock: any Clock<Duration>
     /// Runs once the link's clients are gone, so the browser can take the
     /// sessions' runtime out of its pages when nothing else holds them.
     @ObservationIgnored private let released: @MainActor () -> Void
     @ObservationIgnored private var socket: DevToolsLauncherSocket?
     @ObservationIgnored private var clients: [Int: DevToolsClient] = [:]
     @ObservationIgnored private var dialing: Task<Void, Never>?
+    /// Runs until the connection counts, or nil once it does.
+    @ObservationIgnored private var settling: Task<Void, Never>?
     @ObservationIgnored private var refresh: Task<Void, Never>?
     @ObservationIgnored private var listening: (any NSObjectProtocol)?
 
     // MARK: - Initializers
 
+    init(
+        browser: any DevToolsBrowsing, clock: any Clock<Duration>, dialer: @escaping Dialer,
+        released: @escaping @MainActor () -> Void
+    ) {
+        self.browser = browser
+        self.clock = clock
+        self.dialer = dialer
+        self.released = released
+    }
+
     /// The link for `browser`, or nil when this build isn't entitled to the
     /// app group or its socket's path is too long for one.
-    init?(browser: any DevToolsBrowsing, released: @escaping @MainActor () -> Void) {
+    convenience init?(browser: any DevToolsBrowsing, released: @escaping @MainActor () -> Void) {
         guard Self.isEntitled,
             let container = FileManager.default.containerURL(
                 forSecurityApplicationGroupIdentifier: Self.applicationGroup)
         else { return nil }
         let path = container.appendingPathComponent(Self.socketName, isDirectory: false).path
         guard path.utf8.count < MemoryLayout.size(ofValue: sockaddr_un().sun_path) else { return nil }
-        self.browser = browser
-        self.path = path
-        self.released = released
+        let requirement = Self.launcherRequirement
+        self.init(
+            browser: browser, clock: ContinuousClock(),
+            dialer: { () throws(DevToolsLauncherSocket.Failure) in
+                try DevToolsLauncherSocket.connect(to: path, requirement: requirement)
+            }, released: released)
     }
 
     /// Whether this process is entitled to the app group, as its signature
@@ -140,7 +164,7 @@ final class DevToolsLauncherLink {
         DevToolsLaunchChoice(key: DevToolsLaunchChoice.launcherLinkKey)
     }
 
-    private func start() {
+    func start() {
         guard status == nil else { return }
         status = .waiting
         listening = DistributedNotificationCenter.default().addObserver(
@@ -151,12 +175,14 @@ final class DevToolsLauncherLink {
         dial()
     }
 
-    private func stop() {
+    func stop() {
         status = nil
         if let listening { DistributedNotificationCenter.default().removeObserver(listening) }
         listening = nil
         dialing?.cancel()
         dialing = nil
+        settling?.cancel()
+        settling = nil
         let socket = socket
         self.socket = nil
         socket?.close()
@@ -166,17 +192,15 @@ final class DevToolsLauncherLink {
     // MARK: - Actions - Dialing
 
     /// Tries the launcher until it answers, waiting longer after each miss.
-    private func dial() {
+    /// With `delay`, the first try waits too.
+    private func dial(after delay: Duration? = nil) {
         guard dialing == nil, socket == nil, isOn else { return }
-        let path = path
-        let requirement = Self.launcherRequirement
-        dialing = Task { [weak self] in
+        dialing = Task { [weak self, dialer, clock] in
+            if let delay { try? await clock.sleep(for: delay) }
             var wait = Self.firstRetry
             while !Task.isCancelled {
                 let attempt = await Task.detached {
-                    Result { () throws(DevToolsLauncherSocket.Failure) in
-                        try DevToolsLauncherSocket.connect(to: path, requirement: requirement)
-                    }
+                    Result { () throws(DevToolsLauncherSocket.Failure) in try dialer() }
                 }.value
                 guard let self, !Task.isCancelled else {
                     if case .success(let socket) = attempt { socket.close() }
@@ -190,10 +214,13 @@ final class DevToolsLauncherLink {
                 case .failure(.impostor):
                     status = .impostor
                     wait = Self.longestRetry
+                case .failure(.hungUp):
+                    refused()
+                    wait = Self.longestRetry
                 case .failure:
                     status = .waiting
                 }
-                try? await Task.sleep(for: wait)
+                try? await clock.sleep(for: wait)
                 wait = min(wait * 2, Self.longestRetry)
             }
         }
@@ -209,7 +236,11 @@ final class DevToolsLauncherLink {
 
     private func connected(_ socket: DevToolsLauncherSocket) {
         self.socket = socket
-        status = .connected
+        settling = Task { [weak self, clock] in
+            try? await clock.sleep(for: Self.settlingTime)
+            guard !Task.isCancelled else { return }
+            self?.settled()
+        }
         socket.open { [weak self] line in
             // In the order the lines arrived.
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.take(line, from: socket) } }
@@ -223,16 +254,42 @@ final class DevToolsLauncherLink {
         startRefreshing()
     }
 
+    /// The launcher took the connection, as it kept it or sent a line.
+    private func settled() {
+        guard settling != nil else { return }
+        settling?.cancel()
+        settling = nil
+        status = .connected
+    }
+
     /// The launcher went, or broke the link: its clients end, and the browser
-    /// waits for it again.
+    /// waits for it again. One that hung up at once would do so again, so the
+    /// browser gives it the longest wait.
     private func dropped(_ socket: DevToolsLauncherSocket) {
         guard self.socket === socket else { return }
         self.socket = nil
         socket.close()
         endClients()
+        let wasRefused = settling != nil
+        settling?.cancel()
+        settling = nil
         guard isOn else { return }
-        status = .waiting
-        dial()
+        guard wasRefused else {
+            status = .waiting
+            dial()
+            return
+        }
+        refused()
+        dial(after: Self.longestRetry)
+    }
+
+    /// The launcher hung up at once, which the log says once however often it
+    /// happens in a row.
+    private func refused() {
+        if status != .refused {
+            DiagnosticLog.devTools.error("Sliccy hung up right after the link connected")
+        }
+        status = .refused
     }
 
     // MARK: - Actions - Channels
@@ -243,6 +300,7 @@ final class DevToolsLauncherLink {
             dropped(socket)
             return
         }
+        settled()
         switch command {
         case .open(let channel):
             guard clients[channel] == nil, clients.count < Self.maximumChannels else {

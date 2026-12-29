@@ -13972,6 +13972,9 @@
     "Slate Blue" : {
 
     },
+    "Sliccy ended the connection. Crest keeps trying." : {
+
+    },
     "Slides in over the page from the window’s edge." : {
 
     },
@@ -15418,6 +15421,9 @@
 
     },
     "The person stopped agents from using this tab." : {
+
+    },
+    "The port for allowed websites couldn’t open, so they can’t control your tabs." : {
 
     },
     "The previous credentials were not accepted." : {
