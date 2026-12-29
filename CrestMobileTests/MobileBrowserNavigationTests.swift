@@ -262,7 +262,7 @@ final class MobileBrowserNavigationTests: XCTestCase {
         let webView = opened.webKit.webView
         webView.loadSimulatedRequest(
             URLRequest(url: try XCTUnwrap(URL(string: "https://media.crest.test/"))), responseHTML: "<p>Media</p>")
-        try await waitUntil(timeout: .seconds(5)) { webView.url != nil && !webView.isLoading }
+        try await waitUntil("the page to load") { webView.url != nil && !webView.isLoading }
 
         _ = try await webView.evaluateJavaScript("document.dispatchEvent(new Event('play')); true")
         try await waitUntil(timeout: .seconds(5)) { host.mediaChanges > 0 }
@@ -273,7 +273,7 @@ final class MobileBrowserNavigationTests: XCTestCase {
     private func showDocument(in page: MobileBrowserPage) async throws {
         let url = try XCTUnwrap(URL(string: "https://pressure.crest.test/\(page.tabID.uuidString)"))
         page.webView.loadSimulatedRequest(URLRequest(url: url), responseHTML: "<p>Resident</p>")
-        try await waitUntil(timeout: .seconds(5)) { page.corePage.live.url != nil && !page.corePage.live.isLoading }
+        try await waitUntil("the page to load") { page.corePage.live.url != nil && !page.corePage.live.isLoading }
     }
 
     private func makeSpace(index: Int) -> SpaceState.Seed {
