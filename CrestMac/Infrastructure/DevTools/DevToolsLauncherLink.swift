@@ -44,6 +44,9 @@ enum DevToolsLauncherReport: Codable, Sendable {
 final class DevToolsLauncherLink {
     // MARK: - Types
 
+    /// Tries the launcher once. It may block, so it runs off the main actor.
+    typealias Dialer = @Sendable () throws(DevToolsLauncherSocket.Failure) -> DevToolsLauncherSocket
+
     /// Where the link stands, while it is on.
     struct Status: Equatable, Sendable {
         static let waiting = Self(message: "Waiting for Sliccy to open.")
@@ -89,7 +92,9 @@ final class DevToolsLauncherLink {
     var servesClients: Bool { !clients.isEmpty }
 
     @ObservationIgnored private unowned let browser: any DevToolsBrowsing
-    @ObservationIgnored private let path: String
+    @ObservationIgnored private let dialer: Dialer
+    /// What the waits between tries, and for a connection to count, go by.
+    @ObservationIgnored private let clock: any Clock<Duration>
     /// Runs once the link's clients are gone, so the browser can take the
     /// sessions' runtime out of its pages when nothing else holds them.
     @ObservationIgnored private let released: @MainActor () -> Void
@@ -103,18 +108,31 @@ final class DevToolsLauncherLink {
 
     // MARK: - Initializers
 
+    init(
+        browser: any DevToolsBrowsing, clock: any Clock<Duration>, dialer: @escaping Dialer,
+        released: @escaping @MainActor () -> Void
+    ) {
+        self.browser = browser
+        self.clock = clock
+        self.dialer = dialer
+        self.released = released
+    }
+
     /// The link for `browser`, or nil when this build isn't entitled to the
     /// app group or its socket's path is too long for one.
-    init?(browser: any DevToolsBrowsing, released: @escaping @MainActor () -> Void) {
+    convenience init?(browser: any DevToolsBrowsing, released: @escaping @MainActor () -> Void) {
         guard Self.isEntitled,
             let container = FileManager.default.containerURL(
                 forSecurityApplicationGroupIdentifier: Self.applicationGroup)
         else { return nil }
         let path = container.appendingPathComponent(Self.socketName, isDirectory: false).path
         guard path.utf8.count < MemoryLayout.size(ofValue: sockaddr_un().sun_path) else { return nil }
-        self.browser = browser
-        self.path = path
-        self.released = released
+        let requirement = Self.launcherRequirement
+        self.init(
+            browser: browser, clock: ContinuousClock(),
+            dialer: { () throws(DevToolsLauncherSocket.Failure) in
+                try DevToolsLauncherSocket.connect(to: path, requirement: requirement)
+            }, released: released)
     }
 
     /// Whether this process is entitled to the app group, as its signature
@@ -146,7 +164,7 @@ final class DevToolsLauncherLink {
         DevToolsLaunchChoice(key: DevToolsLaunchChoice.launcherLinkKey)
     }
 
-    private func start() {
+    func start() {
         guard status == nil else { return }
         status = .waiting
         listening = DistributedNotificationCenter.default().addObserver(
@@ -157,7 +175,7 @@ final class DevToolsLauncherLink {
         dial()
     }
 
-    private func stop() {
+    func stop() {
         status = nil
         if let listening { DistributedNotificationCenter.default().removeObserver(listening) }
         listening = nil
@@ -177,16 +195,12 @@ final class DevToolsLauncherLink {
     /// With `delay`, the first try waits too.
     private func dial(after delay: Duration? = nil) {
         guard dialing == nil, socket == nil, isOn else { return }
-        let path = path
-        let requirement = Self.launcherRequirement
-        dialing = Task { [weak self] in
-            if let delay { try? await Task.sleep(for: delay) }
+        dialing = Task { [weak self, dialer, clock] in
+            if let delay { try? await clock.sleep(for: delay) }
             var wait = Self.firstRetry
             while !Task.isCancelled {
                 let attempt = await Task.detached {
-                    Result { () throws(DevToolsLauncherSocket.Failure) in
-                        try DevToolsLauncherSocket.connect(to: path, requirement: requirement)
-                    }
+                    Result { () throws(DevToolsLauncherSocket.Failure) in try dialer() }
                 }.value
                 guard let self, !Task.isCancelled else {
                     if case .success(let socket) = attempt { socket.close() }
@@ -206,7 +220,7 @@ final class DevToolsLauncherLink {
                 case .failure:
                     status = .waiting
                 }
-                try? await Task.sleep(for: wait)
+                try? await clock.sleep(for: wait)
                 wait = min(wait * 2, Self.longestRetry)
             }
         }
@@ -222,8 +236,8 @@ final class DevToolsLauncherLink {
 
     private func connected(_ socket: DevToolsLauncherSocket) {
         self.socket = socket
-        settling = Task { [weak self] in
-            try? await Task.sleep(for: Self.settlingTime)
+        settling = Task { [weak self, clock] in
+            try? await clock.sleep(for: Self.settlingTime)
             guard !Task.isCancelled else { return }
             self?.settled()
         }

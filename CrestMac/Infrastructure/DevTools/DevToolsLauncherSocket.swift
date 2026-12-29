@@ -44,7 +44,8 @@ final class DevToolsLauncherSocket: @unchecked Sendable {
 
     // MARK: - Initializers
 
-    private init(descriptor: Int32) {
+    /// Takes over `descriptor`, a connected socket.
+    init(descriptor: Int32) {
         channel = DispatchIO(type: .stream, fileDescriptor: descriptor, queue: queue) { _ in Darwin.close(descriptor) }
         channel.setLimit(lowWater: 1)
     }
