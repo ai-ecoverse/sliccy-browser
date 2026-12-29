@@ -55,7 +55,9 @@ accepts exactly that certificate, and only for a page of an allowed origin, so
 every other page fails at TLS before it can send anything.
 
 Chromium allows plain `ws` to loopback, so the Mac opens a plain port for
-Chromium's pages and tools, and a TLS port for WebKit's pages.
+Chromium's pages and tools, and a TLS port for WebKit's pages. If only the TLS
+port fails to open, the plain one stays, Settings › Agents says so, and the log's
+`DevTools` category names the step that failed and its status.
 
 ## What a client can see
 
@@ -186,7 +188,9 @@ Sliccy checks the browser the same way, against `ai.sliccy.browser`. While
 nothing answers, the browser tries again, waiting from one second up to 30;
 Sliccy posts the distributed notification
 `ai.sliccy.mac.devtools-link.listening` when it starts listening, and the
-browser dials at once.
+browser dials at once. Sliccy hangs up without a word on a browser it won't talk
+to, so a connection counts only once it lasted two seconds or carried a line.
+After one that ended sooner, the browser waits 30 seconds.
 
 Each side sends one JSON object per line, at most twice the port's 64 MiB
 message limit plus 64 KiB long, as Swift encodes an enum with associated

@@ -85,17 +85,36 @@ final class BrowserMacDevTools: DevToolsBrowsing {
             endpoint = try await plain.start()
             servers = [plain]
         } catch {
+            DiagnosticLog.devTools.error("The port couldn’t open: \(error)")
             failure = "The port couldn’t open."
             return
         }
-        guard let certificate = try? DevToolsCertificate() else { return }
-        let secure = DevToolsServer(browser: self, allowedOrigins: origins, identity: certificate.identity)
-        guard let securePoint = try? await secure.start() else { return }
-        servers.append(secure)
-        DevToolsPin.shared.pin(fingerprint: certificate.fingerprint, endpoint: securePoint, allowedOrigins: origins)
+        do {
+            let certificate = try DevToolsCertificate()
+            let secure = DevToolsServer(browser: self, allowedOrigins: origins, identity: certificate.identity)
+            let securePoint = try await secure.start()
+            servers.append(secure)
+            DevToolsPin.shared.pin(
+                fingerprint: certificate.fingerprint, endpoint: securePoint, allowedOrigins: origins)
+            offerEndpoint()
+        } catch {
+            DevToolsCertificate.remove()
+            DiagnosticLog.devTools.error("The allowed websites’ port couldn’t open: \(error)")
+            failure = "The port for allowed websites couldn’t open, so they can’t control your tabs."
+        }
+    }
+
+    /// Tells open pages of an allowed origin where the port is. Later ones hear
+    /// it as they load.
+    private func offerEndpoint() {
+        for webView in application.pagePoolRegistry.livePools.flatMap(\.livePages).compactMap(\.webKitView) {
+            guard let script = DevToolsPin.shared.clientScript(for: webView.url) else { continue }
+            webView.evaluateJavaScript(script, completionHandler: nil)
+        }
     }
 
     private func stop() {
+        failure = nil
         for server in servers { server.stop() }
         servers = []
         endpoint = nil

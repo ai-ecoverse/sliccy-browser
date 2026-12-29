@@ -17,6 +17,8 @@ final class DevToolsLauncherSocket: @unchecked Sendable {
         /// Nothing listens at the socket's path: Sliccy isn't running, or has
         /// its link off.
         case absent
+        /// What listens hung up before macOS could say who it was.
+        case hungUp
         /// What listens isn't Sliccy, as its signature shows.
         case impostor
         /// The system refused the socket, with `code`.
@@ -81,23 +83,27 @@ final class DevToolsLauncherSocket: @unchecked Sendable {
             if !fits || code == ENOENT || code == ECONNREFUSED { throw .absent }
             throw .system(code: code)
         }
-        guard isLauncher(descriptor, requirement: requirement) else {
+        do throws(Failure) {
+            guard try isLauncher(descriptor, requirement: requirement) else { throw .impostor }
+        } catch {
             Darwin.close(descriptor)
-            throw .impostor
+            throw error
         }
         return DevToolsLauncherSocket(descriptor: descriptor)
     }
 
     /// Whether the program listening at the other end of `descriptor` runs as
     /// this user and meets `requirement`, by the audit token macOS keeps for
-    /// the connection rather than anything the program says.
-    private static func isLauncher(_ descriptor: Int32, requirement text: String) -> Bool {
+    /// the connection rather than anything the program says. macOS forgets
+    /// both once the program hangs up.
+    private static func isLauncher(_ descriptor: Int32, requirement text: String) throws(Failure) -> Bool {
         var user: uid_t = 0
         var group: gid_t = 0
-        guard getpeereid(descriptor, &user, &group) == 0, user == getuid() else { return false }
+        guard getpeereid(descriptor, &user, &group) == 0 else { throw .hungUp }
+        guard user == getuid() else { return false }
         var token = audit_token_t()
         var length = socklen_t(MemoryLayout<audit_token_t>.size)
-        guard getsockopt(descriptor, SOL_LOCAL, LOCAL_PEERTOKEN, &token, &length) == 0 else { return false }
+        guard getsockopt(descriptor, SOL_LOCAL, LOCAL_PEERTOKEN, &token, &length) == 0 else { throw .hungUp }
         let data = withUnsafeBytes(of: &token) { Data($0) }
         var code: SecCode?
         var requirement: SecRequirement?

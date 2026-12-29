@@ -12,6 +12,9 @@ struct DiagnosticLog: Sendable {
     static let subsystem = ProductIdentity.bundleIdentifier
 
     static let agents = DiagnosticLog(category: "Agents")
+    /// Why the DevTools port or the link to Sliccy couldn't open, named by the
+    /// step and its status, never by the port's token.
+    static let devTools = DiagnosticLog(category: "DevTools")
     static let downloads = DiagnosticLog(category: "Downloads")
     /// Why the core refused to preview or apply an import from another
     /// browser.

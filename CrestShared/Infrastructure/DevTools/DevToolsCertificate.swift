@@ -12,9 +12,14 @@ struct DevToolsCertificate {
     // MARK: - Types
 
     enum Failure: Error, Equatable {
-        case keyGeneration
+        /// Security made no key, for the reason it gives.
+        case keyGeneration(String)
         case signing
-        case keychain(OSStatus)
+        case storingKey(OSStatus)
+        case storingCertificate(OSStatus)
+        /// The key and certificate are stored, but Security finds no identity
+        /// made of them.
+        case findingIdentity(OSStatus)
     }
 
     // MARK: - Static Variables
@@ -33,16 +38,19 @@ struct DevToolsCertificate {
     /// Makes a new key and certificate, replacing any an earlier launch left.
     init(now: Date = .now) throws(Failure) {
         Self.remove()
-        let attributes: [String: Any] = [
-            kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits as String: 256,
-        ]
-        guard let key = SecKeyCreateRandomKey(attributes as CFDictionary, nil),
+        // Without the data protection keychain named here too, the Mac makes a
+        // key of its older kind. That keychain stores such a key, but never
+        // finds the identity it makes with its certificate.
+        var attributes = Self.baseQuery
+        attributes[kSecAttrKeyType as String] = kSecAttrKeyTypeECSECPrimeRandom
+        attributes[kSecAttrKeySizeInBits as String] = 256
+        var error: Unmanaged<CFError>?
+        guard let key = SecKeyCreateRandomKey(attributes as CFDictionary, &error),
             let publicKey = SecKeyCopyPublicKey(key),
-            let point = SecKeyCopyExternalRepresentation(publicKey, nil) as Data?
-        else { throw .keyGeneration }
+            let point = SecKeyCopyExternalRepresentation(publicKey, &error) as Data?
+        else { throw .keyGeneration(error.map { String(describing: $0.takeRetainedValue()) } ?? "no public key") }
 
         let body = Self.certificateBody(point: point, now: now)
-        var error: Unmanaged<CFError>?
         guard
             let signature = SecKeyCreateSignature(key, .ecdsaSignatureMessageX962SHA256, body as CFData, &error)
                 as Data?
@@ -77,14 +85,14 @@ struct DevToolsCertificate {
         keyItem[kSecAttrLabel as String] = label
         keyItem[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         var status = SecItemAdd(keyItem as CFDictionary, nil)
-        guard status == errSecSuccess else { throw .keychain(status) }
+        guard status == errSecSuccess else { throw .storingKey(status) }
 
         var certificateItem = baseQuery
         certificateItem[kSecClass as String] = kSecClassCertificate
         certificateItem[kSecValueRef as String] = certificate
         certificateItem[kSecAttrLabel as String] = label
         status = SecItemAdd(certificateItem as CFDictionary, nil)
-        guard status == errSecSuccess else { throw .keychain(status) }
+        guard status == errSecSuccess else { throw .storingCertificate(status) }
 
         var query = baseQuery
         query[kSecClass as String] = kSecClassIdentity
@@ -92,7 +100,7 @@ struct DevToolsCertificate {
         query[kSecReturnRef as String] = true
         var found: CFTypeRef?
         status = SecItemCopyMatching(query as CFDictionary, &found)
-        guard status == errSecSuccess, let found else { throw .keychain(status) }
+        guard status == errSecSuccess, let found else { throw .findingIdentity(status) }
         // Security answers this class with this type alone.
         // swift-format-ignore: NeverForceUnwrap
         return found as! SecIdentity
