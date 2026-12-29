@@ -49,7 +49,7 @@ final class MobileBrowserDevTools: DevToolsBrowsing {
 
     var isOn: Bool { endpoint != nil }
 
-    let product = "Crest (WebKit)"
+    let product = "\(ProductIdentity.name) (WebKit)"
     var userAgent: String { BrowserPlatformUserAgent.applicationName ?? "" }
 
     // MARK: - Initializers

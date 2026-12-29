@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-devtools-product-name",
+      "category": "improved",
+      "message": "Sliccy and other tools that control the browser list it as Sliccy Browser.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

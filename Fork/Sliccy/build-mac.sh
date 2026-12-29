@@ -75,6 +75,10 @@ codesign -d --entitlements - --xml "$app" > "$work/entitlements.plist" 2>/dev/nu
 entitlement() { /usr/libexec/PlistBuddy -c "Print :$1" "$work/entitlements.plist" 2>/dev/null; }
 [[ "$(entitlement com.apple.application-identifier)" == "$team.$identifier" ]] \
   || fail "The app is not signed with the Mac App Store profile."
+# Sliccy talks only to a browser whose signature names our team here, which is
+# how it knows the builds TestFlight and the App Store sign themselves.
+[[ "$(entitlement com.apple.developer.team-identifier)" == "$team" ]] \
+  || fail "The app doesn't name its team, so Sliccy would refuse it."
 [[ "$(entitlement com.apple.security.app-sandbox)" == true ]] || fail "The app is not sandboxed."
 [[ "$(entitlement com.apple.security.get-task-allow || true)" != true ]] || fail "The app lets debuggers in."
 [[ "$(entitlement com.apple.developer.icloud-container-environment)" == Production ]] \

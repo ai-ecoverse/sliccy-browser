@@ -198,7 +198,7 @@ values:
 
 | From | Line | Means |
 | --- | --- | --- |
-| Browser | `{"hello":{"version":1,"product":"Crest (WebKit)","userAgent":"Crest","protocolVersion":"1.3"}}` | Its first line: the link's revision and what `/json/version` names. A launcher that doesn't speak the revision hangs up |
+| Browser | `{"hello":{"version":1,"product":"Crest (WebKit)","userAgent":"Crest","protocolVersion":"1.3"}}` | Its first line: the link's revision and what `/json/version` names, which starts with the app's own name. A launcher that doesn't speak the revision hangs up |
 | Sliccy | `{"open":{"channel":7}}` | A client connected; Sliccy numbers it |
 | Sliccy | `{"message":{"channel":7,"text":"{\"id\":1,\"method\":\"Target.getTargets\"}"}}` | One DevTools message from the client, as text |
 | Browser | `{"message":{"channel":7,"text":"…"}}` | One reply or event for the client |
