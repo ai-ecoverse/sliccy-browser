@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "ios-webkit-leftover-files",
+      "category": "fixed",
+      "message": "Temporary files that websites' saved files left behind no longer pile up on iPhone and iPad. They're cleared shortly after the app opens.",
+      "platforms": ["ios"]
+    }
+  ]
+}
