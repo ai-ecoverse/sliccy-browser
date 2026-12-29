@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "ios-test-page-load-waits",
+      "category": "internal",
+      "message": "The iOS tests give a page 30 seconds to load, since its process can be slow to launch on a busy runner.",
+      "platforms": ["ios"]
+    }
+  ]
+}
