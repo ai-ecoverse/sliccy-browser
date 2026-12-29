@@ -139,12 +139,14 @@ platform, so its tabs come back signed in after a quit, an update or a crash.
   nothing of theirs is written.
 - **When.** WebKit tells of each change to a store's cookies. A cookie the site
   replaced or deleted leaves the file at once, a new one is in it within a
-  second. The file is replaced in one step, and deleted if that fails. WebKit
+  second. Quitting and going to the background read the store once more and wait
+  for the save. The file is replaced in one step, and deleted if that fails. WebKit
   tells of a change a few milliseconds after it made it, so a crash in between
   can bring back a cookie the site just deleted.
 - **At launch.** A profile's pages wait for its cookies, for five seconds at
   most. After that they open without them, the file is deleted, and the log's
-  `SessionCookies` category says so. A cookie the store already has is never
+  `SessionCookies` category says so. A cookie WebKit takes only then is taken
+  back again, for the site's newer one if there is one. A cookie the store already has is never
   replaced. While the device hasn't been unlocked since it started, the file
   stays and the pages wait.
 - **When it goes.** Clearing website data, for one site or all, deletes the file

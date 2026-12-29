@@ -7,6 +7,7 @@
     protocol SliccyCookieStore: AnyObject {
         func cookies() async -> [HTTPCookie]
         func set(_ cookie: HTTPCookie) async
+        func delete(_ cookie: HTTPCookie) async
         /// Calls `changed` each time a cookie is set, replaced or deleted,
         /// until it is told to stop with nil.
         func observe(_ changed: (@MainActor () -> Void)?)
@@ -34,6 +35,10 @@
 
         func set(_ cookie: HTTPCookie) async {
             await store.httpCookieStore.setCookie(cookie)
+        }
+
+        func delete(_ cookie: HTTPCookie) async {
+            await store.httpCookieStore.deleteCookie(cookie)
         }
 
         func observe(_ changed: (@MainActor () -> Void)?) {

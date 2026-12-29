@@ -72,6 +72,15 @@
             return cookie
         }
 
+        // MARK: - Actions - Comparing
+
+        /// Whether `cookie` is this one, set at the same time, and not one a
+        /// site set again since with the same value.
+        func isSame(as cookie: HTTPCookie) -> Bool {
+            guard let other = SliccySavedCookie(cookie) else { return false }
+            return other.identity == identity && other.content == content && other.created == created
+        }
+
         // MARK: - Initializers
 
         /// Nil for a cookie that expires on a date, which WebKit keeps itself,

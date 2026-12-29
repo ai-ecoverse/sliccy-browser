@@ -18,14 +18,8 @@
     final class SliccySessionCookies: WebKitSessionCookieKeeping {
         // MARK: - Static Variables
 
-        /// The notifications after which the system may end the app.
-        private static var endings: [Notification.Name] {
-            #if os(macOS)
-                [NSApplication.willTerminateNotification]
-            #else
-                [UIApplication.didEnterBackgroundNotification, UIApplication.willTerminateNotification]
-            #endif
-        }
+        /// The app's own, while it keeps any.
+        private static weak var running: SliccySessionCookies?
 
         // MARK: - Variables
 
@@ -45,9 +39,15 @@
             self.directory = directory
             self.keychain = keychain
             self.storeID = storeID
-            for ending in Self.endings {
-                NotificationCenter.default.addObserver(self, selector: #selector(flush), name: ending, object: nil)
-            }
+            #if os(macOS)
+                let ending = NSApplication.willTerminateNotification
+            #else
+                let ending = UIApplication.willTerminateNotification
+                NotificationCenter.default.addObserver(
+                    self, selector: #selector(flushInBackground), name: UIApplication.didEnterBackgroundNotification,
+                    object: nil)
+            #endif
+            NotificationCenter.default.addObserver(self, selector: #selector(flushNow), name: ending, object: nil)
         }
 
         /// Nil for a launch that keeps nothing on disk.
@@ -70,6 +70,7 @@
             cookies.keepOnly(
                 profiles: Set(browser.spaceModels.filter { !$0.tabs.values.isEmpty }.map(\.profileID)))
             binding.sessionCookies = cookies
+            running = cookies
         }
 
         /// Forgets the cookies of every other profile. `profiles` are those
@@ -111,9 +112,38 @@
             jar.erase()
         }
 
-        @objc private func flush() {
-            for jar in jars.values { jar.flush() }
+        // MARK: - Actions - Ending
+
+        /// Saves every profile's cookies as they are now, for as long as a quit
+        /// waits for a save.
+        static func flushBeforeQuit() async {
+            guard let running else { return }
+            await BrowserPersistenceFlush().run { await running.flush() }
         }
+
+        private func flush() async {
+            // Side by side, so one store that doesn't answer holds up no other.
+            for flush in jars.values.map({ jar in Task { await jar.flush() } }) { await flush.value }
+        }
+
+        /// The system ends the app right after this, so there is no time to ask
+        /// WebKit anything.
+        @objc private func flushNow() {
+            for jar in jars.values { jar.flushNow() }
+        }
+
+        #if !os(macOS)
+            /// iOS may suspend the app from here on, and end it while it is.
+            @objc private func flushInBackground() {
+                let time = MobileBackgroundTask(named: "Save session cookies")
+                Task {
+                    await flush()
+                    time.end()
+                }
+            }
+        #endif
+
+        // MARK: - Actions - Files
 
         private func file(of profileID: UUID) -> SliccySessionCookieFile {
             SliccySessionCookieFile(storeID: storeID(profileID), directory: directory, keychain: keychain)

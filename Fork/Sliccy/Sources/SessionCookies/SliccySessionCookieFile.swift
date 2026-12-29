@@ -116,6 +116,11 @@
             queue.sync {}
         }
 
+        /// Settles without holding up the caller's thread.
+        func settled() async {
+            await withCheckedContinuation { continuation in queue.async { continuation.resume() } }
+        }
+
         // MARK: - Actions - Deleting
 
         /// Deletes the file, and what still waited to be written to it, before

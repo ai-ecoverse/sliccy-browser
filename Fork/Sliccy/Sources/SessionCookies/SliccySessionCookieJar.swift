@@ -37,6 +37,12 @@
         private var waiting: [@MainActor () -> Void] = []
         private var waitingToClear: [CheckedContinuation<Void, Never>] = []
         private var restoreLimit: Task<Void, Never>?
+        /// The saved cookie the store is being given, whose writing may still
+        /// go on when the restore is given up.
+        private var unfinished: SliccySavedCookie?
+        /// The site's own cookie in the place of the unfinished one, as last
+        /// seen.
+        private var newer: HTTPCookie?
         /// The store's session cookies when they were last read.
         private var current: Cookies = [:]
         /// The ones the file holds, or will once its queue gets to them.
@@ -47,6 +53,10 @@
         /// Counts the clearings, so cookies read before one are never saved
         /// after it.
         private var generation = 0
+        /// Counts the reads of the store, so an older one that comes back late
+        /// is dropped.
+        private var reads = 0
+        private var lastNoted = 0
         private var isReading = false
         private var changedWhileReading = false
 
@@ -91,11 +101,27 @@
         /// Sets each cookie the store has none of its own for.
         private func bringBack(_ cookies: [SliccySavedCookie]) async {
             let present = Set(await store.cookies().map(SliccySavedCookie.Identity.init))
-            for cookie in cookies.filter({ !present.contains($0.identity) }).compactMap(\.cookie) {
+            for saved in cookies where !present.contains(saved.identity) {
                 guard phase == .restoring else { return }
+                guard let cookie = saved.cookie else { continue }
+                unfinished = saved
                 await store.set(cookie)
+                guard phase == .restoring else { return await takeBack(saved) }
+                unfinished = nil
             }
             finishRestoring()
+        }
+
+        /// Undoes writing `late`, which the store took only after the restore
+        /// was given up: the site's pages already ran without it, and its data
+        /// may have been cleared since.
+        private func takeBack(_ late: SliccySavedCookie) async {
+            if let cookie = await store.cookies().first(where: late.isSame) {
+                if let newer { await store.set(newer) } else { await store.delete(cookie) }
+            }
+            unfinished = nil
+            newer = nil
+            readCookies()
         }
 
         /// Gives up once the limit is over. The file goes, or a cookie the
@@ -140,21 +166,38 @@
             }
             isReading = true
             Task {
-                let generation = generation
-                let cookies = await store.cookies()
+                await read()
                 isReading = false
-                if generation == self.generation { note(cookies) }
-                if changedWhileReading || generation != self.generation {
+                if changedWhileReading {
                     changedWhileReading = false
                     readCookies()
                 }
             }
         }
 
+        private func read() async {
+            let generation = generation
+            reads += 1
+            let read = reads
+            let cookies = await store.cookies()
+            guard generation == self.generation, read > lastNoted else { return }
+            lastNoted = read
+            note(cookies)
+        }
+
         /// Saves at once when a saved cookie was replaced or deleted, so
         /// signing out sticks, and shortly after when there are only new ones.
         private func note(_ cookies: [HTTPCookie]) {
             guard phase == .open, clearings == 0 else { return }
+            var cookies = cookies
+            if let unfinished {
+                let landed = cookies.contains(where: unfinished.isSame)
+                if landed {
+                    cookies.removeAll(where: unfinished.isSame)
+                } else {
+                    newer = cookies.first { SliccySavedCookie.Identity($0) == unfinished.identity }
+                }
+            }
             current = Cookies(
                 cookies.compactMap(SliccySavedCookie.init).map { ($0.identity, $0) }, uniquingKeysWith: { $1 })
             if saved.contains(where: { current[$0.key]?.content != $0.value.content }) || (saved.isEmpty && file.exists)
@@ -178,8 +221,18 @@
             }
         }
 
-        /// Saves what still waits, as the app quits or goes to the background.
-        func flush() {
+        /// Reads the store once more and saves what it finds, as the app quits
+        /// or goes to the background.
+        func flush() async {
+            if phase == .open, clearings == 0 {
+                await read()
+                if pendingSave != nil { save() }
+            }
+            await file.settled()
+        }
+
+        /// Saves what was read already, when there is no time to read.
+        func flushNow() {
             if pendingSave != nil { save() }
             file.settle()
         }
@@ -217,6 +270,7 @@
             pendingSave = nil
             current = [:]
             saved = [:]
+            newer = nil
         }
     }
 #endif

@@ -58,17 +58,33 @@
             }
         }
 
-        /// A store's cookies in memory, which can stall on setting one.
+        /// A store's cookies in memory, which can stall on setting one and on
+        /// being read.
         private final class MemoryCookieStore: SliccyCookieStore {
             private var kept: [SliccySavedCookie.Identity: HTTPCookie] = [:]
             private var changed: (@MainActor () -> Void)?
             private var stalled: CheckedContinuation<Void, Never>?
+            private var stalledReads: [CheckedContinuation<Void, Never>] = []
+            var stallsReads = false
             /// How many cookies it sets before it stalls.
             var stallsAfter: Int?
+            private(set) var writes = 0
+            private(set) var deletions = 0
             var all: [HTTPCookie] { Array(kept.values) }
             var isStalled: Bool { stalled != nil }
 
-            func cookies() async -> [HTTPCookie] { all }
+            var isReadStalled: Bool { !stalledReads.isEmpty }
+
+            func cookies() async -> [HTTPCookie] {
+                if stallsReads { await withCheckedContinuation { stalledReads.append($0) } }
+                return all
+            }
+
+            func endReadStall() {
+                stallsReads = false
+                for read in stalledReads { read.resume() }
+                stalledReads = []
+            }
 
             func set(_ cookie: HTTPCookie) async {
                 if let left = stallsAfter {
@@ -78,14 +94,18 @@
                 put(cookie)
             }
 
+            func delete(_ cookie: HTTPCookie) async { remove(cookie.name) }
+
             func observe(_ changed: (@MainActor () -> Void)?) { self.changed = changed }
 
             func put(_ cookie: HTTPCookie) {
+                writes += 1
                 kept[SliccySavedCookie.Identity(cookie)] = cookie
                 changed?()
             }
 
             func remove(_ name: String) {
+                if kept.keys.contains(where: { $0.name == name }) { deletions += 1 }
                 kept = kept.filter { $0.key.name != name }
                 changed?()
             }
@@ -162,7 +182,7 @@
             for cookie in cookies { store.put(cookie) }
             let jar = jar(store)
             await waitUntil("the first save") {
-                jar.flush()
+                await jar.flush()
                 return file().exists
             }
         }
@@ -227,7 +247,7 @@
             var loaded = false
             jar.whenRestored { loaded = true }
             await waitUntil("the restore stalled") { store.isStalled }
-            jar.flush()
+            await jar.flush()
             let names = await savedNames()
             XCTAssertEqual(names, ["one", "two", "three"])
             XCTAssertFalse(loaded)
@@ -244,6 +264,63 @@
             XCTAssertTrue(store.all.isEmpty)
             XCTAssertFalse(file().exists)
             store.endStall()
+        }
+
+        /// The write the restore gave up on still lands, after the person
+        /// cleared the site's data.
+        func testACookieThatLandsAfterAClearingIsTakenBack() async {
+            await save([cookie("login", "old")])
+            let store = MemoryCookieStore()
+            store.stallsAfter = 0
+            let jar = jar(store, restoreLimit: .milliseconds(50))
+            await restored(jar)
+            await jar.clearing { store.remove("login") }
+            store.endStall()
+            await waitUntil("the write landed and was undone") { store.deletions == 1 && store.all.isEmpty }
+            await jar.flush()
+            XCTAssertFalse(file().exists)
+        }
+
+        func testACookieThatLandsLateLeavesTheSitesNewerOne() async {
+            await save([cookie("login", "old")])
+            let store = MemoryCookieStore()
+            store.stallsAfter = 0
+            let jar = jar(store, restoreLimit: .milliseconds(50))
+            await restored(jar)
+            store.put(cookie("login", "new"))
+            await jar.flush()
+            store.endStall()
+            await waitUntil("the write landed and was undone") {
+                store.writes == 3 && store.has("login", value: "new")
+            }
+            await jar.flush()
+            let names = await savedNames()
+            XCTAssertEqual(names, ["login"])
+        }
+
+        /// The app goes to the background while the read a change began is
+        /// still under way.
+        func testAFlushWaitsForAFreshRead() async {
+            await save([cookie("login", "in")])
+            let store = MemoryCookieStore()
+            let jar = jar(store)
+            await restored(jar)
+            await jar.flush()
+            store.stallsReads = true
+            store.remove("login")
+            store.put(cookie("other", "1"))
+            await waitUntil("the read began") { store.isReadStalled }
+            var flushed = false
+            let flush = Task {
+                await jar.flush()
+                flushed = true
+            }
+            try? await Task.sleep(for: .milliseconds(30))
+            XCTAssertFalse(flushed)
+            store.endReadStall()
+            await flush.value
+            let names = await savedNames()
+            XCTAssertEqual(names, ["other"])
         }
 
         func testADeviceNotUnlockedYetKeepsTheFileAndRestoresLater() async {
@@ -287,7 +364,7 @@
             await waitUntil("the save after the restore") {
                 file().exists && keychain.count == 1
             }
-            jar.flush()
+            await jar.flush()
             keychain.removeAll()
             keychain.refusesItems = true
             store.put(cookie("login", "again"))
@@ -301,12 +378,12 @@
             let gone = await jar.clearing {
                 store.remove("cleared")
                 try? await Task.sleep(for: .milliseconds(30))
-                jar.flush()
+                await jar.flush()
                 return !file().exists
             }
             XCTAssertTrue(gone)
             await waitUntil("what is left was saved") {
-                jar.flush()
+                await jar.flush()
                 return await savedNames() == ["left"]
             }
         }
@@ -319,7 +396,7 @@
             jar.erase()
             store.put(cookie("login", "again"))
             try? await Task.sleep(for: .milliseconds(30))
-            jar.flush()
+            await jar.flush()
             XCTAssertFalse(file().exists)
             XCTAssertEqual(keychain.count, 0)
         }
@@ -353,17 +430,21 @@
             cookies.storeOpened(inMemory, forProfile: privateID)
             await inMemory.httpCookieStore.setCookie(cookie("private", "1"))
 
-            let onDisk = WKWebsiteDataStore(forIdentifier: storeID)
-            cookies.storeOpened(onDisk, forProfile: storeID)
-            await onDisk.httpCookieStore.setCookie(cookie("login", "1"))
-            await onDisk.httpCookieStore.setCookie(cookie("other", "1"))
+            var onDisk: WKWebsiteDataStore? = WKWebsiteDataStore(forIdentifier: storeID)
+            cookies.storeOpened(try XCTUnwrap(onDisk), forProfile: storeID)
+            await onDisk?.httpCookieStore.setCookie(cookie("login", "1"))
+            await onDisk?.httpCookieStore.setCookie(cookie("other", "1"))
             await waitUntil("WebKit's cookies were saved") { await savedNames() == ["login", "other"] }
-            await onDisk.httpCookieStore.deleteCookie(cookie("login", "1"))
+            await onDisk?.httpCookieStore.deleteCookie(cookie("login", "1"))
             await waitUntil("WebKit's deletion was saved") { await savedNames() == ["other"] }
             let files = try FileManager.default.contentsOfDirectory(atPath: directory.path)
             XCTAssertEqual(files, [storeID.uuidString])
-            await onDisk.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
             cookies.forget(profile: storeID)
+            onDisk = nil
+            await waitUntil("WebKit removed the store") {
+                try? await WKWebsiteDataStore.remove(forIdentifier: storeID)
+                return await !WKWebsiteDataStore.allDataStoreIdentifiers.contains(storeID)
+            }
         }
     }
 #endif
