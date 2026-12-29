@@ -115,7 +115,8 @@ private final class BrowserMobileApplication {
         // window of both browsing modes.
         let core = try BrowserStore.launchCore(for: launchEnvironment)
         // An isolated launch keeps every profile's website data in memory.
-        core.engines.register(WebKitEngineBinding(keepsProfilesInMemory: usesIsolatedLaunch), isDefault: true)
+        let webKit = WebKitEngineBinding(keepsProfilesInMemory: usesIsolatedLaunch)
+        core.engines.register(webKit, isDefault: true)
         // The core's device store keeps what an older release kept in its
         // defaults, carried once; the link preferences come first, since every
         // window's store reads them.
@@ -130,6 +131,9 @@ private final class BrowserMobileApplication {
         _ = try? core.send(legacyDevice.preferences)
         BrowserDefaultPageZoomStore.configure(core: core)
         let browser = try BrowserStore.production(core: core, launchEnvironment: launchEnvironment)
+        #if SLICCY
+            SliccySessionCookies.keep(for: webKit, opening: browser, in: launchEnvironment)
+        #endif
         // The search catalog carries the engines the Spaces chose before the
         // device kept one, so it restores once the stored session is open.
         BrowserSearchCatalog.restore(into: core)

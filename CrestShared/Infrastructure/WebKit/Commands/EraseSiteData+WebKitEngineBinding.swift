@@ -10,13 +10,14 @@ extension EraseSiteData {
         let store = binding.existingStore(for: profileID, ephemeral: ephemeral)
         let pages = binding.pages.values.compactMap(\.value).filter { $0.profileID == profileID }
         Task { [weak binding] in
-            let erased: Bool
-            if let store = await store() {
-                erased = await BrowserWebsiteDataStore.clearSites(hosts, categories, in: store)
+            let clear: @MainActor () async -> Bool = {
+                guard let store = await store() else { return true }
+                let erased = await BrowserWebsiteDataStore.clearSites(hosts, categories, in: store)
                 if !store.isPersistent, categories.contains(.siteData) { await unregisterServiceWorkers(in: pages) }
-            } else {
-                erased = true
+                return erased
             }
+            let erased =
+                if let binding { await binding.erasing(categories, of: profileID, clear) } else { await clear() }
             binding?.report(DataErased(erasureID: erasureID, erased: erased))
         }
     }

@@ -7,11 +7,14 @@ extension LoadPage {
     /// the core's `entryID` when it names one.
     @MainActor func perform(on binding: WebKitEngineBinding) {
         guard let address = URL(address: url), let page = binding.page(pageID) else { return }
-        page.engine.history.expectEntry(entryID)
-        if let offer = binding.offers.values.first(where: { $0.sourcePageID == pageID && $0.request.url == address }) {
-            page.load(offer.request)
-        } else {
-            page.load(address)
+        let offer = binding.offers.values.first { $0.sourcePageID == pageID && $0.request.url == address }
+        page.whenStoreIsReady { page in
+            page.engine.history.expectEntry(entryID)
+            if let offer {
+                page.load(offer.request)
+            } else {
+                page.load(address)
+            }
         }
     }
 }

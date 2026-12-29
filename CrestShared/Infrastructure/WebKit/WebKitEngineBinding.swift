@@ -117,6 +117,9 @@ final class WebKitEngineBinding: EngineBinding {
     /// iPhone or iPad forgets the pictures of those tabs' pages then; the Mac
     /// keeps none and sets nothing here.
     var siteDataCleared: (@MainActor (_ profileID: UUID, _ hosts: [String]?) -> Void)?
+    /// Brings back the session cookies of profiles on disk, in an app that
+    /// keeps them.
+    var sessionCookies: (any WebKitSessionCookieKeeping)?
     /// What the binding's downloads time their waits by.
     private let clock: any Clock<Duration>
 
@@ -366,6 +369,7 @@ final class WebKitEngineBinding: EngineBinding {
         if let store = liveStores[profileID]?.value { return store }
         let store = BrowserWebsiteDataStore.persistent(forProfile: profileID)
         liveStores[profileID] = WeakStore(value: store)
+        sessionCookies?.storeOpened(store, forProfile: profileID)
         return store
     }
 
@@ -410,13 +414,29 @@ final class WebKitEngineBinding: EngineBinding {
     /// The store the profile's pages use now, or for one that keeps nothing
     /// in memory only, its store on disk once looked up, when it has one.
     /// Never creates a store the profile does not have.
-    func existingStore(for profileID: UUID, ephemeral: Bool) -> () async -> WKWebsiteDataStore? {
-        let live = memoryStores[profileID] ?? liveStores[profileID]?.value
+    func existingStore(for profileID: UUID, ephemeral: Bool) -> @MainActor () async -> WKWebsiteDataStore? {
+        var live = memoryStores[profileID] ?? liveStores[profileID]?.value
+        // Cookies kept for the profile belong to its data, so its store opens
+        // and takes them back first.
+        if live == nil, !ephemeral, !keepsProfilesInMemory,
+            sessionCookies?.keepsCookies(forProfile: profileID) == true
+        {
+            live = store(forProfile: profileID, isPrivate: false)
+        }
         let looksOnDisk = live == nil && !ephemeral && !keepsProfilesInMemory
-        return {
+        return { [live] in
             if let live { return live }
             return looksOnDisk ? await Self.storeOnDisk(for: profileID) : nil
         }
+    }
+
+    /// Runs `erase`, which clears `categories` from the profile's store, so
+    /// that session cookies kept for it go with its site data.
+    func erasing<Answer>(
+        _ categories: [BrowsingDataCategory], of profileID: UUID, _ erase: @MainActor () async -> Answer
+    ) async -> Answer {
+        guard categories.contains(.siteData), let sessionCookies else { return await erase() }
+        return await sessionCookies.clearing(profile: profileID, erase)
     }
 
     /// The profile's store on disk, when it has one.
