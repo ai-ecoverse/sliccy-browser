@@ -134,9 +134,10 @@ private final class BrowserMobileApplication {
         #if CREST_REVIEW_BUILD
             BrowserLaunchEnvironment.applyReviewBuildDefaults(persistenceID: "core-native-ui-review")
         #endif
+        // An iPad and an Apple Vision Pro show several windows, an iPhone one.
         return BrowserLaunchLibrary(
             launchEnvironment: BrowserLaunchEnvironment.current,
-            opensSeveralWindows: UIDevice.current.userInterfaceIdiom == .pad)
+            opensSeveralWindows: UIDevice.current.userInterfaceIdiom != .phone)
     }
 
     init(opened: CrestCore.Opened) throws {
