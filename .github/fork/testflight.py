@@ -13,6 +13,7 @@
         prints the build's What to Test: the public release-note entries for
         the platform that HEAD has and COMMIT, the previous TestFlight
         build, lacked; without COMMIT, the ones HEAD adds to its first parent.
+        The Mac's leave out MAC_LEFT_OUT, on what the Mac app doesn't have.
         Without such entries, TITLE, the merged pull request's title, or else
         HEAD's subject
     testflight.py distribute --build B [--platform ios|visionos|macos]
@@ -73,6 +74,10 @@ LOCALE = "en-US"
 # Apple accepts tokens for at most 20 minutes.
 TOKEN_LIFETIME = 15 * 60
 POLL_INTERVAL = 30
+# How long a build App Store Connect lists as processed may still be unknown to
+# the TestFlight groups. Two builds refused at first were taken within
+# eight minutes.
+NEW_BUILD_TIMEOUT = 10 * 60
 # App Store Connect keeps at most 4,000 characters of What to Test.
 WHAT_TO_TEST_LIMIT = 4000
 # The platforms the app is on: the names the build scripts give them, and App
@@ -80,6 +85,24 @@ WHAT_TO_TEST_LIMIT = 4000
 PLATFORMS = {"ios": "IOS", "visionos": "VISION_OS", "macos": "MAC_OS"}
 # The release notes' name for each platform's app.
 NOTES_PLATFORMS = {"ios": "ios", "visionos": "ios", "macos": "mac"}
+# Entries for the Mac on what Sliccy Browser for Mac leaves out, which
+# Fork/Sliccy/README.md lists. Merging an upstream release adds its own here.
+MAC_LEFT_OUT = frozenset({
+    # Agents reach Crest through its helper, crest-browser.
+    "agent-snapshot-unboxed-wrappers",
+    "agents-run-crest-commands",
+    # Crest's Picture in Picture window.
+    "pip-minimize-and-pause-on-close-setting",
+    "pip-mute-button",
+    # A second engine, and the extensions only Chromium runs.
+    "extension-menu-closes-side-panel",
+    "extension-notification-names",
+    "extension-notifications-ask-macos",
+    "jiohotstar-opens-in-webkit",
+    "reload-keeps-the-engine",
+    # Crest's What's New page after an update.
+    "open-whats-new-after-update-setting",
+})
 CATEGORY_HEADINGS = (("new", "New"), ("improved", "Improved"), ("fixed", "Fixed"))
 # What to Test is plain text, so release-note markup (bold, code and links)
 # gives way to its words.
@@ -303,9 +326,18 @@ class AppStoreConnect:
             print(f"Would add {build.label} to {group_name}.")
             return
         # The build's side of the relationship: the group's side answers 404
-        # for a build processed moments ago.
+        # for a build processed moments ago. This side can too, for minutes.
         body = {"data": [{"type": "betaGroups", "id": group}]}
-        self.request("POST", f"/v1/builds/{build.identifier}/relationships/betaGroups", body=body)
+        deadline = time.monotonic() + NEW_BUILD_TIMEOUT
+        while True:
+            try:
+                self.request("POST", f"/v1/builds/{build.identifier}/relationships/betaGroups", body=body)
+                break
+            except RequestRefused as error:
+                if error.status != 404 or time.monotonic() >= deadline:
+                    raise
+            print(f"App Store Connect can't add {build.label} to {group_name} yet; trying again.", flush=True)
+            time.sleep(POLL_INTERVAL)
         print(f"Added {build.label} to {group_name}.")
 
     def submit_for_review(self, build: Build, group_name: str, timeout: float, dry_run: bool) -> None:
@@ -366,6 +398,7 @@ def changes_since(since: Optional[str], platform: str) -> list[ReleaseNoteEntry]
         entry
         for identifier, entry in catalog.entries.items()
         if identifier not in published and entry.is_public and entry.reaches(NOTES_PLATFORMS[platform])
+        and not (platform == "macos" and identifier in MAC_LEFT_OUT)
     ]
 
 

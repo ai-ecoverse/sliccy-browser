@@ -337,7 +337,9 @@ another or fails with it.
    account on the team, who get the build at once; Public's testers get it when
    Apple approves it. The Vision Pro app is the iPhone and iPad app built for
    visionOS, so both get the same notes; a note about Vision Pro alone says so.
-   The Mac build gets the notes that reach the Mac.
+   The Mac build gets the notes that reach the Mac, without those `MAC_LEFT_OUT`
+   names in `testflight.py`, on what the Mac app leaves out. Merging an upstream
+   release adds its own to that list.
    Apple reviews one build of a platform's version at a time: while another
    waits for review, the build stays in Public as Ready to Submit and the run
    still succeeds. Submit it in App Store Connect once that review ends.
