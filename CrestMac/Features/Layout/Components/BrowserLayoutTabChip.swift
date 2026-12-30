@@ -49,6 +49,8 @@ struct BrowserLayoutTabChip: View {
     @State private var isConfirmingDeletion = false
     /// What the chip's menu is changing of the tab or folder, in a popover.
     @State private var editedField: BrowserLayoutChipEdits.Field?
+    /// The saved address the chip's menu asked to edit, or nil.
+    @State private var addressEdit: BrowserSavedAddressEditPopover.Request?
     /// Where the chip stands, which a folder's popover opens from toward the
     /// window's free room.
     @State private var opening = BrowserLayoutAnchor()
@@ -103,6 +105,11 @@ struct BrowserLayoutTabChip: View {
             BrowserLayoutFolderList(model: model, space: space, folderID: row.id) { showsFolder = false }
         }
         .modifier(BrowserLayoutChipEditor(edits: edits, field: shownField, anchor: opening))
+        .modifier(
+            BrowserSavedAddressEditPopover(tabID: row.id, request: $addressEdit, macArrowEdge: opening.openingEdge) {
+                model.browser.setSavedAddress($0, for: row.id, matching: assignment)
+            }
+        )
         .onHover { isHovering = $0 }
         .modifier(BrowserPlatformRowAuxiliaryClickModifier(perform: middleClick))
         .contextMenu { menu }
@@ -135,7 +142,8 @@ struct BrowserLayoutTabChip: View {
                 BrowserSidebarMenu(
                     subject: .tab(row.id), context: context, assignment: assignment,
                     editing: BrowserSidebarMenuEditing(
-                        rename: { editedField = .name }, changeIcon: { editedField = .icon }))
+                        rename: { editedField = .name }, changeIcon: { editedField = .icon },
+                        editAddress: { [tabID = row.id] in addressEdit = .init(tabID: tabID, address: $0) }))
             }
         }
     }

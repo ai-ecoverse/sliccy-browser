@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "find-over-full-screen-page",
+      "category": "fixed",
+      "message": "Find in Page shows and takes what you type while a video or another part of a page fills the screen.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "page-keyboard-after-customize-layout",
+      "category": "fixed",
+      "message": "The page takes the keyboard again when Customize Layout closes, without a click first.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "page-corners-under-hiding-top-bar",
+      "category": "fixed",
+      "message": "The page’s top corners curve smoothly into its sides while a hidden top bar is showing.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

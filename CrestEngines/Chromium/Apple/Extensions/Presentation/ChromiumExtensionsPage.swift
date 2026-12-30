@@ -57,7 +57,7 @@ struct ChromiumExtensionsPage: View {
     private func presentMenu(_ action: BrowserExtensionActionPresentation, anchor: BrowserExtensionPopupAnchor?) {
         store.presentMenu(
             action, space: space.identity, anchor: anchor,
-            openSidePanel: BrowserExtensionSidePanelHost.opener(action, page: page, host: sidePanel),
+            sidePanel: BrowserExtensionSidePanelHost.menuOffer(action, page: page, host: sidePanel),
             closeSource: dismiss)
     }
 

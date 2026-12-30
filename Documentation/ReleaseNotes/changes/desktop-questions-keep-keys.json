@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "desktop-questions-keep-keys",
+      "category": "fixed",
+      "message": "Escape on a question over a Peek now answers the question and leaves the Peek open. A question gets the keyboard back when you return to its Space, and no longer covers a Quick Window's Minimize, Maximize and Close buttons.",
+      "platforms": [
+        "windows",
+        "linux"
+      ]
+    }
+  ]
+}

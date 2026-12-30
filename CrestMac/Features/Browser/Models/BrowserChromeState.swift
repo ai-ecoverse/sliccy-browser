@@ -60,6 +60,10 @@ final class BrowserChromeState {
         set { publish(newValue, into: \.commandPaletteModeStorage, as: \.commandPaletteMode) }
     }
     @ObservationIgnored private var commandPaletteModeStorage: BrowserCommandPaletteMode?
+    let addressEdit = BrowserAddressEdit()
+    /// The palette the window opened last, which Open Location reaches while
+    /// it edits an address.
+    @ObservationIgnored weak var openPalette: BrowserCommandPaletteModel?
     /// Where the address field stands in a bar of the window.
     let addressFieldPlace = BrowserLayoutFieldPlace()
     /// Whether the palette was opened at the address field in its bar, rather
@@ -256,14 +260,16 @@ final class BrowserChromeState {
         open(.editLocation(address))
     }
 
-    /// Edits `address`, or puts the editor away when it is already showing,
-    /// as pressing Open Location's keys again does.
-    func toggleLocation(_ address: String) {
-        if isEditingLocation {
-            dismissCommandPalette()
-        } else {
+    /// Edits `address`. An address already open stays open, and its field
+    /// takes the keyboard with everything in it selected, as Open Location's
+    /// keys do in other browsers.
+    func editLocation(_ address: String) {
+        guard isEditingLocation else {
             openLocation(address)
+            return
         }
+        addressEdit.reopen()
+        openPalette?.selectForEditing?()
     }
 
     func presentCommandPalette() {
@@ -307,7 +313,7 @@ final class BrowserChromeState {
     }
 
     func dismissCommandPalette() {
-        BrowserCommandPaletteTypeahead.release()
+        BrowserCommandPaletteTypeahead.release(ignoringEdits: addressEdit.isOpening)
         commandPaletteMode = nil
     }
 

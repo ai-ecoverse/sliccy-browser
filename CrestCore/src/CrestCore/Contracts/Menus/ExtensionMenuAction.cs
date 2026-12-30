@@ -16,6 +16,10 @@ public sealed class ExtensionMenuAction {
     public static readonly ExtensionMenuAction OpenSidePanel = Requesting(name: "openSidePanel", MenuLabel.OpenSidePanel,
         symbol: "sidebar.right", subject => new OpenExtensionSidePanel(subject.SpaceId, subject.ExtensionId));
 
+    /// Closes the extension's side panel, in the place of the row that opens it.
+    public static readonly ExtensionMenuAction CloseSidePanel = Requesting(name: "closeSidePanel", MenuLabel.CloseSidePanel,
+        symbol: "sidebar.right", subject => new CloseExtensionSidePanel(subject.SpaceId, subject.ExtensionId));
+
     /// Opens the extension's own settings page, while it is on.
     public static readonly ExtensionMenuAction ExtensionSettings = Opening(name: "extensionSettings", MenuLabel.ExtensionSettings,
         symbol: "gearshape", subject => subject.Record!.OptionsUrl!,
@@ -57,7 +61,7 @@ public sealed class ExtensionMenuAction {
 
     public static IReadOnlyList<ExtensionMenuAction> All { get; } = [
         OpenSidePanel, ExtensionSettings, PinToToolbar, UnpinFromToolbar, DisableExtension, EnableExtension, ManageExtension,
-        ManageExtensions, ViewOnChromeWebStore, RemoveExtension
+        ManageExtensions, ViewOnChromeWebStore, RemoveExtension, CloseSidePanel
     ];
 
     #endregion

@@ -166,6 +166,10 @@ public sealed class SettingsItem {
     public static readonly SettingsItem ReleaseNotes = new(name: "releaseNotes", title: "What's New",
         accessibilityIdentifier: "about-whats-new-link");
 
+    /// Whether the first window of a launch that follows an update opens the release's notes.
+    public static readonly SettingsItem OpensReleaseNotesAfterUpdate = new(name: "opensReleaseNotesAfterUpdate",
+        title: "Open What's New after an update", accessibilityIdentifier: "open-whats-new-after-update");
+
     /// The link to Crest's Reddit community.
     public static readonly SettingsItem ShareFeedback = new(name: "shareFeedback", title: "Share Feedback on r/CrestBrowser",
         accessibilityIdentifier: "about-feedback-link");
@@ -632,7 +636,8 @@ public sealed class SettingsItem {
         KeepsDownloadRecords, SystemPermissions, SpacePrivacyLinks, ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions,
         ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying, AnimatesTabSelection,
         LinkTabPosition, FillsClosedDisplay, ShowsClockOnClosedDisplay, HidesBarWhileScrolling, CardsTakeFoldedHalf,
-        WindowLayout, HidesTitleBar, PausesVideoOnPictureInPictureClose, ReopensLoadedTabs
+        WindowLayout, HidesTitleBar, PausesVideoOnPictureInPictureClose, ReopensLoadedTabs,
+        OpensReleaseNotesAfterUpdate
     ];
 
     #endregion

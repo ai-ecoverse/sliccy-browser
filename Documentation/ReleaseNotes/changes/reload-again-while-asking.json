@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "reload-again-while-asking",
+      "category": "fixed",
+      "message": "On iPhone and iPad, Reload and Stop leave a question about sending a form again or leaving a page open, so its answer still works.",
+      "platforms": ["ios"]
+    }
+  ]
+}

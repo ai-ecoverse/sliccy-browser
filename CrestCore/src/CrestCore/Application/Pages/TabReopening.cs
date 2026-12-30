@@ -101,6 +101,10 @@ internal sealed class TabReopening {
         ready.Add(windowId);
     }
 
+    /// Whether the window `windowId` waits for its launch to say what it opens
+    /// with, so that no page opens for a tab the launch then leaves.
+    internal bool AwaitsLaunch(Guid windowId) => begun && !settled && expected.Contains(windowId) && !ready.Contains(windowId);
+
     /// Only the tabs the windows show load, so any other the person opens
     /// later is their doing. A window still to come has its say then.
     private void StopBehind(Guid windowId) {

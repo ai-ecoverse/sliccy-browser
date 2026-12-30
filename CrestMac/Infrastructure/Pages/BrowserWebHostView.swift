@@ -471,6 +471,12 @@ final class BrowserWebHostView: NSView {
         }
     }
 
+    /// Lets the page take the keyboard from the press about to reach it, even
+    /// while a page SwiftUI just drew again may not take it by itself.
+    func takeFocusFromPress() {
+        focusRestoration?.endPresentationFocusProtection()
+    }
+
     /// Whether the window's keyboard is in this host's page.
     private var pageHoldsKeyboard: Bool {
         guard let hostedWebView, let responder = window?.firstResponder as? NSView else { return false }
@@ -525,12 +531,17 @@ final class BrowserWebHostView: NSView {
     /// inside it, such as the engine's content view or an inspector docked
     /// beside the page, rather than one of Crest's.
     static func isPageContent(_ responder: NSResponder?) -> Bool {
+        host(ofPageContent: responder) != nil
+    }
+
+    /// The host showing the page `responder` belongs to, when it is a page's.
+    static func host(ofPageContent responder: NSResponder?) -> BrowserWebHostView? {
         var view = responder as? NSView
         while let current = view, let superview = current.superview {
-            if let host = superview as? BrowserWebHostView { return host.hostedWebView === current }
+            if let host = superview as? BrowserWebHostView { return host.hostedWebView === current ? host : nil }
             view = superview
         }
-        return false
+        return nil
     }
 
     override func keyDown(with event: NSEvent) {

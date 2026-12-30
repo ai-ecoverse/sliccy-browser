@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "typing-with-many-saved-tabs",
+      "category": "fixed",
+      "message": "Typing on a page no longer lags when you use several extensions or have hundreds of saved tabs.",
+      "platforms": ["mac"]
+    }
+  ]
+}

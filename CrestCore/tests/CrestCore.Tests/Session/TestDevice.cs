@@ -32,6 +32,9 @@ internal sealed class TestDevice : IDisposable {
     /// The session of the workspace the device was made for.
     public NativeSessionAuthority Authority => app.Workspace(Workspace);
 
+    /// The pages open in every window.
+    public IReadOnlyCollection<Page> Pages => app.Pages.All;
+
     /// The time the device's core stamps session intents with.
     public TestClock Clock { get; } = new(DateTimeOffset.UtcNow);
 
@@ -106,12 +109,19 @@ internal sealed class TestDevice : IDisposable {
     /// Window or Peek when `tab` is null, whose engine shows `snapshot`.
     public Guid ShowPage(Guid window, Guid space, Guid? tab, PageSnapshot snapshot) {
         engine ??= Register();
-        var page = Guid.NewGuid();
-        Send(new OpenPage(page, Workspace, space, tab, window));
+        var page = tab is { } shown && app.Pages.PageForTab(Workspace, window, shown) is { } open ? open.Id : Guid.NewGuid();
+        if (app.Pages.All.All(open => open.Id != page)) Send(new OpenPage(page, Workspace, space, tab, window));
         app.Report(engine, new PageCreated(page));
         app.Report(engine, new PageStateChanged(page, snapshot));
         Record(app.Drain());
         return page;
+    }
+
+    /// Lets go of every page `tab` has, or only `window`'s, as unloading it
+    /// does; a tab no window shows then stays without one.
+    public void Unload(Guid tab, Guid? window = null) {
+        foreach (var page in app.Pages.All.Where(page => page.TabId == tab && (window is null || page.WindowId == window)).ToArray())
+            Send(new ReleasePage(page.Id, KeepsState: false));
     }
 
     public IReadOnlyList<Change> Send(Intent intent) {

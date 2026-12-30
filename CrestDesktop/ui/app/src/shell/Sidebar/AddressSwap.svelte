@@ -14,14 +14,19 @@
      * once a page is live, pops the same way: `shows` says whether it has
      * anything to show.
      */
-    let { swap, shows, children }: { swap: string | null; shows: boolean; children?: Snippet<[string]> } = $props();
+    let {
+        swap,
+        shows,
+        children,
+        inert = false,
+    }: { swap: string | null; shows: boolean; children?: Snippet<[string]>; inert?: boolean } = $props();
 
     // Under Reduce Motion the parts change at once.
     const instant = { duration: 0 } as const;
 </script>
 
 <!-- Keep the slot until its control fades so the address cannot take its click. -->
-<span class="address-swap-slot">
+<span class="address-swap-slot" {inert}>
     {#each shows ? [swap ?? "prompt"] : [] as key (key)}
         <span
             class="address-swap"

@@ -29,12 +29,15 @@ struct BrowserSidebarAddressFieldSurface: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     @Environment(\.spaceChromeAccent) private var spaceAccent
+    @Environment(\.browserAddressEdit) private var addressEdit
     @Environment(\.browserAddressFieldDrawsSurface) private var drawsSurface
 
     private var appearance: AddressAppearanceModel { BrowserDeviceAppearanceStore.shared.address }
     private var accent: Color {
         appearance.color?.color ?? spaceAccent ?? (ownAccent ?? SpaceBranding.fallbackColor).color
     }
+
+    private var editingInPlace: Bool { isEditing && addressEdit != nil }
 
     private var fieldShape: RoundedRectangle {
         RoundedRectangle(cornerRadius: BrowserSidebarMetrics.layerCornerRadius(), style: .continuous)
@@ -51,6 +54,13 @@ struct BrowserSidebarAddressFieldSurface: ViewModifier {
         .background {
             if drawsSurface {
                 activating(layers)
+                    .opacity(editingInPlace ? 0 : 1)
+                if let addressEdit {
+                    let joined = editingInPlace && addressEdit.showsResults && !addressEdit.isCollapsing
+                    BrowserAddressEditSurface(extensionBelow: joined ? addressEdit.resultsHeight : 0, accent: accent)
+                        .opacity(editingInPlace ? 1 : 0)
+                        .allowsHitTesting(false)
+                }
             }
         }
         .overlay {
@@ -66,7 +76,7 @@ struct BrowserSidebarAddressFieldSurface: ViewModifier {
                 // The ring is drawn over the field's edge; a click there is
                 // the surface's.
                 .allowsHitTesting(false)
-                .opacity(drawsSurface ? 1 : 0)
+                .opacity(drawsSurface && !editingInPlace ? 1 : 0)
         }
     }
 

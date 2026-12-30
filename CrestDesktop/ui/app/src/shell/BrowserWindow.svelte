@@ -4,7 +4,7 @@
     import { LayoutEdge, type SpaceState } from "@crest/contracts";
 
     import SpaceBoard from "../library/SpaceBoard/SpaceBoard.svelte";
-    import { CommandPalette } from "../palette/CommandPalette";
+    import { AddressResults, CommandPalette } from "../palette/CommandPalette";
     import ArtworkCreditsSheet from "../spaces/ArtworkCreditsSheet.svelte";
     import SpaceAccessView from "../spaces/SpaceAccessView.svelte";
     import { SpaceContentStrip } from "../spaces/SpaceContentStrip";
@@ -90,6 +90,7 @@
         class:sidebar-reserved={layout.sidebarReserved}
         class:borderless={layout.appearance.isBorderless}
         class:page-fullscreen={layout.fullscreen.active}
+        class:address-aligns-left={layout.appearance.address.alignsLeft}
         class:layout-editing={model.layoutEditor.isPresented}
         class:space-board-presented={model.spaceBoard.isPresented}
         class:space-board-covered={model.spaceBoard.hidesWindow}
@@ -184,7 +185,7 @@
                             <!-- While the Space manager stands over the window, its questions, credits and notices show over it. -->
                             {#if !model.spaceBoard.isPresented}
                                 <ArtworkCreditsSheet questions={spaceQuestions} />
-                                {#if !windowPeek.peek}
+                                {#if !windowPeek.peek && !palette.model}
                                     <QuestionSheets questions={windowQuestions} />
                                 {/if}
                                 <Notices model={notices} />
@@ -240,7 +241,7 @@
                     peek={shownPeek}
                     spaces={projection.spaces}
                     hidden={!windowPeek.isShown}
-                    blocked={!!windowQuestions.current}
+                    blocked={!!windowQuestions.current && !palette.model}
                     guestCommitted={windowPeek.hasCommitted(shownPeek.pageId)}
                     painted={windowPeek.hasPainted(shownPeek.pageId)}
                     onClose={() => windowPeek.closeFromPointer()}
@@ -249,7 +250,7 @@
                     exit={windowPeek}
                 />
             {/each}
-            {#if windowPeek.peek && !model.spaceBoard.isPresented}
+            {#if windowPeek.peek && !palette.model && !model.spaceBoard.isPresented}
                 <!-- A window question must take input over the live Peek. -->
                 <div class="page-row-overlay">
                     <QuestionSheets questions={windowQuestions} />
@@ -269,7 +270,14 @@
         <!-- The sidebar's edge comes after the page area, whose margin moves the
          window: Chromium lays each box's drag area over those before it. -->
         <div bind:this={layout.edgeHost} class="sidebar-edge-host"></div>
-        {#if palette.model}
+        {#if palette.morph.edit}
+            <AddressResults
+                edit={palette.morph.edit}
+                morph={palette.morph}
+                bindings={model.bindings}
+                tabs={space.tabs}
+            />
+        {:else if palette.model}
             {@const bindings = model.currentBindings}
             <CommandPalette model={palette.model} morph={palette.morph} bindings={bindings ?? []} tabs={space.tabs} />
         {/if}
@@ -301,6 +309,12 @@
             onkeydown={(event) => recentTabs.keyDown(event)}
             onfocusout={() => recentTabs.lostKeys()}
         ></div>
+        {#if palette.model && !model.spaceBoard.isPresented}
+            <!-- A window question must take input over the open address field too. -->
+            <div class="window-dialog-layer over-palette">
+                <QuestionSheets questions={windowQuestions} />
+            </div>
+        {/if}
         <ExtensionReviewLayer {session} />
         <!-- The title bar comes last: Chromium lays each box's drag area over
          those before it and doesn't clip them to scrolling, so a page or

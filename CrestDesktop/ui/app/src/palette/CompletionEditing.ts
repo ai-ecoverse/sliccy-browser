@@ -34,6 +34,11 @@ export class CompletionEditing {
         return !this.composing && this.selectionStart === this.text.length && this.selectionEnd === this.text.length;
     }
 
+    /** Whether the whole text is selected, as it is until a person clicks or types in it. */
+    public get selectsAll(): boolean {
+        return !this.composing && this.selectionStart === 0 && this.selectionEnd === this.text.length;
+    }
+
     // #endregion
 
     // #region Constructors

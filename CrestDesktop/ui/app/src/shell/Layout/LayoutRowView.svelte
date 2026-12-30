@@ -26,6 +26,7 @@
             return pieces;
         },
     });
+    const { flyout } = folds;
     const run = new LayoutButtonRun({
         get all() {
             return LayoutItems.pieces(row.items);
@@ -47,19 +48,19 @@
             role={glyphs.toolbar}
             className="layout-row-more"
             hasPopup="dialog"
-            pressed={folds.anchor !== null}
-            onClick={(button) => folds.toggle(button)}
+            pressed={flyout.anchor !== null}
+            onClick={(button) => flyout.toggle(button)}
         />
-        {#if folds.anchor}
+        {#if flyout.anchor}
             <Popover
-                anchor={folds.anchor}
+                anchor={flyout.anchor}
                 label="More"
                 edge="bottom"
-                ignore={folds.button}
+                ignore={flyout.button}
                 className="layout-row-folded"
-                onClose={() => folds.close()}
+                onClose={() => flyout.close()}
             >
-                <div class="layout-row">
+                <div class="layout-row" {@attach flyout.contents()}>
                     {#each folds.folded as piece (piece.id)}
                         <LayoutPieceView {piece} form={LayoutForm.row} {pieces} />
                     {/each}

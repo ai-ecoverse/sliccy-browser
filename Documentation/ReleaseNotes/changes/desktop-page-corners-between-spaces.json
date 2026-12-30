@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-page-corners-between-spaces",
+      "category": "fixed",
+      "message": "The page keeps its rounded corners and border while you swipe between Spaces, and the pages move beneath them.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

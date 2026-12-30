@@ -24,6 +24,8 @@ struct BrowserLayoutSplitSegment: View {
     @State private var isHoveringClose = false
     /// What the segment's menu is changing of its tab, in a popover.
     @State private var editedField: BrowserLayoutChipEdits.Field?
+    /// The saved address the segment's menu asked to edit, or nil.
+    @State private var addressEdit: BrowserSavedAddressEditPopover.Request?
     /// Where the segment stands, which its popovers open from.
     @State private var opening = BrowserLayoutAnchor()
 
@@ -76,6 +78,11 @@ struct BrowserLayoutSplitSegment: View {
             BrowserLayoutChipEditor(
                 edits: .tab(tab, in: space, of: model.browser), field: $editedField, anchor: opening)
         )
+        .modifier(
+            BrowserSavedAddressEditPopover(tabID: tab.id, request: $addressEdit, macArrowEdge: opening.openingEdge) {
+                model.browser.setSavedAddress($0, for: tab.id, matching: BrowserSpaceRuntimeAssignment(space: space))
+            }
+        )
         .modifier(BrowserPlatformRowAuxiliaryClickModifier(perform: dismissFromMiddleClick))
         .contextMenu { menu(context) }
         .accessibilityLabel(Text(verbatim: title))
@@ -111,7 +118,8 @@ struct BrowserLayoutSplitSegment: View {
             BrowserSidebarMenu(
                 subject: .tab(tab.id), context: context, assignment: BrowserSpaceRuntimeAssignment(space: space),
                 editing: BrowserSidebarMenuEditing(
-                    rename: { editedField = .name }, changeIcon: { editedField = .icon }))
+                    rename: { editedField = .name }, changeIcon: { editedField = .icon },
+                    editAddress: { [tabID = tab.id] in addressEdit = .init(tabID: tabID, address: $0) }))
         }
     }
 

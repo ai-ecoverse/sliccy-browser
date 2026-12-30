@@ -45,8 +45,14 @@ enum CrestMotion {
     static let palette = DesignMotion.palette.animation
     static let paletteOpening = DesignMotion.paletteOpening.animation
     static let recovery = DesignMotion.recovery.animation
-    static let reloadTurnOut = DesignMotion.reloadTurnOut.animation
-    static let reloadTurnIn = DesignMotion.reloadTurnIn.animation
+    static let stopSettle = DesignMotion.stopSettle.animation
+    static let lateStopTurn = DesignMotionEase.easeOut.animation(duration: DesignMotion.stopSettle.duration)
+    static let lateReloadFade = DesignMotionEase.easeOut.animation(duration: DesignMotion.surface.duration)
+    private static let reloadFinishDuration = seconds(DesignMotion.reloadFinishMilliseconds)
+    // Match angular velocity where the arrow enters its last quarter-turn.
+    static let reloadTurn = Animation.timingCurve(
+        0.33, 0, 0.67, 0.72, duration: DesignMotion.reloadTurn.duration - reloadFinishDuration)
+    static let reloadFinish = Animation.timingCurve(0.33, 0.60, 0.67, 1, duration: reloadFinishDuration)
     static let loadingProgress = DesignMotion.loadingProgress.animation
     static let feedbackPresentation = DesignMotion.feedbackPresentation.animation
     static let dismissal = DesignMotion.dismissal.animation
@@ -76,6 +82,9 @@ enum CrestMotion {
     static let sidebarDockAttachment = DesignMotion.sidebarDockAttachment.animation
     static let sidebarRetreat = DesignMotion.sidebarRetreat.animation
     static let spaceSwipe = DesignMotion.spaceSwipe.animation
+    static let addressEdit = DesignMotion.addressEdit.animation
+    static let leftAddressEdit = addressEdit.speed(DesignMotion.leftAddressEditSpeed)
+    static let addressResultsDismissal = dismissal.speed(DesignMotion.addressResultsDismissalSpeed)
     static let addressSwap = DesignMotion.addressSwap.animation
     static let addressSwapOut = DesignMotion.addressSwapOut.animation
     static let addressSwapIn = DesignMotion.addressSwapIn.animation
@@ -157,7 +166,6 @@ enum CrestMotion {
     static let stopSymbolDelay = Duration.milliseconds(DesignMotion.stopSymbolDelayMilliseconds)
     static let reloadPressRest = Duration.milliseconds(DesignMotion.reloadPressRestMilliseconds)
     static let loadingCueDelay = Duration.milliseconds(DesignMotion.pageLoadingCueMilliseconds)
-    static let reloadFeedbackPhaseDuration = Duration.milliseconds(DesignMotion.reloadTurnOut.durationMilliseconds)
 
     // MARK: - Actions - Playing
 

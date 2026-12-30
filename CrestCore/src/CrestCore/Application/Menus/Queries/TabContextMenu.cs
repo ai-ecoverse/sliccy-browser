@@ -82,6 +82,7 @@ public sealed record TabContextMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceI
             return;
         }
         menu.Submenu(MenuLabel.EditTab, "pencil", edit => edit
+            .Add(TabMenuAction.EditUrl.Row(subject))
             .Add(TabMenuAction.ReplaceWithCurrentUrl.Row(subject))
             .Add(TabMenuAction.ReturnToSavedUrl.Row(subject))
             .Separator()

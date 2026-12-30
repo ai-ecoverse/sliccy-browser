@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "peek-open-in-background-on-handhelds",
+      "category": "new",
+      "message": "Keep a Peek for later on iPhone and iPad: choose Open in Background from its … menu, or hold Open In until it says Open in Background and let go. You stay on the page you were reading. Thanks to Jacob Kjellerstedt (@kjellerstedt).",
+      "platforms": ["ios"]
+    },
+    {
+      "id": "peek-open-in-background-on-mac",
+      "category": "new",
+      "message": "On the Mac, Peek's Open In now follows the same click as a link: with your new-tab key or the middle button it keeps the page in a background tab when links would open there, and says Open in Background while the key is held. Thanks to Jacob Kjellerstedt (@kjellerstedt).",
+      "platforms": ["mac"]
+    }
+  ]
+}

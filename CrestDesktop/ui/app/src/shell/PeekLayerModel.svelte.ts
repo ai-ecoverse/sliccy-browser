@@ -238,7 +238,7 @@ export class PeekLayerModel {
                 return this.layer.session.guests?.holdEscape(this.pageId, () => this.layer.onEscape());
         });
         $effect(() => {
-            if (this.layer.hidden || this.isPulling) return;
+            if (this.layer.hidden || this.layer.blocked || this.isPulling) return;
             const focus = this.isPromoting ? this.stack : this.content ? this.element : undefined;
             focus?.focus({ preventScroll: true });
         });

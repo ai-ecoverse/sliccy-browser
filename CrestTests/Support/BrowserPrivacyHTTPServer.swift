@@ -263,12 +263,15 @@ final class BrowserPrivacyHTTPServer: @unchecked Sendable {
         }
     }
 
+    /// One blue pixel. A PNG is kept as it came, so the icon needs no canvas,
+    /// which stays blank on a virtual Mac without graphics.
     private func iconResponse() -> (status: String, headers: String, body: Data) {
         (
-            "200 OK", "Content-Type: image/svg+xml\r\n",
+            "200 OK", "Content-Type: image/png\r\n",
             Data(
-                #"<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="blue"/></svg>"#
-                    .utf8)
+                base64Encoded:
+                    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mNgYPgPAAEDAQA2dBFAAAAAAElFTkSuQmCC"
+            )!
         )
     }
 }

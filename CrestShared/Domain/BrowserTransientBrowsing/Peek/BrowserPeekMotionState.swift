@@ -2,7 +2,11 @@ import Foundation
 
 /// Position and velocity use the source window's normalized content coordinates.
 struct BrowserPeekMotionState: Equatable, Sendable {
+    // MARK: - Static Variables
+
     static let initialScale = 0.08
+
+    // MARK: - Variables
 
     var origin: CGPoint
     var location: CGPoint
@@ -15,6 +19,8 @@ struct BrowserPeekMotionState: Equatable, Sendable {
     /// `location`, as a card closing back into its link does.
     var startsAtRest = false
 
+    // MARK: - Actions - Motion
+
     /// Clicks settle from the link without pull velocity or an activation threshold.
     static func opening(from source: BrowserPeekSourcePresentation?) -> Self {
         let source = BrowserPeekSourcePresentation.resolved(source)
@@ -22,19 +28,20 @@ struct BrowserPeekMotionState: Equatable, Sendable {
         return Self(origin: origin, location: origin, scale: initialScale, releasedAt: Date())
     }
 
-    /// A card closing from where it rests back into the link it grew out of,
-    /// on the spring it opened with, fading as it goes.
-    static func closing(from source: BrowserPeekSourcePresentation?) -> Self {
-        let source = BrowserPeekSourcePresentation.resolved(source)
-        let origin = CGPoint(x: source.normalizedTouchX, y: source.normalizedTouchY)
-        return Self(
-            origin: origin, location: origin, scale: 1, releasedAt: Date(), returnsToSource: true,
+    /// A card closing from where it rests into `point`, normalized against the
+    /// surface, on the spring it opened with, fading as it goes: back into its
+    /// link, or beyond the surface, such as into a sidebar row.
+    static func closing(into point: CGPoint) -> Self {
+        Self(
+            origin: point, location: point, scale: 1, releasedAt: Date(), returnsToSource: true,
             startsAtRest: true)
     }
 }
 
 /// Computes the shared motion state from normalized pointer or touch samples.
 struct BrowserPeekPullSession {
+    // MARK: - Types
+
     private enum Motion {
         static let minimumSampleInterval: TimeInterval = 0.001
         static let velocityExpirationInterval: TimeInterval = 0.12
@@ -45,8 +52,12 @@ struct BrowserPeekPullSession {
         static let cancellationRadialVelocity: CGFloat = -12
     }
 
+    // MARK: - Variables
+
     private(set) var state: BrowserPeekMotionState
     private var previousTime: TimeInterval
+
+    // MARK: - Initializers
 
     init(origin: CGPoint, location: CGPoint, size: CGSize, time: TimeInterval) {
         state = BrowserPeekMotionState(
@@ -54,6 +65,8 @@ struct BrowserPeekPullSession {
             scale: Self.scale(at: location, origin: origin, size: size))
         previousTime = time
     }
+
+    // MARK: - Actions - Pull
 
     mutating func move(to point: CGPoint, size: CGSize, time: TimeInterval) {
         let dt = time - previousTime

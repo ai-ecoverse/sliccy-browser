@@ -63,12 +63,13 @@ internal sealed record WindowSide(LayoutRegion Region, LayoutLength Width, Layou
     /// and `end` short of its bottom, giving a top bar the pieces `lends`
     /// whenever it hides. Its first row starts `headStart` in, past what the
     /// top bar holds in the window's corner, and gives the window's own
-    /// buttons `headEnd` of its width.
+    /// buttons `headEnd` of its width. Without one it `leavesTitleBand` empty,
+    /// or starts at the window's top.
     public LayoutEdgePlacement Placed(LayoutFrame window, double start, double end, IReadOnlyList<LayoutPiece> lends, double headStart,
-        double headEnd) =>
+        double headEnd, bool leavesTitleBand) =>
         new(Region.Edge, [.. Region.Items.OfType<LayoutRow>()], Lead: [], lends, Hides, IsConcealed,
             Region.Edge.Strip(window.Inset(top: start, bottom: end), Reach ?? DrawnWidth), Width, Reserve, Form,
-            Columns.Across(DrawnWidth).Facts, start, end, LeadWidth: 0, Parts, headStart, headEnd);
+            Columns.Across(DrawnWidth).Facts, start, end, LeadWidth: 0, Parts, headStart, headEnd, leavesTitleBand);
 
     private static bool IsSpacePiece(LayoutItem item) => item is LayoutPiece { Kind.IsPerSpace: true };
 

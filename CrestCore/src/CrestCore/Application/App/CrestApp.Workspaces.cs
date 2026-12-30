@@ -61,13 +61,22 @@ public sealed partial class CrestApp {
         return new([space], DefaultSpaceId: null, DisposableSeedMarker: null, SpaceDeletions: [], AppPreferences: null);
     }
 
+    /// Gives the tabs dragged into windows that keep nothing back to the Space
+    /// they came from, for a quit, which may close no workspace.
+    internal void ReturnVisitingTabs() {
+        if (storedSession is not { } owner) return;
+        foreach (var borrower in device.Borrowers(owner)) device.Attached(borrower)?.ReturnVisitingTabs(clock.Now);
+    }
+
     /// Closes a workspace and, first, every workspace that borrows from it:
+    /// the tabs that came from another workspace's Space go back to it,
     /// its session takes no edits, its pages go and their engines close what
     /// they hold, then its windows close, keeping their saved records, and its
     /// sync stops once its queued stages ran. The caller holds the lock.
     internal void Close(Guid workspaceId) {
         if (device.Attached(workspaceId) is not { } session) return;
         foreach (var borrower in device.Borrowers(session)) Close(borrower);
+        session.ReturnVisitingTabs(clock.Now);
         session.Close();
         var dropped = new ChangeFeed();
         pages.Drop(workspaceId, new CoreTurn(this, dropped));
@@ -133,7 +142,7 @@ public sealed partial class CrestApp {
         pages.RecoverShown(turn);
     }
 
-    /// Discards the borrowed workspace and its pages and window in one turn.
+    /// Closes the borrowed workspace with its pages and window in one turn.
     /// The native frame's identity also works before its interface mounts.
     internal void CloseBorrowedWindow(Guid windowId) {
         if (WindowWorkspace(windowId) is { Kind.OwnsSpaces: false } workspace) Close(workspace.WorkspaceId);

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "open-whats-new-after-update-setting",
+      "category": "new",
+      "message": "Choose whether Crest opens What's New after an update, with Open What's New after an update in Settings, About. It is on until you turn it off.",
+      "platforms": ["mac", "windows", "linux"]
+    }
+  ]
+}

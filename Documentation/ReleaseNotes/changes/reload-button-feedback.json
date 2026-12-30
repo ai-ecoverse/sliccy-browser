@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "reload-button-feedback",
+      "category": "improved",
+      "message": "The reload arrow spins once for quick reloads and smoothly turns into a stop button for longer ones. Thanks to Alex Bondarevskyi (@Alex-Bond)."
+    }
+  ]
+}

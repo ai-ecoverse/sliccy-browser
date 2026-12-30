@@ -148,6 +148,14 @@ internal sealed class Prompts(Device device, Pages pages) {
         turn.Issue(prompt.Engine, settlement);
     }
 
+    /// The person stays on the page that asked `prompt`, so the load it was
+    /// asked for never begins.
+    internal void Stay(Waiting prompt, ChangeFeed changes) {
+        if (Asking(prompt.PageId) is not { } page) return;
+        pages.Update(page, changes, page.Stay);
+        pages.KeepTab(page, changes);
+    }
+
     #endregion
 
     #region Actions - Routing
@@ -158,6 +166,12 @@ internal sealed class Prompts(Device device, Pages pages) {
         waiting.Where(entry => window.Lists(entry.Value))
             .Select(entry => (entry.Value.Arrival,
                 window.Route(entry.Key, entry.Value.Owner!, entry.Value.Address, entry.Value.Describe)));
+
+    /// Every prompt waiting, wherever its page is, each with its place among
+    /// every prompt asked.
+    internal IEnumerable<(long Arrival, WaitingQuestion Question)> Asked() =>
+        waiting.Select(entry => (entry.Value.Arrival, new WaitingQuestion(entry.Key, entry.Value.PageId, entry.Value.Owner?.WindowId,
+            entry.Value.Describe(PromptContext.Of(device, entry.Key, entry.Value.Owner, entry.Value.Address)), entry.Value.AsksToLeavePage)));
 
     internal bool HasBeforeUnload(Guid pageId) => waiting.Values.Any(prompt => prompt.PageId == pageId && prompt.AsksToLeavePage);
 

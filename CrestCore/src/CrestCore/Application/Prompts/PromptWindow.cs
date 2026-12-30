@@ -13,7 +13,8 @@ namespace CrestCore.Application;
 /// its page asks, and the browser window it opened beside does not. A question that belongs to the
 /// window, such as a download's or a review begun from Settings, is shown
 /// while the window shows its Space. Windows also lists its extension reviews
-/// across Spaces and the question from a page that is preparing to close. Other
+/// across Spaces and the question from a page that is preparing to close, and
+/// `EngineDownloads.Asks` lists what a download asks across Spaces there. Other
 /// hidden questions keep waiting and are listed again when the window shows them.
 internal sealed class PromptWindow {
     #region Variables

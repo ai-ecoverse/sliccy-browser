@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "edit-saved-tab-url",
+      "category": "new",
+      "message": "Edit Tab now has Edit URL, so you can type the address a pinned or saved tab returns to. Use it for pages that redirect as soon as they open, such as a link that starts a new meeting. Thanks to Dmitriy Markovskiy (@Markovskiy).",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

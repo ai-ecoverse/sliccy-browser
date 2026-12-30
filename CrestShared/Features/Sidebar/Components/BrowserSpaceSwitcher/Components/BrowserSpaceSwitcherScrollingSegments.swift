@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Touch keeps the capsule appearance, using the same progress-driven buttons
-/// and clear overflow controls as the compact desktop lane.
+/// and fading ends as the compact desktop lane.
 struct BrowserSpaceSwitcherScrollingSegments: View {
     // MARK: - Variables
 
@@ -22,14 +22,10 @@ struct BrowserSpaceSwitcherScrollingSegments: View {
             let scale = iconSizing.scale(
                 chosen: chosenIconScale, spaceCount: spaces.count, style: base, width: geometry.size.width)
             let style = base.scaled(by: scale)
-            let allocation = BrowserSpaceSwitcherCompactAllocation(
-                pickerViewportWidth: geometry.size.width,
-                pickerContentWidth: style.contentWidth(spaceCount: spaces.count),
-                overflowButtonWidth: style.overflowButtonWidth)
             BrowserSpaceSwitcherCompactPicker(
                 spaces: spaces, selectedSpaceID: selectedSpaceID,
                 reorderState: reorderState, metrics: metrics.scaled(by: scale), selectSpace: selectSpace,
-                allocation: allocation, style: style)
+                width: geometry.size.width, style: style)
         }
         .frame(
             height: CrestSpaceIconPickerStyle.touch.scaled(

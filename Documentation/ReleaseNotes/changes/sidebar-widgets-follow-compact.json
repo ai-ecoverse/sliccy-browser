@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-widgets-follow-compact",
+      "category": "fixed",
+      "message": "Setting the sidebar's widgets to Compact now shrinks them to one short row. Point at the row for its controls and an arrow back to the full card, which has an arrow to Compact.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "page-menus-from-the-core",
+      "category": "internal",
+      "message": "Crest's rows in a page's right-click menu, and a link's menu on iPhone and iPad, come from the shared core on Apple devices too.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    },
+    {
+      "id": "page-menu-split-says-why",
+      "category": "improved",
+      "message": "Opening a link in a split from a page's menu now says why when it can't.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

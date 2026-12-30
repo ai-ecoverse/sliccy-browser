@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "customize-layout-over-full-screen",
+      "category": "fixed",
+      "message": "Customize Layout takes the keyboard when a shortcut or the search opens it while a page fills the screen, so Esc closes it.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

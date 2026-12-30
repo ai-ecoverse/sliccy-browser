@@ -12,7 +12,7 @@ public static class NativeSyncMaterializer {
     #region Actions - Materialization
 
     internal static SessionState Materialize(SessionState session, SyncPreferences policy, IReadOnlyList<SyncSessionRecord> records,
-        DateTimeOffset now, SpaceAccessAuthority? access, IIdSource? closureIds = null) {
+        DateTimeOffset now, SpaceAccessAuthority? access, IIdSource? closureIds = null, IReadOnlySet<Guid>? away = null) {
         var owners = records.Where(record => record.Kind == SyncRecordKind.Folder).ToDictionary(record => record.Id, record => record.SpaceId);
         var emptied = records.Where(record => record.Payload is FolderPayload { IsEmptied: true }).Select(record => record.Id).ToHashSet();
         var deletedAt = records.Where(record => record.Kind == SyncRecordKind.Folder && record.Tombstone is not null)
@@ -32,7 +32,7 @@ public static class NativeSyncMaterializer {
             if (pending.Contains(remote.Id) && local is not null) { spaces.Add(local); continue; }
             var own = bySpace[remote.Id].ToArray();
             var folders = Folders(remote.Id, own, policy, local, owners, deleted, emptied);
-            var tabs = Tabs(remote.Id, own, policy, local, folders, owners, deletedAt);
+            var tabs = Tabs(remote.Id, own, policy, local, folders, owners, deletedAt, away);
             folders = Shown(folders, new FolderTree(folders).Holding(tabs), emptied);
             var archive = Archive(own, policy, local, tabs, closureIds);
             var history = History(own, policy, local);
@@ -194,15 +194,18 @@ public static class NativeSyncMaterializer {
     /// folder's nearest ancestor still here, dated a moment after the copy it
     /// came from was placed, or at the deletion for a copy never moved: its
     /// move wins over that copy, so the tab never comes to name a folder no
-    /// device holds, and over no move made since.
+    /// device holds, and over no move made since. A tab `away` names is open in
+    /// another workspace, so its record opens nothing here.
     private static List<TabState> Tabs(Guid space, IReadOnlyList<SyncSessionRecord> records, SyncPreferences policy, SpaceState? local,
-        IReadOnlyList<FolderState> folders, IReadOnlyDictionary<Guid, Guid> owners, IReadOnlyDictionary<Guid, DateTimeOffset> deletedAt) {
+        IReadOnlyList<FolderState> folders, IReadOnlyDictionary<Guid, Guid> owners, IReadOnlyDictionary<Guid, DateTimeOffset> deletedAt,
+        IReadOnlySet<Guid>? away) {
         var deleted = deletedAt.Keys.ToHashSet();
         var locals = local?.Tabs ?? [];
         var localOnly = locals.Select((tab, index) => (tab, index)).Where(item => !Portable(item.tab)).ToArray();
         var localOnlyIds = localOnly.Select(item => item.tab.Id).Concat((local?.ArchivedTabs ?? [])
             .Where(archived => !Portable(archived.Tab)).Select(archived => archived.Tab.Id)).ToHashSet();
-        var synced = Payloads<TabPayload>(records).Where(tab => Portable(tab) && !localOnlyIds.Contains(tab.Id) && policy.Includes(tab.Placement))
+        var synced = Payloads<TabPayload>(records).Where(tab => Portable(tab) && !localOnlyIds.Contains(tab.Id) && away?.Contains(tab.Id) != true
+                && policy.Includes(tab.Placement))
             .OrderBy(tab => tab.OrderToken, StringComparer.Ordinal).ThenBy(tab => tab.Id.ToString("D"), StringComparer.Ordinal)
             .OrderBy(tab => tab.Placement.Rank).ToArray();
         var syncedIds = synced.Select(tab => tab.Id).ToHashSet();

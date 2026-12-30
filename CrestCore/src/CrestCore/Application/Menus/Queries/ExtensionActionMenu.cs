@@ -4,17 +4,19 @@ namespace CrestCore.Contracts;
 
 /// The menu of an extension's toolbar action in the window `WindowId`, as
 /// the Mac's `ChromiumExtensionStore.presentMenu` lays it out. Whether the
-/// action is pinned (`IsPinned`) and whether the window can open its side
-/// panel (`OffersSidePanel`) are the platform's to say. A locked Space
-/// answers no rows.
+/// action is pinned (`IsPinned`), whether the window can open its side
+/// panel (`OffersSidePanel`) and whether it shows that panel now
+/// (`ShowsSidePanel`) are the platform's to say. A locked Space answers no
+/// rows.
 public sealed record ExtensionActionMenu(Guid WindowId, Guid SpaceId, EngineKind Engine, string ExtensionId, bool IsPinned = false,
-    bool OffersSidePanel = false) : Query<MenuAnswer> {
+    bool OffersSidePanel = false, bool ShowsSidePanel = false) : Query<MenuAnswer> {
     #region Actions - Answering
 
     internal override MenuAnswer Answer(CrestApp app) {
         if (ExtensionMenuSubject.Of(app, WindowId, SpaceId, Engine, ExtensionId) is not { } subject) return new([]);
         var menu = new MenuBuilder();
-        if (OffersSidePanel) menu.Add(ExtensionMenuAction.OpenSidePanel.Row(subject)).Separator();
+        if (ShowsSidePanel) menu.Add(ExtensionMenuAction.CloseSidePanel.Row(subject)).Separator();
+        else if (OffersSidePanel) menu.Add(ExtensionMenuAction.OpenSidePanel.Row(subject)).Separator();
         menu.Add(ExtensionMenuAction.ExtensionSettings.Row(subject))
             .Add((IsPinned ? ExtensionMenuAction.UnpinFromToolbar : ExtensionMenuAction.PinToToolbar).Row(subject))
             .Add(ExtensionMenuAction.DisableExtension.Row(subject))

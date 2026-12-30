@@ -15,7 +15,10 @@ namespace CrestCore.Tests;
 /// session changes under it, and was carried once from the records an
 /// installed release kept.
 public sealed class DeviceStoreTests {
-    private static WindowState Shown(IReadOnlyList<Change> changes) => Assert.IsType<WindowChanged>(changes[^1]).Window;
+    private static WindowState Shown(IReadOnlyList<Change> changes) => changes.OfType<WindowChanged>().Last().Window;
+
+    private static void Unload(CrestApp app, Guid tab) =>
+        app.Send(new ReleasePage(app.Pages.All.Single(page => page.TabId == tab).Id, KeepsState: true));
 
     private static Guid? ShownTab(WindowState window, Guid space) => window.ShownTabs.SingleOrDefault(tab => tab.SpaceId == space)?.TabId;
 
@@ -105,8 +108,7 @@ public sealed class DeviceStoreTests {
         var loaded = Guid.NewGuid();
         app.Send(new OpenTab(workspace, window, other, loaded, new TabContent("https://other.test/", null, null),
             TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
-        var loadedPage = Guid.NewGuid();
-        app.Send(new RestoreTabPage(loadedPage, workspace, other, loaded, window));
+        var loadedPage = app.Pages.All.Single(page => page.TabId == loaded).Id;
         app.Report(engine, new PageCreated(loadedPage));
         app.Drain();
 
@@ -137,17 +139,19 @@ public sealed class DeviceStoreTests {
         var leaving = Shown(app.Send(new ShowSpace(window, other)));
         Assert.Equal(loaded, ShownTab(leaving, other));
         Assert.Empty(leaving.Cards.Single(cards => cards.SpaceId == other).HeldUnloadedTabIds);
-        var returned = Shown(app.Send(new ShowSpace(window, space)));
+        var returning = app.Send(new ShowSpace(window, space));
+        Assert.DoesNotContain(returning, change => change is PageOpened);
+        var returned = Shown(returning);
         Assert.Equal([saved], returned.Cards.Single(cards => cards.SpaceId == space).HeldUnloadedTabIds);
 
         var start = Guid.NewGuid();
         var presented = Shown(app.Send(new ShowStartPage(workspace, window, space, start, OutsideSplits: true)));
         Assert.Equal(start, ShownTab(presented, space));
         Assert.Equal(start, Assert.Single(app.Query(new RecentTabs(window)).Items).FocusedTabId);
-        var selected = Shown(app.Send(new ShowTab(window, space, saved)));
+        var selecting = app.Send(new ShowTab(window, space, saved));
+        var selected = Shown(selecting);
         Assert.Empty(selected.Cards.Single(cards => cards.SpaceId == space).HeldUnloadedTabIds);
-        var restored = Guid.NewGuid();
-        Assert.Contains(app.Send(new RestoreTabPage(restored, workspace, space, saved, window)),
+        Assert.Contains(selecting,
             change => change is PageOpened { Page.TabId: var tab } && tab == saved);
     }
 
@@ -168,7 +172,7 @@ public sealed class DeviceStoreTests {
         Guid linked = Guid.NewGuid(), moved = Guid.NewGuid();
 
         void Comes(Guid tab, IReadOnlyList<Change> changes) {
-            Assert.DoesNotContain(changes, change => change is PageOpened);
+            Assert.Equal(tab, Assert.Single(app.Pages.All, page => page.TabId == tab).TabId);
             var arrived = Shown(changes);
             Assert.Equal((space, tab, true), (arrived.ShownSpaceId, ShownTab(arrived, space), arrived.CameForTab));
             Assert.Empty(arrived.Cards.Single(cards => cards.SpaceId == space).HeldUnloadedTabIds);
@@ -188,6 +192,7 @@ public sealed class DeviceStoreTests {
         app.Send(new OpenTab(workspace, window, home, moved, new TabContent("https://moved.test/", null, null),
             TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
         app.Send(new ShowSpace(window, space));
+        Unload(app, moved);
         Assert.Contains(moved, Shown(app.Send(new ShowSpace(window, home))).Cards.Single(cards => cards.SpaceId == home).HeldUnloadedTabIds);
         Comes(moved, app.Send(new MoveTabToSpace(workspace, window, home, moved, space, null, null, null)));
         Assert.False(Shown(app.Send(new ShowTab(window, space, linked))).CameForTab);
@@ -209,17 +214,21 @@ public sealed class DeviceStoreTests {
             TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
         app.Send(new SetSpaceAccess(workspace, space, SpaceAccessPolicy.DeviceOwnerAuthentication));
         app.Send(new ShowSpace(window, other));
+        Unload(app, unloaded);
         app.Send(new LockSpace(space));
 
-        var entered = Shown(app.Send(new ShowSpace(window, space)));
+        var entering = app.Send(new ShowSpace(window, space));
+        Assert.DoesNotContain(entering, change => change is PageOpened);
+        var entered = Shown(entering);
         Assert.Equal(unloaded, ShownTab(entered, space));
         Assert.Empty(entered.Cards.Single(cards => cards.SpaceId == space).HeldUnloadedTabIds);
         Assert.IsType<SpaceLocked>(Assert.Throws<Rejected>(() =>
             app.Send(new ShowStartPage(workspace, window, space, Guid.NewGuid(), OutsideSplits: true))).Rejection);
 
+        Assert.DoesNotContain(app.Pages.All, page => page.TabId == unloaded);
+
         TestGrants.Unlock(app.Send, workspace, space);
-        Assert.Contains(app.Send(new RestoreTabPage(Guid.NewGuid(), workspace, space, unloaded, window)),
-            change => change is PageOpened { Page.TabId: var tab } && tab == unloaded);
+        Assert.Contains(app.Pages.All, page => page.TabId == unloaded);
     }
 
     /// On iPhone and iPad a window goes to a Space without loading anything
@@ -415,14 +424,14 @@ public sealed class DeviceStoreTests {
         using var directory = new StorageDirectory();
         {
             // Before setup is completed, a launch shows no notes, but its release is kept.
-            var (app, _, _) = DeviceApp(directory);
+            var (app, _, _) = DeviceApp(directory, platform: DevicePlatform.Windows);
             using var disposal = app;
             app.Send(new NoteLaunchRelease("0.10.100"));
             Assert.Empty(TakenNotes(app));
             _ = DrainUntil(app, _ => app.Query(new PendingSave()).Revision is null);
         }
         {
-            var (app, _, _) = DeviceApp(directory);
+            var (app, _, _) = DeviceApp(directory, platform: DevicePlatform.Windows);
             using var disposal = app;
             app.Send(new AdoptSetupCompletion(Completed: true));
             app.Send(new NoteLaunchRelease("0.10.100"));
@@ -435,7 +444,7 @@ public sealed class DeviceStoreTests {
         }
         {
             // The same release again, then an earlier one, shows none.
-            var (app, _, _) = DeviceApp(directory);
+            var (app, _, _) = DeviceApp(directory, platform: DevicePlatform.Windows);
             using var disposal = app;
             app.Send(new NoteLaunchRelease("0.10.101"));
             Assert.Empty(TakenNotes(app));
@@ -445,7 +454,7 @@ public sealed class DeviceStoreTests {
 
         // A device that completed setup under a release that kept none was updated.
         using var updatedDirectory = new StorageDirectory();
-        var (updated, _, _) = DeviceApp(updatedDirectory);
+        var (updated, _, _) = DeviceApp(updatedDirectory, platform: DevicePlatform.Windows);
         using var updatedDisposal = updated;
         updated.Send(new AdoptSetupCompletion(Completed: true));
         updated.Send(new NoteLaunchRelease("0.10.101"));
@@ -486,7 +495,7 @@ public sealed class DeviceStoreTests {
     [Fact]
     public void ReleaseNotesStayDueUntilAWindowOpensThem() {
         using var directory = new StorageDirectory();
-        var (app, workspace, spaces) = DeviceApp(directory);
+        var (app, workspace, spaces) = DeviceApp(directory, platform: DevicePlatform.Windows);
         using var disposal = app;
         app.Send(new AdoptSetupCompletion(Completed: true));
         app.Send(new NoteLaunchRelease("0.10.101"));
@@ -499,6 +508,18 @@ public sealed class DeviceStoreTests {
         Assert.Contains(app.Send(opens), change => change is TabsOpened);
         Assert.Empty(app.Send(opens).OfType<TabsOpened>());
         Assert.Empty(TakenNotes(app));
+
+        // Turned off, an update opens none, and turning them on again waits for the next update.
+        app.Send(new SetAppPreferenceSwitch(workspace, AppPreferenceSwitch.OpensReleaseNotesAfterUpdate, false));
+        app.Send(new NoteLaunchRelease("0.10.102"));
+        Assert.Empty(app.Send(opens).OfType<TabsOpened>());
+        app.Send(new NoteLaunchRelease("0.10.103"));
+        Assert.Empty(TakenNotes(app));
+        app.Send(new SetAppPreferenceSwitch(workspace, AppPreferenceSwitch.OpensReleaseNotesAfterUpdate, true));
+        Assert.Empty(app.Send(opens).OfType<TabsOpened>());
+        Assert.Empty(TakenNotes(app));
+        app.Send(new NoteLaunchRelease("0.10.104"));
+        Assert.Contains(app.Send(opens), change => change is TabsOpened);
     }
 
 }

@@ -130,8 +130,10 @@ export class WindowCommands {
 
     private async perform(command: BrowserCommand, keys: ShortcutKeys | null, fromPalette: boolean): Promise<boolean> {
         if (!window.dispatchEvent(new SidebarCommand(command, this.selectionKey(command)))) return false;
+        const wasHolding = this.recentTabs.isHolding;
         if (this.recentTabs.press(command, keys)) {
-            this.palette.dismiss();
+            this.palette.giveWay();
+            if (!wasHolding) this.recentTabs.takeKeys();
             return false;
         }
         // The sidebar's picks may stand in front of the tab, so what closes them first waits to know them.

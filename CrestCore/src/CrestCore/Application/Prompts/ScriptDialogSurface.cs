@@ -2,8 +2,7 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// How each kind of script dialog shows in its window, as the Mac's
-/// `BrowserDialogPresenter` shows it: an alert with OK, a confirmation with OK
+/// How each kind of script dialog shows in its window: an alert with OK, a confirmation with OK
 /// and Cancel, a question that takes text in a field with OK and Cancel, and
 /// the question whether to leave a page, which names the page's server rather
 /// than repeating what the page wrote. The engine contract fixes

@@ -3,7 +3,8 @@ import Foundation
 
 /// How the Space pickers are sized and scroll to the shown Space.
 enum BrowserSpaceSwitcherLayout {
-    static let overflowButtonWidth = CrestSpaceIconPickerMetrics.overflowButtonWidth
+    /// The most the track fades at an end that Spaces lie hidden past.
+    static let overflowFade = CGFloat(DesignLayout.spaceSwitcherFade.points)
 
     /// VoiceOver reads the picker before what stands after it.
     static let pickerAccessibilityPriority: Double = 2
@@ -25,19 +26,4 @@ enum BrowserSpaceSwitcherLayout {
             ? selectedSpaceID
             : spaceIDs.first
     }
-}
-
-struct BrowserSpaceSwitcherCompactAllocation: Equatable, Sendable {
-    let pickerViewportWidth: CGFloat
-    let pickerContentWidth: CGFloat
-    var overflowButtonWidth: CGFloat = BrowserSpaceSwitcherLayout.overflowButtonWidth
-
-    var usesOverflow: Bool {
-        pickerContentWidth > pickerViewportWidth
-    }
-
-    var scrollViewportWidth: CGFloat {
-        max(0, pickerViewportWidth - (usesOverflow ? 2 * overflowButtonWidth : 0))
-    }
-
 }

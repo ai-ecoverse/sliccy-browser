@@ -7,8 +7,12 @@ namespace CrestCore.Contracts;
 public sealed record AnswerScriptDialog(Guid PromptId, bool Accepted, [property: Sensitive] string? Text) : PromptIntent(PromptId) {
     #region Actions - Prompts
 
-    internal override void Apply(CoreTurn turn) =>
-        turn.App.Prompts.Answer<ScriptDialogQuestion>(PromptId, new SettleScriptDialog(PromptId, Accepted, Text), turn);
+    internal override void Apply(CoreTurn turn) {
+        var prompts = turn.App.Prompts;
+        var asked = prompts.Prompt(PromptId);
+        prompts.Answer<ScriptDialogQuestion>(PromptId, new SettleScriptDialog(PromptId, Accepted, Text), turn);
+        if (asked.AsksToLeavePage && !Accepted) prompts.Stay(asked, turn.Changes);
+    }
 
     #endregion
 

@@ -6,6 +6,7 @@
 
     import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
+    import type { AddressEdit } from "../AddressEdit.svelte";
     import type { PaletteInteraction } from "../PaletteInteraction.svelte";
     import type { PaletteListView } from "./PaletteListView";
     import { type PaletteOffer, PaletteOfferViews } from "./PaletteOfferViews";
@@ -18,13 +19,14 @@
         embedded: boolean;
         inline?: boolean;
         takesFocus?: boolean;
+        edit?: AddressEdit;
     } = $props();
 
     const view = new SearchFieldModel(untrack(() => props));
     const offers = new PaletteOfferViews({ provider: providerOffer, scope: scopeOffer, completion: completionOffer });
     const model = $derived(props.model);
     const field = $derived(view.field);
-    const offer = $derived(offers.present(model.tab));
+    const offer = $derived(props.edit && !props.edit.revealed ? null : offers.present(model.tab));
 </script>
 
 {#snippet tabHint()}
@@ -108,8 +110,7 @@
             placeholder={model.fieldText.placeholder}
             spellcheck={false}
             autocomplete="off"
-            oninput={() => field.report()}
-            onselect={() => field.selectionMoved()}
+            oninput={() => field.input()}
             onkeydown={(event) => field.keydown(event)}
             onkeyup={() => field.selectionMoved()}
             onmouseup={() => field.selectionMoved()}

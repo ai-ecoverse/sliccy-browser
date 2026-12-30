@@ -1,0 +1,140 @@
+{
+  "release": {
+    "summary": "This release fixes lost tabs on the Mac. A tab you dragged into its own window was gone when you closed that window or quit Crest. An open tab now goes to the Archive, and a saved or pinned tab goes back to its place. You can also edit an address right in the top bar, keep a Peek for later in a background tab and change the address a saved tab returns to, and your windows reopen where you left them.",
+    "added": [
+      {
+        "text": "Edit Tab has Edit URL, so you can type the address a pinned or saved tab returns to. Use it for pages that redirect as soon as they open, such as a link that starts a new meeting. Thanks to Dmitriy Markovskiy (@Markovskiy).",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      {
+        "text": "Peek's Open In follows the same click as a link: with your new-tab key or the middle button it keeps the page in a background tab when links would open there, and says Open in Background while the key is held. Thanks to Jacob Kjellerstedt (@kjellerstedt).",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Keep a Peek for later: choose Open in Background from its … menu, or hold Open In until it says Open in Background and let go. You stay on the page you were reading. Thanks to Jacob Kjellerstedt (@kjellerstedt).",
+        "platforms": [
+          "ios"
+        ]
+      },
+      {
+        "text": "Choose whether Crest opens What's New after an update, with Open What's New after an update in Settings › About. It is on until you turn it off.",
+        "platforms": [
+          "mac"
+        ]
+      }
+    ],
+    "changed": [
+      {
+        "text": "Edit addresses directly in the top bar, with suggestions below. Choose Centered or Left in the Layout Builder. Thanks to Alex Bondarevskyi (@Alex-Bond).",
+        "platforms": [
+          "mac"
+        ]
+      },
+      "The Space switcher uses its whole width, so more Spaces fit. When some still don't, its ends fade where you can scroll to more, in place of the arrows.",
+      {
+        "text": "Scroll through the Space switcher with a mouse wheel when some Spaces don't fit.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      "The reload arrow spins once for quick reloads and smoothly turns into a stop button for longer ones. Thanks to Alex Bondarevskyi (@Alex-Bond).",
+      {
+        "text": "While an extension's side panel is open, the extension's menu offers Close Side Panel.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      "Crest tidies its library files sooner after you remove something."
+    ],
+    "fixed": [
+      {
+        "text": "A tab you drag out into its own window is no longer lost when you close that window or Crest quits. An open tab goes to its Space's Archive, and a saved or pinned tab goes back to its folder and place.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "On macOS 26 or later, the first click on a page reaches it while you edit the address in a bar at the top or bottom, or in a Quick Window.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Open Location opens at the address in the bar right after you change the layout, not in the middle of the window.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "With iCloud sync on, a tab you drag out into its own window no longer appears in the sidebar a second time.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Reloading a page that came from a form, such as an order or a message, asks before it sends the form again.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      "When you stay on a page instead of going to another one, the address and the tab name the page you see.",
+      {
+        "text": "After you quit and reopen Crest, browser windows return to their previous positions across displays. Thanks to Alex Bondarevskyi (@Alex-Bond).",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Clicking Crest in the Dock brings your windows forward together, keeping the one you were using on top. Thanks to Alex Bondarevskyi (@Alex-Bond).",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "On a Mac that was never asked whether Crest may show notifications, an extension's first notification now has macOS ask you, instead of every one being dropped. Thanks to Tanner Wuster (@tannerwuster).",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "A notification from an extension shows the extension's name instead of its ID.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "JioHotstar opens in WebKit, where its videos play, instead of saying your browser isn't supported. If you chose Chromium for it, remove its rule in Settings, under Engines. Thanks to Govardhan Damam (@Govardhandamam).",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Agents see all of a page that groups its content in wrappers without a box of their own, such as GitHub's new issue form, when they read it as an outline. Thanks to Josue A. Mendives (@JosueM1109).",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "The page keeps its rounded corners and border while you swipe between Spaces, and the pages move beneath them.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "A dark page in Peek no longer shows a pale line around its rounded corners, and the shade behind Peek follows them.",
+        "platforms": [
+          "mac"
+        ]
+      }
+    ],
+    "upgrading": [
+      "Mac still requires macOS 15 Sequoia or later, on Apple silicon or Intel. iPhone and iPad require iOS or iPadOS 26.1 or later."
+    ]
+  }
+}

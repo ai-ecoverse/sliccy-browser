@@ -2000,8 +2000,10 @@ button.forge-swatch.selected {
     outline: 1px solid var(--settings-hairline);
 }
 
+/* The ring reaches a pixel over the picture, so the card behind never shows between their corners. */
 .settings-layout-choices button[aria-checked="true"] .settings-choice-picture > * {
-    outline: 3px solid var(--settings-accent);
+    outline: 4px solid var(--settings-accent);
+    outline-offset: -1px;
 }
 
 .settings-layout-choices button:focus-visible {

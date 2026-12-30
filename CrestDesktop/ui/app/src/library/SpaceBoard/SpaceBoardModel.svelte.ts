@@ -53,6 +53,8 @@ export interface SpaceBoardSource {
     readonly sidebarWidth: number;
     /** The window's own view, which recedes under the board. */
     readonly windowRoot: HTMLElement | null;
+    /** Whether a page still fills the screen. */
+    readonly pageFillsScreen: boolean;
     /** The window's menus, which the core answers. */
     readonly menus: CoreMenuPresenter;
     readonly contents: WindowContents;
@@ -97,6 +99,9 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource, CarryingBoard {
     private edgeScroll: ReturnType<typeof setInterval> | null = null;
     private readonly receding = new Map<HTMLElement, { readonly animation: Animation; readonly origin: string }>();
     private readonly inerted = new Map<HTMLElement, boolean>();
+
+    /** Whether the board came while a page filled the screen, and takes the keys once that page is back in its place. */
+    private waitsForPage = false;
 
     /** The board's own sidebar, apart from the window's: its rows' elements, renames and selection. */
     public readonly owner: WindowSidebar;
@@ -335,7 +340,16 @@ export class SpaceBoardModel implements SpaceBoardSidebarSource, CarryingBoard {
         });
         $effect(() => {
             const presented = this.state.isPresented;
-            untrack(() => (presented ? this.takeKeys() : this.letGo()));
+            const isUnseen = presented && this.source.pageFillsScreen;
+            untrack(() => {
+                // Under a page that fills the screen the board can't take the keys, and that page would keep them once it
+                // is back in its place, unless it has the focus here for the board to take them from.
+                if (isUnseen || this.waitsForPage) this.source.restoreFocus();
+                this.waitsForPage = isUnseen;
+                if (isUnseen) return;
+                if (presented) this.takeKeys();
+                else this.letGo();
+            });
         });
         $effect(() => {
             const carries = this.drag.isCarrying || this.lift !== null;

@@ -247,6 +247,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
                     model.chrome.isCommandPalettePresented || model.spaceManager.isPresented
                         || model.chrome.layoutEditor != nil
                 },
+                editsTopAddress: { [model] in model.editsTopAddress },
                 barsTakePage: { [chrome = model.chrome] in chrome.isBarFlyoutShown },
                 sideFlyouts: model.chrome.sideFlyouts,
                 insets: insets,

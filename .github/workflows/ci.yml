@@ -299,10 +299,9 @@ jobs:
       - name: Test core contracts
         run: mise run test:core
 
-      # One Release build compiles the app and CrestTests without launching the
-      # hosted suite, which stays a manual run. CREST_TEST_FIXTURES compiles in
-      # the fixtures the tests use; only this command passes it, so shipped
-      # builds never carry them.
+      # One Release build compiles the app and CrestTests, which the next step
+      # runs. CREST_TEST_FIXTURES compiles in the fixtures the tests use; only
+      # these test builds pass it, so shipped builds never carry them.
       - name: Build macOS and its tests
         run: |
           xcodebuild build-for-testing \
@@ -315,6 +314,12 @@ jobs:
             ENABLE_TESTABILITY=YES \
             'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) CREST_TEST_FIXTURES'
 
+      # Shown on the pull request, not yet required: a failure leaves a warning.
+      - name: Run the Mac app tests
+        timeout-minutes: 10
+        continue-on-error: true
+        run: python3 .config/mise/tasks/ci/app-tests.py mac "$RUNNER_TEMP/crest-build-derived-data"
+
       - name: Remove generated build data
         if: always()
         run: find "$RUNNER_TEMP/crest-build-derived-data" -depth -delete 2>/dev/null || true
@@ -323,7 +328,8 @@ jobs:
     name: Build iOS
     needs: changes
     if: needs.changes.outputs.ios == 'true'
-    runs-on: xcode-27
+    # The Simulator is too slow for the app tests on a GitHub Mac's three cores.
+    runs-on: blacksmith-6vcpu-macos-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -338,8 +344,8 @@ jobs:
       - uses: ./.github/actions/check-sources
         if: needs.changes.outputs.mac != 'true'
 
-      # One Release build compiles the app and CrestMobileTests without running
-      # them, with the test fixtures compiled in as in the macOS job.
+      # One Release build compiles the app and CrestMobileTests, which the next
+      # step runs, with the test fixtures compiled in as in the macOS job.
       - name: Build iOS and its tests
         run: |
           xcodebuild build-for-testing \
@@ -351,6 +357,12 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             ENABLE_TESTABILITY=YES \
             'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) CREST_TEST_FIXTURES'
+
+      # Shown on the pull request, not yet required: a failure leaves a warning.
+      - name: Run the iPhone app tests
+        timeout-minutes: 10
+        continue-on-error: true
+        run: python3 .config/mise/tasks/ci/app-tests.py ios "$RUNNER_TEMP/crest-build-derived-data"
 
       - name: Remove generated build data
         if: always()

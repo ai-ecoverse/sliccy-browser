@@ -161,7 +161,7 @@ export class SpaceSwipe {
 
     /** Takes a wheel event over the sidebar; true when it moved Spaces, or belongs to a swipe that did, and the event is spent. */
     private handle(event: WheelEvent): boolean {
-        const precise = this.isPrecise(event);
+        const precise = SpaceSwipe.isPrecise(event);
         // Real phases drive a touchpad's swipe when the shell supplies them.
         // Wheels presented only as DOM events still use the quiet-time path.
         if (this.phases.available && performance.now() - this.lastPhaseAt <= SpaceSwipe.quiet * 1000)
@@ -267,7 +267,7 @@ export class SpaceSwipe {
     }
 
     /** A precision touchpad's deltas: pixels, in steps a wheel's notches never take. */
-    private isPrecise(event: WheelEvent): boolean {
+    public static isPrecise(event: WheelEvent): boolean {
         if (event.deltaMode !== 0) return false;
         const legacy = event as WheelEvent & { wheelDeltaX?: number; wheelDeltaY?: number };
         const notch = (value: number | undefined): boolean => value !== undefined && value !== 0 && value % 120 === 0;

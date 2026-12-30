@@ -4,6 +4,8 @@ import Observation
 @Observable
 @MainActor
 final class BrowserQuickWindowModel {
+    // MARK: - Variables
+
     private(set) var presentedRequest: BrowserQuickWindowRequest
     private(set) var selectedAssignment: BrowserSpaceRuntimeAssignment
     @ObservationIgnored private var usedInitialPaletteInput = false
@@ -18,6 +20,7 @@ final class BrowserQuickWindowModel {
     /// The downloads started on the window's page, shown as cards in its
     /// corner, since a Quick Window has no sidebar for them to fly to.
     let downloadTray = BrowserMacDownloadTrayState()
+
     /// Whether the window may close when the person asks: the core asks the
     /// page it shows first, since the page goes with it.
     @ObservationIgnored private(set) lazy var closeGate = BrowserWindowCloseGate(core: browser.core) { [weak self] in
@@ -36,6 +39,56 @@ final class BrowserQuickWindowModel {
     @ObservationIgnored private let supportsLivePagePromotion: Bool
     @ObservationIgnored private let preferences: BrowserTransientBrowsingPreferences
     @ObservationIgnored private let requestLifecycle: BrowserQuickWindowRequestLifecycle
+
+    /// The Space the Quick Window browses, as the read model holds it.
+    var spaceModel: SpaceModel? {
+        browser.spaceModel(matching: selectedAssignment)
+    }
+
+    /// The Spaces the Quick Window may move to or unlock: none being deleted, and
+    /// none locked but its own.
+    var availableSpaceModels: [SpaceModel] {
+        browser.transientSpaces(forRequestIn: selectedAssignment.spaceID, isLocked: spaceAccess.isLocked)
+    }
+
+    /// The Space the page pool opens the Quick Window's page in.
+    private var leaseSpace: SpaceModel? {
+        browser.spaceModel(matching: selectedAssignment)
+    }
+
+    var page: BrowserPage? {
+        pageLease?.page
+    }
+
+    /// What the address field shows while nobody types in it: where the page
+    /// is, or is heading, as the core resolves it.
+    var address: String {
+        (page?.live.displayURL ?? releasedPageSnapshot?.url ?? presentedRequest.initialURL)?.absoluteString ?? ""
+    }
+
+    /// What a person's close asks the core: whether the page the window shows
+    /// may go, unless the page already moved to a tab or went. The window
+    /// closing itself asks nothing.
+    private var closingRequest: PrepareToClosePages? {
+        guard !wasPromoted, !wasClosedByPage, let page else { return nil }
+        return PrepareToClosePages(requestID: UUID(), pageIDs: [page.corePage.id])
+    }
+
+    /// The inactivity wait the window restarts when its activity or its
+    /// lifetime changes.
+    var archiveTimer: BrowserTransientArchiveTimer {
+        BrowserTransientArchiveTimer(activity: activityClock.revision, lifetime: preferences.archiveLifetime)
+    }
+
+    private var isCurrentRequest: Bool {
+        requestLifecycle.isCurrent(presentedRequest)
+    }
+
+    private var currentSnapshot: BrowserTransientPageSnapshot? {
+        pageLease.map(snapshot) ?? releasedPageSnapshot
+    }
+
+    // MARK: - Initializers
 
     init(
         request: BrowserQuickWindowRequest,
@@ -78,31 +131,7 @@ final class BrowserQuickWindowModel {
         )
     }
 
-    /// The Space the Quick Window browses, as the read model holds it.
-    var spaceModel: SpaceModel? {
-        browser.spaceModel(matching: selectedAssignment)
-    }
-
-    /// The Spaces the Quick Window may move to or unlock: none being deleted, and
-    /// none locked but its own.
-    var availableSpaceModels: [SpaceModel] {
-        browser.transientSpaces(forRequestIn: selectedAssignment.spaceID, isLocked: spaceAccess.isLocked)
-    }
-
-    /// The Space the page pool opens the Quick Window's page in.
-    private var leaseSpace: SpaceModel? {
-        browser.spaceModel(matching: selectedAssignment)
-    }
-
-    var page: BrowserPage? {
-        pageLease?.page
-    }
-
-    /// What the address field shows while nobody types in it: where the page
-    /// is, or is heading, as the core resolves it.
-    var address: String {
-        (page?.live.displayURL ?? releasedPageSnapshot?.url ?? presentedRequest.initialURL)?.absoluteString ?? ""
-    }
+    // MARK: - Actions - Page
 
     func windowTitle(for request: BrowserQuickWindowRequest) -> String {
         let fallback = String(localized: "Quick Window")
@@ -248,7 +277,7 @@ final class BrowserQuickWindowModel {
         // A page memory pressure took back comes back to be kept.
         if pageLease?.page == nil { pageLease?.restore() }
         guard
-            let outcome = BrowserTransientPagePromotion(
+            let promoted = BrowserTransientPagePromotion(
                 page: pageLease?.page?.corePage, url: url, destinationAssignment: assignment,
                 supportsLiveAdoption: destination?.supportsLivePagePromotion ?? supportsLivePagePromotion
             ).perform(
@@ -262,7 +291,7 @@ final class BrowserQuickWindowModel {
             preferences.rememberSpace(assignment.spaceID, for: url)
         }
         wasPromoted = true
-        if outcome != .adoptedLivePage { pageLease?.release() }
+        if promoted.outcome != .adoptedLivePage { pageLease?.release() }
         destinationPages.select()
         return true
     }
@@ -291,36 +320,6 @@ final class BrowserQuickWindowModel {
             url: url,
             assignment: selectedAssignment
         )
-    }
-
-    /// Files the page the window shows, or showed last, in the archive. The
-    /// core archives a page once, and never one kept as a tab.
-    @discardableResult
-    func archivePageIfNeeded() -> Bool {
-        guard let snapshot = currentSnapshot else { return false }
-        return browser.archiveTransientPage(snapshot.pageID, matching: snapshot.assignment)
-    }
-
-    func releaseForUnavailableSpace() {
-        releasePageRetainingSnapshot()
-    }
-
-    /// What a person's close asks the core: whether the page the window shows
-    /// may go, unless the page already moved to a tab or went. The window
-    /// closing itself asks nothing.
-    private var closingRequest: PrepareToClosePages? {
-        guard !wasPromoted, !wasClosedByPage, let page else { return nil }
-        return PrepareToClosePages(requestID: UUID(), pageIDs: [page.corePage.id])
-    }
-
-    func releaseForDismissal() {
-        // A page that closed itself leaves nothing to keep.
-        if !wasPromoted, !wasClosedByPage {
-            archivePageIfNeeded()
-        }
-        pageLease?.release()
-        pageLease = nil
-        forgetReleasedSnapshot()
     }
 
     func restorePage() {
@@ -371,10 +370,28 @@ final class BrowserQuickWindowModel {
         activityClock.recordActivity()
     }
 
-    /// The inactivity wait the window restarts when its activity or its
-    /// lifetime changes.
-    var archiveTimer: BrowserTransientArchiveTimer {
-        BrowserTransientArchiveTimer(activity: activityClock.revision, lifetime: preferences.archiveLifetime)
+    // MARK: - Actions - Closing and Archiving
+
+    /// Files the page the window shows, or showed last, in the archive. The
+    /// core archives a page once, and never one kept as a tab.
+    @discardableResult
+    func archivePageIfNeeded() -> Bool {
+        guard let snapshot = currentSnapshot else { return false }
+        return browser.archiveTransientPage(snapshot.pageID, matching: snapshot.assignment)
+    }
+
+    func releaseForUnavailableSpace() {
+        releasePageRetainingSnapshot()
+    }
+
+    func releaseForDismissal() {
+        // A page that closed itself leaves nothing to keep.
+        if !wasPromoted, !wasClosedByPage {
+            archivePageIfNeeded()
+        }
+        pageLease?.release()
+        pageLease = nil
+        forgetReleasedSnapshot()
     }
 
     func waitUntilArchiveIsDue() async -> Bool {
@@ -418,13 +435,7 @@ final class BrowserQuickWindowModel {
         return true
     }
 
-    private var isCurrentRequest: Bool {
-        requestLifecycle.isCurrent(presentedRequest)
-    }
-
-    private var currentSnapshot: BrowserTransientPageSnapshot? {
-        pageLease.map(snapshot) ?? releasedPageSnapshot
-    }
+    // MARK: - Actions - Lease
 
     private func snapshot(
         _ lease: BrowserTransientPageLease

@@ -58,7 +58,7 @@ final class BrowserHostedWebNotificationSystemCenter:
         let systemIdentifier = Self.systemIdentifier(for: delivery.identifier)
         let content = UNMutableNotificationContent()
         content.title = delivery.title
-        content.subtitle = delivery.origin.host
+        content.subtitle = delivery.sender
         content.body = delivery.body
         content.threadIdentifier = "\(Self.systemIdentifierPrefix)thread.\(delivery.origin.host)"
         if !delivery.isSilent {

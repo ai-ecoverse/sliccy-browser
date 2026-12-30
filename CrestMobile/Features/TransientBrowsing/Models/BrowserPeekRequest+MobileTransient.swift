@@ -38,6 +38,12 @@ extension BrowserPeekRequest: MobileBrowserTransientRequest {
         overlay.coordinator.dismissPeek(self)
     }
 
+    func close(
+        intoLanding landingPoint: @MainActor () -> CGPoint?, on overlay: MobileBrowserTransientOverlayModel
+    ) async {
+        await overlay.coordinator.closePeek(self, intoLanding: landingPoint)
+    }
+
     func selectLockedSpace(
         _ assignment: BrowserSpaceRuntimeAssignment,
         on overlay: MobileBrowserTransientOverlayModel

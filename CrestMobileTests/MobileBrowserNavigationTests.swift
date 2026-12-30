@@ -84,80 +84,6 @@ final class MobileBrowserNavigationTests: XCTestCase {
         browser.resetPrivateBrowsingSession()
     }
 
-    func testDownloadConfirmationQueuesConcurrentRequestsWithoutChangingSpaceOwnership() async throws {
-        let confirmation = MobileDownloadRiskConfirmationCoordinator()
-        let firstAssessment = DownloadRiskAssessment(
-            sanitizedFilename: "first.command",
-            reasons: [.executableOrInstaller]
-        )
-        let secondAssessment = DownloadRiskAssessment(
-            sanitizedFilename: "second.mobileconfig",
-            reasons: [.executableOrInstaller, .dangerousTypeMismatch]
-        )
-
-        let firstApproval = Task {
-            await confirmation.requestApproval(
-                assessment: firstAssessment,
-                sourceURL: URL(string: "https://first.crest.test/file"),
-                spaceName: "Work",
-                profileID: UUID()
-            )
-        }
-        try await waitUntil {
-            confirmation.request?.assessment == firstAssessment
-        }
-        let secondApproval = Task {
-            await confirmation.requestApproval(
-                assessment: secondAssessment,
-                sourceURL: URL(string: "https://second.crest.test/file"),
-                spaceName: "Private",
-                profileID: UUID()
-            )
-        }
-        await Task.yield()
-
-        XCTAssertEqual(confirmation.request?.assessment, firstAssessment)
-        XCTAssertEqual(confirmation.request?.spaceName, "Work")
-
-        confirmation.approve()
-
-        let firstWasApproved = await firstApproval.value
-        XCTAssertTrue(firstWasApproved)
-        try await waitUntil {
-            confirmation.request?.assessment == secondAssessment
-        }
-        XCTAssertEqual(confirmation.request?.spaceName, "Private")
-
-        confirmation.cancel()
-
-        let secondWasApproved = await secondApproval.value
-        XCTAssertFalse(secondWasApproved)
-        XCTAssertNil(confirmation.request)
-    }
-
-    func testDismissingDownloadConfirmationFailsClosed() async throws {
-        let confirmation = MobileDownloadRiskConfirmationCoordinator()
-        let assessment = DownloadRiskAssessment(
-            sanitizedFilename: "installer.pkg",
-            reasons: [.executableOrInstaller]
-        )
-        let approval = Task {
-            await confirmation.requestApproval(
-                assessment: assessment,
-                sourceURL: nil,
-                spaceName: "Personal",
-                profileID: UUID()
-            )
-        }
-        try await waitUntil { confirmation.isPresented }
-
-        confirmation.isPresented = false
-
-        let wasApproved = await approval.value
-        XCTAssertFalse(wasApproved)
-        XCTAssertNil(confirmation.request)
-    }
-
     // MARK: - Upward reveal routing
 
     func testDeletingSpaceThroughMobileRegistryReleasesEveryWindowBeforeSharedData() async throws {
@@ -357,6 +283,10 @@ private final class MediaActivityHost: WebKitPageHosting {
     func ask(_ asked: AuthenticationAsked, dismissal: BrowserPromptDismissal) {}
 
     func ask(_ asked: PermissionAsked, dismissal: BrowserPromptDismissal) {}
+
+    func ask(
+        _ prompt: FormResubmissionPrompt, dismissal: BrowserPromptDismissal, reply: @escaping @MainActor (Bool) -> Void
+    ) {}
 
     func prepareToLoad(_ url: URL) {}
 

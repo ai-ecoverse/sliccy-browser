@@ -61,18 +61,16 @@ extension BrowserAboutSettingsPane {
 
         var body: some View {
             if let openWebsite, let releasePage {
-                Section {
-                    Button {
-                        openWebsite(releasePage.url)
-                    } label: {
-                        BrowserAboutLinkLabel(
-                            title: Text("What's New in Crest \(buildInformation.version)"),
-                            icon: Image(systemName: "sparkles")
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("about-whats-new-link")
+                Button {
+                    openWebsite(releasePage.url)
+                } label: {
+                    BrowserAboutLinkLabel(
+                        title: Text("What's New in Crest \(buildInformation.version)"),
+                        icon: Image(systemName: "sparkles")
+                    )
                 }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("about-whats-new-link")
             }
         }
     }

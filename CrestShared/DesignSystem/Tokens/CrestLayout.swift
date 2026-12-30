@@ -6,7 +6,6 @@ enum CrestLayout {
     static let focusRing = CGFloat(DesignLayout.focusRing.points)
     /// Default drawn diameter for stand-alone Liquid Glass icon controls.
     static let glassIconButtonDiameter = CGFloat(DesignLayout.glassIconButton.points)
-    static let reloadQuarterTurn: CGFloat = 90
     static let pinnedAccentBorderWidth = CGFloat(DesignLayout.pinnedAccentBorderWidth.points)
 
     /// The least a control gives a pointer to land on.

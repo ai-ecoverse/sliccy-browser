@@ -120,6 +120,7 @@ public sealed partial class NativeSessionAuthority {
         Convergence? computed = null;
         NativeSyncJournal? journal = null;
         SessionState? basis = null;
+        IReadOnlySet<Guid> away;
         bool staging = false;
         try {
             for (int attempt = 0; accepted is null;) {
@@ -133,13 +134,13 @@ public sealed partial class NativeSessionAuthority {
                     lock (Gate) {
                         journal = sync.Settled();
                         superseded = SyncStager.Request.Covering(superseded, sync.Supersede());
-                        basis = IntentBasis();
+                        (basis, away) = (IntentBasis(), lentTabs.Keys.ToHashSet());
                     }
                     if (seedOnly && basis.DisposableSeedMarker is null) {
                         sync.Requeue(superseded);
                         return;
                     }
-                    computed = Converge(journal, superseded, basis, records, replacing, now, ids);
+                    computed = Converge(journal, superseded, basis, away, records, replacing, now, ids);
                 }
                 sync.RequireNoTransactionHeldHere();
                 lock (commitGate) {
@@ -159,7 +160,8 @@ public sealed partial class NativeSessionAuthority {
                                     transaction.Dispose();
                                     return;
                                 }
-                                computed = Converge(transaction.Journal, transaction.Superseded, current, records, replacing, now, ids);
+                                computed = Converge(transaction.Journal, transaction.Superseded, current,
+                                    lentTabs.Keys.ToHashSet(), records, replacing, now, ids);
                             } else if (!ReferenceEquals(transaction.Journal, journal) || Rebased(computed, basis!, seedOnly, now) is not { } rebased) {
                                 superseded = transaction.Abandon();
                                 continue;
@@ -242,7 +244,9 @@ public sealed partial class NativeSessionAuthority {
         var transaction = accepted.Transaction;
         try {
             try {
-                storage?.SaveAccepted(accepted.Session, accepted.Revision, transaction.Journal);
+                SessionState filed;
+                lock (Gate) filed = Filed(accepted.Session);
+                storage?.SaveAccepted(filed, accepted.Revision, transaction.Journal);
             } catch (Exception error) {
                 Reverting(sync, accepted, transaction.Abandon(), commitGate);
                 throw Refusal(error);
@@ -294,14 +298,15 @@ public sealed partial class NativeSessionAuthority {
 
     /// The journal and session `records` make of `basis` and `journal`, once
     /// the edits of the stages `superseded` replaced are deleted for their
-    /// reasons, at `now`, with the tabs repair gave a new identity.
-    private Convergence Converge(NativeSyncJournal journal, SyncStager.Request? superseded, SessionState basis,
+    /// reasons, at `now`, with the tabs repair gave a new identity. The tabs
+    /// `away` names stay out of the session: they are lent to a workspace.
+    private Convergence Converge(NativeSyncJournal journal, SyncStager.Request? superseded, SessionState basis, IReadOnlySet<Guid> away,
         IncomingSyncRecords records, bool replacing, DateTimeOffset now, IIdSource ids) {
         if (!replacing) records.RequireSameSpaces(journal);
         var emptySpace = SpaceTemplate.Ordinary.Make(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid, number: 1, now);
         var superseding = superseded?.Removals ?? SyncRemovals.None;
         var result = NativeSyncSessionTransition.Prepare(journal, basis, records.Batch(), replacing, now, emptySpace, Access, ids,
-            superseding.Reasons(SyncDeletionReason.Superseded), superseding.Emptied);
+            superseding.Reasons(SyncDeletionReason.Superseded), superseding.Emptied, away);
         return new(result.Journal.Fitting(), result.Session, new(Copies(basis, result.Session, result.Origins), Favicon: null));
     }
 

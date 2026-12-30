@@ -1,23 +1,29 @@
 import CoreGraphics
 
-/// Only changes when another Space becomes hidden or an edge is reached.
+/// How far a Space picker's lane fades at each end: as much as lies hidden
+/// past it, up to the whole fade.
 struct BrowserSpacePickerOverflow: Equatable {
-    var previousIndex: Int?
-    var nextIndex: Int?
+    // MARK: - Variables
 
+    private(set) var previousFade: CGFloat = 0
+    private(set) var nextFade: CGFloat = 0
+
+    // MARK: - Initializers
+
+    /// A lane that shows every Space.
     init() {}
 
-    init(
-        visibleRect: CGRect, contentWidth: CGFloat, spaceCount: Int, segmentWidth: CGFloat,
-        style: CrestSpaceIconPickerStyle
-    ) {
-        guard spaceCount > 0 else { return }
-        let padding = style.trackPadding
-        if visibleRect.minX > 0.5 {
-            previousIndex = min(spaceCount - 1, max(0, Int(floor((visibleRect.minX - padding) / segmentWidth))))
-        }
-        if visibleRect.maxX < contentWidth - 0.5 {
-            nextIndex = min(spaceCount - 1, max(0, Int(floor((visibleRect.maxX - padding) / segmentWidth))))
-        }
+    /// A lane that shows `visibleRect` of Spaces `contentWidth` wide, counted
+    /// from their leading end.
+    init(visibleRect: CGRect, contentWidth: CGFloat) {
+        previousFade = Self.fade(hiding: visibleRect.minX)
+        nextFade = Self.fade(hiding: contentWidth - visibleRect.maxX)
+    }
+
+    // MARK: - Actions - Measuring
+
+    /// The fade of an end that hides `length`, in whole points.
+    private static func fade(hiding length: CGFloat) -> CGFloat {
+        min(BrowserSpaceSwitcherLayout.overflowFade, max(0, length.rounded()))
     }
 }

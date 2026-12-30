@@ -135,6 +135,10 @@ internal sealed class LayoutAddressField(LayoutPiece piece) : LayoutComponent(pi
         yield return new(LayoutPieceSetting.ButtonsAtEnd, HeldAt(leads: false));
         yield return DescribedPiece.Choice(LayoutPieceSetting.AddressDisplay, AddressDisplay.All, piece.Appearance.Address.Display,
             display => new SettingsAddressDisplayText(display), display => new ChooseAddressDisplay(display));
+        if (piece.StandsInTopBar)
+            yield return DescribedPiece.Choice(LayoutPieceSetting.AddressAlignment, [SettingsLabel.Left, SettingsLabel.Centered],
+                piece.Appearance.Address.AlignsLeft ? SettingsLabel.Left : SettingsLabel.Centered,
+                label => new SettingsLabelText(label), label => new SetAppearanceSwitch(AppearanceSwitch.AlignsAddressLeft, IsOn: label == SettingsLabel.Left));
         yield return piece.Number(LayoutPieceSetting.AddressFill, AppearanceNumber.AddressFill);
         yield return piece.Number(LayoutPieceSetting.AddressBorder, AppearanceNumber.AddressBorder);
         yield return piece.Switch(LayoutPieceSetting.UsesAccentWhenEditing, AppearanceSwitch.UsesAccentWhenEditing);

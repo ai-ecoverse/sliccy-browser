@@ -78,6 +78,21 @@ final class BrowserPeekModelTests: XCTestCase {
         )
     }
 
+    func testKeepingInAnotherSpacesBackgroundClosesTheCardAtOnce() throws {
+        let context = try makeContext()
+        context.model.preparePage(isActive: true)
+        XCTAssertNotNil(context.model.page)
+        let tabCount = context.destination.tabs.count
+
+        context.model.closeIntoBackgroundTab(BrowserSpaceRuntimeAssignment(space: context.destination)) { _ in nil }
+
+        XCTAssertNil(context.model.departingPage)
+        XCTAssertNil(context.coordinator.peekRequest)
+        XCTAssertEqual(context.browser.shownSpace?.id, context.source.id)
+        XCTAssertEqual(
+            context.browser.spaceModel(context.destination.id)?.tabs.models.count, tabCount + 1)
+    }
+
     func testRelockedSourceRejectsLatePromotionPrepareAndRestore() async throws {
         let context = try makeContext(workspaceKind: .persistent)
         context.model.preparePage(isActive: true)

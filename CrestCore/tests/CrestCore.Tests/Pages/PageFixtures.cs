@@ -45,14 +45,23 @@ internal static class PageFixtures {
         return (app, engine, binding, page, workspace, window, fixture.Space, fixture.Tab);
     }
 
+    /// The page of `tab` in `window`: the one the core opened as the window
+    /// showed it, or a new one.
+    internal static Guid HostedPage(CrestApp app, Guid workspace, Guid space, Guid tab, Guid window) {
+        if (app.Pages.PageForTab(workspace, window, tab) is { } shown) return shown.Id;
+        var page = Guid.NewGuid();
+        app.Send(new OpenPage(page, workspace, space, tab, window));
+        return page;
+    }
+
     /// A current tab showing `url`, opened and shown in `window`, with a live
     /// page of its own there.
     internal static (Guid Tab, Guid Page) LiveTab(CrestApp app, Engine engine, Guid workspace, Guid window, Guid space,
         string url = "https://source.example/") {
-        var (tab, page) = (Guid.NewGuid(), Guid.NewGuid());
+        var tab = Guid.NewGuid();
         app.Send(new OpenTab(workspace, window, space, tab, new TabContent(url, View: null, Title: null),
             TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
-        app.Send(new OpenPage(page, workspace, space, tab, window));
+        var page = HostedPage(app, workspace, space, tab, window);
         app.Report(engine, new PageCreated(page));
         return (tab, page);
     }
@@ -62,10 +71,10 @@ internal static class PageFixtures {
     internal static (Guid Tab, Guid Page) ShowNewTab(CrestApp app, Engine engine, TestClock clock, Guid workspace, Guid window,
         Guid space, string address, bool blank = false) {
         clock.Now += TimeSpan.FromMinutes(1);
-        var (tab, page) = (Guid.NewGuid(), Guid.NewGuid());
+        var tab = Guid.NewGuid();
         app.Send(new OpenTab(workspace, window, space, tab, new TabContent(address, null, "Page"), TabPlacement.Current, null,
             Shows: true, TabOpening.Beside));
-        app.Send(new OpenPage(page, workspace, space, tab, window));
+        var page = HostedPage(app, workspace, space, tab, window);
         app.Report(engine, new PageCreated(page));
         if (!blank) app.Report(engine, new PageStateChanged(page, Showing(address)));
         app.Send(new ShowTab(window, space, tab));

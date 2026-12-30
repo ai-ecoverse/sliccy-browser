@@ -31,6 +31,8 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
     var statusMarks: [BrowserTabStatusMark]? = nil
 
     @Environment(\.browserSidebarRowJoinsReorder) private var joinsReorder
+    /// The saved address the row's menu asked to edit, or nil.
+    @State private var addressEdit: BrowserSavedAddressEditPopover.Request?
 
     func body(content: Content) -> some View {
         content
@@ -106,6 +108,12 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
                     isEnabled: configuration.capabilities.supportsOrganization
                 ) { organizationMenu }
             )
+            .modifier(
+                BrowserSavedAddressEditPopover(tabID: configuration.tab.id, request: $addressEdit) { address in
+                    configuration.context.browser.setSavedAddress(
+                        address, for: configuration.tab.id, matching: configuration.assignment)
+                }
+            )
     }
 
     /// Opening the menu ends any drag the same row had started. The lift and
@@ -117,7 +125,8 @@ struct BrowserSidebarTabRowSurface: ViewModifier {
             context: configuration.context,
             assignment: configuration.assignment,
             editing: BrowserSidebarMenuEditing(
-                rename: interaction.beginRenaming, changeIcon: interaction.beginChangingIcon)
+                rename: interaction.beginRenaming, changeIcon: interaction.beginChangingIcon,
+                editAddress: { [tabID = configuration.tab.id] in addressEdit = .init(tabID: tabID, address: $0) })
         )
         .onAppear {
             // The touch lift has no session left to hear from once this menu

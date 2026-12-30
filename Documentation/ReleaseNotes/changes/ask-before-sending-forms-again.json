@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "ask-before-sending-forms-again",
+      "category": "fixed",
+      "message": "Reloading a page that came from a form, such as an order or a message, asks before it sends the form again.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

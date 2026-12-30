@@ -15,8 +15,10 @@ internal sealed class ProtectedMediaService {
     public static readonly ProtectedMediaService Max = new("max.com", "www.max.com", "play.max.com",
         "hbomax.com", "www.hbomax.com", "play.hbomax.com");
     public static readonly ProtectedMediaService PrimeVideo = new("primevideo.com", "www.primevideo.com");
+    public static readonly ProtectedMediaService JioHotstar = new("hotstar.com", "www.hotstar.com",
+        "jiohotstar.com", "www.jiohotstar.com");
 
-    public static IReadOnlyList<ProtectedMediaService> All { get; } = [Netflix, DisneyPlus, Max, PrimeVideo];
+    public static IReadOnlyList<ProtectedMediaService> All { get; } = [Netflix, DisneyPlus, Max, PrimeVideo, JioHotstar];
 
     #endregion
 

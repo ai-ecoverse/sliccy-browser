@@ -117,9 +117,13 @@ export class RecentTabHold {
             lost: false,
         };
         this.start = start;
-        this.keys?.focus();
         this.held = { start, key: Date.now() };
         return true;
+    }
+
+    /** Takes the keyboard for the switcher, so it hears its keys let go from the first press on. */
+    public takeKeys(): void {
+        this.keys?.focus();
     }
 
     /** The switcher drew, and takes what the window hears from here. */

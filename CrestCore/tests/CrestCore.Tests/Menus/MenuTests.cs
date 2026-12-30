@@ -354,6 +354,8 @@ public sealed class MenuTests {
         using var fixture = MenuFixture.Build(DevicePlatform.Windows, binding);
         var (device, workspace, window, space, tab) = (fixture.Device, fixture.Workspace, fixture.Window, fixture.Space, fixture.Saved);
         var source = Guid.NewGuid();
+        device.Send(new ShowTab(window, space, fixture.Shown));
+        device.Unload(tab);
         device.Send(new OpenPage(source, workspace, space, tab, window, OpenerPageId: fixture.Page));
         device.Report(new PageCreated(source));
         var peek = fixture.OpenPeek(source);
@@ -470,8 +472,8 @@ public sealed class MenuTests {
         if (navigates) {
             device.Report(new NavigationCommitted(peek, "https://peek.example/next", SameDocument: false));
         } else {
-            var promotion = Assert.Single(device.Send(new PromoteTransientPage(workspace, window, peek, space, TabPlacement.Current))
-                .OfType<TransientPagePromoted>());
+            var promotion = Assert.Single(device.Send(new PromoteTransientPage(workspace, window, peek, space,
+                TabPlacement.Current, Shows: true)).OfType<TransientPagePromoted>());
             Assert.True(promotion.AdoptsPage);
         }
 
@@ -915,6 +917,13 @@ public sealed class MenuTests {
             Assert.DoesNotContain(ExtensionMenuAction.OpenSidePanel,
                 Actions<ExtensionMenuChoice, ExtensionMenuAction>(windows.Answer(new ExtensionActionMenu(windows.Window,
                     windows.Space, EngineKind.Chromium, "reader")), choice => choice.Action));
+            var showing = Actions<ExtensionMenuChoice, ExtensionMenuAction>(windows.Answer(new ExtensionActionMenu(windows.Window,
+                windows.Space, EngineKind.Chromium, "reader", OffersSidePanel: true, ShowsSidePanel: true)), choice => choice.Action);
+            Assert.Contains(ExtensionMenuAction.CloseSidePanel, showing);
+            Assert.DoesNotContain(ExtensionMenuAction.OpenSidePanel, showing);
+            Assert.Equal(new CloseExtensionSidePanel(windows.Space, "reader"),
+                Assert.Single(PlatformActionsIn(windows.Choose(new ExtensionMenuChoice(windows.Space, EngineKind.Chromium,
+                    "reader", ExtensionMenuAction.CloseSidePanel)))));
             Assert.Contains(FolderMenuAction.AddToSelection, FolderActions(windows));
             Assert.Contains(FolderMenuAction.SelectAllItems, FolderActions(windows));
             Assert.Contains(windows.Choose(new TabMenuChoice(windows.Workspace, windows.Space, windows.Shown, TabMenuAction.StopSharing)),
@@ -1261,6 +1270,51 @@ public sealed class MenuTests {
             Assert.Empty(windows.Choose(Leading(answer)[0]));
             Assert.Empty(windows.Choose(new PageLinkToSpaceChoice(windows.Page, link, windows.OtherSpace)));
         }
+    }
+
+    /// A held link's menu on a touch device opens it in tabs: one of the
+    /// page's Space after the page's own tab, or one the window shows in
+    /// another Space. It offers nothing that opens beside the page, and nothing
+    /// on a page the window doesn't show.
+    [Fact]
+    public void PageContentMenuOpensTabsWhereALinksMenuDoes() {
+        const string link = "https://linked.example/path";
+        using var phone = MenuFixture.Build(DevicePlatform.Mobile);
+        phone.Device.Send(new ShowTab(phone.Window, phone.Space, phone.Shown));
+        var query = new PageContentMenu(phone.Window, phone.Page, link, "crest", IsMainFrame: true);
+        var answer = phone.Device.Query(query with { SelectionText = null });
+        var current = new PageContentMenuChoice(phone.Page, link, null, PageContentMenuAction.CurrentSpace);
+        var other = new PageLinkToSpaceChoice(phone.Page, link, phone.OtherSpace);
+        Assert.Equal([current, other], Choosable(answer.Leading).Select(row => row.Choice));
+        Assert.Equal(MenuLabel.OpenInOtherSpace.Plain(), Assert.IsType<MenuSubmenuRow>(answer.Leading[1]).Title);
+        Assert.Empty(answer.Trailing);
+        Assert.False(answer.LeadsWithNewTab);
+
+        IReadOnlyList<TabState> Opened(Guid space) => [
+            .. phone.Device.Authority.Current.Space(space)!.Tabs.Where(tab => tab.Url == link)
+        ];
+        phone.Choose(current);
+        Assert.Single(Opened(phone.Space));
+        Assert.Empty(phone.Choose(other));
+        phone.Device.Send(new ShowTab(phone.Window, phone.Space, phone.Shown));
+        phone.Choose(other);
+        Assert.Single(Opened(phone.OtherSpace));
+    }
+
+    /// The page of a tab opened beside another from a link's menu runs on the
+    /// engine of the page the link was on, though the link's site has another
+    /// engine chosen for it, without the host naming that page.
+    [Fact]
+    public void ALinkOpenedInASplitFromAPagesMenuStaysOnThePagesEngine() {
+        const string link = "https://linked.example/path";
+        using var mac = MenuFixture.Build();
+        mac.Device.Register(EngineKind.Chromium);
+        mac.Device.Send(new ChooseSiteEngine(mac.Space, new("https", "linked.example", 443), EngineKind.Chromium));
+        mac.Device.Send(new ShowTab(mac.Window, mac.Space, mac.Shown));
+        mac.Choose(new PageContentMenuChoice(mac.Page, link, null, PageContentMenuAction.SplitView));
+        var tab = mac.Device.Authority.Current.Space(mac.Space)!.Tabs.Single(held => held.Url == link).Id;
+        var opened = mac.Device.Send(new OpenPage(Guid.NewGuid(), mac.Workspace, mac.Space, tab, mac.Window));
+        Assert.Equal(EngineKind.WebKit, Assert.Single(opened.OfType<PageOpened>()).Page.Engine);
     }
 
     /// A platform without a menu bar gets the Mac's menu bar folded into one

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "window-stays-in-place",
+      "category": "fixed",
+      "message": "With the Icons layout on the right and hidden until pointed at, opening a tab no longer pushes the window's content to the left.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

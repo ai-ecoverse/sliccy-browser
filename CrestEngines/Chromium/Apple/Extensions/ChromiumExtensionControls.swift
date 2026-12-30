@@ -92,8 +92,8 @@ struct BrowserPinnedExtensionStrip: View {
         guard mayAct() else { return }
         store.presentMenu(
             action, space: space.identity, anchor: anchor,
-            openSidePanel: page.flatMap {
-                BrowserExtensionSidePanelHost.opener(action, page: $0, host: sidePanel)
+            sidePanel: page.flatMap {
+                BrowserExtensionSidePanelHost.menuOffer(action, page: $0, host: sidePanel)
             }, mayAct: mayAct)
     }
 
@@ -135,7 +135,7 @@ struct ChromiumExtensionControls: View {
             presentMenu: { action, anchor in
                 store.presentMenu(
                     action, space: space.identity, anchor: anchor,
-                    openSidePanel: BrowserExtensionSidePanelHost.opener(
+                    sidePanel: BrowserExtensionSidePanelHost.menuOffer(
                         action, page: page, host: sidePanel),
                     closeSource: dismiss)
             },

@@ -253,6 +253,19 @@ internal sealed partial class Device {
         }
     }
 
+    /// The windows open on this device.
+    internal IReadOnlyList<Guid> OpenWindowIds() {
+        lock (gate) return [.. open.Keys];
+    }
+
+    /// The cards the open window `windowId` shows whose pages may load: all of
+    /// them but those the person unloaded; null for a window that is not open.
+    internal (Guid WorkspaceId, Guid SpaceId, IReadOnlyList<Guid> TabIds)? CardsToLoad(Guid windowId) {
+        if (OnScreen(windowId) is not { } shown) return null;
+        lock (gate) return open.TryGetValue(windowId, out var window)
+            ? shown with { TabIds = [.. shown.TabIds.Where(window.MayLoad)] } : null;
+    }
+
     /// The tabs the open windows over the workspace show on screen: the cards
     /// of the Space each one shows.
     internal IReadOnlySet<Guid> OnScreenTabs(Guid workspaceId) {

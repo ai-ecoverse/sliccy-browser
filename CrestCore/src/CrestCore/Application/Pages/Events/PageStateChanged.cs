@@ -14,6 +14,7 @@ public sealed record PageStateChanged(Guid PageId, PageSnapshot Snapshot) : Page
     /// Picture, is asked at once to end it.
     internal override void Apply(Pages pages, Page page, CoreTurn turn) {
         pages.Update(page, turn.Changes, () => page.Show(Snapshot));
+        pages.KeepTab(page, turn.Changes);
         var now = pages.Clock.Now;
         if (page.Retitle(now) is var (url, title, visit) && (page.TabId is not null || visit))
             pages.Edit(page, new TitleRecord(page.Id, page.SpaceId, now, page.TabId, url, title, visit), turn.Changes);

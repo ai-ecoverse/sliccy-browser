@@ -5,7 +5,10 @@ import { motion as tokens, SpringMotion } from "@crest/design";
 
 import { Timed } from "../animation/Timed";
 import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
+import { AddressEdit } from "./AddressEdit.svelte";
+import { AddressEditMotion } from "./AddressEditMotion";
 import { PaletteListView } from "./CommandPalette/PaletteListView";
+import type { PaletteInteraction } from "./PaletteInteraction.svelte";
 
 // #region Types
 
@@ -58,12 +61,18 @@ export class PaletteMorph {
     private readonly startPages = new Map<string, Element>();
 
     /** Whether the window's overlay is taking over Start Page blur. */
-    public overlayPresent = $state(false);
+    public get overlayPresent(): boolean {
+        return !!this.edit || this.size.width > 0;
+    }
 
     private source: HTMLElement | null = null;
     private sourceSpace: string | undefined;
     private flight: PaletteFlight | null = null;
     private readonly tracks: Animation[] = [];
+    private addressMotion: AddressEditMotion | null = null;
+
+    /** The single editor in the window's top bar, shared with the list underneath it. */
+    public edit = $state.raw<AddressEdit | null>(null);
 
     /** The size of the overlay's containing area. */
     public size = $state.raw({ width: 0, height: 0 });
@@ -97,28 +106,68 @@ export class PaletteMorph {
         return this.appearance.current.palettesAtField.includes(surface);
     }
 
-    /** Keeps the area and, for a palette that stands at it, the top address geometry current until the overlay unmounts. */
-    public measure(area: HTMLDivElement, surface: PaletteSurface): () => void {
-        const field = this.standsAtField(surface) ? this.pageAddressField() : null;
+    /** As on the Mac, only Open Location at a visible top field edits in place. */
+    public editLocation(model: PaletteInteraction): void {
+        const field = this.visibleField(
+            ".browser-window:not(.space-board-presented,.layout-editing) :is(.title-bar,.layout-corner.top) .address-field[data-address-space]",
+        );
+        if (!field || field.closest("[inert]") || field.dataset.addressSpace !== model.origin.spaceId) return;
+        this.release();
+        const address = this.appearance.current.address;
+        this.addressMotion = address.animatesIntoCommandPalette
+            ? new AddressEditMotion(field, address.alignsLeft)
+            : null;
+        this.edit = new AddressEdit(model, field, this.addressMotion);
+    }
+
+    /** A new palette or a change of page must also remove any returning draft. */
+    public cancelEdit(): void {
+        this.addressMotion?.cancel();
+        this.addressMotion = null;
+        this.edit = null;
+    }
+
+    /** An ordinary dismissal lets the text finish travelling after the input unmounts. */
+    public endEdit(): void {
+        const returning = this.edit?.returning;
+        if (!returning) return this.cancelEdit();
+        const outgoing = this.addressMotion;
+        this.edit = null;
+        void returning.then(() => {
+            if (this.addressMotion === outgoing) this.addressMotion = null;
+        });
+    }
+
+    /** Keeps the area and top address geometry current until the overlay unmounts. */
+    public measure(area: HTMLDivElement, surface: PaletteSurface, edit?: AddressEdit): () => void {
+        const field = edit?.field ?? (this.standsAtField(surface) ? this.pageAddressField() : null);
         const measure = (): void => {
+            if (this.edit !== (edit ?? null)) return;
             if (field) {
                 const box = field.getBoundingClientRect();
+                if (edit) {
+                    if (
+                        !field.isConnected ||
+                        !box.width ||
+                        !box.height ||
+                        field.closest("[inert]") ||
+                        box.bottom <= 0 ||
+                        box.top >= innerHeight
+                    ) {
+                        edit.model.dismiss();
+                        return;
+                    }
+                    edit.excludeField(area, box);
+                }
                 const areaBox = area.getBoundingClientRect();
                 const margin = DesignSpacing.small.points;
-                const wanted = Math.max(box.width, PaletteListView.metrics.minimumInlineWidth);
-                const rtl = field.matches(":dir(rtl)");
-                const caption = field.closest(".quick-bar")?.querySelector(".window-controls")?.getBoundingClientRect();
-                // The Quick Window shares this line with Windows caption buttons.
-                const trailing = caption ? (rtl ? innerWidth - caption.right : caption.left) : innerWidth - margin;
-                const leading =
-                    wanted >= innerWidth - margin * 2
-                        ? margin
-                        : Math.max(margin, rtl ? innerWidth - box.right : box.left);
-                const width = Math.max(0, Math.min(wanted, trailing - leading));
+                const frame = edit
+                    ? { left: box.left, top: box.bottom, width: box.width }
+                    : this.overlayFrame(field, box, margin);
                 this.drop = {
-                    left: (rtl ? innerWidth - leading - width : leading) - areaBox.left,
-                    top: box.top - areaBox.top,
-                    width,
+                    left: frame.left - areaBox.left,
+                    top: frame.top - areaBox.top,
+                    width: frame.width,
                     radius: getComputedStyle(field).borderTopLeftRadius,
                     results: Math.max(
                         0,
@@ -137,9 +186,26 @@ export class PaletteMorph {
         if (field) observer.observe(field);
         return () => {
             observer.disconnect();
+            if (this.edit && this.edit !== edit) return;
             this.drop = null;
             this.size = { width: 0, height: 0 };
         };
+    }
+
+    private overlayFrame(
+        field: HTMLElement,
+        box: DOMRect,
+        margin: number,
+    ): { left: number; top: number; width: number } {
+        const wanted = Math.max(box.width, PaletteListView.metrics.minimumInlineWidth);
+        const rtl = field.matches(":dir(rtl)");
+        const caption = field.closest(".quick-bar")?.querySelector(".window-controls")?.getBoundingClientRect();
+        // The Quick Window shares this line with Windows caption buttons.
+        const trailing = caption ? (rtl ? innerWidth - caption.right : caption.left) : innerWidth - margin;
+        const leading =
+            wanted >= innerWidth - margin * 2 ? margin : Math.max(margin, rtl ? innerWidth - box.right : box.left);
+        const width = Math.max(0, Math.min(wanted, trailing - leading));
+        return { left: rtl ? innerWidth - leading - width : leading, top: box.top, width };
     }
 
     // #endregion

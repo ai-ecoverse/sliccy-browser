@@ -1,8 +1,7 @@
 import Foundation
 
-/// Shared authentication and permission prompt handling for both macOS and
-/// iOS/iPadOS pages. Each platform supplies only its native HTTP auth sheet or
-/// alert presenter (`presentHTTPAuthenticationPrompt(_:dismissal:)`).
+/// What the pages of every Apple app ask the person: a server's sign-in, a
+/// site's permission request, and whether to send a form again.
 extension BrowserPlatformPage {
     // MARK: - Actions - Prompts
 
@@ -16,9 +15,50 @@ extension BrowserPlatformPage {
         let session = httpAuthenticationSession
         Task { @MainActor [weak self] in
             let decision = await session.response(to: challenge) { prompt in
-                await self?.presentHTTPAuthenticationPrompt(prompt, dismissal: dismissal)
+                await self?.signIn(prompt, for: promptID, dismissal: dismissal)
             }
             corePage.answer(AnswerAuthentication(promptID: promptID, credential: decision.credential))
+        }
+    }
+
+    /// Asks for the sign-in the core's question `promptID` waits for, in that
+    /// question's turn. Nil when the person cancels or it no longer waits.
+    private func signIn(
+        _ prompt: BrowserHTTPAuthenticationPrompt, for promptID: UUID, dismissal: BrowserPromptDismissal
+    ) async -> BrowserHTTPAuthenticationPromptResponse? {
+        guard let questions = corePage.questions else { return nil }
+        return await withCheckedContinuation { continuation in
+            let question = BrowserQuestion(prompt, spaceName: spaceName) { continuation.resume(returning: $0) }
+            questions.ask(question, for: promptID, on: self, dismissal: dismissal) {
+                continuation.resume(returning: nil)
+            }
+        }
+    }
+
+    func ask(
+        _ prompt: FormResubmissionPrompt, dismissal: BrowserPromptDismissal, reply: @escaping @MainActor (Bool) -> Void
+    ) {
+        corePage.questions?.ask(BrowserQuestion(prompt, answer: reply), on: self, dismissal: dismissal)
+    }
+
+    /// Asks whether the page may open `destination` in another app.
+    func askToOpen(
+        _ destination: URL, from origin: SiteOrigin, dismissal: BrowserPromptDismissal
+    ) async -> ExternalApplicationChoice {
+        guard let question = corePage.externalApplicationQuestion(destination, from: origin, in: spaceName) else {
+            return .cancel
+        }
+        return await choose(question, dismissal: dismissal)
+    }
+
+    /// Asks `prompt` over the page, which answers Cancel when it closes.
+    func choose(
+        _ prompt: ExternalApplicationPrompt, dismissal: BrowserPromptDismissal
+    ) async -> ExternalApplicationChoice {
+        guard let questions = corePage.questions else { return .cancel }
+        return await withCheckedContinuation { continuation in
+            let question = BrowserQuestion(prompt) { continuation.resume(returning: $0) }
+            questions.ask(question, on: self, dismissal: dismissal) { continuation.resume(returning: .cancel) }
         }
     }
 

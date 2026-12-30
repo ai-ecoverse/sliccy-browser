@@ -20,8 +20,7 @@ public sealed record AuthenticationChallenged(Guid PromptId, Guid PageId, Authen
 
     #region Actions - Describing
 
-    /// The sign-in as `BrowserDialogPresenter.presentHTTPAuthentication` shows
-    /// it: headed by the server, then its realm where it named one, whose
+    /// The sign-in as its window shows it: headed by the server, then its realm where it named one, whose
     /// Space the sign-in belongs to, whether the server refused an earlier
     /// answer, and a warning over a connection that is not secure, which
     /// draws the whole question as a warning. Sign In sends the fields and is

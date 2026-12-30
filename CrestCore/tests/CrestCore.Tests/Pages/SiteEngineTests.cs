@@ -71,7 +71,7 @@ public sealed class SiteEngineTests {
         // A tab, Peek or window the page opens runs on WebKit, though the site it heads to chose Chromium.
         var tab = Guid.NewGuid();
         app.Send(new OpenTab(workspace, window, space, tab, new TabContent(signIn, View: null, Title: null), TabPlacement.Current,
-            AfterTabId: null, Shows: true, TabOpening.Beside));
+            AfterTabId: null, Shows: false, TabOpening.Beside));
         var opened = Guid.NewGuid();
         app.Send(new OpenPage(opened, workspace, space, tab, window, OpenerPageId: opener));
         var peek = Guid.NewGuid();
@@ -161,8 +161,7 @@ public sealed class SiteEngineTests {
             (chosenTab, otherTab, site) = (tabs[0].Id, tabs[1].Id, Origin(tabs[0])!);
 
             // Before any choice, the page opens on the default engine and keeps its state when it closes.
-            var before = Guid.NewGuid();
-            app.Send(new OpenPage(before, workspace, spaceId, chosenTab, window));
+            var before = HostedPage(app, workspace, spaceId, chosenTab, window);
             Assert.Equal(EngineKind.Chromium, CreatedOn(before, chromium, webKit));
             app.Report(chromiumEngine, new PageCreated(before));
             app.Send(new ReleasePage(before, KeepsState: true));
@@ -174,8 +173,7 @@ public sealed class SiteEngineTests {
             app.Send(new OpenPage(chosen, workspace, spaceId, chosenTab, window));
             Assert.Equal(new CreatePage(chosen, space.ProfileId, IsPrivate: false, window, RestoreState: null),
                 webKit.Commands.OfType<CreatePage>().Single());
-            var other = Guid.NewGuid();
-            app.Send(new OpenPage(other, workspace, spaceId, otherTab, window));
+            var other = HostedPage(app, workspace, spaceId, otherTab, window);
             Assert.Equal(EngineKind.Chromium, CreatedOn(other, chromium, webKit));
 
             // A private Space's choice holds there alone and stays in memory.
@@ -184,8 +182,7 @@ public sealed class SiteEngineTests {
             var otherSite = Origin(tabs[1])!;
             app.Send(new ChooseSiteEngine(privateSpace, otherSite, EngineKind.WebKit));
             app.Send(new ReleasePage(other, KeepsState: false));
-            var stillDefault = Guid.NewGuid();
-            app.Send(new OpenPage(stillDefault, workspace, spaceId, otherTab, window));
+            var stillDefault = HostedPage(app, workspace, spaceId, otherTab, window);
             Assert.Equal(EngineKind.Chromium, CreatedOn(stillDefault, chromium, webKit));
 
             // An engine this device did not register, an origin that is not one and a locked Space are refused.
@@ -212,9 +209,8 @@ public sealed class SiteEngineTests {
         relaunched.RegisterEngine(new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: false), webKitAgain.Run);
         var relaunchedWindow = Guid.NewGuid();
         relaunched.Send(new OpenWindow(relaunchedWindow, persistent, Saved: false, null, null, [], RestoresTabs: true));
-        var (kept, unkept) = (Guid.NewGuid(), Guid.NewGuid());
-        relaunched.Send(new OpenPage(kept, persistent, spaceId, chosenTab, relaunchedWindow));
-        relaunched.Send(new OpenPage(unkept, persistent, spaceId, otherTab, relaunchedWindow));
+        var kept = HostedPage(relaunched, persistent, spaceId, chosenTab, relaunchedWindow);
+        var unkept = HostedPage(relaunched, persistent, spaceId, otherTab, relaunchedWindow);
         Assert.Equal(EngineKind.WebKit, CreatedOn(kept, chromiumAgain, webKitAgain));
         Assert.Equal(EngineKind.Chromium, CreatedOn(unkept, chromiumAgain, webKitAgain));
     }

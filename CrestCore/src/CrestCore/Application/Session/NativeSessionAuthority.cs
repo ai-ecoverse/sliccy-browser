@@ -99,8 +99,9 @@ public sealed partial class NativeSessionAuthority {
         var previous = session;
         session = next;
         Revision = checked(Revision + 1);
-        storage?.Enqueue(session, Revision, durability);
+        storage?.Enqueue(Filed(session), Revision, durability);
         identities.Accepted(previous, next);
+        ReportVisitingTabs();
         return previous;
     }
 

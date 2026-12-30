@@ -16,16 +16,42 @@ struct BrowserRootCommandPaletteLayer: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
+    @State private var editingSource: BrowserCommandPalettePresentationIdentity?
+
     var body: some View {
-        // On the window's stage, which plays the palette's arrival and
-        // departure in Core Animation.
-        BrowserCommandPaletteStageLayer(
-            mode: model.isCommandPaletteShown ? model.chrome.commandPaletteMode : nil,
-            dimsWindow: field == nil,
-            comesFromBelow: field?.edge == .bottom,
-            dismiss: model.chrome.dismissCommandPalette,
-            palette: palette(for:dismiss:)
-        )
+        let chrome = model.chrome
+        let source = chrome.commandPaletteMode.map {
+            BrowserCommandPalettePresentationIdentity(
+                mode: $0, space: paletteSpace, source: model.selectedTabAssignment)
+        }
+        Group {
+            if let editingSource, chrome.isEditingLocation, editingSource != source || !model.editsTopAddress {
+                // A change of source or placement must not carry the previous
+                // page's query into another field.
+                Color.clear.onAppear { chrome.dismissCommandPalette() }
+            } else if model.editsTopAddress, let mode = chrome.commandPaletteMode {
+                palette(for: mode, dismiss: model.chrome.dismissCommandPalette)
+                    .environment(\.browserAddressEdit, model.chrome.addressEdit)
+                    .onAppear { editingSource = source }
+                    .onChange(of: chrome.addressFieldPlace.isInView(of: chrome.windowSize), initial: true) {
+                        _, visible in
+                        if !visible { model.chrome.dismissCommandPalette() }
+                    }
+            } else {
+                // On the window's stage, which plays the palette's arrival and
+                // departure in Core Animation.
+                BrowserCommandPaletteStageLayer(
+                    mode: model.isCommandPaletteShown ? model.chrome.commandPaletteMode : nil,
+                    dimsWindow: field == nil,
+                    comesFromBelow: field?.edge == .bottom,
+                    dismiss: model.chrome.dismissCommandPalette,
+                    palette: palette(for:dismiss:)
+                )
+            }
+        }
+        .onChange(of: chrome.isEditingLocation) { _, editing in
+            if !editing { editingSource = nil }
+        }
     }
 
     /// The address field the palette stands at, read here so only the palette
@@ -48,6 +74,7 @@ struct BrowserRootCommandPaletteLayer: View {
                 windows: windows, layoutDirection: layoutDirection, shortcuts: shortcuts,
                 settings: spaceSettingsPresentation),
             surface: mode.surface,
+            didAppear: { [chrome = model.chrome] in chrome.openPalette = $0 },
             didCommit: model.paletteDidCommit,
             isSourceAvailable: model.isPaletteSourceAvailable,
             openQuickWindow: { source, url, fallbackInput in

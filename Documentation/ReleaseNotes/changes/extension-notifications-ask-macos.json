@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "extension-notifications-ask-macos",
+      "category": "fixed",
+      "message": "On a Mac that was never asked whether Crest may show notifications, an extension's first notification now has macOS ask you, instead of every one being dropped. Thanks to Tanner Wuster (@tannerwuster).",
+      "platforms": ["mac"]
+    }
+  ]
+}

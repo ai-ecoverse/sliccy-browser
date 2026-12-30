@@ -11,10 +11,7 @@ namespace CrestCore.Tests;
 /// the address and title the page shows, and a tab takes the live page only
 /// where the page already lives.
 public sealed class NativeTransientTests {
-    /// A Quick Window's page in `space`, hosted by `window`, showing `address`
-    /// titled `title`.
-    private static Guid TransientPage(TestDevice device, Guid space, Guid window, string address, string title = "") =>
-        device.ShowPage(window, space, null, PageSnapshot.Blank with { Url = address, Title = title });
+    #region Actions - Keeping Transient Pages
 
     [Fact]
     public void APromotedPageBecomesATabOnceAndTheTabTakesThePageOnlyInItsOwnSpace() {
@@ -25,7 +22,7 @@ public sealed class NativeTransientTests {
         Guid first = SpaceId(session["spaces"]![0]!), second = SpaceId(session["spaces"]![1]!);
         var window = device.Open(first, (first, TabId(session["spaces"]![0]!, 0)));
         var page = TransientPage(device, first, window, "https://quick.example/read", "Quick read");
-        var promoting = new PromoteTransientPage(device.Workspace, window, page, first, TabPlacement.Current);
+        var promoting = new PromoteTransientPage(device.Workspace, window, page, first, TabPlacement.Current, Shows: true);
 
         var promoted = Assert.Single(device.Send(promoting).OfType<TransientPagePromoted>());
         Assert.True(promoted.AdoptsPage);
@@ -39,8 +36,8 @@ public sealed class NativeTransientTests {
 
         // Another Space's tab opens a page of its own, and the window follows it there.
         var other = TransientPage(device, first, window, "https://peek.example/");
-        Assert.False(Assert.Single(device.Send(new PromoteTransientPage(device.Workspace, window, other, second, TabPlacement.Current))
-            .OfType<TransientPagePromoted>()).AdoptsPage);
+        Assert.False(Assert.Single(device.Send(new PromoteTransientPage(device.Workspace, window, other, second,
+            TabPlacement.Current, Shows: true)).OfType<TransientPagePromoted>()).AdoptsPage);
         Assert.Equal(2, core.Current.Spaces[1].Tabs.Count);
         Assert.Equal(second, device.Space(window));
         var unknown = Guid.NewGuid();
@@ -62,9 +59,29 @@ public sealed class NativeTransientTests {
         Assert.Equal((page, device.Workspace), (found.PageId, found.WorkspaceId));
 
         var promoted = Assert.Single(device.Send(new PromoteTransientPage(device.Workspace, window, page, space,
-            TabPlacement.Current)).OfType<TransientPagePromoted>());
+            TabPlacement.Current, Shows: true)).OfType<TransientPagePromoted>());
         var tab = device.Authority.Current.Spaces[0].Tabs.Single(candidate => candidate.Id == promoted.TabId);
         Assert.Equal(address, tab.FaviconUrl);
+    }
+
+    [Fact]
+    public void APageKeptInTheBackgroundBecomesATabWithoutChangingWhatTheWindowShows() {
+        var session = TwoSpaceSession();
+        using var device = new TestDevice(session);
+        var core = device.Authority;
+        device.Register(EngineCapability.WorkspaceTransfer);
+        var space = SpaceId(session["spaces"]![0]!);
+        var window = device.Open(space, (space, TabId(session["spaces"]![0]!, 0)));
+        var shown = device.Shown(window);
+        var page = TransientPage(device, space, window, "https://later.example/read", "Read later");
+
+        var promoted = Assert.Single(device.Send(new PromoteTransientPage(device.Workspace, window, page, space,
+            TabPlacement.Current, Shows: false)).OfType<TransientPagePromoted>());
+
+        Assert.True(promoted.AdoptsPage);
+        Assert.Contains(core.Current.Spaces[0].Tabs, tab => tab.Id == promoted.TabId);
+        Assert.Equal((shown.ShownSpaceId, shown.ShownTabs), (device.Shown(window).ShownSpaceId, device.Shown(window).ShownTabs),
+            new ShownComparer());
     }
 
     [Fact]
@@ -76,7 +93,7 @@ public sealed class NativeTransientTests {
         var window = device.Open(space, (space, TabId(session["spaces"]![0]!, 0)));
         var page = TransientPage(device, space, window, "https://quick.example/");
         var promoted = Assert.Single(device.Send(new PromoteTransientPage(device.Workspace, window, page, space,
-            TabPlacement.Current)).OfType<TransientPagePromoted>());
+            TabPlacement.Current, Shows: true)).OfType<TransientPagePromoted>());
         var restore = new RestoreTabPage(Guid.NewGuid(), device.Workspace, space, promoted.TabId, window);
 
         Assert.Empty(device.Send(restore).OfType<PageOpened>());
@@ -119,4 +136,15 @@ public sealed class NativeTransientTests {
         Assert.Equal(unknown, Assert.IsType<UnknownPage>(Assert.Throws<Rejected>(() => device.Send(Archiving(unknown, first)))
             .Rejection).PageId);
     }
+
+    #endregion
+
+    #region Actions - Fixtures
+
+    /// A Quick Window's page in `space`, hosted by `window`, showing `address`
+    /// titled `title`.
+    private static Guid TransientPage(TestDevice device, Guid space, Guid window, string address, string title = "") =>
+        device.ShowPage(window, space, null, PageSnapshot.Blank with { Url = address, Title = title });
+
+    #endregion
 }

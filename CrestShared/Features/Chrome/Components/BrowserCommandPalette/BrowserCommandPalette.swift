@@ -19,6 +19,9 @@ struct BrowserCommandPalette: View {
         }
     }
 
+    #if os(macOS)
+        @Environment(\.browserAddressEdit) private var addressEdit
+    #endif
     let presentation: BrowserCommandPalettePresentation
     /// The window's command-surface namespace, in which an overlay palette
     /// grows out of its Space's address field. Absent where the palette
@@ -31,6 +34,8 @@ struct BrowserCommandPalette: View {
     let fieldFrame: CGRect?
 
     private let makeModel: () -> BrowserCommandPaletteModel
+    /// Hears of the palette's model once the palette is in its window.
+    private let didAppear: (BrowserCommandPaletteModel) -> Void
     @State private var holder = ModelHolder()
 
     init(
@@ -41,6 +46,7 @@ struct BrowserCommandPalette: View {
         commands: BrowserCommandPaletteCommandRegistry? = nil,
         surface: PaletteSurface = .location,
         pageID: UUID? = nil,
+        didAppear: @escaping (BrowserCommandPaletteModel) -> Void = { _ in },
         didCommit: @escaping () -> Void = {},
         animateNavigation: @escaping (() -> Bool) -> Bool = { $0() },
         isSourceAvailable: @escaping (BrowserTabRuntimeAssignment) -> Bool,
@@ -59,6 +65,7 @@ struct BrowserCommandPalette: View {
         self.overlayContentLeadingInset = overlayContentLeadingInset
         self.overlayContentInsets = overlayContentInsets
         self.fieldFrame = fieldFrame
+        self.didAppear = didAppear
         self.makeModel = {
             BrowserCommandPaletteModel(
                 browser: browser,
@@ -81,6 +88,41 @@ struct BrowserCommandPalette: View {
 
     var body: some View {
         let model = holder.resolve(makeModel)
+        presentationContent(model)
+            .onChange(of: model.isCompletionSourceAvailable) { _, available in
+                if available { model.sourceBecameAvailable() } else { model.sourceBecameUnavailable() }
+            }
+            .onChange(of: model.preferences) { _, _ in model.refreshRankedResults() }
+            .onChange(of: model.space?.settings.browsingPreferences) { _, _ in model.refreshRankedResults() }
+            .onChange(of: model.browser.core.state.searchCatalog) { _, _ in model.refreshRankedResults() }
+            .onChange(of: model.browser.core.state.engines) { _, _ in model.refreshRankedResults() }
+            // The rows with nothing typed list the Space's tabs, which another
+            // window or device can close, open or rename while the palette is up.
+            .onChange(of: model.space.map(Self.restingTabs)) { _, _ in model.refreshRestingRows() }
+            .onAppear {
+                model.appear()
+                didAppear(model)
+            }
+            .onDisappear {
+                if !model.isCompletionSourceAvailable { model.sourceBecameUnavailable() }
+                model.close()
+            }
+    }
+
+    @ViewBuilder
+    private func presentationContent(_ model: BrowserCommandPaletteModel) -> some View {
+        #if os(macOS)
+            if let addressEdit, let fieldFrame {
+                BrowserAddressResults(edit: addressEdit, model: model, field: fieldFrame)
+            } else {
+                standalone(model)
+            }
+        #else
+            standalone(model)
+        #endif
+    }
+
+    private func standalone(_ model: BrowserCommandPaletteModel) -> some View {
         BrowserCommandPaletteContent(
             model: model,
             presentation: presentation,
@@ -89,21 +131,6 @@ struct BrowserCommandPalette: View {
             overlayContentInsets: overlayContentInsets,
             fieldFrame: fieldFrame
         )
-        .onChange(of: model.isCompletionSourceAvailable) { _, available in
-            if available { model.sourceBecameAvailable() } else { model.sourceBecameUnavailable() }
-        }
-        .onChange(of: model.preferences) { _, _ in model.refreshRankedResults() }
-        .onChange(of: model.space?.settings.browsingPreferences) { _, _ in model.refreshRankedResults() }
-        .onChange(of: model.browser.core.state.searchCatalog) { _, _ in model.refreshRankedResults() }
-        .onChange(of: model.browser.core.state.engines) { _, _ in model.refreshRankedResults() }
-        // The rows with nothing typed list the Space's tabs, which another
-        // window or device can close, open or rename while the palette is up.
-        .onChange(of: model.space.map(Self.restingTabs)) { _, _ in model.refreshRestingRows() }
-        .onAppear { model.appear() }
-        .onDisappear {
-            if !model.isCompletionSourceAvailable { model.sourceBecameUnavailable() }
-            model.close()
-        }
     }
 
     /// What the rows with nothing typed show of `space`'s tabs.

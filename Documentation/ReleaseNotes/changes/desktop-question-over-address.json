@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "desktop-question-over-address",
+      "category": "fixed",
+      "message": "A question from a page, a download or a server now comes in front of the open address field and can be answered with the keyboard. Opening the address while a question waits no longer makes the window stop responding.",
+      "platforms": [
+        "windows",
+        "linux"
+      ]
+    }
+  ]
+}

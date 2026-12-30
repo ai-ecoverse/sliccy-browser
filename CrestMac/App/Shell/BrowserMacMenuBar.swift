@@ -151,7 +151,13 @@ final class BrowserMacMenuBar: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     // MARK: - Actions - Menus
 
+    /// Brings `menu` up to date as it opens. AppKit asks for every menu again
+    /// at each key a page lets go, ordinary typing included, to find an item
+    /// with those keys. The items' keys, and which of them are hidden, already
+    /// follow the read model, so matching a key asks the core and the page's
+    /// engine nothing.
     func menuNeedsUpdate(_ menu: NSMenu) {
+        guard bar?.isMatchingKeys != true else { return }
         if menu === pageMenu { refreshEngineMoves() }
         refreshBindings()
         refreshApplicationItems()

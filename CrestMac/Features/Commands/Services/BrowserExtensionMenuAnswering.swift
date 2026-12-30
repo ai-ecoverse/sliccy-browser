@@ -9,4 +9,7 @@ protocol BrowserExtensionMenuAnswering: AnyObject {
 
     /// Opens the side panel of the extension whose menu opened last.
     func openMenuSidePanel()
+
+    /// Closes the side panel of the extension whose menu opened last.
+    func closeMenuSidePanel()
 }

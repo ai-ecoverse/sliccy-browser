@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "open-location-again-selects",
+      "category": "improved",
+      "message": "Pressing the keys for Open Location while the address is open now keeps it open and selects all of it, so what you type next lands there. Escape still closes it.",
+      "platforms": ["mac", "windows", "linux"]
+    }
+  ]
+}

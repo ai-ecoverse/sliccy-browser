@@ -43,7 +43,15 @@
     </span>
 {/if}
 {#if model.showsGuide}
-    <img class={model.imageClass} src={crestIcon} width={size} height={size} style:--favicon-size="{size}px" alt="" />
+    <img
+        class={model.imageClass}
+        src={crestIcon}
+        style:--favicon-size="{size}px"
+        width={size}
+        height={size}
+        alt=""
+        draggable="false"
+    />
 {/if}
 {#if model.faviconUrl}
     <img
@@ -53,6 +61,7 @@
         width={size}
         height={size}
         alt=""
+        draggable="false"
         onerror={() => model.markFailed()}
     />
 {/if}

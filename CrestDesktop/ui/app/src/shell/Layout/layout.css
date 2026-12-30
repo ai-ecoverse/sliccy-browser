@@ -47,6 +47,11 @@
     grid-area: auto;
     top: 0;
     margin: 0;
+}
+
+/* Each part takes its own place, so the window's buttons stand over what
+   covers the rest of the strip, such as the command palette's scrim. */
+.main-chrome > .title-bar > :not(.title-bar-controls) {
     z-index: 2;
 }
 
@@ -546,6 +551,8 @@
     --hiding-bar-cover: round(up, var(--hiding-bar-depth) - var(--page-top) - var(--page-seam), 1px);
 }
 
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content > .space-content-frame,
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content > .space-content-edge,
 .main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-columns,
 .main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-column > .page-card,
 .main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-column > .page-card::before,
@@ -556,6 +563,10 @@
     --uncut: min(0px, calc(var(--top-cut) * 1e5 - 100vh));
     /* A page may end between two pixels, which the cut would draw half through, so it reaches the next. */
     --past-edge: calc(var(--uncut) - 0.5px);
+    /* The sides are cut where the page is drawn, which DrawnEdges measures, so
+       the corners curve into them as the page's own do. */
+    --cut-inset: calc(var(--top-cut) + var(--uncut)) calc(var(--uncut) + var(--drawn-right, -0.5px)) var(--past-edge)
+        calc(var(--uncut) + var(--drawn-left, -0.5px));
     --top-cut: max(0px, calc(var(--cut-room) - var(--card-strip, 0px)));
     transition:
         --top-cut var(--top-bar-pace),
@@ -568,24 +579,28 @@
 }
 
 .main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-column > .page-card {
-    clip-path: inset(
-        calc(var(--top-cut) + var(--uncut)) var(--past-edge) var(--past-edge) round
-            var(--page-inner-corner, var(--page-corner))
-    );
+    clip-path: inset(var(--cut-inset) round var(--page-inner-corner, var(--page-corner)));
 }
 
 .main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .peek-scrim {
-    clip-path: inset(calc(var(--top-cut) + var(--uncut)) var(--past-edge) var(--past-edge) round var(--page-corner));
+    clip-path: inset(var(--cut-inset) round var(--page-corner));
+}
+
+/* The frame moving cards pass beneath starts where the bar ends. */
+.space-content.moving > :is(.space-content-frame, .space-content-edge) {
+    --frame-cut: var(--top-cut);
 }
 
 .split-card-reorderable > .page-column,
+.space-content-frame:has(> .space-content-page > .page-columns.several),
+.space-content-edge:has(+ .space-content-frame > .space-content-page > .page-columns.several),
 .page-edge.under-grip {
     --card-strip: var(--crest-space-large);
 }
 
 /* The white behind a page stays a pixel in from the cut too. */
 .main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-column > .page-card::before {
-    top: calc(var(--top-cut) + 1px);
+    top: calc(var(--top-cut) + var(--page-white-inset, 1px));
 }
 
 /* A cut card's ring and shadow, which the cut takes from the card itself. */
@@ -609,6 +624,20 @@
     display: block;
     margin-top: var(--top-cut);
     clip-path: inset(calc(-100vh - var(--uncut) * 4) -100vw -100vh);
+}
+
+/* The frame moving cards pass beneath ends at the cards' own line, so a Split
+   View's ring lies over its card, inside that line, until the pages rest. */
+.browser-window .space-content.moving .page-edge.several {
+    display: block;
+    z-index: 2;
+    outline-width: 1px;
+    outline-offset: -1px;
+    box-shadow: none;
+}
+
+.browser-window .space-content.moving .page-columns.several > .page-column > .page-card {
+    outline-style: none;
 }
 
 /* What floats beside the page or at its edge makes room as well. */
@@ -693,6 +722,7 @@
 /* A page gets the pointer's moves in its own renderer, so the interface takes them until the pointer leaves the bar. */
 .main-chrome:has(> .hiding-bar.tracking-retreat)
     > .space-content:not(.moving)
+    > .space-content-frame
     > .space-content-page:not([aria-hidden])
     > .page-columns:has(.page-card:not(.still) embed.page-frame)::after {
     content: "";

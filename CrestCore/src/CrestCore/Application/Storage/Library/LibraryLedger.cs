@@ -77,6 +77,11 @@ internal sealed class LibraryLedger {
                 && Gone(list.Value, next.lists[list.Key], int.MaxValue).Any(key => !open.Value.Contains(key)));
     }
 
+    /// Whether going from this ledger to `next` leaves behind something that
+    /// was removed: from the session, or later from the journal, which goes on
+    /// holding it until it stages the removal.
+    public bool LeavesBehind(LibraryLedger next) => Forgets(next) || Journal is { } held && next.Journal is { } later && held.Forgets(later);
+
     /// The rows of `held` that `later` lacks, but those a list of `maximum`
     /// items dropped from its end.
     private static IEnumerable<string> Gone(LibraryList held, LibraryList later, int maximum) {

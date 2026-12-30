@@ -25,6 +25,9 @@ public sealed record PromptNamedText(PromptLabel Label, PromptText Argument) : P
 /// Words from `PromptLabel` that spell `%@` twice, for `First` and then `Second`.
 public sealed record PromptPairText(PromptLabel Label, PromptText First, PromptText Second) : PromptText;
 
+/// Words from `PromptLabel` with a count.
+public sealed record PromptCountText(PromptLabel Label, int Count) : PromptText;
+
 /// Words from `ExtensionReviewLabel` with no arguments.
 public sealed record ExtensionReviewLabelText(ExtensionReviewLabel Label) : PromptText;
 

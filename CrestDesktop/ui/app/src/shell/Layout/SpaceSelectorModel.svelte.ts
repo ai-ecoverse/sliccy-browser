@@ -2,6 +2,7 @@ import { type LayoutForm, SpaceSelectorShowsName, type SpaceState } from "@crest
 
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
 import type { LayoutPieces } from "./LayoutPieces.svelte";
+import { PieceFlyout } from "./PieceFlyout.svelte";
 
 // #region Types
 
@@ -23,11 +24,8 @@ export class SpaceSelectorModel {
     /** How wide the control stands. */
     public width = $state(0);
 
-    /** The control, whose press its open list leaves to it. */
-    public button: HTMLButtonElement | null = $state.raw(null);
-
-    /** Where the control stood as it was pressed, while its list is open. */
-    public anchor: DOMRect | null = $state.raw(null);
+    /** The list of every Space. */
+    public readonly flyout = new PieceFlyout();
 
     /** Whether the shown Space's name stands beside its crest. */
     public get showsName(): boolean {
@@ -49,19 +47,9 @@ export class SpaceSelectorModel {
 
     // #region Actions - Listing
 
-    /** Opens the list from the control, or puts it away. */
-    public toggle(): void {
-        this.anchor = this.anchor ? null : (this.button?.getBoundingClientRect() ?? null);
-    }
-
-    /** Puts the list away. */
-    public close(): void {
-        this.anchor = null;
-    }
-
     /** Shows `space` and puts the list away. */
     public pick(space: SpaceState): void {
-        this.close();
+        this.flyout.close();
         this.source.pieces.selectSpace(space.id);
     }
 

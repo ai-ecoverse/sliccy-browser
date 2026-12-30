@@ -6039,6 +6039,9 @@
     "Edit Top Actions" : {
 
     },
+    "Edit URL…" : {
+
+    },
     "Edit Website Rule" : {
 
     },
@@ -6147,6 +6150,9 @@
 
     },
     "Enter a valid URL template." : {
+
+    },
+    "Enter a website address." : {
 
     },
     "Enter an HTTP or HTTPS website." : {
@@ -9804,6 +9810,9 @@
         }
       }
     },
+    "Open in %@ in the background" : {
+
+    },
     "Open in another Space" : {
       "localizations" : {
         "ar" : {
@@ -9994,6 +10003,9 @@
     "Open the update's release notes" : {
 
     },
+    "Open this file only if you trust its source." : {
+
+    },
     "Open this “%@” link in another app?" : {
 
     },
@@ -10014,6 +10026,9 @@
 
     },
     "Open Translate…" : {
+
+    },
+    "Open What's New after an update" : {
 
     },
     "Opened a private window" : {
@@ -12833,6 +12848,9 @@
     "Saved tabs stay open, and its menu shows on the line above the open tabs." : {
 
     },
+    "Saved URL" : {
+
+    },
     "Saves this permission in the current Space. Retry the action on the site afterward" : {
 
     },
@@ -13269,7 +13287,13 @@
     "semicolon" : {
 
     },
+    "Send Again" : {
+
+    },
     "Send notifications?" : {
+
+    },
+    "Send this form again?" : {
 
     },
     "Separate" : {
@@ -13657,9 +13681,6 @@
     "Show more tabs" : {
 
     },
-    "Show Next Spaces" : {
-
-    },
     "Show Notes" : {
 
     },
@@ -13696,9 +13717,6 @@
 
     },
     "Show Page Tools" : {
-
-    },
-    "Show Previous Spaces" : {
 
     },
     "Show QR Code" : {
@@ -15857,6 +15875,9 @@
     "This media file couldn’t be played." : {
 
     },
+    "This page came from a form you sent to %@. Loading it again sends the form again, which can repeat an order or a message." : {
+
+    },
     "This page can’t be captured." : {
 
     },
@@ -16952,6 +16973,9 @@
     "Updating…" : {
 
     },
+    "URL Alignment" : {
+
+    },
     "URL completion: %@. Press Tab or Right Arrow to accept." : {
 
     },
@@ -16976,6 +17000,9 @@
       }
     },
     "URL templates must be 2,048 characters or fewer." : {
+
+    },
+    "URL" : {
 
     },
     "Use %@" : {

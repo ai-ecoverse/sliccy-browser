@@ -1,6 +1,6 @@
 import { untrack } from "svelte";
 
-import { PagePhase, type PageState, ReleasePage } from "@crest/contracts";
+import { MovePageToWindow, PagePhase, type PageState, ReleasePage } from "@crest/contracts";
 
 import type { Session } from "../Session";
 import { SpaceAccess } from "../spaces/SpaceAccess";
@@ -74,21 +74,36 @@ export class WindowPagePlacement {
             .catch(() => undefined);
     }
 
-    /** Hands back a page or releases it under the same ownership lock a competing claimant needs. */
+    /**
+     * Hands a closing window's page to another window, one that shows its tab before one that only keeps it loaded, or
+     * releases it, under the same ownership lock a competing claimant needs.
+     */
     public static async releaseOnClose(session: Session, pageId: string, stack: readonly string[]): Promise<void> {
         const { core, windowId } = session;
         await navigator.locks.request(pageId, async () => {
             const page = core.state.pages.get(pageId);
             if (page?.windowId !== windowId) return;
             if (page.phase === PagePhase.live && page.tabId && page.workspaceId === session.workspaceId) {
-                for (const destination of stack) {
-                    if (destination !== windowId && (await WindowPagePlacement.move(session, page, destination)))
-                        return;
+                const others = stack.filter((destination) => destination !== windowId);
+                const showing = others.filter((destination) => WindowPagePlacement.shows(session, page, destination));
+                for (const destination of new Set([...showing, ...others])) {
+                    if (!(await WindowPagePlacement.move(session, page, destination))) continue;
+                    if (!showing.includes(destination)) await WindowPagePlacement.keepInUse(session, destination);
+                    return;
                 }
             }
             if (core.state.pages.get(pageId)?.windowId === windowId)
                 await core.send(ReleasePage({ pageId, keepsState: false }));
         });
+    }
+
+    /** The engine takes a page that arrives for the one in use, so the page the window shows is selected again. */
+    private static async keepInUse(session: Session, windowId: string): Promise<void> {
+        const { core } = session;
+        const window = core.state.windows.get(windowId);
+        const tabId = window?.shownTabs.find((entry) => entry.spaceId === window.shownSpaceId)?.tabId;
+        const shown = [...core.state.pages.values()].find((page) => page.tabId === tabId && page.windowId === windowId);
+        if (tabId && shown) await core.request(MovePageToWindow({ pageId: shown.id, windowId })).catch(() => false);
     }
 
     private static shows(session: Session, page: PageState, windowId: string | null): boolean {

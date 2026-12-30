@@ -56,8 +56,7 @@ public sealed class TabHistoryFileTests {
         }
 
         public Guid Open(Guid workspace, Guid space, Guid tab) {
-            var page = Guid.NewGuid();
-            App.Send(new RestoreTabPage(page, workspace, space, tab, Window));
+            var page = PageFixtures.HostedPage(App, workspace, space, tab, Window);
             App.Report(Engine, new PageCreated(page));
             return page;
         }

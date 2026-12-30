@@ -96,6 +96,7 @@ final class BrowserMacQuit {
                 }
                 // The core keeps the windows open now for the next launch
                 // before any of them closes as the app goes.
+                self.windows.rememberFramesForLaunch()
                 application.rememberWindowsForLaunch()
                 Task { @MainActor in
                     self.windows.closeQuickWindowsWithoutAsking()

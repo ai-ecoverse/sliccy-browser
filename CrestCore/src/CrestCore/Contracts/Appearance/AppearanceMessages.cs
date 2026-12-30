@@ -15,10 +15,11 @@ public sealed record TabAppearance(TabBorderScope Borders, bool OutlinesSelected
 /// each Space's. `OpensNewTabAtField` has New Tab open the palette at a field
 /// along the window's top or bottom, and `OpensAddressCentered` has editing
 /// the address open it over the window's middle instead of at that field.
+/// `AlignsLeft` places a top bar's address at the left until editing begins.
 [Observed]
 public sealed record AddressAppearance(double Fill, double Border, bool UsesAccentWhenEditing, bool AnimatesIntoCommandPalette,
     bool TintsPaletteWithSpaceAccent, bool ShowsCopyUrlButton, bool OpensNewTabAtField, bool OpensAddressCentered,
-    AddressDisplay Display, BrandColor? Color);
+    AddressDisplay Display, BrandColor? Color, bool AlignsLeft);
 
 /// How folders read in every Space on this device. A Space's own folder color
 /// travels with its branding.

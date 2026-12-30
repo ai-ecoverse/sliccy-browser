@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "open-location-at-moved-address",
+      "category": "fixed",
+      "message": "Open Location opens at the address in the bar right after you change the layout, not in the middle of the window.",
+      "platforms": ["mac"]
+    }
+  ]
+}

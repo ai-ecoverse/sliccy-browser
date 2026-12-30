@@ -9,6 +9,7 @@ import os
 import pathlib
 import plistlib
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -174,9 +175,12 @@ class ReleasePreflightTests(unittest.TestCase):
         output_path = self.root / "output"
         output_path.unlink(missing_ok=True)
         self.github_log.unlink(missing_ok=True)
+        variables = self.environment | environment
+        # A machine's /etc/zshenv may put its own tools before this test's stand-ins.
+        script = f"export PATH={shlex.quote(variables['PATH'])}\n{script}"
         result = subprocess.run(
             [shell, "-c", script],
-            cwd=self.repository, env=self.environment | environment,
+            cwd=self.repository, env=variables,
             capture_output=True, text=True, timeout=20,
         )
         outputs = dict(line.split("=", 1) for line in output_path.read_text().splitlines()) if output_path.exists() else {}

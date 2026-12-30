@@ -39,6 +39,32 @@ public sealed class PagesTests {
         Assert.IsType<SelectionChanged>(Assert.Throws<Rejected>(() => app.CheckShownPageHandoff(page, source, destination)).Rejection);
     }
 
+    /// Typed text would go with a page released only because its window closed.
+    [Fact]
+    public void AClosedWindowsTabPageGoesOnInAWindowThatDoesNotShowItsTab() {
+        var session = TwoSpaceSession();
+        var (space, tab) = (SpaceId(session["spaces"]![0]!), TabId(session["spaces"]![0]!, 0));
+        var (app, engine, binding, workspace, source) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        var (destination, page) = (Guid.NewGuid(), Guid.NewGuid());
+        app.Send(new OpenWindow(destination, workspace, Saved: false, SpaceId(session["spaces"]![1]!), null, [], RestoresTabs: true));
+        app.Send(new OpenPage(page, workspace, space, tab, source));
+        app.Report(engine, new PageCreated(page));
+        app.Drain();
+        Assert.Throws<Rejected>(() => app.CheckShownPageHandoff(page, source, destination));
+
+        app.Send(new CloseWindow(source));
+        app.CheckShownPageHandoff(page, source, destination);
+        app.CommitShownPageHandoff(page, source, destination);
+        var kept = app.Pages.Known(page);
+        Assert.Equal((destination, space, (Guid?)tab, PagePhase.Live), (kept.WindowId, kept.SpaceId, kept.TabId, kept.Phase));
+        Assert.DoesNotContain(binding.Commands, command => command is ClosePage);
+
+        // The window left finds the page loaded once it shows the tab.
+        app.Send(new ShowTab(destination, space, tab));
+        Assert.Equal(PagePhase.Live, app.Pages.Known(page).Phase);
+    }
+
     [Fact]
     public void APageOpensOnTheDefaultEngineGoesLiveWhenCreatedAndIsGoneOnceReleased() {
         var session = TwoSpaceSession();

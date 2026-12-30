@@ -9,12 +9,10 @@ final class BrowserExternalSchemeCoordinator {
         @MainActor (
             SiteOrigin,
             URL,
-            String,
             BrowserPromptDismissal
-        ) async -> BrowserExternalSchemePromptResponse
+        ) async -> ExternalApplicationChoice
 
     private let spaceID: UUID
-    private let spaceName: String
     private let permissionCenter: BrowserSitePermissionCenter
     /// Whether the page can ask the person something now.
     private let canAsk: () -> Bool
@@ -27,14 +25,12 @@ final class BrowserExternalSchemeCoordinator {
 
     init(
         spaceID: UUID,
-        spaceName: String,
         permissionCenter: BrowserSitePermissionCenter,
         canAsk: @escaping () -> Bool,
         prompt: @escaping Prompt,
         opensExternalURL: @escaping (URL) -> Void
     ) {
         self.spaceID = spaceID
-        self.spaceName = spaceName
         self.permissionCenter = permissionCenter
         self.canAsk = canAsk
         self.prompt = prompt
@@ -75,11 +71,11 @@ final class BrowserExternalSchemeCoordinator {
         // always pauses at Crest's prompt, whether or not a click started it.
         let decision = permissionCenter.decision(
             for: .externalApplications, origin: origin, detail: scheme, in: spaceID)
-        var response = BrowserExternalSchemePromptResponse.answering(decision.verdict)
-        if response == nil { response = await ask(origin, destinationURL) }
+        guard decision.verdict != .deny else { return }
+        let choice = decision.verdict == .grant ? .open : await ask(origin, destinationURL)
         // The page can stop asking while the question waits.
-        guard let response, canAsk() else { return }
-        if response.remembers {
+        guard choice.grants, canAsk() else { return }
+        if choice.remembers {
             permissionCenter.setDecision(
                 .grantPersistently,
                 for: .externalApplications,
@@ -88,17 +84,17 @@ final class BrowserExternalSchemeCoordinator {
                 in: spaceID
             )
         }
-        if response.opens { opensExternalURL(destinationURL) }
+        opensExternalURL(destinationURL)
     }
 
-    /// Asks the person, or answers nil once the question was withdrawn.
-    private func ask(_ origin: SiteOrigin, _ destinationURL: URL) async -> BrowserExternalSchemePromptResponse? {
+    /// What the person chose, or Cancel once the question was withdrawn.
+    private func ask(_ origin: SiteOrigin, _ destinationURL: URL) async -> ExternalApplicationChoice {
         let id = UUID()
         let dismissal = BrowserPromptDismissal()
         dismissals[id] = dismissal
         defer { dismissals[id] = nil }
-        let response = await prompt(origin, destinationURL, spaceName, dismissal)
-        return dismissal.isDismissed ? nil : response
+        let choice = await prompt(origin, destinationURL, dismissal)
+        return dismissal.isDismissed ? .cancel : choice
     }
 
     /// The page committed a document at `url`. A question stays while the page

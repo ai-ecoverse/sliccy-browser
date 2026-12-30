@@ -27,6 +27,12 @@ protocol WebKitPageHosting: BrowserPromptPresenting {
     /// reports its history again, as WebKit keeps it now.
     func historyMayHaveChanged()
 
+    /// Shows the person `prompt`, whether to send a form again, and hands
+    /// `reply` whether they chose to. It closes once `dismissal` says it no
+    /// longer waits.
+    func ask(
+        _ prompt: FormResubmissionPrompt, dismissal: BrowserPromptDismissal, reply: @escaping @MainActor (Bool) -> Void)
+
     /// The credential bridge posted `message`. A popup shares its opener's
     /// user content controller, so a message from a popup's web view reaches
     /// the opener's handler, which hands it to the popup's page through

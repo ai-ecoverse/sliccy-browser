@@ -151,6 +151,9 @@ private struct BrowserTransientPageCardStyle: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // Clip the page and its ground as one: clipped apart, a light
+            // ground shows as a pale line around a dark page's corners.
+            .compositingGroup()
             .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)

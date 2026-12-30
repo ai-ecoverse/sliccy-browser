@@ -1,48 +1,37 @@
 import Foundation
 
-/// Answers the questions the core asks about the downloads engines run,
-/// whichever engine runs them: where each file goes, and whether to go on
-/// with one the core or its engine judged dangerous. One follows each core,
-/// or one each browsing mode whose Spaces it claims.
+/// Answers where the file of each download goes, whichever engine runs it.
+/// `BrowserQuestionLine` asks whether to go on with one the core or its engine
+/// judged dangerous. One follows each core, or one each browsing mode whose
+/// Spaces it claims.
 @MainActor
 final class BrowserDownloadPrompts {
-    // MARK: - Types
-
-    /// Asks the person whether to go on with the download `asked` is about,
-    /// until the dismissal closes the question.
-    typealias Approve = @MainActor (_ asked: DownloadApprovalAsked, _ dismissal: BrowserPromptDismissal) async -> Bool
-
     // MARK: - Variables
 
     private(set) weak var core: CrestCore?
     /// Whether this answers for the Space a question names, or for a
     /// question that names none.
     private let claims: @MainActor (UUID?) -> Bool
-    private let approve: Approve
     private let resolveDestination: BrowserDownloadCenter.DownloadDestinationChooser
-    /// What closes each approval the person is shown, until the core settles it.
-    private var dismissals: [UUID: BrowserPromptDismissal] = [:]
     /// The folder access each download writing into a chosen folder holds
     /// until it ends.
     var downloadFolders: [UUID: URL] = [:]
 
     // MARK: - Initializers
 
-    /// Answers `core`'s download questions about the Spaces it `claims`,
-    /// asking the person with `approve` and choosing each file's place with
-    /// `resolveDestination`.
+    /// Chooses the place of each file `core` asks about for the Spaces it
+    /// `claims`, with `resolveDestination`.
     init(
         core: CrestCore,
         claims: @escaping @MainActor (UUID?) -> Bool = { _ in true },
-        approve: @escaping Approve,
         resolveDestination: @escaping BrowserDownloadCenter.DownloadDestinationChooser = {
             await BrowserPlatformDownloadDirectory.resolve(suggestedFilename: $0, spaceID: $1, forcesPrompt: $2)
         }
     ) {
         self.core = core
         self.claims = claims
-        self.approve = approve
         self.resolveDestination = resolveDestination
+        core.showQuestions()
         core.followPrompts(self)
         core.follow(DownloadUpdated.self, owner: self) { [weak self] updated in
             let download = updated.row.download
@@ -70,8 +59,7 @@ final class BrowserDownloadPrompts {
     }
 }
 
-/// Answers a question the core asks about a download, and closes an approval
-/// once the core settles it.
+/// Chooses where a file goes once the core asks.
 extension BrowserDownloadPrompts: CorePromptHost {
     /// The engine hosting the page shows its dialogs.
     func ask(_ asked: ScriptDialogAsked) {}
@@ -85,7 +73,7 @@ extension BrowserDownloadPrompts: CorePromptHost {
     /// The Chromium engine reviews extension installs.
     func ask(_ asked: ExtensionInstallAsked) {}
 
-    /// The quit preparation asks about downloads in progress.
+    /// The question line asks about downloads in progress.
     func ask(_ asked: QuitWithDownloadsAsked) {}
 
     func ask(_ asked: DownloadDestinationAsked) {
@@ -93,19 +81,10 @@ extension BrowserDownloadPrompts: CorePromptHost {
         choose(asked)
     }
 
-    func ask(_ asked: DownloadApprovalAsked) {
-        guard claims(asked.spaceID) else { return }
-        let dismissal = BrowserPromptDismissal()
-        dismissals[asked.promptID] = dismissal
-        Task { @MainActor [weak self, approve] in
-            let approved = await approve(asked, dismissal)
-            self?.answer(AnswerDownloadApproval(promptID: asked.promptID, approved: approved))
-        }
-    }
+    /// The question line asks whether a download may go ahead.
+    func ask(_ asked: DownloadApprovalAsked) {}
 
-    func dismiss(_ settled: PromptSettled) {
-        dismissals.removeValue(forKey: settled.promptID)?.dismiss()
-    }
+    func dismiss(_ settled: PromptSettled) {}
 }
 
 extension PromptLabel {
