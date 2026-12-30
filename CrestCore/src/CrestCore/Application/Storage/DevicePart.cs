@@ -11,6 +11,7 @@ internal sealed class DevicePart {
 
     /// How the statement that creates a table begins, before its name.
     private const string Creating = "CREATE TABLE IF NOT EXISTS ";
+    private const string CreatingTemporary = "CREATE TEMP TABLE IF NOT EXISTS ";
 
     public static readonly DevicePart Windows = new(
         [
@@ -264,6 +265,10 @@ internal sealed class DevicePart {
     /// The names of those tables.
     public IReadOnlyList<string> TableNames { get; }
 
+    /// The statements that create the same tables for one connection alone,
+    /// which leave the file as it is.
+    public IReadOnlyList<string> TemporaryTables { get; }
+
     private readonly Func<DeviceRecords, DeviceRecords, bool> same;
     private readonly Action<SqliteConnection, DeviceRecords, DeviceRecords?> write;
 
@@ -273,8 +278,11 @@ internal sealed class DevicePart {
 
     private DevicePart(IReadOnlyList<string> tables, Func<DeviceRecords, DeviceRecords, bool> same,
         Action<SqliteConnection, DeviceRecords, DeviceRecords?> write) {
+        if (tables.FirstOrDefault(table => !table.StartsWith(Creating, StringComparison.Ordinal)) is { } other)
+            throw new ArgumentException($"A device part's statement must begin with \"{Creating}\": {other}", nameof(tables));
         Tables = tables;
         TableNames = [.. tables.Select(table => table[Creating.Length..table.IndexOf(' ', Creating.Length)])];
+        TemporaryTables = [.. tables.Select(table => CreatingTemporary + table[Creating.Length..])];
         this.same = same;
         this.write = write;
     }

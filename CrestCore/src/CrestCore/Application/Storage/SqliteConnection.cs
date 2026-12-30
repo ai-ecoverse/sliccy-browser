@@ -1091,8 +1091,8 @@ internal sealed partial class SqliteConnection : IDisposable {
     /// as it is, and a connection that only reads it may ask for them.
     public void StandInForMissingDeviceTables() {
         var held = DeviceTables("main").ToHashSet(StringComparer.Ordinal);
-        foreach (var (name, create) in DevicePart.All.SelectMany(part => part.TableNames.Zip(part.Tables)))
-            if (!held.Contains(name)) Execute(create.Replace("CREATE TABLE", "CREATE TEMP TABLE", StringComparison.Ordinal));
+        foreach (var (name, create) in DevicePart.All.SelectMany(part => part.TableNames.Zip(part.TemporaryTables)))
+            if (!held.Contains(name)) Execute(create);
     }
 
     /// The SHA-256 digest of everything `part` keeps, by the table it keeps it
