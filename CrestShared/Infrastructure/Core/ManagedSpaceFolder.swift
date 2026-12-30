@@ -13,6 +13,7 @@ final class ManagedSpaceFolder: Sendable {
         let spaceID: UUID
         let profileID: UUID
         let url: URL
+        let record: URL
     }
 
     // MARK: - Static Variables
@@ -20,6 +21,8 @@ final class ManagedSpaceFolder: Sendable {
     static let shared = ManagedSpaceFolder()
     /// As the core's `ManagedSpaceStore` names it.
     private static let name = "ManagedSpace"
+    /// As the core's `ManagedSpaceRecord` names it.
+    private static let recordName = "ManagedSpaceRecord"
 
     // MARK: - Variables
 
@@ -27,6 +30,12 @@ final class ManagedSpaceFolder: Sendable {
 
     /// The folder, once the Space is known.
     var url: URL? { kept.withLock { $0?.url } }
+
+    /// The folder beside it that names the Space by random identities alone,
+    /// which stays readable when this one isn't and goes with the last of it.
+    static func record(in storage: URL) -> URL {
+        storage.appendingPathComponent(recordName, isDirectory: true)
+    }
 
     // MARK: - Actions - Folders
 
@@ -60,7 +69,25 @@ final class ManagedSpaceFolder: Sendable {
     func keep(_ space: SpaceModel, in storage: URL) {
         let folder = Kept(
             spaceID: space.id, profileID: space.ownProfileID,
-            url: storage.appendingPathComponent(Self.name, isDirectory: true))
+            url: storage.appendingPathComponent(Self.name, isDirectory: true), record: Self.record(in: storage))
         kept.withLock { $0 = folder }
+        keepOutOfBackups()
+    }
+
+    /// Leaves the folder and the record out of the device's backups, with
+    /// whatever is in them from now on. One that isn't there is passed over.
+    private func keepOutOfBackups() {
+        guard let folders = kept.withLock({ $0.map { [$0.url, $0.record] } }) else { return }
+        for folder in folders { folder.excludeFromBackup() }
+    }
+}
+
+extension URL {
+    /// Leaves this folder and everything in it out of the device's backups.
+    func excludeFromBackup() {
+        var folder = self
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? folder.setResourceValues(values)
     }
 }

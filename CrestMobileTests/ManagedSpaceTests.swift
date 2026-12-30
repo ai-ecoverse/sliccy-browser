@@ -44,7 +44,10 @@ final class ManagedSpaceTests: XCTestCase {
         managed.settings.credentialPreferences.isEnabled = false
         let own = SpaceState.Seed(name: "Own", tabs: [.startPage()])
         let browser = BrowserStore(seed: SessionState.Seed(spaces: [own, managed]))
-        let storage = URL(fileURLWithPath: "/storage", isDirectory: true)
+        let storage = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: storage) }
+        let kept = ["ManagedSpace", "ManagedSpaceRecord"].map { storage.appendingPathComponent($0, isDirectory: true) }
+        for folder in kept { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
         let archive = BrowserTabStateArchive(rootDirectory: URL(fileURLWithPath: "/archive", isDirectory: true))
         let folder = ManagedSpaceFolder.shared
 
@@ -53,13 +56,18 @@ final class ManagedSpaceTests: XCTestCase {
         let tab = UUID()
         XCTAssertTrue(
             archive.stateFileURL(profileID: managed.ownProfileID, tabID: tab).path.hasPrefix(
-                "/storage/ManagedSpace/TabState/"))
+                storage.path + "/ManagedSpace/TabState/"))
         XCTAssertTrue(archive.stateFileURL(profileID: own.ownProfileID, tabID: tab).path.hasPrefix("/archive/"))
-        XCTAssertEqual(folder.downloads(forSpace: managed.id)?.path, "/storage/ManagedSpace/Downloads")
+        XCTAssertEqual(folder.downloads(forSpace: managed.id)?.path, storage.path + "/ManagedSpace/Downloads")
         XCTAssertNil(folder.downloads(forSpace: own.id))
         XCTAssertEqual(
-            folder.staging(for: URL(fileURLWithPath: "/storage/ManagedSpace/Downloads/plan.pdf"))?.path,
-            "/storage/ManagedSpace/Download Staging")
-        XCTAssertNil(folder.staging(for: URL(fileURLWithPath: "/storage/ManagedSpaces/plan.pdf")))
+            folder.staging(for: storage.appendingPathComponent("ManagedSpace/Downloads/plan.pdf"))?.path,
+            storage.path + "/ManagedSpace/Download Staging")
+        XCTAssertNil(folder.staging(for: storage.appendingPathComponent("ManagedSpaces/plan.pdf")))
+        for folder in kept {
+            XCTAssertEqual(
+                try folder.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true,
+                folder.lastPathComponent)
+        }
     }
 }

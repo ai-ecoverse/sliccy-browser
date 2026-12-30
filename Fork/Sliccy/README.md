@@ -490,9 +490,14 @@ downloads, which the Files app never shows. Intune protects that folder and the
 Space's website data, which WebKit keeps in a store of its own, for the account.
 The app leaves both out of backups; Intune does that too, but only when the
 policy says so. The shared library names the Space only by the identities of its
-windows and tabs, and so does `ManagedSpace.json`, the one file outside the
-folder, by the Space's and its profile's. Pictures of its tabs and its site icons
-aren't kept, and it saves no passwords, which iCloud Keychain would sync.
+windows and tabs. A second folder, `ManagedSpaceRecord`, holds what has to stay
+readable when the first one isn't, and is out of backups too: `record.json`, with
+the random identities of the Space, its profile and a wipe under way, and
+`account.json`, a salted digest of the account's object ID, which only tells
+whether another account signed in. Neither holds a name, an address or a tenant.
+A wipe needs the first alone, and nothing of the account: Intune says when to
+wipe. Pictures of the Space's tabs and its site icons aren't kept, and it saves
+no passwords, which iCloud Keychain would sync.
 
 **When it opens.** The core never looks for the folder by itself. The app asks,
 before its first window, and only for the account Intune says is managed. When
@@ -518,7 +523,7 @@ in it.
 
 **Wiping it.** Removing the account, a wipe from the organization, or its word
 that it no longer manages the account deletes the Work Space, whether or not its
-files can be read. `ManagedSpace.json` says so first, then the folder goes, then
+files can be read. `ManagedSpaceRecord` says so first, then the folder goes, then
 the website data, cookies and keys, then what the shared library holds of it. A
 wipe that was interrupted finishes at the next launch, before anything of the
 Space opens. An account Intune merely can't vouch for right now deletes nothing.

@@ -28,7 +28,7 @@ public sealed class ManagedSpaceStorageTests : IDisposable {
     private readonly StorageDirectory directory = new();
     private readonly Guid work = Guid.NewGuid(), window = Guid.NewGuid();
     private string Folder => Path.Combine(directory.Path, ManagedSpaceStore.DirectoryName);
-    private string Record => Path.Combine(directory.Path, ManagedSpaceRecord.FileName);
+    private string Record => Path.Combine(directory.Path, ManagedSpaceRecord.DirectoryName, ManagedSpaceRecord.FileName);
     private string WorkSpaces => Path.Combine(Folder, Library.DirectoryName, LibraryFile.Spaces.FileName);
 
     #endregion
@@ -113,6 +113,10 @@ public sealed class ManagedSpaceStorageTests : IDisposable {
         foreach (string file in Directory.GetFiles(directory.Path, "*", SearchOption.AllDirectories))
             Assert.Equal(file.StartsWith(Folder + Path.DirectorySeparatorChar, StringComparison.Ordinal) && file.EndsWith(".sqlite", StringComparison.Ordinal)
                 && !file.Contains("recovery", StringComparison.Ordinal), File.ReadAllBytes(file).AsSpan().IndexOf(Encoding.UTF8.GetBytes(WorkHost)) >= 0);
+
+        // The record holds two random identities and nothing else.
+        var record = JsonNode.Parse(File.ReadAllText(Record))!.AsObject();
+        Assert.Equal([("profile", before.OwnProfileId), ("space", work)], record.Select(member => (member.Key, member.Value!.GetValue<Guid>())).Order());
 
         // A build without device management opens without it, and doesn't look for it. Neither does one whose account is no longer managed.
         var kept = Kept();
@@ -373,7 +377,7 @@ public sealed class ManagedSpaceStorageTests : IDisposable {
                 Assert.Equal([profile], deletion.Erasing);
                 relaunched.Send(new DeleteProfileData(Guid.NewGuid(), profile, Ephemeral: false));
                 relaunched.Send(new FinishDeletingSpace(reopened, window, work, deletion.Id));
-                Assert.False(File.Exists(Path.Combine(root.Path, ManagedSpaceRecord.FileName)));
+                Assert.False(Directory.Exists(Path.Combine(root.Path, ManagedSpaceRecord.DirectoryName)));
             }
         }
     }

@@ -44,9 +44,6 @@
         // MARK: - Static Variables
 
         static let shared = SliccyIntune()
-        /// Whose the Work Space on this device is, by the account's Entra
-        /// object ID, so another account never opens it.
-        private static let ownerKey = ProductContainer.setting("sliccy.intune.workSpaceAccount")
 
         // MARK: - Variables
 
@@ -74,9 +71,10 @@
         /// while it is being erased.
         var workSpace: SpaceModel? { browser?.spaceModels.first(where: \.isManaged) }
 
-        private var owner: String? {
-            get { UserDefaults.standard.string(forKey: Self.ownerKey) }
-            set { UserDefaults.standard.set(newValue, forKey: Self.ownerKey) }
+        /// Whose the Work Space on this device is, so another account never
+        /// opens it.
+        private var owner: SliccyWorkSpaceOwner? {
+            browser?.core.storageDirectory.map { SliccyWorkSpaceOwner(record: ManagedSpaceFolder.record(in: $0)) }
         }
 
         // MARK: - Initializers
@@ -129,7 +127,7 @@
             openWorkSpace()
             if workSpace?.isDeleting == true { await eraseWorkSpace() }
             guard let managedAccountID else { return }
-            if let owner, owner != managedAccountID, !(await eraseWorkSpace()) { return }
+            if owner?.isAnother(than: managedAccountID) == true, !(await eraseWorkSpace()) { return }
             ensureWorkSpace()
         }
 
@@ -182,7 +180,7 @@
         /// `unreadable`, which windows and Settings tell.
         private func openWorkSpace() {
             guard let browser, workSpace == nil else { return }
-            let isTheirs = managedAccountID != nil && (owner == nil || owner == managedAccountID)
+            let isTheirs = managedAccountID.map { owner?.isAnother(than: $0) == false } ?? false
             do throws(Rejection) {
                 try browser.family.commit(
                     OpenManagedSpace(workspaceID: browser.family.workspaceID, accountIsManaged: isTheirs), from: browser
@@ -204,7 +202,7 @@
                 keepFolder()
             }
             guard workSpace?.isDeleting == false else { return }
-            owner = managedAccountID
+            owner?.note(managedAccountID)
             protect(for: managedAccountID)
         }
 
@@ -229,7 +227,6 @@
                 await browser.resumePendingSpaceDeletions(dataDeleter: dataDeleter)
             }
             guard workSpace == nil else { return false }
-            owner = nil
             accountName = managedAccountID == nil ? nil : accountName
             unreadable = nil
             return true
@@ -247,11 +244,9 @@
         private func protect(for accountID: String) {
             guard let space = workSpace else { return }
             let store = BrowserLaunchEnvironment.current.websiteDataStoreIdentifier(forProfileID: space.ownProfileID)
-            for var directory in [ManagedSpaceFolder.shared.url, Self.websiteData(ofStore: store)].compactMap(\.self) {
+            for directory in [ManagedSpaceFolder.shared.url, Self.websiteData(ofStore: store)].compactMap(\.self) {
                 try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                var values = URLResourceValues()
-                values.isExcludedFromBackup = true
-                try? directory.setResourceValues(values)
+                directory.excludeFromBackup()
                 IntuneMAMFileProtectionManager.instance().protect(directory.path, accountId: accountID)
             }
         }
