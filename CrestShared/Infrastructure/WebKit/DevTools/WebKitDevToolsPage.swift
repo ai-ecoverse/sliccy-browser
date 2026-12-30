@@ -453,6 +453,7 @@ final class WebKitDevToolsPage: NSObject, DevToolsPageSession {
     private func answerDialog(_ parameters: DevToolsValue) throws -> DevToolsValue {
         let answer = try parameters.decoded(as: DialogAnswer.self)
         guard document.answerDialog(accepted: answer.accept, text: answer.promptText) else {
+            if document.asksToLeave { throw DevToolsFailure.personAnswers }
             throw DevToolsFailure(message: "No dialog is showing")
         }
         return .object([:])

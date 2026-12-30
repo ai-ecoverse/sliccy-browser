@@ -21,6 +21,10 @@ extension BrowserPlatformPage {
             return
         }
         guard let webKitPage = webKitEnginePage else { return answer(false, nil) }
+        var answer = answer
+        if kind == .beforeUnload, let webView = webKitView {
+            answer = WebKitDevToolsDocument.reportingLeaveQuestion(message, frame: frame, in: webView, answer: answer)
+        }
         webKitPage.ask(
             ScriptDialogQuestion(
                 kind: kind, message: message, defaultText: defaultText ?? "",

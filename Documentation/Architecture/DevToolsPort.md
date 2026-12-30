@@ -100,7 +100,11 @@ which its navigation delegate refuses.
   with the `frameId` that asked, and are dismissed if it doesn't answer within 10
   seconds. A child frame the port has no id for goes unnamed. Without such a client
   the person answers them, in Crest's own UI. A leave-page question stays with the
-  person.
+  person. A client only hears of it, with `type: beforeunload` and
+  `hasBrowserHandler: true`, and `Page.handleJavaScriptDialog` fails with
+  `error.data` of `person-answers` until the person has answered. Chromium sets
+  `hasBrowserHandler` for every dialog in a window, so a client can't tell from
+  that alone.
 - **`Target.setAutoAttach`** answers *not found* on a page session, deliberately.
   `WKWebView` has no frame targets to attach to, and a client's guard reads that
   answer to fail closed on a page with iframes. Don't answer it as a no-op: that

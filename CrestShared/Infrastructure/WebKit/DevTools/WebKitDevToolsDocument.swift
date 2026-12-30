@@ -118,6 +118,8 @@ final class WebKitDevToolsDocument: NSObject {
     private var sawLoadStart = false
     private var commitWaiters: [CheckedContinuation<Void, Never>] = []
     private var openDialog: CheckedContinuation<(accepted: Bool, text: String?), Never>?
+    /// Whether the page waits for the person to say whether to leave it.
+    private(set) var asksToLeave = false
     /// Navigations held for a client's answer, by request.
     private var paused: [String: (session: WebKitDevToolsPage, answer: CheckedContinuation<Bool, Never>)] = [:]
     private var nextPause = 1
@@ -200,37 +202,66 @@ final class WebKitDevToolsDocument: NSObject {
 
     /// Asks the client to answer the dialog `frame` opened. One that doesn't
     /// answer in time has it dismissed, as Chromium's clients do by default.
-    /// Clients answer only for the page's own frame, so a child frame is never
-    /// named as that, and goes unnamed where the port has no id for it.
     static func askClient(
         type: String, message: String, defaultText: String?, frame: WKFrameInfo, in webView: WKWebView
     ) async -> (accepted: Bool, text: String?) {
         guard let document = attached.object(forKey: webView) else { return (false, nil) }
-        let url = (frame.isMainFrame ? webView.url : frame.request.url)?.absoluteString ?? ""
-        let frameID = frame.isMainFrame ? document.frameID : frameAddresses.object(forKey: webView)?.ids[url]
-        var opening: [String: DevToolsValue] = [
-            "url": .string(url), "message": .string(message), "type": .string(type),
-            "hasBrowserHandler": .bool(false), "defaultPrompt": .string(defaultText ?? ""),
-        ]
-        if let frameID { opening["frameId"] = .string(frameID) }
         let reply = await withCheckedContinuation { continuation in
             document.openDialog?.resume(returning: (false, nil))
             document.openDialog = continuation
-            for session in document.sessions {
-                session.report("Page.javascriptDialogOpening", opening, when: session.isPageEnabled)
-            }
+            document.reportDialogOpened(
+                type: type, message: message, defaultText: defaultText, frame: frame, personAnswers: false)
             Task { @MainActor [weak document] in
                 try? await Task.sleep(for: dialogWait)
                 document?.answerDialog(accepted: false, text: nil)
             }
         }
-        for session in document.sessions {
+        document.reportDialogClosed(accepted: reply.accepted, text: reply.text)
+        return reply
+    }
+
+    /// Tells clients that `frame` asks the person whether to leave the page.
+    /// Returns `answer`, which first tells them what the person chose.
+    static func reportingLeaveQuestion(
+        _ message: String, frame: WKFrameInfo, in webView: WKWebView,
+        answer: @escaping @MainActor (Bool, String?) -> Void
+    ) -> @MainActor (Bool, String?) -> Void {
+        guard let document = attached.object(forKey: webView) else { return answer }
+        document.asksToLeave = true
+        document.reportDialogOpened(
+            type: "beforeunload", message: message, defaultText: nil, frame: frame, personAnswers: true)
+        return { leaving, text in
+            document.asksToLeave = false
+            document.reportDialogClosed(accepted: leaving, text: text)
+            answer(leaving, text)
+        }
+    }
+
+    /// Clients answer only for the page's own frame, so a child frame is never
+    /// named as that, and goes unnamed where the port has no id for it. The
+    /// address is the document's: `WKWebView` already names the one a page
+    /// that is being left heads to.
+    private func reportDialogOpened(
+        type: String, message: String, defaultText: String?, frame: WKFrameInfo, personAnswers: Bool
+    ) {
+        let url = (frame.request.url ?? webView?.url)?.absoluteString ?? ""
+        let childFrameID = webView.flatMap { Self.frameAddresses.object(forKey: $0)?.ids[url] }
+        var opening: [String: DevToolsValue] = [
+            "url": .string(url), "message": .string(message), "type": .string(type),
+            "hasBrowserHandler": .bool(personAnswers), "defaultPrompt": .string(defaultText ?? ""),
+        ]
+        if let id = frame.isMainFrame ? frameID : childFrameID { opening["frameId"] = .string(id) }
+        for session in sessions {
+            session.report("Page.javascriptDialogOpening", opening, when: session.isPageEnabled)
+        }
+    }
+
+    private func reportDialogClosed(accepted: Bool, text: String?) {
+        for session in sessions {
             session.report(
-                "Page.javascriptDialogClosed",
-                ["result": .bool(reply.accepted), "userInput": .string(reply.text ?? "")],
+                "Page.javascriptDialogClosed", ["result": .bool(accepted), "userInput": .string(text ?? "")],
                 when: session.isPageEnabled)
         }
-        return reply
     }
 
     /// Answers the open dialog, or false when none is open.
