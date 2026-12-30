@@ -21,7 +21,7 @@ export interface EdgeRevealSource {
     readonly hides: boolean;
     /** Whether something in the bar needs the person, such as a site's request or the palette at its field. */
     readonly isNeeded: boolean;
-    /** Whether a menu shows, which holds a bar that is out. */
+    /** Whether a menu or a piece's popover shows, which holds a bar that is out. */
     readonly showsMenu: boolean;
 }
 
@@ -64,6 +64,8 @@ export class EdgeReveal {
     private isPast = false;
     /** Whether the shell last said the pointer left the caption over the window's top. */
     private wasAbove = false;
+    /** Whether a press on the page closed what the bar held out for, so the bar goes and nothing comes over the press. */
+    private isPressedPast = $state(false);
     private pointer: Point | null = null;
     private reaching: ReturnType<typeof setTimeout> | undefined;
     /** Whether the caption's reports are what the bar is on its way out for. */
@@ -100,6 +102,7 @@ export class EdgeReveal {
         return (
             this.hides &&
             this.revealed &&
+            !this.isPressedPast &&
             (this.isHeld || !this.focusInside) &&
             !this.source.isNeeded &&
             !this.source.showsMenu &&
@@ -229,6 +232,7 @@ export class EdgeReveal {
 
     private show(): void {
         this.forgetReach();
+        this.isPressedPast = false;
         this.revealed = true;
     }
 
@@ -359,6 +363,7 @@ export class EdgeReveal {
         const stopFrame = shell?.subscribeFrame(() => this.frameChanged());
         window.addEventListener("pointermove", (event) => this.moved(event), options);
         window.addEventListener("click", (event) => this.clicked(event), options);
+        window.addEventListener("focusin", (event) => this.pressedPage(event), options);
         document.documentElement.addEventListener("mouseleave", (event) => this.leftWindow(event), options);
         return () => {
             listening.abort();
@@ -404,7 +409,20 @@ export class EdgeReveal {
         this.wasAbove = isAbove;
     }
 
+    /**
+     * A page takes the press that closes a menu or popover of the bar, and the keyboard with it. The interface last
+     * saw the pointer somewhere else, so it forgets where, and the bar goes before the press is let go.
+     */
+    private pressedPage(event: FocusEvent): void {
+        if (!(event.target instanceof HTMLEmbedElement) || !this.revealed || !this.source.showsMenu) return;
+        this.pointer = null;
+        this.isPast = false;
+        this.isHeld = false;
+        this.isPressedPast = true;
+    }
+
     private moved(event: PointerEvent): void {
+        this.isPressedPast = false;
         this.pointer = { x: event.clientX, y: event.clientY };
         this.isPast = false;
         this.forgetCorner();

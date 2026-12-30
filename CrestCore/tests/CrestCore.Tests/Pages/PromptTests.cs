@@ -74,9 +74,9 @@ public sealed class PromptTests {
             var engineKind = opensNativeVault ? EngineKind.Chromium : EngineKind.WebKit;
             var engine = app.RegisterEngine(new EngineRegistration(engineKind, EngineCapability.Required, IsDefault: true),
                 binding.Run);
-            var (window, page, prompt) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+            var (window, prompt) = (Guid.NewGuid(), Guid.NewGuid());
             published.AddRange(app.Send(new OpenWindow(window, workspace, Saved: true, null, null, [], RestoresTabs: true)));
-            published.AddRange(app.Send(new OpenPage(page, workspace, fixture.Space, fixture.Tab, window)));
+            var page = HostedPage(app, workspace, fixture.Space, fixture.Tab, window);
             app.Report(engine, new PageCreated(page));
             var hosted = opensNativeVault ? app.OpenHostedLogins(window, directory.Path) : default;
             using var hostedPage = hosted.Page;

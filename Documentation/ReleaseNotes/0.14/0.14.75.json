@@ -1,0 +1,227 @@
+{
+  "release": {
+    "summary": "Crest 0.14.75 brings your tabs back. When Crest opens again, the tabs you had loaded load again and you return to the one you were on. Your library is kept in separate files, so a large history slows Crest down less, and the first iCloud sync of a large library finishes much sooner. Picture in Picture can be minimized and muted, a Peek shows its site's icon on the tab it came from, and a hiding top bar on the Mac grows smoothly out of the window's edge. Ad Blocking needs far less memory. Running out of it could close Crest on iPhone.",
+    "added": [
+      "When Crest opens again, the tabs you had loaded load again and you return to the one you were on. Tabs that load again use memory, as they did before you quit. To start with one page instead, turn off Reopen tabs from last time in Settings › General.",
+      {
+        "text": "Picture in Picture has a minimize button, which hides the floating player while the video plays on in its tab, and a mute button. A General setting chooses whether closing it pauses the video. Thanks to HC (@hcbille).",
+        "platforms": [
+          "mac"
+        ]
+      },
+      "A tab with an open Peek shows the icon of the site you're peeking at. Click it to go back to the Peek. Thanks to HC (@hcbille).",
+      "Press Right Arrow on a selected history or tab result in the command palette to fill in its full address, so you can edit it before opening. Thanks to HC (@hcbille).",
+      {
+        "text": "Editing the address in a bar can open the command palette in the middle of the window: choose it with Address Palette in the address field's settings in Customize Layout.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Agents you allow can run Crest's own commands on a tab they use, such as pinning or duplicating it. Crest asks you each time before one that clears or closes a lot.",
+        "platforms": [
+          "mac"
+        ]
+      }
+    ],
+    "changed": [
+      "Crest keeps your Spaces, history and closed tabs in separate files and saves only what changed, so browsing with a large history writes far less to your disk. A damaged history or closed tabs file no longer keeps Crest from opening.",
+      {
+        "text": "The first iCloud sync of a large library finishes much sooner and keeps Crest responsive.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      {
+        "text": "A top bar that hides until pointed at comes down with the window's border as it grows over the page, instead of sliding in as a separate card.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Menus, keyboard shortcuts, buttons and the command palette always agree on whether a command can run and what it does.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      {
+        "text": "Share, Export as PDF, Save Web Archive, Show QR Code, Find Next, Find Previous and Open File work from the command palette.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      {
+        "text": "The menus for a hardware keyboard on iPad have Save Tab, Copy Page Title, Open in Private Browsing and clearing a site's cookies or cache.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      {
+        "text": "The menu of a Space in Settings also renames it, edits its crest and locks it.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      {
+        "text": "The menu of a download in the Library also opens or shares the finished file, and cancels one that is still running.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      {
+        "text": "New Quick Window works even when no Crest window is open.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Pages opened from an extension's menu follow where Settings puts tabs opened from links.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Quick Control-Tab switches are less likely to flash the recent tabs panel. Thanks to Juhan Jin (@BigBrotherJu).",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "When an update has a large library to prepare, Crest says so while it works.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      }
+    ],
+    "fixed": [
+      {
+        "text": "Ad Blocking takes far less memory while it updates its lists. With several lists on, running out of it could close Crest on iPhone.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      "Tabs that reopen when Crest starts don't count as new visits in History, so they keep their place there and don't climb in address suggestions.",
+      "Reloading a page keeps you signed in when a redirect opened it in a different engine from the one chosen for its site.",
+      {
+        "text": "Pinned tabs shared across Sub-Spaces appear active only in the Space where they are selected. Thanks to Clayton Coleman (@claycoleman).",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      {
+        "text": "Buttons that open an empty window first, as some downloads do, work in a Quick Window or a Peek on WebKit pages. Thanks to Jordan Arnold (@Jordanarnold).",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      {
+        "text": "Opening a link from another app in a Quick Window no longer brings a Crest window on another display in front of your other apps. Thanks to Vincent Dugard (@VincentDugard).",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Opening a link from another app in a Quick Window while Crest is hidden no longer swaps the order of your Crest windows.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "In full screen, a top bar that hides comes out below the title bar, where its buttons can be reached, and goes again when the pointer returns to the page.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "A top bar that hides no longer covers a Peek's buttons when it comes out.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Dragging from Back, Forward or another button at the top of the sidebar no longer moves the window.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "A narrow sidebar keeps its width after you quit and reopen Crest, and can be as narrow as your layout's buttons allow.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Customize Layout scrolls smoothly, and turning off Hide When Unavailable brings a button back right away.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Switching to a Space that shows its Start Page puts the keyboard in the search field every time, so you can type right away.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Turning a Peek into a full tab no longer flashes the previous tab, and hiding the floating sidebar takes its shadow with it. Thanks to Juhan Jin (@BigBrotherJu).",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "On iPhone in landscape, open tabs no longer cover the saved tabs beside the page.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      {
+        "text": "In an iPad window with the sidebar hidden, the page's color runs up behind the window buttons, instead of leaving an empty band.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      {
+        "text": "Typing fast on a hardware keyboard in the command palette keeps letters in order. Delete leaves an empty site search, and the iPad screen keyboard's Tab key completes an address.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      {
+        "text": "Close Tab's keys close an open Peek, and Back, Forward, Reload and Find in Page act on the Peek instead of the page behind it.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      {
+        "text": "Reload works on a page that says a site can't be reached.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      {
+        "text": "A locked Space gives assistive apps only its name and the Unlock button.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      {
+        "text": "iPhone no longer offers commands that need more than one window, and iPhone and iPad no longer offer New Quick Window, which did nothing.",
+        "platforms": [
+          "ios"
+        ]
+      }
+    ],
+    "upgrading": [
+      "The first launch moves your library into its new files, which can take a few seconds.",
+      "If you go back to an earlier version of Crest, it opens a copy of your library from the last day. What you change there comes back when you update again. A later release removes this copy.",
+      "Mac still requires macOS 15 Sequoia or later, on Apple silicon or Intel. iPhone and iPad require iOS or iPadOS 26.1 or later."
+    ]
+  }
+}

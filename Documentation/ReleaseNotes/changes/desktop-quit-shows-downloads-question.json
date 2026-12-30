@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-quit-shows-downloads-question",
+      "category": "fixed",
+      "message": "The question about downloads in progress when you quit no longer stays hidden behind another window.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

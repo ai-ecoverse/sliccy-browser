@@ -13,6 +13,7 @@
     import SymbolIcon from "../SymbolIcon.svelte";
     import DeveloperPage from "./DeveloperTools/DeveloperPage.svelte";
     import { EmbeddedPageSurfaces } from "./EmbeddedPageSurfaces";
+    import { DrawnEdges } from "./Layout/DrawnEdges";
     import LinkHoverPreview from "./LinkHoverPreview.svelte";
     import PageHistorySwipeIndicator from "./PageHistorySwipeIndicator.svelte";
     import PageLoadingCover from "./PageLoadingCover.svelte";
@@ -59,6 +60,7 @@
     aria-hidden={!interactive || undefined}
 >
     <div
+        {@attach (element) => DrawnEdges.follow(element)}
         class="peek-scrim"
         style:background={model.scrimBackground}
         aria-hidden="true"

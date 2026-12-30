@@ -86,8 +86,8 @@ export class WindowPeek implements PeekExit {
         return tabId && spaceId ? (this.peeks.get(this.sourceKey(spaceId, tabId)) ?? null) : null;
     }
 
-    /** Whether a Peek's page is being kept as a tab, so the new tab opens no page of its own until it has. */
-    public readonly adopting = { current: false };
+    /** Whether a Peek's page is being kept as a tab. */
+    private adopting = false;
 
     /** The selected tab's Peek, or the outgoing Peek while it hands off to its tab. */
     public get peek(): Peek | null {
@@ -416,11 +416,11 @@ export class WindowPeek implements PeekExit {
      */
     public async promote(spaceId: string): Promise<void> {
         const current = this.shown;
-        if (!current || this.adopting.current) return;
+        if (!current || this.adopting) return;
         const layer = this.layers.get(current.pageId);
         const interruption = new AbortController();
         this.interruption = interruption;
-        this.adopting.current = true;
+        this.adopting = true;
         this.promoting = current;
         const { core, workspaceId, windowId } = this.session;
         let kept = false;
@@ -435,6 +435,7 @@ export class WindowPeek implements PeekExit {
                     pageId: current.pageId,
                     spaceId,
                     placement: TabPlacement.current,
+                    shows: true,
                 }),
             );
             const outcome = core.state.promotedTransientPages.get(current.pageId);
@@ -461,21 +462,19 @@ export class WindowPeek implements PeekExit {
                         return false;
                     },
                 );
-            this.adopting.current = false;
-            this.contents.entered();
+            this.adopting = false;
             await layer?.completePromotion(outcome.tabId, current.pageId, adopted, flight);
         } catch {
             // A refused promotion leaves the Peek as it was.
         } finally {
             this.interruption = null;
             this.promoting = null;
-            this.adopting.current = false;
+            this.adopting = false;
             if (kept) {
                 this.forgetReadiness(current.pageId);
                 requestAnimationFrame(() => ShownPage.focus());
             } else {
                 layer?.resetPromotion();
-                this.contents.entered();
             }
         }
     }

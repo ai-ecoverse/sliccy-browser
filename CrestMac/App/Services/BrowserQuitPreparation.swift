@@ -3,7 +3,7 @@ import Observation
 
 /// Prepares a quit through the core, for either engine's composition: the core
 /// asks every page whether it may go, then asks the person whether to stop the
-/// downloads still in progress, which this shows as an alert on the key window.
+/// downloads still in progress, which `BrowserQuestionLine` shows.
 ///
 /// While the engines erase a Space being deleted the core defers the quit.
 /// This tells the person Crest will quit once the Space is deleted, and asks
@@ -14,9 +14,6 @@ final class BrowserQuitPreparation {
     // MARK: - Variables
 
     private weak var core: CrestCore?
-    private let dialogs = BrowserDialogPresenter()
-    /// How to close the question about downloads in progress, while it waits.
-    private var dismissals: [UUID: BrowserPromptDismissal] = [:]
     /// The Space deletions this device is running now, which a deferred quit
     /// watches. A deletion that failed stays pending in the core, so the
     /// running ones are what change when an attempt ends.
@@ -31,7 +28,7 @@ final class BrowserQuitPreparation {
     init(core: CrestCore, deletingSpaces: @escaping @MainActor () -> Set<UUID>) {
         self.core = core
         self.deletingSpaces = deletingSpaces
-        core.followPrompts(self)
+        core.showQuestions()
     }
 
     // MARK: - Actions - Quitting
@@ -95,41 +92,5 @@ final class BrowserQuitPreparation {
         guard now != deleting else { return }
         waiting = nil
         retry()
-    }
-}
-
-/// Shows the question about downloads in progress, and closes it once the
-/// core settles it.
-extension BrowserQuitPreparation: CorePromptHost {
-    /// The engine hosting the page shows its dialogs.
-    func ask(_ asked: ScriptDialogAsked) {}
-
-    /// The engine hosting the page shows its sign-in.
-    func ask(_ asked: AuthenticationAsked) {}
-
-    /// The engine hosting the page shows its permission request.
-    func ask(_ asked: PermissionAsked) {}
-
-    /// The Chromium engine reviews extension installs.
-    func ask(_ asked: ExtensionInstallAsked) {}
-
-    /// The download prompts choose where a download goes.
-    func ask(_ asked: DownloadDestinationAsked) {}
-
-    /// The download prompts ask whether a download may go ahead.
-    func ask(_ asked: DownloadApprovalAsked) {}
-
-    func ask(_ asked: QuitWithDownloadsAsked) {
-        let dismissal = BrowserPromptDismissal()
-        dismissals[asked.promptID] = dismissal
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            let quits = await dialogs.approveQuitWithDownloads(count: asked.liveDownloads, dismissal: dismissal)
-            _ = try? core?.send(AnswerQuitWithDownloads(promptID: asked.promptID, quits: quits))
-        }
-    }
-
-    func dismiss(_ settled: PromptSettled) {
-        dismissals.removeValue(forKey: settled.promptID)?.dismiss()
     }
 }

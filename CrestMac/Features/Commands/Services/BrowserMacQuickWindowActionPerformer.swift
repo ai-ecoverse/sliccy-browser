@@ -34,17 +34,17 @@ final class BrowserMacQuickWindowActionPerformer: BrowserMacActionPerformer {
 
     // MARK: - Actions - Windows
 
-    /// An empty Quick Window opens in this one's Space and hands its page to
+    /// Another Quick Window opens in this one's Space and hands its page to
     /// the same browser window, with a page here or without.
     override func openQuickWindow(_ value: OpenQuickWindow) {
         let request = model.presentedRequest
-        windows?.openQuickWindow(.empty(spaceAssignment: request.assignment, targetWindowID: request.targetWindowID))
+        openQuickWindow(value, in: request.assignment, handingBackTo: request.targetWindowID)
     }
 
     /// Opens the palette from the window's address field, which has an address
     /// even before its page loads.
     override func openLocationPalette(_ value: OpenLocationPalette) {
-        chrome.toggleLocation(model.address)
+        chrome.editLocation(model.address)
     }
 
     // MARK: - Actions - Tabs of Crest's own

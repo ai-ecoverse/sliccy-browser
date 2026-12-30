@@ -43,7 +43,6 @@ struct BrowserSettingsSurfaceViews: SettingsSurfaceDrawing {
             .chosenSpacePrivacy: .chosenSpacePrivacy,
             .appIdentity: .appIdentity,
             .softwareUpdates: .softwareUpdates,
-            .releaseNotes: .releaseNotes,
             .shortcuts: .shortcuts,
             .spaceLock: .spaceLock,
             .sitePermissions: .savedSitePermissions,

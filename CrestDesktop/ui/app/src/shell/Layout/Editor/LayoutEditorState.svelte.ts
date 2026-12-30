@@ -1,4 +1,5 @@
 import { SpecialKey } from "../../../core/SpecialKey";
+import { ShownPage } from "../../ShownPage";
 import { SurfaceFocus } from "../../SurfaceFocus";
 import { LayoutEditorKeys } from "./LayoutEditorKeys";
 import type { LayoutEditorSession } from "./LayoutEditorSession.svelte";
@@ -19,6 +20,9 @@ export class LayoutEditorState {
     /** What the keys do in the editor that shows, which the window hears first. */
     private keys: LayoutEditorKeys | null = null;
 
+    /** What had the keyboard as the editor opened. */
+    private previous: Element | null = null;
+
     /** Whether the editor stands over the window. */
     public get isPresented(): boolean {
         return this.presented;
@@ -35,13 +39,25 @@ export class LayoutEditorState {
 
     /** Lays the editor over the window, or closes the one there, as the command does each time it runs. */
     public toggle(): void {
-        this.presented = !this.presented;
+        if (this.presented) {
+            this.done();
+            return;
+        }
+        this.previous = document.activeElement;
+        this.presented = true;
     }
 
-    /** Puts the editor away. */
+    /** Puts the editor away, and gives the page the keyboard. */
     public done(): void {
+        if (!this.presented) return;
+        const { previous } = this;
         this.presented = false;
         this.keys = null;
+        this.previous = null;
+        // The editor holds the keyboard until it is on its way out.
+        requestAnimationFrame(() => {
+            if (!this.presented) ShownPage.focusAgain(previous);
+        });
     }
 
     // #endregion

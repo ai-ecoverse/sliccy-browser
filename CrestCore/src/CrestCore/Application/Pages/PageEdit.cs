@@ -217,6 +217,34 @@ internal sealed record TitleRecord(Guid PageId, Guid SpaceId, DateTimeOffset At,
     #endregion
 }
 
+/// A page stayed on its recorded document at `Url`, titled `Title`, after its
+/// tab was sent elsewhere. The tab shows that page again, with its icon where
+/// it follows the page. Nobody visited it anew.
+internal sealed record StayRecord(Guid PageId, Guid SpaceId, DateTimeOffset At, Guid TabId, string Url, string Title, PageIcon? Icon)
+    : PageEdit(PageId, SpaceId, At) {
+    #region Variables
+
+    public override Durability Durability => Durability.WriteBehind;
+
+    #endregion
+
+    #region Actions - Editing
+
+    public override (SpaceState Space, SessionFaviconUpdate? Favicon, SessionSavedImage? SavedImage)? Apply(SpaceState space,
+        DateTimeOffset now) {
+        var index = IndexOf(space, TabId);
+        if (index < 0) return null;
+        var tab = BrowserTab.Restore(space.Tabs[index]);
+        tab.StayAt(Url, Title);
+        SessionFaviconUpdate? favicon = Icon is { } icon && tab.WearPageIcon(Url, icon.Accent) ? new(TabId, Adopts: true, PageId) : null;
+        return (Replacing(space, index, tab), favicon, null);
+    }
+
+    public override IEnumerable<Change> Announced(Guid workspaceId) => [];
+
+    #endregion
+}
+
 /// A page whose document is recorded reported an icon for it, which its tab
 /// wears while it shows that page and its icon follows the page.
 internal sealed record IconAdoption(Guid PageId, Guid SpaceId, DateTimeOffset At, Guid TabId, PageIcon Icon)

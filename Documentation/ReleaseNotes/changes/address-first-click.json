@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-address-first-click",
+      "category": "fixed",
+      "message": "While you edit the address in the bar at the top, the first click on the page now reaches it, and the keys for recent tabs switch tabs at the first press.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

@@ -34,7 +34,7 @@ extension BrowserPage {
     /// Whether the page may fetch from any site for an allowed origin: never
     /// in a private window, nor in a locked Space.
     var mayReachAnySite: Bool {
-        !isPrivateBrowsing && linkDestinationHost.showsUnlockedSpace(spaceID)
+        !isPrivateBrowsing && host?.browser.showsUnlockedSpace(spaceID) == true
     }
 
     /// Applies a change to who may use the network bridge to the document on

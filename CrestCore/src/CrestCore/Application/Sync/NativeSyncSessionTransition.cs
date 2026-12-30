@@ -32,9 +32,11 @@ public sealed record NativeSyncSessionTransition {
 
     /// Stage local edits, accept incoming records, materialize and repair a typed
     /// session, retaining local deletion work and device preferences throughout.
+    /// The tabs `away` names are open in another workspace of this device, so
+    /// their records stay as they are and open nothing here.
     internal static NativeSyncSessionTransition Prepare(NativeSyncJournal journal, SessionState local, JsonArray incoming,
         bool replacing, DateTimeOffset now, SpaceState? emptySpace, SpaceAccessAuthority? access, IIdSource ids,
-        IReadOnlyDictionary<string, SyncDeletionReason>? removals = null, IReadOnlySet<string>? emptied = null) {
+        IReadOnlyDictionary<string, SyncDeletionReason>? removals = null, IReadOnlySet<string>? emptied = null, IReadOnlySet<Guid>? away = null) {
         var seconds = StoredSessionCodec.Seconds(now);
         var next = journal;
         if (!replacing && local.DisposableSeedMarker is null)
@@ -57,7 +59,7 @@ public sealed record NativeSyncSessionTransition {
         local = local with { SpaceDeletions = pending };
         var raw = replacing && incoming.Count == 0 ? local with { Spaces = [], DisposableSeedMarker = null }
             : NativeSyncMaterializer.Materialize(local, NativeSyncProjection.Preferences(journal.Preferences), records, now, access,
-                replacing || incoming.Count == 0 ? null : ids);
+                replacing || incoming.Count == 0 ? null : ids, away);
         var repaired = NativeSessionMaintenance.Repair(raw, now, emptySpace, ids, out var origins);
         repaired = NativeSessionMaintenance.Retain(repaired, now, out var removed);
         if (pending.Count > 0) {

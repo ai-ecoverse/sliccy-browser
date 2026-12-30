@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "devtools-dialogs-answered-by-agents",
+      "category": "fixed",
+      "message": "An agent such as SLICC can answer the alerts, confirmations and prompts of the pages it uses, instead of waiting until they are dismissed",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "devtools-leave-question-asks-you",
+      "category": "fixed",
+      "message": "A page with unsaved text always asks you before it is left, even while an agent uses it",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

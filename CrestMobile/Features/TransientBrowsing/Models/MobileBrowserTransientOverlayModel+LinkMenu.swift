@@ -1,13 +1,16 @@
 import UIKit
 
 extension MobileBrowserTransientOverlayModel {
-    // MARK: - Variables - Link Menu
+    // MARK: - Actions - Link Menu
 
     /// What a Peek's "…" offers for the page its card shows, as the system's
     /// menu does for a link. A Quick Window has no link menu.
-    var linkMenu: BrowserPeekLinkMenu? {
+    func linkMenu(openInBackground: @escaping () -> Void) -> BrowserPeekLinkMenu? {
         guard !request.isQuickWindow else { return nil }
         let items = [
+            BrowserPeekLinkMenuItem(
+                title: String(localized: "Open in Background"), systemImage: "square.on.square",
+                perform: openInBackground),
             BrowserPeekLinkMenuItem(
                 title: String(localized: "Open in New Tab"), systemImage: "plus.square.on.square"
             ) { [weak self] in

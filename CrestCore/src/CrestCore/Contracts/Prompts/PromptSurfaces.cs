@@ -74,22 +74,33 @@ public sealed record PromptSubmitConsentMove(Guid WindowId, Guid PromptId) : Pro
 /// case through its performer, so a case added here fails to compile until
 /// each platform shows it.
 [ContractUnion(HasPerformer = true)]
-public abstract record PromptSurface;
+public abstract record PromptSurface {
+    /// Whether the question shows in a sheet or an alert of its window, one
+    /// at a time, rather than where the page, the platform's file chooser or
+    /// an install review shows it.
+    internal virtual bool AsksInSheet => false;
+}
 
 /// A question answered by its buttons alone, in the window's question sheet:
 /// a script's alert or confirmation, leaving a page, a download to confirm or
 /// keep, or removing an extension.
-public sealed record ButtonPrompt(PromptDisplay Display) : PromptSurface;
+public sealed record ButtonPrompt(PromptDisplay Display) : PromptSurface {
+    internal override bool AsksInSheet => true;
+}
 
 /// A script's question that takes text, in the window's question sheet:
 /// `DefaultText` is what the page put in its field, cleaned and bounded as
 /// `PromptLiteral.FieldText` says.
-public sealed record ScriptTextPrompt(PromptDisplay Display, string DefaultText) : PromptSurface;
+public sealed record ScriptTextPrompt(PromptDisplay Display, string DefaultText) : PromptSurface {
+    internal override bool AsksInSheet => true;
+}
 
 /// A server's request for a user name and password, in the window's question
 /// sheet, whose fields are named `UsernameLabel` and `PasswordLabel`. Its
 /// fields start empty: the core holds no user name to suggest.
-public sealed record SignInPrompt(PromptDisplay Display, PromptText UsernameLabel, PromptText PasswordLabel) : PromptSurface;
+public sealed record SignInPrompt(PromptDisplay Display, PromptText UsernameLabel, PromptText PasswordLabel) : PromptSurface {
+    internal override bool AsksInSheet => true;
+}
 
 /// A site's permission request, waiting in the Site Controls of the page
 /// `PageId` names, or on a card over that page where the layout has no place

@@ -94,6 +94,8 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
     /// and goes at once.
     private var spring: Spring?
     private var finishTimer: Timer?
+    /// Hands a press on a page beside the palette to the page.
+    private let pressLanding = BrowserPalettePressLanding()
 
     override var isFlipped: Bool { true }
 
@@ -148,12 +150,19 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         (window as? BrowserMacWindow)?.commandPaletteCard = card
+        // A centered palette dims the page, and a press there only closes it.
+        pressLanding.watch(backdrop) { [weak self] in
+            self.map { $0.isShowing && $0.backdrop.color == .clear } ?? false
+        } leave: { [weak self] in
+            self?.dismiss()
+        }
     }
 
     /// Lets go of everything the stage holds, as it leaves the window.
     func stop() {
         finishTimer?.invalidate()
         finishTimer = nil
+        pressLanding.stop()
     }
 
     // MARK: - Actions - Content

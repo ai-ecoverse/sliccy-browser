@@ -9,7 +9,6 @@ enum CrestSpaceIconPickerMetrics {
     /// How far the selector sits inside a group's highlight: the track's
     /// padding, so the two keep concentric corners.
     static let groupSelectionInset: CGFloat = trackPadding
-    static let overflowButtonWidth: CGFloat = 28
 }
 
 /// Styling changes with input size; selection, overflow and actions are shared.
@@ -22,14 +21,13 @@ struct CrestSpaceIconPickerStyle: Hashable, Sendable {
         trackPadding: CrestSpaceIconPickerMetrics.trackPadding,
         segmentCornerRadius: CrestSpaceIconPickerMetrics.cornerRadius,
         minimumSegmentWidth: CrestSpaceIconPickerMetrics.segmentWidth, smallestSegment: .zero,
-        overflowButtonWidth: CrestSpaceIconPickerMetrics.overflowButtonWidth, fillsSegments: false)
+        fillsSegments: false)
     /// How wide a dot's segment is under a pointer, and under a finger.
     private static let pointerDotSegmentWidth: CGFloat = 16
     private static let touchDotSegmentWidth: CGFloat = 26
     static let touch = CrestSpaceIconPickerStyle(
         name: "touch", height: 48, trackPadding: CrestSpaceIconPickerMetrics.trackPadding, segmentCornerRadius: nil,
-        minimumSegmentWidth: 52, smallestSegment: CGSize(width: 44, height: 42), overflowButtonWidth: 44,
-        fillsSegments: true)
+        minimumSegmentWidth: 52, smallestSegment: CGSize(width: 44, height: 42), fillsSegments: true)
 
     // MARK: - Variables
 
@@ -50,8 +48,6 @@ struct CrestSpaceIconPickerStyle: Hashable, Sendable {
     /// keeps its full height and the width a finger needs; a pointer's
     /// segments shrink with their crests.
     private(set) var smallestSegment: CGSize
-
-    let overflowButtonWidth: CGFloat
 
     /// Whether the segments widen to share the whole width the picker has.
     private(set) var fillsSegments: Bool
@@ -84,7 +80,7 @@ struct CrestSpaceIconPickerStyle: Hashable, Sendable {
 
     private init(
         name: String, height: CGFloat, trackPadding: CGFloat, segmentCornerRadius: CGFloat?,
-        minimumSegmentWidth: CGFloat, smallestSegment: CGSize, overflowButtonWidth: CGFloat, fillsSegments: Bool
+        minimumSegmentWidth: CGFloat, smallestSegment: CGSize, fillsSegments: Bool
     ) {
         self.name = name
         self.height = height
@@ -92,7 +88,6 @@ struct CrestSpaceIconPickerStyle: Hashable, Sendable {
         self.segmentCornerRadius = segmentCornerRadius
         self.minimumSegmentWidth = minimumSegmentWidth
         self.smallestSegment = smallestSegment
-        self.overflowButtonWidth = overflowButtonWidth
         self.fillsSegments = fillsSegments
     }
 

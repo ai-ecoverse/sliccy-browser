@@ -4,6 +4,17 @@ import SwiftUI
 /// iPad/macOS sidebar chrome. Local developer pages gain the adjacent menu
 /// without forking the control or its feedback animation.
 struct BrowserReloadControl: View {
+    // MARK: - Static Variables
+
+    /// The degrees of the turn before its last quarter.
+    private static let leadingArc = 270.0
+    /// The turn's last quarter, where Stop can take over.
+    private static let finalArc = 90.0
+    /// How far short of a full turn the arrow fades out as Stop takes over.
+    private static let handoffArc = 30.0
+
+    // MARK: - Variables
+
     let isLoading: Bool
     let isDeveloperMode: Bool
     /// Runs a command on the page, as its keys do.
@@ -27,8 +38,10 @@ struct BrowserReloadControl: View {
     var symbolPointSize = BrowserChromeSymbolLabel.defaultPointSize
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var reloadPulse = 0
-    @State private var isPlayingReloadFeedback = false
+    @State private var degrees = 0.0
+    @State private var activeTurn: UUID?
+    @State private var finishingTurn = false
+    @State private var holdsFinalArc = false
     @State private var isClearingSiteData = false
     /// Whether the control shows stop, once a load has run long enough to
     /// be seen.
@@ -41,11 +54,10 @@ struct BrowserReloadControl: View {
         HStack(spacing: -menuOverlap) {
             Button(action: performPrimaryAction) {
                 BrowserReloadFeedbackIcon(
-                    systemName: symbolName,
-                    pulse: reloadPulse,
-                    animates: !reduceMotion,
-                    pointSize: symbolPointSize,
-                    feedbackDidComplete: finishReloadFeedback
+                    degrees: degrees - (holdsFinalArc ? Self.handoffArc : 0),
+                    showsStop: showsStop && (activeTurn == nil || finishingTurn),
+                    lateTurn: finishingTurn,
+                    pointSize: symbolPointSize
                 )
             }
             .buttonStyle(
@@ -117,6 +129,10 @@ struct BrowserReloadControl: View {
         .task(id: isLoading) {
             await showStop(isLoading)
         }
+        .onChange(of: reduceMotion) {
+            if reduceMotion { cancelTurn() }
+        }
+        .onDisappear(perform: cancelTurn)
     }
 
     /// How far past the button its surface draws: under the whole of the
@@ -132,12 +148,9 @@ struct BrowserReloadControl: View {
         EdgeInsets(top: pressReach.top, leading: 0, bottom: pressReach.bottom, trailing: pressReach.trailing)
     }
 
-    /// Stop while a load runs, unless the reload feedback is still turning.
-    private var symbolName: String {
-        showsStop && !isPlayingReloadFeedback ? "xmark" : "arrow.clockwise"
-    }
+    // MARK: - Actions - Reload and stop
 
-    /// Fades to stop once a load has run for `CrestMotion.stopSymbolDelay`,
+    /// Switches to stop once a load has run for `CrestMotion.stopSymbolDelay`,
     /// and back to reload as soon as it ends.
     private func showStop(_ loading: Bool) async {
         if loading {
@@ -145,8 +158,10 @@ struct BrowserReloadControl: View {
             guard !Task.isCancelled else { return }
         }
         guard showsStop != loading else { return }
-        withAnimation(CrestMotion.controlState.unlessReducingMotion(reduceMotion)) {
+        let fade = loading && finishingTurn ? CrestMotion.lateReloadFade : CrestMotion.controlState
+        withAnimation(fade.unlessReducingMotion(reduceMotion)) {
             showsStop = loading
+            if !loading { holdsFinalArc = false }
         }
     }
 
@@ -167,28 +182,52 @@ struct BrowserReloadControl: View {
 
     /// Runs `command`, which reloads the page, and turns the icon.
     private func reload(_ command: BrowserCommand) {
-        beginReloadFeedback()
+        beginTurn()
         perform(command)
+    }
+
+    private func beginTurn() {
+        guard !reduceMotion, activeTurn == nil, !showsStop else { return }
+        let turn = UUID()
+        activeTurn = turn
+        withAnimation(CrestMotion.reloadTurn) {
+            degrees += Self.leadingArc
+        } completion: {
+            guard activeTurn == turn else { return }
+            // A late load can crossfade during the last arc without pulling the arrow back.
+            let handoff = showsStop
+            finishingTurn = !handoff
+            withAnimation(CrestMotion.reloadFinish) {
+                degrees += Self.finalArc
+                if handoff {
+                    holdsFinalArc = true
+                    activeTurn = nil
+                }
+            } completion: {
+                guard activeTurn == turn else { return }
+                finishingTurn = false
+                activeTurn = nil
+            }
+        }
+    }
+
+    private func cancelTurn() {
+        withTransaction(Transaction(animation: nil)) {
+            activeTurn = nil
+            finishingTurn = false
+            holdsFinalArc = false
+            degrees = 0
+        }
     }
 
     private func clearAndReload() {
         guard !isClearingSiteData else { return }
         isClearingSiteData = true
-        beginReloadFeedback()
+        beginTurn()
         Task { @MainActor in
             await clearCookiesAndReload()
             isClearingSiteData = false
         }
-    }
-
-    private func beginReloadFeedback() {
-        isPlayingReloadFeedback = !reduceMotion
-        reloadPulse += 1
-    }
-
-    private func finishReloadFeedback(_ completedPulse: Int) {
-        guard completedPulse == reloadPulse else { return }
-        isPlayingReloadFeedback = false
     }
 }
 

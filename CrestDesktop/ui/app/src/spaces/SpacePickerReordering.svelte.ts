@@ -23,7 +23,6 @@ export interface SpacePickerReorderingHost {
     readonly pager: SpacePager;
     reorder(spaceIds: readonly string[]): void;
     scrolled(lane: HTMLElement): void;
-    cancelReveal(): void;
 }
 
 interface SegmentBox {
@@ -210,12 +209,11 @@ export class SpacePickerReordering {
             const viewport = this.host.lane.getBoundingClientRect();
             const step = this.autoscrollStep(pointerX, pointerY, viewport);
             if (step !== 0) {
+                // The lane knows its own end, which a scaled display puts between whole pixels.
                 const before = this.host.lane.scrollLeft;
-                const limit = this.host.lane.scrollWidth - this.host.lane.clientWidth;
-                const next = Math.min(limit, Math.max(0, before + step));
-                const delta = next - before;
+                this.host.lane.scrollLeft = before + step;
+                const delta = this.host.lane.scrollLeft - before;
                 if (delta !== 0) {
-                    this.host.lane.scrollLeft = next;
                     this.host.scrolled(this.host.lane);
                     scrollTranslation -= delta;
                     for (const box of boxes.values()) {
@@ -254,7 +252,6 @@ export class SpacePickerReordering {
                 lifted = true;
                 releaseHold = PointerHold.shared.take();
                 this.host.pager.setLocked(true);
-                this.host.cancelReveal();
                 boxes = this.measureSegments();
                 if (this.host.overflows) scrollFrame = requestAnimationFrame(stepAutoscroll);
             }

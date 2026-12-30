@@ -48,6 +48,13 @@ body,
     background: var(--crest-canvas);
 }
 
+/* The window never scrolls. Hidden overflow still would, for a row brought into view in a side that waits past the
+   window's right edge, and take the whole window along. */
+body,
+#root {
+    overflow: clip;
+}
+
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
     :root {
         --crest-solid-light: rgb(var(--crest-surface-light));
@@ -183,7 +190,10 @@ button {
 .page-row-overlay,
 .space-content-overlay,
 .download-flights,
-.tab-preview-layer {
+.tab-preview-layer,
+.lift-preview,
+.lift-note,
+.drop-cluster {
     -webkit-app-region: initial;
 }
 
@@ -404,7 +414,7 @@ button {
 /* The page area, as the Mac's SpaceContentPagerView: the whole content area
    beside the sidebar, the window's inset included, where each Space's card
    stands in a page of its own. Pages slide a content width a Space, so the
-   cards keep the inset between them; the area clips only while they move. */
+   cards keep the inset between them. */
 .browser-window > .space-content {
     position: relative;
     grid-column: -2;
@@ -415,13 +425,37 @@ button {
     pointer-events: none;
 }
 
-.space-content.moving {
+/* Where a Space's card stands at rest. It stays there while the pages move and
+   clips its own to the card's corners, so the page passes beneath a frame that
+   never moves. The frame's edge lies around it, outside what it clips. */
+.space-content-frame,
+.space-content-edge {
+    --frame-top: calc(var(--page-seam) + var(--frame-cut, 0px));
+    --frame-inset: var(--window-inset);
+    position: absolute;
+    inset: var(--frame-top) var(--frame-inset) var(--frame-inset);
+    border-radius: var(--page-inner-corner);
+    -webkit-app-region: initial;
+}
+
+/* A Split View's cards stand below their grips. */
+.space-content-frame:has(> .space-content-page > .page-columns.several),
+.space-content-edge:has(+ .space-content-frame > .space-content-page > .page-columns.several) {
+    --frame-top: calc(var(--page-seam) + var(--crest-space-large) + var(--frame-cut, 0px));
+}
+
+.space-content.moving > .space-content-frame {
     overflow: hidden;
+}
+
+/* At rest the card draws its own. */
+.space-content:not(.moving) > .space-content-edge {
+    visibility: hidden;
 }
 
 .space-content-page {
     position: absolute;
-    inset: 0;
+    inset: calc(-1 * var(--frame-top, 0px)) calc(-1 * var(--frame-inset, 0px)) calc(-1 * var(--frame-inset, 0px));
     display: grid;
     padding: var(--page-seam) var(--window-inset) var(--window-inset);
     /* An invisible prepared Space can overlap the live card. Keep its wrapper
@@ -973,10 +1007,21 @@ button {
     align-self: stretch;
     min-height: 0;
     overflow: hidden;
+    isolation: isolate;
     border-radius: var(--crest-layout-peek-card-radius);
-    background: var(--crest-flyout);
     box-shadow: var(--crest-elevation-floating-page);
     pointer-events: auto;
+}
+
+/* The card's ground stands a pixel in, as a page card's does: at the edge it
+   lit a dark page's corners with a pale line. */
+.peek-card::before {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    z-index: -1;
+    border-radius: calc(var(--crest-layout-peek-card-radius) - 1px);
+    background: var(--crest-flyout);
 }
 
 .peek-card .page-frame {
@@ -1150,10 +1195,9 @@ button {
 
 /* The embedded page gets mouse movement in its own renderer. Catch the
    first move past the card within the page row, under the row's notices. */
-.main-chrome.sidebar-floating:has(> .sidebar-slot.tracking-retreat):not(
-        :has(.sidebar-slot input:focus, .sidebar-resize-handle.active)
-    )
+.main-chrome.sidebar-floating:has(> .sidebar-slot.tracking-retreat):not(:has(.sidebar-resize-handle.active))
     > .space-content:not(.moving)
+    > .space-content-frame
     > .space-content-page:not([aria-hidden])
     > .page-columns:has(.page-card:not(.still) embed.page-frame)::before {
     content: "";
@@ -1623,6 +1667,84 @@ button.settings-icon-button:hover {
     }
 }
 
+/* The summary keeps the address slot's width and baseline while the top bar edits it. */
+.address-text {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    overflow: hidden;
+    display: flex;
+    -webkit-app-region: no-drag;
+}
+
+.address-aligns-left :is(.title-bar, .layout-corner.top) .address-summary,
+.address-aligns-left :is(.title-bar, .layout-corner.top) .address-summary .address-swap {
+    align-items: flex-start;
+    text-align: left;
+}
+
+.address-aligns-left :is(.title-bar, .layout-corner.top) .address-field.one-line .address-summary .address-swap {
+    align-items: center;
+}
+
+.address-text:has(.address-editor) {
+    --editor-extension: max(0px, calc(var(--editor-space, 0px) - var(--crest-space-medium)));
+    overflow: visible;
+    clip-path: inset(0 calc(-1 * var(--editor-extension)) 0 0);
+}
+
+.address-text:has(.address-editor):dir(rtl) {
+    clip-path: inset(0 0 0 calc(-1 * var(--editor-extension)));
+}
+
+.address-editor {
+    position: absolute;
+    inset: 0;
+    inset-inline-end: calc(-1 * var(--editor-extension));
+}
+
+.address-editor .palette-field {
+    min-height: 0;
+    height: 100%;
+    padding: 0;
+    gap: var(--crest-layout-address-field-gap);
+}
+
+.address-editor .palette-input {
+    height: 100%;
+}
+
+.address-editor .palette-input :is(input, .palette-mirror, .palette-suffix) {
+    font: var(--crest-type-label);
+}
+
+.address-field.editing .address-summary,
+.address-field.editing > .address-text ~ .address-swap-slot {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.palette-layer.address-results {
+    display: block;
+    padding: 0;
+    pointer-events: none;
+    -webkit-app-region: initial;
+}
+
+.address-results .palette-scrim {
+    clip-path: var(--field-cutout);
+    pointer-events: auto;
+}
+
+.address-results .palette-reveal {
+    opacity: var(--results-opacity, 1);
+}
+
+.address-results .palette-card {
+    -webkit-app-region: no-drag;
+}
+
 /* The site centred over the rest of its address, a point closer than their
    lines, as the Mac's two-line address. */
 .address-summary {
@@ -1696,6 +1818,7 @@ button.settings-icon-button:hover {
 /* The lock or search glyph a page without a live site's controls shows,
    centred where its lock would stand, so the address keeps its place. */
 .address-glyph {
+    grid-area: 1 / 1;
     flex: none;
     display: grid;
     place-items: center;
@@ -3197,6 +3320,26 @@ button.settings-icon-button:hover {
     overflow: hidden;
 }
 
+/* One too narrow for its Spaces scrolls, fading at an end by as much as lies hidden past it. */
+.space-picker-lane.overflows {
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* Keyboard focus brings a Space clear of the fade. */
+    scroll-padding-inline: var(--crest-layout-space-switcher-fade);
+    mask-image: linear-gradient(
+        to right,
+        transparent,
+        black var(--lane-fade-start),
+        black calc(100% - var(--lane-fade-end)),
+        transparent
+    );
+}
+
+/* A lifted crest carried past the last Space adds nothing to scroll to. */
+.space-picker-lane.overflows .space-picker-track {
+    overflow: clip;
+}
+
 /* When every Space fits, let a lifted crest scale and float above the track without clipping. */
 .space-picker-lane:not(.overflows) {
     overflow: visible;
@@ -3273,17 +3416,6 @@ button.settings-icon-button:hover {
 
 .space-picker-selection {
     left: 0;
-}
-
-.space-picker-overflow {
-    flex: none;
-    display: grid;
-    place-items: center;
-    color: rgb(var(--primary-rgb) / 0.85);
-}
-
-.space-picker-overflow:disabled {
-    opacity: 0.3;
 }
 
 /* A Space's identity: its crest, or its symbol or emoji, and its lock. */
@@ -3384,6 +3516,12 @@ button.settings-icon-button:hover {
         var(--crest-elevation-floating-page);
     backdrop-filter: var(--crest-material-regular-filter);
     text-align: center;
+}
+
+/* A question with no default button holds the keyboard itself, which its
+   buttons' rings show once Tab reaches them. */
+.sheet:focus {
+    outline: none;
 }
 
 .sheet.wraps {
@@ -4127,7 +4265,8 @@ button.site-control-row:disabled {
 }
 
 .page-card,
-.page-edge {
+.page-edge,
+.space-content-edge {
     /* The Mac's frame around the page: a faint 0.5-point edge on the frame's
      outer line, past the seam, and a light shadow beneath it. */
     outline: 0.5px solid rgb(0 0 0 / 0.12);
@@ -4136,16 +4275,21 @@ button.site-control-row:disabled {
     transition: outline-color 100ms ease-in-out;
 }
 
-.browser-window.borderless :is(.page-card, .page-edge) {
+/* A Split View's cards have no edge of their own, only the focused card's ring. */
+.space-content-edge:where(:has(+ .space-content-frame > .space-content-page > .page-columns.several)) {
+    outline: none;
+}
+
+.browser-window.borderless :is(.page-card, .page-edge, .space-content-edge) {
     box-shadow: none;
 }
 
-.browser-window.borderless :is(.page-columns:not(.several) .page-card, .page-edge:not(.several)) {
+.browser-window.borderless :is(.page-columns:not(.several) .page-card, .page-edge:not(.several), .space-content-edge) {
     outline: none;
 }
 
 @media (prefers-reduced-transparency: reduce) {
-    .browser-window :is(.page-card, .page-edge),
+    .browser-window :is(.page-card, .page-edge, .space-content-edge),
     .sidebar-card-shadow {
         box-shadow: none;
     }
@@ -4172,10 +4316,19 @@ button.site-control-row:disabled {
 .page-card::before {
     content: "";
     position: absolute;
-    inset: 1px;
+    inset: var(--page-white-inset, 1px);
     z-index: -1;
-    border-radius: max(0px, calc(var(--page-inner-corner, var(--page-corner)) - 1px));
+    border-radius: max(0px, calc(var(--page-inner-corner, var(--page-corner)) - var(--page-white-inset, 1px)));
     background: rgb(255 255 255);
+}
+
+/* With nothing over it yet, not even the loading page, the white is the page,
+   so it fills the card and the frame a moving card passes beneath rounds it as it would the page. */
+.space-content.moving
+    .page-card:not(
+        :has(.page-frame:not([data-hidden], .page-frame-undrawn), .page-still, .page-loading-cover:not([hidden]))
+    ) {
+    --page-white-inset: 0px;
 }
 
 .page-frame {
@@ -4200,6 +4353,32 @@ embed.page-frame {
 
 .page-fullscreen > :not(.sidebar-slot, .sidebar-card-shadow, .sidebar-edge-host, .fullscreen-disclosure) {
     visibility: hidden;
+}
+
+/* What the person opens from the sidebar, or by a shortcut, shows over the page all the same. */
+.page-fullscreen
+    :is(
+        .context-menu-layer,
+        .crest-popover,
+        .tab-preview-layer,
+        .palette-layer,
+        .recent-tabs-layer,
+        .sheet-backdrop,
+        .notice
+    ) {
+    visibility: visible;
+}
+
+/* Find stands in the frame's own corner, over the page it searches. */
+.page-fullscreen .page-card:has(.page-frame-fullscreen) > .find-bar {
+    position: fixed;
+    visibility: visible;
+    -webkit-app-region: no-drag;
+}
+
+/* A question dims the whole frame the page fills, not the page area it stands in. */
+.page-fullscreen .page-row-overlay .sheet-backdrop {
+    position: fixed;
 }
 
 .page-fullscreen
@@ -4232,11 +4411,9 @@ embed.page-frame {
 }
 
 /* The page row that catches the pointer past a floating card is unseen here,
-   and so is a preview's cover, so the page area catches it over the whole
-   frame the page fills, a Peek's page included. */
-.page-fullscreen.sidebar-floating:has(> .sidebar-slot.awaiting-retreat):not(
-        :has(.sidebar-slot input:focus, .sidebar-resize-handle.active)
-    )
+   and a preview's cover stops at the page's margins, so the page area catches
+   it over the whole frame the page fills, a Peek's page included. */
+.page-fullscreen.sidebar-floating:has(> .sidebar-slot.awaiting-retreat):not(:has(.sidebar-resize-handle.active))
     > .space-content::after {
     content: "";
     position: fixed;
@@ -4524,9 +4701,13 @@ embed.page-frame {
     --pal-edge: var(--crest-line-light);
 }
 
+.palette-scrim-area,
 .palette-scrim {
     position: absolute;
     inset: 0;
+}
+
+.palette-scrim {
     background: rgb(0 0 0 / 0.18);
 }
 
@@ -4588,6 +4769,15 @@ embed.page-frame {
 
 .palette-layer.dropping .palette-scrim {
     background: transparent;
+}
+
+/* The unseen scrim is open over the page, which the first press reaches. */
+.palette-layer.dropping {
+    pointer-events: none;
+}
+
+.palette-layer.dropping .palette-scrim {
+    pointer-events: auto;
 }
 
 .palette-layer .palette-card.dropping {
@@ -4966,8 +5156,31 @@ embed.page-frame {
     color: var(--pal-secondary);
 }
 
-.palette-row-trailing:empty {
+.palette-row-trailing:empty,
+.palette-card.narrow .palette-row-trailing > :not(.palette-row-opening) {
     display: none;
+}
+
+/* A narrow list gives its rows' ends to their names, which take a second line when one isn't enough. */
+.palette-card.narrow .palette-row {
+    gap: 8px;
+    padding: 4px 8px;
+}
+
+.palette-card.narrow .palette-row-text {
+    flex: 1;
+}
+
+.palette-card.narrow :is(.palette-row-spacer, .palette-row-end) {
+    display: none;
+}
+
+.palette-card.narrow .palette-row-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
 }
 
 .palette-row-end > span,
@@ -5101,6 +5314,12 @@ embed.page-frame {
     z-index: 46;
     pointer-events: none;
     -webkit-app-region: initial;
+}
+
+/* A question asked over the command palette comes after it, and leaves the
+   window's caption buttons in front as the palette does. */
+.window-dialog-layer.over-palette {
+    z-index: 10;
 }
 
 .window-dialog-layer > .sheet-backdrop {
@@ -5704,6 +5923,45 @@ embed.page-frame {
             calc(sign(var(--address-border, 0)) * var(--crest-layout-hairline))
         )
         color-mix(in srgb, var(--field-accent) calc(var(--address-border, 0) * 100%), transparent);
+}
+
+.address-field.editing,
+.address-results .palette-glass {
+    --edit-edge: var(--pal-edge);
+    background: var(--overlay-material);
+    backdrop-filter: var(--crest-material-glass-filter);
+    box-shadow: inset 0 0 0 var(--crest-layout-hairline) var(--edit-edge);
+}
+
+.address-accent-editing .address-field.editing,
+.address-accent-editing .address-results .palette-glass {
+    --edit-edge: var(--chrome-accent);
+}
+
+.address-field.editing .address-progress {
+    visibility: hidden;
+}
+
+.address-field.joined {
+    border-bottom-left-radius: var(--join-radius, 0);
+    border-bottom-right-radius: var(--join-radius, 0);
+    box-shadow: inset 0 var(--crest-layout-hairline) 0 var(--crest-layout-hairline) var(--edit-edge);
+}
+
+.palette-layer.address-results .palette-card.dropping {
+    border-radius: 0 0 var(--address-radius) var(--address-radius);
+    outline: none;
+}
+
+/* The rows are clipped apart from the glass, which shrinks with them: a clip
+   on the card around both would leave the glass no page to blur. */
+.address-results .palette-reveal {
+    clip-path: inset(0 0 var(--results-inset, 0) 0 round 0 0 var(--address-radius) var(--address-radius));
+}
+
+.address-results .palette-glass {
+    bottom: var(--results-inset, 0);
+    box-shadow: inset 0 calc(-1 * var(--crest-layout-hairline)) 0 var(--crest-layout-hairline) var(--edit-edge);
 }
 
 .address-field.one-line .address-summary .address-swap {

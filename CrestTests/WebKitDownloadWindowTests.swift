@@ -27,7 +27,7 @@ final class WebKitDownloadWindowTests: XCTestCase {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let prompts = BrowserDownloadPrompts(
-            core: store.core, approve: { _, _ in true },
+            core: store.core,
             resolveDestination: { name, _, _ in
                 .destination(folder.appending(path: name), securityScopedURL: nil)
             })

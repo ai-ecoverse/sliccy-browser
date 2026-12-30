@@ -87,7 +87,8 @@ TESTS = (
     (IOS, ("CrestMobileTests/",)),
     (DESKTOP, ("CrestDesktop/comparison/", "CrestDesktop/devhost/", "CrestDesktop/ui/app/tests/")),
     (PLATFORMS, ("CrestCore/tests/", "CrestContracts/tests/")),
-    (APPLE, (".github/actions/check-sources/", ".swift-format", ".config/mise/tasks/lint/swift.py")),
+    (APPLE, (".github/actions/check-sources/", ".swift-format", ".config/mise/tasks/lint/swift.py",
+             ".config/mise/tasks/ci/app-tests.py")),
 )
 
 

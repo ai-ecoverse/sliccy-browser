@@ -44,10 +44,12 @@ public sealed class TabReopeningTests : IDisposable {
         return (app, engine, binding, TestWorkspaces.OpenStored(app).Workspace);
     }
 
-    /// Starts the launch's window as an app does, and says it is ready.
-    private IReadOnlyList<Change> Launch(CrestApp app, Guid workspace, Guid? launching = null) {
+    /// Starts the launch's window as an app does, on the Start Page of
+    /// `startsEmpty` when that is given, and says it is ready.
+    private IReadOnlyList<Change> Launch(CrestApp app, Guid workspace, Guid? launching = null, Guid? startsEmpty = null) {
         app.Send(new BeginReopeningPages());
         app.Send(new OpenWindow(launching ?? window, workspace, Saved: true, null, null, [], RestoresTabs: true));
+        if (startsEmpty is { } space) app.Send(new ShowTab(launching ?? window, space, null));
         return app.Send(new ReopenTabs(launching ?? window));
     }
 
@@ -79,6 +81,7 @@ public sealed class TabReopeningTests : IDisposable {
             focused = tabs[1];
             app.Send(new ShowTab(window, fixture.Space, focused));
             app.Send(new ReleasePage(put, KeepsState: true));
+            app.Send(new ReleasePage(app.Pages.All.Single(page => page.TabId == fixture.Tab).Id, KeepsState: true));
             var privateWorkspace = TestWorkspaces.Open(app, SavedSession().Document["session"]!, WorkspaceKind.Private);
             var privateWindow = Guid.NewGuid();
             app.Send(new OpenWindow(privateWindow, privateWorkspace, Saved: false, null, null, [], RestoresTabs: true));
@@ -299,13 +302,12 @@ public sealed class TabReopeningTests : IDisposable {
         int Visits(string url) => relaunched.Workspace(reopened).Current.Spaces.First(held => held.Id == fixture.Space)
             .History.First(entry => entry.Url == url).VisitCount;
         void Open(Guid tab, string url) {
-            var page = Guid.NewGuid();
-            relaunched.Send(new RestoreTabPage(page, reopened, fixture.Space, tab, window));
+            var page = Assert.Single(relaunched.Pages.All, held => held.TabId == tab).Id;
             relaunched.Report(again, new PageCreated(page));
             Browse(relaunched, again, page, url, "Page");
         }
         Launch(relaunched, reopened);
-        Assert.Empty(relaunched.Pages.All);
+        Assert.Equal([front], LoadedTabs(relaunched));
         Assert.Equal(front, relaunched.Device.OpenWindow(window)!.Tab(fixture.Space));
         Open(front, frontUrl);
         Assert.Equal(1, Visits(frontUrl));
@@ -344,11 +346,12 @@ public sealed class TabReopeningTests : IDisposable {
     [Fact]
     public void NoTabLoadsBehindTheOneShownOnceTurnedOffOrAfterALaunchThatEndedWhileReopening() {
         var fixture = SavedSession();
+        Guid crashing;
         {
             var (app, engine, _, workspace) = Run(DevicePlatform.Windows, fixture.Document["session"]!);
             using var disposal = app;
             Launch(app, workspace);
-            ShowNewTab(app, engine, clock, workspace, window, fixture.Space, "https://crashing.example/");
+            crashing = ShowNewTab(app, engine, clock, workspace, window, fixture.Space, "https://crashing.example/").Tab;
             // Crest ends before the launch settles.
             Settle(app);
         }
@@ -358,8 +361,7 @@ public sealed class TabReopeningTests : IDisposable {
             // Its window still returns to the tab it showed.
             Assert.Equal(StartupBehavior.LastActiveTab, Startup(app, workspace, DevicePlatform.Windows));
             Launch(app, workspace);
-            Assert.Empty(app.Pages.All);
-            Assert.Empty(app.Device.LoadedTabs);
+            Assert.Equal([crashing], LoadedTabs(app));
             // The launch settles by itself, so the next one loads tabs again.
             clock.Advance(TimeSpan.FromMinutes(1));
             Settle(app);
@@ -377,7 +379,7 @@ public sealed class TabReopeningTests : IDisposable {
         var (off, _, _, offWorkspace) = Run(DevicePlatform.Windows);
         using var offDisposal = off;
         Assert.NotEmpty(off.Device.LoadedTabs);
-        Launch(off, offWorkspace);
+        Launch(off, offWorkspace, startsEmpty: fixture.Space);
         Assert.Empty(off.Pages.All);
     }
 
@@ -416,6 +418,8 @@ public sealed class TabReopeningTests : IDisposable {
             Assert.False(app.Query(new LaunchPlan(workspace, platform, LaunchEnvironment.Installed with { RequestsIsolatedSession = true }))
                 .HoldsBackEveryPage);
             app.Send(new OpenWindow(window, workspace, Saved: true, null, null, [], RestoresTabs: true));
+            // The app shows the Start Page the plan asks for before it says the window is ready.
+            app.Send(new ShowTab(window, fixture.Space, null));
             app.Send(new ReopenTabs(window));
             Assert.Empty(app.Pages.All);
             Assert.Contains(app.Workspace(workspace).Current.Spaces.SelectMany(space => space.Tabs), tab => tab.Id == shown);

@@ -72,6 +72,7 @@ struct BrowserTransientSurface<WebContent: View, LinkMenuAnchor: View, Stage: Br
                 opacity: state.scrimOpacity,
                 allowsDismissal: state.arrangement.allowsScrimDismissal,
                 insets: state.scrimInsets,
+                cornerRadius: state.scrimCornerRadius,
                 fadesIn: state.arrangement.fadesScrim,
                 reduceMotion: state.reduceMotion,
                 dismiss: actions.dismiss

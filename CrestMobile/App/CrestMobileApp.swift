@@ -220,7 +220,7 @@ private final class BrowserMobileApplication {
             window: browser, usesEphemeralWebsiteDataStores: usesIsolatedLaunch,
             permissionCenter: permissionCenter,
             mediaSessionStore: mediaSessions, downloads: downloads, tabStateArchive: tabStateArchive,
-            tabPictureArchive: tabPictureArchive, spaceAccess: spaceAccess, transientBrowsing: transientBrowsing)
+            tabPictureArchive: tabPictureArchive, transientBrowsing: transientBrowsing)
 
         self.browser = browser
         self.cloudSync = cloudSync

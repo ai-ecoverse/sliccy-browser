@@ -9,6 +9,7 @@ import { type PageStill, PageStills } from "../spaces/PageStills";
 import { StripPlace } from "../spaces/SpaceContentStrip";
 import { SpacePager } from "../spaces/SpacePager";
 import { CardSnapHold } from "./CardSnapHold";
+import { DrawnEdges } from "./Layout/DrawnEdges";
 import { PointerHold } from "./PointerHold";
 import { type CardLayout, RowMotion } from "./RowMotion";
 
@@ -47,6 +48,9 @@ export class PageCardModel implements CardLayout {
 
     /** The mounted `<main class="page-card">` element. */
     public card = $state<HTMLElement | undefined>(undefined);
+
+    /** Whether the column row is moving the card to its place. */
+    private settling = $state(false);
 
     /** The URL of a candidate still whose dimensions did not match the card. */
     private unfit = $state<string | null>(null);
@@ -124,6 +128,7 @@ export class PageCardModel implements CardLayout {
         this.shownStill = null;
 
         $effect(() => this.registerMotion());
+        $effect(() => this.followEdges());
         $effect(() => this.trackShownStill());
         $effect(() => this.checkCandidateFit());
         $effect(() => this.trackLandingCover());
@@ -144,11 +149,13 @@ export class PageCardModel implements CardLayout {
 
     /** Promotes the card to its own compositor layer while moving. */
     public started(): void {
+        this.settling = true;
         this.card?.style.setProperty("will-change", "transform");
     }
 
     /** Releases the temporary compositor layer once the card comes to rest. */
     public finished(): void {
+        this.settling = false;
         this.card?.style.removeProperty("will-change");
     }
 
@@ -165,6 +172,11 @@ export class PageCardModel implements CardLayout {
         const element = this.card;
         if (!element) return;
         return RowMotion.registerCard(element, this);
+    }
+
+    /** A sliding card stands away from its place, so it is measured once it rests. */
+    private followEdges(): (() => void) | void {
+        if (this.card && !this.moving && !this.settling) return DrawnEdges.follow(this.card);
     }
 
     private trackShownStill(): (() => void) | void {

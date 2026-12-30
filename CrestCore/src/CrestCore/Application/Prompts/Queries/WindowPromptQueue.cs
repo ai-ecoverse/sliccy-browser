@@ -9,7 +9,8 @@ namespace CrestCore.Contracts;
 /// the window and Space its page lived
 /// in when it asked, and is listed while the window shows that page or
 /// the page is asking to stay open during a close preparation. A download's
-/// question belongs to the window and Space it began in, even after its page goes;
+/// question belongs to the window and Space it began in, even after its page goes,
+/// and is asked there on Windows whichever Space the window shows;
 /// an extension review's, and its consent's, to the window and Space it began
 /// in. Nothing listed holds what the person types or chose. Refused with
 /// `WindowNotOpen` for a window that is not open. It is another reading of

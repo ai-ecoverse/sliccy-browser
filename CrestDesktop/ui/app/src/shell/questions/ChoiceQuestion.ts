@@ -10,7 +10,8 @@ import type { WindowQuestions } from "./WindowQuestions.svelte";
  * A question whose words and buttons come as a list, as the Mac's alert is
  * built (`BrowserDialogPresenter`): its title, the paragraphs under it, any
  * fields it takes, and its buttons left to right. The keyboard starts on its
- * first field, or else on its default button; Return presses the default
+ * first field, or else on its default button, or on the sheet itself when it
+ * has neither, where typing answers nothing; Return presses the default
  * wherever the focus is, once the sheet is armed, and Escape presses the
  * button that answers it; with neither, the key does nothing.
  */

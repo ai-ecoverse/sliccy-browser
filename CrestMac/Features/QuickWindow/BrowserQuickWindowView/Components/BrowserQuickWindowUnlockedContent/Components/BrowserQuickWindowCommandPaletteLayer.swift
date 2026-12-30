@@ -51,6 +51,7 @@ struct BrowserQuickWindowCommandPaletteLayer: View {
             commands: commands,
             surface: .detached,
             pageID: model.page?.corePage.id,
+            didAppear: { [chrome] in chrome.openPalette = $0 },
             isSourceAvailable: { _ in false },
             dismiss: dismiss,
             presentation: .dropping,

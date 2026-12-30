@@ -53,6 +53,10 @@ final class MobileWindowAnchor {
     }
 }
 
+extension MobileWindowAnchor: BrowserQuestionPlace {
+    var questionWindow: UIWindow? { window }
+}
+
 extension EnvironmentValues {
     /// The window this view's scene is shown in, where there is one.
     @Entry var mobileWindowAnchor: MobileWindowAnchor?

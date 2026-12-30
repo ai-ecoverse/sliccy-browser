@@ -271,6 +271,10 @@ public sealed record BeginSplitGroupRename(Guid SpaceId, Guid GroupId) : Platfor
 /// commits what the person types.
 public sealed record BeginSpaceRename(Guid SpaceId) : PlatformAction;
 
+/// Shows `Address`, the saved address of `TabId` in `SpaceId`, for typing
+/// another; `EditSavedAddress` commits what the person types.
+public sealed record BeginSavedAddressEdit(Guid SpaceId, Guid TabId, string Address) : PlatformAction;
+
 #endregion
 
 #region Pickers
@@ -437,6 +441,9 @@ public sealed record RefreshExtensionActions() : PlatformAction;
 
 /// Opens the side panel for `ExtensionId` in `SpaceId`.
 public sealed record OpenExtensionSidePanel(Guid SpaceId, string ExtensionId) : PlatformAction;
+
+/// Closes the side panel for `ExtensionId` in `SpaceId`.
+public sealed record CloseExtensionSidePanel(Guid SpaceId, string ExtensionId) : PlatformAction;
 
 #endregion
 

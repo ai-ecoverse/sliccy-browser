@@ -90,4 +90,6 @@ extension EnvironmentValues {
     /// Whether a palette's rows have the room to say in words what pressing
     /// one does.
     @Entry var browserCommandPaletteWordsActions = true
+    /// Whether a palette's rows have the room to show a command's keys.
+    @Entry var browserCommandPaletteShowsKeys = true
 }

@@ -23,15 +23,9 @@ public sealed class SpacePickerLabel {
     /// The segment's hint, as BrowserSpacePickerSegment speaks it.
     public static readonly SpacePickerLabel SelectHint = new(name: "selectHint", text: "Select this Space, or drop a tab to move it here");
 
-    /// The overflow button that scrolls toward the next hidden Space.
-    public static readonly SpacePickerLabel ShowNextSpaces = new(name: "showNextSpaces", text: "Show Next Spaces");
-
-    /// The overflow button that scrolls toward the previous hidden Space.
-    public static readonly SpacePickerLabel ShowPreviousSpaces = new(name: "showPreviousSpaces", text: "Show Previous Spaces");
-
     /// Every label, in the order their wire tags count.
     public static IReadOnlyList<SpacePickerLabel> All { get; } = [
-        Space, OpenSpace, PrivateSpace, SelectedOpenSpace, SelectedPrivateSpace, SelectHint, ShowNextSpaces, ShowPreviousSpaces
+        Space, OpenSpace, PrivateSpace, SelectedOpenSpace, SelectedPrivateSpace, SelectHint
     ];
 
     #endregion

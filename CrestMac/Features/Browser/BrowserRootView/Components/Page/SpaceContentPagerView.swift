@@ -9,7 +9,8 @@ import SwiftUI
 /// page stands, or how opaque it is where pages fade rather than slide, which
 /// pages are kept and what each shows; this view hosts the pages and moves
 /// them with Core Animation, along the pager's position as a finger moves it
-/// and along its release curve as it settles.
+/// and along its release curve as it settles. While they slide, they pass
+/// beneath the frame a page has at rest, which stands still.
 @MainActor
 final class SpaceContentPagerView<Content: View & Equatable>: NSView {
     /// Glides the pager's pages on its layer as the top of the page moves.
@@ -48,6 +49,12 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
     private var hosts: [BrowserSpaceRuntimeAssignment: SpacePageHost<Content>] = [:]
     private var makeRoot: ((SpaceModel, Bool) -> SpacePageRoot<Content>)?
     private lazy var topGlide = TopGlide(pager: self)
+    /// Holds the pages, cut to the resting frame's corners while they slide.
+    private let pagesView = SpaceContentPagesView()
+    /// The edge and shadow of the resting frame, on show while pages slide.
+    private let frameView = SpaceContentFrameView()
+    /// The frame a page has at rest, read as a slide needs it.
+    private var restingFrame: @MainActor () -> SpaceContentFrame = { SpaceContentFrame() }
     private var lastSize = CGSize.zero
     private var preparedDestination: UUID?
     /// Whether the pages slide with the pager, or keep their place and fade.
@@ -62,6 +69,8 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
         wantsLayer = true
         clipsToBounds = true
         setAccessibilityElement(false)
+        addSubview(pagesView)
+        addSubview(frameView)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -72,10 +81,12 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
 
     /// Shows `spaces`, where `shownPins` is the pinned tab each Space shows,
     /// for the Spaces that show one. The pages slide with `presentation`'s
-    /// pager when `slides`, and fade from one to the next with it otherwise.
+    /// pager when `slides`, beneath `restingFrame`, and fade from one to the
+    /// next with it otherwise.
     func update(
         spaces: [SpaceModel], selectedSpaceID: UUID, lockedSpaceIDs: Set<UUID>, shownPins: [UUID: UUID],
         layoutDirection: LayoutDirection, presentation: SpacePagerPresentation?, slides: Bool,
+        restingFrame: @escaping @MainActor () -> SpaceContentFrame,
         makeRoot: @escaping (SpaceModel, Bool) -> SpacePageRoot<Content>
     ) {
         let changedLocks = self.lockedSpaceIDs.symmetricDifference(lockedSpaceIDs)
@@ -93,6 +104,7 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
         self.selectedSpaceID = selectedSpaceID
         self.lockedSpaceIDs = lockedSpaceIDs
         self.layoutDirection = layoutDirection
+        self.restingFrame = restingFrame
         // Each page glides on the pager's layer as the top of the page moves.
         self.makeRoot = { [topGlide] space, isSelected in
             var root = makeRoot(space, isSelected)
@@ -117,6 +129,7 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
             at: current.position, destination: current.destinationID, refresh: current.phase == .idle,
             preparesNeighbors: current.phase == .idle)
         if transition == nil { positionHosts(at: current.position) }
+        placeFrame()
         updateAccessibility()
     }
 
@@ -131,6 +144,9 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
         super.layout()
         guard lastSize != bounds.size else { return }
         lastSize = bounds.size
+        pagesView.frame = bounds
+        frameView.frame = bounds
+        placeFrame()
         // A sidebar animation resizes this viewport on every frame. A slide
         // already running keeps going: its pages are re-aimed at the new size
         // from the moment it began, rather than restarting it every frame.
@@ -205,6 +221,7 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
         let jumps = jumps(from: snapshot, to: value)
         snapshot = value
         if value.phase == .idle { restingSpaceID = value.destinationID }
+        placeFrame()
         if let release = value.transition, value.phase == .settling, bounds.width > 0 {
             if transition == release {
                 // Admit the next neighbor once the common native animation has
@@ -240,6 +257,16 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
             positionHosts(at: value.position)
         }
         updateAccessibility()
+    }
+
+    /// Stands the resting frame over the pages while they slide, so its
+    /// corners and edge hold still and the pages pass beneath them. At rest
+    /// the page draws its own.
+    private func placeFrame() {
+        let isSliding = slides && bounds.width > 0 && snapshot.map { $0.phase != .idle } ?? false
+        let frame = isSliding ? restingFrame() : nil
+        pagesView.cut(to: frame, direction: layoutDirection)
+        frameView.show(frame)
     }
 
     /// Moves the pages `keys` name along `release`, with the pager's native
@@ -333,6 +360,7 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
                     refresh || host.hostingView.rootView.assignment != key
                     ? makeRoot(space, space.id == selectedSpaceID) : host.hostingView.rootView
                 root.contentPresentation = contentPresentation
+                root.passesUnderFrame = slides && contentPresentation != .interactive
                 // A page off screen is hidden as well: on macOS 26, another
                 // hosting view beside the selected page can take its clicks.
                 host.isHidden = contentPresentation == .inactive || yieldsPlace(at: index)
@@ -352,13 +380,14 @@ final class SpaceContentPagerView<Content: View & Equatable>: NSView {
             } else {
                 var root = makeRoot(space, space.id == selectedSpaceID)
                 root.contentPresentation = contentPresentation
+                root.passesUnderFrame = slides && contentPresentation != .interactive
                 let host = SpacePageHost(root: root)
                 host.frame = CGRect(origin: origin(for: key, at: position), size: bounds.size)
                 host.alphaValue = opacity(ofPageAt: index, at: position)
                 host.hostingView.frame = host.bounds
                 host.isHidden = contentPresentation == .inactive || yieldsPlace(at: index)
                 hosts[key] = host
-                addSubview(host)
+                pagesView.addSubview(host)
             }
         }
     }

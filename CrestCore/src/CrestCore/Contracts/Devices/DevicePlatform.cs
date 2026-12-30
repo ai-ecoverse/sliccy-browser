@@ -28,6 +28,7 @@ public sealed class DevicePlatform {
         supportsBlankWindows: true,
         supportsTaskbarIntegration: false,
         supportsTabSharing: true,
+        supportsSavedAddressEditing: true,
         supportsTabTidying: true,
         offersSplitInSiteControls: true,
         supportsMenuBar: true,
@@ -77,7 +78,7 @@ public sealed class DevicePlatform {
             byteSizeStyle: ByteSizeStyle.Decimal,
             marking: PromptLabel.MacQuarantine,
             requiresDestinationFilename: false,
-            answersDestinationsAcrossSpaces: false,
+            asksAcrossSpaces: false,
             requiresOwningWindowToCancelWhenPrompted: false,
             asksWhereToSave: true,
             announcesInWindowsOnItsSpace: false),
@@ -88,7 +89,9 @@ public sealed class DevicePlatform {
             protectsEndedReviewSpaces: false),
         updates: new UpdateRules(
             supportsSoftwareUpdates: true,
-            opensReleaseNotesAfterUpdate: true,
+            // TestFlight and the App Store say what changed in Sliccy Browser,
+            // on the Mac as well.
+            opensReleaseNotesAfterUpdate: false,
             resetsChannelWhenRepackaged: false,
             refusesOlderDisplayedVersion: true,
             releasePagePlatform: "mac",
@@ -133,6 +136,7 @@ public sealed class DevicePlatform {
             requiresReaderFacts: false,
             tracksOfferedWindowHandoffs: false,
             requiresMainFrameForElementPicker: false,
+            opensMenuLinksInTabs: false,
             opensInspectorNetworkPanel: true,
             supportsFullPageCapture: true,
             supportsFailureCapture: true),
@@ -157,6 +161,7 @@ public sealed class DevicePlatform {
         supportsBlankWindows: false,
         supportsTaskbarIntegration: false,
         supportsTabSharing: false,
+        supportsSavedAddressEditing: true,
         supportsTabTidying: true,
         offersSplitInSiteControls: false,
         supportsMenuBar: false,
@@ -204,9 +209,9 @@ public sealed class DevicePlatform {
             handlesExternalApplications: false),
         downloads: new DownloadRules(
             byteSizeStyle: ByteSizeStyle.Decimal,
-            marking: null,
+            marking: PromptLabel.TrustedSource,
             requiresDestinationFilename: false,
-            answersDestinationsAcrossSpaces: false,
+            asksAcrossSpaces: false,
             requiresOwningWindowToCancelWhenPrompted: false,
             asksWhereToSave: false,
             announcesInWindowsOnItsSpace: false),
@@ -260,6 +265,7 @@ public sealed class DevicePlatform {
             requiresReaderFacts: false,
             tracksOfferedWindowHandoffs: false,
             requiresMainFrameForElementPicker: false,
+            opensMenuLinksInTabs: true,
             opensInspectorNetworkPanel: false,
             supportsFullPageCapture: false,
             supportsFailureCapture: false),
@@ -281,6 +287,7 @@ public sealed class DevicePlatform {
         supportsBlankWindows: true,
         supportsTaskbarIntegration: true,
         supportsTabSharing: true,
+        supportsSavedAddressEditing: false,
         supportsTabTidying: false,
         offersSplitInSiteControls: true,
         supportsMenuBar: false,
@@ -330,7 +337,7 @@ public sealed class DevicePlatform {
             byteSizeStyle: ByteSizeStyle.Binary,
             marking: PromptLabel.WindowsMarking,
             requiresDestinationFilename: true,
-            answersDestinationsAcrossSpaces: true,
+            asksAcrossSpaces: true,
             requiresOwningWindowToCancelWhenPrompted: true,
             asksWhereToSave: true,
             announcesInWindowsOnItsSpace: true),
@@ -386,6 +393,7 @@ public sealed class DevicePlatform {
             requiresReaderFacts: true,
             tracksOfferedWindowHandoffs: true,
             requiresMainFrameForElementPicker: true,
+            opensMenuLinksInTabs: false,
             opensInspectorNetworkPanel: true,
             supportsFullPageCapture: true,
             supportsFailureCapture: true),
@@ -452,6 +460,10 @@ public sealed class DevicePlatform {
 
     /// Whether the platform offers live tab sharing.
     internal bool SupportsTabSharing { get; }
+
+    /// Whether the platform shows the field a person types a tab's saved
+    /// address in.
+    internal bool SupportsSavedAddressEditing { get; }
 
     /// Whether the platform offers on-device tab tidying.
     internal bool SupportsTabTidying { get; }
@@ -642,7 +654,7 @@ public sealed class DevicePlatform {
         IReadOnlyList<string> filterConditions, IReadOnlyList<string> engineConditions,
         IReadOnlyList<DownloadDestination> downloadDestinations, DownloadDestination primaryDownloadDestination,
         bool supportsBlankWindows, bool supportsTaskbarIntegration,
-        bool supportsTabSharing,
+        bool supportsTabSharing, bool supportsSavedAddressEditing,
         bool supportsTabTidying, bool offersSplitInSiteControls,
         bool supportsMenuBar, bool supportsCompactHeaderActions, bool browsesPrivatelyInPlace, bool supportsDeveloperTools,
         bool supportsDeveloperToolbar, bool supportsPageCapture, bool supportsHardReload, bool supportsMultipleEngines,
@@ -692,6 +704,7 @@ public sealed class DevicePlatform {
         SupportsBlankWindows = supportsBlankWindows;
         SupportsTaskbarIntegration = supportsTaskbarIntegration;
         SupportsTabSharing = supportsTabSharing;
+        SupportsSavedAddressEditing = supportsSavedAddressEditing;
         SupportsTabTidying = supportsTabTidying;
         OffersSplitInSiteControls = offersSplitInSiteControls;
         SupportsMenuBar = supportsMenuBar;
@@ -755,9 +768,8 @@ public sealed class DevicePlatform {
     /// sign-in it is.
     internal PromptLabel SignInScope(bool secure) => signInScope(secure);
 
-    /// Whose sign-in it is where Crest keeps sign-ins, as the Mac's
-    /// `BrowserDialogPresenter.authenticationMessage` says it: Crest saves one
-    /// only from a secure connection.
+    /// Whose sign-in it is where Crest keeps sign-ins: Crest saves one only
+    /// from a secure connection.
     private static PromptLabel KeptSignInScope(bool secure) => secure ? PromptLabel.SignInKept : PromptLabel.SignInNotKept;
 
     #endregion

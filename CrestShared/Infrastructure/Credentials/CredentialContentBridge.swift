@@ -9,6 +9,7 @@ enum BrowserCredentialContentBridge {
 
     static let messageHandlerName = ContentBridge.credentials.handlerName
 
+    // A test hook: Debug builds, and CI's Release test build, which alone passes CREST_TEST_FIXTURES.
     #if DEBUG || CREST_TEST_FIXTURES
         static let source: String = ContentBridge.credentials.script(includeTestingHooks: true).source
     #else

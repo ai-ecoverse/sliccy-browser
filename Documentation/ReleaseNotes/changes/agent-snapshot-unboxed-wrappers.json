@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "agent-snapshot-unboxed-wrappers",
+      "category": "fixed",
+      "message": "Agents see all of a page that groups its content in wrappers without a box of their own, such as GitHub’s new issue form, when they read it as an outline. Thanks to Josue A. Mendives (@JosueM1109).",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

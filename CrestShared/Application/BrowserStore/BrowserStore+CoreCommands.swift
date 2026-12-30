@@ -17,14 +17,14 @@ extension BrowserStore {
     }
 
     /// Keeps a Quick Window's or Peek's page as a new tab of `spaceID` at the
-    /// address the page shows, which this window then shows, and answers the
-    /// core's promotion: the tab's identity and whether the tab may take the
-    /// live page. Nil when a rule refused it, such as a locked Space or a page
-    /// already kept.
-    func promoteTransientPage(_ page: CorePage, into spaceID: UUID) -> TransientPagePromoted? {
+    /// address the page shows, which this window then shows when `shows`, and
+    /// answers the core's promotion: the tab's identity and whether the tab
+    /// may take the live page. Nil when a rule refused it, such as a locked
+    /// Space or a page already kept.
+    func promoteTransientPage(_ page: CorePage, into spaceID: UUID, shows: Bool) -> TransientPagePromoted? {
         let promotion = PromoteTransientPage(
             workspaceID: family.workspaceID, windowID: windowID, pageID: page.id, spaceID: spaceID,
-            placement: .current)
+            placement: .current, shows: shows)
         return family.perform(promotion, from: self)?.changes.compactMap(\.transientPagePromoted).first {
             $0.pageID == page.id
         }

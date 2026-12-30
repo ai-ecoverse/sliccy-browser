@@ -11,6 +11,8 @@ import type { RecentTabHold } from "../switcher/RecentTabHold.svelte";
 import { WindowNotices } from "../WindowNotices";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
 import { InterfaceShortcut } from "./InterfaceShortcut";
+import type { WindowQuestions } from "./questions/WindowQuestions.svelte";
+import type { WindowShareSources } from "./ScreenSharing/WindowShareSources.svelte";
 import type { WindowCommands } from "./WindowCommands";
 import type { WindowPeek } from "./WindowPeek.svelte";
 
@@ -53,6 +55,8 @@ export class WindowShortcuts {
     private readonly peek: WindowPeek;
     private readonly recentTabs: RecentTabHold;
     private readonly menuLayer: MenuLayer;
+    private readonly questions: WindowQuestions;
+    private readonly shareSources: WindowShareSources;
     private table: readonly ShellShortcut[] = [];
     private sent = "";
 
@@ -63,6 +67,17 @@ export class WindowShortcuts {
     /** Whether something over the window has its keys: a Peek, the palette or a menu. */
     private get isCovered(): boolean {
         return this.peek.isShown || this.palette.isOpen || this.menuLayer.isOpen;
+    }
+
+    /** Whether Esc closes the Peek: a question or the screen-share picker in front of it answers the key first. */
+    private get peekHasEscape(): boolean {
+        return (
+            this.peek.isShown &&
+            !this.palette.isOpen &&
+            !this.menuLayer.isOpen &&
+            !this.questions.current &&
+            !this.shareSources.offer
+        );
     }
 
     // #endregion
@@ -76,9 +91,13 @@ export class WindowShortcuts {
         peek: WindowPeek,
         recentTabs: RecentTabHold,
         menuLayer: MenuLayer,
+        questions: WindowQuestions,
+        shareSources: WindowShareSources,
     ) {
         this.session = session;
         this.menuLayer = menuLayer;
+        this.questions = questions;
+        this.shareSources = shareSources;
         this.commands = commands;
         this.palette = palette;
         this.peek = peek;
@@ -99,7 +118,7 @@ export class WindowShortcuts {
         const bindings = this.bindings;
         const unavailable = this.unavailable;
         const holdsKeys = this.recentTabs.held !== null || KeyCapture.shared.isActive;
-        const holdsEscape = this.peek.isShown && !this.palette.isOpen && !this.menuLayer.isOpen;
+        const holdsEscape = this.peekHasEscape;
         const revealsTopEdge = Boolean(this.commands.topEdge?.hides) && !this.isCovered;
         untrack(() => {
             this.table = holdsKeys

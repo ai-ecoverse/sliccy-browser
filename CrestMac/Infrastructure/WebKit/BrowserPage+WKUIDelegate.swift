@@ -59,6 +59,7 @@ extension BrowserPage: WKUIDelegate {
         completionHandler: @escaping @MainActor @Sendable (Bool) -> Void
     ) {
         let engine = webKitEngine
+        if engine?.hasAgreedToLeave == true { return completionHandler(true) }
         engine?.beforeUnloadPanelWillAppear()
         askScriptDialog(.beforeUnload, message: message, defaultText: nil, frame: frame) { [weak self] leaving, _ in
             completionHandler(leaving)

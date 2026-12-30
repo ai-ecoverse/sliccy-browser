@@ -206,7 +206,6 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
             // A list belongs to the Space it opened for, as the sidebar's do.
             if presentedListSheet?.assignment != assignment { presentedListSheet = nil }
         }
-        .modifier(downloadRiskConfirmation(overPage: false))
         .modifier(
             MobileBrowserRootLifecycleModifier(
                 model: model,

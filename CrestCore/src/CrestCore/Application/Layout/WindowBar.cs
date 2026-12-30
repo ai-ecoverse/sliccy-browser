@@ -45,7 +45,7 @@ internal sealed record WindowBar(LayoutRegion Region, IReadOnlyList<LayoutRow> R
     public LayoutEdgePlacement Placed(LayoutFrame window, LayoutGrid grid) =>
         new(Region.Edge, Lines, Lead, Lends: [], Hides, IsConcealed,
             Region.Edge.Strip(window.Inset(leading: StartInset, trailing: EndInset), Depth), Depth, Reserve, LayoutForm.Row, grid.Facts,
-            StartInset, EndInset, LeadWidth, Parts, HeadStartInset: 0, HeadEndInset: 0);
+            StartInset, EndInset, LeadWidth, Parts, HeadStartInset: 0, HeadEndInset: 0, LeavesTitleBand: false);
 
     #endregion
 }

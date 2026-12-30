@@ -3,6 +3,7 @@ import { tick } from "svelte";
 import { ShowTab } from "@crest/contracts";
 
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
+import { WindowQuestions } from "./questions/WindowQuestions.svelte";
 import { ShownPage } from "./ShownPage";
 import type { WindowSpaceState } from "./WindowSpaceState.svelte";
 
@@ -30,9 +31,10 @@ export class WindowCardFocus {
 
     // #region Actions - Focus
 
-    /** Gives the shown card back the keyboard after the Space pager settles. */
+    /** Gives the shown card back the keyboard after the Space pager settles, or the question asked over it. */
     public restore(): void {
         ShownPage.focus();
+        WindowQuestions.of(this.projection.session)?.takeKeyboard();
     }
 
     /** A press, keyboard focus or the pointer moving onto a card can make it the focused one. */

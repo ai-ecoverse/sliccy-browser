@@ -52,6 +52,7 @@ import { WindowExtensionPopups } from "../shell/ExtensionActions/WindowExtension
 import { PageExports } from "../shell/PageExports";
 import { NavigationFailureSubject } from "../shell/PageFailure/NavigationFailureSubject";
 import { PageFullscreen } from "../shell/PageFullscreen";
+import { PagePress } from "../shell/PagePress";
 import { PageZoom } from "../shell/PageZoom.svelte";
 import { PopupWindowPresentation } from "../shell/PopupWindowPresentation.svelte";
 import { WindowPrompts } from "../shell/prompts/WindowPrompts.svelte";
@@ -354,6 +355,7 @@ export class QuickWindowModel {
             sidePanels.respond(presentation);
             this.addressLoads.respond(presentation);
             this.still.respond(presentation);
+            PagePress.shared.respond(presentation);
             DeveloperCaptures.shared.respond(presentation);
             DeveloperTools.of(this.session).respond(presentation);
             PageExports.shared.respond(presentation);
@@ -431,7 +433,7 @@ export class QuickWindowModel {
             return;
         }
         // An empty Quick Window starts in its address, as the Mac's focuses its field.
-        requestAnimationFrame(() => this.palette.toggle());
+        requestAnimationFrame(() => this.palette.editLocation());
     }
 
     /** Opens an empty Quick Window beside this one, in its Space, as the Mac's `openQuickWindowBesideKeyQuickWindow`. */
@@ -546,7 +548,14 @@ export class QuickWindowModel {
             const windowId = await this.browserForPromotion();
             if (!windowId || this.closing) return;
             await core.send(
-                PromoteTransientPage({ workspaceId, windowId, pageId, spaceId, placement: TabPlacement.current }),
+                PromoteTransientPage({
+                    workspaceId,
+                    windowId,
+                    pageId,
+                    spaceId,
+                    placement: TabPlacement.current,
+                    shows: true,
+                }),
             );
             const outcome = core.state.promotedTransientPages.get(pageId);
             if (!outcome) return;

@@ -5,6 +5,7 @@ struct BrowserCommandPaletteSearchField: View {
     let presentation: BrowserCommandPalettePresentation
     let queryIsFocused: FocusState<Bool>.Binding
 
+    @Environment(\.browserAddressEdit) private var edit
     @ScaledMetric private var fieldHeight: CGFloat
 
     init(
@@ -47,7 +48,7 @@ struct BrowserCommandPaletteSearchField: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(.horizontal, presentation.input.horizontalPadding)
+        .padding(.horizontal, edit == nil ? presentation.input.horizontalPadding : 0)
         .frame(minHeight: presentation.input.minimumHeight)
     }
 

@@ -26,6 +26,7 @@ struct BrowserShellStage<Page: View, Sidebar: View, PageBar: View, Secondary: Vi
     /// manager: asked at each hit, so the shell isn't drawn again when it
     /// changes.
     let isInert: @MainActor () -> Bool
+    let editsTopAddress: @MainActor () -> Bool
     /// Whether the bars take every press over the page, while a flyout of
     /// theirs stands over it: asked at each hit.
     var barsTakePage: @MainActor () -> Bool = { false }
@@ -70,6 +71,7 @@ struct BrowserShellStage<Page: View, Sidebar: View, PageBar: View, Secondary: Vi
         let animates = transaction.animation != nil && !transaction.disablesAnimations
         view.windowControls = windowControls
         view.isInert = isInert
+        view.editsTopAddress = editsTopAddress
         view.barsTakePage = barsTakePage
         view.sideFlyouts = sideFlyouts
         // A new layout fades the chrome into its places and moves the page to

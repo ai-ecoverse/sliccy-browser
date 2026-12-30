@@ -61,6 +61,20 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
         return resolution;
     }
 
+    /// The address a saved or pinned tab comes to belong to for what the
+    /// person typed, read by the rules for typed text in a Space that
+    /// searches with `provider`, and spelled as an engine reports the page
+    /// there, so the tab is seen to be at it once it arrives. Throws
+    /// `Rejected` with `UnsupportedAddress` for input that names no address
+    /// a Space holds: blank input, a search, an internal page, or an address
+    /// that carries a user name.
+    public static string Saved(string input, SearchProvider provider) {
+        var resolution = Typed(input, provider, allowsInternalPages: false);
+        if (resolution.SearchQuery is not null) throw new Rejected(new UnsupportedAddress(input));
+        ValidateUrl(resolution.Url);
+        return AsReported(resolution.Url);
+    }
+
     /// `url` as it is, when it is an absolute address an engine loads for
     /// Crest itself: a held address is never a search, so no rule for typed
     /// input applies. Null when it is not one, or names an internal page an
@@ -174,6 +188,25 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
         // is a remote authority Crest does not read as a local document.
         if (!parsed.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase)) return null;
         return new UriBuilder(parsed) { Host = string.Empty }.Uri.AbsoluteUri;
+    }
+
+    /// The http or https address `url` as an engine reports it: its scheme in
+    /// lowercase, its host in ASCII, and `/` for a path it leaves out. The rest
+    /// stays as spelled, unless the scheme isn't followed by `//` and the host,
+    /// as in `https:\\host`, which is read whole. Any other address is left as
+    /// it is.
+    private static string AsReported(string url) {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var parsed) || WebScheme.Named(parsed.Scheme) is not { } scheme)
+            return url;
+        string host = parsed.HostNameType == UriHostNameType.Dns ? parsed.IdnHost : parsed.Host;
+        string port = parsed.IsDefaultPort ? "" : $":{parsed.Port}";
+        string origin = $"{scheme.Prefix}{host}{port}";
+        int authority = scheme.Prefix.Length;
+        if (!url.StartsWith(scheme.Prefix, StringComparison.OrdinalIgnoreCase) || url[authority] is '/' or '\\')
+            return $"{origin}{parsed.PathAndQuery}{parsed.Fragment}";
+        int rest = url.IndexOfAny(['/', '?', '#'], authority);
+        string path = rest < 0 ? "/" : url[rest] == '/' ? url[rest..] : $"/{url[rest..]}";
+        return $"{origin}{path}";
     }
 
     #endregion

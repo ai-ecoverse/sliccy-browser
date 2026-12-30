@@ -7,14 +7,15 @@ import { motion as tokens } from "@crest/design";
 import { Timed } from "../animation/Timed";
 import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
 import type { LeafStyle } from "./PagerLeafMotion";
+import { SpaceLaneGlide } from "./SpaceLaneGlide";
 import type { PagerFrame, SpacePager } from "./SpacePager";
 import type { SpacePaints } from "./SpacePaints.svelte";
 import { SpacePickerMetrics } from "./SpacePickerMetrics";
-import type { SpacePickerOverflow } from "./SpacePickerOverflow";
 import { SpacePickerPresentation } from "./SpacePickerPresentation";
 import { SpacePickerReordering, type SpacePickerReorderingHost } from "./SpacePickerReordering.svelte";
 import { SpacePickerTone } from "./SpacePickerTone";
 import { type PickerEdges, type PickerFrame, SpacePickerTrack } from "./SpacePickerTrack";
+import { SpaceSwipe } from "./SpaceSwipe";
 
 // #region Types
 
@@ -56,9 +57,6 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
     private static readonly stripSpacing = 2;
     private static readonly groupSelectionInset = 3;
 
-    /** The width set aside for each overflow button, in CSS pixels. */
-    public static readonly overflowButtonWidth = 28;
-
     // #endregion
 
     // #region Variables
@@ -68,8 +66,7 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
     /** The Space pager shared with the sidebar strip. */
     public readonly pager: SpacePager;
     private width = $state(0);
-    private edges = $state.raw<PickerEdges>({ previous: null, next: null });
-    private scrolling: number | null = null;
+    private edges = $state.raw<PickerEdges>({ previous: 0, next: 0 });
     private laneMotion: LaneMotion | null = null;
     private readonly frame = $derived.by(() => this.pager.readFrames());
     private readonly base = $derived.by(() => (this.showsDots ? 16 : 40));
@@ -106,7 +103,7 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
         Timed.reducesMotion() ? { ...tokens.styleChange, duration: 0 } : tokens.styleChange,
     );
 
-    /** The track width reserved between the utilities. */
+    /** The width of the scroll lane, all the room between the utilities. */
     public readonly viewport = $derived.by(() =>
         this.pickerViewportWidth(
             this.width,
@@ -125,17 +122,12 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
         () => new SpacePickerMetrics(this.base, this.scale, this.props.appearance.current.cornerRadius),
     );
 
-    /** Whether to reserve room beside the lane for scrolling controls. */
+    /** Whether the Spaces are wider than the lane, which then scrolls. */
     public readonly overflows = $derived.by(() => this.contentWidth > this.viewport);
-
-    /** The width of the scroll lane, after reserving its controls. */
-    public readonly laneWidth = $derived.by(() =>
-        Math.max(0, this.viewport - (this.overflows ? 2 * SpaceSwitcherModel.overflowButtonWidth : 0)),
-    );
 
     /** The frame of the segment track inside the lane. */
     public readonly geometry = $derived.by(
-        () => new SpacePickerTrack(this.pager, this.style, this.props.spaces.length, this.laneWidth, this.contentWidth),
+        () => new SpacePickerTrack(this.pager, this.style, this.props.spaces.length, this.viewport, this.contentWidth),
     );
 
     /** The current selection highlight and group outline. */
@@ -161,6 +153,16 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
     /** The Spaces displayed in the switcher, in workspace order. */
     public get spaces(): readonly SpaceState[] {
         return this.props.spaces;
+    }
+
+    /** How far the lane fades at its leading end, in pixels. */
+    public get fadeStart(): number {
+        return this.edges.previous;
+    }
+
+    /** How far the lane fades at its trailing end, in pixels. */
+    public get fadeEnd(): number {
+        return this.edges.next;
     }
 
     /** The width of one Space segment in pixels. */
@@ -205,7 +207,7 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
 
         $effect(() => {
             if (this.reordering.isDragging) return;
-            void [this.frame, this.position, this.laneWidth, this.overflows, this.geometry];
+            void [this.frame, this.position, this.viewport, this.overflows, this.geometry];
             untrack(() => this.centre());
         });
     }
@@ -440,76 +442,58 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
 
     // #region Actions - Scrolling
 
-    /** Reads the hidden Spaces after the lane scrolled. */
+    /** Reads how far the ends fade after the lane scrolled. */
     public scrolled(lane: HTMLElement): void {
         this.edges = this.geometry.overflowEdges(lane);
     }
 
-    /** Whether this button can scroll to a hidden Space. */
-    public canReveal(direction: SpacePickerOverflow): boolean {
-        return direction.target(this.edges) !== null;
-    }
-
-    /** Scrolls this button's hidden segment into the lane. */
-    public reveal(direction: SpacePickerOverflow): void {
-        const element = this.lane;
-        const target = direction.target(this.edges);
-        if (!element || target === null || this.reordering.isDragging) return;
-        const shape = this.geometry;
-        const { trackPadding, segmentWidth } = shape.metrics;
-        const start = shape.offset + trackPadding + target * segmentWidth;
-        const goal = direction.goal(start, segmentWidth, this.laneWidth);
-        const limit = element.scrollWidth - element.clientWidth;
-        // The lane scrolls there on the token's spring, a step each frame, and
-        // says which Spaces lie beyond its edges once it arrives.
-        const from = element.scrollLeft;
-        const to = Math.min(limit, Math.max(0, goal));
-        this.cancelReveal();
-        if (Timed.reducesMotion()) {
-            element.scrollLeft = to;
-            this.edges = shape.overflowEdges(element);
-            return;
-        }
-        const { duration, easing } = Timed.of(tokens.scrollAlignment);
-        let began: number | null = null;
-        const step = (now: number): void => {
-            began ??= now;
-            const progress = duration > 0 ? Math.min(1, (now - began) / duration) : 1;
-            element.scrollLeft = from + (to - from) * easing(progress);
-            if (progress < 1) {
-                this.scrolling = requestAnimationFrame(step);
-                return;
-            }
-            this.scrolling = null;
-            this.edges = shape.overflowEdges(element);
+    /**
+     * Scrolls the lane sideways by a mouse wheel's ticks, as the Mac's
+     * `BrowserLayoutSidewaysWheel` does: a wheel with no sideways axis reaches
+     * the Spaces past the lane's ends. A lane whose Spaces all fit lets every
+     * tick go on, and one with a crest lifted keeps still. A notch glides, until
+     * a press takes the Space under it, and a touchpad's own small steps move
+     * the lane at once.
+     */
+    public wheel(): Attachment<HTMLElement> {
+        return (lane) => {
+            const glide = new SpaceLaneGlide(lane, () => this.reordering.isDragging);
+            const listener = (event: WheelEvent): void => {
+                if (!this.overflows || event.ctrlKey) return;
+                const turnsSideways = Math.abs(event.deltaY) > Math.abs(event.deltaX);
+                if (!turnsSideways && !this.reordering.isDragging) return;
+                event.preventDefault();
+                if (this.reordering.isDragging) return;
+                if (SpaceSwipe.isPrecise(event)) lane.scrollLeft += event.deltaY;
+                else glide.turn(event.deltaY);
+            };
+            const press = (): void => glide.stop();
+            lane.addEventListener("wheel", listener, { passive: false });
+            lane.addEventListener("pointerdown", press, true);
+            return () => {
+                lane.removeEventListener("wheel", listener);
+                lane.removeEventListener("pointerdown", press, true);
+                glide.stop();
+            };
         };
-        this.scrolling = requestAnimationFrame(step);
-    }
-
-    /** Stops a reveal before a drag reads the lane's geometry. */
-    public cancelReveal(): void {
-        if (this.scrolling === null) return;
-        cancelAnimationFrame(this.scrolling);
-        this.scrolling = null;
     }
 
     private centre(): void {
         const element = this.lane;
         if (!element || this.reordering.isDragging) return;
-        const { frame, position, laneWidth, geometry } = this;
+        const { frame, position, viewport, geometry } = this;
         const { segmentWidth, trackPadding } = geometry.metrics;
         const timeline = frame.phase.timeline(this.pager)?.id;
-        const key = `${position} ${frame.destinationId} ${timeline} ${laneWidth} ${geometry.count} ${segmentWidth} ${geometry.offset} ${trackPadding}`;
+        const key = `${position} ${frame.destinationId} ${timeline} ${viewport} ${geometry.count} ${segmentWidth} ${geometry.offset} ${trackPadding}`;
         if (element.dataset.centred === key) return;
         element.dataset.centred = key;
-        this.cancelReveal();
         // Leave a fitting lane where it is, without forcing layout on a moving frame.
         if (!this.overflows) {
             this.laneMotion = null;
-            if (this.edges.previous !== null || this.edges.next !== null) this.edges = { previous: null, next: null };
+            if (this.edges.previous || this.edges.next) this.edges = { previous: 0, next: 0 };
             return;
         }
-        element.scrollLeft = this.laneOffset(element, geometry, position, laneWidth);
+        element.scrollLeft = this.laneOffset(element, geometry, position, viewport);
         this.edges = geometry.overflowEdges(element);
     }
 

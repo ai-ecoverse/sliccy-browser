@@ -36,8 +36,6 @@ extension BrowserPage {
         openModifiedLink: @escaping (URLRequest, UUID, Bool) -> Void = { _, _, _ in },
         openPeek: @escaping (BrowserPeekRequest) -> Void = { _ in },
         handleLinkDrag: @escaping (BrowserPeekInteractionEvent) -> Void = { _ in },
-        splitLinkHost: BrowserSplitLinkHost = .unavailable,
-        linkDestinationHost: BrowserLinkDestinationHost = .unavailable,
         opensExternalURL: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) }
     ) {
         self.init(
@@ -66,8 +64,6 @@ extension BrowserPage {
             openModifiedLink: openModifiedLink,
             openPeek: openPeek,
             handleLinkDrag: handleLinkDrag,
-            splitLinkHost: splitLinkHost,
-            linkDestinationHost: linkDestinationHost,
             opensExternalURL: opensExternalURL
         )
     }

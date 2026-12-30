@@ -34,6 +34,7 @@ import { CoreRejection } from "@crest/core-client";
 
 import { FrameAnswer } from "../../../core/FrameAnswer.svelte";
 import type { Session } from "../../../Session";
+import { ShownPage } from "../../ShownPage";
 import type { WindowChromeLayout } from "../../WindowChromeLayout.svelte";
 import type { LayoutPieces } from "../LayoutPieces.svelte";
 import type { WindowLayout } from "../WindowLayout.svelte";
@@ -114,6 +115,9 @@ export class LayoutEditorSession {
     private readonly layout: WindowLayout;
     private readonly answer: FrameAnswer<StandLayout>;
     private asked: StandLayout | null = null;
+
+    /** Whether the page still filled the screen as the editor opened, and has the focus until it is back in its place. */
+    private waitsForPage = false;
     private picked = $state.raw<LayoutSelection | null>(null);
     private pickedButton = $state<string | null>(null);
     private refusal = $state<string | null>(null);
@@ -233,6 +237,10 @@ export class LayoutEditorSession {
         this.sharing = new LayoutShareDrag(this);
         this.edges = new LayoutEdgeDrag(this);
         $effect(() => {
+            const isUnseen = chrome.fullscreen.active;
+            untrack(() => this.takeKeys(isUnseen));
+        });
+        $effect(() => {
             const question = this.question();
             untrack(() => {
                 this.asked = question;
@@ -331,6 +339,16 @@ export class LayoutEditorSession {
     // #endregion
 
     // #region Actions - Keyboard
+
+    /**
+     * Takes the keyboard from a page that filled the screen as the editor opened. While it does (`isUnseen`) the editor
+     * can't have it, so the page keeps the focus for the editor to take once the page is back in its place.
+     */
+    private takeKeys(isUnseen: boolean): void {
+        if (isUnseen || this.waitsForPage) ShownPage.focus();
+        if (this.waitsForPage && !isUnseen) this.element?.focus({ preventScroll: true });
+        this.waitsForPage = isUnseen;
+    }
 
     /** Gives the keyboard to the first setting of what is picked. Answers whether there was one. */
     public enterSettings(): boolean {

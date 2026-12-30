@@ -238,8 +238,6 @@ final class BrowserMacApplication {
             openModifiedLink: { url, spaceID, selecting in
                 browser.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
-            splitLinkHost: browser.splitLinkHost,
-            linkDestinationHost: BrowserLinkDestinationHost(browser: browser, spaceAccess: spaceAccess),
             activateHostedNotificationSource: { spaceID, tabID in
                 browser.selectSpace(spaceID)
                 browser.selectTab(tabID)
@@ -253,9 +251,7 @@ final class BrowserMacApplication {
             openModifiedLink: { url, spaceID, selecting in
                 privateBrowser.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
-            transientBrowsing: privateTransientBrowsing,
-            splitLinkHost: privateBrowser.splitLinkHost,
-            linkDestinationHost: BrowserLinkDestinationHost(browser: privateBrowser, spaceAccess: spaceAccess)
+            transientBrowsing: privateTransientBrowsing
         )
         browser.tabCopying = pages
         privateBrowser.tabCopying = privatePages
@@ -312,13 +308,7 @@ final class BrowserMacApplication {
         }
         downloadNotices = BrowserDownloadNotices(core: core, access: spaceAccess)
         engineMoveNotices = BrowserEngineMoveNotices(core: core)
-        let downloadDialogs = BrowserDialogPresenter()
-        downloadPrompts = BrowserDownloadPrompts(core: core) { asked, dismissal in
-            let spaceName = asked.spaceID.flatMap {
-                browser.spaceModel($0)?.settings.name ?? privateBrowser.spaceModel($0)?.settings.name
-            }
-            return await downloadDialogs.approveDownload(asked, spaceName: spaceName, dismissal: dismissal)
-        }
+        downloadPrompts = BrowserDownloadPrompts(core: core)
         self.startupBehavior = startupBehavior
         self.launchEnvironment = launchEnvironment.coreEnvironment
         memoryPressure =

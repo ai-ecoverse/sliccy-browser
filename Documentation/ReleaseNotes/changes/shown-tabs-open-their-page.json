@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "shown-tabs-open-their-page",
+      "category": "improved",
+      "message": "Every tab you bring on screen opens its page the same way, however you got to it.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

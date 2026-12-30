@@ -111,7 +111,7 @@ final class BrowserMacWindowCoordinator {
         let transient = BrowserTransientBrowsingCoordinator()
         let windowPages = pages.makeWindowPool(
             browser: windowBrowser, sharesRuntimes: request.kind == .normal,
-            transientBrowsing: transient, spaceAccess: spaceAccess)
+            transientBrowsing: transient)
         let model = BrowserMacWindowModel(
             request: request, browser: windowBrowser, pages: windowPages,
             transientBrowsing: transient, windowState: state)

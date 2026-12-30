@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "desktop-dragged-out-tab-archive",
+      "category": "fixed",
+      "message": "When you close a window you made by dragging a tab out, or Crest quits or stops unexpectedly with it open, that tab now goes to its Space's Archive, so you can open it again.",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ]
+    }
+  ]
+}

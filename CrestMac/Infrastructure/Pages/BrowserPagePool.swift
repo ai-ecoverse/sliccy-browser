@@ -90,8 +90,7 @@ final class BrowserPagePool:
     @ObservationIgnored let usesEphemeralWebsiteDataStores: Bool
     @ObservationIgnored private let pageZoomPreferences: BrowserDefaultPageZoomStore
     @ObservationIgnored private let dialogPresenter: BrowserDialogPresenter
-    /// Opens a Quick Window over this pool's window: for a window a page asked
-    /// for, or for a link or page the person opens in another Space's session.
+    /// Opens a Quick Window over this pool's window for a window a page asked for.
     /// The window's presentation installs it. Without one, such a page has
     /// nowhere to show and goes.
     @ObservationIgnored var popupWindowPresenter: ((BrowserQuickWindowRequest) -> Void)?
@@ -101,8 +100,6 @@ final class BrowserPagePool:
     /// The Peeks whose pages the window keeps.
     @ObservationIgnored private var retainedPeeks: [BrowserPeekRequest] = []
     @ObservationIgnored private let openModifiedLink: ModifiedLinkOpener
-    @ObservationIgnored private let splitLinkHost: BrowserSplitLinkHost
-    @ObservationIgnored let linkDestinationHost: BrowserLinkDestinationHost
     @ObservationIgnored private let hostedNotificationCenter: (any BrowserHostedWebNotificationCentering)?
     @ObservationIgnored let mediaSessionStore: BrowserMediaSessionStore?
     @ObservationIgnored private let activateHostedNotificationSource: (UUID, UUID) -> Void
@@ -137,8 +134,6 @@ final class BrowserPagePool:
         tabStateArchive: (any BrowserTabStateArchiving)? = nil,
         openModifiedLink: @escaping ModifiedLinkOpener = { _, _, _ in nil },
         transientBrowsing: BrowserTransientBrowsingCoordinator? = nil,
-        splitLinkHost: BrowserSplitLinkHost = .unavailable,
-        linkDestinationHost: BrowserLinkDestinationHost = .unavailable,
         activateHostedNotificationSource:
             @escaping (UUID, UUID) -> Void = { _, _ in }
     ) {
@@ -166,22 +161,10 @@ final class BrowserPagePool:
         contentBlocking = BrowserContentBlockingController(rules: core.engines.webKit?.contentRules)
         self.openModifiedLink = openModifiedLink
         self.transientBrowsing = transientBrowsing
-        self.splitLinkHost = splitLinkHost
-        self.linkDestinationHost = linkDestinationHost
         self.activateHostedNotificationSource = activateHostedNotificationSource
         self.downloadCenter =
             downloadCenter
-            ?? BrowserDownloadCenter(
-                core: core,
-                approveRiskyDownload: { assessment, sourceURL, spaceName, _ in
-                    await dialogPresenter.approveRiskyDownload(
-                        assessment: assessment,
-                        sourceURL: sourceURL,
-                        spaceName: spaceName
-                    )
-                },
-                permissionCenter: permissionCenter
-            )
+            ?? BrowserDownloadCenter(core: core, permissionCenter: permissionCenter)
         pageZoomPreferences.register(self)
         self.runtimeStore.register(self)
         core.follow(Engines.PageRecords.self, owner: self) { [weak self] in self?.restyleVisitedLinks(after: $0) }
@@ -319,16 +302,13 @@ final class BrowserPagePool:
             page.host = self
             page.windowRouting?.pool = self
             page.downloadCenter = downloadCenter
-            page.splitLinkHost = pageSplitLinkHost
-            page.linkDestinationHost = linkDestinationHost
         }
     }
 
     func makeWindowPool(
         browser: BrowserStore,
         sharesRuntimes: Bool,
-        transientBrowsing: BrowserTransientBrowsingCoordinator,
-        spaceAccess: BrowserSpaceAccessController
+        transientBrowsing: BrowserTransientBrowsingCoordinator
     ) -> BrowserPagePool {
         let owner = sharesRuntimes ? runtimeStore : BrowserPageRuntimeStore()
         owner.publishesPageMetadataCentrally = true
@@ -353,8 +333,6 @@ final class BrowserPagePool:
                 browser?.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
             transientBrowsing: transientBrowsing,
-            splitLinkHost: browser.splitLinkHost,
-            linkDestinationHost: BrowserLinkDestinationHost(browser: browser, spaceAccess: spaceAccess),
             activateHostedNotificationSource: { [weak browser] spaceID, tabID in
                 browser?.selectSpace(spaceID)
                 browser?.selectTab(tabID)
@@ -485,29 +463,6 @@ final class BrowserPagePool:
         for card in cards {
             loadInitialURL(for: card.tab, into: card.page)
         }
-    }
-
-    /// The split host this pool's pages open links through. The new tab's
-    /// page opens and loads at once, on the engine of the page the link was
-    /// followed in.
-    private var pageSplitLinkHost: BrowserSplitLinkHost {
-        BrowserSplitLinkHost(
-            canOpenLink: splitLinkHost.canOpenLink,
-            openLink: { [weak self] url, tabID, assignment in
-                self?.openLinkInSplit(url, joining: tabID, matching: assignment)
-            })
-    }
-
-    private func openLinkInSplit(
-        _ url: URL, joining tabID: UUID, matching assignment: BrowserSpaceRuntimeAssignment
-    ) -> UUID? {
-        let opener = tabRuntimes[tabID]?.page.corePage.id
-        guard let openedID = splitLinkHost.openLink(url, tabID, assignment) else { return nil }
-        if let space = browser.spaceModel(matching: assignment), let tab = space.shownTab(openedID) {
-            let pageTab = BrowserPageTab(tab, images: browser.core.state.favicons)
-            if let page = page(for: pageTab, space: space, opener: opener) { loadInitialURL(for: pageTab, into: page) }
-        }
-        return openedID
     }
 
     /// The live page of tab `tabID`, if it has one.
@@ -739,7 +694,9 @@ final class BrowserPagePool:
         else { return false }
         retainResidentPage(page, for: tabID)
         residencyRevision &+= 1
-        activate(tabID)
+        // The core already decided whether this window shows the tab or keeps
+        // it behind the one on screen.
+        if browser.shownTab?.id == tabID { activate(tabID) }
         if let tab = space.shownTab(tabID) {
             page.updateNavigationContext(tab: BrowserPageTab(tab, images: browser.core.state.favicons))
         }
@@ -1062,9 +1019,7 @@ final class BrowserPagePool:
                 routing?.pool?.openModifiedLink(url, in: spaceID, selecting: selecting, opener: pageID)
             },
             openPeek: { [weak routing] in routing?.pool?.presentPeek($0) },
-            handleLinkDrag: { [weak routing] in routing?.pool?.transientBrowsing?.handleLinkDrag($0) },
-            splitLinkHost: pageSplitLinkHost,
-            linkDestinationHost: linkDestinationHost
+            handleLinkDrag: { [weak routing] in routing?.pool?.transientBrowsing?.handleLinkDrag($0) }
         )
         page.setPrivateBrowsing(workspaceKind.isPrivate)
         page.host = self

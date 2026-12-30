@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "unsaved-text-other-site",
+      "category": "fixed",
+      "message": "Leaving a page with unsaved text now asks first when you go to another site, too.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

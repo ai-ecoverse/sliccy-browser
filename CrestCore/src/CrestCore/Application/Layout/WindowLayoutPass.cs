@@ -102,7 +102,8 @@ internal sealed partial class WindowLayoutPass {
     public WindowPlacement Run() {
         var bars = new[] { top, bottom }.OfType<WindowBar>().Select(bar => bar.Placed(Window, BarGrid));
         var sides = new[] { primary, secondary }.OfType<WindowSide>().Select(side =>
-            side.Placed(Window, Taken(side, LayoutEdge.Top), Taken(side, LayoutEdge.Bottom), side == primary ? primaryLends : [], HeadStart(side), HeadEnd(side)));
+            side.Placed(Window, Taken(side, LayoutEdge.Top), Taken(side, LayoutEdge.Bottom), side == primary ? primaryLends : [], HeadStart(side), HeadEnd(side),
+                Taken(side, LayoutEdge.Top) == 0 && LeavesTitleBand(side)));
         IReadOnlyList<LayoutEdgePlacement> edges = [.. bars, .. sides];
         IReadOnlyList<LayoutCornerPlacement> corners = [.. LayoutCorner.All.Select(Corner).OfType<LayoutCornerPlacement>()];
         var route = SiteRoute();
@@ -237,6 +238,13 @@ internal sealed partial class WindowLayoutPass {
     /// width where it reaches the corner they stand in.
     private double HeadEnd(WindowSide side) =>
         HoldsButtons(side.Region.Edge, LayoutEdge.Top) && side.StartsWithRow && Taken(side, LayoutEdge.Top) == 0 ? ButtonsWidth : 0;
+
+    /// Whether `side` leaves the band along the window's top empty where it
+    /// reaches there, to move the window by: it starts with no row to do so,
+    /// and no top bar on show does, or the system moves the window by that
+    /// band whatever stands in it.
+    private bool LeavesTitleBand(WindowSide side) =>
+        !side.StartsWithRow && (buttons.MovesWindowByTop || top is not { Hides: false, Rows.Count: > 0 });
 
     /// Whether the window's own buttons hide until the pointer reveals them:
     /// with the top bar, or the band that stands for one, unless a side on

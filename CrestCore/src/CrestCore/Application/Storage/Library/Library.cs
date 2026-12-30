@@ -60,6 +60,7 @@ internal sealed class Library : IDisposable {
                 var connection = connections[file] = SqliteConnection.Open(Path.Combine(folder, file.FileName), Sqlite.OpenReadWrite);
                 if (!string.Equals(connection.ReadJournalMode(), "wal", StringComparison.OrdinalIgnoreCase)) connection.Execute("PRAGMA journal_mode=WAL");
                 connection.Execute("PRAGMA synchronous=FULL");
+                connection.OverwriteWhatGoes();
             }
             // An earlier version made the store without the tables added since.
             Device.InTransaction(Device.CreateDeviceTables);
@@ -113,6 +114,21 @@ internal sealed class Library : IDisposable {
             owed.Remove(handOver);
             taken.Add(handOver);
         }
+    }
+
+    #endregion
+
+    #region Actions - Removing
+
+    /// Empties each file's WAL, which goes on holding rows a save removed until
+    /// later saves happen to write over them. The hand-overs every file took
+    /// go first. Throws `StorageException`; the next call does what is left.
+    public void EmptyLogs() {
+        if (taken.Count > 0) {
+            Spaces.InTransaction(() => Spaces.RemoveHandOvers(taken));
+            taken.Clear();
+        }
+        foreach (var connection in connections.Values) connection.Execute("PRAGMA wal_checkpoint(TRUNCATE)");
     }
 
     #endregion

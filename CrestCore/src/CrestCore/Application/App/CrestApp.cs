@@ -189,6 +189,8 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
             pages.PruneQuickWindowHandoffs(turn);
             // The tabs a launch loads again, a few at a time.
             pages.Reopening.Continue(turn);
+            // Every card a window shows now has its page.
+            pages.OpenShown(turn);
             PublishEngines(changes.Publish);
             // What the folders that show the engines' tab groups hold now.
             pages.ReconcileGroups(turn);

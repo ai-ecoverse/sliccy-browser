@@ -31,7 +31,7 @@ struct PlatformSpacePickerPresentation: NSViewRepresentable {
 }
 
 @MainActor
-final class SpacePickerPresentationView: NSView, SpacePickerLaneMover {
+final class SpacePickerPresentationView: NSView {
 
     /// The soft highlight across the group of the selected Space, under the
     /// selector.
@@ -41,8 +41,10 @@ final class SpacePickerPresentationView: NSView, SpacePickerLaneMover {
     private var presentation: SpacePagerPresentation?
     private var style = CrestSpaceIconPickerStyle.compact
     private weak var clipView: NSClipView?
-    /// Hears which Spaces the lane hides at each end, and the direction its
-    /// Spaces run in.
+    /// Scrolls the lane sideways by the ticks of a mouse wheel.
+    private let sidewaysWheel = BrowserLayoutSidewaysWheelView()
+    /// Hears how far the lane fades at each end, and the direction its Spaces
+    /// run in.
     private weak var lane: SpacePickerLane?
     private var layoutDirection = LayoutDirection.leftToRight
     private var laneSettlingScheduled = false
@@ -70,6 +72,7 @@ final class SpacePickerPresentationView: NSView, SpacePickerLaneMover {
         wantsLayer = true
         layer?.addSublayer(groupOutline)
         layer?.addSublayer(highlight)
+        addSubview(sidewaysWheel)
         setAccessibilityElement(false)
     }
 
@@ -121,35 +124,14 @@ final class SpacePickerPresentationView: NSView, SpacePickerLaneMover {
         }
     }
 
-    /// Tells the picker's arrows which Spaces the lane hides at each end.
+    /// Tells the picker how far the lane fades at each end.
     private func readLane() {
-        guard let lane, let clipView, let document = clipView.documentView,
-            let segment = spaceIDs.first.flatMap({ frames[$0] }), segment.width > 0
-        else { return }
+        guard let lane, let clipView, let document = clipView.documentView else { return }
         // The native lane counts from its left, and the Spaces from its
         // leading end.
         var visible = clipView.bounds.offsetBy(dx: -document.bounds.minX, dy: 0)
         if layoutDirection == .rightToLeft { visible.origin.x = document.bounds.width - visible.maxX }
-        lane.read(
-            BrowserSpacePickerOverflow(
-                visibleRect: visible, contentWidth: document.bounds.width, spaceCount: spaceIDs.count,
-                segmentWidth: segment.width, style: style))
-    }
-
-    /// Scrolls the lane until the Space at `index` stands at its `edge`.
-    func bring(_ index: Int, to edge: HorizontalEdge, animation: Animation?) {
-        guard let clipView, let document = clipView.documentView, spaceIDs.indices.contains(index),
-            let frame = frames[spaceIDs[index]]
-        else { return }
-        let segment = document.convert(frame, from: self)
-        let atLeft = (edge == .leading) == (layoutDirection == .leftToRight)
-        let minimum = document.bounds.minX
-        let maximum = max(minimum, document.bounds.maxX - clipView.bounds.width)
-        let offset = min(maximum, max(minimum, atLeft ? segment.minX : segment.maxX - clipView.bounds.width))
-        guard let animation else { return scroll(to: offset) }
-        NSAnimationContext.animate(animation) {
-            clipView.animator().setBoundsOrigin(CGPoint(x: offset, y: clipView.bounds.minY))
-        }
+        lane.read(BrowserSpacePickerOverflow(visibleRect: visible, contentWidth: document.bounds.width))
     }
 
     /// Centers the shown Space again once the lane, or what it scrolls, has
@@ -200,7 +182,6 @@ final class SpacePickerPresentationView: NSView, SpacePickerLaneMover {
         }
         self.style = style
         self.lane = lane
-        lane?.mover = self
         self.layoutDirection = layoutDirection
         // The layers keep their places as the pager moves; only whether
         // they show changes.
@@ -243,6 +224,7 @@ final class SpacePickerPresentationView: NSView, SpacePickerLaneMover {
             guard window != nil, let scrollView = enclosingScrollView else { return }
             if clipView !== scrollView.contentView { needsInitialPosition = true }
             follow(scrollView.contentView)
+            sidewaysWheel.connectSoon()
             if !isObserving {
                 isObserving = true
                 presentation?.observe(owner: self) { [weak self] in self?.receive($0) }

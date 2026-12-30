@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "jiohotstar-opens-in-webkit",
+      "category": "fixed",
+      "platforms": ["mac"],
+      "message": "JioHotstar opens in WebKit, where its videos play, instead of saying your browser isn't supported. If you chose Chromium for it, remove its rule in Settings, under Engines. Thanks to Govardhan Damam (@Govardhandamam)."
+    }
+  ]
+}

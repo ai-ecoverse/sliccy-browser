@@ -1,8 +1,10 @@
 import { untrack } from "svelte";
+import type { Attachment } from "svelte/attachments";
 import type { TransitionConfig } from "svelte/transition";
 
 import {
     AppPreferencesStatics,
+    ChooseWidgetLook,
     DesignLayout,
     DesignSpacing,
     type NowPlayingWidgetCard,
@@ -13,6 +15,7 @@ import {
     type SidebarWidgetMedia,
     SidebarWidgets,
     TextFormat,
+    type WidgetLook,
 } from "@crest/contracts";
 import { entranceScale, motion } from "@crest/design";
 
@@ -42,12 +45,15 @@ export class SidebarWidgetsModel {
     private wheelAt = -Infinity;
     private wheelTravel = 0;
     private wheelStepped = false;
+    /** Whether a key pressed the chevron that changed the look, which the other look's chevron then takes. */
+    private movesFocus = false;
 
     public readonly deckLabel = SidebarChromeLabel.sidebarWidgets.text;
     public readonly stepperLabel = SidebarChromeLabel.chooseSidebarWidget.text;
     public readonly selected = $derived(this.deck?.cards.find((card) => card.id === this.deck?.selectedId));
     public readonly cards = $derived(this.deck?.cards ?? []);
-    public readonly undercards = $derived(this.rearCards());
+    /** The cards behind the front one. A compact face stands alone. */
+    public readonly undercards = $derived(this.look.showsCards ? this.rearCards() : []);
     public readonly hasChoices = $derived(this.cards.length > 1);
     public readonly showsTransportCorners = $derived(
         this.transportWidth >= DesignLayout.sidebarPointerTarget * 2 + DesignLayout.sidebarWidgetPlayback.points,
@@ -59,6 +65,11 @@ export class SidebarWidgetsModel {
         return publication && publication.document === media?.document ? publication.artwork : null;
     });
     public artworkUrl = $state<string | null>(null);
+
+    /** Whether the deck shows each widget's card or the front one's compact face. */
+    public get look(): WidgetLook {
+        return this.session.widgetLook;
+    }
 
     // #endregion
 
@@ -128,6 +139,22 @@ export class SidebarWidgetsModel {
 
     public select(card: SidebarWidgetCard): void {
         this.requested = card.id;
+    }
+
+    /** Shows the deck in `look`, as the layout editor's choice for the widgets does. */
+    public choose(look: WidgetLook, press: MouseEvent): void {
+        // A key presses a button with no click counted.
+        this.movesFocus = press.detail === 0;
+        void this.session.core.sendQuietly(ChooseWidgetLook({ look }));
+    }
+
+    /** Gives a look's chevron the keyboard that the other look's chevron had. */
+    public keepFocus(): Attachment<HTMLElement> {
+        return (chevron) => {
+            if (!this.movesFocus) return;
+            this.movesFocus = false;
+            chevron.querySelector("button")?.focus();
+        };
     }
 
     public stepLabel(card: SidebarWidgetCard, index: number): string {

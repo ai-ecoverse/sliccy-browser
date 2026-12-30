@@ -57,8 +57,7 @@ export class WindowLayoutFacts implements WindowLayoutSource {
     }
 
     public get widgetsHeight(): number {
-        const look = this.session.appearance.current.widgetLook ?? this.session.platform.standardWidgetLook;
-        return look.points;
+        return this.session.widgetLook.points;
     }
 
     public get tabRowPitch(): number {

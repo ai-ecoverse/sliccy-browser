@@ -7,6 +7,7 @@
     import type { PaletteMorph } from "../PaletteMorph.svelte";
     import { PaletteListView, type PaletteProps } from "./PaletteListView";
     import { PaletteOverlay } from "./PaletteOverlay.svelte";
+    import PaletteScrim from "./PaletteScrim.svelte";
     import ProviderChips from "./ProviderChips.svelte";
     import ResultList from "./ResultList.svelte";
     import SearchField from "./SearchField.svelte";
@@ -25,8 +26,7 @@
 </script>
 
 <div class="palette-layer" class:dropping={overlay.dropping} out:leave>
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div bind:this={overlay.scrim} class="palette-scrim" onmousedown={() => props.model.dismiss()}></div>
+    <PaletteScrim bind:scrim={overlay.scrim} opensOverPages={overlay.dropping} dismiss={() => props.model.dismiss()} />
     <div class="palette-area" bind:this={overlay.area}>
         {#if overlay.laidOut}
             <div

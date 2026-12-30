@@ -140,13 +140,7 @@ export class PaletteOverlay {
             void props.model;
             untrack(() => this.come(found));
         });
-        $effect(() => {
-            props.morph.overlayPresent = true;
-            return (): void => {
-                props.morph.overlayPresent = false;
-                props.morph.release();
-            };
-        });
+        $effect(() => () => props.morph.release());
     }
 
     // #endregion
@@ -182,7 +176,7 @@ export class PaletteOverlay {
     /** Takes the palette away, answering a transition as long as the morph's last part takes to land. */
     private depart(): TransitionConfig {
         const found = this.parts();
-        if (!found || !this.opened) return { duration: 0 };
+        if (!found || !this.opened || this.props.morph.edit) return { duration: 0 };
         // Leaving runs once, as the palette is taken away.
         this.leaving = true;
         return { duration: this.props.morph.closePalette(found) };

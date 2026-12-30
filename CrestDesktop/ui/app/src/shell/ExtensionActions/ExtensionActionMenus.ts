@@ -9,6 +9,7 @@ import {
 
 import type { Session } from "../../Session";
 import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
+import { WindowExtensionPanels } from "./WindowExtensionPanels.svelte";
 
 /**
  * The menu of an extension's action, right-clicked on its button, as the
@@ -57,6 +58,7 @@ export class ExtensionActionMenus {
                 extensionId: action.id,
                 isPinned: action.pinned,
                 offersSidePanel,
+                showsSidePanel: !!pageId && !!WindowExtensionPanels.of(this.session)?.shows(action.id, pageId),
             }),
             {
                 get isCurrent() {

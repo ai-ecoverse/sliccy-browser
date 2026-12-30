@@ -34,6 +34,11 @@ internal sealed class PageRules {
     /// Whether an element picker opened from a context menu can reach only the main frame.
     internal bool RequiresMainFrameForElementPicker { get; }
 
+    /// Whether a page's link menu opens the link in a tab of the Space the
+    /// person picks, as a touch device without Quick Windows does, rather than
+    /// in Peek, a split or another Space's Quick Window.
+    internal bool OpensMenuLinksInTabs { get; }
+
     /// Whether the inspector can open directly on its Network panel.
     internal bool OpensInspectorNetworkPanel { get; }
 
@@ -57,6 +62,7 @@ internal sealed class PageRules {
         bool requiresReaderFacts,
         bool tracksOfferedWindowHandoffs,
         bool requiresMainFrameForElementPicker,
+        bool opensMenuLinksInTabs,
         bool opensInspectorNetworkPanel,
         bool supportsFullPageCapture,
         bool supportsFailureCapture) {
@@ -68,6 +74,7 @@ internal sealed class PageRules {
         RequiresReaderFacts = requiresReaderFacts;
         TracksOfferedWindowHandoffs = tracksOfferedWindowHandoffs;
         RequiresMainFrameForElementPicker = requiresMainFrameForElementPicker;
+        OpensMenuLinksInTabs = opensMenuLinksInTabs;
         OpensInspectorNetworkPanel = opensInspectorNetworkPanel;
         SupportsFullPageCapture = supportsFullPageCapture;
         SupportsFailureCapture = supportsFailureCapture;

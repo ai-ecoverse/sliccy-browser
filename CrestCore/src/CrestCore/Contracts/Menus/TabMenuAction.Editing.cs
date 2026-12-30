@@ -26,6 +26,13 @@ public sealed partial class TabMenuAction {
     public static readonly TabMenuAction Rename = Requesting(name: "rename", MenuLabel.RenameTab, symbol: "pencil",
         subject => new BeginTabRename(subject.SpaceId, subject.Tab.Id));
 
+    /// Shows a pinned or saved tab's saved address for typing another, where
+    /// the platform shows the field for it. The menu holds the row only for
+    /// a tab that keeps one.
+    public static readonly TabMenuAction EditUrl = Requesting(name: "editUrl", MenuLabel.EditUrl, symbol: "character.cursor.ibeam",
+        subject => new BeginSavedAddressEdit(subject.SpaceId, subject.Tab.Id, subject.Tab.SavedAddress!),
+        offers: subject => EditsSavedAddress(subject) && subject.Scope.Platform.SupportsSavedAddressEditing);
+
     /// Makes the address a pinned or saved tab shows now its saved one, once
     /// it has wandered from it.
     public static readonly TabMenuAction ReplaceWithCurrentUrl = Committing(name: "replaceWithCurrentUrl",

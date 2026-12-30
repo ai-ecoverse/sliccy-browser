@@ -43,15 +43,4 @@ extension BrowserStore {
         guard let space = shownSpace else { return false }
         return !accessController.isLocked(space)
     }
-
-    func availableTabMoveDestinationSpaces(
-        from sourceAssignment: BrowserSpaceRuntimeAssignment,
-        accessController: BrowserSpaceAccessController
-    ) -> [SpaceModel] {
-        guard presentedUnlockedSpace(matching: sourceAssignment, accessController: accessController) != nil
-        else { return [] }
-        return availableSpaces.filter { space in
-            space.id != sourceAssignment.spaceID && !accessController.isLocked(space)
-        }
-    }
 }

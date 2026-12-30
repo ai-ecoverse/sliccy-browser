@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "extension-side-panel-fits-long-names",
+      "category": "fixed",
+      "message": "An extension with a long name no longer pushes its side panel's close button and page out of view.",
+      "platforms": [
+        "windows",
+        "linux"
+      ]
+    },
+    {
+      "id": "extension-menu-closes-side-panel",
+      "category": "improved",
+      "message": "While an extension's side panel is open, the extension's menu offers Close Side Panel.",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ]
+    }
+  ]
+}

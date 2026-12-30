@@ -25,7 +25,14 @@ extension EnvironmentValues {
 final class BrowserMacWindows {
     // MARK: - Static Variables
 
+    private static let launchFramesKey = "crest.window.launchFrames"
+
     // MARK: - Types
+
+    private struct LaunchFrame: Codable {
+        let frame: CGRect
+        let screen: CGRect
+    }
 
     /// A Quick Window's content, which answers for the window it shows in.
     private struct QuickWindow {
@@ -90,6 +97,8 @@ final class BrowserMacWindows {
     /// The windows this launch opens, held back while first-run setup stands
     /// in front of them.
     private var heldLaunch: LaunchWindowPlan?
+    /// Where the windows of the last quit were, until this launch opens them.
+    private var launchFrames: [UUID: LaunchFrame] = [:]
 
     /// The window of the person's Spaces they are using: the key one, or the
     /// main one, or any.
@@ -130,9 +139,12 @@ final class BrowserMacWindows {
         controller(showing: NSApp.keyWindow)?.kind == .quick
     }
 
-    /// The window a Dock click brings forward: the browser window the person
-    /// used, or else the private window, a Quick Window or setup.
+    /// Respect the visible window order on a Dock click. When none is visible,
+    /// keep the usual choice of window to unhide or restore from the Dock.
     var windowToBringForward: BrowserMacWindowController? {
+        for window in NSApp.orderedWindows where window.isVisible && !window.isMiniaturized {
+            if let controller = controller(showing: window) { return controller }
+        }
         if let window = activeBrowserWindow, let controller = controller(showing: window) { return controller }
         return [BrowserMacWindowKind.private, .quick, .setup].lazy.compactMap { kind in
             self.controllers.first { $0.kind == kind }
@@ -318,10 +330,34 @@ final class BrowserMacWindows {
 
     // MARK: - Actions - Launch
 
+    /// AppKit can report a successful frame restore on the wrong display.
+    /// Keep the actual frames alongside the window identities saved at quit.
+    func rememberFramesForLaunch() {
+        var frames: [UUID: LaunchFrame] = [:]
+        for controller in controllers where controller.kind.savesFrame {
+            let window = controller.window
+            guard !window.styleMask.contains(.fullScreen), let screen = window.screen else { continue }
+            frames[controller.windowID] = LaunchFrame(frame: window.frame, screen: screen.frame)
+        }
+        BrowserLaunchEnvironment.current.deviceDefaults.set(
+            try? JSONEncoder().encode(frames), forKey: Self.launchFramesKey)
+    }
+
+    /// Use the snapshot only on the next launch, whatever that launch opens.
+    /// If a display moved or went away, let AppKit adapt the autosaved frame
+    /// to the new arrangement.
+    private func takeLaunchFrames() {
+        let defaults = BrowserLaunchEnvironment.current.deviceDefaults
+        guard let data = defaults.data(forKey: Self.launchFramesKey) else { return }
+        defaults.removeObject(forKey: Self.launchFramesKey)
+        launchFrames = (try? JSONDecoder().decode([UUID: LaunchFrame].self, from: data)) ?? [:]
+    }
+
     /// Opens what the core says this launch opens: the windows the person
     /// left open, or first-run setup in front of them, which holds them back
     /// until it finishes. Private and Quick Windows are never restored.
     func openLaunchWindows(activation: BrowserMacWindowActivation = .key) {
+        takeLaunchFrames()
         guard
             let plan = try? application.browser.core.query(LaunchWindows(environment: application.launchEnvironment))
         else {
@@ -355,9 +391,19 @@ final class BrowserMacWindows {
         // person quits, so the next launch knows when this one ended while
         // they opened, and loads no tab again unless the person reopens them.
         _ = try? application.browser.core.send(BeginReopeningPages(reopens: reopens))
+        let frames = launchFrames
+        launchFrames = [:]
         for id in plan.windowIDs {
             let isStartup = id == plan.startupWindowID
-            open(.reopening(id), activation: isStartup ? activation : .background, placing: isStartup ? place : nil)
+            var placement = isStartup ? place : nil
+            if placement == nil, let saved = frames[id],
+                let screen = NSScreen.screens.first(where: { $0.frame == saved.screen })
+            {
+                placement = { window in
+                    window.setFrame(window.constrainFrameRect(saved.frame, to: screen), display: false)
+                }
+            }
+            open(.reopening(id), activation: isStartup ? activation : .background, placing: placement)
         }
         application.startPageWindowIDs = []
     }

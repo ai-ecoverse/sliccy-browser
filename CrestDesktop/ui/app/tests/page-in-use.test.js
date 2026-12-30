@@ -18,6 +18,9 @@ after(() => {
     delete globalThis.ResizeObserver;
     delete globalThis.requestAnimationFrame;
     delete globalThis.cancelAnimationFrame;
+    delete globalThis.window;
+    delete globalThis.document;
+    delete globalThis.HTMLEmbedElement;
     return server?.close();
 });
 
@@ -55,4 +58,64 @@ test("a page shows only once the engine has given it the embed's size", async ()
 
 test("a page whose size never comes still shows", async () => {
     assert.equal(await sizedAfter(() => false), PageInUse.sizeFrames);
+});
+
+test("a press on the interface keeps the keyboard, and an embed that takes it shows its page", async () => {
+    const shown = [];
+    const element = new EventTarget();
+    globalThis.window = new EventTarget();
+    globalThis.HTMLEmbedElement = class {};
+    globalThis.document = { activeElement: {}, body: {} };
+    const page = Object.create(PageInUse.prototype);
+    Object.defineProperty(page, "sized", { value: element });
+    Object.defineProperty(page, "isWindowActive", { value: true });
+    Object.assign(page, {
+        session: { core: {} },
+        source: { pageId: "page-1", element },
+        select: () => {},
+        show: (pageId) => shown.push(pageId),
+    });
+    const stop = page.follow();
+
+    // The page had the keyboard. A press gives it to the interface, which tells the window and then the embed.
+    window.dispatchEvent(new Event("focus"));
+    element.dispatchEvent(new Event("focus"));
+    assert.deepEqual(shown, []);
+
+    // Later the embed itself takes the keyboard, as when Find closes.
+    await new Promise((next) => setTimeout(next, 5));
+    element.dispatchEvent(new Event("focus"));
+    assert.deepEqual(shown, ["page-1"]);
+
+    stop();
+    element.dispatchEvent(new Event("focus"));
+    assert.deepEqual(shown, ["page-1"]);
+});
+
+test("a window that comes into use during a drag leaves the keyboard with the drag", async () => {
+    const { PointerHold } = await server.ssrLoadModule("/src/shell/PointerHold.ts");
+    const told = [];
+    const element = new EventTarget();
+    globalThis.window = new EventTarget();
+    globalThis.HTMLEmbedElement = class {};
+    // The dragged row has left its list, so nothing in the interface holds the focus.
+    const body = {};
+    globalThis.document = { activeElement: body, body };
+    const page = Object.create(PageInUse.prototype);
+    Object.defineProperty(page, "sized", { value: element });
+    Object.defineProperty(page, "isWindowActive", { value: true });
+    Object.assign(page, {
+        session: { core: {} },
+        source: { pageId: "page-1", element },
+        select: () => told.push("select"),
+        show: () => told.push("show"),
+    });
+
+    const release = PointerHold.shared.take();
+    page.follow()();
+    assert.deepEqual(told, ["select"]);
+
+    release();
+    page.follow()();
+    assert.deepEqual(told, ["select", "show"]);
 });

@@ -202,10 +202,16 @@ public sealed class CrossEngineHistoryWalkTests(ITestOutputHelper output) {
     private static void Move(Browser browser, EngineKind engine, bool remembersSite = false) =>
         Send(browser, new RehostPage(browser.Page, engine, remembersSite));
 
-    /// The tab's page unloads, keeping its state, and the tab opens its
-    /// next page, which loads the tab's address when nothing restored it.
+    /// The tab's page unloads, keeping its state, and the tab opens its next
+    /// page.
     private static void Unload(Browser browser) {
         Send(browser, new ReleasePage(browser.Page, KeepsState: true));
+        Reopen(browser);
+    }
+
+    /// The tab opens its next page, which loads the tab's address when nothing
+    /// restored it.
+    private static void Reopen(Browser browser) {
         browser.Page = Guid.NewGuid();
         Send(browser, new OpenPage(browser.Page, browser.Workspace, browser.Space, browser.Tab, browser.Window));
         if (browser.Hosting.Pages[browser.Page].Current >= 0) return;
@@ -215,29 +221,18 @@ public sealed class CrossEngineHistoryWalkTests(ITestOutputHelper output) {
         browser.Settle();
     }
 
-    /// The app quits and launches again. The platform archives the tab:
-    /// its page's engine history, unless that engine keeps none, and the
-    /// history the core answers for it. Nothing else survives. The tab
-    /// hands that history back before its page opens, then restores the
-    /// engine history when the page opens on that engine, or loads the
-    /// tab's address.
+    /// The app quits and launches again. The tab's file keeps its page's
+    /// engine history, unless that engine keeps none, and the core's own;
+    /// nothing else survives. The tab takes them back before its page opens.
     private static void Relaunch(Browser browser) {
         browser.Log.Add("# relaunch");
-        var archive = browser.App.Query(new ArchivedPageHistory(browser.Page)).Archive;
+        var archive = browser.Hosted.History.Archive();
         var engine = browser.Hosting;
-        var saved = engine.KeepsNothing ? null : engine.Save(browser.Page);
+        var saved = engine.KeepsNothing ? null : new KeptTabPages.KeptState(engine.Kind, engine.Save(browser.Page));
         Send(browser, new ReleasePage(browser.Page, KeepsState: false));
-        if (archive is not null) Send(browser, new RestoreTabHistory(browser.Workspace, browser.Space, browser.Tab, archive));
-        browser.Page = Guid.NewGuid();
-        Send(browser, new OpenPage(browser.Page, browser.Workspace, browser.Space, browser.Tab, browser.Window));
-        if (ReferenceEquals(browser.Hosting, engine) && saved is not null) {
-            browser.Restore(engine, browser.Page, saved);
-        } else {
-            var tab = browser.App.Workspace(browser.Workspace).Current.Spaces.Single(held => held.Id == browser.Space)
-                .Tabs.Single(held => held.Id == browser.Tab);
-            browser.Navigate(browser.Hosting, browser.Page, tab.Url!);
-        }
-        browser.Settle();
+        if (PageHistory.Unarchive(archive) is { } history)
+            browser.App.Pages.Kept.KeepStored(browser.Workspace, browser.Space, browser.Tab, new(history, saved));
+        Reopen(browser);
     }
 
     /// The engine the page is on, what that engine shows, and what the
@@ -349,14 +344,8 @@ public sealed class CrossEngineHistoryWalkTests(ITestOutputHelper output) {
             Follow(browser, "a");
             Follow(browser, "b");
             Move(browser, EngineKind.WebKit);
-            var archive = browser.App.Query(new ArchivedPageHistory(browser.Page)).Archive!;
-            Send(browser, new ReleasePage(browser.Page, KeepsState: false));
-            Send(browser, new RestoreTabHistory(browser.Workspace, browser.Space, browser.Tab, spoil(archive)));
-            browser.Page = Guid.NewGuid();
-            Send(browser, new OpenPage(browser.Page, browser.Workspace, browser.Space, browser.Tab, browser.Window));
-            browser.Navigate(browser.Hosting, browser.Page, Address("b"));
-            browser.Settle();
-            Expect(browser, EngineKind.Chromium, "b", [], []);
+            var archive = browser.Hosted.History.Archive()!;
+            Assert.Null(PageHistory.Unarchive(spoil(archive)));
         }
     }
 

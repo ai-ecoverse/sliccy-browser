@@ -1,6 +1,5 @@
 import CoreGraphics
 import Foundation
-import Observation
 import XCTest
 
 @testable import CrestMobile
@@ -16,27 +15,21 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
     /// exactly that: horizontal paging died in every sidebar on screen at once,
     /// in the floating sidebar and the full-screen tab viewer alike, with no
     /// lifted row to explain it.
-    func testAStageNoDragClaimsStopsLockingTheSpaceStrip() async {
+    func testAStageNoDragClaimsStopsLockingTheSpaceStrip() async throws {
         let fixture = ReorderStagingFixture(
             stagedLiftExpiration: .milliseconds(10)
         )
 
         fixture.state.stage(item: fixture.item, section: fixture.section)
         XCTAssertTrue(fixture.state.hasLiftInFlight)
-        let writtenOff = expectation(description: "The stage is written off")
-        withObservationTracking {
-            _ = fixture.state.hasLiftInFlight
-        } onChange: {
-            writtenOff.fulfill()
-        }
 
-        await fixture.elapse(.milliseconds(10))
-        await fulfillment(of: [writtenOff], timeout: 5)
+        // The expiry starts its wait, and ends the stage, in a task of its own.
+        try await waitUntil { fixture.clock.isAwaited }
+        XCTAssertTrue(fixture.state.hasLiftInFlight)
+        fixture.clock.advance(by: .milliseconds(10))
 
-        XCTAssertFalse(
-            fixture.state.hasLiftInFlight,
-            "An unpromoted stage is written off, so the strip pages again."
-        )
+        // An unpromoted stage is written off, so the strip pages again.
+        try await waitUntil { !fixture.state.hasLiftInFlight }
         XCTAssertFalse(
             fixture.state.suppressesActivation,
             "No drag ever happened, so the row stays openable."
@@ -48,7 +41,7 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
     @MainActor
     private struct ReorderStagingFixture {
         let state: BrowserSidebarReorderState
-        /// The time a stage's expiry waits on, moved only by `elapse`.
+        /// The time a stage's expiry waits on, moved only by the test.
         let clock = ManualClock()
         let section = BrowserSidebarReorderSection.tabs(
             placement: .current,
@@ -58,12 +51,6 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
         let neighbourID: BrowserSidebarReorderItemID
         let draggedFrame = CGRect(x: 8, y: 110, width: 374, height: 44)
         let neighbourFrame = CGRect(x: 8, y: 154, width: 374, height: 44)
-
-        /// Moves the clock on by `duration` once the stage's expiry waits on it.
-        func elapse(_ duration: Duration) async {
-            await clock.waitForSleeper()
-            clock.advance(by: duration)
-        }
 
         init(
             stagedLiftExpiration: Duration = BrowserSidebarReorderState.stagedLiftExpiration
@@ -134,35 +121,22 @@ private final class ManualClock: Clock, @unchecked Sendable {
     private let lock = NSLock()
     private var current = Instant(offset: .zero)
     private var sleepers: [(deadline: Instant, continuation: CheckedContinuation<Void, Never>)] = []
-    /// Whoever waits for the next wait to start.
-    private var arrivals: [CheckedContinuation<Void, Never>] = []
 
     var now: Instant { lock.withLock { current } }
     var minimumResolution: Duration { .zero }
+    /// Whether a wait has started that a later time ends.
+    var isAwaited: Bool { lock.withLock { !sleepers.isEmpty } }
 
     // MARK: - Actions - Time
 
     func sleep(until deadline: Instant, tolerance: Duration?) async throws {
         await withCheckedContinuation { continuation in
-            let resumed: [CheckedContinuation<Void, Never>] = lock.withLock {
-                guard deadline > current else { return [continuation] }
+            let isDue = lock.withLock {
+                guard deadline > current else { return true }
                 sleepers.append((deadline, continuation))
-                defer { arrivals = [] }
-                return arrivals
-            }
-            for continuation in resumed { continuation.resume() }
-        }
-    }
-
-    /// Returns once something waits on this clock.
-    func waitForSleeper() async {
-        await withCheckedContinuation { continuation in
-            let isWaitedOn = lock.withLock {
-                guard sleepers.isEmpty else { return true }
-                arrivals.append(continuation)
                 return false
             }
-            if isWaitedOn { continuation.resume() }
+            if isDue { continuation.resume() }
         }
     }
 

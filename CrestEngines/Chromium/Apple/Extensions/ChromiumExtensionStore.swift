@@ -88,7 +88,7 @@ final class ChromiumExtensionStore {
     @ObservationIgnored private var installCompletion: (@MainActor () -> Void)?
     /// Opens the side panel of the extension whose menu opened last, beside
     /// the page it opened on.
-    @ObservationIgnored private var openSidePanel: (@MainActor () -> Void)?
+    @ObservationIgnored private var menuSidePanel: ChromiumExtensionSidePanelOffer?
 
     /// The person's own Spaces, which the extension views name.
     var spaces: [BrowserSpaceIdentity] { ChromiumComposition.personSpaces.map(\.identity) }
@@ -391,7 +391,7 @@ final class ChromiumExtensionStore {
 
     /// Opens the core's menu of `action`.
     ///
-    /// - Parameter openSidePanel: Supplied only when the extension has a side
+    /// - Parameter sidePanel: Supplied only when the extension has a side
     ///   panel entry for the page the action was presented on. The caller owns
     ///   the window the panel would mount into, so it also owns the check.
     /// - Parameter closeSource: Closes the surface the menu opened over, such
@@ -402,7 +402,7 @@ final class ChromiumExtensionStore {
     func presentMenu(
         _ action: BrowserExtensionActionPresentation, space: BrowserSpaceIdentity,
         anchor: BrowserExtensionPopupAnchor?,
-        openSidePanel: (@MainActor () -> Void)? = nil,
+        sidePanel: ChromiumExtensionSidePanelOffer? = nil,
         closeSource: (() -> Void)? = nil,
         mayAct: @escaping () -> Bool = { true }
     ) {
@@ -411,10 +411,11 @@ final class ChromiumExtensionStore {
             let rows = try? core.query(
                 ExtensionActionMenu(
                     windowID: windowID, spaceID: space.id, engine: .chromium, extensionID: action.id,
-                    isPinned: action.isPinned, offersSidePanel: openSidePanel != nil)
+                    isPinned: action.isPinned, offersSidePanel: sidePanel != nil,
+                    showsSidePanel: sidePanel?.isShowing == true)
             ).rows, !rows.isEmpty
         else { return }
-        self.openSidePanel = openSidePanel
+        menuSidePanel = sidePanel
         let menu = CoreAppKitMenu(rows: rows) { choice in
             guard mayAct() else { return }
             guard let closeSource, !choice.keepsExtensionList else { return core.choose(choice, in: windowID) }
@@ -700,8 +701,13 @@ extension ChromiumExtensionStore: BrowserExtensionMenuAnswering {
     }
 
     func openMenuSidePanel() {
-        openSidePanel?()
-        openSidePanel = nil
+        menuSidePanel?.open()
+        menuSidePanel = nil
+    }
+
+    func closeMenuSidePanel() {
+        menuSidePanel?.close()
+        menuSidePanel = nil
     }
 }
 

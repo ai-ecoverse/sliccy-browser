@@ -366,7 +366,7 @@
         .sidebar-row
     ):has(> input:focus),
     .palette-card:has(.palette-input > input:focus),
-    .address-field:has(> .address-summary:focus-visible) {
+    .address-field:has(.address-summary:focus-visible, .address-editor input:focus) {
         --text-field-focus: none;
         outline: 3px solid Highlight !important;
         outline-offset: -3px !important;

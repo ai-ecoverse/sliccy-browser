@@ -44,8 +44,13 @@ export class PageFullscreen {
         if (!this.active || SpecialKey.pressedBy(event) !== SpecialKey.escape) return false;
         event.preventDefault();
         event.stopImmediatePropagation();
-        void this.shell?.window(ShellWindowCommand.exitPageFullscreen.name);
+        this.exit();
         return true;
+    }
+
+    /** Leaves the document's fullscreen for what needs the window's own chrome. */
+    public exit(): void {
+        if (this.active) void this.shell?.window(ShellWindowCommand.exitPageFullscreen.name);
     }
 
     // #endregion

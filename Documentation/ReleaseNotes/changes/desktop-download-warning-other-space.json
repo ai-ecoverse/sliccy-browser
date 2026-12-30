@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "desktop-download-warning-other-space",
+      "category": "fixed",
+      "message": "Crest now asks about a risky download right away after you switch to another Space, instead of waiting until you go back.",
+      "platforms": [
+        "windows",
+        "linux"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "desktop-download-from-other-space",
+      "category": "fixed",
+      "message": "A download that starts after you switch to another Space now saves right away, instead of waiting until you go back.",
+      "platforms": [
+        "windows",
+        "linux"
+      ]
+    }
+  ]
+}

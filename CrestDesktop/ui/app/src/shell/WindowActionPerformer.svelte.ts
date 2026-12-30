@@ -150,7 +150,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public openLocationPalette(action: Actions.OpenLocationPalette): void {
-        this.parts.palette.toggleLocation(action.initialAddress);
+        this.parts.palette.editLocation(action.initialAddress);
     }
 
     public toggleSidebar(_action: Actions.ToggleSidebar): void {
@@ -418,6 +418,10 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.renamingSidebar.renameSplitGroup(action.spaceId, action.groupId);
     }
 
+    public beginSavedAddressEdit(action: Actions.BeginSavedAddressEdit): void {
+        this.neverOffered(action);
+    }
+
     /**
      * Windows names a Space on its own page of Settings, which opens with its
      * name ready to edit: beside its card in the Space manager, where the
@@ -586,6 +590,10 @@ export class WindowActionPerformer implements PlatformActionPerformer {
 
     public openExtensionSidePanel(action: Actions.OpenExtensionSidePanel): void {
         this.parts.extensionPanels.open(action);
+    }
+
+    public closeExtensionSidePanel(action: Actions.CloseExtensionSidePanel): void {
+        this.parts.extensionPanels.closeFromMenu(action);
     }
 
     // #endregion

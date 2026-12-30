@@ -34,6 +34,7 @@ struct BrowserCommandPaletteCard: View {
     /// card's frame morphs. Absent where the card never morphs.
     let restingWidth: CGFloat?
     let queryIsFocused: FocusState<Bool>.Binding
+    var showsField = true
 
     /// How much taller than its minimum the input line has grown at a larger
     /// text size.
@@ -65,14 +66,18 @@ struct BrowserCommandPaletteCard: View {
             } else {
                 -12
             }
-        contents
-            .frame(maxWidth: restingWidth ?? BrowserCommandPaletteMetrics.maximumCardWidth)
-            .modifier(BrowserCommandPaletteShellMaterial(shape: restingShape))
-            .clipShape(restingShape)
-            .modifier(BrowserCommandPaletteCardEdge(cornerRadius: presentation.cornerRadius))
-            .modifier(BrowserSearchProviderGlow(color: model.activeProvider?.color, shape: restingShape))
-            .offset(y: travelOffset)
-            .opacity(isSettled ? 1 : 0)
+        let rows = contents.frame(maxWidth: restingWidth ?? BrowserCommandPaletteMetrics.maximumCardWidth)
+        if showsField {
+            rows
+                .modifier(BrowserCommandPaletteShellMaterial(shape: restingShape))
+                .clipShape(restingShape)
+                .modifier(BrowserCommandPaletteCardEdge(cornerRadius: presentation.cornerRadius))
+                .modifier(BrowserSearchProviderGlow(color: model.activeProvider?.color, shape: restingShape))
+                .offset(y: travelOffset)
+                .opacity(isSettled ? 1 : 0)
+        } else {
+            rows
+        }
     }
 
     /// The field, the provider chips while what is typed names some, and the
@@ -90,10 +95,10 @@ struct BrowserCommandPaletteCard: View {
                 chips
                 field
             } else {
-                field
+                if showsField { field }
                 chips
                 if showsResults {
-                    Divider()
+                    if showsField || !model.providerChips.isEmpty { Divider() }
                     results
                 }
             }

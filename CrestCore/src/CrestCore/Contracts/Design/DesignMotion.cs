@@ -7,6 +7,12 @@ namespace CrestCore.Contracts;
 public sealed class DesignMotion {
     #region Static Variables
 
+    /// The shorter travel from a left-aligned address to its editing position.
+    public const double LeftAddressEditSpeed = 1.5;
+
+    /// The suggestion list closes alongside the returning address.
+    public const double AddressResultsDismissalSpeed = 1.25;
+
     /// Starting scale for a card, preview or control that grows into view in place.
     public const double EntranceScale = 0.8;
 
@@ -429,6 +435,21 @@ public sealed class DesignMotion {
     public static readonly DesignMotion SectionReorder = new(
         name: "sectionReorder", durationMilliseconds: 100, bounce: SnappyBounce);
 
+    /// One clockwise revolution of the reload arrow.
+    public static readonly DesignMotion ReloadTurn = new(
+        name: "reloadTurn", durationMilliseconds: 480, ease: DesignMotionEase.EaseInOut);
+
+    /// The last quarter of the turn, where a waiting Stop can take over.
+    public const int ReloadFinishMilliseconds = 200;
+
+    /// The Stop glyph settling at its full size.
+    public static readonly DesignMotion StopSettle = new(
+        name: "stopSettle", durationMilliseconds: 260, ease: DesignMotionEase.EaseInOut);
+
+    /// The address moving into place for editing or returning to the center of its field.
+    public static readonly DesignMotion AddressEdit = new(
+        name: "addressEdit", durationMilliseconds: 140, bounce: SmoothBounce);
+
     /// Every motion token, in wire tag order.
     public static IReadOnlyList<DesignMotion> All { get; } = [
         Press, Surface, Hover, Selection, ColorPop, Step, Collection, DragPreview, DragSource, Navigation, Chrome,
@@ -441,7 +462,7 @@ public sealed class DesignMotion {
         Recovery, SidebarScrollBubble, DownloadFlightAppearance, DownloadFlightTravel, PeekTravel, PeekScrim,
         ReducedMotionFade, SpaceManagerCrossfade, SpaceManagerGather, SpaceBoardDeal, SpaceManagerFocus,
         DeveloperPress, DragReorder, SelectionGlide, PlateRowsOut, PlateSelection, PeekLinkMenu,
-        OnboardingPresentation, AddressSwap, SectionReorder
+        OnboardingPresentation, AddressSwap, SectionReorder, ReloadTurn, StopSettle, AddressEdit
     ];
 
     #endregion

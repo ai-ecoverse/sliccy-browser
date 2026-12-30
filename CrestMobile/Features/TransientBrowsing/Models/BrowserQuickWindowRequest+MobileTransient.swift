@@ -41,6 +41,12 @@ extension BrowserQuickWindowRequest: MobileBrowserTransientRequest {
         overlay.coordinator.dismissQuickWindow(self)
     }
 
+    func close(
+        intoLanding landingPoint: @MainActor () -> CGPoint?, on overlay: MobileBrowserTransientOverlayModel
+    ) async {
+        close(on: overlay)
+    }
+
     func selectLockedSpace(
         _ assignment: BrowserSpaceRuntimeAssignment,
         on overlay: MobileBrowserTransientOverlayModel

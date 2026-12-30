@@ -3,6 +3,7 @@ import { on } from "svelte/events";
 import { ShortcutModifiers } from "@crest/contracts";
 
 import { SpecialKey } from "../../core/SpecialKey";
+import type { AddressEdit } from "../AddressEdit.svelte";
 import type { CompletionInsertion } from "../CompletionEditing";
 import type { PaletteField, PaletteInteraction } from "../PaletteInteraction.svelte";
 import { PaletteOfferViews } from "./PaletteOfferViews";
@@ -13,6 +14,7 @@ export class PaletteInput implements PaletteField {
 
     private readonly model: PaletteInteraction;
     private readonly embedded: boolean;
+    private readonly edit?: AddressEdit;
     private readonly offers = new PaletteOfferViews(null);
     private native: HTMLInputElement | null;
     private composing: boolean;
@@ -28,9 +30,10 @@ export class PaletteInput implements PaletteField {
     // #region Constructors
 
     /** Connects the model that owns the field and its presentation. */
-    public constructor(model: PaletteInteraction, embedded: boolean) {
+    public constructor(model: PaletteInteraction, embedded: boolean, edit?: AddressEdit) {
         this.model = model;
         this.embedded = embedded;
+        this.edit = edit;
         this.native = null;
         this.composing = false;
         this.focused = false;
@@ -49,10 +52,13 @@ export class PaletteInput implements PaletteField {
         element.value = this.model.text;
         const changed = (): void => this.selectionMoved();
         document.addEventListener("selectionchange", changed);
+        // select() can dispatch after a rapid dismissal. Detach with the field it belongs to.
+        const stopSelect = on(element, "select", changed);
         // A tab change can blur the field while Svelte is removing its DOM.
         const stopBlur = on(element, "blur", () => this.model.rejectCompletion());
         return () => {
             stopBlur();
+            stopSelect();
             document.removeEventListener("selectionchange", changed);
             this.model.attach(null);
             this.native = null;
@@ -66,10 +72,20 @@ export class PaletteInput implements PaletteField {
         const element = this.native;
         if (allowed && !this.focused && element) {
             element.focus();
-            if (!this.initializedFocus) element.select();
+            if (!this.initializedFocus) {
+                element.select();
+                if (this.edit) element.scrollLeft = 0;
+                this.edit?.enter();
+            }
         }
         if (element) this.initializedFocus = true;
         this.focused = allowed;
+        this.report();
+    }
+
+    /** Native text entry includes paste and deleting the selected address. */
+    public input(): void {
+        if (!this.composing && !this.model.isReplacingText) this.edit?.reveal();
         this.report();
     }
 
@@ -98,7 +114,9 @@ export class PaletteInput implements PaletteField {
 
     /** Keeps composition local until its committed edit arrives. */
     public compose(active: boolean): void {
+        if (active) this.edit?.interruptOpening();
         this.composing = active;
+        if (!active && this.native?.value !== this.model.text) this.edit?.reveal();
         this.report();
     }
 
@@ -109,7 +127,7 @@ export class PaletteInput implements PaletteField {
     }
 
     /** Replaces the native text when entering or leaving a narrowing or filling a row URL. */
-    public replaceText(text: string): void {
+    public replaceText(text: string, selectAll = false): void {
         const element = this.native;
         if (!element) return;
         element.focus();
@@ -117,7 +135,18 @@ export class PaletteInput implements PaletteField {
         if (!document.execCommand("insertText", false, text)) {
             element.setRangeText(text, 0, element.value.length, "end");
         }
-        element.setSelectionRange(text.length, text.length);
+        element.setSelectionRange(selectAll ? 0 : text.length, text.length);
+        if (selectAll) element.scrollLeft = 0;
+        this.report();
+    }
+
+    /** Selects everything in the field and shows it from its start. */
+    public selectAll(): void {
+        const element = this.native;
+        if (!element) return;
+        element.focus();
+        element.select();
+        element.scrollLeft = 0;
         this.report();
     }
 
@@ -137,11 +166,19 @@ export class PaletteInput implements PaletteField {
     public keydown(event: KeyboardEvent): void {
         if (this.composing || event.isComposing) return;
         const key = SpecialKey.pressedBy(event);
+        if (key && key !== SpecialKey.escape) this.edit?.interruptOpening();
         if (key && this.press(key, event)) event.preventDefault();
         this.selectionMoved();
     }
 
     private press(key: SpecialKey, event: KeyboardEvent): boolean {
+        if (this.edit && !this.edit.revealed) {
+            if (key === SpecialKey.downArrow || key === SpecialKey.upArrow) {
+                this.edit.reveal();
+                return true;
+            }
+            if (key !== SpecialKey.returnKey && key !== SpecialKey.escape) return false;
+        }
         if (key === SpecialKey.tab) {
             if (event.shiftKey || (this.model.hasCurrentFrame && !this.offers.present(this.model.tab))) return false;
             this.model.pressTab();
@@ -168,7 +205,7 @@ export class PaletteInput implements PaletteField {
                 (event.shiftKey ? ShortcutModifiers.Shift : ShortcutModifiers.None) |
                 (event.altKey ? ShortcutModifiers.Option : ShortcutModifiers.None) |
                 (event.metaKey ? ShortcutModifiers.Control : ShortcutModifiers.None);
-            this.model.pressReturn(mask);
+            this.model.pressReturn(mask, this.edit?.revealed === false);
             return true;
         }
         if (key === SpecialKey.delete || key === SpecialKey.forwardDelete) {
@@ -181,6 +218,10 @@ export class PaletteInput implements PaletteField {
             );
         }
         if (key === SpecialKey.escape) {
+            if (this.edit) {
+                this.edit.escape();
+                return true;
+            }
             if (this.model.leaveScope()) return true;
             if (this.model.completion) {
                 this.model.rejectCompletion();

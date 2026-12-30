@@ -4,10 +4,8 @@
     import { Presence } from "../animation/Presence";
     import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import { RovingFocus } from "../shell/RovingFocus";
-    import SymbolIcon from "../SymbolIcon.svelte";
     import { SpaceSymbolArtwork } from "./SpaceIdentity";
     import { SpacePager } from "./SpacePager";
-    import { SpacePickerOverflow } from "./SpacePickerOverflow";
     import { SpaceSwitcherModel, type SpaceSwitcherProps } from "./SpaceSwitcherModel.svelte";
 
     const props: SpaceSwitcherProps = $props();
@@ -21,21 +19,6 @@
     );
 </script>
 
-{#snippet overflowButton(direction: SpacePickerOverflow)}
-    {@const title = direction.label.text}
-    <button
-        class="space-picker-overflow"
-        style:width="{SpaceSwitcherModel.overflowButtonWidth}px"
-        style:height="{model.style.height}px"
-        disabled={!model.canReveal(direction)}
-        aria-label={title}
-        onclick={() => model.reveal(direction)}
-        {@attach CommandTooltip.of(() => ({ title }))}
-    >
-        <SymbolIcon name={direction.symbol} size={11} strokeWidth={2.5} />
-    </button>
-{/snippet}
-
 <div bind:this={model.strip} class="space-strip" role="group" aria-label={SidebarLabel.spaces.text}>
     <div class="space-strip-utilities">
         {@render props.leading?.()}
@@ -43,16 +26,16 @@
         {@render props.trailing?.()}
     </div>
     <div class="space-picker" style:width="{model.viewport}px">
-        {#if model.overflows}
-            {@render overflowButton(SpacePickerOverflow.previous)}
-        {/if}
         <div
             bind:this={model.lane}
             class={["space-picker-lane", model.overflows && "overflows", model.reordering.isDragging && "reordering"]}
-            style:width="{model.laneWidth}px"
+            style:width="{model.viewport}px"
+            style:--lane-fade-start="{model.fadeStart}px"
+            style:--lane-fade-end="{model.fadeEnd}px"
             style:height="{model.style.height}px"
             style:border-radius="{model.style.wellRadius}px"
             onscroll={(event) => model.scrolled(event.currentTarget)}
+            {@attach model.wheel()}
         >
             <div
                 role="tablist"
@@ -162,8 +145,5 @@
                 {/each}
             </div>
         </div>
-        {#if model.overflows}
-            {@render overflowButton(SpacePickerOverflow.next)}
-        {/if}
     </div>
 </div>

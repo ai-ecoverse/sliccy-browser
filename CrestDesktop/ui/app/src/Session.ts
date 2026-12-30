@@ -1,4 +1,4 @@
-import type { DevicePlatform, LaunchWindowPlan, LookTiles, SetupEntry } from "@crest/contracts";
+import type { DevicePlatform, LaunchWindowPlan, LookTiles, SetupEntry, WidgetLook } from "@crest/contracts";
 import type { CoreState, ShellUpdateSettings } from "@crest/core-client";
 import type { CrestCore, ShellTransport } from "@crest/core-client";
 
@@ -108,6 +108,11 @@ export class Session implements CoreConnection {
     public get presentedCatalogs(): SessionCatalogs {
         if (!this.preparedCatalogs) throw new Error("The window's presentation catalogs are still pending.");
         return this.preparedCatalogs;
+    }
+
+    /** The look the sidebar's widgets show in: the one the person picked, or the one the platform starts with. */
+    public get widgetLook(): WidgetLook {
+        return this.appearance.current.widgetLook ?? this.platform.standardWidgetLook;
     }
 
     /** The native transport, established before mounting the window, or null in a development browser. */

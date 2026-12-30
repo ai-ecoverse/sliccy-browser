@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "space-switcher-fills-its-width",
+      "category": "improved",
+      "message": "The Space switcher uses its whole width, so more Spaces fit. When some still don’t, its ends fade where you can scroll to more, in place of the arrows."
+    },
+    {
+      "id": "space-switcher-mouse-wheel",
+      "category": "new",
+      "message": "Scroll through the Space switcher with a mouse wheel when some Spaces don’t fit.",
+      "platforms": ["mac", "windows"]
+    }
+  ]
+}

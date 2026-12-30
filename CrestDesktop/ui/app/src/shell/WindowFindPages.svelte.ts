@@ -12,6 +12,7 @@ import {
 
 import type { Session } from "../Session";
 import { PageFindSession } from "./PageFindSession.svelte";
+import { WindowFrameState } from "./WindowFrameState";
 
 /** The find sessions of the pages this window has opened a find bar on. */
 export class WindowFindPages extends EnginePresentationResponder {
@@ -32,6 +33,13 @@ export class WindowFindPages extends EnginePresentationResponder {
         $effect(() => {
             void session.coreVersion;
             untrack(() => this.reconcile());
+        });
+        // A search from before a page fills the screen would lie over it unasked.
+        const { shell } = session;
+        const filling = $derived(shell ? WindowFrameState.frameOf(shell).fullscreenPageId : undefined);
+        $effect(() => {
+            const pageId = filling;
+            if (pageId) untrack(() => this.pages.get(pageId)?.dismiss());
         });
         $effect(() => () => {
             for (const page of this.pages.values()) page.reset();

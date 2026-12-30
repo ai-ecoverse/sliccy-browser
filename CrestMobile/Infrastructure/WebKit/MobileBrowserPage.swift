@@ -98,7 +98,6 @@ final class MobileBrowserPage: NSObject {
 
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private let pullToRefreshControl = UIRefreshControl()
-    @ObservationIgnored let linkDestinationHost: BrowserLinkDestinationHost
     @ObservationIgnored private let openModifiedLink: MobileBrowserPageStore.ModifiedLinkOpener
     @ObservationIgnored let downloadCenter: BrowserDownloadCenter
     let sitePermissionRequests = BrowserPagePermissionController()
@@ -115,8 +114,23 @@ final class MobileBrowserPage: NSObject {
     @ObservationIgnored let permissionCenter: BrowserSitePermissionCenter
     @ObservationIgnored let serverTrustOverrides: BrowserServerTrustOverrideStore
     @ObservationIgnored let navigationDecider: BrowserNavigationDecider
-    @ObservationIgnored let popupCoordinator: BrowserPopupCoordinator
-    @ObservationIgnored let externalSchemeCoordinator: BrowserExternalSchemeCoordinator
+    /// Routes a popup whose destination belongs to another application into the
+    /// consent path an ordinary external-scheme navigation takes.
+    @ObservationIgnored private(set) lazy var popupCoordinator = BrowserPopupCoordinator(
+        handOffExternalScheme: { [externalSchemeCoordinator] destinationURL, trigger, origin in
+            externalSchemeCoordinator.handOff(destinationURL: destinationURL, trigger: trigger, origin: origin)
+        })
+    @ObservationIgnored private let opensExternalURL: (URL) -> Void
+    /// Hands the page's links for other apps over, asking over the page.
+    @ObservationIgnored private(set) lazy var externalSchemeCoordinator = BrowserExternalSchemeCoordinator(
+        spaceID: spaceID,
+        permissionCenter: permissionCenter,
+        canAsk: { [corePage] in corePage.canAskQuestions },
+        prompt: { [weak self] origin, destination, dismissal in
+            await self?.askToOpen(destination, from: origin, dismissal: dismissal) ?? .cancel
+        },
+        opensExternalURL: opensExternalURL
+    )
     /// The URL Crest asked this page to load, as opposed to one web content
     /// asked for. Only an app-initiated load may reach a `file:` URL.
     @ObservationIgnored var appInitiatedURL: URL?
@@ -215,7 +229,6 @@ final class MobileBrowserPage: NSObject {
             @escaping BrowserHTTPAuthenticationSession.LoadCredential = { _ in nil },
         saveHTTPAuthenticationCredential:
             @escaping BrowserHTTPAuthenticationSession.SaveCredential = { _ in },
-        linkDestinationHost: BrowserLinkDestinationHost = .unavailable,
         openModifiedLink: @escaping MobileBrowserPageStore.ModifiedLinkOpener = {
             _, _, _ in nil
         },
@@ -231,8 +244,8 @@ final class MobileBrowserPage: NSObject {
         self.downloadCenter = downloadCenter
         self.permissionCenter = permissionCenter
         self.serverTrustOverrides = serverTrustOverrides
-        self.linkDestinationHost = linkDestinationHost
         self.openModifiedLink = openModifiedLink
+        self.opensExternalURL = opensExternalURL
         self.transientBrowsing = transientBrowsing
         let dialogPresenter = MobileBrowserDialogPresenter(for: webKitPage.webView, in: windowAnchor)
         self.dialogPresenter = dialogPresenter
@@ -248,34 +261,6 @@ final class MobileBrowserPage: NSObject {
             profileID: space.profileID
         )
         navigationDecider = BrowserNavigationDecider()
-        // Built before the popup coordinator so a popup whose destination belongs
-        // to another application can be routed into the same consent path an
-        // ordinary external-scheme navigation takes.
-        let externalSchemeCoordinator = BrowserExternalSchemeCoordinator(
-            spaceID: space.id,
-            spaceName: space.settings.name,
-            permissionCenter: permissionCenter,
-            canAsk: { corePage.canAskQuestions },
-            prompt: { origin, destinationURL, requestedSpaceName, dismissal in
-                await dialogPresenter.presentExternalApplicationPermission(
-                    origin: origin,
-                    destinationURL: destinationURL,
-                    spaceName: requestedSpaceName,
-                    dismissal: dismissal
-                )
-            },
-            opensExternalURL: opensExternalURL
-        )
-        self.externalSchemeCoordinator = externalSchemeCoordinator
-        popupCoordinator = BrowserPopupCoordinator(
-            handOffExternalScheme: { destinationURL, trigger, origin in
-                externalSchemeCoordinator.handOff(
-                    destinationURL: destinationURL,
-                    trigger: trigger,
-                    origin: origin
-                )
-            }
-        )
         zoomSession = BrowserPageZoomSession(
             page: corePage, profileID: space.profileID, defaultZoom: defaultPageZoom, url: tab.url)
         let httpAuthenticationSession = BrowserHTTPAuthenticationSession(
@@ -426,7 +411,7 @@ final class MobileBrowserPage: NSObject {
     /// Whether the page may fetch from any site for an allowed origin: never
     /// in a private window or ephemeral session, nor in a locked Space.
     private var mayReachAnySite: Bool {
-        host?.keepsWebsiteData == true && linkDestinationHost.showsUnlockedSpace(spaceID)
+        host?.keepsWebsiteData == true && host?.browser.showsUnlockedSpace(spaceID) == true
     }
 
     /// Offers the network bridge before a main-frame document from `url`
@@ -651,6 +636,15 @@ final class MobileBrowserPage: NSObject {
     }
 
     // MARK: - Actions - Content & display
+
+    /// What the page's view shows right now, drawn at once.
+    // Draws the frame already on screen: waiting for another one held the
+    // main thread for 40–80 ms, a visible hitch as the card started closing.
+    func captureViewport() -> UIImage {
+        UIGraphicsImageRenderer(bounds: webView.bounds).image { _ in
+            webView.drawHierarchy(in: webView.bounds, afterScreenUpdates: false)
+        }
+    }
 
     func togglePreferredContentMode() {
         isRequestingDesktopSite.toggle()

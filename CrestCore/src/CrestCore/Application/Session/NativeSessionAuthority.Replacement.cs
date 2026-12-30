@@ -45,7 +45,8 @@ public sealed partial class NativeSessionAuthority {
                 session = value.Session; Revision = value.Revision;
                 if (value.TransientCompletion is { } completed) completedTransients.Add(completed);
                 if (value.Clear is { } clear) Remember(clear);
-                storage?.Enqueue(session, Revision, Durability.WriteBehind);
+                storage?.Enqueue(Filed(session), Revision, Durability.WriteBehind);
+                ReportVisitingTabs();
             }
             replacement = null;
             return previous;
@@ -76,7 +77,9 @@ public sealed partial class NativeSessionAuthority {
         try {
             staged = StageWithSave(previous, reserved.Session, staging);
             if (staged is not null) reserved.BindSync(staged);
-            storage?.Save(reserved.Session, reserved.Revision, staged?.Journal);
+            SessionState filed;
+            lock (Gate) filed = Filed(reserved.Session);
+            storage?.Save(filed, reserved.Revision, staged?.Journal);
             return staged;
         } catch {
             reserved.Dispose();

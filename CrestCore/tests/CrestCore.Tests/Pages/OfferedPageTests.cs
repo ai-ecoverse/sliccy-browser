@@ -37,8 +37,7 @@ public sealed class OfferedPageTests {
             LinkTabPosition = NewTabPosition.Named(links)
         }));
         app.Send(new ShowTab(window, space, sourceTab));
-        var source = Guid.NewGuid();
-        app.Send(new OpenPage(source, workspace, space, sourceTab, window));
+        var source = HostedPage(app, workspace, space, sourceTab, window);
         app.Report(engine, new PageCreated(source));
         app.Drain();
         var otherTabs = CurrentTabs(app, workspace, otherSpace);
@@ -94,8 +93,7 @@ public sealed class OfferedPageTests {
             LinkTabPosition = NewTabPosition.Named(links)
         }));
         app.Send(new ShowTab(window, space, sourceTab));
-        var source = Guid.NewGuid();
-        app.Send(new OpenPage(source, workspace, space, sourceTab, window));
+        var source = HostedPage(app, workspace, space, sourceTab, window);
         app.Report(engine, new PageCreated(source));
         app.Drain();
         Guid Offered(string url, bool namesSource = true) {
@@ -129,9 +127,8 @@ public sealed class OfferedPageTests {
             SpaceOf(personal, Guid.NewGuid(), "Personal"));
         var (app, engine, binding, workspace, window) = PageHost(session);
         using var disposal = app;
-        var source = Guid.NewGuid();
         app.Send(new ShowTab(window, work, pin));
-        app.Send(new OpenPage(source, workspace, work, pin, window));
+        var source = HostedPage(app, workspace, work, pin, window);
         app.Report(engine, new PageCreated(source));
         app.Send(new ShowSpace(window, client));
         app.Send(new ShowTab(window, client, pin));
@@ -178,7 +175,7 @@ public sealed class OfferedPageTests {
         const string address = "https://restored.example/";
         var (tab, page) = (Guid.NewGuid(), Guid.NewGuid());
         app.Send(new OpenTab(workspace, window, space, tab, new TabContent(address, View: null, Title: null),
-            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
+            TabPlacement.Current, AfterTabId: null, Shows: false, TabOpening.Beside));
         app.Send(new RestoreTabPage(page, workspace, space, tab, window));
 
         Assert.Equal(page, Assert.IsType<CreatePage>(binding.Commands[^2]).PageId);
@@ -188,18 +185,20 @@ public sealed class OfferedPageTests {
     [Fact]
     public void RestoringASharedPinLoadsItsAddressInTheViewingSpace() {
         const string address = "https://shared-pin.example/";
-        var (work, client, profile, pin, page) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var (work, client, profile, pin) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var session = SessionOf(
             SpaceOf(work, profile, "Work", tabs: [TabOf(pin, url: address, placement: "pinned")]),
             Joined(SpaceOf(client, Guid.NewGuid(), "Client"), work, profile, at: 100));
         var (app, _, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
         using var disposal = app;
         app.Send(new ShowSpace(window, client));
+        // The Space the window started in had opened the pin's page.
+        app.Send(new ReleasePage(Assert.Single(app.Pages.All, page => page.TabId == pin).Id, KeepsState: false));
         app.Send(new ShowTab(window, client, pin));
 
-        app.Send(new RestoreTabPage(page, workspace, client, pin, window));
-
-        Assert.Equal(new LoadPage(page, address), binding.Commands[^1]);
+        var page = Assert.Single(app.Pages.All, page => page.TabId == pin);
+        Assert.Equal(client, page.SpaceId);
+        Assert.Equal(new LoadPage(page.Id, address), binding.Commands[^1]);
     }
 
     [Theory]
@@ -272,13 +271,13 @@ public sealed class OfferedPageTests {
         var space = SpaceId(spaceState);
         var origin = new SiteOrigin("https", "source.example", 443);
         app.Send(new ChooseSiteEngine(space, origin, EngineKind.Chromium));
-        var (_, source) = LiveTab(app, other, workspace, window, space);
+        var (sourceTab, source) = LiveTab(app, other, workspace, window, space);
         app.Report(other, new PageOffered(Guid.NewGuid(), ProfileId(spaceState), source, WindowId: null,
             SpaceId: space, "https://popup.example/", Foreground: true));
         var popup = Assert.Single(app.Drain().OfType<OfferedWindowAdopted>());
         Assert.Contains(EngineCapability.Inspector, app.PublishedEngines.Offered);
 
-        var changes = app.Send(new ReleasePage(source, KeepsState: false));
+        var changes = app.Send(new CloseTab(workspace, window, space, sourceTab));
         Assert.Contains(new PageRemoved(popup.PageId), changes);
         Assert.DoesNotContain(EngineCapability.Inspector, Assert.Single(changes.OfType<EnginesChanged>()).Roster.Offered);
         Assert.DoesNotContain(EngineCapability.Inspector,

@@ -218,14 +218,17 @@ final class BrowserMacShell {
         running.quit.confirmPersonsQuit()
     }
 
-    /// A Dock click or `Open` with no Crest window. An open window comes
-    /// forward; with none, setup does while it holds the launch back, and
+    /// A Dock click or `Open` brings the open windows forward together.
+    /// With none, setup comes forward while it holds the launch back, and
     /// otherwise the window the core names opens. Answers false when the shell
     /// is not running or is quitting.
     func reopen() -> Bool {
         guard let running, !running.quit.isQuitting else { return false }
         let application = running.application
         if let window = running.windows.windowToBringForward {
+            // Activation alone can leave the other windows behind another app.
+            // Keep the front window chosen before AppKit rearranges the stack.
+            NSApp.arrangeInFront(nil)
             window.bringForward()
         } else if let setup = try? application.browser.core.query(
             LaunchSetup(environment: application.launchEnvironment)

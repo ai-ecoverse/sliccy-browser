@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "desktop-second-window-keeps-pages",
+      "category": "fixed",
+      "message": "Closing one of several windows keeps its tabs loaded in the windows that stay, with what you typed.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "desktop-closing-shows-why",
+      "category": "fixed",
+      "message": "Crest no longer stays open without showing why when a page has a question before it closes.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

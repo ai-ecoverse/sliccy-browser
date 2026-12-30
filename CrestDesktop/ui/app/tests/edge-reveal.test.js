@@ -23,6 +23,7 @@ before(async () => {
 after(async () => {
     delete globalThis.window;
     delete globalThis.document;
+    delete globalThis.HTMLEmbedElement;
     delete globalThis.innerWidth;
     delete globalThis.innerHeight;
     delete globalThis.requestAnimationFrame;
@@ -36,6 +37,7 @@ beforeEach((context) => {
     frames = [];
     globalThis.window = new EventTarget();
     globalThis.document = { documentElement: new EventTarget(), elementFromPoint: () => null };
+    globalThis.HTMLEmbedElement = class extends EventTarget {};
     globalThis.innerWidth = 1000;
     globalThis.innerHeight = 800;
     globalThis.requestAnimationFrame = (frame) => frames.push(frame);
@@ -155,6 +157,24 @@ test("a leave that arrives after the caption's report doesn't hold the title bar
         assert.equal(reveal.isConcealed, true);
         move(500, 400);
     }
+});
+
+test("a press on the page that closes a popover of the title bar's keeps its click, and the title bar goes", (context) => {
+    bringOut(context);
+    move(500, 30);
+    captionEnds();
+    wait(context, 0);
+    reveal.source.showsMenu = true;
+    const press = new Event("focusin");
+    Object.defineProperty(press, "target", { value: new HTMLEmbedElement() });
+    window.dispatchEvent(press);
+    reveal.source.showsMenu = false;
+    assert.equal(reveal.tracksRetreat, false, "nothing covers the page between the press and its release");
+    reveal.retreatSoon();
+    wait(context, 0);
+    assert.equal(reveal.isConcealed, true);
+    bringOut(context);
+    assert.equal(reveal.tracksRetreat, true);
 });
 
 test("a pointer that leaves through a side beside the top edge doesn't bring the title bar out", (context) => {

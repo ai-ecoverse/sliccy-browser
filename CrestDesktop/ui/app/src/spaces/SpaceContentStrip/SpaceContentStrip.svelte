@@ -17,17 +17,20 @@
 <div class={["space-content", model.moving && "moving"]}>
     {#each model.shown as space (space.id)}
         {@const live = model.isLive(space)}
-        <!-- Each card wears its own Space's look, a Start Page's palette among it. -->
-        <div
-            {@attach model.card(space.id)}
-            class={model.classesOf(space, live)}
-            data-space-content={space.id}
-            inert={model.isInert(live)}
-            aria-hidden={!live || undefined}
-        >
-            <PlaceProvider id={space.id} waits={model.waits(space, live)}>
-                {@render props.render(space, live)}
-            </PlaceProvider>
+        <div {@attach model.edge(space.id)} class="space-content-edge"></div>
+        <div class="space-content-frame">
+            <!-- Each card wears its own Space's look, a Start Page's palette among it. -->
+            <div
+                {@attach model.card(space.id)}
+                class={model.classesOf(space, live)}
+                data-space-content={space.id}
+                inert={model.isInert(live)}
+                aria-hidden={!live || undefined}
+            >
+                <PlaceProvider id={space.id} waits={model.waits(space, live)}>
+                    {@render props.render(space, live)}
+                </PlaceProvider>
+            </div>
         </div>
     {/each}
     {@render props.toolbar?.()}

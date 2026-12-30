@@ -20,6 +20,13 @@ export interface PointerDragSource {
     readonly landsUnheardRelease?: boolean;
     /** Whether another button pressed while a thing is lifted puts it back. Otherwise it stays in hand. */
     readonly otherButtonPutsBack?: boolean;
+    /**
+     * Whether the person still uses the window though its interface lost the
+     * keyboard, which a page in the window can take. The drag then goes on,
+     * and the source cancels it once the window itself goes out of use.
+     * Otherwise a lost keyboard puts the thing back.
+     */
+    staysInUse?(): boolean;
     /** Whether `pressed` can be carried at all. A press that cannot stays a plain click, and its pointer stays free. */
     canLift(pressed: HTMLElement): boolean;
     /**
@@ -60,7 +67,8 @@ interface HeldPress {
  * window lets a person carry: a primary press lifts once it moves far enough,
  * the lifted thing follows the pointer wherever it goes, and letting go drops
  * it. Escape, the window losing focus or being hidden, and a pointer the
- * system takes away all put it back. The click that ends a drag runs nothing.
+ * system takes away all put it back, though a source may let a page in the
+ * window take the keyboard (`staysInUse`). The click that ends a drag runs nothing.
  * No menu opens while something is lifted. A drag ends with the component that made it.
  */
 export class PointerDrag {
@@ -151,7 +159,7 @@ export class PointerDrag {
         const options = { capture: true, signal: press.tracking.signal };
         window.addEventListener("keydown", (key) => this.escape(key), options);
         // Only the window's own blur: an element's reaches a capturing listener as focus moves.
-        window.addEventListener("blur", () => this.cancel(), { signal: press.tracking.signal });
+        window.addEventListener("blur", () => this.loseKeyboard(), { signal: press.tracking.signal });
         document.addEventListener(
             "visibilitychange",
             () => {
@@ -259,6 +267,10 @@ export class PointerDrag {
         press.tracking.abort();
         this.menus.rest();
         if (press.holder.hasPointerCapture(press.pointerId)) press.holder.releasePointerCapture(press.pointerId);
+    }
+
+    private loseKeyboard(): void {
+        if (!this.source.staysInUse?.()) this.cancel();
     }
 
     private lose(press: HeldPress, event: PointerEvent): void {

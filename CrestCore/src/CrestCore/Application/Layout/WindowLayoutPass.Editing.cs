@@ -64,7 +64,7 @@ internal sealed partial class WindowLayoutPass {
         foreach (var side in new[] { primary, secondary }.OfType<WindowSide>()) {
             var edge = window.Edges.First(edge => edge.Edge == side.Region.Edge);
             pieces.StandSide(edge.Parts, edge.Form, edge.Edge.Strip(edge.Frame, side.DrawnWidth), columns.Across(side.DrawnWidth),
-                ReachesTop(side), edge.HeadEndInset);
+                ReachesTop(side), ReachesTop(side) && LeavesTitleBand(side), edge.HeadEndInset);
         }
         foreach (var bar in window.Edges.Where(edge => !edge.Edge.IsSide)) pieces.StandBar(bar, window.BarGrid);
         foreach (var corner in window.Corners) pieces.StandCorner(corner, window.BarGrid);

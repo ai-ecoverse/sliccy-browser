@@ -1,6 +1,7 @@
 import { untrack } from "svelte";
 
 import type { Session } from "../../Session";
+import type { QuestionSheetModel } from "./QuestionSheetModel.svelte";
 import type { QuestionView } from "./QuestionView";
 import type { SheetQuestion } from "./SheetQuestion";
 import type { WindowQuestion } from "./WindowQuestion";
@@ -41,6 +42,7 @@ export class WindowQuestions {
     private prompted = $state.raw<PromptedQuestions | null>(null);
     private readonly shown: QuestionView | null;
     private holder: SheetQuestion | null = null;
+    private sheet: QuestionSheetModel | null = null;
     private presentation = $state.raw<object>({});
 
     /** The current appearance's identity, including when the same prompt returns. */
@@ -114,6 +116,23 @@ export class WindowQuestions {
         if (!asked || asked !== question) return;
         this.asked = null;
         asked.cancel();
+    }
+
+    // #endregion
+
+    // #region Actions - Focus
+
+    /** `sheet` is drawn, and holds the keyboard until the returned call. */
+    public drew(sheet: QuestionSheetModel): () => void {
+        this.sheet = sheet;
+        return () => {
+            if (this.sheet === sheet) this.sheet = null;
+        };
+    }
+
+    /** Moves the keyboard to the question the sheet shows, which couldn't take it while its Space slid in. */
+    public takeKeyboard(): void {
+        this.sheet?.takeFocus();
     }
 
     // #endregion

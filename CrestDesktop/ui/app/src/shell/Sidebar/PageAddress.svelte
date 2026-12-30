@@ -83,6 +83,8 @@
     oneLine={model.inlinesRoute}
     address={model.address}
     site={model.addressSite}
+    tabs={space.tabs}
+    icon={tab ? { session, tab, pageId: page?.id ?? null } : undefined}
     reader={model.reader}
     savePassword={model.savePassword?.label ?? null}
     reofferPassword={() => model.reofferPassword()}

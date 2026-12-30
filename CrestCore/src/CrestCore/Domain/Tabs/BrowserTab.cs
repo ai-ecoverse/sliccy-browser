@@ -82,6 +82,11 @@ public sealed class BrowserTab {
         return leaves;
     }
 
+    /// The tab was sent to another address, and its page stayed at `url`
+    /// titled `title`. Its saved page's own title and icon stay as kept.
+    public void StayAt(string url, string title) =>
+        State = State with { Url = url, Title = title.Length == 0 ? new WebAddress(url).HostTitle : title };
+
     /// A closed saved tab reopens at the address it was saved with, showing
     /// that page's title and favicon meanwhile where it knows them.
     public void ReturnToSavedUrl() {
@@ -104,6 +109,21 @@ public sealed class BrowserTab {
     public void ReplaceSavedAddress() {
         _ = RequiredSavedAddress();
         if (State.IsAwayFromSavedAddress) State = State.SavedAt(Url);
+    }
+
+    /// Makes `url` the address the tab belongs to, whose title and favicon it
+    /// learns from the page there. A loaded page stays where it is. A tab at
+    /// its saved address whose page is not loaded goes with it, so it loads
+    /// there next, named by that address's host until its page says more.
+    /// Refused with `NoSavedAddress` for a tab that belongs nowhere.
+    public void EditSavedAddress(string url, bool isLoaded) {
+        _ = RequiredSavedAddress();
+        var follows = !isLoaded && !State.IsAwayFromSavedAddress;
+        State = State.SavedAt(url);
+        if (!follows) return;
+        // The page it showed is not the one it goes to, so its title is not either.
+        if (State.IsAwayFromSavedAddress) State = State with { Title = new WebAddress(url).HostTitle };
+        State = State.ReturnedTo(url);
     }
 
     /// Returns the tab to the address it belongs to, which its page then
@@ -169,6 +189,9 @@ public sealed class BrowserTab {
     }
 
     internal void MarkPosition(DateTimeOffset now) => State = State with { PositionModifiedAt = BrowserEditTimestamp.Normalize(now) };
+
+    /// The tab belongs again to the address it was saved at, as `home` keeps it.
+    internal void Belong(TabHome home) => State = home.Belonging(State);
 
     public void Place(TabPlacement placement, Guid? folder, DateTimeOffset? now = null, bool preservesSplit = false) {
         if (Placement == placement && FolderId == folder) return;

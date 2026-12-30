@@ -74,14 +74,25 @@ final class BrowserCommandPaletteTypeahead {
         release()
     }
 
+    /// Editing keys interrupt the opening slide. Escape and window
+    /// shortcuts keep their usual responder-chain behavior.
+    static func isEditingKey(_ event: NSEvent) -> Bool {
+        guard event.type == .keyDown else { return false }
+        let key = BrowserShortcutHardwareKeyCode(rawValue: event.keyCode)
+        if key == .escape { return false }
+        return !event.modifierFlags.contains(.command) || key == .returnKey || key == .keypadEnter
+    }
+
     /// Stops holding keys, and puts those held back at the front of the event
     /// queue, in order, for whatever has the keyboard now.
-    static func release() {
+    static func release(ignoringEdits: Bool = false) {
         guard let typeahead = holding else { return }
         holding = nil
         typeahead.patienceTask?.cancel()
         if let monitor = typeahead.monitor { NSEvent.removeMonitor(monitor) }
-        for event in typeahead.held.reversed() { NSApp.postEvent(event, atStart: true) }
+        for event in typeahead.held.reversed() where !ignoringEdits || !isEditingKey(event) {
+            NSApp.postEvent(event, atStart: true)
+        }
     }
 
     /// Holds keys for `window`, carrying on with those it already holds. Once

@@ -65,6 +65,10 @@ internal abstract class WindowButtonsRule {
     /// which a person hides or keeps whatever layout they pick.
     public virtual bool HasTitleBar => false;
 
+    /// Whether the system moves the window by its top edge whatever stands
+    /// there, so nothing but a row of buttons may reach it.
+    public virtual bool MovesWindowByTop => true;
+
     /// Whether every layout keeps a piece of `kind`, so a person can't take
     /// it out.
     public virtual bool Keeps(LayoutPieceKind kind) => kind.IsRequired && Offers(kind);

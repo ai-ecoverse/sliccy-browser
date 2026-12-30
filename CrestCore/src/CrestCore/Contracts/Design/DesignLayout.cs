@@ -333,6 +333,9 @@ public sealed class DesignLayout {
     /// Corner radius of the box around one key of a shortcut.
     public static readonly DesignLayout KeyCapRadius = new(name: "keyCapRadius", points: 5);
 
+    /// The most the Space switcher fades at an end that Spaces lie hidden past.
+    public static readonly DesignLayout SpaceSwitcherFade = new(name: "spaceSwitcherFade", points: 24);
+
     /// Every layout token, in wire tag order.
     public static IReadOnlyList<DesignLayout> All { get; } = [
         Hairline, FocusRing, PinnedAccentBorderWidth, SidebarRowHeight, TabPreviewWidth, SiteControlsWidth, MenuRowHeight,
@@ -353,7 +356,7 @@ public sealed class DesignLayout {
         SidebarWidgetPlayback, SidebarWidgetControl, SidebarWidgetPeek, SidebarWidgetDot, SidebarWidgetDragThreshold,
         SidePanelWidth, SidePanelMinimum, SidePanelMaximum, SidePanelHeader, SiteControlsToggleHeight,
         SiteControlsToggleSymbol, SiteControlsIcon, PointerHitTarget, TouchHitTarget, GlassIconButton,
-        KeyCapSize, CompactKeyCapSize, KeyCapRadius
+        KeyCapSize, CompactKeyCapSize, KeyCapRadius, SpaceSwitcherFade
     ];
 
     #endregion

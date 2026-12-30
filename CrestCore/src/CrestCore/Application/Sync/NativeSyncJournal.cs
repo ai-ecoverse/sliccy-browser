@@ -569,6 +569,12 @@ public sealed partial class NativeSyncJournal {
     /// was, so the two differ only in which of them wait to upload.
     internal bool HoldsRecordsOf(NativeSyncJournal earlier) => ReferenceEquals(records, earlier.records);
 
+    /// Whether `next`, an update of this journal, no longer holds what a record
+    /// said, because the record was deleted.
+    internal bool Forgets(NativeSyncJournal next) => !next.HoldsRecordsOf(this)
+        && records.Any(held => new SyncJournalRecord(held.Value).Payload is not null
+            && !(next.records.TryGetValue(held.Key, out var later) && (ReferenceEquals(later, held.Value) || new SyncJournalRecord(later).Payload is not null)));
+
     /// How this journal compares with `cloud`, every record the cloud holds;
     /// see `CloudContentComparison`. A journal that `holdsNothing` counts as
     /// empty. A cloud record this build cannot read is left out, as the

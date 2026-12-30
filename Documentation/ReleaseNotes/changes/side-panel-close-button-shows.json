@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "side-panel-close-button-shows",
+      "category": "fixed",
+      "message": "The button that closes an extension's side panel shows in every appearance, whatever the Space's colors.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

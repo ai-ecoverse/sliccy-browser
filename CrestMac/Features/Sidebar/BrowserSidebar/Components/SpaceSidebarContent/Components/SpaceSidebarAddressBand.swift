@@ -52,6 +52,7 @@ struct SpaceSidebarAddressBand: View {
     /// heading.
     var showing: SpaceModel? = nil
 
+    @Environment(\.browserAddressEdit) private var edit
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.spacePagerPresentation) private var pagerPresentation
     @Environment(\.browserLayoutHiddenButtons) private var hiddenButtons
@@ -71,10 +72,7 @@ struct SpaceSidebarAddressBand: View {
     var body: some View {
         BrowserSidebarAddressField(configuration: addressConfiguration) {
             if let siteControl {
-                BrowserAddressSecurityButton(
-                    page: siteControl.page,
-                    isSecure: isSecure
-                )
+                addressIcon(for: siteControl.page)
             }
         } trailingAccessory: {
             if siteControl != nil, let page = displayedPage, page.credentialHeldSaveCandidate != nil {
@@ -110,6 +108,49 @@ struct SpaceSidebarAddressBand: View {
         .onChange(of: pagerPresentation.map(ObjectIdentifier.init)) { _, _ in heading.connect(pagerPresentation) }
         .onDisappear { heading.disconnect() }
 
+    }
+
+    private func addressIcon(for page: BrowserPage) -> some View {
+        let editing = edit?.model != nil && edit?.isClosing == false && isSecure
+        let result = editing ? edit?.selectedResult : nil
+        let size = BrowserSidebarAddressFieldMetrics.securityControlSize
+        let swap = AnyTransition.scale(scale: CrestMotion.entranceScale).combined(with: .opacity)
+        return ZStack {
+            if let result, let model = edit?.model {
+                BrowserCommandPaletteActionIcon(
+                    model: model, row: result.row, size: 16, isProminent: result.ranked.isProminent
+                )
+                .accessibilityHidden(true)
+                .id(result.id)
+                .transition(swap)
+            } else if editing, let tab = selectedTab {
+                siteIcon(tab)
+                    .accessibilityHidden(true)
+                    .transition(swap)
+            } else {
+                BrowserAddressSecurityButton(page: page, isSecure: isSecure)
+                    .transition(swap)
+            }
+        }
+        .frame(width: size, height: size)
+        .animation(CrestMotion.controlState.unlessReducingMotion(reduceMotion), value: result?.id)
+        .animation(edit?.surfaceAnimation(reduceMotion: reduceMotion), value: editing)
+    }
+
+    @ViewBuilder
+    private func siteIcon(_ tab: TabStateModel) -> some View {
+        if pages.peekPage != nil, pages.activeTabID == tab.id {
+            let assignment = BrowserTabRuntimeAssignment(
+                tabID: tab.id, spaceID: shownSpace.id, profileID: shownSpace.profileID)
+            if let peek = pages.tabPeek(matching: assignment), let icon = peek.icon {
+                TabFaviconView(subject: BrowserTabFaviconSubject(peek: peek.requestID, peekedIcon: icon), size: 16)
+            } else {
+                Image(systemName: "globe").foregroundStyle(.secondary)
+            }
+        } else {
+            TabStateFaviconView(
+                tab: tab, favicons: pages.browser.core.state.favicons, profileID: shownSpace.profileID, size: 16)
+        }
     }
 
     private var addressConfiguration: BrowserSidebarAddressFieldConfiguration {

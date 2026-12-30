@@ -1,0 +1,29 @@
+{
+  "entries": [
+    {
+      "id": "questions-take-turns",
+      "category": "fixed",
+      "message": "When several tabs ask you something at once, their questions show one after the other. A later one no longer covers the one you are answering.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    },
+    {
+      "id": "questions-stay-asked",
+      "category": "fixed",
+      "message": "A tab's question no longer disappears unanswered when another tab's question closes first.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "questions-escape-key",
+      "category": "fixed",
+      "message": "Escape closes a page's message, stays on the page when Crest asks whether to leave it, and keeps Crest open when it asks whether to quit with downloads in progress.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

@@ -11,7 +11,9 @@ struct BrowserCommandPaletteRowTrailing: View {
     var namesKind = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
     @Environment(\.browserCommandPaletteWordsActions) private var wordsActions
+    @Environment(\.browserCommandPaletteShowsKeys) private var showsKeys
 
     @ViewBuilder
     var body: some View {
@@ -22,7 +24,13 @@ struct BrowserCommandPaletteRowTrailing: View {
                     .foregroundStyle(.secondary)
                     .transition(.blurReplace)
             } else if let caps = model.keyCaps(for: row) {
-                CrestKeyCaps(caps: caps)
+                if showsKeys {
+                    CrestKeyCaps(caps: caps)
+                } else {
+                    Color.clear
+                        .frame(width: 0, height: 0)
+                        .accessibilityLabel(Text(verbatim: caps.spokenDescription(locale: locale)))
+                }
             } else if namesKind {
                 Text(row.kind.label)
                     .font(.caption)

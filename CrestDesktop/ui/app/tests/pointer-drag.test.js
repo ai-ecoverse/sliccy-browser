@@ -9,6 +9,7 @@ let tile;
 let calls;
 let dropWait;
 let liftable;
+let inUse;
 
 before(async () => {
     server = await createServer({
@@ -58,9 +59,11 @@ beforeEach(async () => {
     calls = [];
     dropWait = undefined;
     liftable = true;
+    inUse = false;
     drag = new PointerDrag(
         {
             canLift: () => liftable,
+            staysInUse: () => inUse,
             lift: (pressed) => {
                 calls.push("lift");
                 return pressed;
@@ -136,6 +139,18 @@ test("Escape, a lost window and a lost pointer each put the lifted thing back on
         assert.equal(drag.activates(click), false);
         assert.equal(tile.held, null);
     }
+});
+
+test("a drag goes on when a page of the window takes the keyboard, before the lift or after", async () => {
+    inUse = true;
+    press(10, 10);
+    send(window, "blur");
+    pointer("pointermove", 20, 10);
+    send(window, "blur");
+    pointer("pointermove", 40, 10);
+    pointer("pointerup", 40, 10);
+    await settled();
+    assert.deepEqual(calls, ["lift", 20, 40, "drop"]);
 });
 
 test("a drop that waits can still be put back, and later moves leave it alone", async () => {

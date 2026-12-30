@@ -416,8 +416,7 @@ public sealed class CommandTurnTests {
             var windowId = Guid.NewGuid();
             app.Send(new OpenWindow(windowId, workspace, Saved: false, null, spaceId, [new ShownTab(spaceId, tabId)],
                 RestoresTabs: true));
-            var pageId = Guid.NewGuid();
-            app.Send(new OpenPage(pageId, workspace, spaceId, tabId, windowId));
+            var pageId = HostedPage(app, workspace, spaceId, tabId, windowId);
             app.Report(engine, new PageCreated(pageId));
             app.Report(engine, new PageStateChanged(pageId, new PageSnapshot(
                 trackedAddress, null, "Example", false, PageSecurityFacts.Unknown, PageMediaActivity.None)));

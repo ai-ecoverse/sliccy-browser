@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "app-tests-run-on-pull-requests",
+      "category": "internal",
+      "message": "Pull requests run the Mac, iPhone and iPad app tests and show what failed.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

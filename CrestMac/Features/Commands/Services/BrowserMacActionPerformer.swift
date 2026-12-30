@@ -71,13 +71,20 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
 
     func openQuickWindow(_ value: OpenQuickWindow) {
         guard let space = value.spaceID.flatMap { browser.spaceModel($0) } ?? browser.shownSpace else { return }
-        let assignment = BrowserSpaceRuntimeAssignment(space: space)
+        openQuickWindow(value, in: BrowserSpaceRuntimeAssignment(space: space), handingBackTo: sourceWindowID)
+    }
+
+    /// Opens a Quick Window in `assignment` on the link `value` names, or an
+    /// empty one, which hands its page back to the window `targetWindowID`.
+    final func openQuickWindow(
+        _ value: OpenQuickWindow, in assignment: BrowserSpaceRuntimeAssignment, handingBackTo targetWindowID: UUID?
+    ) {
         guard let url = value.initialURL.flatMap(URL.init(string:)), ExternalWebLink.accepts(url) else {
-            windows?.openQuickWindow(.empty(spaceAssignment: assignment, targetWindowID: sourceWindowID))
+            windows?.openQuickWindow(.empty(spaceAssignment: assignment, targetWindowID: targetWindowID))
             return
         }
         windows?.openQuickWindow(
-            BrowserQuickWindowRequest(url: url, spaceAssignment: assignment, targetWindowID: sourceWindowID))
+            BrowserQuickWindowRequest(url: url, spaceAssignment: assignment, targetWindowID: targetWindowID))
     }
 
     func openPrivateWindow(_ value: OpenPrivateWindow) {
@@ -104,7 +111,7 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
     /// address stays its own.
     func openLocationPalette(_ value: OpenLocationPalette) {
         if let space = browser.shownSpace, spaceAccess.isLocked(space) { return }
-        chrome.toggleLocation(value.initialAddress ?? "")
+        chrome.editLocation(value.initialAddress ?? "")
     }
 
     func dismissPalette(_ value: DismissPalette) {
@@ -370,6 +377,10 @@ class BrowserMacActionPerformer: ApplePlatformActionPerformer {
 
     func openExtensionSidePanel(_ value: OpenExtensionSidePanel) {
         windows?.engineHost.extensionMenuAnswers?.openMenuSidePanel()
+    }
+
+    func closeExtensionSidePanel(_ value: CloseExtensionSidePanel) {
+        windows?.engineHost.extensionMenuAnswers?.closeMenuSidePanel()
     }
 
     /// The extension views follow the core's own record.

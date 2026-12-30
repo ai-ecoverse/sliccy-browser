@@ -105,6 +105,11 @@ final class BrowserWebFocusRestorationController {
         allowsNativeFocusAcquisition = true
     }
 
+    /// Ends the protection early, for a press on the page.
+    func endPresentationFocusProtection() {
+        allowsNativeFocusAcquisition = true
+    }
+
     @discardableResult
     func restoreIfNeeded(
         in host: NSView,
