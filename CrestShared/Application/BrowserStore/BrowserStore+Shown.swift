@@ -96,10 +96,4 @@ extension BrowserStore {
     func isDeleting(_ spaceID: UUID) -> Bool {
         family.locallyDeletingSpaceIDs.contains(spaceID) || spaceModel(spaceID)?.isDeleting == true
     }
-
-    /// Whether this window can run `command` now by what it shows. Commands
-    /// that act on a page also ask the page's engine.
-    func allows(_ command: BrowserCommand) -> Bool {
-        windowModel?.unavailableCommands.contains(command) == false
-    }
 }

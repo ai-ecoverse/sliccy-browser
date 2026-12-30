@@ -183,6 +183,8 @@ struct BrowserLayoutSideContent: View {
             }
         }
         .modifier(BrowserLayoutSpaceInk(context: context, isOn: blendsInk))
+        // A press on a button under the title bar never drags the window.
+        .environment(\.guardsTitleBarInput, isTitleRow)
         .layoutValue(
             key: BrowserLayoutColumnFit.Weight.self, value: line.weight)
     }

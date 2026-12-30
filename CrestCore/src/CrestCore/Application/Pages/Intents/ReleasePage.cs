@@ -22,6 +22,7 @@ public sealed record ReleasePage(Guid PageId, bool KeepsState) : PageIntent {
         }
         if (page.TabId is null && KeepsState) pages.RememberUnloaded(pages.Transient(page) with { MovesBetweenWindows = false });
         if (page.TabId is { } tabId && KeepsState) pages.Device.PageUnloaded(page.WorkspaceId, tabId);
+        pages.Histories?.Leave(page);
         turn.Changes.Publish(new PageRemoved(page.Id));
         if (page.Phase.HoldsEnginePage) pages.Close(page, KeepsState, turn);
     }

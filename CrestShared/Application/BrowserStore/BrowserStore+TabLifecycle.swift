@@ -166,7 +166,6 @@ extension BrowserStore {
             address: url.absoluteString, placesAsNewTab: placesAsNewTab)
         return family.perform(opening, from: self) != nil
     }
-
 }
 
 // MARK: - Metadata
@@ -194,14 +193,6 @@ extension BrowserStore {
             workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID, clearID: UUID(),
             keptTabID: keepingShownTab ? selectedTabID(in: assignment.spaceID) : nil)
         return family.perform(clear, from: self) != nil
-    }
-
-    /// Clears the open tabs of the Space this window shows, unless it is
-    /// locked, keeping the shown tab when `keepingShownTab`.
-    @discardableResult
-    func clearShownSpaceTabs(accessController: BrowserSpaceAccessController, keepingShownTab: Bool) -> Bool {
-        guard let space = shownSpace, !accessController.isLocked(space) else { return false }
-        return clearCurrentTabs(matching: BrowserSpaceRuntimeAssignment(space: space), keepingShownTab: keepingShownTab)
     }
 
     @discardableResult
@@ -283,15 +274,6 @@ extension BrowserStore {
         let returning = ReturnToSavedAddress(workspaceID: family.workspaceID, spaceID: spaceID, tabID: id)
         guard family.perform(returning, from: self) != nil else { return nil }
         return spaceModel(spaceID)?.shownTab(id)?.address
-    }
-
-    /// Archives the tab this window shows, where the core allows it.
-    @discardableResult
-    func archiveSelectedTab() -> UUID? {
-        guard allows(.archiveTab), let space = shownSpace, let tab = shownTab, closeTab(tab.id, in: space.id) else {
-            return nil
-        }
-        return tab.id
     }
 
     /// Gives the selected tab, while it shows a native view or the Start

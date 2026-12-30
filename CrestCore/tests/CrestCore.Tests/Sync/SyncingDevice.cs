@@ -65,10 +65,10 @@ internal sealed class SyncingDevice : IDisposable {
     }
 
     /// The journal the device's file holds now.
-    public JsonObject StoredJournal => JsonNode.Parse(StoredParts(directory.File)["journal"])!.AsObject();
+    public JsonObject StoredJournal => JsonNode.Parse(StoredParts(directory)["journal"])!.AsObject();
 
     /// The session the device's file holds now.
-    public JsonObject StoredSession => JsonNode.Parse(StoredParts(directory.File)["core"])!.AsObject();
+    public JsonObject StoredSession => JsonNode.Parse(StoredParts(directory)["core"])!.AsObject();
 
     /// Sends `intent`, made for the device's workspace, as the person's
     /// edit, without waiting for a stage it queues.

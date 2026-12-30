@@ -23,6 +23,10 @@ struct BrowserStartPageContent: View {
     var makeCommands: (() -> BrowserCommandPaletteCommandRegistry)? = nil
 
     @Environment(\.colorScheme) private var colorScheme
+    /// How often the window went to another tab or Space, which clears what
+    /// was typed here. Coming back changes nothing, so the field that takes
+    /// the keyboard is the one that stays.
+    @State private var departures = 0
 
     var body: some View {
         if let space {
@@ -39,7 +43,7 @@ struct BrowserStartPageContent: View {
                 isSourceAvailable: isSourceAvailable,
                 isCommandPaletteObscured: resolvedPalettePresented,
                 layout: .macOSPage,
-                focusRequest: isSelected && tab != nil ? resolvedFocusRequest : nil,
+                focusRequest: tab == nil ? nil : resolvedFocusRequest &+ departures,
                 promotion: tab.map { tab in
                     BrowserStartPagePromotion(
                         namespace: tabPromotionNamespace,
@@ -55,6 +59,9 @@ struct BrowserStartPageContent: View {
             )
             .transformEnvironment(\.spaceContentIsInteractive) { $0 = $0 && !resolvedPalettePresented }
             .transformEnvironment(\.commandPaletteFocusesOnShow) { $0 = $0 && isSelected }
+            .onChange(of: isSelected) { _, isSelected in
+                if !isSelected { departures &+= 1 }
+            }
         } else {
             BrowserUnloadedPageSurface()
         }

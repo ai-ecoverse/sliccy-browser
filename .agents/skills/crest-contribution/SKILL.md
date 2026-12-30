@@ -78,6 +78,14 @@ type you touch. The rules that matter most:
   exists only for an invariant or behavior, such as `SiteOrigin`. Make the
   difference between a core intent and a direct engine call visible at the call
   site.
+- **One command object.** Anything a person can run from a key, a menu, the
+  palette or a button is a `BrowserCommand` in the core, which also performs
+  it. Add the command there and run it with `PerformCommand`; an app answers
+  only the `PlatformAction` the core asks for. Each command says whether an
+  agent may run it (`AgentAccess`), and there is no default to fall back on.
+  Commands that still run an app's own code are listed in
+  `Config/ArchitectureGuardrails.json` under `commandsOutsideCore`. Never add
+  one to that list; remove one when it moves.
 - **Engines stay behind adapters.** Shared code never calls WebKit or Chromium
   APIs; it talks to the engine abstraction. A page opened by another page runs
   in the opener's engine. Per-site and default engine rules apply only to

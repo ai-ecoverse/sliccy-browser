@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "centered-address-palette",
+      "category": "new",
+      "message": "Choose whether editing the address in a bar opens the command palette at the field or in the middle of the window, with Address Palette in the address field's settings in Customize Layout.",
+      "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "desktop-new-tab-palette-place",
+      "category": "fixed",
+      "message": "On Windows and Linux, New Tab Palette now decides where a new tab's palette opens. It opens in the middle of the window unless you choose At the Field.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

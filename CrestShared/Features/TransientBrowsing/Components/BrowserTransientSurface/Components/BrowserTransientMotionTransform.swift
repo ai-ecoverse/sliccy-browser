@@ -132,6 +132,22 @@ enum BrowserTransientMotion {
         return date < settledAt(releasedAt, pace: pace)
     }
 
+    /// How far something that moves in step with a card has come at `date`,
+    /// and how fast it moves, on the card's own spring from `origin` to
+    /// `target`.
+    static func travel(
+        from origin: Double, velocity: Double, to target: Double, since start: Date, at date: Date,
+        pace: BrowserPeekPace
+    ) -> (progress: Double, velocity: Double) {
+        let elapsed = max(0, date.timeIntervalSince(start))
+        guard elapsed < pace.settlingDuration, !pace.snaps else { return (target, 0) }
+        let spring = Spring(duration: pace.springDuration, bounce: springBounce)
+        return (
+            origin + spring.value(target: target - origin, initialVelocity: velocity, time: elapsed),
+            spring.velocity(target: target - origin, initialVelocity: velocity, time: elapsed)
+        )
+    }
+
     static func scale(for state: BrowserPeekMotionState, at date: Date, pace: BrowserPeekPace) -> Double {
         guard let releasedAt = state.releasedAt else { return state.scale }
         let elapsed = max(0, date.timeIntervalSince(releasedAt))

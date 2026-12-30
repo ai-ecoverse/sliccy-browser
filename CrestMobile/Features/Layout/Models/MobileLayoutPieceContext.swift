@@ -34,8 +34,6 @@ struct MobileLayoutPieceContext {
     let selectTab: (UUID) -> Void
     let reopenClosedTab: (UUID, BrowserSpaceRuntimeAssignment) -> Void
     let selectSpace: (UUID) -> Void
-    let toggleSidebar: () -> Void
-    let togglePrivateBrowsing: () -> Void
 
     var browser: BrowserStore { model.browser }
     var pages: MobileBrowserPageStore { model.pages }
@@ -56,7 +54,7 @@ struct MobileLayoutPieceContext {
 
     /// The buttons of a group that show now: all but those that hide while
     /// their command can't run. The editor shows every one.
-    func shownButtons(of group: LayoutPiece, commands: MobileBrowserCommandContext?) -> [LayoutPiece] {
+    func shownButtons(of group: LayoutPiece, commands: MobileCommandActions?) -> [LayoutPiece] {
         guard !isArranging else { return group.buttons }
         return group.buttons.filter { button in
             guard let cell = button.actions?.cells.first, cell.hides, let command = cell.command else { return true }
@@ -80,8 +78,10 @@ struct MobileLayoutPieceContext {
         MobileSelectedPageActionPort(browser: browser, pages: pages, spaceAccess: spaceAccess)
     }
 
-    var navigationPort: BrowserSidebarNavigationPort {
-        BrowserSidebarNavigationPort(pageActions: pageActions) { [openLibraryList] in openLibraryList(.history) }
+    func navigationPort(running commands: MobileCommandActions?) -> BrowserSidebarNavigationPort {
+        BrowserSidebarNavigationPort(commands: commands, browser: browser) { [openLibraryList] in
+            openLibraryList(.history)
+        }
     }
 
     /// The end of the window's top edge that holds its own buttons, which the
@@ -145,10 +145,10 @@ struct MobileLayoutPieceContext {
         row.kind == .folder ? space.tabIDs(inFolder: row.id) : row.members
     }
 
-    /// Whether the window shows a tab of `row`.
+    /// Whether the window shows a tab of `row` in `space`.
     func shows(_ row: SidebarRow, in space: SpaceModel) -> Bool {
-        guard let shown = browser.windowModel?.shownTabIDs else { return false }
-        return tabs(of: row, in: space).contains(where: shown.contains)
+        guard let window = browser.windowModel else { return false }
+        return tabs(of: row, in: space).contains { window.showsTab($0, in: space.id) }
     }
 
     /// The first of `rows` with a tab the window shows.

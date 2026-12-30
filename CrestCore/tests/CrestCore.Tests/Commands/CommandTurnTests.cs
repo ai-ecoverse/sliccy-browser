@@ -582,7 +582,7 @@ public sealed class CommandTurnTests {
         var consoleChanges = device.Send(new PerformSiteControlAction(SiteControlAction.ToggleConsole, ContextFor(window, pageId)));
         Assert.Equal([new ShowWebInspectorPanel(pageId, InspectorPanel.Console)], PlatformActionsIn(consoleChanges));
 
-        // Fill the pinned section to its limit, which leaves ToggleSelectedTabPinned nothing to do.
+        // Fill the pinned section to its limit, where ToggleSelectedTabPinned pins nothing and says why.
         for (int index = 0; index < TabPlacement.Pinned.Capacity!.Value; index++) {
             device.Send(new OpenTab(device.Workspace, window, spaceId, Guid.NewGuid(),
                 new TabContent($"https://pin{index}.example/", null, $"Pin {index}"), TabPlacement.Pinned,
@@ -590,7 +590,8 @@ public sealed class CommandTurnTests {
         }
         device.Send(new ShowTab(window, spaceId, tabId));
         Assert.Contains(BrowserCommand.ToggleSelectedTabPinned, device.Shown(window).UnavailableCommands);
-        Assert.Empty(device.Send(new PerformCommand(BrowserCommand.ToggleSelectedTabPinned, ContextFor(window))));
+        Assert.Equal([new ShowRejectionNotice(new PinnedTabsFull(TabPlacement.PinnedCapacity, InLayout: false))],
+            PlatformActionsIn(device.Send(new PerformCommand(BrowserCommand.ToggleSelectedTabPinned, ContextFor(window)))));
     }
 
     /// A clear the commands make offers the window its Undo, carrying the
@@ -653,7 +654,9 @@ public sealed class CommandTurnTests {
         Assert.All(reading, command => Assert.Single(Run(command)));
     }
 
-    /// Clearing a site's data by command erases nothing, and leaves the page
+    /// Clearing a site's data by command leaves the page until the engine
+    /// answers, then loads it from its origin and says how it went. It
+    /// erases nothing, and leaves the page
     /// alone, while a locked Space holds the page's profile, though the window
     /// still names the page. It says nothing, as a refused key does.
     [Fact]
@@ -671,7 +674,11 @@ public sealed class CommandTurnTests {
 
         foreach (var command in new[] { BrowserCommand.ClearSiteCookies, BrowserCommand.ClearSiteCache }) {
             var cleared = app.Send(new PerformCommand(command, context));
-            Assert.Equal([new ReloadHostPageFromOrigin(page)], PlatformActionsIn(cleared));
+            Assert.Empty(PlatformActionsIn(cleared));
+            app.Report(engine, new DataErased(binding.Commands.OfType<EraseSiteData>().Last().ErasureId, Erased: false));
+            Assert.Equal([new ReloadHostPageFromOrigin(page), new ShowSiteDataNotice(page,
+                command == BrowserCommand.ClearSiteCookies ? BrowsingDataCategory.SiteData : BrowsingDataCategory.Cache,
+                Cleared: false)], PlatformActionsIn(app.Drain()));
         }
         Assert.Equal(2, binding.Commands.OfType<EraseSiteData>().Count());
 
@@ -679,5 +686,45 @@ public sealed class CommandTurnTests {
         foreach (var command in new[] { BrowserCommand.ClearSiteCookies, BrowserCommand.ClearSiteCache })
             Assert.Empty(PlatformActionsIn(app.Send(new PerformCommand(command, context))));
         Assert.Equal(2, binding.Commands.OfType<EraseSiteData>().Count());
+    }
+
+    /// Reload asks again for an address the page never reached, since its
+    /// engine has no document from there: after a failure over a blank page or
+    /// over another site, and after a stopped first load. A page that shows the
+    /// document that failed, or its engine's own error page, reloads.
+    [Fact]
+    public void ReloadAsksAgainForAnAddressThePageNeverReached() {
+        var (app, engine, binding, workspace, window) = PageHost(TwoSpaceSession());
+        using var disposal = app;
+        var (_, page) = LiveTab(app, engine, workspace, window, app.Workspace(workspace).Current.Spaces.First().Id);
+        var context = ContextFor(window, page);
+        void Shows(string? url) => app.Report(engine, new PageStateChanged(page, new PageSnapshot(
+            url, null, "", false, PageSecurityFacts.Unknown, PageMediaActivity.None)));
+        void Fails(string url, bool replaced) => app.Report(engine, new NavigationFailed(page,
+            new PageFailure(NavigationError.CannotConnect, url, replaced, "test", -1004)));
+        (PlatformAction[] Asked, string[] Loaded) Reload(BrowserCommand command) {
+            int before = binding.Commands.Count;
+            var asked = PlatformActionsIn(app.Send(new PerformCommand(command, context)));
+            return ([.. asked], [.. binding.Commands.Skip(before).OfType<LoadPage>().Select(load => load.Url)]);
+        }
+
+        foreach (var command in new[] { BrowserCommand.ReloadPage, BrowserCommand.ReloadFromOrigin }) {
+            Fails("https://down.example/", replaced: false);
+            var first = Reload(command);
+            Assert.Empty(first.Asked);
+            Assert.Equal(["https://down.example/"], first.Loaded);
+        }
+
+        Shows("https://example.com/");
+        Fails("https://down.example/", replaced: false);
+        Assert.Equal(["https://down.example/"], Reload(BrowserCommand.ReloadPage).Loaded);
+
+        foreach (var (url, replaced) in new[] { ("https://example.com/", false), ("https://down.example/", true) }) {
+            Shows("https://example.com/");
+            Fails(url, replaced);
+            var again = Reload(BrowserCommand.ReloadPage);
+            Assert.Equal([new ReloadHostPage(page)], again.Asked);
+            Assert.Empty(again.Loaded);
+        }
     }
 }

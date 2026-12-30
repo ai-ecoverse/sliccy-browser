@@ -19,6 +19,8 @@ public sealed record ReportMemoryPressure(MemoryPressureLevel Level) : PageInten
     /// popup waiting for its first document would lose the page that opened
     /// it. Each page unloaded closes keeping its state, which its tab keeps.
     internal override void Apply(Pages pages, CoreTurn turn) {
+        // What a launch has not loaded again yet stays unloaded.
+        pages.Reopening.Stop();
         pages.Stamp(turn);
         var candidates = pages.All
             .Where(page => page.TabId is not null && page.Phase == PagePhase.Live && page.HiddenSince is not null

@@ -600,13 +600,27 @@ jobs:
               --wait
           }
 
+          # Apple can accept a submission a moment before its ticket can be
+          # downloaded, which stapler reports as 65. Waits up to five minutes
+          # for the ticket, and fails at once for any other error.
+          staple() {
+            local deadline=$((SECONDS + 300)) result
+            while true; do
+              result=0
+              xcrun stapler staple "$1" || result=$?
+              (( result == 65 && SECONDS < deadline )) || return $result
+              print -u2 "Apple's ticket for ${1:t} isn't available yet; retrying in 15 seconds."
+              sleep 15
+            done
+          }
+
           # Notarize an app, then wrap it in a signed, notarized disk image.
           package_disk_image() {
             local app="$1" image="$2" volume="$3" staging="$release_root/dmg-$4"
             local archive="$release_root/$4-notarization.zip"
             ditto -c -k --sequesterRsrc --keepParent "$app" "$archive"
             notarize "$archive"
-            xcrun stapler staple "$app"
+            staple "$app"
             xcrun stapler validate "$app"
             spctl --assess --type execute --verbose=4 "$app"
             mkdir -p "$staging"
@@ -615,7 +629,7 @@ jobs:
             diskutil image create from --volumeName "$volume" --format ULFO "$staging" "$image"
             codesign --force --timestamp --sign "$identity_hash" "$image"
             notarize "$image"
-            xcrun stapler staple "$image"
+            staple "$image"
             xcrun stapler validate "$image"
             spctl --assess --type open --context context:primary-signature --verbose=4 "$image"
           }
@@ -652,7 +666,7 @@ jobs:
               --pattern "${engine_asset}.sha256" \
               --dir "$engine_root"; then
             print -u2 "No Chromium engine is published for this branch's engine sources ($engine_tag)."
-            print -u2 "On the build Mac: apply the host, run engine:build, then"
+            print -u2 "On a Mac with the Chromium source: apply the host, run engine:build, then"
             print -u2 "mise run publish:engine --source <chromium src> --ninja <ninja>."
             exit 1
           fi

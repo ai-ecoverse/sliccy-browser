@@ -241,31 +241,25 @@ final class BrowserShortcutSettingsModel {
         question = nil
     }
 
-    // MARK: - Actions - Options
+    // MARK: - Actions - Menu
 
-    func options(for row: BrowserShortcutRow) -> BrowserShortcutRowOptions? {
-        guard let bindings = bindings(of: row), let first = bindings.first else { return nil }
-        return BrowserShortcutRowOptions(
-            repeatsWhileHeld: bindings.allSatisfy(\.repeatsWhileHeld),
-            choosesPreference: bindings.contains(where: \.choosesPreference),
-            preference: bindings.allSatisfy { $0.preference == first.preference } ? first.preference : nil,
-            numbers: bindings.count > 1 ? bindings : [])
+    /// The rows of the menu of `row`, none for a row of the system's keys.
+    func menuRows(for row: BrowserShortcutRow) -> [MenuRow] {
+        guard let command = row.subject?.commands(in: shortcuts).first else { return [] }
+        return shortcuts.menuRows(for: command)
     }
 
-    func choose(_ preference: ShortcutPreference, for row: BrowserShortcutRow) {
-        for binding in bindings(of: row) ?? [] where binding.choosesPreference {
-            shortcuts.choose(preference, for: binding.command)
+    /// Runs a row of the menu of `row`. The page waits for the keys of the
+    /// number the person picked, and the row asks before its default keys are
+    /// taken from another; the core does the rest.
+    func choose(_ choice: MenuChoice, in row: BrowserShortcutRow) {
+        switch choice {
+        case .recordShortcutChoice(let picked):
+            beginRecording(picked.recorded, in: row.id)
+        case .shortcutMenuChoice(let change) where change.action == .resetToDefault: reset(row)
+        case .shortcutMenuChoice: clear(row)
+        default: shortcuts.choose(choice)
         }
-    }
-
-    func choose(repeatsWhileHeld repeats: Bool, for row: BrowserShortcutRow) {
-        for binding in bindings(of: row) ?? [] {
-            shortcuts.choose(repeatsWhileHeld: repeats, for: binding.command)
-        }
-    }
-
-    private func bindings(of row: BrowserShortcutRow) -> [ShortcutBinding]? {
-        row.subject?.commands(in: shortcuts).compactMap(shortcuts.binding(for:))
     }
 }
 

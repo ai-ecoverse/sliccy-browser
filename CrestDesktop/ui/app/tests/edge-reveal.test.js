@@ -100,6 +100,15 @@ test("a page's move that arrives after the caption's report doesn't stop the tit
     assert.equal(reveal.isConcealed, false);
 });
 
+test("the first reach out of a page brings the title bar out, though the page's leave is heard after it", (context) => {
+    reveal.dismiss(false);
+    reveal.reach();
+    leave(500, 2);
+    move(500, 2);
+    wait(context, 100);
+    assert.equal(reveal.isConcealed, false);
+});
+
 test("a pointer that only passes the top edge doesn't bring the title bar out", (context) => {
     caption(2);
     move(500, 200);

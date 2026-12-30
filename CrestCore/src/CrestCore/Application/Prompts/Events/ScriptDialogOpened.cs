@@ -7,12 +7,15 @@ namespace CrestCore.Contracts;
 public sealed record ScriptDialogOpened(Guid PromptId, Guid PageId, ScriptDialogQuestion Question) : PromptEvent(PromptId) {
     #region Actions - Prompts
 
-    /// Its window shows it as `ScriptDialogSurface` shows its kind.
+    /// Its window shows it as `ScriptDialogSurface` shows its kind, in front
+    /// when a closing window waits for the answer.
     internal override void Apply(Prompts prompts, Engine engine, CoreTurn turn) {
         var surface = ScriptDialogSurface.Of(Question.Kind);
         if (prompts.Raised(engine, PromptId, PageId, Question, new SettleScriptDialog(PromptId, Accepted: false, Text: null), turn,
-                context => surface.Surface(Question, context), asksToLeavePage: surface.AsksToLeavePage))
+                context => surface.Surface(Question, context), asksToLeavePage: surface.AsksToLeavePage)) {
             turn.Changes.Publish(new ScriptDialogAsked(PromptId, PageId, Question));
+            if (surface.AsksToLeavePage) turn.App.ClosePreparations.ShowQuestion(PageId, turn);
+        }
     }
 
     #endregion

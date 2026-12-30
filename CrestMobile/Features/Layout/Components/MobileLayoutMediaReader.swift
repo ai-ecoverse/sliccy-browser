@@ -9,13 +9,13 @@ struct MobileLayoutMediaReader: View {
     let isPrivateBrowsing: Bool
     @Binding var playsMedia: Bool
 
-    @Environment(\.browserSidebarWidgetRuntime) private var runtime
+    @Environment(\.browserSidebarWidgets) private var widgets
 
     var body: some View {
         Color.clear
             .accessibilityHidden(true)
             .onChange(
-                of: MobileLayoutNowPlaying.instance(of: runtime, isPrivateBrowsing: isPrivateBrowsing) != nil,
+                of: MobileLayoutNowPlaying.card(of: widgets, isPrivateBrowsing: isPrivateBrowsing) != nil,
                 initial: true
             ) { _, plays in playsMedia = plays }
     }

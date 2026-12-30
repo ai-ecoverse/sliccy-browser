@@ -33,6 +33,9 @@ internal sealed class MenuSpace {
     /// The window that asked, when one did.
     internal Guid? WindowId { get; }
 
+    /// What the surface that shows the menu can do for its rows.
+    internal SidebarMenuSurface Surface { get; private init; } = SidebarMenuSurface.Full;
+
     internal Guid WorkspaceId => Workspace.WorkspaceId;
 
     internal DevicePlatform Platform => App.Device.Platform;
@@ -77,17 +80,20 @@ internal sealed class MenuSpace {
     #region Actions - Reading
 
     /// The Space `spaceId` of the workspace `workspaceId` when it stays and
-    /// is unlocked, as a sidebar's menus act on it; otherwise null.
-    internal static MenuSpace? Unlocked(CrestApp app, Guid workspaceId, Guid? windowId, Guid spaceId) =>
-        Kept(app, workspaceId, windowId, spaceId) is { IsLocked: false, IsDeleting: false } space ? space : null;
+    /// is unlocked, as a sidebar's menus act on it on `surface`; otherwise
+    /// null.
+    internal static MenuSpace? Unlocked(CrestApp app, Guid workspaceId, Guid? windowId, Guid spaceId, SidebarMenuSurface? surface = null) =>
+        Kept(app, workspaceId, windowId, spaceId, surface) is { IsLocked: false, IsDeleting: false } space ? space : null;
 
     /// The Space `spaceId` of the workspace `workspaceId` while the session
-    /// holds it, locked or being deleted too, as Settings lists it; otherwise
-    /// null.
-    internal static MenuSpace? Kept(CrestApp app, Guid workspaceId, Guid? windowId, Guid spaceId) {
+    /// holds it, locked or being deleted too, as Settings lists it, on
+    /// `surface`; otherwise null.
+    internal static MenuSpace? Kept(CrestApp app, Guid workspaceId, Guid? windowId, Guid spaceId, SidebarMenuSurface? surface = null) {
         if (app.Device.Attached(workspaceId) is not { } workspace) return null;
         var session = workspace.Current;
-        return session.ViewedSpace(spaceId) is { } space ? new(app, workspace, session, space, windowId) : null;
+        return session.ViewedSpace(spaceId) is { } space
+            ? new(app, workspace, session, space, windowId) { Surface = surface ?? SidebarMenuSurface.Full }
+            : null;
     }
 
     /// The address `tab` shows: its loaded page's document, which a page still
@@ -103,7 +109,7 @@ internal sealed class MenuSpace {
     /// the keys would not run, and for a row no command does.
     internal KeyCombination? Keys(BrowserCommand? command, params IReadOnlyList<Guid> tabs) {
         if (command is null || WindowId is not { } windowId || App.Device.OpenWindow(windowId) is not { } window) return null;
-        var offered = Engines.OfferedCommands(App.RegisteredEngines(), Platform);
+        var offered = Engines.OfferedCommands(App.RegisteredEngines(), App.Device);
         lock (App.Device.Gate) {
             if (window.ShownSpaceId != Space.Id || window.Tab(Space.Id) is not { } shown || !tabs.Contains(shown)) return null;
             return App.Device.ShortcutOverrides.Effective(command, App.Device.ShortcutCatalog(offered))?.Keys;

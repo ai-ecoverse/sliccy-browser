@@ -10,7 +10,7 @@ public sealed record FindShortcuts(string Text, ShortcutFilter Filter) : Query<S
     #region Actions - Answering
 
     internal override ShortcutMatches Answer(CrestApp app) =>
-        app.Device.FindShortcuts(Text, Filter, Engines.OfferedCommands(app.RegisteredEngines(), app.Device.Platform));
+        app.Device.FindShortcuts(Text, Filter, Engines.OfferedCommands(app.RegisteredEngines(), app.Device));
 
     #endregion
 }

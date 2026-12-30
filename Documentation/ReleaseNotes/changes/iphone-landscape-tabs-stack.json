@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "iphone-landscape-tabs-stack",
+      "category": "fixed",
+      "message": "On iPhone in landscape, open tabs no longer cover the saved tabs in the panel beside the page.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

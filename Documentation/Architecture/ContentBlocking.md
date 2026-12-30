@@ -91,6 +91,11 @@ content rules on a worker, never under its lock, and announces the result as a
 exception in one list never reaches a rule in another: the core converts every
 list that is on together and splits the rules into lists of at most 70,000,
 well under WebKit's 150,000, with every exception repeated at the end of each.
+A phone has little room for this: a set of lists takes several times its size
+once parsed whole, and an allocation that fails inside the filter ends the app.
+So the filter writes each rule out as it converts it, the core writes the
+compiled lists to their files in UTF-8 without decoding them, and the workers
+that read every list, this one and the engine filter's, run one at a time.
 Each list's identifier changes with its rules, so a rule-list store compiles
 it once and keeps it across launches; the core answers the source of one the
 store lacks (`ContentRuleListSource`), and the lists Crest compiled earlier are

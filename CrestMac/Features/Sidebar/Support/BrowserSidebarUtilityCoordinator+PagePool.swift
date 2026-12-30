@@ -4,8 +4,8 @@ extension BrowserSidebarUtilityCoordinator {
     /// Binds the sidebar's utility surfaces to the window's card pool.
     ///
     /// The windowed shell answers every utility action in place: history opens
-    /// a tab in the Space the reader is looking at, a restored tab takes the
-    /// selection, and a finished file goes to Finder. The pool is captured
+    /// a tab in the Space the reader is looking at, and a restored tab takes the
+    /// selection. The pool is captured
     /// rather than read once, so each closure works against the session as it
     /// stands when the reader taps.
     init(
@@ -28,12 +28,6 @@ extension BrowserSidebarUtilityCoordinator {
                 selectRestoredTab: { tabID in
                     browser.selectTab(tabID)
                     pages.select()
-                },
-                openFinishedDownload: { item, destination in
-                    guard item.phase.isComplete,
-                        let destinationURL = item.destinationURL
-                    else { return }
-                    destination.send(destinationURL, to: BrowserWorkspaceFileOpener())
                 }
             ),
             showsUtilityPane: showsUtilityPane

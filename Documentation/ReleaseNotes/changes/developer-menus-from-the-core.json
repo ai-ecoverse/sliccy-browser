@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "developer-menus-from-the-core",
+      "category": "internal",
+      "message": "The developer toolbar's menus come from the shared core on the Mac too.",
+      "platforms": ["mac"]
+    }
+  ]
+}

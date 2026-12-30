@@ -19,6 +19,8 @@ struct BrowserQuickWindowAddressControl: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(BrowserChromeState.self) private var chrome: BrowserChromeState?
     @Environment(\.browserMacWindows) private var windows
+    /// What the core last said of the page's commands.
+    @State private var commandReadings = BrowserCommandReadingsCache()
 
     var body: some View {
         HStack(spacing: 7) {
@@ -51,7 +53,7 @@ struct BrowserQuickWindowAddressControl: View {
                     page: model.page,
                     addressText: $addressText,
                     isAddressEditing: isAddressEditing,
-                    reloadOrStop: reloadOrStop
+                    perform: perform
                 )
                 if let siteControl {
                     BrowserSiteControlButton(configuration: siteControl)
@@ -94,12 +96,8 @@ struct BrowserQuickWindowAddressControl: View {
     /// The page commands as they run in this Quick Window, on its page, which
     /// its Site Controls run.
     private var windowCommands: BrowserWindowCommands? {
-        guard let chrome, let pages = model.pages, let page = model.page else { return nil }
-        return BrowserWindowCommands(
-            actions: BrowserCommandActions(
-                browser: model.browser, pages: pages, chrome: chrome, windows: windows,
-                targetWindowID: model.presentedRequest.targetWindowID, quickWindowPage: page),
-            shortcuts: nil)
+        guard let actions = model.commands(chrome: chrome, windows: windows) else { return nil }
+        return BrowserWindowCommands(actions: commandReadings.reading(for: actions), shortcuts: nil)
     }
 
     /// Whether the palette shows over the field, which needs the Quick
@@ -139,8 +137,8 @@ struct BrowserQuickWindowAddressControl: View {
         model.open(url, isActive: scenePhase == .active)
     }
 
-    private func reloadOrStop() {
+    private func perform(_ command: BrowserCommand) {
         model.recordUserActivity()
-        model.page?.performReload(.standard)
+        model.commands(chrome: chrome, windows: windows)?.perform(command)
     }
 }

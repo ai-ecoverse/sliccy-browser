@@ -213,6 +213,13 @@ public sealed class SidebarChromeLabel {
     public static readonly SidebarChromeLabel DropPinsInSide = new(name: "dropPinsInSide",
         text: "Drop a tab here to pin it");
 
+    /// What a tab's Peek badge says while it has an open Peek, as
+    /// `BrowserTabStatusMark.peek` titles it.
+    public static readonly SidebarChromeLabel PeekOpen = new(name: "peekOpen", text: "Peek Open");
+
+    /// What pressing a tab's Peek badge does, as `BrowserTabStatusAction.showPeek` names it.
+    public static readonly SidebarChromeLabel ShowPeek = new(name: "showPeek", text: "Show Peek");
+
     /// Every label, in the order their wire tags count.
     public static IReadOnlyList<SidebarChromeLabel> All { get; } = [
         SavedTabsLabel, CollapsesSavedTabs, ExpandsSavedTabs, PrivateSpace, SpaceActions, HideSidebar, DockSidebar,
@@ -225,7 +232,8 @@ public sealed class SidebarChromeLabel {
         SidebarWidgets, ChooseSidebarWidget, SidebarWidgetChoice,
         CloseNamedTab, UnloadNamedTab, DeleteNamedTab, FolderActions, GroupActions,
         CloseSidePanel, ExtensionSidePanel, ResizeSidePanel, SidePanelUnavailable, SidePanelNeedsMainWindow,
-        DropMakesFolder, DropMakesSplit, DropJoinsSplit, DropPinsInBar, DropPinsInSide
+        DropMakesFolder, DropMakesSplit, DropJoinsSplit, DropPinsInBar, DropPinsInSide,
+        PeekOpen, ShowPeek
     ];
 
     #endregion

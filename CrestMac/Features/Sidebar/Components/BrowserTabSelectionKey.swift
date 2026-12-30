@@ -41,7 +41,7 @@ struct BrowserTabSelectionKey {
                 return true
             }),
         // Command-W goes on to Close Tab, which closes the selection while it
-        // has the keyboard; see `BrowserCommandActions.closeTabOrWindow`.
+        // has the keyboard; see `BrowserPagePool.closingSidebarSelection`.
         onSelection(.character("c"), .copyLinks),
         onSelection(.character("d"), .duplicate),
         onSelection(.special(.delete), .delete),

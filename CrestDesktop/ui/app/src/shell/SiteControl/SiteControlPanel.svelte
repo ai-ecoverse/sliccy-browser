@@ -11,7 +11,6 @@
     import MenuIconView from "../ContextMenu/MenuIconView.svelte";
     import { SiteExtensionsList, SiteExtensionsSection } from "../ExtensionActions";
     import TabIcon from "../Sidebar/TabIcon.svelte";
-    import { SurfaceFocus } from "../SurfaceFocus";
     import Permissions from "./Permissions.svelte";
     import SiteBlocking from "./SiteBlocking.svelte";
     import SiteControlActionsPage from "./SiteControlActionsPage.svelte";
@@ -40,7 +39,7 @@
         class="site-control-panel"
         role={waiting ? "alertdialog" : "dialog"}
         aria-label={waiting?.title ?? SiteControlLabel.controls.text}
-        {@attach SurfaceFocus.hold(false)}
+        {@attach model.focusHold}
         tabindex="-1"
         style:--site-control-left={model.leftOffset}
         style:--site-control-top={model.topOffset}

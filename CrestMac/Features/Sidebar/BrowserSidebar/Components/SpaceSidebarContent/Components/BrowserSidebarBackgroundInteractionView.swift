@@ -1,25 +1,25 @@
 import SwiftUI
 
+/// The empty area of a Space's sidebar: it moves the window where the shell
+/// lets it, and its context menu is the core's.
 struct BrowserSidebarBackgroundInteractionView: View {
-    let editSpace: () -> Void
-    /// Collapses every open folder of the sidebar's Space.
-    let collapseAllFolders: () -> Void
-    /// Whether the Space has a folder open to collapse.
-    let canCollapseAllFolders: () -> Bool
-    let createSpace: (() -> Void)?
-    /// Adds a Sub-Space after the sidebar's Space, where its window may.
-    let createSubSpace: (() -> Void)?
+    // MARK: - Variables
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let browser: BrowserStore
+    let assignment: BrowserSpaceRuntimeAssignment
+    let chromeActions: BrowserSidebarChromeActions
+
     @Environment(\.browserInteractionCapabilities) private var capabilities
     @Environment(\.browserLayoutSpaceParts) private var layoutParts
-    @Environment(\.browserWindowCommands) private var windowCommands
 
-    /// What customizes the layout the sidebar stands in; nil where it stands
-    /// in none, as on the Space manager's cards.
-    var layoutCommands: BrowserCommandActions? {
-        layoutParts == nil ? nil : windowCommands?.actions
+    /// The Space manager's cards stand in no layout to customize.
+    private var surface: SidebarMenuSurface {
+        SidebarMenuSurface(
+            selectsItems: true, picksByTapping: capabilities.picksByTapping, opensTabs: capabilities.opensNewTabs,
+            customizesLayout: layoutParts != nil)
     }
+
+    // MARK: - Actions - Presentation
 
     var body: some View {
         // Dragging the empty sidebar moves the window, where the shell lets
@@ -31,24 +31,30 @@ struct BrowserSidebarBackgroundInteractionView: View {
             .gesture(WindowDragGesture(), isEnabled: capabilities.movesWindowFromEmptySpace)
             .allowsWindowActivationEvents()
             .contextMenu {
-                ForEach(BrowserSidebarBackgroundAction.all.filter { $0.isOffered(on: self) }) { action in
-                    if action.startsGroup {
-                        Divider()
-                    }
-                    Button(action.title, systemImage: action.symbol) {
-                        withAnimation(
-                            action.animatesSidebar ? CrestMotion.disclosure.unlessReducingMotion(reduceMotion) : nil
-                        ) {
-                            action.perform(on: self)
-                        }
-                    }
-                    .disabled(!action.isEnabled(on: self))
+                CoreMenuContent(browser: browser, assignment: assignment, surface: surface, follow: follow) { context in
+                    SidebarBackgroundMenu(
+                        workspaceID: browser.family.workspaceID, spaceID: assignment.spaceID, context: context,
+                        surface: surface)
                 }
-                .crestMenuActionLabelStyle()
             }
             .accessibilityLabel("Sidebar background")
             .accessibilityHint(
                 capabilities.movesWindowFromEmptySpace
                     ? "Drag to move the window or open Space actions" : "Open Space actions")
+    }
+
+    // MARK: - Actions - Following
+
+    /// Opens a Space's settings where this sidebar shows them.
+    private func follow(_ action: PlatformAction) {
+        switch action {
+        case .beginSpaceRename(let made):
+            guard let space = browser.spaceModel(made.spaceID) else { return }
+            chromeActions.presentNewSpace?(BrowserSpaceRuntimeAssignment(space: space))
+        case .openSpaceAppearance(let asked):
+            guard let space = browser.spaceModel(asked.spaceID) else { return }
+            chromeActions.presentSpaceSettings(BrowserSpaceRuntimeAssignment(space: space))
+        default: break
+        }
     }
 }

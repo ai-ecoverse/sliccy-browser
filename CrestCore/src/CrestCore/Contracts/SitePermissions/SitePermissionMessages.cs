@@ -9,6 +9,17 @@ public sealed record BlockedPopupTransitioned(BlockedPopupPageState? State);
 /// The choice that answers a site permission question.
 public sealed record SitePermissionAnswer(SitePermissionDecision Decision);
 
+/// What an engine enforces for one capability at a site: allowed, blocked, or
+/// null to ask when a page wants it.
+public sealed record EnforcedSitePermission(SitePermission Permission, bool? Allowed) {
+    #region Actions - Describing
+
+    internal static EnforcedSitePermission Of(SitePermission permission, SitePermissionDecision decision) =>
+        new(permission, decision.Asks ? null : decision.Grants);
+
+    #endregion
+}
+
 /// What the notification request leads to.
 public sealed record NotificationRequestAnswer(HostedNotificationRequestAction Action);
 

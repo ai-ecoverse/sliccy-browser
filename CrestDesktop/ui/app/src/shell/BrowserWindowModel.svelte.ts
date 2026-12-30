@@ -61,6 +61,7 @@ import { WindowContents } from "./WindowContents.svelte";
 import { WindowEditing } from "./WindowEditing";
 import { WindowEngineReports } from "./WindowEngineReports.svelte";
 import { WindowFindPages } from "./WindowFindPages.svelte";
+import { WindowForwarding } from "./WindowForwarding";
 import { WindowGuide } from "./WindowGuide";
 import { WindowLayers } from "./WindowLayers";
 import { WindowLinkHover } from "./WindowLinkHover.svelte";
@@ -300,6 +301,7 @@ export class BrowserWindowModel implements CardHost {
         const projection = new WindowSpaceState(source, opened, contents, spaceQuestions, processFailures);
         this.pagePlacement = new WindowPagePlacement(projection);
         new WindowPictureInPicture(projection);
+        $effect(() => WindowForwarding.follow(opened));
         // What says a file finished goes once the window leaves the file's Space, or that Space locks.
         const namedProfileId = $derived.by(() => {
             const profileId = projection.space?.profileId;
@@ -344,6 +346,7 @@ export class BrowserWindowModel implements CardHost {
             reader,
             extensionPopups,
             this.layoutEditor,
+            () => layout,
         );
         const windowMenus = new CoreMenuPresenter(
             opened,

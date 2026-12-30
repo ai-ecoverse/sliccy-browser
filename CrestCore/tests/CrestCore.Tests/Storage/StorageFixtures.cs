@@ -36,6 +36,50 @@ internal static class StorageFixtures {
         return connection.Parts().ToDictionary(part => part, part => connection.Read(part)!, StringComparer.Ordinal);
     }
 
+    /// What the library in `directory` holds, by the parts of a session file,
+    /// so a test reads either the same way.
+    internal static Dictionary<string, byte[]> StoredParts(StorageDirectory directory) {
+        var held = StoredLibrary(directory);
+        var parts = held.Receipts.ToDictionary(StringComparer.Ordinal);
+        if (held.Ledger.Session is { } session) {
+            var document = StoredSessionCodec.EncodeStored(session, held.SyncedFieldsVersion);
+            foreach (var space in document["spaces"]!.AsArray()) {
+                parts[StoragePart.History(SpaceId(space!)).Name] = Bytes(space!["history"]!);
+                space!["history"] = new JsonArray();
+            }
+            parts["core"] = Bytes(document);
+        }
+        if (held.Ledger.Journal is { } journal) parts["journal"] = journal.Read();
+        return parts;
+    }
+
+    /// What the library in `directory` holds, as the next launch reads it:
+    /// with what a file was handed over and has not taken.
+    internal static LibraryContents StoredLibrary(StorageDirectory directory) {
+        var rows = new Dictionary<(string, string, string), LibraryEntry>();
+        var owed = new List<LibraryHandOver>();
+        foreach (var file in LibraryFile.All.Where(file => file.HoldsSession)) {
+            using var connection = SqliteConnection.OpenStored(directory.InLibrary(file));
+            var entries = connection.ReadEntries();
+            if (file == LibraryFile.Spaces) owed = connection.ReadHandOvers();
+            long taken = entries.FirstOrDefault(entry => entry.Kind == LibraryEntryKind.TakenOver)?.Place ?? 0;
+            foreach (var entry in entries.Concat(owed.Where(handOver => handOver.File == file && handOver.Number > taken).SelectMany(handOver => handOver.Entries))) {
+                var row = (entry.Kind.Name, entry.Space, entry.Kind == LibraryEntryKind.Clock ? file.Name : entry.Key);
+                if (entry.Data is null) rows.Remove(row);
+                else rows[row] = entry;
+            }
+        }
+        return LibraryContents.Decode([.. rows.Values]);
+    }
+
+    /// Copies everything in `folder` as it is now, as a process that ends
+    /// without another write leaves it.
+    internal static void CopyFolder(string folder, string copy) {
+        Directory.CreateDirectory(copy);
+        foreach (string file in Directory.GetFiles(folder)) File.Copy(file, Path.Combine(copy, Path.GetFileName(file)));
+        foreach (string inner in Directory.GetDirectories(folder)) CopyFolder(inner, Path.Combine(copy, Path.GetFileName(inner)));
+    }
+
     internal static JsonObject StoredCore(Dictionary<string, byte[]> parts) => JsonNode.Parse(parts["core"])!.AsObject();
 
     internal static void AssertSameParts(Dictionary<string, byte[]> expected, Dictionary<string, byte[]> actual) {
@@ -43,25 +87,43 @@ internal static class StorageFixtures {
         foreach (var (part, bytes) in expected) Assert.True(bytes.AsSpan().SequenceEqual(actual[part]), $"{part} changed");
     }
 
-    /// Makes the file refuse every write to `part`, as a full disk or a
-    /// failing device refuses one mid-transaction.
-    internal static void RefuseWrites(string file, string part) {
-        using var connection = SqliteConnection.Open(file, Sqlite.OpenReadWrite);
-        RefuseWrites(connection, part);
+    private static string LibraryPath(string directory, LibraryFile file) => Path.Combine(directory, Library.DirectoryName, file.FileName);
+
+    private static readonly string[] WriteOperations = ["INSERT", "UPDATE", "DELETE"];
+
+    /// The conditions that name the journal's own rows, and the session's.
+    internal const string JournalRows = "NEW.kind IN ('record', 'journal', 'clock')";
+    internal const string SessionRows = "NEW.kind NOT IN ('record', 'journal', 'clock')";
+
+    /// Makes the library refuse every write of `part`, the session's own rows
+    /// or the journal's, as a full disk or a failing device refuses one
+    /// mid-transaction.
+    internal static void RefuseWrites(StorageDirectory directory, string part) => RefuseWrites(directory.Path, part);
+
+    internal static void RefuseWrites(string directory, string part) {
+        foreach (var file in LibraryFile.All.Where(file => file.HoldsSession)) {
+            using var connection = SqliteConnection.Open(LibraryPath(directory, file), Sqlite.OpenReadWrite);
+            RefuseWrites(connection, part == "journal" ? JournalRows : SessionRows);
+        }
     }
 
-    /// Has the file `connection` opened refuse every write of `part`, within
-    /// the transaction it may hold.
-    internal static void RefuseWrites(SqliteConnection connection, string part) {
-        foreach (var operation in new[] { "INSERT", "UPDATE" })
-            connection.Execute($"CREATE TRIGGER refuse_{operation} BEFORE {operation} ON checkpoint WHEN NEW.part = '{part}' "
-                + "BEGIN SELECT RAISE(ABORT, 'refused'); END");
+    /// Has the library file `connection` opened refuse every write of a row
+    /// `condition` names, within the transaction it may hold.
+    internal static void RefuseWrites(SqliteConnection connection, string condition) {
+        foreach (var operation in WriteOperations)
+            connection.Execute($"CREATE TRIGGER refuse_{operation} BEFORE {operation} ON library_entry WHEN "
+                + $"{(operation == "DELETE" ? condition.Replace("NEW.", "OLD.", StringComparison.Ordinal) : condition)} BEGIN SELECT RAISE(ABORT, 'refused'); END");
     }
 
-    internal static void AcceptWrites(string file) {
-        using var connection = SqliteConnection.Open(file, Sqlite.OpenReadWrite);
-        connection.Execute("DROP TRIGGER refuse_INSERT");
-        connection.Execute("DROP TRIGGER refuse_UPDATE");
+    internal static void AcceptWrites(StorageDirectory directory) => AcceptWrites(directory.Path);
+    internal static void AcceptWrites(StorageDirectory directory, LibraryFile file) => AcceptWrites(directory.Path, file);
+    internal static void AcceptWrites(string directory) => AcceptWrites(directory, [.. LibraryFile.All.Where(file => file.HoldsSession)]);
+
+    private static void AcceptWrites(string directory, params LibraryFile[] files) {
+        foreach (var file in files) {
+            using var connection = SqliteConnection.Open(LibraryPath(directory, file), Sqlite.OpenReadWrite);
+            foreach (var operation in WriteOperations) connection.Execute($"DROP TRIGGER refuse_{operation}");
+        }
     }
 
     #endregion

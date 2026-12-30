@@ -58,7 +58,6 @@ struct MobileBrowserSidebarSurface: View {
     /// into view.
     let listIsOnScreen: Bool
     let togglePrivateBrowsing: () -> Void
-    let closePrivateBrowsing: () -> Void
     let toggleSidebar: () -> Void
     let showsSidebarToggle: Bool
     let sidebarIsPresented: Bool
@@ -198,7 +197,6 @@ struct MobileBrowserSidebarSurface: View {
             showsBottomSpaceSwitcher: showsBottomSpaceSwitcher,
             compactPageIsFullyPresented: compactPageIsFullyPresented,
             listIsOnScreen: listIsOnScreen,
-            closePrivateBrowsing: closePrivateBrowsing,
             toggleSidebar: toggleSidebar,
             showsSidebarToggle: showsSidebarToggle,
             sidebarIsPresented: sidebarIsPresented,
@@ -324,7 +322,6 @@ struct MobileBrowserSidebarSurface: View {
         compactPageIsFullyPresented: false,
         listIsOnScreen: true,
         togglePrivateBrowsing: {},
-        closePrivateBrowsing: {},
         toggleSidebar: {},
         showsSidebarToggle: true,
         sidebarIsPresented: true,

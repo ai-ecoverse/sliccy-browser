@@ -1,37 +1,21 @@
 import SwiftUI
 
-/// One page's back or forward stack, as context-menu items, ending with the way
-/// to History.
+/// The rows of one direction of a page's history, as the core lists them,
+/// ending with the way to History.
 ///
 /// Every iOS and iPadOS chrome that hangs history off a navigation control
 /// uses it: the sidebar strip and the compact shell's floating history capsule.
-/// macOS builds the same menu in AppKit (`BrowserNavigationHistoryMenuTriggerView`).
-/// The engines hand over only the nearest entries, so the menu stays short
-/// however long the page's own history grows.
+/// macOS shows the same rows in an AppKit menu
+/// (`BrowserNavigationHistoryMenuTriggerView`).
 struct BrowserNavigationHistoryMenu: View {
-    let items: [BrowserNavigationHistoryItem]
-    let emptyTitle: LocalizedStringResource
-    let action: (BrowserNavigationHistoryItem) -> Void
+    // MARK: - Variables
 
-    /// Opens History, which keeps every visit the menu leaves out.
-    let showFullHistory: () -> Void
+    let direction: BrowserSidebarNavigationControl
+    let port: BrowserSidebarNavigationPort
+
+    // MARK: - Actions - Presentation
 
     var body: some View {
-        Group {
-            if items.isEmpty {
-                Text(emptyTitle)
-            } else {
-                ForEach(items) { item in
-                    Button {
-                        action(item)
-                    } label: {
-                        Label(item.title, systemImage: "globe")
-                    }
-                }
-            }
-            Divider()
-            Button("Show Full History", systemImage: BrowserCommand.showHistory.symbol, action: showFullHistory)
-        }
-        .crestMenuActionLabelStyle()
+        CoreMenuRows(rows: port.historyMenu(direction.menu), space: { _ in nil }, choose: port.choose)
     }
 }

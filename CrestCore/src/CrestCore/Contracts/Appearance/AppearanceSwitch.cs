@@ -172,6 +172,13 @@ public sealed class AppearanceSwitch {
         isOn: appearance => appearance.Address.OpensNewTabAtField,
         setting: (appearance, on) => appearance with { Address = appearance.Address with { OpensNewTabAtField = on } });
 
+    /// Editing the address opens the command palette over the window's middle
+    /// where the field stands along the window's top or bottom; off, at the
+    /// field.
+    public static readonly AppearanceSwitch OpensAddressCentered = new(name: "opensAddressCentered", standard: false,
+        isOn: appearance => appearance.Address.OpensAddressCentered,
+        setting: (appearance, on) => appearance with { Address = appearance.Address with { OpensAddressCentered = on } });
+
     /// Pages fill a folding phone's outer display while it is closed, with the
     /// toolbar put away under the camera; off, the page stands beside it.
     public static readonly AppearanceSwitch FillsClosedDisplay = new(name: "fillsClosedDisplay", standard: true,
@@ -209,7 +216,7 @@ public sealed class AppearanceSwitch {
         UsesAccentWhenEditing, AnimatesIntoCommandPalette, TintsPaletteWithSpaceAccent, ShowsCopyUrlButton, FoldersAlwaysVisible,
         FoldersShowTabCounts, FoldersShowBorders, FoldersIconOnly, FoldersTintTitle, GroupsAlwaysVisible, GroupsShowTabCounts,
         GroupsShowBorders, GroupsTintTitle, AnimatesTabSelection, CompactSplits, OpensNewTabAtField, FillsClosedDisplay,
-        ShowsClockOnClosedDisplay, DocksClosedToolbar, HidesBarWhileScrolling, CardsTakeFoldedHalf
+        ShowsClockOnClosedDisplay, DocksClosedToolbar, HidesBarWhileScrolling, CardsTakeFoldedHalf, OpensAddressCentered
     ];
 
     #endregion

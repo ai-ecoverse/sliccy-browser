@@ -29,6 +29,10 @@ struct BrowserLayoutBarsLayer: View {
     var grid = BrowserLayoutGrid.standard
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The window's own scheme, which its ground is drawn in: the bars take
+    /// the shown Space's.
+    @Environment(\.colorScheme) private var windowScheme
+
     // MARK: - Actions - Presentation
 
     var body: some View {
@@ -85,7 +89,7 @@ struct BrowserLayoutBarsLayer: View {
     private func band(_ bar: BrowserLayoutPlan.Bar) -> some View {
         ZStack {
             if bar.hides {
-                BrowserLayoutHidingBar(bar: bar, context: context)
+                BrowserLayoutHidingBar(bar: bar, context: context, ground: ground(of: bar))
             } else {
                 HStack(spacing: 0) {
                     corner(of: bar, at: .leading)
@@ -98,6 +102,15 @@ struct BrowserLayoutBarsLayer: View {
             }
         }
         .animation(CrestMotion.chrome.unlessReducingMotion(reduceMotion), value: bar.hides)
+    }
+
+    /// What a hiding bar draws the window's ground by, where it grows the
+    /// window's border over the page.
+    private func ground(of bar: BrowserLayoutPlan.Bar) -> BrowserLayoutGrownBorder.Ground {
+        BrowserLayoutGrownBorder.Ground(
+            scheme: windowScheme,
+            leadingSide: plan.reach(of: bar, toward: .leading) == nil ? 0 : ends.leadingSide,
+            trailingSide: plan.reach(of: bar, toward: .trailing) == nil ? 0 : ends.trailingSide)
     }
 
     /// The room over the side at `end` that a bar running only over the

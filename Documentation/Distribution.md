@@ -27,7 +27,7 @@ Chromium. Each engine is published once as a `chromium-engine-<key>` release,
 keyed by its inputs; see "Releasing" in
 [the Chromium engine README](../CrestEngines/Chromium/README.md). When a commit's
 engine is missing, the **Ensure Chromium engine** job builds and publishes it on
-the registered build Mac if `CHROMIUM_CI_ENABLED` is set, and otherwise stops the
+hosted macOS runners if `CHROMIUM_CI_ENABLED` is set, and otherwise stops the
 release before signing.
 
 ## Release channels
@@ -146,7 +146,7 @@ changes app code adds a fragment under `changes/` with its entries, each with a
 stable ID, category, and purpose-written message, and they belong to the
 version of the commit that merges it. The per-version files hold the versions
 from before then and the Stable write-ups. A Stable release publishes its
-version's curated write-up. Other releases read the
+version's curated write-up as `main` has it when the release runs. Other releases read the
 selected channel's cursor, group the later public entries that reach the Mac
 into New, Improved, and Fixed highlights, omit `internal` entries, and limit
 long ranges to the 12 most recent highlights. Because entry identity and cursor
@@ -197,7 +197,7 @@ these steps:
    **Build Crest** workflow (the build job below builds the Mac product, so
    the workflow's app builds are skipped here) and find the Chromium engine for
    its engine key, publishing a merged update's candidate engine or building
-   it on the registered Mac when it is missing and that builder is enabled.
+   it on hosted macOS runners when it is missing and engine builds are enabled.
    Signing waits for both;
 2. meanwhile, in a job without signing secrets, regenerate the project, check
    version metadata, product identity, and cache hygiene, then build the native
@@ -334,7 +334,7 @@ The **Tag App Store release** workflow reads the three `APP_STORE_CONNECT_API_*`
 
 Before publishing a stable tag:
 
-1. confirm the commit's version (`mise run version --at <commit>`) and that its write-up in `Documentation/ReleaseNotes` is named for it;
+1. confirm the commit's version (`mise run version --at <commit>`) and that `main` has a write-up in `Documentation/ReleaseNotes` named for it;
 2. complete local app and release-script tests for the commit being published;
 3. confirm **Build Crest** passed on the intended `main` commit, the latest **Refresh crestbrowser.com** run in Crest is green, and the latest **Deploy crestbrowser.com** run in `crest-browser/crestbrowser.com` is green. The stable release will validate its exact source again;
 4. confirm the commit's Chromium engine is published: `gh release view "$(mise run --quiet engine:key tag)"`;
@@ -356,7 +356,7 @@ A new release line starts by setting its anchor with
 `CURRENT_PROJECT_VERSION` unchanged; the distribution workflows own build
 numbers.
 
-A Stable release is the commit that adds its write-up. On an up-to-date `main`, `mise run version next` gives the version that commit will have. Write the write-up as `Documentation/ReleaseNotes/<major>.<minor>/<version>.json` holding only `release`, refresh the public roadmap with `mise run roadmap --write`, and review the maintained [iPhone and iPad listing](https://github.com/crest-browser/crestbrowser.com/blob/main/marketing/AppStore/README.md) against the release's mobile capabilities. Commit the write-up and the release documentation together as one commit. Just before pushing it to `main`, fetch and check that `next` still names the file; if `main` moved, rename the file and amend. Wait for a **Build Crest** run on the pushed commit to pass, then create and push an annotated `vX.Y.Z` tag at that same commit. The preflight rejects a tag that isn't `v` plus its commit's version. A write-up pushed under the wrong name is fixed the same way: rename it to `next` in a new commit, push that, and tag it. Pushing the stable tag starts publication: the Mac release, and the iPhone and iPad build of the same commit sent to TestFlight and Early Testers when the app changed. Submitting the App Store build for review and releasing it stay steps in App Store Connect. When Apple releases a version, the **Tag App Store release** workflow pushes an annotated `ios-vX.Y.Z` tag at the commit that carries it within a few hours; the product site then lists it under App Store.
+A Stable release is either the commit that adds its write-up or an earlier `main` commit whose build has proven itself. For an earlier commit, add the write-up to `main` under that commit's version (`mise run version --at <commit>`), then tag the commit; the release reads the write-up from `main`. To release the commit that adds the write-up: on an up-to-date `main`, `mise run version next` gives the version that commit will have. Write the write-up as `Documentation/ReleaseNotes/<major>.<minor>/<version>.json` holding only `release`, refresh the public roadmap with `mise run roadmap --write`, and review the maintained [iPhone and iPad listing](https://github.com/crest-browser/crestbrowser.com/blob/main/marketing/AppStore/README.md) against the release's mobile capabilities. Commit the write-up and the release documentation together as one commit. Just before pushing it to `main`, fetch and check that `next` still names the file; if `main` moved, rename the file and amend. Wait for a **Build Crest** run on the pushed commit to pass, then create and push an annotated `vX.Y.Z` tag at that same commit. The preflight rejects a tag that isn't `v` plus its commit's version. A write-up pushed under the wrong name is fixed the same way: rename it to `next` in a new commit, push that, and tag it. Pushing the stable tag starts publication: the Mac release, and the iPhone and iPad build of the same commit sent to TestFlight and Early Testers when the app changed. Submitting the App Store build for review and releasing it stay steps in App Store Connect. When Apple releases a version, the **Tag App Store release** workflow pushes an annotated `ios-vX.Y.Z` tag at the commit that carries it within a few hours; the product site then lists it under App Store.
 
 Nightly, development, and experimental builds use the same signing,
 notarization, and verification gates as a stable build. Each prerelease retains

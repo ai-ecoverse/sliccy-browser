@@ -24,6 +24,17 @@ final class BrowserLayoutEdgeReveal {
         set { publish(newValue, into: \.isRevealedStorage, as: \.isRevealed) }
     }
     @ObservationIgnored private var isRevealedStorage = false
+    /// How far from its edge it stands while it shows: past the system's title
+    /// bar, which slides down over the top of a window in full screen along
+    /// with the menu bar. It keeps that place until it has gone again, so it
+    /// stays under a pointer that came down to it as the title bar goes.
+    private(set) var clearance: CGFloat {
+        get { observed(\.clearanceStorage, as: \.clearance) }
+        set { publish(newValue, into: \.clearanceStorage, as: \.clearance) }
+    }
+    @ObservationIgnored private var clearanceStorage: CGFloat = 0
+    /// How much of the window along its edge the system covers now.
+    @ObservationIgnored private var coveredDepth: CGFloat = 0
     /// Whether it came out for the pointer reaching its edge.
     private(set) var isRevealedByPointer = false
     /// Whether the pointer holds it out.
@@ -52,6 +63,12 @@ final class BrowserLayoutEdgeReveal {
         if needs { reveal() } else { hideSoon() }
     }
 
+    /// The system covers `depth` of the window along its edge, or none of it.
+    func cover(depth: CGFloat) {
+        coveredDepth = depth
+        if isRevealed { clearance = max(clearance, depth) }
+    }
+
     /// Puts it away at once, as when its region no longer hides or is gone.
     func end() {
         isHeld = false
@@ -62,6 +79,7 @@ final class BrowserLayoutEdgeReveal {
     private func reveal() {
         hiding?.cancel()
         hiding = nil
+        if !isRevealed { clearance = coveredDepth }
         isRevealed = true
     }
 

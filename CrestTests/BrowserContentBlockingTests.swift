@@ -407,7 +407,8 @@ extension BrowserStore {
     fileprivate func openWebKitPopup(
         from opener: WebKitEnginePage, configuration: WKWebViewConfiguration, loading request: URLRequest
     ) -> (core: CorePage, webKit: WebKitEnginePage)? {
-        guard let popup = opener.offer(WebKitPopup(configuration: configuration), for: request, foreground: false),
+        guard let view = opener.offer(WebKitPopup(configuration: configuration), for: request, foreground: false),
+            let popup = opener.binding?.page(showing: view),
             let opened = core.engines.host(popup.id)
         else { return nil }
         return (opened.page, popup)

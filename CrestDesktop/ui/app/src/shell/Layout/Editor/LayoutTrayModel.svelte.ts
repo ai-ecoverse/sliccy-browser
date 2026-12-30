@@ -4,7 +4,7 @@ import {
     type BrowserCommand,
     type LayoutActionSection,
     LayoutPieceGroup,
-    type LayoutPieceKind,
+    LayoutPieceKind,
     OfferLayoutActions,
 } from "@crest/contracts";
 
@@ -12,18 +12,32 @@ import { CoreAnswer } from "../../../core/CoreAnswer.svelte";
 import type { Choice } from "../../../settings/controls";
 import { LookAndFeelPreview } from "../../../settings/LookAndFeelPreview.svelte";
 import { WindowLayoutCards } from "../../../settings/WindowLayoutCards.svelte";
+import { LayoutActionShelf } from "./LayoutActionShelf";
 import type { LayoutEditorSession } from "./LayoutEditorSession.svelte";
 import { LayoutEditorText } from "./LayoutEditorText";
 import { LayoutLanding } from "./LayoutLanding";
 import { LayoutLift } from "./LayoutLift";
 import { LayoutPlace } from "./LayoutPlace";
+import { LayoutTrayGrid } from "./LayoutTrayGrid";
+
+// #region Types
+
+/** The line beside the components: what it says, its symbol where it has one, and whether it is why something can't be done. */
+interface TrayStatus {
+    readonly text: string;
+    readonly symbol: string | null;
+    readonly isProblem: boolean;
+}
+
+// #endregion
 
 /** What the editor's tray offers: the presets, the components in their groups and the actions a search narrows. */
 export class LayoutTrayModel {
     // #region Static Variables
 
     /** The narrowest the tray keeps its settings beside its components, as the Mac's. */
-    private static readonly leastWidth = 434 + 32 + 320;
+    private static readonly settingsRoom = 32 + 320;
+    private static readonly leastWidth = 434 + LayoutTrayModel.settingsRoom;
 
     // #endregion
 
@@ -37,7 +51,15 @@ export class LayoutTrayModel {
     private readonly source: () => LayoutEditorSession;
     private readonly width: () => number;
     private readonly offers: CoreAnswer<OfferLayoutActions>;
+    private readonly everyOffer: CoreAnswer<OfferLayoutActions>;
     private shows = $state(false);
+    private shelved = $state.raw(LayoutActionShelf.everything);
+
+    /** How the catalog's tiles stand across it. */
+    public readonly grid = $derived.by(() => {
+        const width = this.width();
+        return new LayoutTrayGrid(this.takesTurns ? width : width - LayoutTrayModel.settingsRoom, this.groups);
+    });
 
     private get editor(): LayoutEditorSession {
         return this.source();
@@ -56,7 +78,8 @@ export class LayoutTrayModel {
     /** The two turns, the settings named for what is picked. */
     public get turns(): readonly Choice<boolean>[] {
         const { selected, selection } = this.editor;
-        const picked = (selection?.edge ?? selection?.corner)?.title ?? selected?.piece.kind.title;
+        const picked =
+            (selection?.edge ?? selection?.corner)?.title ?? (selected && LayoutEditorText.name(selected.piece));
         return [
             { value: false, label: LayoutEditorText.components },
             { value: true, label: picked ?? LayoutEditorText.thisLayout },
@@ -70,13 +93,23 @@ export class LayoutTrayModel {
     }
 
     /** What the tray says beside its components. */
-    public get status(): string {
-        return this.editor.carry.status ?? this.editor.message ?? LayoutEditorText.hint;
+    public get status(): TrayStatus {
+        const { carry, message } = this.editor;
+        const problem = carry.problem ?? (carry.isLifted ? null : message);
+        if (problem) return { text: problem, symbol: "info.circle", isProblem: true };
+        if (!carry.status) return { text: LayoutEditorText.hint, symbol: null, isProblem: false };
+        const symbol = carry.status === LayoutEditorText.aim ? "hand.point.up.left" : "tray.and.arrow.down";
+        return { text: carry.status, symbol, isProblem: false };
     }
 
-    /** The actions a button may run, by section, as the search narrows them. */
+    /** Which actions the tray lists. */
+    public get shelf(): LayoutActionShelf {
+        return this.shelved;
+    }
+
+    /** The actions a button may run, by section, as the shelf and the search narrow them. */
     public get sections(): readonly LayoutActionSection[] {
-        return this.offers.current?.sections ?? [];
+        return this.shelved.lists(this.offers.current?.sections ?? []);
     }
 
     // #endregion
@@ -92,6 +125,10 @@ export class LayoutTrayModel {
             const { search, shown } = this.editor;
             return shown && OfferLayoutActions({ layout: shown, search });
         });
+        this.everyOffer = new CoreAnswer(session, () => {
+            const { shown } = this.editor;
+            return shown && OfferLayoutActions({ layout: shown, search: "" });
+        });
         $effect(() => {
             this.shows = this.editor.selection !== null;
         });
@@ -105,10 +142,20 @@ export class LayoutTrayModel {
         this.shows = shows;
     }
 
-    /** Whether the layout has no room for another `kind`, because it holds the one it may. */
+    /** Opens the shelves to choose from under `button`: all actions, those in this layout, or one section's. */
+    public openShelves(button: HTMLElement): void {
+        const { everything, placed } = LayoutActionShelf;
+        const sections = LayoutActionShelf.sections(this.everyOffer.current?.sections ?? []);
+        this.editor.menus.openShelves(button, [[everything, placed], sections], this.shelved, (shelf) => {
+            this.shelved = shelf;
+        });
+    }
+
+    /** Whether the layout has no room for another `kind`, because it holds the one it may. It may hold many groups of buttons. */
     public isUsedUp(kind: LayoutPieceKind): boolean {
         const { shown } = this.editor;
-        return !kind.allowsMany && shown !== null && LayoutPlace.all(shown).some((place) => place.piece.kind === kind);
+        if (kind.allowsMany || kind === LayoutPieceKind.actions) return false;
+        return shown !== null && LayoutPlace.all(shown).some((place) => place.piece.kind === kind);
     }
 
     /** Lets go of what is picked, for a click on the tray's empty room, which is the canvas's. */

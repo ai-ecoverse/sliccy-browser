@@ -295,6 +295,10 @@ jobs:
 
       - uses: ./.github/actions/prepare-apple-build
 
+      # The Mac's own SQLite is what the library runs on there.
+      - name: Test core contracts
+        run: mise run test:core
+
       # One Release build compiles the app and CrestTests without launching the
       # hosted suite, which stays a manual run. CREST_TEST_FIXTURES compiles in
       # the fixtures the tests use; only this command passes it, so shipped

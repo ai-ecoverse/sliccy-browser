@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "shared-pin-active-space",
+      "category": "fixed",
+      "message": "Pinned tabs shared across Sub-Spaces now appear active only in the Space where they are selected. Thanks to Clayton Coleman (@claycoleman).",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

@@ -67,6 +67,11 @@ public sealed record StorageFromNewerApp : Rejection;
 /// become a fresh session.
 public sealed record StorageRestoreInterrupted : Rejection;
 
+/// The disk has no room to move the stored session into the files this version
+/// keeps it in, which takes `Bytes` for good. Nothing was written, and the
+/// next launch tries again.
+public sealed record StorageNeedsSpace(long Bytes) : Rejection;
+
 /// The stored session could not be opened. Nothing was written to it.
 public sealed record StorageUnreadable(StorageFailure Reason) : Rejection;
 

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-quick-window-downloads",
+      "category": "fixed",
+      "message": "Downloads from a Quick Window start without a browser window open, and ask where to save in the Quick Window itself.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

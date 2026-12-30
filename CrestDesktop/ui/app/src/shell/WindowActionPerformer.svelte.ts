@@ -260,6 +260,10 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         WindowNotices.shared.postFailure(messageOfRejection(action.rejection) ?? WindowActionPerformer.unexplained);
     }
 
+    public showSiteDataNotice(action: Actions.ShowSiteDataNotice): void {
+        WindowNotices.shared.postSiteData(action.category, action.cleared);
+    }
+
     public offerClearUndo(action: Actions.OfferClearUndo): void {
         this.parts.clearUndo.offer(action.spaceId, action.clearId, action.message);
     }
@@ -390,6 +394,14 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.pages.unload(action.tabIds);
     }
 
+    public loadHostTab(action: Actions.LoadHostTab): void {
+        this.neverOffered(action);
+    }
+
+    public reloadHostTab(action: Actions.ReloadHostTab): void {
+        this.neverOffered(action);
+    }
+
     // #endregion
 
     // #region Actions - Inline Renaming
@@ -506,9 +518,15 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         void this.parts.sidebar.revealTab(action.spaceId, action.tabId);
     }
 
+    /** The window already shows the tab the core restored, whose page loads as any shown one does. */
+    public showRestoredTab(_action: Actions.ShowRestoredTab): void {}
+
     public showSpaceForShortcut(_action: Actions.ShowSpaceForShortcut): void {
         this.parts.sidebar.revealForSpaceShortcut();
     }
+
+    /** A desktop's sidebar picks with keys, so no menu here asks for this. */
+    public beginSidebarPicking(_action: Actions.BeginSidebarPicking): void {}
 
     public addTabToSidebarSelection(action: Actions.AddTabToSidebarSelection): void {
         this.parts.sidebar.addTabToSelection(action.spaceId, action.tabId);

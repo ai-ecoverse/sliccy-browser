@@ -40,7 +40,7 @@ internal static class TouchLayoutSizes {
 
     /// The narrowest and the widest a wide side stands, and the widest beside
     /// the system's column.
-    public const double LeastSide = 164;
+    public const double LeastSide = LayoutEdge.SidebarMinimumWidth;
     public const double MostSide = 460;
     public const double MostSideBesideColumn = 420;
 

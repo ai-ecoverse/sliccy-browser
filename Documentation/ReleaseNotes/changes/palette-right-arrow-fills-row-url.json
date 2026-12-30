@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "palette-right-arrow-fills-row-url",
+      "category": "new",
+      "message": "Pressing Right Arrow on a selected history or tab result in the command palette fills its full address into the field so you can edit it before opening. Thanks to HC (@hcbille)."
+    }
+  ]
+}

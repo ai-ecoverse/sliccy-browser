@@ -113,15 +113,13 @@ struct BrowserLayoutPieceContext {
         return BrowserEngineExtensionsList.offers(space, page: page(shownIn: space), browser: model.browser)
     }
 
-    /// The widget in front of the deck of `runtime`, which a piece of `kind`
+    /// The card in front of the deck of `widgets`, which a piece of `kind`
     /// shows across a bar or down a rail, and which a private window never
     /// shows.
     @MainActor func frontWidget(
-        of kind: LayoutPieceKind, in runtime: BrowserSidebarWidgetRuntime?
-    ) -> BrowserSidebarWidgetInstance? {
-        guard kind.isConditional, !model.browser.isPrivateBrowsing, let runtime else { return nil }
-        let instances = runtime.instances(capabilities: BrowserSidebarWidgetTabs.capabilities)
-        return instances.first { $0.id == runtime.carouselSelection } ?? instances.first
+        of kind: LayoutPieceKind, in widgets: BrowserSidebarWidgets?
+    ) -> SidebarWidgetCard? {
+        kind.isConditional && !model.browser.isPrivateBrowsing ? widgets?.front : nil
     }
 
     /// Whether a list the address field's `button` opens is out over the

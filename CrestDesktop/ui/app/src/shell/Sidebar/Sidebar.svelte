@@ -274,6 +274,8 @@
                 onPress={(event) => model.pressPreviewRow(tab.id, event)}
                 canActivate={(event) => model.activatesRow(event)}
                 onSelect={(event) => model.activatePreviewRow(tab.id, event)}
+                spaceId={space.id}
+                onShowPeek={() => model.selectPreviewTab(tab.id)}
                 onContextMenu={(event) => model.previewRowContextMenu(tab.id, event)}
                 onRenamed={(title) => model.owner.finishRename(title)}
             />

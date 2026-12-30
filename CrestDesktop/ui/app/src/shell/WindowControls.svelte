@@ -6,6 +6,8 @@
     /**
      * The window's minimize, maximize and close buttons, which the interface
      * draws since the title bar is the interface's; a full-screen window has none.
+     * As a system's own caption buttons, a press leaves the keyboard where it is,
+     * so typing goes on in a window that stays open.
      */
     let {
         shell,
@@ -34,6 +36,8 @@
             controls.frame.maximizeHovered && "maximize-hovered",
         ]}
         style:height={height ? `${height}px` : null}
+        onmousedown={(event) => event.preventDefault()}
+        role="presentation"
     >
         <button
             class="window-control"

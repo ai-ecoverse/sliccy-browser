@@ -1,4 +1,5 @@
 import { tick, untrack } from "svelte";
+import type { Attachment } from "svelte/attachments";
 
 import {
     type BrowserCommand,
@@ -69,6 +70,9 @@ export class SiteControlPanelModel {
     /** The actions performed when someone uses the prepared controls. */
     public readonly actions: SiteControlPanelActions;
     public readonly strip: SiteControlActionStrip;
+
+    /** Takes the keyboard as the panel opens, except from the page or a field when a request opened it. */
+    public readonly focusHold: Attachment<HTMLElement>;
 
     /** The panel used to align its arrow and receive focus. */
     public element = $state<HTMLDivElement>();
@@ -177,6 +181,7 @@ export class SiteControlPanelModel {
         this.answer = new CoreAnswer(session, () => popover.question(), popover.prepared);
         this.actions = new SiteControlPanelActions(session, popover);
         this.strip = new SiteControlActionStrip(session, this);
+        this.focusHold = popover.openedForRequest ? SurfaceFocus.holdUnlessTyping() : SurfaceFocus.hold(false);
         $effect(() => this.align());
         $effect(() => this.listen());
         $effect(() => {

@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "tab-history-own-writer",
+      "category": "internal",
+      "message": "A tab's Back and Forward history is written by a thread of its own, so other background work can't hold it up."
+    }
+  ]
+}

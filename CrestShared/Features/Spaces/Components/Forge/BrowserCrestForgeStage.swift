@@ -13,6 +13,8 @@ struct BrowserCrestForgeStage: View {
     /// The Space's name, which the stage lets a person edit where nothing
     /// else on the page does.
     var name: Binding<String>? = nil
+    /// Set to put that name into editing, which clears it.
+    var requestsRename: Binding<Bool> = .constant(false)
     let canUndo: Bool
     let shuffle: () -> Void
     let undo: () -> Void
@@ -108,8 +110,10 @@ struct BrowserCrestForgeStage: View {
     /// carry it.
     @ViewBuilder private var nameField: some View {
         if let name {
-            BrowserInlineSpaceName(name: name, size: 20, titleFont: .title3.weight(.semibold))
-                .frame(maxWidth: BrowserCrestForgeMetrics.nameWidth)
+            BrowserInlineSpaceName(
+                name: name, size: 20, titleFont: .title3.weight(.semibold), requestsEditing: requestsRename
+            )
+            .frame(maxWidth: BrowserCrestForgeMetrics.nameWidth)
         }
     }
 

@@ -8,6 +8,8 @@ internal sealed class FilterWorkers(Lock gate) {
     /// Every worker that may still run, including one a newer worker replaced
     /// while it announced what it made.
     private readonly List<Task> running = [];
+    /// The worker started last, which the next one waits for.
+    private Task last = Task.CompletedTask;
 
     /// Whether the library stopped, after which no worker starts.
     internal bool HasStopped { get; private set; }
@@ -16,13 +18,14 @@ internal sealed class FilterWorkers(Lock gate) {
 
     #region Actions - Lifetime
 
-    /// Runs `work` on a worker that `Stop` waits for and answers it. The
-    /// caller holds the lock.
+    /// Runs `work` on a worker that `Stop` waits for and answers it, once the
+    /// workers started before it end: each reads every list in force, and a
+    /// phone has no room for two at once. The caller holds the lock.
     internal Task Start(Action work) {
         running.RemoveAll(worker => worker.IsCompleted);
-        var started = Task.Run(work);
-        running.Add(started);
-        return started;
+        last = last.ContinueWith(_ => work(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        running.Add(last);
+        return last;
     }
 
     /// Has `Stop` wait for `work` too.

@@ -1,9 +1,8 @@
 import SwiftUI
 
 struct BrowserSidebarWidgetDeckStepper: View {
-    let instances: [BrowserSidebarWidgetInstance]
-    let selectedInstanceID: BrowserSidebarWidgetID?
-    let select: (BrowserSidebarWidgetID) -> Void
+    let deck: SidebarWidgetDeck
+    let select: (String) -> Void
     let cycle: (BrowserSidebarWidgetCarouselDirection) -> Void
     /// Keeps the dots beside a deck too short for all of them, where the arrow
     /// stepper would stand out past it.
@@ -55,7 +54,7 @@ struct BrowserSidebarWidgetDeckStepper: View {
     @ViewBuilder private var fullPageIndicator: some View {
         #if os(iOS) || os(visionOS)
             BrowserSidebarWidgetVerticalPageControl(
-                numberOfPages: instances.count,
+                numberOfPages: deck.cards.count,
                 currentPage: selectedIndex,
                 selectPage: selectPage
             )
@@ -66,22 +65,22 @@ struct BrowserSidebarWidgetDeckStepper: View {
 
     private var indicatorColumn: some View {
         VStack(spacing: 0) {
-            ForEach(instances) { instance in
-                indicator(for: instance)
+            ForEach(deck.cards) { card in
+                indicator(for: card)
             }
         }
-        .animation(selectionAnimation, value: selectedInstanceID)
+        .animation(selectionAnimation, value: deck.selectedID)
     }
 
     private func indicator(
-        for instance: BrowserSidebarWidgetInstance
+        for card: SidebarWidgetCard
     ) -> some View {
-        let isSelected = instance.id == selectedInstanceID
+        let isSelected = card.id == deck.selectedID
         let indicatorSize = BrowserSidebarWidgetDeckStyle.indicatorSize(
             isSelected: isSelected
         )
         return Button {
-            select(instance.id)
+            select(card.id)
         } label: {
             Circle()
                 .fill(
@@ -104,21 +103,17 @@ struct BrowserSidebarWidgetDeckStepper: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(indicatorLabel(for: instance))
+        .accessibilityLabel(indicatorLabel(for: card))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private var selectedIndex: Int {
-        guard
-            let selectedInstanceID,
-            let index = instances.firstIndex(where: { $0.id == selectedInstanceID })
-        else { return 0 }
-        return index
+        deck.cards.firstIndex { $0.id == deck.selectedID } ?? 0
     }
 
     private func selectPage(_ index: Int) {
-        guard instances.indices.contains(index) else { return }
-        select(instances[index].id)
+        guard deck.cards.indices.contains(index) else { return }
+        select(deck.cards[index].id)
     }
 
     private var compactStepper: some View {
@@ -136,19 +131,17 @@ struct BrowserSidebarWidgetDeckStepper: View {
     }
 
     private var selectionValue: String {
-        guard
-            let selectedInstanceID,
-            let selectedIndex = instances.firstIndex(where: { $0.id == selectedInstanceID })
-        else { return "\(instances.count) widgets" }
-        return "\(selectedIndex + 1) of \(instances.count)"
+        guard let selectedIndex = deck.cards.firstIndex(where: { $0.id == deck.selectedID }) else {
+            return "\(deck.cards.count) widgets"
+        }
+        return "\(selectedIndex + 1) of \(deck.cards.count)"
     }
 
     private var compactSelectionValue: String {
-        guard
-            let selectedInstanceID,
-            let selectedIndex = instances.firstIndex(where: { $0.id == selectedInstanceID })
-        else { return "\(instances.count)" }
-        return "\(selectedIndex + 1)/\(instances.count)"
+        guard let selectedIndex = deck.cards.firstIndex(where: { $0.id == deck.selectedID }) else {
+            return "\(deck.cards.count)"
+        }
+        return "\(selectedIndex + 1)/\(deck.cards.count)"
     }
 
     private var selectionAnimation: Animation? {
@@ -177,11 +170,11 @@ struct BrowserSidebarWidgetDeckStepper: View {
     }
 
     private func indicatorLabel(
-        for instance: BrowserSidebarWidgetInstance
+        for card: SidebarWidgetCard
     ) -> String {
         let position =
-            instances.firstIndex(where: { $0.id == instance.id })
+            deck.cards.firstIndex(where: { $0.id == card.id })
             .map { $0 + 1 } ?? 1
-        return "Widget \(position), \(instance.presentation.deckDescription)"
+        return "Widget \(position), \(card.description)"
     }
 }

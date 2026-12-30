@@ -29,7 +29,7 @@ public sealed class AppPreferenceTests {
         using (var device = new TestDevice(session)) {
             var authority = device.Authority;
             device.Send(new AdoptSetupCompletion(Completed: true));
-            Assert.Equal(StartupBehavior.ShowStartPage, device.Query(LaunchPlan(device.Workspace)).Startup);
+            Assert.Null(authority.Current.AppPreferences);
             device.Send(new ImportAppPreferences(device.Workspace, LegacyPreferences()));
             saved = authority.Checkpoint().Read("core");
         }
@@ -120,13 +120,20 @@ public sealed class AppPreferenceTests {
             Assert.False(preferences.FloatsVideoOnDesktopSwitch);
             Assert.True(preferences.RedocksVideoOnFocus);
             Assert.False(preferences.FloatsMutedVideo);
+            Assert.True(preferences.PausesVideoOnPictureInPictureClose);
+            Assert.True(preferences.ReopensLoadedTabs);
 
             var appSwitch = preferences with { FloatsVideoOnAppSwitch = true };
             device.Send(new SetAppPreferences(device.Workspace, appSwitch));
             Assert.Equal(appSwitch, device.Authority.Current.AppPreferences);
 
-            var desktopSwitch = appSwitch with { FloatsVideoOnDesktopSwitch = true, RedocksVideoOnFocus = false };
-            desktopSwitch = desktopSwitch with { FloatsMutedVideo = true };
+            var desktopSwitch = appSwitch with {
+                FloatsVideoOnDesktopSwitch = true,
+                RedocksVideoOnFocus = false,
+                FloatsMutedVideo = true,
+                PausesVideoOnPictureInPictureClose = false,
+                ReopensLoadedTabs = false
+            };
             device.Send(new SetAppPreferences(device.Workspace, desktopSwitch));
             Assert.Equal(desktopSwitch, device.Authority.Current.AppPreferences);
             saved = device.Authority.Checkpoint().Read("core");
@@ -139,6 +146,8 @@ public sealed class AppPreferenceTests {
         Assert.True(restored.FloatsVideoOnDesktopSwitch);
         Assert.False(restored.RedocksVideoOnFocus);
         Assert.True(restored.FloatsMutedVideo);
+        Assert.False(restored.PausesVideoOnPictureInPictureClose);
+        Assert.False(restored.ReopensLoadedTabs);
     }
 
     [Fact]

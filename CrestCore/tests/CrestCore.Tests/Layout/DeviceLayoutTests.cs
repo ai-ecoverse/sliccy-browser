@@ -305,7 +305,7 @@ public sealed class DeviceLayoutTests {
             var adopted = Layout(app.Send(new AdoptDeviceLayout()));
             app.Send(new ReviseDeviceLayout(adopted, adopted.Revision));
         }
-        using (var store = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite))
+        using (var store = SqliteConnection.Open(directory.InLibrary(LibraryFile.Device), Sqlite.OpenReadWrite))
             store.Execute("UPDATE device_layout SET document = json_set(document, '$.schema', 2)");
         {
             var (relaunched, _, _) = DeviceApp(directory);

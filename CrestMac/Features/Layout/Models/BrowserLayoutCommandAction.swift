@@ -34,23 +34,16 @@ import SwiftUI
             self.init(command: nil, title: title, symbol: part.symbol, isEnabled: false) {}
             return
         }
-        // Reload is named and drawn as the one of its two it runs now, Stop
-        // while the page loads. Any other draws the button's symbol, which
-        // points at the side it shows.
-        let actions = commands.actions
-        let running = Self.running(command, in: actions)
-        let title = actions.currentTitle(of: running)
+        let reading = commands.actions.reading(of: command)
+        // A button that stands for several, such as Reload or Stop, is named
+        // and drawn as the one it runs now. Any other draws the button's
+        // symbol, which points at the side it shows.
         self.init(
-            command: running, title: title,
-            symbol: running == command ? context.plan.symbol(of: part) : running.symbol,
-            isEnabled: Self.isReady(command, in: context, for: actions), isOn: actions.isOn(running) == true
+            command: reading?.runs ?? command, title: reading?.menuTitle ?? String(localized: part.title),
+            symbol: reading?.runs?.symbol ?? context.plan.symbol(of: part),
+            isEnabled: Self.isReady(command, in: context, for: commands.actions), isOn: reading?.isMarked == true
         ) {
-            // The share sheet comes out of the button where it stands.
-            if command == .sharePage {
-                actions.sharePage(from: origin?.view, edge: origin?.openingRectEdge ?? .minY)
-            } else {
-                actions.perform(running)
-            }
+            commands.actions.perform(command, from: origin)
         }
     }
 
@@ -68,12 +61,6 @@ import SwiftUI
 
     // MARK: - Actions - Availability
 
-    /// The command a press of the button for `command` runs now: Stop while
-    /// the page loads, for Reload.
-    private static func running(_ command: BrowserCommand, in actions: BrowserCommandActions) -> BrowserCommand {
-        command == .reloadOrStop ? actions.reloadOrStopCommand : command
-    }
-
     /// Whether the button for `command` answers a press in the window
     /// `context` draws. The Extensions button lists them itself, without the
     /// page the command opens its list over, and Downloads needs the
@@ -82,7 +69,7 @@ import SwiftUI
         _ command: BrowserCommand, in context: BrowserLayoutPieceContext, for actions: BrowserCommandActions
     ) -> Bool {
         guard command != .listExtensions else { return context.listsExtensions }
-        return actions.canPerform(running(command, in: actions))
+        return actions.canPerform(command)
             && (command != .showDownloads || context.model.showsUtilityPane(in: context.plan))
     }
 
@@ -92,6 +79,6 @@ import SwiftUI
     static func waits(
         _ command: BrowserCommand, in context: BrowserLayoutPieceContext, for actions: BrowserCommandActions
     ) -> Bool {
-        !isReady(command, in: context, for: actions) && actions.engineRuns(running(command, in: actions))
+        !isReady(command, in: context, for: actions) && actions.reading(of: command)?.obstacleLasts != true
     }
 }

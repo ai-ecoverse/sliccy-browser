@@ -65,7 +65,7 @@ struct MobileSpaceNeighborPage: View {
             hasSelectedSpace: true,
             handleWebContentInteraction: {},
             frameInsets: controlPlacement.pageInsets,
-            content: content(of: tab, page: page, showsStartPage: true)
+            content: content(of: tab, page: page, showsStartPage: true).clearsWindowButtons()
         )
     }
 
@@ -94,7 +94,7 @@ struct MobileSpaceNeighborPage: View {
             content: { member, _ in
                 // A split's Start Page card reads as an empty card, as the
                 // shown Space's does.
-                content(of: member, page: livePage(of: member), showsStartPage: false)
+                content(of: member, page: livePage(of: member), showsStartPage: false).clearsWindowButtons()
             }
         )
         .environment(\.browserSplitUsesBorderlessFrame, appearance.borderless)

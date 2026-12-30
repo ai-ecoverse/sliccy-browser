@@ -1,66 +1,53 @@
 <script lang="ts">
-    import {
-        type LayoutGroupButtonsControl,
-        LayoutPieceSetting,
-        RemoveLayoutPiece,
-        ReorderLayoutAction,
-        TakeOutLayoutAction,
-    } from "@crest/contracts";
+    import { type LayoutGroupButtonsControl, LayoutPieceSetting } from "@crest/contracts";
 
     import SymbolIcon from "../../../../SymbolIcon.svelte";
     import ChromeButton from "../../../ChromeButton.svelte";
+    import { LayoutEditorText } from "../LayoutEditorText";
+    import { LayoutGroupPicture } from "../LayoutGroupPicture";
     import type { LayoutControlProps } from "./LayoutControlProps";
     import LayoutSettingSection from "./LayoutSettingSection.svelte";
     import LayoutSettingSwitch from "./LayoutSettingSwitch.svelte";
 
-    /** A group's buttons, to pick one, move it among the others, out to a place of its own, or out of the layout. */
+    /** A group's buttons as they share its room, to pick one, and a menu that moves the picked one or takes it out. */
     let { setting, control, piece, editor }: LayoutControlProps<LayoutGroupButtonsControl> = $props();
 
     const cells = $derived(piece.actions?.cells ?? []);
-    const index = $derived(cells.findIndex((cell) => cell.id === control.picked));
-    const picked = $derived(cells[index]);
-    const target = $derived(editor.selected?.target(editor.selected.index + 1));
+    const picked = $derived(cells.find((cell) => cell.id === control.picked));
+    const name = $derived(picked?.command ? LayoutEditorText.action(picked.command) : piece.kind.title);
+    const picture = $derived(new LayoutGroupPicture(editor.standingOf(piece.id)?.buttons ?? []));
 </script>
 
 <LayoutSettingSection title={setting.title} note={setting.note}>
-    <div class="layout-setting-group">
+    <div class="layout-group-picture">
         {#each cells as cell (cell.id)}
-            <ChromeButton
-                symbol={cell.command ? editor.contents.symbol(cell.command) : "plus"}
-                label={cell.command?.title ?? piece.kind.title}
-                pressed={cell.id === control.picked}
-                className={cell.id === control.picked ? "chosen" : undefined}
-                onClick={() => editor.pick(cell.id)}
-            />
+            {@const share = picture.share(cell.id)}
+            {#if share}
+                <button
+                    type="button"
+                    class={["layout-material", cell.id === control.picked && "picked"]}
+                    aria-label={cell.command ? LayoutEditorText.action(cell.command) : piece.kind.title}
+                    aria-pressed={cell.id === control.picked}
+                    style:left="{share.x * 100}%"
+                    style:top="{share.y * 100}%"
+                    style:width="{share.width * 100}%"
+                    style:height="{share.height * 100}%"
+                    onclick={() => editor.pick(cell.id)}
+                >
+                    <SymbolIcon name={cell.command ? editor.contents.symbol(cell.command) : "plus"} size={18} />
+                </button>
+            {/if}
         {/each}
     </div>
     {#if picked}
         <div class="layout-setting-button">
-            <span>{picked.command?.title ?? piece.kind.title}</span>
+            {#if picked.command}<SymbolIcon name={editor.contents.symbol(picked.command)} size={16} />{/if}
+            <span>{name}</span>
             <ChromeButton
-                symbol="arrow.backward"
-                label="Move Earlier"
-                disabled={index === 0}
-                onClick={() => void editor.change(ReorderLayoutAction({ cellId: picked.id, index: index - 1 }))}
-            />
-            <ChromeButton
-                symbol="arrow.forward"
-                label="Move Later"
-                disabled={index === cells.length - 1}
-                onClick={() => void editor.change(ReorderLayoutAction({ cellId: picked.id, index: index + 1 }))}
-            />
-            {#if target}
-                <ChromeButton
-                    symbol="arrow.up.forward.square"
-                    label="Take Out of Group"
-                    onClick={() =>
-                        void editor.change(TakeOutLayoutAction({ cellId: picked.id, id: crypto.randomUUID(), target }))}
-                />
-            {/if}
-            <ChromeButton
-                symbol="minus.circle"
-                label="Remove from Layout"
-                onClick={() => void editor.change(RemoveLayoutPiece({ id: picked.id }))}
+                symbol="ellipsis"
+                label="Change {name}"
+                hasPopup="menu"
+                onClick={(button) => editor.menus.openButton(button, piece, picked.id)}
             />
         </div>
     {/if}

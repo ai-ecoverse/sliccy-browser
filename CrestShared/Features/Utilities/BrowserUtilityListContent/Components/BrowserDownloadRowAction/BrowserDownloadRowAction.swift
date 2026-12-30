@@ -10,8 +10,8 @@ struct BrowserDownloadRowAction: View {
     var body: some View {
         if let action = row.secondaryAction { button(for: action) }
         if row.primaryAction.opensDestinations {
-            BrowserDownloadFinishedAction(action: row.primaryAction, destinations: row.finishedDestinations) {
-                actions.openDownload(row.download.id, $0, assignment)
+            if !row.finishedDestinations.isEmpty {
+                BrowserDownloadFinishedAction(action: row.primaryAction, downloadID: row.download.id)
             }
         } else {
             button(for: row.primaryAction)

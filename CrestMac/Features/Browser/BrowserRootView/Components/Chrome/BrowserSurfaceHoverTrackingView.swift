@@ -36,9 +36,9 @@ final class BrowserSurfaceHoverTrackingView: NSView {
     /// field — a moment after it closes, and the surface that anchors it
     /// should still be there when it arrives.
     static let holdReleaseDelay: TimeInterval = 0.15
-    /// How often the view reads the pointer while it is outside the window,
-    /// where no event reports it: about a frame at 30 Hz.
-    private static let outsidePointerInterval: Duration = .milliseconds(33)
+    /// How often the view reads the pointer while no event reports it: about a
+    /// frame at 30 Hz.
+    private static let untrackedPointerInterval: Duration = .milliseconds(33)
 
     // MARK: - Variables
 
@@ -95,15 +95,24 @@ final class BrowserSurfaceHoverTrackingView: NSView {
     /// Whether the pointer left the window through the edge the surface hides
     /// off and has not come back in since.
     private var hasLeftThroughHidingEdge = false
-    /// Samples the pointer while it is out of the window, where no tracking
-    /// area reports it, until it comes back.
-    private var outsideWatch: Task<Void, Never>?
+    /// Samples the pointer while no tracking area reports it: out of the
+    /// window until it comes back, and on a surface the system's title bar
+    /// may cover.
+    private var untrackedWatch: Task<Void, Never>?
 
     /// Whether the pointer is on the region, counting the exit margin only for
     /// a hover already under way: the margin keeps the surface out, but never
     /// brings it out.
     private var isPointerInside: Bool {
         isPointer(in: lastReportedHover == true ? trackedRect : surfaceRect)
+    }
+
+    /// Whether the pointer rests on a surface that hides off an edge of a
+    /// window in full screen. The system's title bar slides down over it there
+    /// with the menu bar and takes the pointer in a window of its own, so no
+    /// tracking area here hears the pointer leave from under it.
+    private var isPointerInsideUntracked: Bool {
+        hidingEdge != nil && window?.styleMask.contains(.fullScreen) == true && isPointerInside
     }
 
     private var isPointerOnSurface: Bool {
@@ -195,7 +204,7 @@ final class BrowserSurfaceHoverTrackingView: NSView {
     }
 
     isolated deinit {
-        outsideWatch?.cancel()
+        untrackedWatch?.cancel()
     }
 
     // MARK: - Actions - Hover
@@ -209,7 +218,7 @@ final class BrowserSurfaceHoverTrackingView: NSView {
         notificationCenter.removeObserver(self)
         firstResponderObservation = nil
         trackingMenus.removeAll()
-        stopWatchingOutside()
+        stopWatchingUntracked()
         heldPopovers.removeAllObjects()
         heldWindows.removeAllObjects()
         holdReleaseRevision += 1
@@ -283,7 +292,7 @@ final class BrowserSurfaceHoverTrackingView: NSView {
         hasLeftThroughHidingEdge = isPointerBeyondHidingEdge
         releaseWindowsNoLongerShown()
         let isOutside = isPointerHeldOutside
-        followPointer(outside: isOutside)
+        followPointer(untracked: isOutside || isPointerInsideUntracked)
         let isHovering = isPointerInside || isOutside || (lastReportedHover == true && isHeldOpen)
         // A newly revealed surface starts offscreen while it slides in.
         // Absence before its first entry is not a pointer exit, unless the
@@ -295,29 +304,30 @@ final class BrowserSurfaceHoverTrackingView: NSView {
         onHoverChange(isHovering)
     }
 
-    /// Watches for the pointer's return while it is out past the edge the
-    /// surface hides off. Once it is back, the hover lets go after the
-    /// hold's usual delay, as when any other hold ends.
-    private func followPointer(outside isOutside: Bool) {
-        if isOutside {
-            guard outsideWatch == nil else { return }
+    /// Watches the pointer while it is out past the edge the surface hides
+    /// off, or under the system's title bar. Once it is back over the page,
+    /// the hover lets go after the hold's usual delay, as when any other hold
+    /// ends.
+    private func followPointer(untracked isUntracked: Bool) {
+        if isUntracked {
+            guard untrackedWatch == nil else { return }
             // The watch ends with the view as well as when cancelled.
-            outsideWatch = Task { @MainActor [weak self] in
+            untrackedWatch = Task { @MainActor [weak self] in
                 while !Task.isCancelled {
-                    try? await Task.sleep(for: Self.outsidePointerInterval)
+                    try? await Task.sleep(for: Self.untrackedPointerInterval)
                     guard let self, !Task.isCancelled else { return }
                     refreshPointerHover()
                 }
             }
-        } else if outsideWatch != nil {
-            stopWatchingOutside()
+        } else if untrackedWatch != nil {
+            stopWatchingUntracked()
             beginHoldRelease()
         }
     }
 
-    private func stopWatchingOutside() {
-        outsideWatch?.cancel()
-        outsideWatch = nil
+    private func stopWatchingUntracked() {
+        untrackedWatch?.cancel()
+        untrackedWatch = nil
     }
 
     private func isPointer(in rect: NSRect) -> Bool {

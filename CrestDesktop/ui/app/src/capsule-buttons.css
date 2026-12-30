@@ -59,8 +59,24 @@
     --button-fill: 16%;
 }
 
+/* A tinted pill for what takes something away, as CrestButtonSurface's destructive role. */
+.crest-capsule-button.danger {
+    --button-fill: 10%;
+    background: color-mix(in srgb, var(--crest-danger) var(--button-fill), transparent);
+    box-shadow: inset 0 0 0 var(--capsule-rim, var(--crest-layout-hairline))
+        color-mix(in srgb, var(--crest-danger) 55%, transparent);
+}
+
+.crest-capsule-button.danger:hover:not(:disabled) {
+    --button-fill: 16%;
+}
+
+.crest-capsule-button.danger:active:not(:disabled) {
+    --button-fill: 22%;
+}
+
 /* CrestButtonStyle's regular pills. */
-:is(.space-board-bar, .space-access) .crest-capsule-button {
+:is(.space-board-bar, .space-access, .layout-tray) .crest-capsule-button {
     gap: 6px;
     min-height: 34px;
     padding: 0 16px;
@@ -68,12 +84,16 @@
     font: var(--crest-type-button-title);
 }
 
-:is(.space-board-bar, .space-access) .crest-capsule-button.primary {
+:is(.space-board-bar, .space-access, .layout-tray) .crest-capsule-button.primary {
     padding-inline: 18px;
     color: white;
 }
 
-:is(.space-board-bar, .space-access) .crest-capsule-button:disabled {
+:is(.space-board-bar, .space-access, .layout-tray) .crest-capsule-button.danger {
+    color: var(--crest-danger);
+}
+
+:is(.space-board-bar, .space-access, .layout-tray) .crest-capsule-button:disabled {
     opacity: var(--crest-opacity-disabled-control);
 }
 

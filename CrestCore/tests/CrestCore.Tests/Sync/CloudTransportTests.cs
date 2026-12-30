@@ -166,9 +166,9 @@ public sealed class CloudTransportTests {
     [Fact]
     public void ARestoredSessionPullsEverythingAgainAndKeepsAnAccountDecisionThatWaits() {
         using var directory = new StorageDirectory();
-        string marker = directory.File + ".cloud-recovery";
-        // Before the adoption, the marker is honoured as the state is adopted.
-        File.WriteAllBytes(marker, []);
+        string marker = directory.CloudRecovery;
+        // Before the adoption, the marker an earlier version left is honoured as the state is adopted.
+        File.WriteAllBytes(directory.File + ".cloud-recovery", []);
         using (var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop))) {
             var adopted = Transport(app, new OpenCloudTransport(TransportSchema, LegacyTransportFile()));
             Assert.Equal((true, true, false, (byte[]?)null), (adopted.RequiresFullPull, adopted.AwaitsAccountDecision,

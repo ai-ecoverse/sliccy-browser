@@ -47,6 +47,20 @@ public sealed class SavedTabReturnTests {
     }
 
     [Fact]
+    public void AnotherIconForTheSameAddressIsAnnouncedAgain() {
+        // An engine first stands in a globe for the site's own icon, for one address.
+        const string url = "https://example.com/";
+        var (app, engine, page, _, _, _, tab) = SavedTabClosing("returnToSavedURL");
+        using var disposal = app;
+        Browse(app, engine, page, url, "Home");
+        for (int icon = 0; icon < 2; icon++) {
+            app.Report(engine, new PageIconChanged(page, url, Accent: null));
+            var assigned = Assert.Single(app.Drain().OfType<TabFaviconAssigned>());
+            Assert.Equal((tab, true, page), (assigned.TabId, assigned.Adopts, assigned.PageId));
+        }
+    }
+
+    [Fact]
     public void ASavedTabsNameStaysAndAnOlderRecordShowsNoImageWhenClosingReturnsThem() {
         // A name the person gave the tab stays across the return.
         var (app, engine, page, workspace, window, space, tab) = SavedTabClosing("returnToSavedURL");

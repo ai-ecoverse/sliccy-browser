@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-address-list-opens-at-top",
+      "category": "fixed",
+      "message": "On Windows and Linux, the list that opens from an address field in a bar starts at its top, with its first heading in view.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

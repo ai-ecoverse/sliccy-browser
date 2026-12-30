@@ -17,7 +17,7 @@ struct BrowserPeekActionBar: View {
 
     // MARK: - Variables
 
-    let spaces: [BrowserSpaceIdentity]
+    let browser: BrowserStore
     let selectedSpaceID: UUID
     let closeAccessibilityLabel: LocalizedStringResource
     let dismiss: () -> Void
@@ -36,7 +36,7 @@ struct BrowserPeekActionBar: View {
                 )
 
                 BrowserPeekDestinationControl(
-                    spaces: spaces,
+                    browser: browser,
                     selectedSpaceID: selectedSpaceID,
                     openInSpace: openInSpace
                 )

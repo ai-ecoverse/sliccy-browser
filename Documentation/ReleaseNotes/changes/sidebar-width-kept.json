@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-width-kept",
+      "category": "fixed",
+      "message": "On the Mac, a narrow sidebar now keeps its width after you quit and reopen Crest.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "sidebar-editor-narrowest",
+      "category": "fixed",
+      "message": "Customize Layout now takes the sidebar as narrow as your layout's buttons allow.",
+      "platforms": ["mac", "windows", "linux"]
+    }
+  ]
+}

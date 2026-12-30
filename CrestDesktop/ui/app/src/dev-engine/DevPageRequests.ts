@@ -19,6 +19,7 @@ import {
     type ResetPageScale,
     type SetSitePermission,
     type ShowBlockedPopups,
+    type ShowPage,
     SidePanelScope,
     type StopMediaCapture,
     WireReader,
@@ -118,6 +119,11 @@ export class DevPageRequests extends PageRequestResponder {
         if (!page) return false;
         this.engine.zoom(page, request.factor);
         return true;
+    }
+
+    /** The browser itself keeps track of the frame in use. */
+    public override showPage(request: ShowPage): boolean {
+        return this.engine.pages.has(request.pageId);
     }
 
     // #endregion

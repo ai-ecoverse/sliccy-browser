@@ -27,7 +27,7 @@ public sealed record CatchUp(Guid? PrivateWorkspaceId = null) : Query<CaughtUp> 
         IReadOnlyList<SpaceDownloadPreferences> downloads;
         Change[] windows;
         lock (app.Device.Gate) {
-            shortcuts = app.Device.Shortcuts(Engines.OfferedCommands(engines, app.Device.Platform));
+            shortcuts = app.Device.Shortcuts(Engines.OfferedCommands(engines, app.Device));
             catalog = app.Device.SearchCatalog;
             pagePreferences = app.Device.Pages;
             extensionOrder = app.Device.SiteControlExtensionOrder;

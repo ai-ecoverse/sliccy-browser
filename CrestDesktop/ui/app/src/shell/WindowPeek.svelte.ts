@@ -21,6 +21,7 @@ import { SpaceAccess } from "../spaces/SpaceAccess";
 import { EmbeddedPageSurfaces } from "./EmbeddedPageSurfaces";
 import { sampleAddress } from "./peek-sample";
 import type { PeekLayerModel } from "./PeekLayerModel.svelte";
+import { PeekSiteIcon } from "./PeekSiteIcon.svelte";
 import { ShownPage } from "./ShownPage";
 import { SpaceCards } from "./SpaceCards";
 import type { WindowContents } from "./WindowContents.svelte";
@@ -39,6 +40,8 @@ export interface Peek {
     readonly url: string;
     readonly source: DOMRectReadOnly | null;
     readonly pull?: WindowLinkPull;
+    /** The icon of the site it shows, which its source tab shows over its own. */
+    readonly icon: PeekSiteIcon;
 }
 
 /** The presentation lifecycle shared by the window and each mounted Peek. */
@@ -56,6 +59,12 @@ export interface PeekExit {
  * coordinator does, and owns return-to-source and tab handoff.
  */
 export class WindowPeek implements PeekExit {
+    // #region Static Variables
+
+    private static active: WindowPeek | null = null;
+
+    // #endregion
+
     // #region Variables
 
     private readonly session: Session;
@@ -111,7 +120,11 @@ export class WindowPeek implements PeekExit {
     public constructor(session: Session, contents: WindowContents) {
         this.session = session;
         this.contents = contents;
+        WindowPeek.active = this;
         $effect(() => this.closeWhenGone());
+        $effect(() => {
+            for (const peek of this.peeks.values()) peek.icon.follow(session);
+        });
         $effect(() => {
             const enabled = session.state.links?.dragsLinksToPeek;
             if (enabled === undefined || enabled === this.linkPullPreference) return;
@@ -213,6 +226,18 @@ export class WindowPeek implements PeekExit {
         if ([...this.peeks.values()].some((peek) => peek.pageId === pageId)) this.paintedPages.set(pageId, true);
     }
 
+    /** The committed Peek of the tab `tabId` in `spaceId`, unless it is closing back to its source. */
+    public openPeek(spaceId: string, tabId: string): Peek | null {
+        const peek = this.peeks.get(this.sourceKey(spaceId, tabId));
+        if (!peek || peek.pull?.dragging || peek.pull?.cancelled) return null;
+        return this.returning?.pageId === peek.pageId ? null : peek;
+    }
+
+    /** The open Peek the window's Peek coordinator has for `tabId` in `spaceId`. */
+    public static openPeek(spaceId: string, tabId: string): Peek | null {
+        return WindowPeek.active?.openPeek(spaceId, tabId) ?? null;
+    }
+
     /** Whether the engine committed the Peek's page `pageId`. */
     public hasCommitted(pageId: string): boolean {
         return this.committedPages.has(pageId) || this.session.guests?.committed.has(pageId) === true;
@@ -288,7 +313,16 @@ export class WindowPeek implements PeekExit {
         }
         const previous = this.peeks.get(key);
         if (previous) this.remove(previous);
-        this.peeks.set(key, { pageId, sourcePageId, sourceTabId, spaceId, url, source, pull });
+        this.peeks.set(key, {
+            pageId,
+            sourcePageId,
+            sourceTabId,
+            spaceId,
+            url,
+            source,
+            pull,
+            icon: new PeekSiteIcon(pageId, sourceTabId, url),
+        });
         void core.send(LoadAddress({ pageId, url })).catch(() => undefined);
     }
 
@@ -352,6 +386,7 @@ export class WindowPeek implements PeekExit {
     private remove(peek: Peek, releases = true): void {
         const key = this.sourceKey(peek.spaceId, peek.sourceTabId);
         if (this.peeks.get(key) === peek) this.peeks.delete(key);
+        peek.icon.drop();
         if (releases) this.release(peek.pageId);
     }
 
@@ -405,6 +440,11 @@ export class WindowPeek implements PeekExit {
             const outcome = core.state.promotedTransientPages.get(current.pageId);
             if (!outcome) return;
             kept = true;
+            const tab = core.state.workspaces
+                .get(workspaceId)
+                ?.spaces.get(spaceId)
+                ?.tabs.find((candidate) => candidate.id === outcome.tabId);
+            current.icon.hand(outcome.tabId, tab?.faviconUrl ?? null);
             this.remove(current, false);
             await tick();
             const flight = layer?.flyToTab(outcome.tabId);

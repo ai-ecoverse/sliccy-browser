@@ -11,7 +11,7 @@ namespace CrestCore.Application;
 
 /// Immutable sync state. Copies share records until a semantic transition
 /// replaces them; failed transitions never publish clocks, records or pending IDs.
-public sealed class NativeSyncJournal {
+public sealed partial class NativeSyncJournal {
     #region Types
 
     /// The journal's own members and the record categories its preferences
@@ -649,11 +649,26 @@ public sealed class NativeSyncJournal {
         });
 
     private byte[] Encode() {
-        var buffer = new ArrayBufferWriter<byte>(Math.Max(4096, records.Count * 256));
-        using (var writer = new Utf8JsonWriter(buffer))
-            WriteTo(writer, records.OrderBy(record => record.Key, StringComparer.Ordinal).Select(record => record.Value));
-        if (buffer.WrittenCount > MaximumBytes) throw new BrowserRuleException(BrowserRule.SyncSizeLimit);
-        return buffer.WrittenSpan.ToArray();
+        long size = Size();
+        if (size > MaximumBytes) throw new BrowserRuleException(BrowserRule.SyncSizeLimit);
+        byte[] bytes = new byte[size];
+        using var stream = new MemoryStream(bytes);
+        WriteTo(stream);
+        return bytes;
+    }
+
+    /// Writes the encoded journal to `stream`, `Size` bytes, a piece at a time.
+    private void WriteTo(Stream stream) {
+        using var writer = new Utf8JsonWriter(stream);
+        WriteTo(writer, records.OrderBy(record => record.Key, StringComparer.Ordinal).Select(record => record.Value));
+    }
+
+    /// Stores the encoded journal in `file` without ever holding it whole.
+    /// Throws when it outgrew what a client reads, and `StorageException`.
+    internal void Write(SqliteConnection file) {
+        long size = Size();
+        if (size > MaximumBytes) throw new BrowserRuleException(BrowserRule.SyncSizeLimit);
+        file.Write(StoragePart.Journal.Name, size, WriteTo);
     }
 
     /// Writes the journal with `encoded`, its records in the order they are kept.
@@ -666,8 +681,10 @@ public sealed class NativeSyncJournal {
         }
         writer.WritePropertyName(Key.Records);
         writer.WriteStartArray();
-        foreach (var record in encoded)
+        foreach (var record in encoded) {
             writer.WriteRawValue(EncodedRecord(record), skipInputValidation: true);
+            if (writer.BytesPending >= SqlitePartStream.PieceBytes) writer.Flush();
+        }
         writer.WriteEndArray();
         writer.WritePropertyName(Key.PendingRecordIds);
         writer.WriteStartArray();

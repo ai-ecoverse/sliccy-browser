@@ -28,8 +28,9 @@ namespace CrestCore.Application;
 /// Each page intent and engine report carries its own logic, which reads and
 /// changes the pages through the state and rules kept here. A page's report
 /// is stamped with the core's `clock`, and a visit it records takes its
-/// identity from `ids`.
-internal sealed partial class Pages(Device device, Engines engines, IClock clock, IIdSource ids) {
+/// identity from `ids`. Tabs' histories outlive a relaunch in `historyFolder`,
+/// when the device keeps them there.
+internal sealed partial class Pages(Device device, Engines engines, IClock clock, IIdSource ids, TabHistoryFolder? historyFolder) {
     #region Static Variables
 
     private static readonly TimeSpan QuickWindowHandoffLifetime = TimeSpan.FromSeconds(30);
@@ -57,6 +58,13 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     /// What each tab's last page kept for its next one.
     internal KeptTabPages Kept { get; } = new();
+
+    /// The files that keep tabs' histories across a relaunch, or null on a
+    /// device whose core keeps none there.
+    internal TabHistories? Histories { get; } = historyFolder is null ? null : new(historyFolder, device);
+
+    /// The tabs a launch loads again.
+    internal TabReopening Reopening { get; } = new(device);
 
     /// The device whose workspaces and windows the pages belong to, and whose
     /// site choices pick their engines.
@@ -208,6 +216,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     internal void Drop(Guid workspaceId, CoreTurn turn) {
         foreach (var page in open.Values.Where(page => page.WorkspaceId == workspaceId).ToArray()) {
             open.Remove(page.Id);
+            Histories?.Leave(page);
             turn.Changes.Publish(new PageRemoved(page.Id));
             if (page.Phase.HoldsEnginePage) turn.Issue(page.Engine, new ClosePage(page.Id, KeepsState: false));
         }
@@ -343,6 +352,8 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     internal void PutAway(TabPagePutAway putAway, CoreTurn turn) {
         foreach (var page in PagesPutAway(putAway.WorkspaceId, putAway.WindowId, putAway.SpaceId, putAway.TabId).ToArray())
             new ReleasePage(page.Id, KeepsState: page.TabId is not null && putAway.KeepsState).Apply(this, turn);
+        // A tab that returns to its saved address starts over there, loaded or not.
+        if (!putAway.KeepsState) Histories?.Forget(putAway.TabId);
     }
 
     internal IEnumerable<Page> PagesUnloaded(Guid workspaceId, Guid spaceId, IReadOnlySet<Guid> tabIds) =>
@@ -522,8 +533,9 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         Kept.KeepState(pageId, engine, state);
         // A page that left `engine` for another keeps what it handed back for
         // the stretch of its history that engine held.
-        var history = Hosted(pageId) is { } page && !ReferenceEquals(page.Engine, engine) ? page.History : Kept.HistoryOf(pageId)?.History;
+        var history = Hosted(pageId) is { } page && !ReferenceEquals(page.Engine, engine) ? page.History : Kept.Closed(pageId)?.History;
         history?.Keep(engine.Kind, state);
+        if (Kept.Closed(pageId) is { } closed) Histories?.Keep(closed);
     }
 
     /// The tab `tabId` of `space` takes on `history`, which its archive kept
@@ -534,11 +546,19 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         Kept.KeepArchived(workspaceId, space.Id, tabId, history);
     }
 
+    /// Has the tab `tabId` of `space` take back what its file kept, before its
+    /// next page opens, unless its last page kept something since.
+    internal void Recall(Guid workspaceId, SpaceState space, Guid tabId) {
+        if (Histories is null || Kept.Holds(workspaceId, tabId)) return;
+        if (Histories.Read(workspaceId, space.Id, tabId) is { } stored) Kept.KeepStored(workspaceId, space.Id, tabId, stored);
+    }
+
     /// The history of the page `pageId` names, or of the tab's page it was
     /// until it closed keeping its state, as its tab's archive keeps it. None
     /// for a page of a private workspace, open or closed.
     internal byte[]? ArchivedHistory(Guid pageId) {
-        var held = Hosted(pageId) is { } page ? (page.WorkspaceId, page.History) : Kept.HistoryOf(pageId);
+        (Guid, PageHistory)? held = Hosted(pageId) is { } page ? (page.WorkspaceId, page.History)
+            : Kept.Closed(pageId) is { } closed ? (closed.WorkspaceId, closed.History) : null;
         return held is var (workspaceId, history) && device.Attached(workspaceId) is { IsPrivateBrowsing: false } ? history.Archive() : null;
     }
 
@@ -594,6 +614,9 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// The page `pageId` names while the core hosts it, or null.
     public Page? Hosted(Guid pageId) => open.GetValueOrDefault(pageId);
 
+    /// The page the Quick Window frame `shellWindowId` shows, or null for any other window.
+    internal Page? Framed(Guid shellWindowId) => open.Values.FirstOrDefault(page => page.QuickWindowFrameId == shellWindowId);
+
     /// Whether the core hosts the page `pageId` names.
     internal bool IsOpen(Guid pageId) => open.ContainsKey(pageId);
 
@@ -641,7 +664,8 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// What a Quick Window's or Peek's page shows, as its window keeps or
     /// archives it.
     internal TransientPage Transient(Page page) => new(page.Id, page.WorkspaceId, page.SpaceId, page.ProfileId,
-        !page.IsStandaloneQuickWindow && page.Engine.Supports(EngineCapability.WorkspaceTransfer), page.Live.Address, page.Live.Title);
+        !page.IsStandaloneQuickWindow && page.Engine.Supports(EngineCapability.WorkspaceTransfer), page.Live.Address, page.Live.Title,
+        page.Icon);
 
     /// The Space a page may live in: one the workspace holds, that is not
     /// being deleted, here or in the workspace a borrowed one borrows from, and

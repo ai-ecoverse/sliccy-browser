@@ -17,7 +17,7 @@ final class MobileSiteControls: SiteControlsPlatform {
     let mobilePage: MobileBrowserPage
     /// The window's commands, as its palette runs them, as the window last
     /// gave them.
-    private(set) var commands: MobileBrowserCommandContext?
+    private(set) var commands: MobileCommandActions?
     /// The window's downloads list and how many downloads wait unseen, where
     /// the window shows a downloads badge, as the window last gave them.
     private(set) var downloadsAccess: MobileDownloadsMenuAccess?
@@ -39,10 +39,6 @@ final class MobileSiteControls: SiteControlsPlatform {
     var core: CrestCore { browser.core }
     var space: SpaceModel? { browser.shownSpace }
     var tab: TabStateModel? { pages.pageAssignment.flatMap { browser.shownSpace?.shownTab($0.tabID) } }
-    var otherSpaceGroups: [[SpaceModel]] {
-        let others = browser.spaceModels.filter { $0.id != mobilePage.spaceID }
-        return others.isEmpty ? [] : [others]
-    }
     var offersCertificates: Bool { false }
     var certificateReview: (@MainActor () -> Void)? { nil }
     var developerMode: SiteControlsDeveloperMode? { nil }
@@ -54,7 +50,7 @@ final class MobileSiteControls: SiteControlsPlatform {
 
     init(
         browser: BrowserStore, pages: MobileSelectedPageActionPort, page: MobileBrowserPage,
-        commands: MobileBrowserCommandContext?, source: CGRect?, hideToolbar: (() -> Void)?,
+        commands: MobileCommandActions?, source: CGRect?, hideToolbar: (() -> Void)?,
         downloadsAccess: MobileDownloadsMenuAccess?, dismiss: @escaping @MainActor () -> Void
     ) {
         self.browser = browser
@@ -71,22 +67,13 @@ final class MobileSiteControls: SiteControlsPlatform {
 
     func state(of action: SiteControlAction) -> SiteControlActionState {
         switch action {
-        case .share, .showQRCode:
-            return SiteControlActionState(isAvailable: mobilePage.linkToCopy != nil)
         case .addToHomeScreen:
             return pages.canAddToHomeScreen ? SiteControlActionState() : .notOffered
         case .hideToolbar:
             return hideToolbar == nil ? .notOffered : SiteControlActionState()
-        case .exportPDF, .saveWebArchive:
-            return SiteControlActionState(isAvailable: pages.isAvailable)
-        case .showTranslationControls:
-            return SiteControlActionState(
-                isAvailable: canRun(.toggleTranslationToolbar), isOn: commands?.isTranslationToolbarVisible == true)
         default:
-            guard let command = action.command, let commands, MobileBrowserCommand.of(command) != nil,
-                commands.isOffered(command)
-            else { return .notOffered }
-            return SiteControlActionState(isAvailable: canRun(command))
+            guard let reading = action.command.flatMap({ commands?.reading(of: $0) }) else { return .notOffered }
+            return SiteControlActionState(isAvailable: reading.canPerform, isOn: reading.isMarked)
         }
     }
 
@@ -94,14 +81,11 @@ final class MobileSiteControls: SiteControlsPlatform {
         let pages = pages
         let source = source
         switch action {
-        case .share: afterDismissal { pages.sharePage(from: source) }
         case .showQRCode: openSiteControlsPage?(.qrCode)
         case .addToHomeScreen: afterDismissal { pages.addToHomeScreen(from: source) }
         case .hideToolbar:
             guard let hideToolbar else { return }
             afterDismissal { hideToolbar() }
-        case .exportPDF: afterDismissal { pages.exportPDF(to: .files) }
-        case .saveWebArchive: afterDismissal { pages.exportWebArchive(to: .files) }
         default:
             if let command = action.command { run(command) }
         }
@@ -113,15 +97,12 @@ final class MobileSiteControls: SiteControlsPlatform {
 
     func run(_ command: BrowserCommand) {
         guard let commands, commands.canPerform(command) else { return }
-        afterDismissal { commands.perform(command) }
+        afterDismissal { [source] in commands.perform(command, from: source) }
     }
 
     // MARK: - Actions - Page
 
-    func openPage(in space: SpaceModel) {
-        guard let commands else { return }
-        afterDismissal { commands.openPageInSpace(space.id) }
-    }
+    func space(_ id: UUID) -> SpaceModel? { browser.spaceModel(id) }
 
     func toggleDesktopSite() {
         pages.togglePreferredContentMode()
@@ -139,7 +120,7 @@ final class MobileSiteControls: SiteControlsPlatform {
     }
 
     /// Follows the window's commands and downloads as it gives them anew.
-    func follow(commands: MobileBrowserCommandContext?, downloadsAccess: MobileDownloadsMenuAccess?) {
+    func follow(commands: MobileCommandActions?, downloadsAccess: MobileDownloadsMenuAccess?) {
         self.commands = commands
         self.downloadsAccess = downloadsAccess
     }
@@ -147,6 +128,11 @@ final class MobileSiteControls: SiteControlsPlatform {
     func dismiss() {
         isDismissing = true
         close()
+    }
+
+    func dismiss(then work: @escaping @MainActor () -> Void) {
+        dismiss()
+        afterDismissal(work)
     }
 
     var showsDownloads: (@MainActor () -> Void)? {

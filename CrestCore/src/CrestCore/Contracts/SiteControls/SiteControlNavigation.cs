@@ -52,8 +52,8 @@ public sealed record SiteControlNavigation(SiteControlSpace? Space, SiteControlP
         CrestApp app, Page page, SiteControlTarget target, CommandPlace place, bool showsExtensions, SiteBlockingReading? blocking, IReadOnlyList<PanelPermissionReading> permissions) {
         var platform = app.Device.Platform;
         var top = app.Device.SiteControlTopActions.Actions;
-        var shortcuts = app.Device.Shortcuts(Engines.OfferedCommands(app.RegisteredEngines(), platform)).Bindings;
-        var offered = SiteControlAction.All.Where(action => action.IsOffered(platform, page.Engine.Supports))
+        var shortcuts = app.Device.Shortcuts(Engines.OfferedCommands(app.RegisteredEngines(), app.Device)).Bindings;
+        var offered = SiteControlAction.All.Where(action => action.IsOffered(app, page))
             .Select(action => ReadAction(action, place, shortcuts)).ToArray();
         var more = offered.Where(row => !top.Contains(row.Action)).ToArray();
         var editor = Sections(offered);

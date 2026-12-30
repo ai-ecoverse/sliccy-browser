@@ -7,6 +7,9 @@ struct BrowserDeveloperToolbar: View {
     let browser: BrowserStore
     let pages: BrowserPagePool
     let permissionCenter: BrowserSitePermissionCenter
+    /// The browser window that shows the page, or nil in a Quick Window, which
+    /// the core knows by its page alone.
+    let windowID: UUID?
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var address = ""
@@ -33,7 +36,7 @@ struct BrowserDeveloperToolbar: View {
 
     private var controls: some View {
         HStack(spacing: BrowserDeveloperToolbarMetrics.itemSpacing) {
-            BrowserDeveloperViewportMenu(page: page)
+            BrowserDeveloperViewportMenu(page: page, core: browser.core, choose: choose)
             BrowserDeveloperToolbarDivider()
             BrowserDeveloperSiteSettingsControl(
                 page: page,
@@ -69,28 +72,9 @@ struct BrowserDeveloperToolbar: View {
 
     private var overflowMenu: some View {
         Menu {
-            Group {
-                Button("Copy Page Link", systemImage: "link", action: page.copyDeveloperPageLink)
-                Menu("Capture Window", systemImage: "rectangle.inset.filled") {
-                    Group {
-                        Button("Capture in Portrait Mode", systemImage: "rectangle.portrait.on.rectangle.portrait") {
-                            page.savePortraitCapture()
-                        }
-                        Button("Copy Full Page Capture", systemImage: "doc.on.clipboard") {
-                            page.copyFullPageCapture()
-                        }
-                    }
-                    .crestMenuActionLabelStyle()
-                }
-                .disabled(!page.pageEngine.registration.supports(.fullPageCapture))
-                Button("Capture", systemImage: "camera", action: page.beginRegionCapture)
-                    .disabled(!page.canCapture)
-                Divider()
-                Button("Toggle Console", systemImage: "apple.terminal") { page.toggleDeveloperPanel(.console) }
-                Button("Toggle Network Panel", systemImage: "network") { page.toggleDeveloperPanel(.network) }
-                Button("Inspect Element", systemImage: "scope") { page.toggleDeveloperPanel(.elements) }
-            }
-            .crestMenuActionLabelStyle()
+            CoreMenuAnswerRows(
+                core: browser.core, question: DeveloperToolsMenu(context: context, offersImageClipboard: true),
+                choose: choose)
         } label: {
             Image(systemName: "ellipsis")
                 .frame(
@@ -102,6 +86,28 @@ struct BrowserDeveloperToolbar: View {
         .accessibilityLabel("Developer Tools")
         .accessibilityIdentifier("developer-tools-overflow")
         .help("Developer Tools")
+    }
+
+    // MARK: - Actions - Menus
+
+    /// Where the toolbar's menus act: on the page it stands over, which needn't
+    /// be the one the window's commands act on.
+    private var context: CommandContext {
+        CommandContext(
+            windowID: windowID, pageID: page.corePage.id, layoutDirection: .leftToRight,
+            pageFacts: CommandPageFacts(
+                hasDocument: page.live.documentURL != nil, currentZoom: Double(page.pageZoom),
+                canToggleReaderMode: page.readerModeState.canToggle,
+                isReaderModeActive: page.readerModeState.isActive, canFindAgain: page.canFindAgain,
+                hasDeveloperViewport: page.developerViewport != nil,
+                isDeveloperModeEnabled: page.isDeveloperModeEnabled, canCapture: page.canCapture,
+                canOpenNextExtension: false, canAddToHomeScreen: false, canHideToolbar: false,
+                lacksToolbarRoom: false),
+            fromKeys: false)
+    }
+
+    private func choose(_ choice: MenuChoice) {
+        browser.core.choose(choice, in: context)
     }
 
     // MARK: - Actions - Address

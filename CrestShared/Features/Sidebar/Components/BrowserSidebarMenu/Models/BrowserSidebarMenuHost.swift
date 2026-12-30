@@ -43,7 +43,9 @@ struct BrowserSidebarMenuHost {
 
     /// What the core leaves out or dims because this surface can't do it.
     var surface: SidebarMenuSurface {
-        SidebarMenuSurface(selectsItems: allowsMultiSelection, picksByTapping: picksByTapping)
+        SidebarMenuSurface(
+            selectsItems: allowsMultiSelection, picksByTapping: picksByTapping, opensTabs: true,
+            customizesLayout: true)
     }
 
     /// The menu of `subject`, or of the window's selection while it holds it.
@@ -79,12 +81,15 @@ struct BrowserSidebarMenuHost {
 }
 
 extension MenuChoice {
-    /// The Space the choice moves a tab, folder or selection to, or nil for a
-    /// choice that names none.
-    fileprivate var destinationSpaceID: UUID? {
+    /// The Space the choice moves a tab, folder, selection, page or Space to, or nil
+    /// for a choice that names none.
+    var destinationSpaceID: UUID? {
         switch self {
         case .folderToSpaceChoice(let choice): choice.destinationSpaceID
+        case .joinSpaceGroupChoice(let choice): choice.primaryID
+        case .peekDestinationChoice(let choice): choice.spaceID
         case .selectionToSpaceChoice(let choice): choice.destinationSpaceID
+        case .siteControlSpaceChoice(let choice): choice.spaceID
         case .tabToSpaceChoice(let choice): choice.destinationSpaceID
         default: nil
         }

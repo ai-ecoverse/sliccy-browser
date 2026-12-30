@@ -47,7 +47,7 @@ struct BrowserSoftwareUpdateStatusRow: View {
     }
 
     private var title: Text {
-        if model.phase.isTitledByUpdate, let updateTitle = model.updateTitle {
+        if model.phase.usesReleaseTitle, let updateTitle = model.updateTitle {
             return Text(verbatim: updateTitle)
         }
         return Text(model.phase.title)
@@ -55,7 +55,7 @@ struct BrowserSoftwareUpdateStatusRow: View {
 
     /// The update's version, unless the title already names it.
     private var versionLine: String? {
-        guard !model.phase.isTitledByUpdate, let version = model.updateVersion else { return nil }
+        guard !model.phase.usesReleaseTitle, let version = model.updateVersion else { return nil }
         return String(localized: "Version \(version)")
     }
 }

@@ -20,6 +20,10 @@ final class WebKitContentRules {
     /// Whether the core's lists are still to compile.
     @ObservationIgnored private var isOutdated = true
 
+    /// Whether a page that loads now loads without the rules, and once more when
+    /// they are ready.
+    var isAwaitingFirstLists: Bool { balancedRuleLists == nil && errorDescription == nil }
+
     // MARK: - Initializers
 
     init(provider: (any BrowserContentRuleListProviding)?) {

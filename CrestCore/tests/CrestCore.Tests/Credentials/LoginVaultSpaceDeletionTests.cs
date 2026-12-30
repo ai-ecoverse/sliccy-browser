@@ -105,9 +105,9 @@ public sealed class LoginVaultSpaceDeletionTests {
         app.Send(new BeginDeletingSpace(workspace, window, successor, remove));
         EraseProfiles(app, authority.Current.PendingDeletion(successor)!);
         var erase = new FinishDeletingSpace(workspace, window, successor, remove);
-        using var checkpoint = SqliteConnection.Open(Path.Combine(storage, SessionStorage.FileName), Sqlite.OpenReadWrite);
+        using var checkpoint = SqliteConnection.Open(Path.Combine(storage, Library.DirectoryName, LibraryFile.Spaces.FileName), Sqlite.OpenReadWrite);
         var part = VaultDeletionReceipt.PartFor(remove);
-        var proof = checkpoint.Read(part)!;
+        var proof = checkpoint.ReadEntry(LibraryEntryKind.Receipt, part)!;
         var receipt = Assert.IsType<VaultDeletionReceipt>(VaultDeletionReceipt.Decode(part, proof));
         var backup = profile.FilePath + ".original";
         File.Move(profile.FilePath, backup);
@@ -115,19 +115,19 @@ public sealed class LoginVaultSpaceDeletionTests {
         var replacement = Assert.IsType<LoginVaultRevision>(vault.Create(successor, descriptor, password).Version);
         Assert.IsType<SpaceDataNotErased>(Assert.Throws<Rejected>(() => app.Send(erase)).Rejection);
         Assert.Equal(remove, authority.Current.PendingDeletion(successor)?.Id);
-        Assert.Equal(proof, checkpoint.Read(part));
+        Assert.Equal(proof, checkpoint.ReadEntry(LibraryEntryKind.Receipt, part));
         Assert.Equal(replacement, Assert.Single(vault.Inventory([successor]).Entries).Version);
         File.Move(backup, profile.FilePath, overwrite: true);
 
-        checkpoint.Write(part, (receipt with { Profile = Guid.NewGuid() }).Encode());
+        checkpoint.WriteEntries([new(LibraryEntryKind.Receipt, "", part, 0, false, (receipt with { Profile = Guid.NewGuid() }).Encode())]);
         Assert.IsType<SpaceDataNotErased>(Assert.Throws<Rejected>(() => app.Send(erase)).Rejection);
         Assert.Equal(remove, authority.Current.PendingDeletion(successor)?.Id);
         Assert.Equal(2, vault.Inventory([successor]).Entries.Count);
-        checkpoint.Write(part, proof);
+        checkpoint.WriteEntries([new(LibraryEntryKind.Receipt, "", part, 0, false, proof)]);
         using (var database = profile.Connect())
             database.Execute("UPDATE vault_key SET wrapped_key = randomblob(length(wrapped_key))");
         app.Send(erase);
-        Assert.Null(checkpoint.Read(part));
+        Assert.Null(checkpoint.ReadEntry(LibraryEntryKind.Receipt, part));
 
         using var kept = profile.Connect();
         Assert.Null(kept.ReadLoginRow(source.Id));
@@ -143,7 +143,6 @@ public sealed class LoginVaultSpaceDeletionTests {
         using var profile = new LoginVaultProfile();
         var storage = Path.Combine(profile.Root, "Crest");
         var configuration = new AppConfiguration(storage, DevicePlatform.Windows);
-        var sessionFile = Path.Combine(storage, SessionStorage.FileName);
         var firstSuccessor = Guid.NewGuid();
         var finalSuccessor = Guid.NewGuid();
         var firstOperation = Guid.NewGuid();
@@ -189,7 +188,7 @@ public sealed class LoginVaultSpaceDeletionTests {
             Assert.Equal(final, Assert.Single(vault.Inventory([finalSuccessor]).Entries).Version);
 
             // The database commit succeeds while the session checkpoint save fails.
-            RefuseWrites(sessionFile, "core");
+            RefuseWrites(storage, "core");
             var before = authority.Revision;
             Assert.IsType<SaveFailed>(Assert.Throws<Rejected>(() =>
                 app.Send(new FinishDeletingSpace(workspace, window, sourceSpace, firstOperation))).Rejection);
@@ -198,7 +197,7 @@ public sealed class LoginVaultSpaceDeletionTests {
             Assert.Empty(vault.Inventory([sourceSpace]).Entries);
             using (var persisted = profile.Connect())
                 Assert.Equal(source with { Owner = firstSuccessor, Revision = 2 }, persisted.ReadLoginRow(source.Id)?.Version);
-            AcceptWrites(sessionFile);
+            AcceptWrites(storage);
         }
 
         using var restarted = new CrestApp(configuration);
@@ -318,21 +317,21 @@ public sealed class LoginVaultSpaceDeletionTests {
         Assert.Equal(original, Assert.Single(vault.Inventory([original.Owner]).Entries).Version);
         Assert.Single(vault.Inventory([purged]).Entries);
 
-        using var checkpoint = SqliteConnection.Open(Path.Combine(configuration.StorageDirectory!, SessionStorage.FileName), Sqlite.OpenReadWrite);
+        using var checkpoint = SqliteConnection.Open(Path.Combine(configuration.StorageDirectory!, Library.DirectoryName, LibraryFile.Spaces.FileName), Sqlite.OpenReadWrite);
         var firstPart = VaultDeletionReceipt.PartFor(handoverId);
         var secondPart = VaultDeletionReceipt.PartFor(continuationId);
         var erasurePart = VaultDeletionReceipt.PartFor(erasureId);
         if (legacyReceipts) {
             foreach (var part in new[] { firstPart, secondPart }) {
-                var receipt = Assert.IsType<VaultDeletionReceipt>(VaultDeletionReceipt.Decode(part, checkpoint.Read(part)!));
-                checkpoint.Write(part, (receipt with { BrowsingProfile = null, SuccessorOwnProfile = null }).Encode());
+                var receipt = Assert.IsType<VaultDeletionReceipt>(VaultDeletionReceipt.Decode(part, checkpoint.ReadEntry(LibraryEntryKind.Receipt, part)!));
+                checkpoint.WriteEntries([new(LibraryEntryKind.Receipt, "", part, 0, false, (receipt with { BrowsingProfile = null, SuccessorOwnProfile = null }).Encode())]);
             }
         }
         if (changedProfile) {
-            var receipt = Assert.IsType<VaultDeletionReceipt>(VaultDeletionReceipt.Decode(firstPart, checkpoint.Read(firstPart)!));
-            checkpoint.Write(firstPart, (receipt with { SuccessorOwnProfile = Guid.NewGuid() }).Encode());
+            var receipt = Assert.IsType<VaultDeletionReceipt>(VaultDeletionReceipt.Decode(firstPart, checkpoint.ReadEntry(LibraryEntryKind.Receipt, firstPart)!));
+            checkpoint.WriteEntries([new(LibraryEntryKind.Receipt, "", firstPart, 0, false, (receipt with { SuccessorOwnProfile = Guid.NewGuid() }).Encode())]);
         }
-        checkpoint.Execute($"CREATE TRIGGER refuse_retirement BEFORE DELETE ON checkpoint WHEN OLD.part = '{secondPart}' "
+        checkpoint.Execute($"CREATE TRIGGER refuse_retirement BEFORE DELETE ON library_entry WHEN OLD.key = '{secondPart}' "
             + "BEGIN SELECT RAISE(ABORT, 'refused'); END");
 
         for (int launch = 0; launch < 3; launch++) {
@@ -340,7 +339,7 @@ public sealed class LoginVaultSpaceDeletionTests {
             returned.RegisterHostedLoginVault(directory.Path, profile.Protection);
             Assert.False(returned.HasNativeLoginTestSession);
             Assert.Empty(vault.Inventory([purged]).Entries);
-            Assert.Null(checkpoint.Read(erasurePart));
+            Assert.Null(checkpoint.ReadEntry(LibraryEntryKind.Receipt, erasurePart));
             if (changedProfile) {
                 Assert.Equal(original, Assert.Single(vault.Inventory([original.Owner]).Entries).Version);
                 Assert.Equal(second, Assert.Single(vault.Inventory([successor]).Entries).Version);
@@ -357,8 +356,8 @@ public sealed class LoginVaultSpaceDeletionTests {
                 }
             }
             Assert.Equal(orphan, Assert.Single(vault.Inventory([orphan.Owner]).Entries).Version);
-            Assert.Equal(launch == 0 || changedProfile, checkpoint.Read(firstPart) is not null);
-            Assert.Equal(launch == 0 || changedProfile, checkpoint.Read(secondPart) is not null);
+            Assert.Equal(launch == 0 || changedProfile, checkpoint.ReadEntry(LibraryEntryKind.Receipt, firstPart) is not null);
+            Assert.Equal(launch == 0 || changedProfile, checkpoint.ReadEntry(LibraryEntryKind.Receipt, secondPart) is not null);
             if (launch == 0) checkpoint.Execute("DROP TRIGGER refuse_retirement");
         }
     }
@@ -396,9 +395,9 @@ public sealed class LoginVaultSpaceDeletionTests {
             app.Send(new BeginDeletingSpace(workspace, Guid.Empty, successor, secondOperation, final));
         }
 
-        using var checkpoint = SqliteConnection.Open(Path.Combine(configuration.StorageDirectory!, SessionStorage.FileName), Sqlite.OpenReadWrite);
-        Assert.Equal(Guid.Empty, VaultDeletionReceipt.Decode(firstPart, checkpoint.Read(firstPart)!)?.Vault);
-        Assert.Equal(vault.DeletionVaultId(), VaultDeletionReceipt.Decode(secondPart, checkpoint.Read(secondPart)!)?.Vault);
+        using var checkpoint = SqliteConnection.Open(Path.Combine(configuration.StorageDirectory!, Library.DirectoryName, LibraryFile.Spaces.FileName), Sqlite.OpenReadWrite);
+        Assert.Equal(Guid.Empty, VaultDeletionReceipt.Decode(firstPart, checkpoint.ReadEntry(LibraryEntryKind.Receipt, firstPart)!)?.Vault);
+        Assert.Equal(vault.DeletionVaultId(), VaultDeletionReceipt.Decode(secondPart, checkpoint.ReadEntry(LibraryEntryKind.Receipt, secondPart)!)?.Vault);
         using (var finishing = new CrestApp(configuration)) {
             if (!rollback) finishing.RegisterHostedLoginVault(profile.Root, profile.Protection);
             var (workspace, _) = TestWorkspaces.OpenStored(finishing);
@@ -412,7 +411,7 @@ public sealed class LoginVaultSpaceDeletionTests {
 
         if (rollback) {
             Assert.Equal(moved, Assert.Single(vault.Inventory([successor]).Entries).Version);
-            checkpoint.Execute($"CREATE TRIGGER refuse_retirement BEFORE DELETE ON checkpoint WHEN OLD.part = '{secondPart}' "
+            checkpoint.Execute($"CREATE TRIGGER refuse_retirement BEFORE DELETE ON library_entry WHEN OLD.key = '{secondPart}' "
                 + "BEGIN SELECT RAISE(ABORT, 'refused'); END");
         }
         for (int launch = 0; launch < 3; launch++) {
@@ -424,8 +423,8 @@ public sealed class LoginVaultSpaceDeletionTests {
             Assert.Equal(moved with { Owner = final, Revision = 2 }, Assert.Single(vault.Inventory([final]).Entries).Version);
             Assert.Equal(LoginVaultStatus.Success, vault.Read(moved with { Owner = final, Revision = 2 }, (_, bytes) =>
                 bytes.SequenceEqual("move-once"u8) ? LoginVaultStatus.Success : LoginVaultStatus.BadRecord));
-            Assert.Equal(rollback && launch == 0, checkpoint.Read(firstPart) is not null);
-            Assert.Equal(rollback && launch == 0, checkpoint.Read(secondPart) is not null);
+            Assert.Equal(rollback && launch == 0, checkpoint.ReadEntry(LibraryEntryKind.Receipt, firstPart) is not null);
+            Assert.Equal(rollback && launch == 0, checkpoint.ReadEntry(LibraryEntryKind.Receipt, secondPart) is not null);
             if (rollback && launch == 0) checkpoint.Execute("DROP TRIGGER refuse_retirement");
         }
     }
@@ -444,7 +443,7 @@ public sealed class LoginVaultSpaceDeletionTests {
         var source = Assert.Single(authority.Current.Spaces).Id;
         var window = Guid.NewGuid();
         app.Send(new OpenWindow(window, workspace, false, null, source, [], RestoresTabs: true));
-        using var checkpoint = SqliteConnection.Open(Path.Combine(storage, SessionStorage.FileName), Sqlite.OpenReadOnly);
+        using var checkpoint = SqliteConnection.OpenStored(Path.Combine(storage, Library.DirectoryName, LibraryFile.Spaces.FileName));
         var vault = new LoginVault(directory.Path, profile.Protection);
         var descriptor = new LoginVaultDescriptor(VaultLoginOrigin, "Fixture", null, 11, 12, null, 12);
 
@@ -456,12 +455,12 @@ public sealed class LoginVaultSpaceDeletionTests {
             app.Send(new BeginDeletingSpace(workspace, window, target, operation));
             Assert.Equal(operation, authority.Current.PendingDeletion(target)?.Id);
             var emptyPart = VaultDeletionReceipt.PartFor(operation);
-            Assert.Equal(Guid.Empty, VaultDeletionReceipt.Decode(emptyPart, checkpoint.Read(emptyPart)!)?.Vault);
+            Assert.Equal(Guid.Empty, VaultDeletionReceipt.Decode(emptyPart, checkpoint.ReadEntry(LibraryEntryKind.Receipt, emptyPart)!)?.Vault);
             Assert.Equal(emptyFile, File.Exists(vaultPath));
             var unrelated = emptyFile ? vault.Create(source, descriptor, "initialized-later"u8.ToArray()).Version : null;
             EraseProfiles(app, authority.Current.PendingDeletion(target)!);
             app.Send(new FinishDeletingSpace(workspace, window, target, operation));
-            Assert.Null(checkpoint.Read(emptyPart));
+            Assert.Null(checkpoint.ReadEntry(LibraryEntryKind.Receipt, emptyPart));
             if (emptyFile) {
                 Assert.NotNull(unrelated);
                 Assert.Equal(unrelated, Assert.Single(vault.Inventory([source]).Entries).Version);
@@ -478,14 +477,14 @@ public sealed class LoginVaultSpaceDeletionTests {
             Assert.IsType<SaveFailed>(Assert.Throws<Rejected>(() => app.Send(beginning)).Rejection);
             Assert.Equal(before, authority.Revision);
             Assert.Null(authority.Current.PendingDeletion(source));
-            Assert.Null(checkpoint.Read(VaultDeletionReceipt.PartFor(beginning.OperationId)));
+            Assert.Null(checkpoint.ReadEntry(LibraryEntryKind.Receipt, VaultDeletionReceipt.PartFor(beginning.OperationId)));
             busy.Execute("ROLLBACK");
         }
 
         app.Send(beginning);
         Assert.Equal(beginning.OperationId, authority.Current.PendingDeletion(source)?.Id);
         var part = VaultDeletionReceipt.PartFor(beginning.OperationId);
-        var receipt = Assert.IsType<VaultDeletionReceipt>(VaultDeletionReceipt.Decode(part, checkpoint.Read(part)!));
+        var receipt = Assert.IsType<VaultDeletionReceipt>(VaultDeletionReceipt.Decode(part, checkpoint.ReadEntry(LibraryEntryKind.Receipt, part)!));
         Assert.Equal(source, receipt.Space);
         Assert.Equal(successor, receipt.Successor);
     }

@@ -474,7 +474,7 @@ private struct BrowserLayoutEditorPresetButton: View {
     var body: some View {
         Button(action: apply) {
             VStack(spacing: 6) {
-                BrowserLayoutPresetDiagram(layout: offer.layout, space: space)
+                BrowserLayoutEditorStillPicture { BrowserLayoutPresetDiagram(layout: offer.layout, space: space) }
                     .padding(3)
                     .frame(height: height)
                     .crestHoverSurface(cornerRadius: CrestRadius.compact)

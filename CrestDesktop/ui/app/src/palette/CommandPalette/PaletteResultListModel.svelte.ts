@@ -22,11 +22,15 @@ export interface PaletteResultListSource {
 
 /**
  * The palette's results as they scroll: each time the keyboard moves the
- * selection, the list scrolls the selected row into view. Make it during the
- * result list's initialization.
+ * selection or the rows change, the list scrolls the selected row into view.
+ * It opens at its top, as the Mac's `BrowserCommandPaletteResultList` does.
+ * Make it during the result list's initialization.
  */
 export class PaletteResultListModel {
     // #region Variables
+
+    /** Whether the list has shown its first rows, which stay at the top while it grows out of the field. */
+    private hasOpened: boolean;
 
     /** The element the results scroll in. */
     public element: HTMLDivElement | undefined;
@@ -38,14 +42,16 @@ export class PaletteResultListModel {
 
     // #region Constructors
 
-    /** Scrolls `source.list` as `source.model`'s keyboard moves. */
+    /** Scrolls `source.list` as `source.model`'s keyboard moves or its rows change. */
     public constructor(source: PaletteResultListSource) {
         this.element = $state();
+        this.hasOpened = false;
         $effect(() => {
             void source.model.keyboardRevision;
-            void source.model.rows;
+            const { rows } = source.model;
             const native = this.element;
-            untrack(() => source.list.scroll(native));
+            if (this.hasOpened) untrack(() => source.list.scroll(native));
+            else this.hasOpened = !!native && rows.length > 0;
         });
         $effect(() => {
             const contents = this.contents;

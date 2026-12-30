@@ -12,10 +12,18 @@ struct BrowserLayoutComponentColumnSample: View {
     let room: CGSize
     let pieces: BrowserLayoutPieceContext
 
+    private var scale: CGFloat {
+        min(1, room.width / max(size.width, 1), room.height / max(size.height, 1))
+    }
+
+    /// How large the piece shows in the room.
+    var fitted: CGSize {
+        CGSize(width: size.width * scale, height: size.height * scale)
+    }
+
     // MARK: - Actions - Presentation
 
     var body: some View {
-        let scale = min(1, room.width / max(size.width, 1), room.height / max(size.height, 1))
         BrowserLayoutPieceView(
             piece: BrowserLayoutComponentSamples.columnPiece(of: kind), form: .column, context: pieces.lifted
         )
@@ -23,6 +31,6 @@ struct BrowserLayoutComponentColumnSample: View {
         .environment(\.browserLayoutGrid, .standard)
         .frame(width: size.width, height: size.height)
         .scaleEffect(scale)
-        .frame(width: size.width * scale, height: size.height * scale)
+        .frame(width: fitted.width, height: fitted.height)
     }
 }

@@ -133,7 +133,7 @@ export class SidebarWidgetsModel {
     public stepLabel(card: SidebarWidgetCard, index: number): string {
         return TextFormat.shared.format(SidebarChromeLabel.sidebarWidgetChoice.text, [
             index + 1,
-            card.media?.title ?? card.update?.title ?? card.label,
+            card.media?.title ?? card.update?.title ?? card.kind.cardLabel,
         ]);
     }
 

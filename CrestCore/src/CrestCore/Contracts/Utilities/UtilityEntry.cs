@@ -58,11 +58,9 @@ internal sealed class UtilityEntry {
     #region Actions - Building
 
     public static IReadOnlyList<UtilityEntry> FromArchive(SpaceState space) {
-        var counts = space.ArchivedTabs.Where(entry => entry.Closure is not null)
-            .CountBy(entry => entry.Closure!.EventId).ToDictionary();
+        var counts = SyncedTabRestore.Counts(space);
         return [.. space.ArchivedTabs.Where(entry => entry.Tab.Surface != TabSurface.StartPage).Select(entry =>
-            FromArchive(entry, entry.Closure is { } closure && counts[closure.EventId] > 1
-                ? new(closure.EventId, entry.Tab.Id, counts[closure.EventId]) : null))];
+            FromArchive(entry, SyncedTabRestore.Of(entry, counts)))];
     }
 
     private static UtilityEntry FromArchive(ArchivedTabState archived, SyncedTabRestore? restoreGroup) {

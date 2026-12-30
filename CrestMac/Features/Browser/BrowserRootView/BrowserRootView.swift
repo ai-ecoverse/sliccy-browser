@@ -89,11 +89,10 @@ private struct BrowserRootWindowCommands: ViewModifier {
     @Environment(\.layoutDirection) private var layoutDirection
 
     func body(content: Content) -> some View {
-        content.environment(
-            \.browserWindowCommands,
-            BrowserWindowCommands(
-                actions: model.commandActions(windows: windows, layoutDirection: layoutDirection), shortcuts: shortcuts)
-        )
+        let actions = model.commandActions(windows: windows, layoutDirection: layoutDirection)
+        content
+            .environment(\.browserWindowCommands, BrowserWindowCommands(actions: actions, shortcuts: shortcuts))
+            .environment(\.browserCommandRunner, actions)
     }
 }
 

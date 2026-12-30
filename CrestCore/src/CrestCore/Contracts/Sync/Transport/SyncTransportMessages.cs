@@ -13,6 +13,10 @@ public sealed record CloudRecordFieldList(IReadOnlyList<CloudRecordFields> Recor
 /// A merge of downloaded records began as `MergeId`.
 public sealed record CloudMergeBegan(long MergeId) : Change;
 
+/// The session took the records that waited, `Records` of them, leaving out
+/// the ones `SyncRecordsSkipped` counts beside it.
+public sealed record CloudArrivalsTaken(int Records) : Change;
+
 /// The cloud transport's state after the intent that answered it.
 public sealed record CloudTransportChanged(CloudTransportState State) : Change;
 

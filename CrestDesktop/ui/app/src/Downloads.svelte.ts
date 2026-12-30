@@ -147,30 +147,35 @@ export class Downloads {
      * the question asks where to save, or names a free file in that folder,
      * the Downloads folder unless the Space chose another. Its reply
      * goes back to the window's `prompts` for the core to check, even if the
-     * window has changed Spaces. Without a shell the question keeps waiting.
+     * window has changed Spaces. Answers whether the question was this
+     * window's to ask: false while another window's chooser has it. Without a
+     * shell the question keeps waiting.
      */
-    public chooseDestination(prompts: WindowPrompts, question: DestinationQuestion): void {
+    public async chooseDestination(prompts: WindowPrompts, question: DestinationQuestion): Promise<boolean> {
         const shell = this.session.shell;
-        if (!shell) return;
-        const { promptId, surface } = question;
-        const folder = this.folderFor(promptId)?.path ?? null;
-        void shell
-            .downloadDestination(promptId, surface.suggestedFilename, surface.asksWhereToSave, folder)
-            .then((answer) => {
-                if ("taken" in answer) return;
-                prompts.destinationChosen(promptId, answer.path);
-            });
+        if (!shell) return true;
+        const { promptId, spaceId, surface } = question;
+        const folder = this.folderFor(spaceId)?.path ?? null;
+        const answer = await shell.downloadDestination(
+            promptId,
+            surface.suggestedFilename,
+            surface.asksWhereToSave,
+            folder,
+        );
+        if ("taken" in answer) return false;
+        await prompts.destinationChosen(promptId, answer.path);
+        return true;
     }
 
     /**
-     * The folder the Space whose download the prompt `promptId` asks about
-     * chose, as the Mac's `BrowserPlatformDownloadDirectory` resolves it, or
-     * null for the Downloads folder.
+     * The folder the Space `spaceId` names chose, as the Mac's
+     * `BrowserPlatformDownloadDirectory` resolves it, or null for the
+     * Downloads folder.
      */
-    private folderFor(promptId: string): DownloadFolderPath | null {
-        const { state } = this.session.core;
-        const spaceId = state.downloadDestinationPrompts.get(promptId)?.spaceId;
-        const preferences = state.downloadPreferences.find((candidate) => candidate.spaceId === spaceId);
+    private folderFor(spaceId: string): DownloadFolderPath | null {
+        const preferences = this.session.core.state.downloadPreferences.find(
+            (candidate) => candidate.spaceId === spaceId,
+        );
         return DownloadFolderPath.of(preferences?.folder);
     }
 

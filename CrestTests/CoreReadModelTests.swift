@@ -34,7 +34,7 @@ final class CoreReadModelTests: XCTestCase {
             unavailableCommands: [.reloadPage], showsSpaceManager: false, cameForTab: false, pinnedRoom: 0)
         model.update(next)
         XCTAssertEqual(model.value, next)
-        XCTAssertFalse(model.shownTabIDs.contains(value.shownTabs[0].tabID ?? UUID()))
+        XCTAssertFalse(model.showsTab(value.shownTabs[0].tabID ?? UUID(), in: value.shownTabs[0].spaceID))
     }
 
     /// SwiftUI can render while a change is being announced, and a view it
@@ -80,7 +80,7 @@ final class CoreReadModelTests: XCTestCase {
                 store.activateSessionTab(nextPinned.id, in: space.id)
             })
         assertStoredFirst(
-            "ObservedSet", reading: { window.shownTabIDs.contains(pinned.id) },
+            "ObservedSet", reading: { window.showsTab(pinned.id, in: space.id) },
             after: {
                 store.activateSessionTab(pinned.id, in: space.id)
             })
@@ -211,7 +211,7 @@ final class CoreReadModelTests: XCTestCase {
             readers[name] = {
                 _ = space.tabs.model(id)?.value
                 _ = state.favicons.icon(of: id)
-                _ = window.shownTabIDs.contains(id)
+                _ = window.showsTab(id, in: space.id)
             }
         }
 

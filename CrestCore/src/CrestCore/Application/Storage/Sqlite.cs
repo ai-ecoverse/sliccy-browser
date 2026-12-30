@@ -55,6 +55,14 @@ internal static partial class Sqlite {
         return count == 0 || source == null ? [] : new ReadOnlySpan<byte>(source, count).ToArray();
     }
 
+    public static unsafe int ReadBlob(nint blob, Span<byte> buffer, int offset) {
+        fixed (byte* bytes = buffer) return sqlite3_blob_read(blob, bytes, buffer.Length, offset);
+    }
+
+    public static unsafe int WriteBlob(nint blob, ReadOnlySpan<byte> value, int offset) {
+        fixed (byte* bytes = value) return sqlite3_blob_write(blob, bytes, value.Length, offset);
+    }
+
     public static int BindNull(nint statement, int index) => sqlite3_bind_null(statement, index);
 
     public static int BindText(nint statement, int index, string? value) =>
@@ -89,6 +97,12 @@ internal static partial class Sqlite {
 
     [LibraryImport(Library)]
     public static partial int sqlite3_step(nint statement);
+
+    [LibraryImport(Library)]
+    public static partial int sqlite3_reset(nint statement);
+
+    [LibraryImport(Library)]
+    public static partial int sqlite3_column_count(nint statement);
 
     [LibraryImport(Library)]
     public static partial int sqlite3_finalize(nint statement);
@@ -137,6 +151,21 @@ internal static partial class Sqlite {
 
     [LibraryImport(Library)]
     private static partial int sqlite3_column_bytes(nint statement, int column);
+
+    [LibraryImport(Library, StringMarshalling = StringMarshalling.Utf8)]
+    public static partial int sqlite3_blob_open(nint connection, string database, string table, string column, long row, int writes, out nint blob);
+
+    [LibraryImport(Library)]
+    public static partial int sqlite3_blob_bytes(nint blob);
+
+    [LibraryImport(Library)]
+    public static partial int sqlite3_blob_close(nint blob);
+
+    [LibraryImport(Library)]
+    private static unsafe partial int sqlite3_blob_read(nint blob, byte* buffer, int length, int offset);
+
+    [LibraryImport(Library)]
+    private static unsafe partial int sqlite3_blob_write(nint blob, byte* value, int length, int offset);
 
     [LibraryImport(Library)]
     private static partial nint sqlite3_column_text(nint statement, int column);

@@ -56,6 +56,7 @@ struct PinnedTabSelectionButton: View {
                 .drawingGroup()
                 .padding(-plateInset)
                 .browserTabResidency(isLoaded: tab.nativeContent != nil || isLoaded)
+                .modifier(BrowserTabPeekIcon(size: iconSize))
                 .browserIconCustomizationPopover(iconCustomization, arrowEdge: iconPickerArrowEdge)
                 .overlay(alignment: .bottomTrailing) {
                     TabEngineBadge(tabID: tab.id, scale: BrowserSidebarDensity(iconScale).contentScale)

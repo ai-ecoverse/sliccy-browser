@@ -26,7 +26,15 @@ export class TabStatus {
         return audio.audible || audio.playback === MediaPlaybackState.Playing ? TabStatusMark.muted : null;
     });
 
-    public static readonly all: readonly TabStatus[] = [TabStatus.shared, TabStatus.sharing, TabStatus.audio];
+    /** The tab has an open Peek in this window. */
+    public static readonly peek = new TabStatus((tab) => (tab.hasOpenPeek ? TabStatusMark.peek : null));
+
+    public static readonly all: readonly TabStatus[] = [
+        TabStatus.shared,
+        TabStatus.sharing,
+        TabStatus.audio,
+        TabStatus.peek,
+    ];
 
     // #endregion
 

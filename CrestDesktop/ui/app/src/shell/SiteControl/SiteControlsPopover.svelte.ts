@@ -53,7 +53,7 @@ export class SiteControlsPopover {
     /** The waiting request Site Controls last opened for, or null. */
     private request: string | null;
     /** Whether the open Site Controls were opened for a request rather than by the person. */
-    private openedForRequest: boolean;
+    public openedForRequest: boolean;
 
     /** The trigger's gesture and the visible request at its start. */
     private readonly triggerPress = new PointerPress();
@@ -113,8 +113,10 @@ export class SiteControlsPopover {
         });
         $effect(() => {
             const request = this.waiting?.promptId ?? null;
+            // The palette covers the window, so a request waits until it closes.
+            const isCovered = WindowCommands.of(session)?.palette.isOpen ?? false;
             const canOpen = this.source.canOpen;
-            untrack(() => this.follow(request, canOpen));
+            untrack(() => this.follow(isCovered ? null : request, canOpen));
         });
         const requests = SiteControlsRequests.of(session);
         $effect(() => {

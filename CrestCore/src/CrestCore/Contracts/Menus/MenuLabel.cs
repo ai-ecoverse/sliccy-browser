@@ -111,20 +111,22 @@ public sealed class MenuLabel {
     public static readonly MenuLabel CloseSplit = new(name: "closeSplit", text: "Close Split");
 
     // A Space's header and the sidebar's empty area (BrowserSpaceHeaderActionsMenu,
-    // BrowserSidebarBackgroundAction).
+    // SidebarBackgroundMenu).
     public static readonly MenuLabel TidyOpenTabs = new(name: "tidyOpenTabs", text: "Tidy Open Tabs");
     public static readonly MenuLabel PasswordsOffInPrivateBrowsing = new(
         name: "passwordsOffInPrivateBrowsing",
         text: "Passwords Off in Private Browsing");
     public static readonly MenuLabel Passwords = new(name: "passwords", text: "Passwords");
+    public static readonly MenuLabel PrivateBrowsing = new(name: "privateBrowsing", text: "Private Browsing");
+    public static readonly MenuLabel LeavePrivateBrowsing = new(name: "leavePrivateBrowsing", text: "Leave Private Browsing");
+    public static readonly MenuLabel OpenInPrivateBrowsing = new(name: "openInPrivateBrowsing", text: "Open in Private Browsing");
     public static readonly MenuLabel ClosePrivateTabs = new(name: "closePrivateTabs", text: "Close Private Tabs");
     public static readonly MenuLabel Settings = new(name: "settings", text: "Settings");
     public static readonly MenuLabel EditSpace = new(name: "editSpace", text: "Edit Space…");
     public static readonly MenuLabel NewSpace = new(name: "newSpace", text: "New Space…");
     public static readonly MenuLabel NewSubSpace = new(name: "newSubSpace", text: "New Sub-Space");
 
-    // A Space's menus in Settings (BrowserSettingsSpaceMenu, BrowserSettingsSpacePage,
-    // BrowserSpaceGroupMenuItems, BrowserSpaceDeletionMenuItems, BrowserSpaceGroupCrestRow).
+    // A Space's menus in Settings (SpaceSettingsMenu, SpacePageMenu, SpaceGroupCrestMenu).
     public static readonly MenuLabel Rename = new(name: "rename", text: "Rename");
     public static readonly MenuLabel EditCrest = new(name: "editCrest", text: "Edit Crest…");
     public static readonly MenuLabel MoveUp = new(name: "moveUp", text: "Move Up");
@@ -176,7 +178,7 @@ public sealed class MenuLabel {
     public static readonly MenuLabel ViewOnChromeWebStore = new(name: "viewOnChromeWebStore", text: "View on Chrome Web Store");
     public static readonly MenuLabel RemoveExtension = new(name: "removeExtension", text: "Remove Extension…");
 
-    // The menu bar's own rows (BrowserMacMenuBar, BrowserMacApplicationAction).
+    // The menu bar's own rows (AppMenuAction, StandardMenuAction).
     public static readonly MenuLabel AboutCrest = new(name: "aboutCrest", text: "About Crest");
     public static readonly MenuLabel CheckForUpdates = new(name: "checkForUpdates", text: "Check for Updates…");
     public static readonly MenuLabel SettingsEllipsis = new(name: "settingsEllipsis", text: "Settings…");
@@ -230,8 +232,20 @@ public sealed class MenuLabel {
     public static readonly MenuLabel ExcludeWebsite = new(name: "excludeWebsite", text: "Exclude %@");
     public static readonly MenuLabel RemoveHistoryEntry = new(name: "removeHistoryEntry", text: "Remove from History");
     public static readonly MenuLabel RemoveArchivedTab = new(name: "removeArchivedTab", text: "Remove from Archive");
+    public static readonly MenuLabel RestoreSyncedTabs = new(name: "restoreSyncedTabs", text: "Restore All %lld Tabs from This Sync");
 
     public static readonly MenuLabel PinnedTabsIsFull = new(name: "pinnedTabsIsFull", text: "Pinned Tabs Is Full");
+
+    // What a command that turns something on or off does now.
+    public static readonly MenuLabel ShowReader = new(name: "showReader", text: "Show Reader");
+    public static readonly MenuLabel HideReader = new(name: "hideReader", text: "Hide Reader");
+    public static readonly MenuLabel ShowDeveloperToolbar = new(name: "showDeveloperToolbar", text: "Show Developer Toolbar");
+    public static readonly MenuLabel HideDeveloperToolbar = new(name: "hideDeveloperToolbar", text: "Hide Developer Toolbar");
+    public static readonly MenuLabel HideSidebar = new(name: "hideSidebar", text: "Hide Sidebar");
+    public static readonly MenuLabel ShowSidebar = new(name: "showSidebar", text: "Show Sidebar");
+    public static readonly MenuLabel DockSidebar = new(name: "dockSidebar", text: "Dock Sidebar");
+    public static readonly MenuLabel TurnOffBlockingOn = new(name: "turnOffBlockingOn", text: "Turn Off Blocking on %@");
+    public static readonly MenuLabel TurnOnBlockingOn = new(name: "turnOnBlockingOn", text: "Turn On Blocking on %@");
 
     // What a notice that offers Undo says went to the Archive.
     public static readonly MenuLabel TabsCleared = new(name: "tabsCleared", text: "Tabs Cleared");
@@ -247,6 +261,7 @@ public sealed class MenuLabel {
         name: "selectTabs",
         text: "Select tabs",
         textComment: "The title over the tabs of a Space while the person selects some and none is selected yet.");
+    public static readonly MenuLabel StartSelectingTabs = new(name: "startSelectingTabs", text: "Select Tabs");
     public static readonly MenuLabel Save = new(name: "save", text: "Save");
     public static readonly MenuLabel Group = new(
         name: "group",
@@ -258,6 +273,13 @@ public sealed class MenuLabel {
         textComment: "A button whose menu moves the selected tabs to another Space.");
     public static readonly MenuLabel Archive = new(name: "archive", text: "Archive");
     public static readonly MenuLabel More = new(name: "more", text: "More");
+
+    // The developer toolbar's menus.
+    public static readonly MenuLabel CaptureWindow = new(name: "captureWindow", text: "Capture Window");
+    public static readonly MenuLabel ViewportWithSize = new(
+        name: "viewportWithSize",
+        text: "%@ — %@",
+        textComment: "A viewport preview in a menu: its name, then its width and height in pixels.");
 
     public static IReadOnlyList<MenuLabel> All { get; } = [
         StopSharing, CopyLinkUrl, PinTab, PinTabs, TabsSelected, DeleteSpace,
@@ -272,7 +294,7 @@ public sealed class MenuLabel {
         CombineInSplitView, SeparateSelectedSplits, KeepPagesLoaded, StopKeepingPagesLoaded, DuplicateTabs, UnloadPages,
         ArchiveSelectedTabs, DeleteTabs, DeselectAll,
         RenameSplitView, ChangeColor, SeparateAllTabs, CloseSplit,
-        TidyOpenTabs, PasswordsOffInPrivateBrowsing, Passwords, ClosePrivateTabs, Settings, EditSpace, NewSpace, NewSubSpace,
+        TidyOpenTabs, PasswordsOffInPrivateBrowsing, Passwords, PrivateBrowsing, LeavePrivateBrowsing, OpenInPrivateBrowsing, ClosePrivateTabs, Settings, EditSpace, NewSpace, NewSubSpace,
         Rename, EditCrest, MoveUp, MoveDown, SeparateFromSpace, MakeSubSpaceOf, LockSpace, DeleteSpaceAndSubSpaces,
         ResetAppearance, ArtworkCredits,
         ClearShortcut, ResetToDefault, WhenWebsiteUsesTheseKeys,
@@ -288,7 +310,9 @@ public sealed class MenuLabel {
         ExitFullScreen, Window, Minimize, Maximize, Restore, BringAllToFront, QuitCrest, Spelling, CheckSpellingWhileTyping,
         OnlyWebsite, ExcludeWebsite, RemoveHistoryEntry, RemoveArchivedTab, PinnedTabsIsFull, ChangeOneNumber, RepeatWhileHeld,
         TabsCleared, TabArchived, TabsArchived, GroupArchived, FolderArchived,
-        Select, SelectTabs, Save, Group, Move, Archive, More
+        Select, SelectTabs, Save, Group, Move, Archive, More,
+        ShowReader, HideReader, ShowDeveloperToolbar, HideDeveloperToolbar, HideSidebar, ShowSidebar, DockSidebar, TurnOffBlockingOn, TurnOnBlockingOn,
+        StartSelectingTabs, RestoreSyncedTabs, CaptureWindow, ViewportWithSize
     ];
 
     #endregion

@@ -13,9 +13,9 @@ struct BrowserQuickWindowContent: View {
             {
                 BrowserSpaceAccessView(
                     space: space,
-                    spaces: model.availableSpaceModels,
                     accessController: spaceAccess,
-                    selectSpace: selectLockedSpace
+                    otherSpaces: BrowserTransientSpaceMenuRows(
+                        browser: model.browser, select: { model.selectSpace($0) })
                 )
             } else if model.spaceModel != nil {
                 BrowserQuickWindowUnlockedContent(
@@ -36,11 +36,5 @@ struct BrowserQuickWindowContent: View {
                 }
             }
         }
-    }
-
-    private func selectLockedSpace(
-        _ assignment: BrowserSpaceRuntimeAssignment
-    ) {
-        model.selectSpace(assignment)
     }
 }

@@ -47,14 +47,10 @@ final class BrowserManualSetupModel {
         return space(addedID)?.spaceID
     }
 
-    /// Takes the new Space `spaceID` out of the setup.
-    func removeSpace(_ spaceID: UUID) {
-        send(RemoveSetupSpace(spaceID: spaceID))
-    }
-
-    /// Moves `spaceID` to where `targetID` is in the setup's order.
-    func moveSpace(_ spaceID: UUID, to targetID: UUID) {
-        send(MoveSetupSpace(spaceID: spaceID, targetSpaceID: targetID))
+    /// The menu that moves the Space `spaceID` among the setup's or takes it
+    /// out, or nil before the setup starts.
+    func menu(of spaceID: UUID) -> SetupSpaceMenu? {
+        draft.map { SetupSpaceMenu(workspaceID: $0.workspaceID, spaceID: spaceID) }
     }
 
     /// The setup's Space `spaceID`, or nil when the setup no longer holds it.

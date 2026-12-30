@@ -5,6 +5,9 @@ struct BrowserPeekOverlay: View {
     let layoutDirection: LayoutDirection
     let spaceAccess: BrowserSpaceAccessController
     let frameInsets: EdgeInsets
+    /// How far down a top bar that hides comes out over the page, which the
+    /// card stands clear of.
+    let reservedTopHeight: CGFloat
 
     @State private var model: BrowserPeekModel
 
@@ -16,12 +19,14 @@ struct BrowserPeekOverlay: View {
         reservedLeadingWidth: CGFloat,
         layoutDirection: LayoutDirection,
         spaceAccess: BrowserSpaceAccessController,
-        frameInsets: EdgeInsets
+        frameInsets: EdgeInsets,
+        reservedTopHeight: CGFloat = 0
     ) {
         self.reservedLeadingWidth = reservedLeadingWidth
         self.layoutDirection = layoutDirection
         self.spaceAccess = spaceAccess
         self.frameInsets = frameInsets
+        self.reservedTopHeight = reservedTopHeight
         _model = State(
             initialValue: BrowserPeekModel(
                 request: request,
@@ -38,12 +43,14 @@ struct BrowserPeekOverlay: View {
         reservedLeadingWidth: CGFloat,
         layoutDirection: LayoutDirection,
         spaceAccess: BrowserSpaceAccessController,
-        frameInsets: EdgeInsets
+        frameInsets: EdgeInsets,
+        reservedTopHeight: CGFloat = 0
     ) {
         self.reservedLeadingWidth = reservedLeadingWidth
         self.layoutDirection = layoutDirection
         self.spaceAccess = spaceAccess
         self.frameInsets = frameInsets
+        self.reservedTopHeight = reservedTopHeight
         _model = State(initialValue: model)
     }
 
@@ -51,7 +58,7 @@ struct BrowserPeekOverlay: View {
         BrowserTransientOverlayContent(
             requestID: model.request.id,
             space: model.spaceModel,
-            spaces: model.availableSpaceModels,
+            browser: model.browser,
             spaceAccess: spaceAccess,
             unavailableSpacePresentation: BrowserPeekVocabulary.unavailableSpace,
             selectSpace: model.selectLockedSpace,
@@ -61,7 +68,8 @@ struct BrowserPeekOverlay: View {
                 model: model,
                 reservedLeadingWidth: reservedLeadingWidth,
                 layoutDirection: layoutDirection,
-                frameInsets: frameInsets
+                frameInsets: frameInsets,
+                reservedTopHeight: reservedTopHeight
             )
         }
         .onChange(of: sourceIsLocked, initial: true) { _, isLocked in

@@ -74,7 +74,7 @@ export class UtilityRowView implements UtilityListRowVisitor<UtilityView> {
             row,
             session: this.session,
             downloads: this.downloads,
-            menus: new DownloadRowMenus(this.session, this.space, this.menus),
+            menus: new DownloadRowMenus(this.session, this.space, this.menus, this.list),
         });
     }
 

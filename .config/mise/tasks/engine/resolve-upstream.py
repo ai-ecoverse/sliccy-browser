@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-#MISE description="CI: decide what a Chromium maintenance run does on the build Mac"
+#MISE description="CI: decide what a Chromium maintenance run does"
 #MISE hide=true
 #MISE raw_args=true
-"""Decide what a run of the Chromium maintenance workflow does on the build Mac.
+"""Decide what a run of the Chromium maintenance workflow does.
 
 Reads the integration branch's pinned release, chromiumdash's stable releases
 and Google's release notes, and writes the run's operation to GITHUB_OUTPUT:
@@ -69,7 +69,7 @@ def resolve(*, event, operation, requested, allow_major, upstream_enabled, build
                              "run operation=preflight to check its patches")
     if (operation != "check" or preflight) and not build_enabled:
         if not scheduled:
-            raise SystemExit("Set CHROMIUM_CI_ENABLED=true after configuring the build Mac")
+            raise SystemExit("Set CHROMIUM_CI_ENABLED=true to allow engine builds")
         operation, preflight = "check", ""
     major = bool(version) and release_version(version)[0] != pinned
     for field in ("candidate", "latest", "earlyStable"):

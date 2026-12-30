@@ -14,6 +14,7 @@ import { FollowedStore } from "../../core/FollowedStore";
 import { ExtensionStore } from "../../ExtensionStore";
 import type { Session } from "../../Session";
 import { SpaceAccess } from "../../spaces/SpaceAccess";
+import { ExtensionPopupHold } from "./ExtensionPopupHold";
 
 // #region Types
 
@@ -91,12 +92,8 @@ export class WindowExtensionPopups {
         if (!this.isCurrent(space, pageId)) return;
         if (step.closesPopup) await shell.closeExtensionPopup();
         if (step.extensionId) {
-            await shell.runExtension(
-                step.extensionId,
-                pageId,
-                this.anchor(space.id, step.extensionId),
-                space.profileId,
-            );
+            const popup = new ExtensionPopupHold(shell, step.extensionId);
+            await popup.run(pageId, this.anchor(space.id, step.extensionId), space.profileId);
         }
     }
 

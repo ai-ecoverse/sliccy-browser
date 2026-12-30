@@ -55,9 +55,11 @@ import {
     type SpaceSettingsChanged,
     type SplitGroupsChanged,
     type SplitGroupState,
+    type TabFaviconAssigned,
     type TabsChanged,
     type TabState,
     type TransientPageClosed,
+    type TransientPageIconFound,
     type TransientPagePromoted,
     type WebsiteDataRead,
     type WindowChanged,
@@ -341,7 +343,22 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.pages.delete(change.pageId);
         this.state.adoptedWindows.delete(change.pageId);
         this.state.closedTransientPages.delete(change.pageId);
+        this.state.pageIcons.delete(change.pageId);
         this.state.promotedTransientPages.delete(change.pageId);
+    }
+
+    /** Records that the engine holds an icon, or a sharper one, for a transient page. */
+    public transientPageIconFound(change: TransientPageIconFound): void {
+        this.countIcon(change.pageId);
+    }
+
+    /** Records that a tab takes the icon its page's engine now holds, which may be another one for the same address. */
+    public tabFaviconAssigned(change: TabFaviconAssigned): void {
+        if (change.adopts && change.pageId !== null) this.countIcon(change.pageId);
+    }
+
+    private countIcon(pageId: string): void {
+        this.state.pageIcons.set(pageId, (this.state.pageIcons.get(pageId) ?? 0) + 1);
     }
 
     /** Records a transient page closed by its page or engine. */
@@ -560,6 +577,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public agentSessionsChanged(): void {}
     public closePageAsked(): void {}
     public closeReady(): void {}
+    public cloudArrivalsTaken(): void {}
     public cloudMergeBegan(): void {}
     public cloudSyncAdvanced(): void {}
     public cloudTransportChanged(): void {}
@@ -592,7 +610,6 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public syncRecordsSkipped(): void {}
     public syncStagingFailed(): void {}
     public tabCopied(): void {}
-    public tabFaviconAssigned(): void {}
     public tabPagePutAway(): void {}
     /** Windows never hears it: its core releases closed tabs' pages itself. */
     public tabPagesDismissed(): void {}

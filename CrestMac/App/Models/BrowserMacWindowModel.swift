@@ -17,6 +17,8 @@ final class BrowserMacWindowModel {
     /// asked for asks the pages its engine opened there, which close with the
     /// extension's window.
     let closeGate: BrowserWindowCloseGate
+    /// Does what the core asks of the window, from the moment it opens.
+    @ObservationIgnored private(set) var performer: BrowserMacActionPerformer?
     @ObservationIgnored weak var window: NSWindow?
     @ObservationIgnored var tearOffPlacement: BrowserMacTabTearOffPlacement?
 
@@ -38,14 +40,21 @@ final class BrowserMacWindowModel {
             if let closing = extensionPages?.closingRequest() { return closing }
             return PrepareToCloseWindows(requestID: UUID(), windowIDs: [windowID])
         }
-        let chrome = BrowserChromeState(sidebarIsPresented: windowState.sidebarIsPresented ?? true)
-        self.chrome = chrome
-        browser.core.follow(PlatformActionRequested.self, owner: chrome) { [weak chrome, weak browser] in
-            guard case .showSpaceForShortcut = $0.action, let windowID = $0.windowID,
-                browser?.isOpen(as: windowID) == true
-            else { return }
-            chrome?.requestSpaceShortcutSidebar()
-        }
+        chrome = BrowserChromeState(sidebarIsPresented: windowState.sidebarIsPresented ?? true)
+    }
+}
+
+// MARK: - Actions
+
+extension BrowserMacWindowModel {
+    /// Has the window do what the core asks of it, opening others among
+    /// `windows`.
+    func takeRequests(in windows: BrowserMacWindows, spaceAccess: BrowserSpaceAccessController) {
+        guard performer == nil else { return }
+        let performer = BrowserMacActionPerformer(
+            browser: browser, pages: pages, chrome: chrome, windows: windows, spaceAccess: spaceAccess)
+        performer.follow()
+        self.performer = performer
     }
 }
 

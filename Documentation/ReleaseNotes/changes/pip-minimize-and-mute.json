@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "pip-minimize-and-pause-on-close-setting",
+      "category": "new",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Picture in Picture now includes a minimize button to hide the floating player while keeping playback running in its tab, along with a General setting to choose whether closing Picture in Picture pauses the video. Thanks to HC (@hcbille)."
+    },
+    {
+      "id": "pip-mute-button",
+      "category": "new",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Picture in Picture now includes a mute button synced with the source tab's audio state. Thanks to HC (@hcbille)."
+    }
+  ]
+}

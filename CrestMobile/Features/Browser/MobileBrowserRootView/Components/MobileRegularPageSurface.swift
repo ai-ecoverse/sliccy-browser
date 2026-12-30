@@ -121,6 +121,7 @@ struct MobileRegularPageSurface: View {
                     showSwipedTab: showSwipedTab,
                     compactTransitionEnded: compactTransitionEnded
                 )
+                .clearsWindowButtons()
             )
             .overlay {
                 MobileRegularPageSwipeBorder(adjoinsSidebar: adjoinsSidebar, page: model.selectedPage)

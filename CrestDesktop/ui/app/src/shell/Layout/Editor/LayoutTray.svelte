@@ -2,6 +2,7 @@
     import type { LayoutFrame } from "@crest/contracts";
 
     import { Button, Segmented } from "../../../settings/controls";
+    import SymbolIcon from "../../../SymbolIcon.svelte";
     import ChromeButton from "../../ChromeButton.svelte";
     import type { LayoutEditorSession } from "./LayoutEditorSession.svelte";
     import { LayoutEditorText } from "./LayoutEditorText";
@@ -32,8 +33,12 @@
         <h2>{LayoutEditorText.title}</h2>
         {#if editor.confirmsReset}
             <span class="layout-tray-question">{LayoutEditorText.resetQuestion}</span>
-            <Button onClick={() => (editor.confirmsReset = false)}>{LayoutEditorText.cancel}</Button>
-            <Button destructive onClick={() => editor.reset()}>{LayoutEditorText.reset}</Button>
+            <Button classes="crest-capsule-button secondary" onClick={() => (editor.confirmsReset = false)}>
+                {LayoutEditorText.cancel}
+            </Button>
+            <Button classes="crest-capsule-button danger" onClick={() => editor.reset()}>
+                {LayoutEditorText.reset}
+            </Button>
         {:else}
             <ChromeButton
                 symbol="arrow.uturn.backward"
@@ -48,13 +53,16 @@
                 onClick={() => editor.redo()}
             />
             <Button
+                classes="crest-capsule-button secondary layout-tray-reset"
+                label={LayoutEditorText.defaultLayout}
                 disabled={!editor.history.canReset || !editor.takesChanges}
                 onClick={() => (editor.confirmsReset = true)}
             >
-                {LayoutEditorText.defaultLayout}
+                <span>{LayoutEditorText.defaultLayout}</span>
+                <SymbolIcon name="arrow.counterclockwise" size={16} />
             </Button>
         {/if}
-        <Button classes="layout-tray-done" onClick={() => editor.done()}>{LayoutEditorText.done}</Button>
+        <Button classes="crest-capsule-button primary" onClick={() => editor.done()}>{LayoutEditorText.done}</Button>
     </header>
     {#if !editor.takesChanges}
         <p class="layout-tray-closed">

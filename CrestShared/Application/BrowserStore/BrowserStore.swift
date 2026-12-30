@@ -30,6 +30,10 @@ final class BrowserStore {
     @ObservationIgnored let linkPreferences: BrowserLinkPreferenceStore
     @ObservationIgnored weak var interactionObserver: (any BrowserStoreInteractionObserving)?
     @ObservationIgnored weak var tabCopying: (any BrowserTabCopying)?
+    /// Whether a performer does what the core asks of this window, as every
+    /// window a person browses in has one. A preview's store has none, so its
+    /// menus do what they can themselves.
+    @ObservationIgnored var hasActionPerformer = false
     /// What this window showed when it last read the core, which it keeps
     /// showing once the core no longer has it open.
     @ObservationIgnored private var lastWindow: WindowState
@@ -164,40 +168,18 @@ final class BrowserStore {
                     selectedSpaceID != shown
                 })
         else { return nil }
-        spaceStep = BrowserSpaceStep(origin: shown, destination: selectedSpaceID, direction: direction)
-        tabMultiSelection.clear()
+        followSpaceMove(from: shown, direction: direction)
         return selectedSpaceID
     }
 
-    /// Shows the tab one stop from this window's in the order its sidebar
-    /// shows them, wrapping, and answers it; nil when the core showed no other.
-    @discardableResult
-    func selectAdjacentTab(_ direction: AdjacentDirection) -> UUID? {
-        let shown = shownTab?.id
-        guard
-            sendWindowIntent(
-                ShowAdjacentTab(windowID: windowID, direction: direction),
-                requiresChange: {
-                    shownTab?.id != nil && shownTab?.id != shown
-                })
-        else { return nil }
-        return shownTab?.id
-    }
-
-    /// Shows the tab of this window's Space used most recently other than the
-    /// one it shows, which the core chooses. False when there is none.
-    @discardableResult
-    func showMostRecentTab() -> Bool {
-        let shown = shownTab?.id
-        return sendWindowIntent(ShowMostRecentTab(windowID: windowID), requiresChange: { shownTab?.id != shown })
-    }
-
-    /// Shows the tab of this window's Space used least recently, which the
-    /// core chooses. False when there is none.
-    @discardableResult
-    func showLeastRecentTab() -> Bool {
-        let shown = shownTab?.id
-        return sendWindowIntent(ShowLeastRecentTab(windowID: windowID), requiresChange: { shownTab?.id != shown })
+    /// Notes that the window moved from the Space `origin` to the one it shows
+    /// now, one step in `direction` where it was a step, which its pager
+    /// slides the same way. A selection belongs to the Space it was made in.
+    func followSpaceMove(from origin: UUID, direction: AdjacentDirection?) {
+        if let direction {
+            spaceStep = BrowserSpaceStep(origin: origin, destination: selectedSpaceID, direction: direction)
+        }
+        tabMultiSelection.clear()
     }
 
     /// This window's tabs and splits from the one it shows to the one used
@@ -231,13 +213,6 @@ final class BrowserStore {
     func activateSessionTab(_ id: UUID, in spaceID: UUID) -> Bool {
         guard !isDeleting(spaceID), spaceModel(spaceID)?.shownTab(id) != nil else { return false }
         return sendWindowIntent(ShowTab(windowID: windowID, spaceID: spaceID, tabID: id))
-    }
-
-    /// Shows a tab a person chose away from its row, as by its number, and has
-    /// the sidebar bring the row into view.
-    func revealTab(_ id: UUID, in spaceID: UUID) {
-        guard !isDeleting(spaceID), spaceModel(spaceID)?.shownTab(id) != nil else { return }
-        sendWindowIntent(RevealTab(windowID: windowID, spaceID: spaceID, tabID: id))
     }
 
     /// Stops showing a tab the session keeps: the window returns to the tab it

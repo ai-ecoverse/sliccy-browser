@@ -12,6 +12,9 @@ export class WindowFrameState {
 
     private static readonly frameReaders = new WeakMap<ShellTransport, () => ShellFrame>();
 
+    /** The maximize buttons each window draws, the one drawn last at the end. */
+    private static readonly maximizeButtons = new WeakMap<ShellTransport, HTMLButtonElement[]>();
+
     /** Windows' own caption glyphs (Segoe Fluent Icons / Segoe MDL2 Assets). */
     public static readonly glyphs = {
         minimize: "\ue921",
@@ -96,11 +99,18 @@ export class WindowFrameState {
         return frame.maximized || frame.fullscreen;
     }
 
-    /** Keeps the host's maximize hit target aligned with the drawn button. */
+    /**
+     * Keeps the host's maximize hit target aligned with the button drawn last. A button that goes hands the target back
+     * to one still drawn, as Setup's does to the window that opened beneath it.
+     */
     public followMaximize(button: HTMLButtonElement): () => void {
         const shell = this.readShell();
+        const drawn = WindowFrameState.maximizeButtons.get(shell) ?? [];
+        WindowFrameState.maximizeButtons.set(shell, drawn);
+        drawn.push(button);
         const report = (): void => {
-            void shell.maximizeButtonBounds(button.getBoundingClientRect()).catch(() => undefined);
+            const bounds = drawn.at(-1)?.getBoundingClientRect() ?? null;
+            void shell.maximizeButtonBounds(bounds).catch(() => undefined);
         };
         const size = new ResizeObserver(report);
         size.observe(button);
@@ -108,7 +118,8 @@ export class WindowFrameState {
         return (): void => {
             size.disconnect();
             window.removeEventListener("resize", report);
-            void shell.maximizeButtonBounds(null).catch(() => undefined);
+            drawn.splice(drawn.indexOf(button), 1);
+            report();
         };
     }
 

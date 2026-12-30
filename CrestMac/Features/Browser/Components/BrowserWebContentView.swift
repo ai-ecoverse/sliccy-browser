@@ -50,7 +50,8 @@ struct BrowserWebContentView: View {
                 if page.isDeveloperModeEnabled {
                     BrowserDeveloperToolbar(
                         page: page, browser: browser, pages: pages,
-                        permissionCenter: pages.permissionCenter
+                        permissionCenter: pages.permissionCenter,
+                        windowID: isQuickWindowPage ? nil : browser.windowID
                     )
                 }
             }

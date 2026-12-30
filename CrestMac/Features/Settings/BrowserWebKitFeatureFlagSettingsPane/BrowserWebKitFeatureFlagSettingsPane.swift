@@ -145,7 +145,7 @@ private struct BrowserWebKitPerformanceSettings: View {
     private func control(_ row: SettingsRow) -> some View {
         BrowserSettingsControlView(
             row: row, presenter: presenter,
-            surfaces: BrowserSettingsSurfaceViews(previewSpace: nil, widgetRuntime: nil),
+            surfaces: BrowserSettingsSurfaceViews(previewSpace: nil),
             openDestination: { _ in }, openSpace: nil
         )
     }

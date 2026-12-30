@@ -34,6 +34,10 @@ export class LayoutButtonRun {
     private readonly source: LayoutButtonRunSource;
     private isPointedAt = $state(false);
     private holdsFocus = $state(false);
+
+    /** Whether the keyboard's focus is in the run now, which `holdsFocus` follows. */
+    private isFocused = false;
+
     private out: ReadonlySet<string> = $state.raw(new Set());
 
     /** The buttons that would be out now. */
@@ -94,10 +98,20 @@ export class LayoutButtonRun {
             const options = { signal: listening.signal };
             element.addEventListener("pointerenter", () => (this.isPointedAt = true), options);
             element.addEventListener("pointerleave", () => (this.isPointedAt = false), options);
-            element.addEventListener("focusin", () => (this.holdsFocus = true), options);
-            element.addEventListener("focusout", () => (this.holdsFocus = false), options);
+            element.addEventListener("focusin", () => this.follow(true), options);
+            element.addEventListener("focusout", () => this.follow(false), options);
             return () => listening.abort();
         };
+    }
+
+    /**
+     * Takes the focus's coming or going once the browser is done with it. A
+     * focused button that a new layout removes loses its focus in the middle
+     * of Svelte's update, where no state may change.
+     */
+    private follow(isFocused: boolean): void {
+        this.isFocused = isFocused;
+        queueMicrotask(() => (this.holdsFocus = this.isFocused));
     }
 
     // #endregion

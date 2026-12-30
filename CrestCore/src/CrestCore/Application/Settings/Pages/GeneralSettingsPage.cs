@@ -28,12 +28,14 @@ internal sealed class GeneralSettingsPage() : SettingsPageDescription(Sections) 
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [
         new(SettingsSection.DefaultBrowser, [new SurfaceRowDescription(SettingsItem.DefaultBrowser, SettingsSurface.DefaultBrowser)]),
         new(SettingsSection.Startup, [
+            new SwitchRowDescription(SettingsItem.ReopensLoadedTabs, AppPreferenceSwitch.ReopensLoadedTabs),
+            // A launch that reopens the tabs returns to the one the person was on.
             new MenuChoiceRowDescription<StartupBehavior>(SettingsItem.StartupBehavior,
                 options: _ => [StartupBehavior.LastActiveTab, StartupBehavior.ShowStartPage],
                 isSelected: (context, behavior) => context.Preferences.Startup == behavior,
                 title: behavior => new SettingsStartupBehaviorText(behavior),
                 choosing: (context, behavior) => new ChooseStartupBehavior(context.PreferencesWorkspaceId, behavior),
-                offered: context => !context.Platform.SupportsStartingOnNewTab),
+                offered: context => !context.Platform.SupportsStartingOnNewTab && !context.Preferences.ReopensLoadedTabs),
             new SwitchRowDescription(SettingsItem.StartsOnNewTab,
                 isOn: context => context.Preferences.Startup.OpensNewTab,
                 setting: (context, on) => new ChooseStartupBehavior(context.PreferencesWorkspaceId,
@@ -79,7 +81,9 @@ internal sealed class GeneralSettingsPage() : SettingsPageDescription(Sections) 
             new SwitchRowDescription(SettingsItem.FloatsVideoOnDesktopSwitch, AppPreferenceSwitch.FloatsVideoOnDesktopSwitch,
                 offered: CustomPictureInPicture),
             new SwitchRowDescription(SettingsItem.FloatsMutedVideo, AppPreferenceSwitch.FloatsMutedVideo),
-            new SwitchRowDescription(SettingsItem.RedocksVideoOnFocus, AppPreferenceSwitch.RedocksVideoOnFocus)
+            new SwitchRowDescription(SettingsItem.RedocksVideoOnFocus, AppPreferenceSwitch.RedocksVideoOnFocus),
+            new SwitchRowDescription(SettingsItem.PausesVideoOnPictureInPictureClose,
+                AppPreferenceSwitch.PausesVideoOnPictureInPictureClose, offered: CustomPictureInPicture)
         ], offered: context => context.Platform.Pages.SupportsAutomaticPictureInPicture),
         new(SettingsSection.Developer, [
             new SwitchRowDescription(SettingsItem.AutomaticallyShowsDeveloperToolbar, AppPreferenceSwitch.AutomaticallyShowsDeveloperToolbar)

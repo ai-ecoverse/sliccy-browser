@@ -7,7 +7,7 @@ struct MobileLayoutMoreButton: View {
     let pieces: [LayoutPiece]
     let context: MobileLayoutPieceContext
 
-    @Environment(\.mobileBrowserCommandContext) private var commands
+    @Environment(\.mobileCommands) private var commands
     @State private var showsSiteControls = false
     /// Where the button lies in the window, which a share sheet its menu or
     /// Site Controls open points at.

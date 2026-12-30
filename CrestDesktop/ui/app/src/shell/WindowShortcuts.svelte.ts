@@ -254,7 +254,7 @@ export class WindowShortcuts {
     }
 
     /** Whether `element` takes typing: a text field, a text area or editable content. */
-    private static editsText(element: Element | null): boolean {
+    public static editsText(element: Element | null): boolean {
         if (element instanceof HTMLInputElement) return !WindowShortcuts.untypedInputs.has(element.type);
         return element instanceof HTMLTextAreaElement || (element instanceof HTMLElement && element.isContentEditable);
     }

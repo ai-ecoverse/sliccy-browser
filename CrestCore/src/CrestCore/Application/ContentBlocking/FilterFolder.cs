@@ -77,8 +77,18 @@ internal sealed class FilterFolder(string? storageDirectory) {
         }
     }
 
-    internal void KeepRuleList(string identifier, string source) =>
-        Write(RuleListPath(identifier), Encoding.UTF8.GetBytes(source), source);
+    /// Keeps the source `write` writes, in UTF-8, as the compiled list
+    /// `identifier`.
+    internal void KeepRuleList(string identifier, Action<Stream> write) {
+        string path = RuleListPath(identifier);
+        if (root is not null) {
+            WriteAtomically(path, write);
+            return;
+        }
+        using var source = new MemoryStream();
+        write(source);
+        lock (gate) held[path] = Encoding.UTF8.GetString(source.GetBuffer(), 0, (int)source.Length);
+    }
 
     /// The compiled lists an earlier launch stored for `key`, each named by
     /// `identifier`, or null unless every one is still there.
@@ -204,11 +214,13 @@ internal sealed class FilterFolder(string? storageDirectory) {
         lock (gate) held[path] = text;
     }
 
-    private static void WriteAtomically(string path, byte[] bytes) {
+    private static void WriteAtomically(string path, byte[] bytes) => WriteAtomically(path, file => file.Write(bytes));
+
+    private static void WriteAtomically(string path, Action<Stream> write) {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string pending = path + ".pending";
         try {
-            File.WriteAllBytes(pending, bytes);
+            using (var file = File.Create(pending)) write(file);
             File.Move(pending, path, overwrite: true);
         } catch (Exception error) when (IsDeviceFailure(error)) {
             // A part-written file would only take room the device may lack.

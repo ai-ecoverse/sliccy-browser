@@ -40,6 +40,25 @@ final class BrowserPeekModelTests: XCTestCase {
         XCTAssertEqual(coordinator.peekRequests.map(\.spaceID), [child.id])
     }
 
+    /// A long press or a link drag makes the page before the Peek is let go,
+    /// and an icon found that early is announced only once.
+    func testAnIconFoundBeforeThePeekIsLetGoShowsOnItsTab() throws {
+        let coordinator = BrowserTransientBrowsingCoordinator()
+        let assignment = BrowserSpaceRuntimeAssignment(spaceID: UUID(), profileID: UUID())
+        let request = BrowserPeekRequest(
+            url: try XCTUnwrap(URL(string: "https://peeked.example")), sourceTabID: UUID(), sourceTitle: "Source",
+            spaceAssignment: assignment)
+        let tab = BrowserTabRuntimeAssignment(tabID: request.sourceTabID, in: assignment)
+        let icon = FaviconAssets.Image(Data([1, 2, 3]))
+
+        coordinator.stagePeek(request)
+        coordinator.showIcon(icon, for: request)
+        XCTAssertNil(coordinator.tabPeek(for: tab))
+
+        coordinator.commitPeek(request)
+        XCTAssertEqual(coordinator.tabPeek(for: tab)?.icon, icon)
+    }
+
     func testCrossSpacePromotionRebuildsUnderTheDestinationProfile() throws {
         let context = try makeContext()
         context.model.preparePage(isActive: true)

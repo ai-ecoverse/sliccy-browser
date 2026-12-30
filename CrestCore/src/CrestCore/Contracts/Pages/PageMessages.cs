@@ -104,6 +104,11 @@ public sealed record SiteZoomChanged(Guid ProfileId, string Host, double? Factor
 /// nothing of it, and lets the page go.
 public sealed record TransientPageClosed(Guid PageId, Guid WorkspaceId) : Change;
 
+/// The engine found an icon for the document the Quick Window's or Peek's
+/// page `PageId` names shows, or a sharper one. Whatever shows the page, such
+/// as the tab a Peek opened from, wears the image the page's engine holds.
+public sealed record TransientPageIconFound(Guid PageId, Guid WorkspaceId) : Change;
+
 #endregion
 
 #region Rejections - Pages

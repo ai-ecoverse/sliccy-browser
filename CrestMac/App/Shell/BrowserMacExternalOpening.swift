@@ -51,9 +51,9 @@ final class BrowserMacExternalOpening {
     func openLink(_ url: URL, from source: BrowserQuickWindowSourceApp?) async -> Bool {
         guard let destination = await destination(for: url) else { return false }
         if destination.placement.opensQuickWindow {
-            // Crest came forward with every window for the link, over the app
-            // it came from. They go back behind it before the Quick Window is
-            // made, which takes long enough to see them. A link that opens as
+            // Crest can come forward for the link with a window over the app
+            // it came from. That goes back behind it before the Quick Window
+            // is made, which takes long enough to see it. A link that opens as
             // a tab brings its window forward instead.
             if let source { windows.keepWindowsBehind(source) }
             windows.openQuickWindow(
@@ -84,10 +84,7 @@ final class BrowserMacExternalOpening {
             let model = application.windowCoordinator.existingModel(for: request.id),
             model.browser.spaceModel(matching: assignment) != nil
         else { return }
-        BrowserCommandActions(
-            browser: model.browser, pages: model.pages, chrome: model.chrome, windows: windows,
-            spaceAccess: application.spaceAccess, targetWindowID: model.id
-        ).openLocalDocuments(urls, in: assignment)
+        if model.pages.openLocalDocuments(urls, in: assignment) { model.chrome.dismissCommandPalette() }
         present(request)
     }
 

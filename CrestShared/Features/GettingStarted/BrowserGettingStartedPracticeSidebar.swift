@@ -43,7 +43,7 @@ struct BrowserGettingStartedPracticeSidebar: View {
                         .horizontal, 14)
                     BrowserSidebarTabList(
                         context: context, alwaysShowsSavedTabs: true, showsClearAction: true,
-                        openNewTab: practice.openExampleTab)
+                        sectionSpacing: CrestSpacing.medium, openNewTab: practice.openExampleTab)
                 }
             }.padding(CrestSpacing.small)
         }

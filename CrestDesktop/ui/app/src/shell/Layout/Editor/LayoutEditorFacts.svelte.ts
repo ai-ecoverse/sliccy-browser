@@ -86,7 +86,7 @@ export class LayoutEditorFacts {
     private get pinRows(): LayoutPinRows {
         const { pinLayout, pinSpacing, tabSize } = this.session.appearance.current;
         return {
-            requested: pinLayout.preferredColumns,
+            requested: SidebarLayout.requestedPinColumns(tabSize, pinLayout.preferredColumns),
             minimumTileWidth: SidebarLayout.minimumPinWidth(tabSize),
             tileSpacing: pinSpacing,
             tileInset: 0,
@@ -113,12 +113,16 @@ export class LayoutEditorFacts {
 
     // #region Actions - Measuring
 
-    /** What the pieces down a side stand by, while the piece `stretch` names follows its grabber. */
-    public column(window: WindowFacts, stretch: PieceStretch | null): LayoutColumnFacts {
+    /**
+     * What the pieces down a side stand by, the pinned tabs in as many rows as
+     * a piece that holds `pinRows` of them has, while the piece `stretch` names
+     * follows its grabber.
+     */
+    public column(window: WindowFacts, pinRows: number, stretch: PieceStretch | null): LayoutColumnFacts {
         return {
             columnGap: window.columnGap,
             tabRowPitch: window.drawing.tabRowPitch,
-            pinnedHeight: this.pinnedHeight(window),
+            pinnedHeight: this.pinnedHeight(window, pinRows),
             tileInset: 0,
             widgetsHeight: window.drawing.widgetsHeight,
             pinCount: this.pinCount,
@@ -129,13 +133,12 @@ export class LayoutEditorFacts {
         };
     }
 
-    /** How tall the shown Space's pins stand across the sidebar. */
-    private pinnedHeight(window: WindowFacts): number {
+    /** How tall the pinned tabs stand across the sidebar in `held` rows, or as many as the shown Space's need. */
+    private pinnedHeight(window: WindowFacts, held: number): number {
         const { pinLayout, pinSpacing, tabSize } = this.session.appearance.current;
-        const count = this.pinCount;
         const width = window.sidebarWidth - 2 * LayoutPieceKind.sideInsetPoints;
-        const columns = SidebarLayout.pinColumns(count, width, tabSize, pinSpacing, pinLayout.preferredColumns);
-        const rows = Math.max(1, Math.ceil(count / columns));
+        const columns = SidebarLayout.pinCapacity(width, tabSize, pinSpacing, pinLayout.preferredColumns);
+        const rows = Math.max(1, held, Math.ceil(this.pinCount / columns));
         return Math.max(LayoutPieceKind.unitPoints, rows * this.tileHeight + (rows - 1) * pinSpacing);
     }
 

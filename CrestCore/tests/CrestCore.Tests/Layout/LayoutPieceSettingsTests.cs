@@ -48,11 +48,14 @@ public sealed class LayoutPieceSettingsTests {
     public void AnAddressFieldOffersThePaletteOnlyAlongABar() {
         using var app = new CrestApp();
         var bar = Applied(app, LayoutPreset.TopBar);
-        Assert.True(Offers(Described(app, bar, Piece(bar, LayoutPieceKind.AddressField).Id), LayoutPieceSetting.NewTabPalette));
+        var along = Described(app, bar, Piece(bar, LayoutPieceKind.AddressField).Id);
+        Assert.True(Offers(along, LayoutPieceSetting.NewTabPalette));
+        Assert.True(Offers(along, LayoutPieceSetting.AddressPalette));
         var side = Applied(app, LayoutPreset.Sidebar);
         var described = Described(app, side, Piece(side, LayoutPieceKind.AddressField).Id);
         Assert.True(Offers(described, LayoutPieceSetting.AddressDisplay));
         Assert.False(Offers(described, LayoutPieceSetting.NewTabPalette));
+        Assert.False(Offers(described, LayoutPieceSetting.AddressPalette));
     }
 
     [Fact]

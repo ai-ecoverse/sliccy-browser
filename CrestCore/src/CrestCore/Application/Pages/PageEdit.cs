@@ -111,9 +111,10 @@ internal sealed record CommittedAddressRecord(Guid PageId, Guid SpaceId, DateTim
 /// `SameDocument`, moved there within the document it shows. The page's tab,
 /// when it has one, shows the address and title and wears the document's icon
 /// when its icon follows the page; the Space's history holds a visit, which
-/// takes `VisitId` when the address has no entry yet.
+/// takes `VisitId` when the address has no entry yet. Without a `Visit`, an
+/// entry the address has takes the title and stays where it is.
 internal sealed record NavigationRecord(Guid PageId, Guid SpaceId, DateTimeOffset At, Guid? TabId, string Url, string Title,
-    PageIcon? Icon, Guid VisitId, bool SameDocument = false) : PageEdit(PageId, SpaceId, At) {
+    PageIcon? Icon, Guid VisitId, bool SameDocument = false, bool Visit = true) : PageEdit(PageId, SpaceId, At) {
     #region Variables
 
     /// A feed moves within its document with every post it shows.
@@ -139,9 +140,9 @@ internal sealed record NavigationRecord(Guid PageId, Guid SpaceId, DateTimeOffse
         return (space, favicon, saved);
     }
 
-    /// The history holds a visit.
+    /// The history holds the visit, if it is one.
     public override IReadOnlyList<HistoryEntryState>? Recorded(IReadOnlyList<HistoryEntryState> history, DateTimeOffset now) =>
-        HistoryEntryState.Visit(history, Url, Title, now, VisitId);
+        Visit ? HistoryEntryState.Visit(history, Url, Title, now, VisitId) : HistoryEntryState.Retitle(history, Url, Title);
 
     public override IEnumerable<Change> Announced(Guid workspaceId) => [new NavigationRecorded(PageId, workspaceId, SpaceId, TabId, Url)];
 

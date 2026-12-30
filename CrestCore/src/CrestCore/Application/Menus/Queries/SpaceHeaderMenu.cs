@@ -2,22 +2,29 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// The menu of a Space's header in the window `Context` names, as the Mac's
-/// `BrowserSpaceHeaderActionsMenu` lays it out: what a shell offers here, with
-/// private browsing's note in place of the passwords it turns off. Whether the
-/// device's Tidy is ready (`TidyIsReady`), and whether it has enough loose
-/// tabs to sort (`CanTidy`), are the platform's to say. A locked Space answers
-/// no rows.
-public sealed record SpaceHeaderMenu(Guid WorkspaceId, Guid SpaceId, CommandContext Context, bool TidyIsReady = false, bool CanTidy = false)
-    : Query<MenuAnswer> {
+/// The menu of a Space's header in the window `Context` names, on every
+/// platform: what the device offers here, with private browsing's note in
+/// place of the passwords it turns off. Whether the device's Tidy is ready
+/// (`TidyIsReady`), and whether it has enough loose tabs to sort (`CanTidy`),
+/// are the platform's to say. `Surface` says whether it picks tabs by tapping
+/// and whether a tab can open from it. A locked Space answers no rows.
+public sealed record SpaceHeaderMenu(
+    Guid WorkspaceId,
+    Guid SpaceId,
+    CommandContext Context,
+    bool TidyIsReady = false,
+    bool CanTidy = false,
+    SidebarMenuSurface? Surface = null) : Query<MenuAnswer> {
     #region Actions - Answering
 
     internal override MenuAnswer Answer(CrestApp app) {
-        if (MenuSpace.Unlocked(app, WorkspaceId, Context.WindowId, SpaceId) is not { } scope) return new([]);
+        if (MenuSpace.Unlocked(app, WorkspaceId, Context.WindowId, SpaceId, Surface) is not { } scope) return new([]);
         var subject = new CommandMenuSubject(new(app, Context));
         var platform = scope.Platform;
-        var menu = new MenuBuilder().Add(subject.Row(BrowserCommand.NewTab))
-            .Add(subject.Row(BrowserCommand.ReopenClosedTab));
+        var opensTabs = scope.Surface.OpensTabs;
+        var menu = new MenuBuilder().Add(subject.Row(BrowserCommand.NewTab, opensTabs))
+            .Add(subject.Row(BrowserCommand.ReopenClosedTab, opensTabs));
+        if (SpaceMenuAction.SelectTabs.Row(scope) is { } selectTabs) menu.Add(selectTabs).Separator();
         if (platform.SupportsCompactHeaderActions)
             menu.Add(subject.Row(BrowserCommand.NewWindow));
         menu.Add(SpaceMenuAction.NewSavedFolder.Row(scope))

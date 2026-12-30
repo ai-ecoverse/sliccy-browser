@@ -37,7 +37,7 @@ struct BrowserSidebarSelectionReconciler: View {
             interaction.reconcileCollapsedFolder(
                 BrowserFolderRuntimeAssignment(folderID: folder.id, spaceID: space.id, profileID: space.profileID),
                 isExpanded: !folder.isCollapsed,
-                selectedTabID: folderTabIDs.first { context.window.shownTabIDs.contains($0) },
+                selectedTabID: folderTabIDs.first { context.window.showsTab($0, in: space.id) },
                 folderTabIDs: folderTabIDs,
                 residentFolderTabIDs: folder.kind.keepsLoadedTabsWhenClosed ? loadedTabIDs : [],
                 loadedFolderTabIDs: loadedTabIDs)
@@ -63,7 +63,7 @@ struct BrowserSidebarSelectionReconciler: View {
         return Snapshot(
             lists: lists,
             folders: space.folders.models.map { Snapshot.Folder(id: $0.id, isCollapsed: $0.isCollapsed) },
-            shownTabIDs: listed.filter { context.window.shownTabIDs.contains($0) },
+            shownTabIDs: listed.filter { context.window.showsTab($0, in: space.id) },
             isSavedTabsExpanded: space.settings.isSavedTabsExpanded,
             isSelected: context.window.shownSpaceID == space.id,
             isUnlocked: !context.spaceAccess.isLocked(space),

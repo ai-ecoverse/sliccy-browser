@@ -192,7 +192,7 @@ struct BrowserLayoutPinStrip: View {
                 )
                 .environment(\.browserLayoutSelection, selection)
             }
-            .onAppear { ownStage.leadTiles(shownElsewhere: []) }
+            .onAppear { ownStage.leadTiles() }
     }
 }
 

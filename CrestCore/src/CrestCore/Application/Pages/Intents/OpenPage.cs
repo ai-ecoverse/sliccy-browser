@@ -22,8 +22,13 @@ public sealed record OpenPage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid?
     /// keeping its state on the same engine at the address the tab shows. It
     /// takes on that page's history too, and the tab that opened it, and opens
     /// on the engine of the entry that history shows, so going back and
-    /// forward reach every engine the tab went through. A history the tab's archive brought back across a
-    /// relaunch expects the platform to restore that engine's history.
+    /// forward reach every engine the tab went through. Where the core keeps
+    /// tabs' histories on disk, a tab whose last page kept nothing since the
+    /// relaunch takes on what its file holds, brought up to the address the tab
+    /// shows. A history the platform's own
+    /// archive brought back expects the platform to restore that engine's
+    /// history. A page that brings back a tab as Crest starts shows again what
+    /// the person already visited, so that document is no visit.
     internal override void Apply(Pages pages, CoreTurn turn) => Create(pages, turn, quickWindowFrameId: null);
 
     internal void Create(Pages pages, CoreTurn turn, Guid? quickWindowFrameId, bool standalone = false) {
@@ -36,17 +41,21 @@ public sealed record OpenPage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid?
         pages.RequireUnowned(WorkspaceId, WindowId, TabId, moving: null);
         var tab = space.Tabs.FirstOrDefault(held => held.Id == TabId);
         var opener = pages.Opener(OpenerPageId, WorkspaceId, space);
+        if (TabId is { } reopening && opener is null) pages.Recall(WorkspaceId, space, reopening);
         var history = TabId is { } kept && opener is null ? pages.Kept.TakeHistory(WorkspaceId, space, kept) : null;
-        var engine = (history?.History.Engine is { } shown ? pages.Engines.Registered(shown) : null) ?? pages.Opening(space, tab, opener)
+        var engine = (history?.History is { Shown: not null, Engine: { } shown } ? pages.Engines.Registered(shown) : null) ?? pages.Opening(space, tab, opener)
             ?? throw new Rejected(new EngineNotRegistered());
         var page = new Page(PageId, engine, space.ProfileId, WorkspaceId, space.Id, TabId, WindowId, Transient,
             openedByPage: opener is not null, openerTabId: TabId is null ? null : opener?.TabId ?? history?.OpenerTabId,
             sourceTabId: opener?.TabId);
         page.QuickWindowFrameId = quickWindowFrameId;
+        if (tab is not null && opener is null && (tab.Url ?? tab.SavedUrl) is { } returned && pages.Reopening.Returns(WorkspaceId, WindowId, tab.Id))
+            page.Returning(returned);
         pages.Add(page);
         var restore = TabId is { } tabId ? pages.Kept.TakeState(WorkspaceId, space, tabId, engine.Kind) : null;
         if (restore is not null) page.Restoring(restore.Url);
-        if (history is { } resumed) page.Resume(resumed.History, restores: restore is not null || resumed.IsArchived);
+        if (history is { } resumed) page.Resume(resumed.History, restores: restore is not null || resumed.PlatformRestores);
+        pages.Histories?.Opened(page);
         turn.Changes.Publish(new PageOpened(page.State));
         turn.Issue(engine, new CreatePage(page.Id, page.ProfileId, workspace.IsPrivateBrowsing, quickWindowFrameId ?? page.WindowId, restore));
     }

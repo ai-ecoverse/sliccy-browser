@@ -51,6 +51,9 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
         /// which it keeps when its page goes; null while no window over its
         /// Space is open.
         public PromptOwner? Owner { get; set; }
+        /// The Quick Window's own frame its destination was asked in, whose
+        /// chooser may outlast the frame's page.
+        public Guid? ChooserFrameId { get; set; }
     }
 
     /// One of the downloads' prompts waiting on the person: the download it
@@ -98,6 +101,7 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     /// person when the engine or the Space asks every time.
     internal void AskDestination(Tracked download, EngineDownloadDestinationRequested requested, Guid space, ChangeFeed changes) {
         Claim(download, requested.Download);
+        download.ChooserFrameId = download.Owner is { } owner && pages.Framed(owner.WindowId) is not null ? owner.WindowId : null;
         var asked = new DownloadDestinationAsked(requested.PromptId, download.DownloadId, space,
             DownloadFilename.Safe(requested.SuggestedFilename), requested.ForcesPrompt);
         waiting[requested.PromptId] = new(download, EngineDownloadQuestion.Destination, _ => new FileDestinationPrompt(asked.DownloadId,
@@ -207,20 +211,21 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     private void Claim(Tracked download, EngineDownload reported) =>
         download.Owner = download.Owner is { } owner ? Reattached(owner) : OwnerOf(reported);
 
-    /// `owner`, or, when its window closed, the same owner in the window its
-    /// workspace returns to for its Space, while one is open.
+    /// `owner`, or, when its window or Quick Window closed, the same owner in
+    /// the window its workspace returns to for its Space, while one is open.
     private PromptOwner Reattached(PromptOwner owner) =>
-        device.OpenWindow(owner.WindowId) is null && device.ReturnWindow(owner.WorkspaceId, owner.SpaceId, owner.WindowId) is { } window
+        device.OpenWindow(owner.WindowId) is null && pages.Framed(owner.WindowId) is null
+            && device.ReturnWindow(owner.WorkspaceId, owner.SpaceId, owner.WindowId) is { } window
             ? owner with { WindowId = window } : owner;
 
     /// Who the questions of the download `reported` describes belong to: the
     /// workspace, window and Space of the page it began on, while that page
     /// lives in a Space of the download's profile the person may see; or else
-    /// as `ProfileOwner` says. It names no page, since the question outlives
-    /// the page.
+    /// as `ProfileOwner` says. A Quick Window's page asks in its own frame.
+    /// The owner names no page, since the question outlives the page.
     private PromptOwner? OwnerOf(EngineDownload reported) =>
         reported.SourcePageId is { } pageId && PageSpaceOf(reported) is { } space && pages.Hosted(pageId) is { } page
-            ? new(page.WorkspaceId, page.WindowId, space, PageId: null)
+            ? new(page.WorkspaceId, page.NativeWindowId, space, PageId: null)
             : ProfileOwner(reported.ProfileId);
 
     /// The one Space of `profileId` the person may see, in the window over its
@@ -246,6 +251,17 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
             return;
         }
     }
+
+    /// Whether the chooser that asks the destination question `promptId`
+    /// answers it from `windowId`, a Quick Window's frame whose page is gone.
+    /// A page can close itself while that chooser is open. The question then
+    /// belongs to another window, or waits for one, but the person's choice
+    /// counts while they may still use the download's Space.
+    internal bool IsChosenAfterClosing(Guid promptId, Guid windowId) =>
+        device.Platform.Downloads.AnswersDestinationsAcrossSpaces
+            && pages.Framed(windowId) is null && waiting.TryGetValue(promptId, out var prompt) && prompt.Question.AsksForDestination
+            && prompt.Download is { Owner: { } owner } download && download.ChooserFrameId == windowId
+            && PromptContext.AccessibleSpace(device, owner.WorkspaceId, owner.SpaceId) is not null;
 
     /// The engine download the ledger records as `downloadId`, or null.
     internal Tracked? Tracking(Guid downloadId) => byDownload.GetValueOrDefault(downloadId);

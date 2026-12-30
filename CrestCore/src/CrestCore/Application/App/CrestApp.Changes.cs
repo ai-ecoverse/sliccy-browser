@@ -36,13 +36,15 @@ public sealed partial class CrestApp {
     /// A drain waits for a call that holds the lock, so it never takes part of
     /// what one report or cloud merge published. A Space a merge locked, or
     /// took away, takes its media sessions in the same drain, even while the
-    /// merge still saves. Engine commands a call from off the host's thread
-    /// caused, such as a cloud merge closing a borrowed workspace's pages, are
-    /// delivered on the thread that drains, before this returns.
+    /// merge still saves, and the files that kept its tabs' histories go too.
+    /// Engine commands a call from off the host's thread caused, such as a
+    /// cloud merge closing a borrowed workspace's pages, are delivered on the
+    /// thread that drains, before this returns.
     public IReadOnlyList<Change> Drain() {
         IReadOnlyList<Change> drained;
         lock (gate) {
             mediaSessions.Publish(Announce);
+            pages.Histories?.Prune();
             drained = TakePending();
         }
         Deliver();
@@ -134,7 +136,9 @@ public sealed partial class CrestApp {
     internal void Commit(Action<CoreTurn> commit) {
         lock (gate) {
             var changes = new ChangeFeed();
-            commit(new CoreTurn(this, changes));
+            var turn = new CoreTurn(this, changes);
+            commit(turn);
+            pages.Histories?.Follow(turn);
             mediaSessions.Publish(changes.Publish);
             foreach (var change in changes.Published) Announce(change);
         }

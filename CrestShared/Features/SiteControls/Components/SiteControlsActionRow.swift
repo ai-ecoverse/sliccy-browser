@@ -192,7 +192,13 @@ private struct SiteControlsTileMenuModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         if isEnabled {
-            content.contextMenu { SiteControlsTileMenu(model: model, slot: slot) }
+            content.contextMenu {
+                SiteControlsMenuRows(model: model) { target in
+                    let actions = model.core.state.siteControlTopActions.actions
+                    return actions.indices.contains(slot)
+                        ? SiteControlSlotMenu(target: target, slot: slot, expected: actions[slot]) : nil
+                }
+            }
         } else {
             content
         }

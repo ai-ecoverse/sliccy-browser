@@ -41,10 +41,11 @@ final class BrowserMacShell {
 
     let engineHost: any BrowserMacEngineHost
     private var launch: BrowserApplicationLaunch<BrowserMacApplication>?
-    private var recovery: BrowserMacLaunchRecovery?
+    /// What a launch that has not finished shows.
+    private var launchWindow: BrowserMacLaunchWindow?
     private var running: Running?
     /// Links and documents other apps handed over before the launch finished,
-    /// which can be while recovery is on screen; they open once it has.
+    /// which can be while the launch window is on screen; they open once it has.
     private var pendingOpens: [PendingOpen] = []
     private var pendingSignIns: [PendingSignIn] = []
     /// The windows reserved for windows extensions asked for, which open on
@@ -89,17 +90,26 @@ final class BrowserMacShell {
 
     // MARK: - Actions - Launch
 
-    /// Builds the application with `factory` and opens what the core says the
-    /// launch opens, or shows recovery when the session cannot open and
-    /// continues from there once it can. A retry runs `factory` again.
-    func start(launching factory: @escaping @MainActor () throws -> BrowserMacApplication) {
+    /// Opens `library`, builds the application over it with `build`, and opens
+    /// what the core says the launch opens. While the library is still opening
+    /// a small window says so, and when it cannot open the window shows
+    /// recovery; either way the launch continues from there. A retry opens the
+    /// library and runs `build` again.
+    func start(
+        over library: BrowserLaunchLibrary,
+        building build: @escaping @MainActor (CrestCore.Opened) throws -> BrowserMacApplication
+    ) {
         guard launch == nil else { return }
-        let launch = BrowserApplicationLaunch(factory)
+        let launch = BrowserApplicationLaunch(opening: library.open, building: build)
         self.launch = launch
         if let application = launch.value {
             run(application)
         } else {
-            recovery = BrowserMacLaunchRecovery(launch: launch) { [weak self] in self?.run($0) }
+            // A Retry button in the launch window can be what finished the
+            // launch, so the window goes on the next turn.
+            launch.launched = { [weak self] application in Task { self?.run(application) } }
+            launchWindow = BrowserMacLaunchWindow(
+                launch: launch, activates: !library.launchEnvironment.launchesInBackground)
         }
     }
 
@@ -116,8 +126,8 @@ final class BrowserMacShell {
             dockMenu: BrowserMacDockMenu(application: application, windows: windows),
             externalOpening: BrowserMacExternalOpening(application: application, windows: windows),
             agents: BrowserMacAgents(application: application, windows: windows))
-        recovery?.close()
-        recovery = nil
+        launchWindow?.close()
+        launchWindow = nil
         guard application.presentsInstalledApplicationUI else { return }
         BrowserMacAppearance.shared.start()
         BrowserMacDockTile.shared.start(following: application.browser.core)

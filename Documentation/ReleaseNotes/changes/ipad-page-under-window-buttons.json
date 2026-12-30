@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "ipad-page-under-window-buttons",
+      "category": "fixed",
+      "message": "In an iPad window with the sidebar hidden, the page's own color now runs up behind the window buttons, instead of leaving an empty band above the page.",
+      "platforms": ["ios"]
+    }
+  ]
+}

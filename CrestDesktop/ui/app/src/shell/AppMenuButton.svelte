@@ -30,7 +30,7 @@
 >
     <CrestMark size={18} />
     <span class="app-menu-chevron" aria-hidden="true">
-        <SymbolIcon name="chevron.down" size={11} strokeWidth={2.25} />
+        <SymbolIcon name="chevron.down" size={9} strokeWidth={2.25} />
     </span>
 </button>
 

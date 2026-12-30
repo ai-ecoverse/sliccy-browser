@@ -15,6 +15,8 @@ struct BrowserCrestForge: View {
     @Binding var step: CrestStudioStep
     /// The Space's name, for a page that doesn't already let a person edit it.
     var name: Binding<String>? = nil
+    /// Set to put that name into editing, which clears it.
+    var requestsRename: Binding<Bool> = .constant(false)
     /// Whether More Customization lists the crest's parts, each opening on a
     /// page of its own, in place of the step bar: a phone has no room for six
     /// segments.
@@ -178,6 +180,7 @@ struct BrowserCrestForge: View {
     private var stageHeader: some View {
         BrowserCrestForgeStage(
             branding: $branding, symbol: symbol, showsCrestColors: showsMore || !showsStepBar, name: name,
+            requestsRename: requestsRename,
             canUndo: !history.isEmpty, shuffle: shuffle, undo: undo,
             openStep: { opened in
                 step = opened

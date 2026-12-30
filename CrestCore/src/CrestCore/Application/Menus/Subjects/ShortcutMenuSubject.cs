@@ -43,7 +43,7 @@ internal sealed class ShortcutMenuSubject {
     /// The row that holds `command` now, or null where the device does not
     /// offer it.
     internal static ShortcutMenuSubject? Of(CrestApp app, BrowserCommand command) {
-        var offered = Engines.OfferedCommands(app.RegisteredEngines(), app.Device.Platform);
+        var offered = Engines.OfferedCommands(app.RegisteredEngines(), app.Device);
         IReadOnlyList<ShortcutBinding> bindings;
         lock (app.Device.Gate) bindings = app.Device.Shortcuts(offered).Bindings;
         List<ShortcutBinding> row = [

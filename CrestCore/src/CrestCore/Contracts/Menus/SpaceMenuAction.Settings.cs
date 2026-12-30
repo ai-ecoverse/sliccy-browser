@@ -5,10 +5,7 @@ namespace CrestCore.Contracts;
 /// The rows a Space's row and page in Settings, and its crest in a group's
 /// row, offer: renaming and restyling it, moving it in the workspace's order,
 /// starting a Sub-Space or moving it into or out of a group, locking it, and
-/// deleting it, as `BrowserSettingsSpaceMenu`, `BrowserSettingsSpacePage`,
-/// `BrowserSpaceGroupMenuItems`, `BrowserSpaceDeletionMenuItems` and
-/// `BrowserSpaceGroupCrestRow` offer them. A locked Space offers only what
-/// does not need it unlocked.
+/// deleting it. A locked Space offers only what does not need it unlocked.
 public sealed partial class SpaceMenuAction {
     #region Static Variables
 

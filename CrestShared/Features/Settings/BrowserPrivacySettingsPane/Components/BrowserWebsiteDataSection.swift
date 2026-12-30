@@ -23,7 +23,7 @@ struct BrowserWebsiteDataSection: View {
                         CrestSearchField("Search Websites", text: $query)
                             .accessibilityIdentifier("website-data-search")
                         CrestFormRows(list.sites(matching: query), id: \.site) { site in
-                            BrowserWebsiteDataRow(site: site, isRemoving: list.isRemoving) {
+                            BrowserWebsiteDataRow(site: site, list: list) {
                                 Task { await list.remove([site]) }
                             }
                         }

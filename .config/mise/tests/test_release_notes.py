@@ -176,6 +176,28 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertNotIn("brings browsing profiles", nightly.stdout)
         self.assertIn("- Create separate browsing profiles", nightly.stdout)
 
+    def test_stable_release_of_an_older_commit_publishes_the_write_up_main_added_later(self) -> None:
+        self.commit_version("0.5.24", [{"id": "boundary", "category": "internal", "message": "Boundary"}])
+        candidate = self.commit_fragment(
+            "profiles", [{"id": "profiles", "category": "new", "message": "Create separate browsing profiles"}]
+        )
+        self.commit_fragment("later", [{"id": "later", "category": "new", "message": "Arrive after the candidate"}])
+        before = self.generate_notes(candidate, "boundary", channel="stable")
+        write_up = self.repository / "Documentation/ReleaseNotes/0.5/0.5.25.json"
+        write_up.write_text(json.dumps({"release": {"summary": "Crest 0.5.25 brings browsing profiles."}}) + "\n")
+        self.git("add", ".")
+        self.git("commit", "-m", "Write up 0.5.25")
+
+        after = self.generate_notes(candidate, "boundary", channel="stable")
+
+        self.assertEqual(before.returncode, 0, before.stderr)
+        self.assertIn("- Create separate browsing profiles", before.stdout)
+        self.assertNotIn("Arrive after the candidate", before.stdout)
+        self.assertEqual(after.returncode, 0, after.stderr)
+        self.assertIn("Crest 0.5.25 brings browsing profiles.", after.stdout)
+        self.assertNotIn("- Create separate browsing profiles", after.stdout)
+        self.assertIn("(https://crestbrowser.com/releases/mac/stable/0.5.25/)", after.stdout)
+
     def test_fragments_take_the_version_of_the_commit_that_merged_them(self) -> None:
         self.commit_version("0.5.24", [{"id": "boundary", "category": "internal", "message": "Boundary"}])
         self.commit_fragment("profiles", [{"id": "profiles", "category": "new", "message": "Create separate browsing profiles"}])

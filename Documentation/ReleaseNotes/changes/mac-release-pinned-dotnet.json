@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mac-release-pinned-dotnet",
+      "category": "internal",
+      "message": "The Mac release build uses the pinned .NET version.",
+      "platforms": ["mac"]
+    }
+  ]
+}

@@ -3,7 +3,7 @@ import XCTest
 
 @testable import Crest
 
-/// The launch's side of the core's session file: the recovery screen restores
+/// The launch's side of the core's library: the recovery screen restores
 /// the checkpoint and launches again, a session from a newer release offers no
 /// rollback, the cloud cursor restarts from a full pull, and an upgrade hands
 /// the installed release's defaults to the core. The file-level contracts of
@@ -18,20 +18,17 @@ final class BrowserCoreSessionRecoveryTests: XCTestCase {
         original.defaultSpaceID = original.spaces[0].id
         // The journal of a device that staged the session.
         let staged = try await BrowserStoredSessionHarness.staged(seed: original)
-        let journalData = try XCTUnwrap(try staged.storedPart("journal"))
+        let journalData = try XCTUnwrap(try staged.storedJournalData())
         let journal = try StoredSyncJournal(journalData)
         do {
             let core = try CrestCore(configuration: AppConfiguration(storageDirectory: directory.path))
             try BrowserInstalledRelease.adopt(original, journalData: journalData, into: core)
         }
-        try Data("unreadable original".utf8).write(to: directory.appendingPathComponent("session.sqlite"))
+        try Data("unreadable original".utf8).write(to: BrowserStoredLibrary(directory: directory).url(of: .spaces))
         var successfulLaunches = 0
-        let launch = BrowserApplicationLaunch {
-            do {
-                let core = try CrestCore(configuration: AppConfiguration(storageDirectory: directory.path))
-                successfulLaunches += 1
-                return core
-            } catch { throw BrowserSessionStartupFailure(storageDirectory: directory, underlying: error) }
+        let launch = launch(in: directory) {
+            successfulLaunches += 1
+            return try CrestCore($0)
         }
         XCTAssertNil(launch.value)
         XCTAssertEqual(successfulLaunches, 0)
@@ -53,7 +50,7 @@ final class BrowserCoreSessionRecoveryTests: XCTestCase {
         // opens the transport's state.
         XCTAssertTrue(
             FileManager.default.fileExists(
-                atPath: directory.appendingPathComponent("session.sqlite.cloud-recovery").path))
+                atPath: BrowserStoredLibrary(directory: directory).cloudRecovery.path))
     }
 
     func testAnUnusableCheckpointReportsAnErrorAndANewerSessionOffersNoRollback() throws {
@@ -64,11 +61,7 @@ final class BrowserCoreSessionRecoveryTests: XCTestCase {
         let original = Data("original bytes".utf8)
         try original.write(to: file)
         try Data("invalid checkpoint".utf8).write(to: BrowserSessionRecovery.checkpointURL(in: directory))
-        let launch = BrowserApplicationLaunch {
-            do { return try CrestCore(configuration: AppConfiguration(storageDirectory: directory.path)) } catch {
-                throw BrowserSessionStartupFailure(storageDirectory: directory, underlying: error)
-            }
-        }
+        let launch = launch(in: directory) { try CrestCore($0) }
         launch.restore()
         XCTAssertNil(launch.value)
         XCTAssertNotNil(launch.recoveryError)
@@ -79,6 +72,41 @@ final class BrowserCoreSessionRecoveryTests: XCTestCase {
         XCTAssertTrue(failure.requiresNewerApp)
         XCTAssertNil(failure.checkpointDate)
         XCTAssertThrowsError(try failure.restore())
+    }
+
+    /// A launch that stops waiting for its library goes on once it opens, and
+    /// hands the application over exactly once.
+    func testALibraryThatTakesLongLeavesTheLaunchPreparingUntilItOpens() async throws {
+        let launched = expectation(description: "The launch finished")
+        let launch = BrowserApplicationLaunch(
+            patience: 0,
+            opening: {
+                Thread.sleep(forTimeInterval: 0.2)
+                return try CrestCore.open(AppConfiguration(storageDirectory: nil))
+            }, building: { try CrestCore($0) })
+        launch.launched = { _ in launched.fulfill() }
+        XCTAssertTrue(launch.isPreparing)
+        XCTAssertNil(launch.value)
+
+        await fulfillment(of: [launched], timeout: 30)
+
+        XCTAssertFalse(launch.isPreparing)
+        XCTAssertNotNil(launch.value)
+        XCTAssertNil(launch.failure)
+    }
+
+    /// A launch over the library in `directory` that waits for as long as it
+    /// takes to open.
+    private func launch(
+        in directory: URL, building build: @escaping (CrestCore.Opened) throws -> CrestCore
+    ) -> BrowserApplicationLaunch<CrestCore> {
+        BrowserApplicationLaunch(
+            patience: 60,
+            opening: {
+                do { return try CrestCore.open(AppConfiguration(storageDirectory: directory.path)) } catch {
+                    throw BrowserSessionStartupFailure(storageDirectory: directory, underlying: error)
+                }
+            }, building: build)
     }
 
     /// What the installed release left in its defaults reaches the core: the
@@ -105,7 +133,7 @@ final class BrowserCoreSessionRecoveryTests: XCTestCase {
         await favicons.flushPendingWrites()
         // The journal of a device that staged the installed session.
         let staged = try await BrowserStoredSessionHarness.staged(seed: installed)
-        let journalData = try XCTUnwrap(try staged.storedPart("journal"))
+        let journalData = try XCTUnwrap(try staged.storedJournalData())
         let journal = try StoredSyncJournal(journalData)
         journalDefaults.set(journalData, forKey: BrowserLegacySessionDefaults.journalKey)
         let legacy = BrowserLegacySessionDefaults(defaults: defaults, journalDefaults: [journalDefaults, defaults])

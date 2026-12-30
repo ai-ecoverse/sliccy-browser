@@ -48,6 +48,11 @@ public sealed class LayoutEdge {
     /// The width a wide side starts at, as today's sidebar.
     public const double StandardSideWidth = 289;
 
+    /// The narrowest and widest a window keeps its wide sidebar, however it is
+    /// sized: by its edge, in the layout editor, or as it was kept.
+    public const double SidebarMinimumWidth = 164;
+    public const double SidebarMaximumWidth = 380;
+
     /// How far each row of a bar after the first adds to its depth, which
     /// sets the cells of two rows a side's inset apart.
     public const double BarRowPitch = LayoutPieceKind.UnitPoints + LayoutPieceKind.SideInsetPoints;

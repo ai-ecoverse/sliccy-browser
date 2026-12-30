@@ -111,6 +111,35 @@ public sealed class SiteEngineTests {
     }
 
     [Fact]
+    public void AReloadStaysOnTheEngineARedirectLeftThePageOn() {
+        var session = TwoSpaceSession();
+        var space = SpaceId(session["spaces"]![0]!);
+        using var app = new CrestApp();
+        var (chromiumBinding, webKitBinding) = (new RecordingEngine(), new RecordingEngine());
+        var chromium = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.Required, IsDefault: true),
+            chromiumBinding.Run);
+        app.RegisterEngine(new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: false), webKitBinding.Run);
+        var workspace = TestWorkspaces.Open(app, session);
+        var window = Guid.NewGuid();
+        app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
+        const string typed = "https://race.example/", landed = "https://play.race.example/";
+        app.Send(new ChooseSiteEngine(space, new WebAddress(landed).Origin!, EngineKind.WebKit));
+
+        // The address has no choice of its own, and its redirect lands on a site that does.
+        var (_, page) = LiveTab(app, chromium, workspace, window, space, typed);
+        app.Report(chromium, new NavigationStarted(page, typed, SameDocument: false));
+        app.Report(chromium, new NavigationCommitted(page, landed, SameDocument: false));
+
+        // The person signed in there, so a reload keeps the page where its cookies are.
+        app.Report(chromium, new NavigationStarted(page, landed, SameDocument: false));
+        Assert.DoesNotContain(webKitBinding.Commands, command => command is CreatePage);
+
+        // Another page of the site is a new navigation, which follows the choice.
+        app.Report(chromium, new NavigationStarted(page, landed + "profile", SameDocument: false));
+        Assert.Equal(page, Assert.IsType<CreatePage>(webKitBinding.Commands[^1]).PageId);
+    }
+
+    [Fact]
     public void ATabsPageOpensOnTheEngineChosenForItsSiteAndOnlyThePersistentSessionsChoicesAreKept() {
         using var directory = new StorageDirectory();
         Guid spaceId, chosenTab, otherTab;

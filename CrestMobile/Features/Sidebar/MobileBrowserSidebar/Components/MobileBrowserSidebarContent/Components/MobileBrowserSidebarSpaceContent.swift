@@ -51,12 +51,7 @@ struct MobileBrowserSidebarSpaceContent: View {
                 tabPromotionNamespace: configuration.tabPromotionNamespace,
                 selectTab: configuration.selectTab,
                 openNewTab: configuration.openNewTab,
-                showHistory: { [actions = configuration.context.chromeActions] in
-                    actions.presentHistory(BrowserSpaceRuntimeAssignment(space: space))
-                },
                 showPasswords: showPasswords,
-                showSettings: showSettings,
-                closePrivateBrowsing: configuration.closePrivateBrowsing,
                 compactPageIsFullyPresented:
                     configuration.compactPageIsFullyPresented,
                 listIsOnScreen: configuration.listIsOnScreen

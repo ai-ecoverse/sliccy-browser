@@ -62,9 +62,6 @@ final class SidebarListView: NSView {
         /// The tab the window shows in the list, wherever it lies, or in a
         /// pinned tile above it, which the selection follows.
         var shown: SidebarListLead?
-        /// The pinned tiles that show selected for the tab the window shows
-        /// in another Space, as the Spaces of a group share their pins.
-        var pinsShownElsewhere: Set<UUID>
         var selectorStyle: SidebarListSelectorStyle
         var drag: DragLayout?
         var metrics: RowMetrics
@@ -191,7 +188,6 @@ final class SidebarListView: NSView {
     let selection: SidebarListSelection
     private(set) var showsSeveralSelected = false
     private(set) var shown: SidebarListLead?
-    private(set) var pinsShownElsewhere: Set<UUID> = []
     /// The size the list last took the selection into account at.
     private var selectionSize = CGSize.zero
 
@@ -501,15 +497,12 @@ final class SidebarListView: NSView {
         let space = context.space
         let shown = context.window.shownTabID(in: space.id).flatMap { space.shownTab($0) }
             .map { SidebarListLead($0, in: space) }
-        let pinsShownElsewhere = Set(
-            space.shownPins.map(\.id).filter { $0 != shown?.id && context.shows($0) })
         let appearance = BrowserDeviceAppearanceStore.shared
         let metrics = RowMetrics(
             tabScale: appearance.tabSize, hasBorders: appearance.tabs.borders.bordersEveryTab,
             density: BrowserSidebarDensity.current)
         return Snapshot(
             entries: entries, showsSeveral: showsSeveral(besides: shown, context), shown: shown,
-            pinsShownElsewhere: pinsShownElsewhere,
             selectorStyle: SidebarListSelectorStyle(context: context, environment: configuration.environment),
             drag: drag, metrics: metrics,
             folderShapes: folderShapes(of: entries, configuration))
@@ -517,8 +510,7 @@ final class SidebarListView: NSView {
 
     /// Whether a row besides that of `shown` shows as selected, as a Space the
     /// window does not show may have the Space manager draw a split's rows.
-    /// Anywhere else only `shown` does: a window shows one tab in each Space,
-    /// and only a pin, which lies above the list, shows in another's.
+    /// Anywhere else only `shown` does: a window shows one tab in each Space.
     private static func showsSeveral(besides shown: SidebarListLead?, _ context: BrowserSidebarListContext) -> Bool {
         guard context.actsAsShown, context.window.shownSpaceID != context.space.id else { return false }
         let shownRow = shown.flatMap { $0.isPin ? nil : $0 }
@@ -571,7 +563,6 @@ final class SidebarListView: NSView {
         drag = snapshot.drag
         showsSeveralSelected = snapshot.showsSeveral
         shown = snapshot.shown
-        pinsShownElsewhere = snapshot.pinsShownElsewhere
         let spring: Spring = dragChanged || drag != nil ? CrestMotion.dragReorderSpring : CrestMotion.collectionSpring
         relayout(from: previous, along: spring)
         // A row whose content changed draws again, and every row once each

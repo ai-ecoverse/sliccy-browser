@@ -31,6 +31,11 @@ export class LayoutPieceSide {
     /** Whether it moves the piece's bottom edge. */
     private readonly y: number;
 
+    /** Whether it stands on a corner, and moves two edges. */
+    public get isCorner(): boolean {
+        return this.x !== 0 && this.y !== 0;
+    }
+
     /** Whether it moves the edge the piece starts at. */
     public get leads(): boolean {
         return this.x < 0;
@@ -50,9 +55,9 @@ export class LayoutPieceSide {
 
     // #region Actions - Reading
 
-    /** The sides that size `piece` where it stands. */
-    public static of(piece: StandingPiece): readonly LayoutPieceSide[] {
-        return LayoutPieceSide.all.filter((side) => side.sizes(piece));
+    /** The sides that size `piece` where it stands, growing where `grows`. */
+    public static of(piece: StandingPiece, grows: boolean): readonly LayoutPieceSide[] {
+        return LayoutPieceSide.all.filter((side) => side.sizes(piece, grows));
     }
 
     /** Whether it changes how far `piece` runs. */
@@ -78,9 +83,10 @@ export class LayoutPieceSide {
         };
     }
 
-    private sizes(piece: StandingPiece): boolean {
-        const isCorner = this.x !== 0 && this.y !== 0;
-        return isCorner ? this.runs(piece) && this.crosses(piece) : this.runs(piece) || this.crosses(piece);
+    private sizes(piece: StandingPiece, grows: boolean): boolean {
+        // A piece that grows down a side takes its height from its share of the room, which the line between two such pieces sets.
+        if (this.y > 0 && grows && !piece.form.isAcross) return false;
+        return this.isCorner ? this.runs(piece) && this.crosses(piece) : this.runs(piece) || this.crosses(piece);
     }
 
     // #endregion

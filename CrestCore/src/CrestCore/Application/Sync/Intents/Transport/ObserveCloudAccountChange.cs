@@ -10,8 +10,10 @@ public sealed record ObserveCloudAccountChange(CloudAccountTransition Transition
 
     internal override IReadOnlyList<Change> Apply(CloudTransportStore transport, Func<bool> journalHoldsUploads) =>
         transport.Changing(() => {
-            if (Transition.AlwaysPauses && !transport.Record.AwaitsAccountDecision)
-                transport.Save(transport.Record with { AwaitsAccountDecision = true }, fields: null);
+            if (!Transition.AlwaysPauses || transport.Record.AwaitsAccountDecision) return;
+            transport.Save(transport.Record with { AwaitsAccountDecision = true }, fields: null);
+            // What the account before sent and this device did not take is left with it.
+            transport.DiscardArrivals();
         });
 
     #endregion

@@ -164,7 +164,7 @@ struct BrowserFolderPreviewCard: View {
     /// in for it in the sidebar's reorder layout: the folder is collapsed, and
     /// the tab is neither the one shown nor kept visible by the collapsed folder.
     private func isHiddenInSidebar(_ tab: TabStateModel) -> Bool {
-        guard folder.isCollapsed, !context.window.shownTabIDs.contains(tab.id) else { return false }
+        guard folder.isCollapsed, !context.window.showsTab(tab.id, in: context.space.id) else { return false }
         #if os(macOS)
             guard let sidebarInteraction else { return true }
             let keptTabIDs = sidebarInteraction.collapsedFolderVisibility(

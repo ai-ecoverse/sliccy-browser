@@ -47,6 +47,7 @@ final class BrowserPictureInPicturePresenter {
     private var findSourcePage: (NSView) -> BrowserPage? = { _ in nil }
     private var openSettings: (BrowserPage?, NSWindow?) -> Void = { _, _ in }
     private var restingFrame: NSRect?
+    private var mediaSessionObservationGeneration = 0
 
     private var delegateSelector: Selector { NSSelectorFromString("delegate") }
 
@@ -220,11 +221,23 @@ final class BrowserPictureInPicturePresenter {
 
         window.onClose = { [weak self, weak window] in
             guard let self, let active, active.window === window else { return }
-            stop(active)
+            if BrowserAppPreferenceStore.shared.pausesVideoOnPictureInPictureClose {
+                stop(active)
+            } else {
+                hide(active)
+            }
+        }
+        window.onMinimize = { [weak self, weak window] in
+            guard let self, let active, active.window === window else { return }
+            hide(active)
         }
         window.onRestore = { [weak self, weak window] in
             guard let self, let active, active.window === window else { return }
             if shouldClose(active) { finish(active) }
+        }
+        window.onToggleMute = { [weak self, weak window] in
+            guard let self, let active, active.window === window else { return }
+            toggleMute()
         }
         window.onSettings = { [weak self, weak window, weak inlineWindow] in
             guard let self, let window, active?.window === window else { return }
@@ -269,6 +282,30 @@ final class BrowserPictureInPicturePresenter {
                 matching: BrowserSpaceRuntimeAssignment(spaceID: $0.spaceID, profileID: $0.profileID))
         }
         active?.window.setSourceSpace(space)
+        mediaSessionObservationGeneration &+= 1
+        observeMediaSession(generation: mediaSessionObservationGeneration)
+    }
+
+    private func observeMediaSession(generation: Int) {
+        guard generation == mediaSessionObservationGeneration, let window = active?.window else { return }
+        guard let page = sourcePage, let host = page.host else {
+            window.playback.setMuteState(canMute: false, isMuted: false)
+            return
+        }
+        let session = withObservationTracking {
+            page.mediaSessionOwner().flatMap { host.mediaSession(matching: $0) }
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.observeMediaSession(generation: generation) }
+        }
+        let canMute = session.map { $0.playbackState != .none } ?? false
+        window.playback.setMuteState(canMute: canMute, isMuted: session?.isMuted ?? false)
+    }
+
+    private func toggleMute() {
+        guard let page = sourcePage, let owner = page.mediaSessionOwner(), let host = page.host,
+            let session = host.mediaSession(matching: owner), session.playbackState != .none
+        else { return }
+        host.setMuted(!session.isMuted, matching: owner)
     }
 
     private func dismissIfManaged(_ source: NSViewController, on presenter: NSViewController) -> Bool {
@@ -315,8 +352,17 @@ final class BrowserPictureInPicturePresenter {
         if active?.window === presentation.window { finish(presentation) }
     }
 
+    private func hide(_ presentation: Presentation) {
+        if let sourcePage {
+            sourcePage.corePage.hidePictureInPicture()
+        } else {
+            stop(presentation)
+        }
+    }
+
     private func finish(_ presentation: Presentation) {
         let page = sourcePage
+        mediaSessionObservationGeneration &+= 1
         active = nil
         sourcePage = nil
         chromiumAutomaticEntryClient = nil

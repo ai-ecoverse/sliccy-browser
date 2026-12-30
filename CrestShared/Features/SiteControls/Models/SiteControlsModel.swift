@@ -285,6 +285,29 @@ final class SiteControlsModel {
         selectedSlot = 0
     }
 
+    // MARK: - Actions - Menus
+
+    /// The Space the row `choice` opens the page in, or nil when it opens none.
+    func space(of choice: MenuChoice) -> SpaceModel? {
+        choice.destinationSpaceID.flatMap(platform.space(_:))
+    }
+
+    /// Runs the row `choice` of one of the core's menus. A row that leads to
+    /// another Space puts Site Controls away first, and one that edits the row
+    /// on top opens the editor at its slot.
+    func choose(_ choice: MenuChoice) {
+        guard let windowID = prepared?.target.windowID else { return }
+        let core = core
+        if case .siteControlSpaceChoice = choice {
+            platform.dismiss { core.choose(choice, in: windowID) }
+            return
+        }
+        core.choose(choice, in: windowID)
+        guard case .siteControlSlotChoice(let edit) = choice else { return }
+        selectedSlot = min(selectedSlot, max(core.state.siteControlTopActions.actions.count - 1, 0))
+        if edit.edit.opensEditor { editActions(selecting: edit.slot) }
+    }
+
     // MARK: - Actions - Dragging
 
     /// Picks `drag`'s action up, unless one is already being dragged.
@@ -431,11 +454,6 @@ final class SiteControlsModel {
             selection != String(localized: permission.title(for: decision))
         else { return nil }
         return selection
-    }
-
-    func setDecision(_ decision: SitePermissionDecision, for permission: SitePermission) {
-        guard let origin else { return }
-        page.permissionCenter.setDecision(decision, for: permission, origin: origin, in: page.spaceID)
     }
 
     /// What the Permissions row says where it has no room for a capability's

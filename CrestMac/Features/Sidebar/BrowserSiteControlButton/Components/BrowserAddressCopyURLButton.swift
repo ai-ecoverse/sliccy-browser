@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Copy Page Link where the layout puts it in the address field: it copies the
-/// page's cleaned link, and waits while the page has none to copy.
+/// Copy Page Link where the layout puts it in the address field: it runs the
+/// window's command, and waits while the command can't run.
 struct BrowserAddressCopyURLButton: View {
-    let page: BrowserPage
+    @Environment(\.browserWindowCommands) private var windowCommands
 
     var body: some View {
         Button(action: copy) {
@@ -26,14 +26,13 @@ struct BrowserAddressCopyURLButton: View {
             )
         )
         .foregroundStyle(.secondary)
-        .disabled(page.live.documentURL == nil)
+        .disabled(windowCommands?.actions.canPerform(.copyPageLink) != true)
         .accessibilityLabel(Text(BrowserLayoutPart(.copyPageLink).title))
         .accessibilityIdentifier("browser-address-copy-url")
         .commandHelp(.copyPageLink, titled: String(localized: BrowserLayoutPart(.copyPageLink).title))
     }
 
     private func copy() {
-        guard page.copyPageLink() else { return }
-        BrowserNoticeCenter.shared.post(.urlCopied)
+        windowCommands?.actions.perform(.copyPageLink)
     }
 }

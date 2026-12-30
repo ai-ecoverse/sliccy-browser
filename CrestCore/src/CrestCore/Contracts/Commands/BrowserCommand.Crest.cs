@@ -8,6 +8,7 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand OpenSettings = new(Kinds.OpenSettings, name: "openSettings", CommandSection.Crest,
         title: "Settings", symbol: "gearshape", offersInPalette: false, offersInShortcuts: false,
         supportedOn: platform => platform.ArrangesByTouch,
+        agents: AgentAccess.NotOffered,
         perform: turn => turn.Request(new OpenSettings()));
 
     #endregion

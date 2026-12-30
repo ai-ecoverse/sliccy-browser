@@ -270,6 +270,16 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
         if (underway?.Awaiting == pageId) Finish(allowed: false, turn);
     }
 
+    /// The page `pageId` names asks before it goes. The window that shows the
+    /// question comes to the front, since the person may be closing another
+    /// one, with this one behind it or minimized. Only a close the person
+    /// asked for does this: a tab or an engine move asks where it is.
+    internal void ShowQuestion(Guid pageId, CoreTurn turn) {
+        if (device.Platform.Prompts.AnswersOnlyThroughWindows && underway is { Completion: null, Canceled: false }
+            && underway.Awaiting == pageId && pages.Hosted(pageId) is { } page)
+            turn.Changes.Publish(new WindowBroughtForward(page.NativeWindowId));
+    }
+
     #endregion
 
     #region Actions - Downloads
@@ -329,8 +339,10 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
                 if (Asking(pageId) is not { } page) continue;
                 preparation.Awaiting = page.Id;
                 preparation.Asked[page.Id] = page.Documents;
-                if (device.Platform.Prompts.AnswersOnlyThroughWindows && prompts.HasBeforeUnload(page.Id))
+                if (device.Platform.Prompts.AnswersOnlyThroughWindows && prompts.HasBeforeUnload(page.Id)) {
                     turn.Changes.Publish(new ClosePageAsked(page.Id));
+                    ShowQuestion(page.Id, turn);
+                }
                 turn.Issue(page.Engine, new CheckBeforeUnload(page.Id));
                 return;
             }

@@ -150,6 +150,17 @@ final class BrowserShortcutStore {
         return core.state.shortcutBindings.filter { $0.keys == keys }.map(\.command)
     }
 
+    // MARK: - Actions - Menu
+
+    /// The rows of the menu of the shortcut settings' row that holds
+    /// `command`.
+    func menuRows(for command: BrowserCommand) -> [MenuRow] {
+        (try? core.query(ShortcutRowMenu(command: command)).rows) ?? []
+    }
+
+    /// Runs a row of that menu.
+    func choose(_ choice: MenuChoice) { core.choose(choice) }
+
     // MARK: - Actions - Changes
 
     /// Binds `shortcut` to `command` unless another command holds it.
@@ -160,17 +171,6 @@ final class BrowserShortcutStore {
     /// Binds `shortcut` to `command`, taking it from every command that holds it.
     func reassign(_ shortcut: BrowserShortcut, to command: BrowserCommand) -> any BrowserShortcutAssignmentResult {
         answer(ReassignShortcut(command: command, keys: shortcut.keys))
-    }
-
-    /// Makes `preference` answer `command`'s keys while a focused page uses
-    /// them too.
-    func choose(_ preference: ShortcutPreference, for command: BrowserCommand) {
-        _ = answer(ChooseShortcutPreference(command: command, preference: preference))
-    }
-
-    /// Whether holding `command`'s keys keeps running it, from now on.
-    func choose(repeatsWhileHeld repeats: Bool, for command: BrowserCommand) {
-        _ = answer(ChooseShortcutRepeat(command: command, repeatsWhileHeld: repeats))
     }
 
     func clearShortcut(for command: BrowserCommand) {

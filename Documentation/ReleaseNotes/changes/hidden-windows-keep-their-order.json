@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "hidden-windows-keep-their-order",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Opening a link from another app in a Quick Window while Crest is hidden no longer swaps the order of your Crest windows."
+    }
+  ]
+}

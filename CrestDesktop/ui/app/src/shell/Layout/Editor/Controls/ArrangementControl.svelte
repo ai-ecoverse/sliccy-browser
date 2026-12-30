@@ -14,7 +14,7 @@
             {#each control.offers as { split, cells, isCurrent } (split.name)}
                 <button
                     type="button"
-                    class={["layout-split", isCurrent && "chosen"]}
+                    class={["layout-split layout-material", isCurrent && "chosen"]}
                     aria-pressed={isCurrent}
                     onclick={() => void editor.change(SplitLayoutActions({ id: piece.id, split }))}
                 >

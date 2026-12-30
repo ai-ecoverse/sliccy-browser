@@ -47,6 +47,14 @@ export class WindowEdges {
         return farSide && (this.sides.get(farSide.edge) ?? null);
     }
 
+    /**
+     * How much of the window's top a hiding strip takes while it is out. Unlike the Mac's, which slides in over
+     * the page on a ground of its own, it grows the window's top border over the pages, and back as it goes.
+     */
+    public get topRoom(): number {
+        return this.top.hides && !this.top.isConcealed ? this.source.layout.titleBarDepth : 0;
+    }
+
     // #endregion
 
     // #region Constructors
@@ -99,7 +107,7 @@ export class WindowEdges {
         if (!holdsAddress) return false;
         const pageId = projection.page?.id;
         const waits = pageId !== undefined && WindowPrompts.of(session)?.permissionOn(pageId);
-        return palette.isOpen || Boolean(waits);
+        return palette.standsAtField || Boolean(waits);
     }
 
     // #endregion

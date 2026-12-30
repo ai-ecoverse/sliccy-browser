@@ -3,7 +3,7 @@ import SwiftUI
 /// One site that keeps data in a Space: its name, what it keeps, and Remove.
 struct BrowserWebsiteDataRow: View {
     let site: StoredSite
-    let isRemoving: Bool
+    let list: BrowserWebsiteDataList
     let remove: () -> Void
 
     var body: some View {
@@ -18,14 +18,14 @@ struct BrowserWebsiteDataRow: View {
             }
             Spacer(minLength: CrestSpacing.small)
             Button("Remove", action: remove)
-                .disabled(isRemoving)
+                .disabled(list.isRemoving)
                 .accessibilityLabel("Remove data for \(site.site)")
         }
         .crestFormRowButtons()
         .frame(minHeight: CrestFormRowMetrics.minimumHeight)
         .contextMenu {
-            Button("Remove", systemImage: "trash", role: .destructive, action: remove)
-                .crestMenuActionLabelStyle()
+            // The list removes it, so it can show the sites again once it is done.
+            CoreMenuAnswerRows(core: list.core, question: list.menu(of: site), choose: { _ in remove() })
         }
     }
 

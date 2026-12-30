@@ -6,7 +6,6 @@ import SwiftUI
 struct MobileLayoutNowPlaying: View {
     // MARK: - Static Variables
 
-    private static let capabilities: BrowserSidebarWidgetCapabilities = [.persistentSidebar, .mediaSessions]
     /// How wide its capsule stands in a bar.
     static let fullWidth: CGFloat = 176
     private static let artworkSize: CGFloat = 28
@@ -19,30 +18,27 @@ struct MobileLayoutNowPlaying: View {
     let form: MobileLayoutPieceForm
     let context: MobileLayoutPieceContext
 
-    @Environment(\.browserSidebarWidgetRuntime) private var runtime
+    @Environment(\.browserSidebarWidgets) private var widgets
     @State private var showsCard = false
 
-    private var instance: BrowserSidebarWidgetInstance? {
-        Self.instance(of: runtime, isPrivateBrowsing: context.browser.isPrivateBrowsing)
+    private var card: SidebarWidgetCard? {
+        Self.card(of: widgets, isPrivateBrowsing: context.browser.isPrivateBrowsing)
     }
 
-    private var session: BrowserMediaSessionSnapshot? {
-        guard case .nowPlaying(let session) = instance?.presentation else { return nil }
-        return session
+    private var source: BrowserSidebarWidgetSource {
+        BrowserSidebarWidgetSource(widgets: widgets, showTab: context.showMedia, faviconData: context.faviconData)
     }
 
     var body: some View {
         switch form {
         case .line:
-            if instance == nil, context.isArranging {
+            if card == nil, context.isArranging {
                 MobileLayoutStandIn(piece: piece)
                     .fixedSize(horizontal: false, vertical: true)
             } else if BrowserSidebarWidgetHost.isShown(
                 sidebarIsPresented: true, isPrivateBrowsing: context.browser.isPrivateBrowsing)
             {
-                BrowserSidebarWidgetHost(
-                    capabilities: Self.capabilities, activateMediaSession: context.showMedia,
-                    ownerFaviconData: context.faviconData)
+                BrowserSidebarWidgetHost(showTab: context.showMedia, faviconData: context.faviconData)
             }
         case .row, .bar:
             MobileLayoutFoldingPiece(fullWidth: Self.fullWidth) {
@@ -51,7 +47,7 @@ struct MobileLayoutNowPlaying: View {
                 button.modifier(MobileLayoutRunGlass())
             }
         case .rail:
-            if instance != nil || context.isArranging { button }
+            if card != nil || context.isArranging { button }
         case .column, .menu:
             EmptyView()
         }
@@ -61,12 +57,9 @@ struct MobileLayoutNowPlaying: View {
 
     /// What the window shows as playing: the first of the deck, and nothing in
     /// a private window.
-    static func instance(
-        of runtime: BrowserSidebarWidgetRuntime?, isPrivateBrowsing: Bool
-    ) -> BrowserSidebarWidgetInstance? {
-        guard BrowserSidebarWidgetHost.isShown(sidebarIsPresented: true, isPrivateBrowsing: isPrivateBrowsing)
-        else { return nil }
-        return runtime?.instances(capabilities: capabilities).first
+    static func card(of widgets: BrowserSidebarWidgets?, isPrivateBrowsing: Bool) -> SidebarWidgetCard? {
+        BrowserSidebarWidgetHost.isShown(sidebarIsPresented: true, isPrivateBrowsing: isPrivateBrowsing)
+            ? widgets?.deck.cards.first : nil
     }
 
     // MARK: - Actions - Drawing
@@ -75,7 +68,7 @@ struct MobileLayoutNowPlaying: View {
     private var capsule: some View {
         HStack(spacing: 0) {
             Button {
-                if let session { context.showMedia(of: session.owner) }
+                if let card { source.perform(.showTab, on: card) }
             } label: {
                 HStack(spacing: CrestSpacing.small) {
                     artwork
@@ -99,44 +92,47 @@ struct MobileLayoutNowPlaying: View {
     /// The artwork alone, which opens the card with everything it can do.
     private var button: some View {
         Button {
-            showsCard = instance != nil
+            showsCard = card != nil
         } label: {
             artwork
         }
         .modifier(MobileLayoutButtonLook(form: .bar))
         .accessibilityLabel("Now Playing")
         .crestPopover(isPresented: $showsCard, arrowEdge: .top) {
-            if let instance {
-                BrowserSidebarWidgetCardContent(
-                    instance: instance, perform: { action, id in runtime?.perform(action, on: id) },
-                    activateMediaSession: context.showMedia, ownerFaviconData: context.faviconData
-                )
-                .padding(CrestSpacing.medium)
-                .frame(width: Self.cardWidth)
+            if let card {
+                BrowserSidebarWidgetCardContent(card: card, source: source)
+                    .padding(CrestSpacing.medium)
+                    .frame(width: Self.cardWidth)
             }
         }
-        .onChange(of: instance == nil) { _, isGone in if isGone { showsCard = false } }
+        .onChange(of: card == nil) { _, isGone in if isGone { showsCard = false } }
     }
 
     private var title: Text {
-        session.map { Text(verbatim: $0.displayTitle) } ?? Text("Now Playing")
+        (card?.media?.shortTitle).map { Text(verbatim: $0) } ?? Text("Now Playing")
     }
 
     @ViewBuilder private var playback: some View {
-        if let instance {
-            let isPlaying = session?.playbackState == .playing && instance.availableActions.contains(.pause)
-            Button(isPlaying ? "Pause" : "Play", systemImage: isPlaying ? "pause.fill" : "play.fill") {
-                runtime?.perform(isPlaying ? .pause : .play, on: instance.id)
+        if let card, let media = card.media {
+            let action = media.playback ?? .play
+            Button {
+                source.perform(action, on: card)
+            } label: {
+                Label {
+                    Text(action.title)
+                } icon: {
+                    Image(systemName: action.symbol)
+                }
             }
             .labelStyle(.iconOnly)
             .contentTransition(.symbolEffect(.replace))
             .buttonStyle(CrestChromeButtonStyle(controlSize: Self.playSize))
-            .disabled(!instance.availableActions.contains(isPlaying ? .pause : .play))
+            .disabled(media.playback == nil)
         }
     }
 
     @ViewBuilder private var artwork: some View {
-        if let data = session?.artworkData, let image = BrowserSidebarWidgetArtwork.image(from: data) {
+        if let image = card.flatMap(source.artwork) {
             image
                 .resizable()
                 .interpolation(.high)

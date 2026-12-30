@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "desktop-sidebar-stays-for-extension-popup",
+      "category": "fixed",
+      "message": "On Windows and Linux, a sidebar that hides until pointed at stays out while an extension opened from it shows its popup.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "desktop-folder-single-hover-highlight",
+      "category": "fixed",
+      "message": "On Windows and Linux, pointing at a folder, group, or Split View shows one highlight around it instead of a second one inside.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

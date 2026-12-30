@@ -30,6 +30,12 @@ final class BrowserLayoutHiddenButtons {
         piece.hides && piece.buttons.allSatisfy { ids.contains($0.id) }
     }
 
+    /// The buttons of `piece` that are out of the run now. One no longer set
+    /// to hide is never out, even while the run still names it.
+    func hidden(in piece: LayoutPiece) -> [UUID] {
+        piece.hidingButtons.map(\.id).filter(ids.contains)
+    }
+
     // MARK: - Actions - Hiding
 
     /// Leaves `ids` out: at once as the run first shows, and from then on

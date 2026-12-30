@@ -1,8 +1,10 @@
 import AppIntents
 import SwiftUI
+import UIKit
 
 @main
 struct CrestMobileApp: App {
+    @UIApplicationDelegateAdaptor private var delegate: MobileApplicationDelegate
     @State private var launch: BrowserApplicationLaunch<BrowserMobileApplication>
     @Environment(\.scenePhase) private var scenePhase
 
@@ -15,11 +17,13 @@ struct CrestMobileApp: App {
         let automation = BrowserAutomation()
         AppDependencyManager.shared.add(dependency: automation)
         _launch = State(
-            initialValue: BrowserApplicationLaunch {
-                let application = try BrowserMobileApplication()
-                if application.presentsInstalledApplicationUI { automation.run(application.automation) }
-                return application
-            })
+            initialValue: BrowserApplicationLaunch(
+                opening: BrowserMobileApplication.library().open,
+                building: { opened in
+                    let application = try BrowserMobileApplication(opened: opened)
+                    if application.presentsInstalledApplicationUI { automation.run(application.automation) }
+                    return application
+                }))
     }
 
     var body: some Scene {
@@ -29,6 +33,8 @@ struct CrestMobileApp: App {
                     application.windowContent(id: request.id)
                 } else if launch.failure != nil {
                     BrowserSessionRecoveryView(launch: launch)
+                } else if launch.isPreparing {
+                    BrowserLibraryPreparationView()
                 } else {
                     EmptyView()
                 }
@@ -40,14 +46,17 @@ struct CrestMobileApp: App {
         .mobileBrowserWindowSizing()
         .commands {
             if let application = launch.value {
-                MobileBrowserCommands(shortcuts: application.shortcuts)
+                MobileBrowserCommands(shortcuts: application.shortcuts, application: application.performer)
             }
         }
         .onChange(of: scenePhase == .background, initial: true) { _, isInBackground in
-            // The app's phase is its most active window's, so it is in the
-            // background only once all its windows are. iOS ends the pages'
-            // processes there, which the core takes for no crash.
-            _ = try? launch.value?.browser.core.send(ReportAppBackground(inBackground: isInBackground))
+            reportBackground(isInBackground)
+        }
+        .onChange(of: launch.value != nil, initial: true) {
+            guard let application = launch.value else { return }
+            // The phase may have been reported before there was a core to hear it.
+            reportBackground(scenePhase == .background)
+            delegate.follow(application.shortcuts, runningIn: application.performer)
         }
         .onChange(of: scenePhase) { _, phase in
             launch.value?.cloudSyncLifecycle.appPhaseDidChange(to: phase)
@@ -61,6 +70,13 @@ struct CrestMobileApp: App {
                 if phase == .active { UIApplication.shared.isIdleTimerDisabled = true }
             #endif
         }
+    }
+
+    /// The app's phase is its most active window's, so it is in the background
+    /// only once all its windows are. iOS ends the pages' processes there,
+    /// which the core takes for no crash.
+    private func reportBackground(_ isInBackground: Bool) {
+        _ = try? launch.value?.browser.core.send(ReportAppBackground(inBackground: isInBackground))
     }
 }
 
@@ -80,8 +96,10 @@ private final class BrowserMobileApplication {
     /// The app's one passkey controller, which settings show.
     let passkeyAccess: BrowserPasskeyAccessController
     let shortcuts: BrowserShortcutStore
+    /// Does what the core asks of the app while no window has the keyboard.
+    let performer: MobileApplicationActionPerformer
     private let catalogWords: BrowserCatalogWords
-    let sidebarWidgets: BrowserSidebarWidgetRuntime
+    let sidebarWidgets: BrowserSidebarWidgets
     let permissionCenter: BrowserSitePermissionCenter
     let pageStoreRegistry: MobileBrowserPageStoreRegistry
     let mediaSessions: BrowserMediaSessionStore
@@ -111,10 +129,17 @@ private final class BrowserMobileApplication {
     /// The pages shortcuts reach.
     let automation: MobileBrowserAutomation
 
-    init() throws {
+    /// The library this launch opens, which it opens before anything else.
+    static func library() -> BrowserLaunchLibrary {
         #if CREST_REVIEW_BUILD
             BrowserLaunchEnvironment.applyReviewBuildDefaults(persistenceID: "core-native-ui-review")
         #endif
+        return BrowserLaunchLibrary(
+            launchEnvironment: BrowserLaunchEnvironment.current,
+            opensSeveralWindows: UIDevice.current.userInterfaceIdiom == .pad)
+    }
+
+    init(opened: CrestCore.Opened) throws {
         let launchEnvironment = BrowserLaunchEnvironment.current
         let forceOnboarding = launchEnvironment.forcesOnboardingWelcome
         let usesIsolatedLaunch = launchEnvironment.requiresIsolation
@@ -123,7 +148,7 @@ private final class BrowserMobileApplication {
             launchEnvironment.presentsInstalledApplicationUI
         // One core per process, keeping the session file and shared by every
         // window of both browsing modes.
-        let core = try BrowserStore.launchCore(for: launchEnvironment)
+        let core = try CrestCore(opened)
         // An isolated launch keeps every profile's website data in memory.
         let webKit = WebKitEngineBinding(keepsProfilesInMemory: usesIsolatedLaunch)
         core.engines.register(webKit, isDefault: true)
@@ -149,6 +174,7 @@ private final class BrowserMobileApplication {
         BrowserSearchCatalog.restore(into: core)
         BrowserAppPreferenceStore.shared.bind(
             to: browser, legacy: LegacyAppPreferences.read(for: launchEnvironment))
+        BrowserLegacyNowPlayingChoice.move(for: launchEnvironment, into: browser)
         TabTidying.shared.follow(BrowserAppPreferenceStore.shared)
         let transientBrowsing = BrowserTransientBrowsingCoordinator()
         let cloudSync =
@@ -177,14 +203,7 @@ private final class BrowserMobileApplication {
             tabPictureArchive?.forgetPictures(ofProfile: profileID, on: hosts)
         }
         let mediaSessions = BrowserMediaSessionStore(core: core)
-        let sidebarWidgetPreferences = BrowserSidebarWidgetPreferenceStore.launch(
-            environment: launchEnvironment
-        )
-        let sidebarWidgets = BrowserSidebarWidgetRuntime(
-            registrations: [.nowPlaying],
-            sources: [mediaSessions],
-            preferences: sidebarWidgetPreferences
-        )
+        let sidebarWidgets = BrowserSidebarWidgets(core: core, media: mediaSessions)
         if launchEnvironment.presentsShowcaseSession, let profileID = browser.shownSpace?.profileID {
             core.addShowcaseDownloads(profileID: profileID)
         }
@@ -226,6 +245,8 @@ private final class BrowserMobileApplication {
         // the Mac menu bar does, composed exactly the way the Mac composes it.
         shortcuts = BrowserShortcutStore(core: core, legacyOverrides: legacyDevice.shortcuts)
         catalogWords = BrowserCatalogWords(core: core)
+        performer = MobileApplicationActionPerformer(browser: browser, pages: pages)
+        performer.followApplication()
         self.permissionCenter = permissionCenter
         let pageStoreRegistry = MobileBrowserPageStoreRegistry(primary: pages, tabPictureArchive: tabPictureArchive)
         self.pageStoreRegistry = pageStoreRegistry
@@ -288,7 +309,6 @@ private final class BrowserMobileApplication {
             mediaSessions: mediaSessions,
             downloads: downloads,
             privateDownloads: privateDownloads,
-            sidebarWidgets: sidebarWidgets,
             automation: automation
         )
         .environment(cloudSync)
@@ -296,7 +316,7 @@ private final class BrowserMobileApplication {
         .environment(passkeyAccess)
         .environment(devTools)
         .environment(
-            \.browserSidebarWidgetRuntime,
+            \.browserSidebarWidgets,
             sidebarWidgets
         )
         .environment(\.filterListUpdater, filterLists)

@@ -9,6 +9,8 @@ struct CloudTransportReceipts {
     var transport: CloudTransportState?
     /// The merge the core began.
     var mergeID: Int64?
+    /// How many records that waited the session took, or nil when none were.
+    var taken: Int?
     /// What a merge of downloaded records skipped.
     var skipped: SyncRecordsSkipped?
 

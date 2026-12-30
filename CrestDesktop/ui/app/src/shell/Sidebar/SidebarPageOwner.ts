@@ -62,9 +62,10 @@ export interface SidebarPageOwner {
     activatesRow(event: MouseEvent | KeyboardEvent): boolean;
     pressTab(tabId: string, renaming: boolean, event: PointerEvent & { currentTarget: HTMLElement }): void;
     activateTab(tabId: string, event: MouseEvent | KeyboardEvent): void;
+    showTab(tabId: string): void;
     tabContextMenu(tabId: string, event: MouseEvent): void;
     tabLoading(pageId: string | null): boolean;
-    pinnedDescription(loaded: boolean, pageId: string | null): string;
+    pinnedDescription(loaded: boolean, pageId: string | null, tabId: string): string;
     pressPinnedKey(event: KeyboardEvent): void;
     returnToSavedLocation(tabId: string, event: MouseEvent): boolean;
     pinnedAuxClick(tab: TabState, event: MouseEvent): void;

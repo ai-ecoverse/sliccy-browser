@@ -312,6 +312,19 @@ export class PaletteInteraction implements PaletteMovePerformer {
         return true;
     }
 
+    /** Fills the selected row's full URL into the field for editing, leaving any active narrowing. */
+    public fillSelectedAddress(): boolean {
+        if (this.closed || !this.hasCurrentFrame || !this.editor.isAtEnd || !this.field) return false;
+        const row = this.ranked.find((candidate) => candidate.id === this.chosen) ?? this.ranked[0];
+        const address = row?.editableAddress;
+        if (!address || address === this.text) return false;
+        this.enteredProvider = null;
+        this.enteredScope = null;
+        this.fieldText = { placeholder: PaletteLabel.placeholder.text, leaveSearchTitle: null, leaveSearchLabel: null };
+        this.replace(PaletteUnfiltered(), address, true);
+        return true;
+    }
+
     /** Leaves narrowing and preserves the field's text. */
     public leaveScope(): boolean {
         if (!this.provider && !this.scope) return false;
@@ -322,7 +335,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
         return true;
     }
 
-    private replace(narrowing: PaletteNarrowing, text: string): void {
+    private replace(narrowing: PaletteNarrowing, text: string, suppressCompletion = false): void {
         this.narrowing = narrowing;
         if (text !== this.text) this.chosen = this.ranked[0]?.id ?? null;
         this.text = text;
@@ -331,6 +344,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
         this.installingEntry = true;
         this.field?.replaceText(text);
         this.installingEntry = false;
+        if (suppressCompletion) this.rejectCompletion();
         this.ask();
     }
 

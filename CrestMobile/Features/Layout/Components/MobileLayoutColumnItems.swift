@@ -21,7 +21,7 @@ struct MobileLayoutColumnItems: ToolbarContent {
     let context: MobileLayoutPieceContext
 
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
-    @Environment(\.mobileBrowserCommandContext) private var commands
+    @Environment(\.mobileCommands) private var commands
 
     /// The pieces that are buttons there, and each shown button of a group on
     /// its own but while the group is arranged. Down the window's side the

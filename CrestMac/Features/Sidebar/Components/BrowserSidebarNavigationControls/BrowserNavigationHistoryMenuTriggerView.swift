@@ -21,11 +21,9 @@ final class BrowserNavigationHistoryMenuTriggerView: NSView {
 
     // MARK: - Variables
 
-    /// The entries the menu lists, nearest first, read when it opens.
-    var items: () -> [BrowserNavigationHistoryItem] = { [] }
-    var emptyTitle: LocalizedStringResource = ""
-    var choose: (BrowserNavigationHistoryItem) -> Void = { _ in }
-    var showFullHistory: () -> Void = {}
+    /// The core's rows, read when the menu opens.
+    var rows: () -> [MenuRow] = { [] }
+    var choose: (MenuChoice) -> Void = { _ in }
     /// The commands of the window the control is in, or nil where they leave
     /// it alone, as in a Quick Window or on another Space's card.
     var windowCommands: BrowserWindowCommands?
@@ -39,11 +37,12 @@ final class BrowserNavigationHistoryMenuTriggerView: NSView {
     /// Runs while that press may still be held long enough to open the menu.
     private var holdTimer: Timer?
 
-    /// The keys that show the full history as the menu's row does: Show
-    /// History's, which put the History away while it shows.
-    private var fullHistoryKeys: BrowserShortcut? {
-        guard let windowCommands, !windowCommands.actions.showsUtility(.history) else { return nil }
-        return windowCommands.menuKeys(of: .showHistory)
+    /// Whether the menu has pages to list, rather than a note that there are
+    /// none.
+    private var listsPages: Bool {
+        rows().contains { row in
+            if case .menuActionRow(let value) = row, case .historyEntryChoice = value.choice { true } else { false }
+        }
     }
 
     // MARK: - Actions - Mouse
@@ -109,7 +108,7 @@ final class BrowserNavigationHistoryMenuTriggerView: NSView {
     private func holdElapsed() {
         endHold()
         guard let window, NSEvent.pressedMouseButtons & 1 != 0, Self.primaryPresses == pressCount,
-            bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)), !items().isEmpty
+            bounds.contains(convert(window.mouseLocationOutsideOfEventStream, from: nil)), listsPages
         else { return }
         cancelPress(in: window)
         presentMenuBelowControl()
@@ -141,38 +140,15 @@ final class BrowserNavigationHistoryMenuTriggerView: NSView {
     }
 
     private func makeMenu() -> NSMenu {
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        let entries = items()
-        if entries.isEmpty {
-            let empty = NSMenuItem(title: String(localized: emptyTitle), action: nil, keyEquivalent: "")
-            empty.isEnabled = false
-            menu.addItem(empty)
-        }
-        for entry in entries {
-            let item = NSMenuItem(title: entry.title, action: #selector(chooseEntry(_:)), keyEquivalent: "")
-            item.target = self
-            item.show(symbol: "globe")
-            item.toolTip = entry.url.absoluteString
-            item.representedObject = entry
-            menu.addItem(item)
-        }
-        menu.addItem(.separator())
-        let fullHistory = NSMenuItem(
-            title: String(localized: "Show Full History"), action: #selector(showHistory(_:)), keyEquivalent: "")
-        fullHistory.target = self
-        fullHistory.setKeys(fullHistoryKeys)
-        fullHistory.show(symbol: BrowserCommand.showHistory.symbol)
-        menu.addItem(fullHistory)
-        return menu
+        CoreAppKitMenu(rows: rows(), keys: { [weak self] in self?.keys(of: $0.choice) }, choose: choose).make()
     }
 
-    @objc private func chooseEntry(_ sender: NSMenuItem) {
-        guard let entry = sender.representedObject as? BrowserNavigationHistoryItem else { return }
-        choose(entry)
-    }
-
-    @objc private func showHistory(_ sender: NSMenuItem) {
-        showFullHistory()
+    /// The keys that do what a command's row does. Show History's put the
+    /// History away while it shows, so its row has none then.
+    private func keys(of choice: MenuChoice) -> BrowserShortcut? {
+        guard case .menuCommandChoice(let row) = choice, let windowCommands,
+            !windowCommands.actions.showsUtility(.history)
+        else { return nil }
+        return windowCommands.menuKeys(of: row.command)
     }
 }

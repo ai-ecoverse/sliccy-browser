@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "mac-top-bar-grows",
+      "category": "improved",
+      "message": "A top bar that hides until pointed at now comes down with the window's border as it grows over the page, instead of sliding in as a separate card.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "mac-peek-below-hiding-bar",
+      "category": "fixed",
+      "message": "A top bar that hides no longer covers a Peek's buttons when it comes out.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

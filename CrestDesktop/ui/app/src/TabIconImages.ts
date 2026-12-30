@@ -1,8 +1,18 @@
+import { untrack } from "svelte";
+import { SvelteMap } from "svelte/reactivity";
+
+import { EngineStandInIcon } from "@crest/contracts";
+
 // #region Types
 
-/** An image a tab's page drew, as an object URL, with the page and icon address it was drawn for. */
-export interface DrawnTabIcon {
+/** What an image was drawn for: the tab's icon address, and a key that names the page and icon too. */
+export interface TabIconSource {
     readonly key: string;
+    readonly address: string;
+}
+
+/** An image a tab's page drew, as an object URL, with what it was drawn for. */
+export interface DrawnTabIcon extends TabIconSource {
     readonly url: string;
 }
 
@@ -25,7 +35,7 @@ export class TabIconImages {
 
     // #region Variables
 
-    private readonly drawn: Map<string, DrawnTabIcon>;
+    private readonly drawn: SvelteMap<string, DrawnTabIcon>;
 
     /**
      * Icons bundled for tabs whose pages never load, by tab: the Getting
@@ -39,7 +49,7 @@ export class TabIconImages {
     // #region Constructors
 
     private constructor() {
-        this.drawn = new Map();
+        this.drawn = new SvelteMap();
         this.bundled = new Map();
     }
 
@@ -47,15 +57,28 @@ export class TabIconImages {
 
     // #region Actions - Reading
 
-    /** The icon the window last drew for `tabId`, or null, without asking its page again. */
+    /**
+     * The icon the window last drew for `tabId`, or null, without asking its page
+     * again. A view that reads it shows the icon once another draws it.
+     */
     public static cached(tabId: string): string | null {
         const images = TabIconImages.shared;
         return images.bundled.get(tabId) ?? images.drawn.get(tabId)?.url ?? null;
     }
 
-    /** The image the window last drew for `tabId`, if it drew one. */
+    /**
+     * The image the window last drew for `tabId`, if it drew one. What draws the
+     * images reads it without following them, so one drawing never starts another.
+     */
     public drawnFor(tabId: string): DrawnTabIcon | undefined {
-        return this.drawn.get(tabId);
+        return untrack(() => this.drawn.get(tabId));
+    }
+
+    /** Whether `image` is one an engine shows for a page until its site's own icon arrives. */
+    public static async standsIn(image: Uint8Array): Promise<boolean> {
+        const hash = await crypto.subtle.digest("SHA-256", image as Uint8Array<ArrayBuffer>);
+        const digest = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
+        return EngineStandInIcon.all.some((icon) => icon.digest === digest);
     }
 
     // #endregion
@@ -63,13 +86,13 @@ export class TabIconImages {
     // #region Actions - Drawing
 
     /**
-     * Wears `image` for `tabId`, drawn for `key`, answering its object URL. An
+     * Wears `image` for `tabId`, drawn for `source`, answering its object URL. An
      * image another view of the same tab, such as a split's icon stack, may
      * still show stays valid; a tab's few images live as long as the window.
      */
-    public adopt(tabId: string, key: string, image: Uint8Array): string {
+    public adopt(tabId: string, source: TabIconSource, image: Uint8Array): string {
         const url = URL.createObjectURL(new Blob([image as Uint8Array<ArrayBuffer>], { type: "image/png" }));
-        this.drawn.set(tabId, { key, url });
+        this.drawn.set(tabId, { ...source, url });
         return url;
     }
 

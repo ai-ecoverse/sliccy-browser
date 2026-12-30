@@ -12,10 +12,15 @@ final class BrowserContentBlockingController {
     @ObservationIgnored private let rules: WebKitContentRules
     @ObservationIgnored private var reconciledState: BrowserContentBlockingSessionState?
 
+    /// What the core said the last reconciliation put in force.
+    @ObservationIgnored private var reconciledSites: [SiteContentBlocking]?
+    @ObservationIgnored private var reconciledLists: ContentRuleListSet?
+
     /// Why the rules could not be compiled, when they could not.
     var errorDescription: String? { rules.errorDescription }
     /// The compiled rules a Space that blocks content applies, once compiled.
     var balancedRuleLists: [WKContentRuleList]? { rules.balancedRuleLists }
+    var isAwaitingFirstLists: Bool { rules.isAwaitingFirstLists }
 
     // MARK: - Initializers
 
@@ -32,6 +37,20 @@ final class BrowserContentBlockingController {
 
     func invalidateRuleLists() {
         rules.invalidate()
+    }
+
+    /// Whether the core changed a site's blocking or its lists since the last
+    /// reconciliation, so a page loaded now would keep the old ones.
+    func isBehind(_ state: CoreState) -> Bool {
+        reconciledSites.map { $0 != state.blockingSites || reconciledLists != state.contentRuleLists } ?? false
+    }
+
+    /// The next reconciliation puts what `state` says in force, compiling the
+    /// core's lists again when they changed.
+    func take(_ state: CoreState) {
+        if reconciledSites != nil, reconciledLists != state.contentRuleLists { invalidateRuleLists() }
+        reconciledSites = state.blockingSites
+        reconciledLists = state.contentRuleLists
     }
 
     /// Prepares the rule lists the Spaces of `workspace` need under the

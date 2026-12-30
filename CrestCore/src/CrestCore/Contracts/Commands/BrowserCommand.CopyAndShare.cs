@@ -11,6 +11,7 @@ public sealed partial class BrowserCommand {
         needs: [CommandNeed.Document],
         summary: "Copies the page’s link, cleaned of trackers.",
         button: new(CommandButtonView.Plain, ShowsWithSite: true, GivesWayWhenNarrow: true), formerNames: ["copyLink"],
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.CommandPage?.CopiedLink(turn.App) is { } link) turn.Request(new CopyLinkUrls([link]));
         });
@@ -21,6 +22,7 @@ public sealed partial class BrowserCommand {
         searchTerms: "copy url address markdown clipboard", whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
         needs: [CommandNeed.Document],
         formerNames: ["copyLinkAsMarkdown"],
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.CommandPage?.CopiedLink(turn.App) is { } link) turn.Request(new CopyLinkMarkdown(link));
         });
@@ -30,6 +32,7 @@ public sealed partial class BrowserCommand {
         title: "Copy Page Title", symbol: "textformat", searchTerms: "copy title name heading clipboard",
         needs: [CommandNeed.WebPage, CommandNeed.PageTitle], actsOnPage: true,
         formerNames: ["copyTitle"],
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.CommandPage is { Live.Title: { } title }) turn.Request(new CopyPlainText(title));
         });
@@ -40,6 +43,7 @@ public sealed partial class BrowserCommand {
         title: "Show QR Code", symbol: "qrcode", searchTerms: "qr code scan camera phone send link address",
         needs: [CommandNeed.WebPage], actsOnPage: true,
         formerNames: ["showQRCode"],
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.CommandPage is { } page && page.CopiedLink(turn.App) is { } link) turn.Request(new ShowPageQrCode(page.Id, link));
         });
@@ -49,6 +53,7 @@ public sealed partial class BrowserCommand {
         actsOnPage: true,
         needs: [CommandNeed.Document],
         shortTitle: "Share", summary: "Shares the page’s link, cleaned of trackers.", formerNames: ["share"],
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.CommandPage is { } page && page.CopiedLink(turn.App) is { } link) turn.Request(new ShareHostPage(page.Id, link));
         });
@@ -62,8 +67,9 @@ public sealed partial class BrowserCommand {
         ],
         requiredCapability: EngineCapability.ViewportCapture,
         supportedOn: platform => platform.SupportsPageCapture,
-        needs: [CommandNeed.WebPage, CommandNeed.Engine(EngineCapability.ViewportCapture), CommandNeed.Capture],
+        needs: [CommandNeed.Capture], turns: CommandSwitch.Capture,
         whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.CommandPage is { } page) turn.Request(new TogglePageCapture(page.Id));
         });
@@ -72,6 +78,7 @@ public sealed partial class BrowserCommand {
         title: "Export as PDF", symbol: "doc.richtext", menuTitle: "Export as PDF…",
         actsOnPage: true,
         needs: [CommandNeed.Document, CommandNeed.Engine(EngineCapability.Pdf)],
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.CommandPage is { } page) turn.Request(new ExportPageAsPdf(page.Id));
         });
@@ -80,6 +87,7 @@ public sealed partial class BrowserCommand {
         CommandSection.CopyAndShare, title: "Save Web Archive", symbol: "square.and.arrow.down", menuTitle: "Save Web Archive…",
         actsOnPage: true,
         needs: [CommandNeed.Document, CommandNeed.Engine(EngineCapability.WebArchive)],
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.CommandPage is { } page) turn.Request(new SavePageAsWebArchive(page.Id));
         });

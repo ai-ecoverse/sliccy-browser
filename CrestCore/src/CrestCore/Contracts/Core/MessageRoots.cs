@@ -45,7 +45,7 @@ public abstract record Rejection;
 public abstract record Configuration;
 
 /// How the host creates the core. `StorageDirectory` is where the core keeps
-/// `session.sqlite`; null keeps everything in memory, as private browsing,
+/// its library; null keeps everything in memory, as private browsing,
 /// temporary workspaces, tests and previews need. `Platform` is the device
 /// class the core answers for, whose defaults its rules apply, such as each
 /// shortcut's default keys. `ImportNames` holds the names an import gives the
@@ -55,6 +55,8 @@ public abstract record Configuration;
 /// lists a device has on before the person chooses. `FilterResourcesUrl`
 /// replaces where the content filter's scriptlet and redirect resources come
 /// from, for an isolated launch that tests a copy not yet published.
+/// `OpensSeveralWindows` says whether this very device can show more than one
+/// window, which an iPhone can't and an iPad can.
 public sealed record AppConfiguration(string? StorageDirectory, DevicePlatform Platform,
     IReadOnlyList<ImportSpaceNames>? ImportNames = null, IReadOnlyList<string>? Languages = null,
-    string? FilterResourcesUrl = null) : Configuration;
+    string? FilterResourcesUrl = null, bool OpensSeveralWindows = true) : Configuration;

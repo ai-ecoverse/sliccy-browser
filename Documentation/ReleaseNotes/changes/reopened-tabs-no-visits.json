@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "reopened-tabs-no-visits",
+      "category": "fixed",
+      "message": "Tabs that reopen when Crest starts no longer count as new visits in History, so they keep their place there and don't climb in address suggestions."
+    }
+  ]
+}

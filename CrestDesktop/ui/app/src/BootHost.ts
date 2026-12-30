@@ -19,8 +19,8 @@ export abstract class BootHost {
     /** What the window does as the kind of window it is. */
     public readonly role: WindowRole;
 
-    /** The identity the host gives the window. */
-    public readonly shellWindowId: string;
+    /** The identity the host knows the window by, which a launch's window changes for the one it was saved by. */
+    public shellWindowId: string;
 
     /** The core's window: this one, or for a Quick Window the browser window its pages open beside. */
     public windowId: string;
@@ -123,7 +123,11 @@ export abstract class BootHost {
     }
 
     /** Opens the window’s Start Page if the core permits it. */
-    protected async showStartPage(core: CrestCore, workspaceId: string): Promise<void> {
+    protected async showStartPage(
+        core: CrestCore,
+        workspaceId: string,
+        { outsideSplits = false }: { outsideSplits?: boolean } = {},
+    ): Promise<void> {
         const { windowId } = this;
         const spaceId = core.state.windows.get(windowId)?.shownSpaceId;
         if (!spaceId) return;
@@ -134,7 +138,7 @@ export abstract class BootHost {
                     windowId,
                     spaceId,
                     tabId: crypto.randomUUID(),
-                    outsideSplits: false,
+                    outsideSplits,
                     placesAsNewTab: false,
                 }),
             )

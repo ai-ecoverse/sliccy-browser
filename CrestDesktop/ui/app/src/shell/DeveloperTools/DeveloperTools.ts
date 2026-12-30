@@ -97,6 +97,11 @@ export class DeveloperTools extends EnginePresentationResponder {
         };
     }
 
+    /** Whether the person is choosing what of the page `pageId` to capture. */
+    public selectsCapture(pageId: string | null): boolean {
+        return (pageId ? this.shown.get(pageId)?.state.selectingRegion : null) ?? false;
+    }
+
     public toggle(pageId: string): void {
         this.shown.get(pageId)?.toggle();
     }

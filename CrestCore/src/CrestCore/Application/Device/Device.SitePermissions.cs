@@ -58,6 +58,14 @@ internal sealed partial class Device {
             return new((keeps ? keptPermissions : passingPermissions).MediaDecision(group, question.Origin, question.Media, locked));
     }
 
+    /// What Space `spaceId`'s choices say about `permission` at `origin`. A
+    /// capture request respects a block on either device it asks for, and a
+    /// combined grant answers for each device.
+    internal SitePermissionDecision Decision(Guid spaceId, SiteOrigin origin, SitePermission permission) =>
+        (permission.IsMedia
+            ? Answer(new CaptureDecision(spaceId, origin, permission))
+            : Answer(new SiteDecision(spaceId, origin, permission, Detail: null))).Decision;
+
     #endregion
 
     #region Actions - Choice scope

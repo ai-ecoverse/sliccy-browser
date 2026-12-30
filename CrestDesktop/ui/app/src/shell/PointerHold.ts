@@ -15,6 +15,9 @@ export class PointerHold {
     /** Keeps the floating sidebar visible while an accepted row drop settles. */
     public static readonly sidebarDrop = new PointerHold();
 
+    /** Keeps the floating sidebar visible while an extension's popup is open. */
+    public static readonly extensionPopup = new PointerHold();
+
     // #endregion
 
     // #region Variables

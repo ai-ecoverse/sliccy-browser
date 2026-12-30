@@ -15,6 +15,6 @@
 
 <MenuItemRow {panel} {index} {keyShortcuts} enabled={row.isEnabled}>
     <MenuIconView icon={row.icon} />
-    <span class="context-menu-title">{row.title}</span>
+    <span class="context-menu-title" title={row.hint}>{row.title}</span>
     {#if keys}<span class="context-menu-keys" aria-hidden="true">{keys}</span>{/if}
 </MenuItemRow>

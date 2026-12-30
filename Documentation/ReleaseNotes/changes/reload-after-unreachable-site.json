@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "reload-after-unreachable-site",
+      "category": "fixed",
+      "message": "Reload works again on a page that says a site can't be reached, so you can try the site once more without Try Again.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "reload-after-stopped-first-load",
+      "category": "fixed",
+      "message": "If you stop a new tab's first page before it appears, Reload now loads it instead of doing nothing.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

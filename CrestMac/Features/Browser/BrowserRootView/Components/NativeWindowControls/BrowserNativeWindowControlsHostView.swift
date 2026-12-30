@@ -71,7 +71,11 @@ final class BrowserNativeWindowControlsHostView: NSView {
     /// Whether the window shows the system's standard title bar: while it is
     /// fullscreen and its title bar is revealed, and not once it starts to
     /// leave.
-    private var showsStandardTitleBar = false
+    private var showsStandardTitleBar = false {
+        didSet {
+            if showsStandardTitleBar != oldValue { titleBarCoverChanged(titleBarCover) }
+        }
+    }
     /// Follows the window that holds the title bar in fullscreen, which AppKit
     /// shows from just before the title bar slides down with the menu bar
     /// until just after it slides away.
@@ -80,6 +84,9 @@ final class BrowserNativeWindowControlsHostView: NSView {
     /// Hears when the window starts to leave full screen, and when it has left
     /// with its toolbar showing again.
     var leavingFullScreenChanged: (Bool) -> Void = { _ in }
+    /// Hears how much of the window's top the system's title bar and the menu
+    /// bar cover in full screen, or 0 while they don't show there.
+    var titleBarCoverChanged: (CGFloat) -> Void = { _ in }
     /// Whether the window is on its way out of full screen, as far as this
     /// view has heard. One that is back in full screen, or that the view no
     /// longer follows, isn't.
@@ -87,6 +94,17 @@ final class BrowserNativeWindowControlsHostView: NSView {
         didSet {
             if isLeavingFullScreen != oldValue { leavingFullScreenChanged(isLeavingFullScreen) }
         }
+    }
+
+    /// How much of the window's top the revealed title bar covers in full
+    /// screen, with the menu bar above it. Beside a camera housing, the menu
+    /// bar has the room above the window.
+    private var titleBarCover: CGFloat {
+        guard showsStandardTitleBar, let window, let screen = window.screen,
+            let titleBar = window.standardWindowButton(.closeButton)?.superview
+        else { return 0 }
+        let menuBar = NSApp.mainMenu?.menuBarHeight ?? 0
+        return titleBar.frame.height + max(0, menuBar - (screen.frame.maxY - window.frame.maxY))
     }
 
     /// How far below AppKit's own place the close button stands now, partway
@@ -184,7 +202,10 @@ final class BrowserNativeWindowControlsHostView: NSView {
             window.windowTitlebarLayoutDirection == .rightToLeft
             ? topEdge.maxX - window.frame.width
             : topEdge.minX
-        return (x, Swift.max(0, window.frame.height - topEdge.maxY))
+        // A card on its way in from above the window has its buttons above
+        // their place by as much.
+        let rise = anchor?.rise ?? 0
+        return (x, Swift.max(0, window.frame.height - topEdge.maxY + rise) - rise)
     }
 
     /// `distance` on the pixels of `window`'s screen, rounded as SwiftUI

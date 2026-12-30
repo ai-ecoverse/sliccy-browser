@@ -21,6 +21,9 @@ internal sealed class DataDeletions(Engines engines) {
         /// The erasures still out, each with the engine it went to.
         public Dictionary<Guid, Engine> Waiting { get; } = [];
         public bool Erased { get; set; } = true;
+        /// What the one who asked publishes once it ends, told whether it
+        /// erased everything.
+        public Func<bool, IEnumerable<Change>>? Ending { get; set; }
     }
 
     #endregion
@@ -62,6 +65,13 @@ internal sealed class DataDeletions(Engines engines) {
     internal void Finish(Deletion deletion, ChangeFeed changes) {
         if (deletion.Erased && deletion.ProfileId is { } profile) erasedProfiles.Add(profile);
         changes.Publish(new DataDeleted(deletion.RequestId, deletion.Erased));
+        foreach (var change in deletion.Ending?.Invoke(deletion.Erased) ?? []) changes.Publish(change);
+    }
+
+    /// Publishes what `ending` answers once the deletion `requestId` that is
+    /// under way ends, given whether it erased everything.
+    internal void AnnounceOnceEnded(Guid requestId, Func<bool, IEnumerable<Change>> ending) {
+        if (byErasure.Values.FirstOrDefault(deletion => deletion.RequestId == requestId) is { } waiting) waiting.Ending = ending;
     }
 
     #endregion

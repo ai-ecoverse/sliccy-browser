@@ -58,6 +58,10 @@ internal sealed partial class Device {
 
     /// The platform this device runs, whose rules memory pressure follows.
     internal DevicePlatform Platform => platform;
+
+    /// Whether this very device can show more than one window.
+    internal bool OpensSeveralWindows { get; init; } = true;
+
     /// The tabs an older release kept in the session, which a window without a
     /// record adopts during the launch that loaded them.
     private IReadOnlyDictionary<Guid, Guid> legacyTabs = new Dictionary<Guid, Guid>();
@@ -109,7 +113,8 @@ internal sealed partial class Device {
         agents = records.Agents;
         keptSetupDraft = platform.KeepsSetupDraft ? records.SetupDraft : null;
         setupCompleted = records.SetupCompleted;
-        reopeningPages = quitWhileReopening = records.ReopeningPages;
+        earlyEnds = previousEarlyEnds = records.EarlyEnds;
+        loadedTabs = records.LoadedTabs;
         launchedRelease = records.LaunchedRelease;
         saidNotices.UnionWith(records.SaidNotices);
         adopted.UnionWith(records.Adopted);
@@ -389,7 +394,8 @@ internal sealed partial class Device {
         PaletteMemories = paletteMemories,
         SearchCatalog = searchCatalog,
         Agents = agents,
-        ReopeningPages = reopeningPages,
+        EarlyEnds = earlyEnds,
+        LoadedTabs = loadedTabs,
         LaunchedRelease = launchedRelease,
         SaidNotices = new HashSet<ToastNotice>(saidNotices),
         ContentBlockingLevel = contentBlocking.Level,

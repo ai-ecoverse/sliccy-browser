@@ -28,12 +28,12 @@ public sealed class BarLayoutTests {
         Bar(app, new ChangeBarLayout(edit, facts, shown.Revision));
 
     private static string StoredBar(StorageDirectory directory) {
-        using var store = SqliteConnection.Open(directory.File, Sqlite.OpenReadOnly);
+        using var store = SqliteConnection.Open(directory.InLibrary(LibraryFile.Device), Sqlite.OpenReadOnly);
         return store.KeptBar()!;
     }
 
     private static void StoreBar(StorageDirectory directory, string document) {
-        using var store = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite);
+        using var store = SqliteConnection.Open(directory.InLibrary(LibraryFile.Device), Sqlite.OpenReadWrite);
         store.Execute($"INSERT OR REPLACE INTO device_bar(id, document) VALUES(0, '{document}')");
     }
 

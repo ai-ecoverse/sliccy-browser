@@ -46,7 +46,7 @@ public sealed class DeveloperCaptureAction {
     internal bool IsOffered(bool offersImageClipboard) => !needsImageClipboard || offersImageClipboard;
 
     internal MenuActionRow Row(bool isEnabled) =>
-        new(new MenuLiteralTitle(Title), new SymbolMenuIcon(Symbol), new DeveloperCaptureChoice(this), isEnabled);
+        new(new MenuDeveloperCaptureTitle(this), new SymbolMenuIcon(Symbol), new DeveloperCaptureChoice(this), isEnabled);
 
     internal PlatformAction RequestFor(Guid pageId) => request(pageId);
 

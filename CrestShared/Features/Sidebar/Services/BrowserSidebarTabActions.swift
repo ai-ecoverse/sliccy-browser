@@ -85,21 +85,6 @@ struct BrowserSidebarTabActions {
         actingSpace != nil && browser.clearCurrentTabs(matching: assignment, keepingShownTab: keepingShownTab)
     }
 
-    /// Whether the window shows the Space, unlocked, and has a closed tab of
-    /// it to reopen.
-    var canReopenClosedTab: Bool {
-        browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil
-            && browser.allows(.reopenClosedTab)
-    }
-
-    /// Reopens the tab the Space archived last, which the core chooses, and
-    /// answers it for the shell to show, or nil when there is none to reopen.
-    func reopenClosedTab() -> UUID? {
-        guard canReopenClosedTab, browser.reopenClosedTab() else { return nil }
-        syncPagesAfterMutation()
-        return browser.shownTab?.id
-    }
-
     /// Whether Tidy is ready and the Space is the one shown, unlocked, with
     /// enough loose web pages to sort.
     var canTidy: Bool {
@@ -135,20 +120,6 @@ struct BrowserSidebarTabActions {
         guard tidying.isReady, tidying.generation == generation, !unchanged.isEmpty else { return }
         try browser.tidySessionTabs(into: unchanged, in: assignment.spaceID)
         syncPagesAfterMutation()
-    }
-
-    /// Whether the actions may act on the Space and it has a folder open to
-    /// collapse.
-    var canCollapseAllFolders: Bool {
-        actingSpace?.folders.models.contains(where: \.collapsesWithAll) == true
-    }
-
-    /// Collapses every open folder of the Space, however deep, leaving its
-    /// tabs be.
-    @discardableResult
-    func collapseAllFolders() -> Bool {
-        actingSpace != nil
-            && browser.collapseAllFolders(matching: assignment)
     }
 
     /// Routes an empty-background gesture through the host's existing New Tab

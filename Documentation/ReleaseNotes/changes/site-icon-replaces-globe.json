@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "site-icon-replaces-globe",
+      "category": "fixed",
+      "message": "A tab shows its site's icon as soon as it arrives, in every window, instead of keeping a gray globe.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

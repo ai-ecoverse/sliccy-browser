@@ -31,6 +31,7 @@ export class LayoutPieceGrabber implements PointerDragSource {
     private start: PointerPlace = { x: 0, y: 0 };
     private stood: StandingPiece | null = null;
     private piece: LayoutPiece | null = null;
+    private limited = $state(false);
     private stretched = $state.raw<PieceStretch | null>(null);
 
     /** The side of the piece dragged, or null while none is. */
@@ -40,6 +41,11 @@ export class LayoutPieceGrabber implements PointerDragSource {
 
     public get isHeld(): boolean {
         return this.side !== null;
+    }
+
+    /** Whether the grabber asks for less than the piece goes down to. */
+    public get isAtLimit(): boolean {
+        return this.limited;
     }
 
     /** The piece whose edge follows the pointer between sizes, and how long it stands. */
@@ -93,6 +99,7 @@ export class LayoutPieceGrabber implements PointerDragSource {
         if (!piece || !side || !stood || !editor.shown) return;
         const size = new LayoutPieceSize(piece, stood);
         const drawn = side.dragged(stood.frame, place.x - start.x, place.y - start.y);
+        this.limited = size.isPastLeast(drawn, side.runs(stood), side.crosses(stood));
         const sized = {
             ...size.standing,
             ...(side.runs(stood) && size.along(drawn)),
@@ -115,6 +122,7 @@ export class LayoutPieceGrabber implements PointerDragSource {
         this.stood = null;
         this.piece = null;
         this.stretched = null;
+        this.limited = false;
         this.editor.draft.clear();
     }
 

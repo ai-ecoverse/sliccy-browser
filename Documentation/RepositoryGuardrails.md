@@ -66,7 +66,7 @@ as written.
 
 A version published as Stable carries its curated write-up as `release`: a
 `summary` and lists of `added`, `changed`, `fixed`, `security`, `removed`, and
-`upgrading` items. An item is text, or `{ "text": …, "platforms": [...] }`. A new Stable release adds its write-up as a version file holding only `release`, named for the version of the commit that adds it. A write-up may be written or edited at any time. A Stable release publishes it on GitHub and in Sparkle; other releases list the entries after their channel's cursor.
+`upgrading` items. An item is text, or `{ "text": …, "platforms": [...] }`. A new Stable release adds its write-up as a version file holding only `release`, named for the version it releases: that of the commit that adds it, or of an earlier `main` commit. A write-up may be written or edited at any time. A Stable release publishes it on GitHub and in Sparkle; other releases list the entries after their channel's cursor.
 Successful publications keep the per-channel cursors in the workflow-owned
 `updates` branch and advance only the selected channel in the same commit as
 its signed appcast.

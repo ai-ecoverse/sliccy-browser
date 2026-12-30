@@ -74,6 +74,9 @@ final class BrowserChromeState {
     /// The page of Site Controls a command asked to show, such as Show QR
     /// Code, which the Site Controls of the page it names open on.
     private(set) var siteControlsRequest: BrowserSiteControlsRequest?
+    /// The button whose press the core is answering now, which what opens for
+    /// it comes out of; nil for a key, a menu or the palette.
+    @ObservationIgnored private(set) var commandOrigin: BrowserLayoutAnchor?
     private(set) var startPageFocusRequest = 0
     /// Counts the Space changes a shortcut made, so the window can show its
     /// hidden sidebar for a moment after each one.
@@ -139,10 +142,26 @@ final class BrowserChromeState {
         return true
     }
 
+    /// Whether one of the Library's lists shows, with its search field, which
+    /// Find goes to.
+    var showsUtilitySearch: Bool {
+        utilityPresentation.surface != nil && (columnVisibility != .detailOnly || isFloatingSidebarPresented)
+    }
+
     // MARK: - Initializers
 
     init(sidebarIsPresented: Bool = true) {
         columnVisibilityStorage = sidebarIsPresented ? .all : .detailOnly
+    }
+
+    // MARK: - Actions - Commands
+
+    /// Runs `command` for a press of `origin`, which the window's performer
+    /// finds while it does what the core asks.
+    func answering(_ origin: BrowserLayoutAnchor?, _ command: () -> Void) {
+        commandOrigin = origin
+        defer { commandOrigin = nil }
+        command()
     }
 
     // MARK: - Actions - Sidebar
@@ -256,7 +275,7 @@ final class BrowserChromeState {
     private func open(_ mode: BrowserCommandPaletteMode) {
         if commandPaletteMode != mode { BrowserCommandPaletteTypeahead.hold(in: NSApp.keyWindow) }
         paletteStandsAtField =
-            mode.opensAtField(forNewTab: BrowserDeviceAppearanceStore.shared.address.opensNewTabAtField)
+            BrowserDeviceAppearanceStore.shared.palettesAtField.contains(mode.surface)
             && addressFieldPlace.isInView(of: windowSize)
         commandPaletteMode = mode
     }
@@ -320,14 +339,6 @@ final class BrowserChromeState {
     /// there.
     func showNotice(_ notice: BrowserNotice) {
         notices.show(notice)
-    }
-
-    func showURLCopiedFeedback() {
-        showNotice(.urlCopied)
-    }
-
-    func showPageZoomFeedback(_ label: String) {
-        showNotice(.pageZoom(label))
     }
 }
 

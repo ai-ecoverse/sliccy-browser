@@ -56,10 +56,14 @@ internal sealed class ContentRuleOutput(Lock gate, FilterCopies copies, FilterFo
     protected override IReadOnlyList<FilterInput>? Inputs(FilterPreferences chosen) => isRequested ? Copies.Subscribed(chosen) : null;
 
     protected override (string Key, ContentRuleListSet? Made) Make(string key, IReadOnlyList<FilterInput> inputs, string customFilters) {
-        var texts = new List<string> { BaselineRules };
-        string? own = null;
+        // A set of lists runs to tens of megabytes as rules, more than a phone
+        // can hold several times over, so the texts and the rules stay in
+        // UTF-8, and each compiled list goes straight to its file.
+        var texts = new List<byte[]> { Encoding.UTF8.GetBytes(BaselineRules) };
+        byte[]? own = null;
         foreach (var (name, _) in inputs) {
-            if (RulesOf(name, customFilters) is not { } text) continue;
+            if (RulesOf(name, customFilters) is not { } rulesText) continue;
+            var text = Encoding.UTF8.GetBytes(rulesText);
             texts.Add(text);
             if (name == FilterCopies.CustomFiltersName) own = text;
         }
@@ -74,35 +78,35 @@ internal sealed class ContentRuleOutput(Lock gate, FilterCopies copies, FilterFo
         var ownHiding = own is null ? [] : ContentFilter.ContentRulesFor([own]).Rules.Where(Hides);
         rules = rules with { Rules = [.. rules.Rules.Where(rule => !Hides(rule)).Concat(ownHiding)] };
         var identifiers = new List<string>();
-        foreach (var source in Split(rules)) {
+        foreach (var part in Split(rules)) {
             identifiers.Add(Identifier(key, identifiers.Count));
-            Folder.KeepRuleList(identifiers[^1], source);
+            Folder.KeepRuleList(identifiers[^1], file => Write(part.Concat(rules.Exceptions), file));
         }
         return (key, new(identifiers));
     }
 
     /// Whether a converted rule hides elements rather than blocking a load.
-    private static bool Hides(string rule) => rule.Contains("\"css-display-none\"", StringComparison.Ordinal);
+    private static bool Hides(ReadOnlyMemory<byte> rule) => rule.Span.IndexOf("\"css-display-none\""u8) >= 0;
 
-    /// The compiled lists for `rules`: as many rules as fit beside every
-    /// exception, the exceptions after them in each list, since an exception
-    /// reaches only the rules before it in its own list.
-    private static IEnumerable<string> Split(ContentFilter.ContentRules rules) {
+    /// The rules of each compiled list for `rules`: as many as fit beside every
+    /// exception, which follow them in each list, since an exception reaches
+    /// only the rules before it in its own list.
+    private static IEnumerable<IReadOnlyList<ReadOnlyMemory<byte>>> Split(ContentFilter.ContentRules rules) {
         int room = RulesPerList - rules.Exceptions.Count;
         if (room <= 0) throw new InvalidOperationException("The lists hold more exceptions than one compiled list can.");
-        string exceptions = string.Join(',', rules.Exceptions);
-        int total = rules.Rules.Count;
-        for (int start = 0; start < total; start += room) {
-            int end = Math.Min(start + room, total);
-            int estimated = exceptions.Length + (end - start) * 96 + 4;
-            var source = new StringBuilder(estimated).Append('[');
-            for (int index = start; index < end; index++) {
-                if (index > start) source.Append(',');
-                source.Append(rules.Rules[index]);
-            }
-            if (exceptions.Length > 0) source.Append(',').Append(exceptions);
-            yield return source.Append(']').ToString();
+        return rules.Rules.Chunk(room);
+    }
+
+    /// Writes `rules` to `file` as the JSON array WebKit compiles.
+    private static void Write(IEnumerable<ReadOnlyMemory<byte>> rules, Stream file) {
+        file.WriteByte((byte)'[');
+        bool isFirst = true;
+        foreach (var rule in rules) {
+            if (!isFirst) file.WriteByte((byte)',');
+            isFirst = false;
+            file.Write(rule.Span);
         }
+        file.WriteByte((byte)']');
     }
 
     private static string Identifier(string key, int index) => $"{IdentifierPrefix}{key[..16]}.{index}";

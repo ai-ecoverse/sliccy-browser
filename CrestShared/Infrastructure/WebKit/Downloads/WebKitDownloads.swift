@@ -97,6 +97,8 @@ final class WebKitDownloads: NSObject {
     private var handovers: [WebKitDownloadHandover] = []
     /// What the wait for a handover is timed by.
     private let clock: any Clock<Duration>
+    /// The empty window each page has open for a download, by that page.
+    private var windows: [UUID: WebKitDownloadWindow] = [:]
 
     // MARK: - Initializers
 
@@ -168,9 +170,30 @@ final class WebKitDownloads: NSObject {
                     failureDetail: nil, approvalToken: "", canPause: false, canResume: false)))
     }
 
+    /// The web view of an empty window `page`'s document opened that the core
+    /// gave no place, which waits out of sight for a download. A page has one
+    /// at a time: another takes its place. `showsPage` takes the request for a
+    /// page the window would have shown.
+    func openWindow(
+        _ popup: WebKitPopup, from page: WebKitEnginePage, showsPage: @escaping @MainActor (URLRequest) -> Void
+    ) -> WKWebView {
+        let pageID = page.id
+        windows[pageID]?.end()
+        let window = WebKitDownloadWindow(
+            popup, from: page, showsPage: showsPage,
+            ended: { [weak self] window in
+                guard let self, windows[pageID] === window else { return }
+                windows[pageID] = nil
+            })
+        windows[pageID] = window
+        return window.webView
+    }
+
     /// Starts a new automatic-download sequence for page `pageID`, once its
-    /// document is replaced or the page goes away.
+    /// document is replaced or the page goes away, and ends the window that
+    /// document had open for a download.
     func resetAutomaticSequence(of pageID: UUID) {
+        windows[pageID]?.end()
         automaticAllowances = automaticAllowances.filter { $0.key.pageID != pageID }
     }
 

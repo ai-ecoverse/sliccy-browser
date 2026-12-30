@@ -14,7 +14,7 @@ final class BrowserSoftwareUpdateModel {
 
     // MARK: - Variables
 
-    private(set) var phase = BrowserSoftwareUpdatePhase.idle
+    private(set) var phase = UpdateStep.idle
     private(set) var updateTitle: String?
     private(set) var updateVersion: String?
     private(set) var updateBuild: String?
@@ -34,7 +34,7 @@ final class BrowserSoftwareUpdateModel {
 
     @ObservationIgnored var refreshBeforeDownload: (() -> Void)?
 
-    @ObservationIgnored private weak var widgetSource: BrowserSoftwareUpdateWidgetSource?
+    @ObservationIgnored var sidebarWidgetDidChange: (() -> Void)?
 
     @ObservationIgnored private var expectedDownloadLength: UInt64?
     @ObservationIgnored private var receivedDownloadLength: UInt64 = 0
@@ -52,36 +52,16 @@ final class BrowserSoftwareUpdateModel {
     @ObservationIgnored private var retryTermination: (() -> Void)?
     @ObservationIgnored private var acknowledgement: (() -> Void)?
 
-    var sidebarWidgetSnapshot: BrowserSoftwareUpdateWidgetSnapshot? {
-        guard phase != .idle, !isHidden else { return nil }
-        return snapshot
-    }
-
-    /// Where the update stands now, whether or not the sidebar shows it.
-    var snapshot: BrowserSoftwareUpdateWidgetSnapshot {
-        BrowserSoftwareUpdateWidgetSnapshot(
-            phase: phase,
-            title: updateTitle ?? String(localized: "Crest Update"),
-            version: updateVersion,
-            build: updateBuild,
-            informationURL: informationURL,
-            message: message,
-            progress: progress,
-            isInformationOnly: isInformationOnly,
-            allowsInstallation: install != nil && !isInformationOnly,
-            allowsSkipping: skip != nil,
-            allowsCancellation: cancellation != nil,
-            allowsInstallAndRelaunch: installAndRelaunch != nil,
-            allowsInstallationRetry: canRetryTermination,
-            isFixture: isFixture
-        )
-    }
-
-    // MARK: - Initializers
-
-    init(widgetSource: BrowserSoftwareUpdateWidgetSource? = nil) {
-        self.widgetSource = widgetSource
-        widgetSource?.bind(self)
+    /// Where the update stands now as the core reads it, or nil while nothing
+    /// is under way.
+    var sidebarWidget: SidebarWidgetUpdate? {
+        guard phase != .idle else { return nil }
+        return SidebarWidgetUpdate(
+            step: phase, title: updateTitle, version: updateVersion, build: updateBuild,
+            message: message.map { String(localized: $0) }, progress: progress, hidden: isHidden, canSkip: skip != nil,
+            canDownload: install != nil, canCancel: cancellation != nil, canRestart: installAndRelaunch != nil,
+            canRetry: canRetryTermination, isInformationOnly: isInformationOnly,
+            informationURL: informationURL?.absoluteString, isTest: isFixture)
     }
 
     // MARK: - Actions - Permission
@@ -496,8 +476,8 @@ final class BrowserSoftwareUpdateModel {
     }
 
     private func publishWidgetState() {
-        widgetSource?.publish(sidebarWidgetSnapshot)
+        sidebarWidgetDidChange?()
     }
 }
 
-extension BrowserSoftwareUpdateModel: BrowserSoftwareUpdateActionPerformer {}
+extension BrowserSoftwareUpdateModel: BrowserSidebarWidgetUpdater {}

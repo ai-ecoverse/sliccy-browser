@@ -148,8 +148,9 @@ before the agent changes anything and keep it loaded while it works.
 The pull request template has an AI usage section with two boxes: that AI
 tools helped, and that the skill was run and its output reviewed. The
 **Contribution checks** workflow fails a pull request that ticks the first
-without the second, or that removed the section. You remain responsible for
-understanding, validating and explaining everything you submit.
+without the second, or that removed the section. Dependabot's pull requests are
+exempt. You remain responsible for understanding, validating and explaining
+everything you submit.
 
 Pull requests never set Crest's version. Versions use complete `X.Y.Z`
 semantic versioning, and each commit on `main` takes its version from git:
@@ -195,7 +196,7 @@ committing:
 mise run notes:check
 ```
 
-Keep commits focused and use a Conventional Commit subject such as `refactor(settings): adopt native split navigation`. Commit subjects remain useful development history, but release copy comes from the release notes. The release commit of a Stable version adds that version's curated write-up as a file holding only `release`, named for the commit's version (`Documentation/ReleaseNotes/<major>.<minor>/<version>.json`), and receives an annotated `vX.Y.Z` tag; an App Store release receives an `ios-vX.Y.Z` tag, which a workflow pushes once the version is live. Do not invent historical release tags.
+Keep commits focused and use a Conventional Commit subject such as `refactor(settings): adopt native split navigation`. Commit subjects remain useful development history, but release copy comes from the release notes. A Stable version's curated write-up is a file on `main` holding only `release`, named for the released commit's version (`Documentation/ReleaseNotes/<major>.<minor>/<version>.json`). The released commit adds it, or a later commit does, and the released commit receives an annotated `vX.Y.Z` tag; an App Store release receives an `ios-vX.Y.Z` tag, which a workflow pushes once the version is live. Do not invent historical release tags.
 
 ## Developer Certificate of Origin
 

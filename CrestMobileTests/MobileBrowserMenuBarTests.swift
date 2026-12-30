@@ -21,12 +21,12 @@ final class MobileBrowserMenuBarTests: XCTestCase {
         }
 
         let shortcuts = BrowserShortcutStore()
-        let commands = MobileBrowserCommands(shortcuts: shortcuts)
+        let menuKeys = MobileMenuKeys(shortcuts: shortcuts)
         let undo = BrowserShortcut(key: .character("z"), modifiers: .command)
-        XCTAssertNil(commands.keys(undo, for: .showHistory))
+        XCTAssertNil(menuKeys.keys(undo, for: .showHistory))
         let newTab = try XCTUnwrap(shortcuts.shortcut(for: .newTab))
-        XCTAssertNil(commands.keys(newTab, for: .showHistory))
-        XCTAssertEqual(commands.keys(newTab, for: .newTab), newTab.keyboardShortcut)
+        XCTAssertNil(menuKeys.keys(newTab, for: .showHistory))
+        XCTAssertEqual(menuKeys.keys(newTab, for: .newTab), newTab)
     }
 
     /// The action SwiftUI gives every item of the app's own commands.

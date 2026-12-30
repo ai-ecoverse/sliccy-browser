@@ -20,22 +20,10 @@ struct BrowserSitePermissionRow: View {
             .font(.caption)
             Spacer(minLength: CrestSpacing.small)
             Menu(permission.title(for: currentDecision)) {
-                Group {
-                    Button(permission.askChoiceTitle, systemImage: "questionmark.circle") {
-                        setDecision(.ask)
-                    }
-                    // The system asks each time for some capabilities, so
-                    // nothing allows a site ahead of that question.
-                    if !permission.isAskedBySystem {
-                        Button("Allow", systemImage: "checkmark.circle") {
-                            setDecision(.grantPersistently)
-                        }
-                    }
-                    Button("Block", systemImage: "nosign") {
-                        setDecision(.denyPersistently)
-                    }
-                }
-                .crestMenuActionLabelStyle()
+                CoreMenuAnswerRows(
+                    core: permissionCenter.core,
+                    question: SitePermissionMenu(spaceID: spaceID, origin: origin, permission: permission),
+                    choose: { permissionCenter.core.choose($0) })
             }
             .menuStyle(.borderlessButton)
             .labelStyle(.titleAndIcon)
@@ -45,15 +33,6 @@ struct BrowserSitePermissionRow: View {
 
     private var currentDecision: SitePermissionDecision {
         permissionCenter.decision(
-            for: permission,
-            origin: origin,
-            in: spaceID
-        )
-    }
-
-    private func setDecision(_ decision: SitePermissionDecision) {
-        permissionCenter.setDecision(
-            decision,
             for: permission,
             origin: origin,
             in: spaceID

@@ -3,15 +3,10 @@ import AppKit
 extension BrowserMacShell {
     // MARK: - Variables
 
-    /// The menu bar's commands as they run in the key browser window.
-    var activeActions: BrowserCommandActions? {
-        windows?.activeActions
-    }
-
-    /// The commands as they run on the page in front: a key Quick Window's
-    /// own page, or else the key browser window's.
-    var pageActions: BrowserCommandActions? {
-        windows?.activeQuickWindowActions ?? activeActions
+    /// The commands as they run where the person is; nil before the shell has
+    /// windows.
+    var keyActions: BrowserCommandActions? {
+        windows?.keyActions
     }
 
     /// Whether the application can check for updates, which an isolated
@@ -58,7 +53,7 @@ extension BrowserMacShell {
         if BrowserMacWindowCycling.cycle(for: event) { return true }
         // The application menu runs Settings once a page lets the key go.
         if !stage.pageSeesFirst, shortcut == FixedShortcut.settings.shortcut {
-            BrowserMacApplicationAction.settings.perform(in: self)
+            choose(.settings)
             return true
         }
         // Inspector, extension popup and system dialog responders are not a
@@ -89,9 +84,8 @@ extension BrowserMacShell {
         // extension's binding in the Space of the page in front: a key Quick
         // Window's page, a Peek, or the active tab. It goes ahead of the page,
         // as an extension's shortcut expects.
-        guard let actions = pageActions, actions.passesUnclaimedKeys, let page = actions.commandPage else {
-            return false
-        }
+        let actions = windows.keyActions
+        guard actions.passesUnclaimedKeys, let page = actions.commandPage else { return false }
         return engineHost.handleUnclaimedShortcut(event, page: page)
     }
 
@@ -142,55 +136,42 @@ extension BrowserMacShell {
 
     // MARK: - Actions - Commands
 
-    /// Whether `command` can run now: never while a quit is prepared or a
-    /// modal window or sheet is up, and otherwise as the key window's own
-    /// commands say. A new window needs no window, and any window the shell
-    /// opened, such as a Quick Window or setup, can close itself.
+    /// What `command` would do where the person is, or nil while nothing runs:
+    /// as a quit is prepared, or a modal window or sheet is up.
+    func reading(of command: BrowserCommand) -> CommandReading? {
+        guard !isQuitting, NSApp.modalWindow == nil, NSApp.keyWindow?.attachedSheet == nil else { return nil }
+        return keyActions?.reading(of: command)
+    }
+
+    /// Whether `command` can run now.
     func canPerform(_ command: BrowserCommand) -> Bool {
-        guard !isQuitting, NSApp.modalWindow == nil, NSApp.keyWindow?.attachedSheet == nil else { return false }
-        if let actions = actions(for: command) { return actions.canPerform(command) }
-        guard let windowless = BrowserMacCommand.of(command)?.withoutWindow, let windows else { return false }
-        return windowless.isAvailable(windows)
+        reading(of: command)?.canPerform == true
     }
 
     /// Whether `command`'s keys do anything now: it can run, or its refusal
     /// tells the person why it can't.
     private func answersKeys(of command: BrowserCommand) -> Bool {
-        if canPerform(command) { return true }
-        guard !isQuitting, NSApp.modalWindow == nil, NSApp.keyWindow?.attachedSheet == nil else { return false }
-        return actions(for: command)?.answersKeys(of: command) == true
+        reading(of: command)?.answersKeys == true
     }
 
-    /// Runs `command` in the key browser window, or on the page of a key
-    /// Quick Window, or with neither, the commands that need no window.
-    /// `fromKeys` says a person pressed keys for it, rather than picking it in
-    /// the menu bar.
+    /// Runs `command` where the person is. `fromKeys` says a person pressed
+    /// keys for it, rather than picking it in the menu bar.
     func perform(_ command: BrowserCommand, fromKeys: Bool) {
-        guard answersKeys(of: command) else { return }
-        if var actions = actions(for: command) {
-            actions.fromKeys = fromKeys
-            actions.perform(command)
-            return
-        }
-        if let windows { BrowserMacCommand.of(command)?.withoutWindow?.run(windows) }
-    }
-
-    /// The actions `command` runs with now: the page in front's for a command
-    /// on a page, or else the key browser window's.
-    func actions(for command: BrowserCommand) -> BrowserCommandActions? {
-        BrowserMacCommand.runsOnPageInFront(command) ? pageActions : activeActions
+        guard answersKeys(of: command), var actions = keyActions else { return }
+        actions.fromKeys = fromKeys
+        actions.perform(command)
     }
 
     // MARK: - Actions - Engine window requests
 
     /// Focuses the key window's location field.
     func focusLocation() {
-        activeActions?.openLocation()
+        perform(.openLocation, fromKeys: false)
     }
 
     /// Crest keeps a page by pinning its tab.
     func bookmarkActivePage() {
-        activeActions?.toggleSelectedTabPinned()
+        perform(.toggleSelectedTabPinned, fromKeys: false)
     }
 
     /// Shows the key window's launcher, which searches its tabs.
@@ -200,43 +181,23 @@ extension BrowserMacShell {
 
     // MARK: - Actions - Application
 
-    /// The standard About panel, crediting the engine that owns the process.
-    func showAbout() {
-        var options: [NSApplication.AboutPanelOptionKey: Any] = [
-            .applicationName: ProductIdentity.name,
-            .applicationVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-                ?? "",
-            .applicationIcon: NSApp.applicationIconImage as Any,
-        ]
-        if let credits = engineHost.aboutCredits { options[.credits] = NSAttributedString(string: credits) }
-        NSApp.orderFrontStandardAboutPanel(options: options)
+    /// The application's own menu bar rows as they are where the person is.
+    var appMenuReadings: [AppMenuReading] {
+        guard let actions = keyActions else { return [] }
+        let question = AppMenuReadings(context: actions.context, canCheckForUpdates: canCheckForUpdates)
+        return (try? actions.browser.core.query(question)) ?? []
     }
 
-    func checkForUpdates() {
-        application?.softwareUpdates.checkForUpdates()
+    /// What the application's own row `action` does now, or nil where this
+    /// device doesn't offer it.
+    func reading(of action: AppMenuAction) -> AppMenuReading? {
+        appMenuReadings.first { $0.action == action }
     }
 
-    /// Opens Settings in the browser window the person is using, opening one
-    /// only when none is open.
-    func openSettings() {
-        guard let context = windows?.contextBringingBrowserWindowForward() else { return }
-        application?.openSettings(in: context.windowID)
-    }
-
-    /// Whether any agent is connected now.
-    var hasConnectedAgents: Bool {
-        application?.browser.core.state.agentSessions.isEmpty == false
-    }
-
-    /// Stops every agent at once.
-    func stopAllAgents() {
-        _ = try? application?.browser.core.send(StopAllAgents())
-    }
-
-    /// Opens Getting Started in the browser window the person is using,
-    /// opening one only when none is open.
-    func openGettingStarted() {
-        guard let context = windows?.contextBringingBrowserWindowForward() else { return }
-        application?.openGettingStarted(in: context.windowID)
+    /// Runs the application's own row `action` where the person is, when it
+    /// can be chosen.
+    func choose(_ action: AppMenuAction) {
+        guard let actions = keyActions else { return }
+        actions.browser.choose(.appMenuChoice(AppMenuChoice(action: action)), in: actions.context)
     }
 }

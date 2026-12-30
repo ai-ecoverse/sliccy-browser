@@ -96,7 +96,8 @@ enum BrowserCommandPalettePreviewFixture {
             ranked: PaletteRankedRow(
                 id: String(index), row: row,
                 primary: PaletteKeyChoice(modifiers: [], opening: .here, move: .paletteNextMove(PaletteNextMove())),
-                alternates: [], forget: nil, isProminent: index == 0, showsCategory: false))
+                alternates: [], forget: nil, isProminent: index == 0, showsCategory: false,
+                editableAddress: row.address))
     }
 
     static func model(query: String) -> BrowserCommandPaletteModel {

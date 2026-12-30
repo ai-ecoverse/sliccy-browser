@@ -1,6 +1,8 @@
 import type { Attachment } from "svelte/attachments";
 
 import { SpecialKey } from "../core/SpecialKey";
+import { ShownPage } from "./ShownPage";
+import { WindowShortcuts } from "./WindowShortcuts.svelte";
 
 /** Focus entry and return for floating surfaces, with Tab containment for modal surfaces. */
 export class SurfaceFocus {
@@ -31,11 +33,27 @@ export class SurfaceFocus {
         return front !== undefined && !front.matches(selector);
     }
 
+    /**
+     * As `hold(false)`, for a surface that opens by itself: a page, which may be typed in, and a field of Crest's keep
+     * the keyboard. F6 moves from the page to the surface, which hands the keyboard back to what it last came from, or
+     * to the page once that is gone, as the field of a palette that was closing when the surface opened.
+     */
+    public static holdUnlessTyping(): Attachment<HTMLElement> {
+        return SurfaceFocus.hold(false, undefined, null, true);
+    }
+
     /** Holds focus for the mounted surface and returns it to the invoking control on dismissal. */
-    public static hold(modal: boolean, initial?: string, invoker?: HTMLElement | null): Attachment<HTMLElement> {
+    public static hold(
+        modal: boolean,
+        initial?: string,
+        invoker?: HTMLElement | null,
+        opensItself = false,
+    ): Attachment<HTMLElement> {
         return (element) => {
             const host = element.ownerDocument;
-            const previous = invoker ?? host.activeElement;
+            let previous = invoker ?? host.activeElement;
+            const leavesFocus =
+                opensItself && (previous instanceof HTMLEmbedElement || WindowShortcuts.editsText(previous));
             SurfaceFocus.open.push(element);
             const focusInitial = (): void => {
                 if (!element.isConnected || element.contains(host.activeElement)) return;
@@ -63,23 +81,34 @@ export class SurfaceFocus {
                 const next = event.shiftKey ? items.at(-1) : items[0];
                 (next ?? element).focus({ preventScroll: true });
             };
+            const enter = (event: FocusEvent): void => {
+                const from = event.relatedTarget;
+                if (from instanceof Element && !element.contains(from)) previous = from;
+            };
+            if (opensItself) element.addEventListener("focusin", enter);
             if (modal) {
                 host.addEventListener("focusin", contain);
                 element.addEventListener("keydown", cycle);
             }
             queueMicrotask(() => {
-                if (SurfaceFocus.isFront(element)) focusInitial();
+                if (!leavesFocus && SurfaceFocus.isFront(element)) focusInitial();
             });
             return () => {
                 const index = SurfaceFocus.open.indexOf(element);
                 SurfaceFocus.open.splice(index, 1);
                 host.removeEventListener("focusin", contain);
                 element.removeEventListener("keydown", cycle);
-                if (!(previous instanceof HTMLElement) || index !== SurfaceFocus.open.length) return;
+                element.removeEventListener("focusin", enter);
+                const target = previous;
+                if (!(target instanceof HTMLElement) || index !== SurfaceFocus.open.length) return;
                 queueMicrotask(() => {
                     const active = host.activeElement;
-                    if (previous.isConnected && (active === host.body || element.contains(active)))
-                        previous.focus({ preventScroll: true });
+                    if (active !== host.body && !element.contains(active)) return;
+                    if (opensItself && (!target.isConnected || target === host.body)) {
+                        ShownPage.focus();
+                        return;
+                    }
+                    if (target.isConnected) target.focus({ preventScroll: true });
                 });
             };
         };

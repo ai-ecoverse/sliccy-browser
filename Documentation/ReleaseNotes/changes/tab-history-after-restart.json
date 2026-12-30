@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-tab-history-after-restart",
+      "category": "new",
+      "message": "On Windows and Linux, tabs keep their Back and Forward history when you restart Crest.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

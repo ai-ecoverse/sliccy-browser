@@ -4,7 +4,7 @@
     import { JoinLayoutAction, type LayoutJoiningControl, OfferLayoutActions } from "@crest/contracts";
 
     import { CoreAnswer } from "../../../../core/CoreAnswer.svelte";
-    import ActionPicker from "./ActionPicker.svelte";
+    import ActionMenuButton from "./ActionMenuButton.svelte";
     import type { LayoutControlProps } from "./LayoutControlProps";
 
     /** The actions no button of the layout runs yet, any of which joins the picked group. */
@@ -24,7 +24,7 @@
 </script>
 
 <section class="layout-setting">
-    <ActionPicker
+    <ActionMenuButton
         {editor}
         title={setting.title}
         {sections}

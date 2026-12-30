@@ -4,7 +4,7 @@ struct BrowserQuickWindowAddressTrailingControl: View {
     let page: BrowserPage?
     @Binding var addressText: String
     let isAddressEditing: Bool
-    let reloadOrStop: () -> Void
+    let perform: (BrowserCommand) -> Void
 
     var body: some View {
         Group {
@@ -19,9 +19,7 @@ struct BrowserQuickWindowAddressTrailingControl: View {
                 BrowserReloadControl(
                     isLoading: page.live.isLoading,
                     isDeveloperMode: page.isDeveloperModeEnabled,
-                    reloadOrStop: reloadOrStop,
-                    reload: { page.reload() },
-                    reloadFromOrigin: { page.performReload(.fromOrigin) },
+                    perform: perform,
                     clearCookiesAndReload: { await page.clearSiteData(.siteData) },
                     reloadControlSize: BrowserQuickWindowLayout.reloadControlSize,
                     menuControlSize: BrowserQuickWindowLayout.reloadMenuControlSize

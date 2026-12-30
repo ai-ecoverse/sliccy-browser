@@ -11,6 +11,7 @@ public sealed partial class BrowserCommand {
         CommandSection.SplitView, title: "Split With Next Tab", symbol: "rectangle.split.2x1",
         searchTerms: "split view cards side by side columns",
         needs: [CommandNeed.SplitCandidate],
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.Window is { } window && turn.Place.Workspace is { } workspace && turn.Place.ShownSpace is { } space
                 && turn.Place.ShownTab is { } tab && space.SplitCandidate(tab.Id) is { } candidate) {
@@ -28,6 +29,7 @@ public sealed partial class BrowserCommand {
         shortcuts: ElseOnWindows(Special(ShortcutSpecialKey.RightArrow, Control | Command), windows: null),
         searchTerms: "split view cards focus cycle left right arrow",
         needs: [CommandNeed.Split], whenPageUsesKeys: ShortcutPreference.UseBoth, repeatsWhileHeld: true,
+        agents: AgentAccess.NotOffered,
         perform: turn => ShownSplit.Of(turn.Place)?.Focus(AdjacentDirection.Next, turn));
 
     public static readonly BrowserCommand FocusPreviousSplitCard = new(Kinds.FocusPreviousSplitCard,
@@ -36,6 +38,7 @@ public sealed partial class BrowserCommand {
         shortcuts: ElseOnWindows(Special(ShortcutSpecialKey.LeftArrow, Control | Command), windows: null),
         searchTerms: "split view cards focus cycle left right arrow",
         needs: [CommandNeed.Split], whenPageUsesKeys: ShortcutPreference.UseBoth, repeatsWhileHeld: true,
+        agents: AgentAccess.NotOffered,
         perform: turn => ShownSplit.Of(turn.Place)?.Focus(AdjacentDirection.Previous, turn));
 
     // A fixed-direction arrow, not a mirroring backward or forward one: the
@@ -49,6 +52,7 @@ public sealed partial class BrowserCommand {
         shortcuts: Everywhere(Special(ShortcutSpecialKey.LeftArrow, Command | Shift)),
         searchTerms: "split view cards move reorder rearrange left right arrow",
         needs: [CommandNeed.Split, CommandNeed.SplitRoomLeft], namesSide: true, repeatsWhileHeld: true,
+        agents: AgentAccess.NotOffered,
         perform: turn => ShownSplit.Of(turn.Place)?.Move(turn.Place.LayoutDirection.LeftOffset, turn));
 
     public static readonly BrowserCommand MoveSplitCardRight = new(Kinds.MoveSplitCardRight, name: "moveSplitCardRight",
@@ -56,12 +60,14 @@ public sealed partial class BrowserCommand {
         shortcuts: Everywhere(Special(ShortcutSpecialKey.RightArrow, Command | Shift)),
         searchTerms: "split view cards move reorder rearrange left right arrow",
         needs: [CommandNeed.Split, CommandNeed.SplitRoomRight], namesSide: true, repeatsWhileHeld: true,
+        agents: AgentAccess.NotOffered,
         perform: turn => ShownSplit.Of(turn.Place)?.Move(turn.Place.LayoutDirection.RightOffset, turn));
 
     public static readonly BrowserCommand RemoveTabFromSplit = new(Kinds.RemoveTabFromSplit, name: "removeTabFromSplit",
         CommandSection.SplitView, title: "Remove Tab From Split", symbol: "minus.rectangle",
         searchTerms: "split view card remove leave unsplit",
         needs: [CommandNeed.Split],
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.ShownSpace is { } space && turn.Place.ShownTab is { } tab)
                 turn.TryCommit(new LeaveSplit(turn.Place.WorkspaceId, space.Id, tab.Id), announces: false);
@@ -72,6 +78,7 @@ public sealed partial class BrowserCommand {
         shortcuts: ElseOnWindows(Character("u", Command | Option), windows: null),
         searchTerms: "split view break up unsplit separate cards",
         needs: [CommandNeed.Split], whenPageUsesKeys: ShortcutPreference.UseBoth,
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.ShownSpace is { } space && turn.Place.ShownTab is { SplitGroupId: { } groupId })
                 turn.TryCommit(new DissolveSplit(turn.Place.WorkspaceId, space.Id, groupId), announces: false);

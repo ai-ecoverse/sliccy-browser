@@ -1,22 +1,31 @@
 import SwiftUI
 
-/// The Space header's overflow menu.
-///
-/// Every item is here exactly when the shell handed down a closure for it, so
-/// the list is a statement about what this shell can do rather than about
-/// which shell it is. Private browsing does not remove the items it disables —
-/// it replaces them with the note that says why, which is the only way a
-/// reader learns the feature exists at all.
+/// The Space header's overflow menu, whose rows the core lays out for the
+/// device it is on.
 struct BrowserSpaceHeaderActionsMenu: View {
-    let isPrivateBrowsing: Bool
+    // MARK: - Variables
+
+    /// What the sidebar does to the Space's tabs, which Tidy runs through.
+    let tabActions: BrowserSidebarTabActions
     let metrics: BrowserSpaceHeaderMetrics
-    let actions: BrowserSpaceHeaderActions
+    /// Opens saved passwords over the sidebar. Nil where the shell reaches them
+    /// elsewhere, and the core offers no row for them.
+    var showPasswords: (() -> Void)?
     /// The ink of its glyph: the title's, or that of the controls beside it.
     var ink: HierarchicalShapeStyle = .primary
 
-    @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.browserInteractionCapabilities) private var capabilities
+    @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction: BrowserSidebarInteractionState?
+
+    private var browser: BrowserStore { tabActions.browser }
+
+    private var surface: SidebarMenuSurface {
+        SidebarMenuSurface(
+            selectsItems: true, picksByTapping: capabilities.picksByTapping, opensTabs: capabilities.opensNewTabs,
+            customizesLayout: true)
+    }
+
+    // MARK: - Actions - Presentation
 
     var body: some View {
         styledMenu
@@ -47,95 +56,14 @@ struct BrowserSpaceHeaderActionsMenu: View {
     }
 
     private var menu: some View {
-        Menu {
-            items
-                .crestMenuActionLabelStyle()
-        } label: {
+        CoreMenu(browser: browser, assignment: tabActions.assignment, surface: surface, follow: follow) { context in
+            SpaceHeaderMenu(
+                workspaceID: browser.family.workspaceID, spaceID: tabActions.assignment.spaceID, context: context,
+                tidyIsReady: TabTidying.shared.isReady, canTidy: tabActions.canTidy, surface: surface)
+        } face: {
             label
         }
         .labelStyle(.titleAndIcon)
-    }
-
-    @ViewBuilder
-    private var items: some View {
-        Button(BrowserCommand.newTab, action: actions.openNewTab)
-            .menuKeys(of: .newTab)
-            .disabled(!capabilities.opensNewTabs)
-        Button(BrowserCommand.reopenClosedTab, action: actions.reopenClosedTab)
-            .menuKeys(of: .reopenClosedTab)
-            .disabled(!capabilities.opensNewTabs || !actions.canReopenClosedTab())
-
-        if let selectTabs = actions.selectTabs {
-            Button("Select Tabs", systemImage: "checkmark.circle", action: selectTabs)
-                .accessibilityIdentifier("select-tabs")
-            Divider()
-        }
-
-        if let openNewWindow = actions.openNewWindow, supportsMultipleWindows {
-            Button(BrowserCommand.newWindow, action: openNewWindow)
-                .menuKeys(of: .newWindow)
-                .accessibilityIdentifier("new-browser-window")
-        }
-
-        Button(
-            "New Folder",
-            systemImage: "folder.badge.plus",
-            action: actions.createFolder
-        )
-
-        if let collapseAllFolders = actions.collapseAllFolders {
-            Button(BrowserCommand.collapseAllFolders) {
-                withAnimation(CrestMotion.disclosure.unlessReducingMotion(reduceMotion), collapseAllFolders)
-            }
-            .menuKeys(of: .collapseAllFolders)
-            .disabled(!actions.canCollapseAllFolders())
-            .accessibilityIdentifier("collapse-all-folders")
-        }
-
-        // Shown while Tidy is on and can run, so a keyboard or VoiceOver
-        // reaches it as well as the divider's control on hover.
-        if let tidyOpenTabs = actions.tidyOpenTabs, TabTidying.shared.isReady, !isPrivateBrowsing {
-            Button("Tidy Open Tabs", systemImage: "wand.and.sparkles", action: tidyOpenTabs)
-                .disabled(!actions.canTidyOpenTabs())
-                .accessibilityIdentifier("tidy-open-tabs")
-        }
-
-        Button(BrowserCommand.showHistory, action: actions.showHistory)
-            .menuKeys(of: .showHistory)
-
-        if let showPasswords = actions.showPasswords {
-            if isPrivateBrowsing {
-                Label(
-                    "Passwords Off in Private Browsing",
-                    systemImage: "key.slash"
-                )
-                .foregroundStyle(.secondary)
-            } else {
-                Button("Passwords", systemImage: "key.fill", action: showPasswords)
-            }
-        }
-
-        if isPrivateBrowsing,
-            let closePrivateBrowsing = actions.closePrivateBrowsing
-        {
-            Button(
-                "Close Private Tabs",
-                systemImage: "xmark.square",
-                role: .destructive,
-                action: closePrivateBrowsing
-            )
-            .accessibilityIdentifier("close-private-tabs")
-        }
-
-        if let showSettings = actions.showSettings {
-            Button("Settings", systemImage: "gearshape", action: showSettings)
-                .accessibilityIdentifier("settings-button")
-        }
-
-        Button(BrowserCommand.clearOtherTabs, action: actions.clearOtherTabs)
-            .menuKeys(of: .clearOtherTabs)
-        Button(BrowserCommand.clearAllTabs, action: actions.clearAllTabs)
-            .menuKeys(of: .clearAllTabs)
     }
 
     @ViewBuilder
@@ -151,6 +79,20 @@ struct BrowserSpaceHeaderActionsMenu: View {
             glyph.contentShape(.rect)
         } else {
             glyph
+        }
+    }
+
+    // MARK: - Actions - Following
+
+    /// Does what only this sidebar can of what a row asks for.
+    private func follow(_ action: PlatformAction) {
+        switch action {
+        case .beginFolderRename(let made):
+            guard let space = browser.spaceModel(made.spaceID) else { return }
+            sidebarInteraction?.beginRenaming(folder: made.folderID, in: space)
+        case .showPasswords: showPasswords?()
+        case .tidyOpenTabs: tabActions.startTidying()
+        default: break
         }
     }
 }

@@ -18,7 +18,7 @@ synced format holds them. `crest_app_dispatch` answers
 `crest_buffer_t` that the caller releases with `crest_buffer_free`.
 `crest_app_create` takes the schema fingerprint and answers
 `CREST_VERSION_MISMATCH` for any other. It also takes an encoded
-`AppConfiguration`: with a storage directory the core owns `session.sqlite`
+`AppConfiguration`: with a storage directory the core owns the library
 there, and a file it cannot use is a `CREST_REJECTED` rejection. The first
 launch over an empty file sends `AdoptLegacySession` with the installed
 release's raw defaults values, and the core carries them in; `crest_app_restore`

@@ -18,6 +18,8 @@ POLICY_START = datetime(2026, 10, 9, tzinfo=UTC)
 AI_USED_MARKER = "AI tools helped produce this change"
 SKILL_MARKER = "crest-contribution"
 SIGN_OFF_LINE = re.compile(r"^Signed-off-by:\s+\S.*<[^<>\s]+@[^<>\s]+>\s*$")
+# GitHub's own number for Dependabot's account, which no other account can take.
+DEPENDABOT_ACCOUNT_ID = 49699333
 CHECKBOX_LINE = re.compile(r"^\s*[-*]\s*\[([ xX])\]\s*(.*)$")
 
 
@@ -38,6 +40,15 @@ def checkbox_states(body: str) -> dict[str, bool]:
             if marker.lower() in label.lower() and marker not in states:
                 states[marker] = checked
     return states
+
+
+def exempt_from_ai_declaration(pull_request_author: dict) -> bool:
+    """Dependabot writes its own descriptions, so they never carry the template.
+
+    Only the account that opened the pull request counts, matched by its number:
+    a title, branch, commit author or look-alike name could be anyone's.
+    """
+    return pull_request_author.get("id") == DEPENDABOT_ACCOUNT_ID and pull_request_author.get("type") == "Bot"
 
 
 def ai_declaration_problems(body: str) -> list[str]:
@@ -111,14 +122,18 @@ def main() -> int:
         print("Pull request predates the contribution checks; nothing to verify.")
         return 0
 
+    author = pull_request.get("user") or {}
     if arguments.check == "ai-declaration":
+        if exempt_from_ai_declaration(author):
+            print("Pull request opened by Dependabot; no AI usage declaration required.")
+            return 0
         problems = ai_declaration_problems(pull_request.get("body") or "")
     else:
         if arguments.commits is None:
             parser.error("--commits is required for the sign-off check")
-        author = (pull_request.get("user") or {}).get("login") or ""
-        if exempt_from_sign_off(author, set(arguments.exempt_login)):
-            print(f"Pull request opened by {author}; no sign-off required.")
+        login = author.get("login") or ""
+        if exempt_from_sign_off(login, set(arguments.exempt_login)):
+            print(f"Pull request opened by {login}; no sign-off required.")
             return 0
         problems = sign_off_problems(load_commits(arguments.commits))
 

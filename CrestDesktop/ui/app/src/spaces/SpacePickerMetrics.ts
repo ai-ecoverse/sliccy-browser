@@ -8,7 +8,7 @@ export class SpacePickerMetrics {
     /** The horizontal and vertical inset from track to segment. */
     public readonly trackPadding: number;
 
-    /** The radius of a segment. */
+    /** The radius of a segment: the Corners setting's own, as the Mac's `rounded(_:)`, a capsule at most. */
     public readonly cornerRadius: number;
 
     /** The width of a segment in CSS pixels. */
@@ -26,14 +26,14 @@ export class SpacePickerMetrics {
 
     // #region Constructors
 
-    /** Scales the chosen segment width while preserving the shape of the track. */
-    public constructor(baseWidth: number, scale: number) {
+    /** Scales the chosen segment width while preserving the shape of the track, its corners as round as `corners`. */
+    public constructor(baseWidth: number, scale: number, corners: number) {
         this.segmentHeight = 2 * Math.round((30 * scale) / 2);
         const shape = this.segmentHeight / 30;
         this.trackPadding = Math.round(3 * shape);
         this.segmentWidth = 2 * Math.round((baseWidth * scale) / 2);
         this.height = this.segmentHeight + 2 * this.trackPadding;
-        this.cornerRadius = 8 * shape;
+        this.cornerRadius = Math.min(corners, this.segmentHeight / 2);
     }
 
     // #endregion

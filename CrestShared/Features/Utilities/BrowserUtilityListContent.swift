@@ -102,7 +102,7 @@ struct BrowserUtilityListContent: View {
                     current == nil
                         ? nil
                         : BrowserLibraryRowActions(
-                            assignment: currentRequest.assignment, surface: shown, remove: remove,
+                            browser: browser, assignment: currentRequest.assignment, surface: shown,
                             filter: filterWebsite)
                 )
             }
@@ -167,10 +167,11 @@ struct BrowserUtilityListContent: View {
 
     // MARK: - Actions - Library
 
-    private func filterWebsite(_ host: String, excluded: Bool) {
+    /// Filters by `website`: showing only one takes the others away.
+    private func filterWebsite(_ website: LibraryChip) {
         var chips = filters[shown, default: []]
-        chips.removeAll { $0.field.suggestsHosts && (!excluded || $0.value == host) }
-        chips.append(LibraryChip(field: .website, choice: nil, value: host, excluded: excluded, start: nil, until: nil))
+        chips.removeAll { $0.field.suggestsHosts && (!website.excluded || $0.value == website.value) }
+        chips.append(website)
         filters[shown] = chips
     }
 

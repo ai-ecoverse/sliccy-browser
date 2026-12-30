@@ -6,18 +6,21 @@ struct BrowserPeekUnlockedContent: View {
     let layoutDirection: LayoutDirection
     let installsKeyboardMonitor: Bool
     let frameInsets: EdgeInsets
+    let reservedTopHeight: CGFloat
 
     init(
         model: BrowserPeekModel,
         reservedLeadingWidth: CGFloat,
         layoutDirection: LayoutDirection,
         frameInsets: EdgeInsets,
+        reservedTopHeight: CGFloat = 0,
         installsKeyboardMonitor: Bool = true
     ) {
         self.model = model
         self.reservedLeadingWidth = reservedLeadingWidth
         self.layoutDirection = layoutDirection
         self.frameInsets = frameInsets
+        self.reservedTopHeight = reservedTopHeight
         self.installsKeyboardMonitor = installsKeyboardMonitor
         _retainedMotionState = State(initialValue: model.motionState)
     }
@@ -33,7 +36,7 @@ struct BrowserPeekUnlockedContent: View {
         BrowserTransientSurface(
             state: presentationState,
             pageStatus: pageStatus,
-            spaces: model.availableSpaceModels.map(\.identity),
+            browser: model.browser,
             selectedSpaceID: model.request.spaceID,
             vocabulary: .peek,
             actions: actions,
@@ -47,6 +50,7 @@ struct BrowserPeekUnlockedContent: View {
         .onChange(of: model.motionState) { _, state in
             if let state { retainedMotionState = state }
         }
+        .task(id: model.iconFollower.moment) { await model.iconFollower.follow(model.iconFollower.moment) }
         .task(id: model.motionState?.releasedAt) {
             guard model.motionState?.returnsToSource == true else { return }
             try? await Task.sleep(for: .seconds(reduceMotion ? 0 : BrowserPeekPace.chosen.settlingDuration))
@@ -96,6 +100,7 @@ struct BrowserPeekUnlockedContent: View {
             motionState: model.motionState ?? retainedMotionState,
             dimsBackground: model.browser.linkPreferences.preferences.dimsPageBehindPeek,
             scrimInsets: frameInsets,
+            reservedTopHeight: reservedTopHeight,
             cardShare: CGFloat(BrowserDeviceAppearanceStore.shared.peekSize)
         )
     }

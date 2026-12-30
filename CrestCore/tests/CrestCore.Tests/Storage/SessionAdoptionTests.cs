@@ -58,7 +58,7 @@ public sealed class SessionAdoptionTests {
             Assert.NotEmpty(journal["pendingRecordIDs"]!.AsArray());
             // A recovery copy exists before the app writes anything else.
             Assert.True(File.Exists(directory.Recovery));
-            Assert.False(File.Exists(directory.File + ".cloud-recovery"));
+            Assert.False(File.Exists(directory.CloudRecovery));
         }
 
         // A later launch keeps the accepted session, even when the retained
@@ -166,7 +166,7 @@ public sealed class SessionAdoptionTests {
         Assert.Equal("saved", carriedTab["placement"]!.GetValue<string>());
         Assert.Null(carriedTab["storedIconMode"]);
         Assert.Equal(12, spaces[1]!["history"]!.AsArray().Count);
-        Assert.False(File.Exists(directory.File + ".cloud-recovery"));
+        Assert.False(File.Exists(directory.CloudRecovery));
     }
 
     [Fact]
@@ -181,7 +181,7 @@ public sealed class SessionAdoptionTests {
             Assert.Single(app.Send(new AdoptLegacySession(unreadable, StoredSessionCodec.DecodeInstalledSession(seed))).OfType<SessionAdopted>());
             Assert.Equal(Guid.Parse(seed["disposableSeedMarker"]!.GetValue<string>()),
                 Guid.Parse(StoredDocument(app)["disposableSeedMarker"]!.GetValue<string>()));
-            Assert.True(File.Exists(directory.File + ".cloud-recovery"));
+            Assert.True(File.Exists(directory.CloudRecovery));
             // The seed carries no journal, so there is no complete checkpoint to keep.
             Assert.False(File.Exists(directory.Recovery));
         }
@@ -189,7 +189,7 @@ public sealed class SessionAdoptionTests {
             using var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop));
             app.Send(new AdoptLegacySession(new LegacySession(null, null, [], installed.Journal), StoredSessionCodec.DecodeInstalledSession(seed)));
             Assert.Equal(SpaceId(seed["spaces"]![0]!), SpaceId(StoredDocument(app)["spaces"]![0]!));
-            Assert.False(File.Exists(directory.File + ".cloud-recovery"));
+            Assert.False(File.Exists(directory.CloudRecovery));
         }
     }
 
@@ -202,12 +202,13 @@ public sealed class SessionAdoptionTests {
         var refused = Assert.Throws<Rejected>(() => app.Send(new AdoptLegacySession(installed with { Journal = Bytes(journal) }, SeedSession())));
         Assert.IsType<StorageFromNewerApp>(refused.Rejection);
         Assert.Null(app.StoredSync);
-        Assert.DoesNotContain("core", StoredParts(directory.File).Keys);
+        Assert.DoesNotContain("core", StoredParts(directory).Keys);
     }
 
     [Fact]
     public void ARestoreReplacesAFileTheCoreCannotOpenWithTheCheckpointAndPreservesIt() {
         using var directory = new StorageDirectory();
+        string spaces = directory.InLibrary(LibraryFile.Spaces);
         var (_, installed, journal) = InstalledDefaults();
         var configuration = new AppConfiguration(directory.Path, DevicePlatform.Desktop);
         JsonNode expected;
@@ -217,8 +218,8 @@ public sealed class SessionAdoptionTests {
         }
         var broken = "not a session"u8.ToArray();
         var sidecar = "preserve this WAL"u8.ToArray();
-        File.WriteAllBytes(directory.File, broken);
-        File.WriteAllBytes(directory.File + "-wal", sidecar);
+        File.WriteAllBytes(spaces, broken);
+        File.WriteAllBytes(spaces + "-wal", sidecar);
         Assert.IsType<StorageUnreadable>(Assert.Throws<Rejected>(() => new CrestApp(configuration)).Rejection);
 
         Assert.Equal((CoreStatus.Ok, (Rejection?)null), AppClient.Restore(configuration));
@@ -232,15 +233,16 @@ public sealed class SessionAdoptionTests {
                 Assert.True(StoredJson.Differences(journal[member], carried[member], StoredJson.Comparison.AsSwiftReads).Count == 0, member);
         }
         var preserved = Assert.Single(Directory.GetDirectories(directory.Path, "Recovery-*"));
-        Assert.Equal(broken, File.ReadAllBytes(Path.Combine(preserved, SessionStorage.FileName)));
-        Assert.Equal(sidecar, File.ReadAllBytes(Path.Combine(preserved, SessionStorage.FileName + "-wal")));
-        Assert.True(File.Exists(directory.File + ".cloud-recovery"));
+        Assert.Equal(broken, File.ReadAllBytes(Path.Combine(preserved, LibraryFile.Spaces.FileName)));
+        Assert.Equal(sidecar, File.ReadAllBytes(Path.Combine(preserved, LibraryFile.Spaces.FileName + "-wal")));
+        Assert.True(File.Exists(directory.CloudRecovery));
         Assert.False(File.Exists(directory.File + ".restore-pending"));
     }
 
     [Fact]
     public void AnUnusableCheckpointLeavesTheFileAloneAndAnInterruptedRestoreCanResume() {
         using var directory = new StorageDirectory();
+        string spaces = directory.InLibrary(LibraryFile.Spaces);
         var (_, installed, _) = InstalledDefaults();
         var configuration = new AppConfiguration(directory.Path, DevicePlatform.Desktop);
         Assert.Equal((CoreStatus.Rejected, (Rejection?)new RecoveryCheckpointUnusable(StorageFailure.Unavailable)), AppClient.Restore(configuration));
@@ -248,16 +250,16 @@ public sealed class SessionAdoptionTests {
         var checkpoint = File.ReadAllBytes(directory.Recovery);
 
         var original = "original bytes"u8.ToArray();
-        File.WriteAllBytes(directory.File, original);
+        File.WriteAllBytes(spaces, original);
         File.WriteAllBytes(directory.Recovery, "invalid checkpoint"u8.ToArray());
         Assert.Equal((CoreStatus.Rejected, (Rejection?)new RecoveryCheckpointUnusable(StorageFailure.Damaged)), AppClient.Restore(configuration));
-        Assert.Equal(original, File.ReadAllBytes(directory.File));
+        Assert.Equal(original, File.ReadAllBytes(spaces));
         Assert.False(File.Exists(directory.File + ".restore-pending"));
 
         // A restore that stopped after setting the file aside refuses the
         // directory, so a fresh seed can never stand in, and runs again.
         File.WriteAllBytes(directory.Recovery, checkpoint);
-        File.Delete(directory.File);
+        File.Delete(spaces);
         File.WriteAllBytes(directory.File + ".restore-pending", []);
         Assert.IsType<StorageRestoreInterrupted>(Assert.Throws<Rejected>(() => new CrestApp(configuration)).Rejection);
         Assert.Equal((CoreStatus.Ok, (Rejection?)null), AppClient.Restore(configuration));

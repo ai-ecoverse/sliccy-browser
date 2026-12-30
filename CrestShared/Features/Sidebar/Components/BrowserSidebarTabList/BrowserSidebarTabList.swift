@@ -18,6 +18,8 @@ struct BrowserSidebarTabList: View {
     /// Whether the shell is in the state that reveals the seam's clear control —
     /// a pointer resting somewhere over the list.
     var showsClearAction = false
+    /// The room between the sections.
+    var sectionSpacing = CrestSpacing.small
     let openNewTab: () -> Void
 
     @Environment(\.browserOpenTabsCards) private var cards
@@ -25,23 +27,28 @@ struct BrowserSidebarTabList: View {
     var body: some View {
         let isSavedTabsExpanded = alwaysShowsSavedTabs || context.space.settings.isSavedTabsExpanded
         let showsSeam = isSavedTabsExpanded || cards?.movesSideways != true
-        if isSavedTabsExpanded {
-            BrowserSavedTabsDropSection(context: context)
-                // Only the open tabs stand as cards.
-                .environment(\.browserOpenTabsCards, nil)
-                .transition(.opacity.combined(with: .move(edge: .top)))
-        }
-
-        if showsSeam {
-            BrowserCurrentTabsSeam(
-                context: context, isSavedTabsExpanded: isSavedTabsExpanded, showsClearAction: showsClearAction)
-        }
-
-        BrowserCurrentTabsDropSection(context: context, openNewTab: openNewTab)
-            .background {
-                // What the seam keeps going goes on without it.
-                if !showsSeam { BrowserTidyBackgroundWork(context: context) }
+        // Stacked here, not by what holds the list: compared as a whole, the
+        // list can reach that as one view, whose sections would then lie on
+        // top of each other.
+        VStack(spacing: sectionSpacing) {
+            if isSavedTabsExpanded {
+                BrowserSavedTabsDropSection(context: context)
+                    // Only the open tabs stand as cards.
+                    .environment(\.browserOpenTabsCards, nil)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
+
+            if showsSeam {
+                BrowserCurrentTabsSeam(
+                    context: context, isSavedTabsExpanded: isSavedTabsExpanded, showsClearAction: showsClearAction)
+            }
+
+            BrowserCurrentTabsDropSection(context: context, openNewTab: openNewTab)
+                .background {
+                    // What the seam keeps going goes on without it.
+                    if !showsSeam { BrowserTidyBackgroundWork(context: context) }
+                }
+        }
     }
 }
 
@@ -72,8 +79,7 @@ struct BrowserCurrentTabsSeam: View {
             tidyFailed: TabTidying.shared.hasFailed(in: context.space.id),
             tidy: { context.tabActions.startTidying() },
             prepareTidy: { TabTidying.shared.prewarm() },
-            titleActions: context.titleActions,
-            isPrivateBrowsing: context.browser.isPrivateBrowsing,
+            titleMenuActions: context.offersTitleMenu ? context.tabActions : nil,
             isPicking: context.isPicking
         )
         .background { BrowserTidyBackgroundWork(context: context) }
@@ -109,7 +115,7 @@ extension BrowserSidebarTabList: @MainActor Equatable {
     /// anything else leaves the list alone.
     static func == (lhs: BrowserSidebarTabList, rhs: BrowserSidebarTabList) -> Bool {
         lhs.context == rhs.context && lhs.alwaysShowsSavedTabs == rhs.alwaysShowsSavedTabs
-            && lhs.showsClearAction == rhs.showsClearAction
+            && lhs.showsClearAction == rhs.showsClearAction && lhs.sectionSpacing == rhs.sectionSpacing
     }
 }
 

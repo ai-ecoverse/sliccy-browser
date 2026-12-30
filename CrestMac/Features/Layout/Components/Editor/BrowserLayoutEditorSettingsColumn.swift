@@ -166,7 +166,9 @@ struct BrowserLayoutEditorSettingsColumn: View {
             "Hide Until Pointed At",
             note: staysShown
                 ? "Not while a corner beside it holds its own pieces."
-                : "Slides in over the page from the window’s edge.",
+                : edge == .top
+                    ? "Comes down as the window’s top border grows over the page."
+                    : "Slides in over the page from the window’s edge.",
             isOn: autoHides(of: bar.region)
         )
         .disabled(staysShown)

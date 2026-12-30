@@ -262,8 +262,11 @@ struct BrowserLayoutPlan {
 
     /// What the bars and the side across from the sidebar take from the
     /// page. A bar that hides until pointed at takes none of it, and takes
-    /// presses only along the edge until it shows, as `isRevealed` says.
-    @MainActor func stageInsets(isRevealed: (LayoutEdge) -> Bool) -> BrowserShellStageInsets {
+    /// presses only along the edge until it shows, as `isRevealed` says. One
+    /// that shows below the system's title bar stands `clearance` from its edge.
+    @MainActor func stageInsets(
+        isRevealed: (LayoutEdge) -> Bool, clearance: (LayoutEdge) -> CGFloat
+    ) -> BrowserShellStageInsets {
         let secondaryHides = secondary?.hides ?? false
         let showsSecondary = secondary.map { isRevealed($0.region.edge) } ?? false
         return BrowserShellStageInsets(
@@ -272,12 +275,21 @@ struct BrowserLayoutPlan {
             secondaryWidth: secondaryWidth,
             secondaryFloats: secondaryHides,
             secondaryReach: secondaryHides && !showsSecondary ? Self.revealStrip : nil,
-            topReach: top.map { $0.reach(revealed: isRevealed($0.region.edge)) } ?? 0,
+            topReach: top.map { reach(of: $0, isRevealed: isRevealed, clearance: clearance) } ?? 0,
             bottomReach: bottom.map { $0.reach(revealed: isRevealed($0.region.edge)) } ?? 0,
             pageFloor: pageFloor,
             reach: stageReach,
             topLead: top?.leadWidth ?? 0,
             topLeadDepth: Self.barHeight(rows: 1))
+    }
+
+    /// How far presses reach `bar`, with the room the system covers over it
+    /// while it shows.
+    private func reach(
+        of bar: Bar, isRevealed: (LayoutEdge) -> Bool, clearance: (LayoutEdge) -> CGFloat
+    ) -> CGFloat {
+        let shows = isRevealed(bar.region.edge)
+        return bar.reach(revealed: shows) + (bar.hides && shows ? clearance(bar.region.edge) : 0)
     }
 
     /// How far the page's frame stands in from the window's edge along

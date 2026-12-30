@@ -8,7 +8,6 @@ struct MobileBrowserWindowScene: View {
 
     private let onboardingProgress: BrowserOnboardingProgressStore
     private let automaticallyPresentsOnboarding: Bool
-    private let sidebarWidgets: BrowserSidebarWidgetRuntime
     private let memoryPressure: BrowserMemoryPressureMonitor
     /// Where shortcuts show what they ask, which this scene takes over as it
     /// comes to the front.
@@ -39,14 +38,12 @@ struct MobileBrowserWindowScene: View {
         mediaSessions: BrowserMediaSessionStore,
         downloads: MobileBrowserDownloads,
         privateDownloads: MobileBrowserDownloads,
-        sidebarWidgets: BrowserSidebarWidgetRuntime,
         automation: MobileBrowserAutomation
     ) {
         self.automation = automation
         self.onboardingProgress = onboardingProgress
         self.onboardingCoordinator = onboardingCoordinator
         self.automaticallyPresentsOnboarding = automaticallyPresentsOnboarding
-        self.sidebarWidgets = sidebarWidgets
         self.memoryPressure = memoryPressure
         makeModel = {
             MobileBrowserWindowSceneModel(
@@ -136,13 +133,10 @@ struct MobileBrowserWindowScene: View {
                         SliccyTabSharing.shared.windowDidBecomeActive(model.browser)
                     #endif
                 case .inactive:
-                    sidebarWidgets.suspendHost(id: model.windowState.id)
                     model.prepareForInactiveScene()
                 case .background:
-                    sidebarWidgets.suspendHost(id: model.windowState.id)
                     model.prepareForBackgroundScene()
                 @unknown default:
-                    sidebarWidgets.suspendHost(id: model.windowState.id)
                     model.prepareForBackgroundScene()
                 }
             }
@@ -167,16 +161,11 @@ struct MobileBrowserWindowScene: View {
             })
         automation.windowDidBecomeActive(model)
         MobileHardwareKeyboard.shared.watch()
-        sidebarWidgets.activateHost(
-            id: model.windowState.id,
-            capabilities: [.mediaSessions]
-        )
     }
 
     private func closeWindowRuntime() {
         automation.windowDidClose(model)
         model.automationModes = nil
-        sidebarWidgets.removeHost(id: model.windowState.id)
         model.closeWindowRuntime()
     }
 

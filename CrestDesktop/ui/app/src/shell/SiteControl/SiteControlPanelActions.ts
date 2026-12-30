@@ -86,10 +86,7 @@ export class SiteControlPanelActions {
         const cleared = await new SiteDataAnswers(core).deletion(requestId);
         const action = new AcceptedSiteAction(core, target);
         await action.request(ReloadPage({ pageId: target.pageId, bypassesCache: true }));
-        WindowNotices.shared.post({
-            message: (cleared ? category.clearedTitle : category.failedTitle) ?? category.title,
-            symbol: cleared ? "checkmark.circle.fill" : "exclamationmark.triangle.fill",
-        });
+        WindowNotices.shared.postSiteData(category, cleared);
     }
 
     /** Saves the permission for this notice before the blocked-popup handler asks the engine to open it. */

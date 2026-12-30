@@ -31,8 +31,8 @@ struct MobileLayoutRow: View {
     let wearsGlass: Bool
     let context: MobileLayoutPieceContext
 
-    @Environment(\.browserSidebarWidgetRuntime) private var widgets
-    @Environment(\.mobileBrowserCommandContext) private var commands
+    @Environment(\.browserSidebarWidgets) private var widgets
+    @Environment(\.mobileCommands) private var commands
 
     // MARK: - Actions - Drawing
 
@@ -105,7 +105,7 @@ struct MobileLayoutRow: View {
         if piece.isGroup { return context.shownButtons(of: piece, commands: commands).isEmpty }
         if piece.kind == .pinnedTabs { return context.shownSpace?.shownPins.isEmpty != false }
         guard piece.kind == .widgets else { return false }
-        return MobileLayoutNowPlaying.instance(of: widgets, isPrivateBrowsing: context.browser.isPrivateBrowsing)
+        return MobileLayoutNowPlaying.card(of: widgets, isPrivateBrowsing: context.browser.isPrivateBrowsing)
             == nil
     }
 }

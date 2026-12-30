@@ -22,7 +22,7 @@ struct BrowserSpaceSettingsSections: View {
                 spaceID: space.id, systemFeatures: []
             ),
             surfaces: BrowserSettingsSurfaceViews(
-                previewSpace: nil, widgetRuntime: nil,
+                previewSpace: nil,
                 browser: browser, space: space, dismissKeyboard: dismissKeyboard
             ),
             wrapsForm: false

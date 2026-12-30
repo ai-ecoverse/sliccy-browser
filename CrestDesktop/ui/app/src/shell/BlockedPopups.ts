@@ -24,6 +24,7 @@ import type { CrestCore } from "@crest/core-client";
 import { FollowedStore } from "../core/FollowedStore";
 import type { Session } from "../Session";
 import { AcceptedSiteAction } from "./SiteControl/AcceptedSiteAction";
+import { EnforcedPermissions } from "./SiteControl/EnforcedPermissions";
 
 // #region Types
 
@@ -53,7 +54,8 @@ interface PopupSynchronization {
  * (PlatformPage+BlockedPopups). The core's notice rules
  * (`BlockedPopupTransition`) decide every state, so a page never stacks
  * indications in one document; the core's choice for the site
- * (`SiteDecision`) is what each page's engine enforces (`SetSitePermission`).
+ * (`SiteDecision`) is what each page's engine enforces (`SetSitePermission`),
+ * along with the site's other enforced permissions (`EnforcedPermissions`).
  */
 export class BlockedPopups extends EnginePresentationResponder<Pick<Session, "core" | "workspaceId">, Promise<void>> {
     // #region Static Variables
@@ -69,6 +71,8 @@ export class BlockedPopups extends EnginePresentationResponder<Pick<Session, "co
     private readonly states: Map<string, PopupDocument>;
     /** The permission last applied to each page's engine. */
     private readonly applied: Map<string, boolean>;
+    /** The other saved permissions each page's engine enforces. */
+    private readonly enforced: EnforcedPermissions;
     /** The document and permission ledger revision last queued for each page. */
     private readonly scheduled: Map<string, PopupSynchronization>;
     /** The pending engine work for each page. */
@@ -79,6 +83,8 @@ export class BlockedPopups extends EnginePresentationResponder<Pick<Session, "co
     private readonly readVersion: FollowedStore<number>;
     /** The revision observed by notice readers. */
     private version: number;
+    /** The permission ledger revision the pages last followed. */
+    private permissionRevision: number | null;
 
     // #endregion
 
@@ -89,10 +95,12 @@ export class BlockedPopups extends EnginePresentationResponder<Pick<Session, "co
         super();
         this.states = new Map();
         this.applied = new Map();
+        this.enforced = new EnforcedPermissions();
         this.scheduled = new Map();
         this.queues = new Map();
         this.listeners = new Set();
         this.version = 0;
+        this.permissionRevision = null;
         this.readVersion = new FollowedStore(
             (listener) => this.subscribe(listener),
             () => this.version,
@@ -143,6 +151,10 @@ export class BlockedPopups extends EnginePresentationResponder<Pick<Session, "co
 
     /** Reapplies the ledger when a page's document or the saved decisions change. */
     public synchronizePages(core: CrestCore, pages: readonly PageState[], revision: number): void {
+        if (this.permissionRevision !== revision) {
+            this.permissionRevision = revision;
+            this.enforced.keepOnly(pages.map(AcceptedSiteAction.targetFor).filter((target) => target !== null));
+        }
         for (const page of pages) {
             const target = AcceptedSiteAction.targetFor(page);
             if (!target) continue;
@@ -183,6 +195,8 @@ export class BlockedPopups extends EnginePresentationResponder<Pick<Session, "co
     /** Applies the ledger's choice to the engine and follows it in the waiting notice. */
     private async synchronize(core: CrestCore, target: SiteControlTarget, always: boolean): Promise<void> {
         const action = new AcceptedSiteAction(core, target);
+        if (!action.isCurrent) return;
+        await this.enforced.apply(core, action, target);
         if (!action.isCurrent) return;
         const { origin, pageId, spaceId } = target;
         const allows = origin ? (await this.decision(core, spaceId, origin)).grants : false;

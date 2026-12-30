@@ -252,6 +252,11 @@ final class Engines {
         return natives.values.lazy.compactMap { $0.icon(of: pageID) }.first
     }
 
+    /// The icon `pageID` last reported, which stays for the tab that adopts it.
+    func icon(of pageID: UUID) -> Data? {
+        pageIcons[pageID] ?? natives.values.lazy.compactMap { $0.icon(of: pageID) }.first
+    }
+
     /// The page is gone, and nothing it reported waits here any longer.
     func forget(_ pageID: UUID) {
         hosts[pageID] = nil

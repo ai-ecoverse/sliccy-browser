@@ -4,7 +4,8 @@ namespace CrestCore.Contracts;
 
 /// A page in a Library list or grid. Only records attached to this row
 /// appear, so a paired result can forget one without removing the other.
-/// Removing its history takes every visit the row stands for, and no other.
+/// Removing its history takes every visit the row stands for, and no other. A
+/// tab a sync closed with others offers to restore them all.
 public sealed record LibraryRowMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceId, UtilitySurface Surface,
     IReadOnlyList<LibraryRecord> History, LibraryRecord? Archive) : Query<MenuAnswer> {
     #region Actions - Answering
@@ -17,25 +18,22 @@ public sealed record LibraryRowMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceI
         var archive = Archive is not null && Surface.Includes(UtilitySurface.Archive)
             ? scope.Space.ArchivedTabs.FirstOrDefault(entry => entry.Tab.Id == Archive.Id) : null;
         var menu = new MenuBuilder();
-        if ((history?.Url ?? archive?.Tab.Url) is { } url && new WebAddress(url).Host is { } host) {
-            menu.Add(Website(host, MenuLabel.OnlyWebsite, false));
-            menu.Add(Website(host, MenuLabel.ExcludeWebsite, true));
-            menu.Separator();
+        if (archive is not null && SyncedTabRestore.Of(archive, SyncedTabRestore.Counts(scope.Space)) is { } restore) {
+            menu.Add(new MenuActionRow(MenuLabel.RestoreSyncedTabs.Counting(restore.Count), new SymbolMenuIcon("arrow.uturn.backward"),
+                new RestoreSyncedRow(WorkspaceId, SpaceId, restore)));
+        }
+        if ((history?.Url ?? archive?.Tab.Url) is { } url) menu.Add(FilterLibraryWebsite.Rows(scope, Surface, new WebAddress(url).Host));
+        menu.Separator();
+        if (archive is not null && Archive is not null) {
+            menu.Add(new MenuActionRow(MenuLabel.RemoveArchivedTab.Plain(), new SymbolMenuIcon(UtilitySurface.Archive.Symbol),
+                new RemoveLibraryRecord(WorkspaceId, SpaceId, Surface, new(scope.Space.ProfileId, [], [Archive], [])), IsDestructive: true));
         }
         if (history is not null) {
             menu.Add(new MenuActionRow(MenuLabel.RemoveHistoryEntry.Plain(), new SymbolMenuIcon(UtilitySurface.History.Symbol),
                 new RemoveLibraryRecord(WorkspaceId, SpaceId, Surface, new(scope.Space.ProfileId, History, [], [])), IsDestructive: true));
         }
-        if (archive is not null && Archive is not null) {
-            menu.Add(new MenuActionRow(MenuLabel.RemoveArchivedTab.Plain(), new SymbolMenuIcon(UtilitySurface.Archive.Symbol),
-                new RemoveLibraryRecord(WorkspaceId, SpaceId, Surface, new(scope.Space.ProfileId, [], [Archive], [])), IsDestructive: true));
-        }
         return menu.Build();
     }
-
-    private MenuActionRow Website(string host, MenuLabel label, bool excluded) =>
-        new(new MenuNamedTitle(label, host), new SymbolMenuIcon(excluded ? "minus.circle" : "globe"),
-            new FilterLibraryWebsite(WorkspaceId, SpaceId, Surface, host, excluded));
 
     #endregion
 }

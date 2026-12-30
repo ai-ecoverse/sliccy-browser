@@ -96,6 +96,7 @@ def main():
     mode.add_argument("--rebase", type=Path, metavar="REPORT", help="A blocked plan's report for a full stable release")
     mode.add_argument("--preflight", type=Path, metavar="REPORT", help="A plan's report for an early stable release")
     parser.add_argument("--candidate", help="The draft release holding the built engine")
+    parser.add_argument("--run-url", help="The workflow run that built the engine, which shows each step's time")
     parser.add_argument("--reviewer", help="The maintainer each draft is assigned to")
     parser.add_argument("--exploited", action="store_true",
                         help="Upstream reports a fix for a vulnerability exploited in the wild")
@@ -112,13 +113,17 @@ def main():
 
     if args.receipt:
         version = read_json(REPO / ENGINE / "source.lock.json")["chromium"]["version"]
+        receipt = read_json(args.receipt)
+        if "plan" in receipt:
+            # A hosted build's receipt names its plan beside it; the build Mac's is absolute.
+            receipt["plan"] = str(args.receipt.parent / receipt["plan"])
         try:
-            plan = update_plan(read_json(args.receipt), version=version, base_sha=args.base_sha,
+            plan = update_plan(receipt, version=version, base_sha=args.base_sha,
                                engine_key=chromium_engine.engine_key(REPO))
         except ValueError as error:
             parser.error(str(error))
         paths = {f"{ENGINE}/source.lock.json", f"{ENGINE}/host-inputs.json"}
-        branch, receipt = f"{UPDATE_BRANCH}{version}-{args.base_sha[:12]}", read_json(args.receipt)
+        branch = f"{UPDATE_BRANCH}{version}-{args.base_sha[:12]}"
     else:
         if run("git", "status", "--porcelain", capture=True).strip():
             parser.error("Start from a clean update checkout")
@@ -165,7 +170,7 @@ def main():
 
     if args.receipt:
         body = review_body(version, plan, receipt, chromium_engine.release_tag(chromium_engine.engine_key(REPO)),
-                           args.candidate)
+                           args.candidate, args.run_url)
     else:
         body = blocked_body(version, plan, early=bool(args.preflight))
     # The plan read the release's notes; the flag lets a caller say so regardless.
@@ -256,9 +261,11 @@ def requests(plan):
             "\"Browser requests to Google\"):\n\n" + "\n".join(lines) + "\n\n")
 
 
-def review_body(version, plan, receipt, tag, candidate=None):
+def review_body(version, plan, receipt, tag, candidate=None, run_url=None):
     """The draft's description: what upstream fixed, how the update went, and what is left before it ships."""
     minutes = {step: round(seconds / 60) for step, seconds in receipt.get("secondsPerStep", {}).items()}
+    timing = (f"[The build's run]({run_url}) shows how long each step took." if run_url
+              else f"Minutes per step: {json.dumps(minutes)}.")
     if candidate:
         waiting = (f"Engine `{tag}` is built and **not published**. It waits in the draft release `{candidate}`, "
                    "which release packaging never reads.")
@@ -273,7 +280,7 @@ def review_body(version, plan, receipt, tag, candidate=None):
             f"The build {'advanced the pinned source in place' if plan['path'] == 'advance' else 'prepared a new source'}"
             f"{' and recompiled everything for the new PGO profile' if plan['pgoChanged'] else ''}. "
             f"Every Crest patch applied without fuzz, and the engine passed its headless smoke check. "
-            f"Minutes per step: {json.dumps(minutes)}.\n\n{requests(plan)}"
+            f"{timing}\n\n{requests(plan)}"
             f"{waiting} Before this leaves draft:\n\n"
             "1. Package Crest with `package/chromium-host.py --product --distribution` from the built engine and "
             "load real pages, extensions and sign-ins in an isolated copy.\n"

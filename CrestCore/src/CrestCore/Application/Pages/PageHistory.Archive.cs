@@ -142,6 +142,28 @@ internal sealed partial class PageHistory {
         }
     }
 
+    /// Has a history its tab's file kept follow the tab, which shows
+    /// `address`. The tab's address and its file reach the disk apart, so a
+    /// Crest that was ended in between left one behind the other. When the
+    /// history holds that address, it shows the nearest entry with it. When it
+    /// doesn't, the address is a navigation past the entry it shows, and the
+    /// tab's next page reports that entry.
+    public void CatchUp(string address) {
+        var shows = new WebAddress(address);
+        var entries = Entries;
+        int current = Current;
+        int[] matches = [.. Enumerable.Range(0, entries.Count).Where(index => new WebAddress(entries[index].Url).IsSamePage(shows))
+            .OrderBy(index => Math.Abs(index - current))];
+        if (matches is [var nearest, ..]) {
+            live = runs.FindIndex(run => run.Holds(entries[nearest].Id));
+            runs[live].Current = runs[live].Entries.FindIndex(entry => entry.Id == entries[nearest].Id);
+        } else if (Engine is { } engine) {
+            Leave(engine, address);
+            // The page it left closed with the Crest that was ended.
+            leaving.Clear();
+        }
+    }
+
     private static void WriteIdentities(Utf8JsonWriter writer, string name, IReadOnlyList<Guid> identities) {
         writer.WriteStartArray(name);
         foreach (var identity in identities) writer.WriteStringValue(identity);

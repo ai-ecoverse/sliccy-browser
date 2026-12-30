@@ -26,9 +26,23 @@ extension BrowserMacAgents {
     }
 
     private struct Navigation: Decodable {
+        /// A move through the tab's history, or its page loaded again, as the
+        /// tool spells it.
+        enum Action: String, Decodable {
+            case back, forward, reload
+
+            var command: BrowserCommand {
+                switch self {
+                case .back: .back
+                case .forward: .forward
+                case .reload: .reloadPage
+                }
+            }
+        }
+
         let tab: UUID
         let url: String?
-        let action: BrowserAgentNavigationAction?
+        let action: Action?
     }
 
     struct TabReference: Decodable {
@@ -158,8 +172,8 @@ extension BrowserMacAgents {
             if let url {
                 page.corePage.load(url)
                 self.note(.loadedPage, url.absoluteString, call)
-            } else {
-                navigation.action?.perform(on: page.corePage, page.enginePage)
+            } else if let action = navigation.action {
+                try self.perform(action.command, on: navigation.tab, page: page, agreed: false, call)
             }
             return .data(["tab": try self.listing(navigation.tab, call)])
         }

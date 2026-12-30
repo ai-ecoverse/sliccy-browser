@@ -26,7 +26,8 @@ internal sealed class PaletteProjection(PaletteOrigin origin, DevicePlatform pla
         var (primary, alternates) = row.Kind.Activation.Project(this, row, Memory(row, destination));
         var forget = ordinal++ == 0 ? null : Forget(row, destination);
         bool prominent = row.Kind.IsPrimary || section == PaletteSection.TopHit;
-        return new(Id(row), row, primary, alternates, forget, prominent, section == PaletteSection.Results);
+        string? editableAddress = row.Kind.EditableAddress(row, context.Space);
+        return new(Id(row), row, primary, alternates, forget, prominent, section == PaletteSection.Results, editableAddress);
     }
 
     /// A stable key based on the result's subject, with an occurrence for duplicate subjects.

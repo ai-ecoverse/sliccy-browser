@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 final class MobileBrowserNavigationTests: XCTestCase {
 
-    func testLockedCompactDetailNeverAutomaticallyRestoresItsPage() throws {
+    func testLockedCompactDetailNeverAutomaticallyRestoresItsPage() async throws {
         var locked = makeSpace(index: 195)
         let tab = TabState.Seed(title: "Protected", url: URL(string: "about:blank"), placement: .current)
         locked.tabs = [tab]
@@ -19,6 +19,8 @@ final class MobileBrowserNavigationTests: XCTestCase {
             tabs: shownTabs(in: [locked])
         )
         let pages = MobileBrowserPageStore(browser: browser, usesEphemeralWebsiteDataStores: true)
+        // The window shows a web page once the content rules are ready.
+        await pages.prepareContentBlocking()
         let access = BrowserSpaceAccessController()
         let detail = MobileBrowserDetailView(
             browser: browser, pages: pages, spaceAccess: access,
@@ -45,13 +47,12 @@ final class MobileBrowserNavigationTests: XCTestCase {
         browser.unlockForTesting(locked)
         browser.updateSpaceAccessPolicy(.open, in: locked.id)
         window.layoutIfNeeded()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
-        XCTAssertEqual(pages.activePage?.tabID, tab.id)
+        try await waitUntil { pages.activePage?.tabID == tab.id }
 
         browser.updateSpaceAccessPolicy(.deviceOwnerAuthentication, in: locked.id)
         pages.relockProtectedSpace(try XCTUnwrap(browser.shownSpace))
         window.layoutIfNeeded()
-        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        try await Task.sleep(for: .milliseconds(100))
         XCTAssertNil(pages.activePage)
         XCTAssertTrue(pages.containsResidentPage(for: tab.id))
         XCTAssertNil(firstWebHostView(in: window))
@@ -67,6 +68,7 @@ final class MobileBrowserNavigationTests: XCTestCase {
             workspaceKind: .private,
             usesEphemeralWebsiteDataStores: true
         )
+        try browser.showFirstTab()
         pages.select()
         let privateStore = try XCTUnwrap(pages.activePage).webView.configuration.websiteDataStore
 
@@ -169,12 +171,15 @@ final class MobileBrowserNavigationTests: XCTestCase {
             usesEphemeralWebsiteDataStores: false
         )
         // Another window of the same workspace, which keeps pages of its own.
+        let secondaryBrowser = primaryBrowser.makeWindowStore()
         let secondaryPages = MobileBrowserPageStore(
-            browser: primaryBrowser.makeWindowStore(),
+            browser: secondaryBrowser,
             usesEphemeralWebsiteDataStores: true
         )
         let registry = MobileBrowserPageStoreRegistry(primary: primaryPages)
         registry.register(secondaryPages)
+        try primaryBrowser.showFirstTab()
+        try secondaryBrowser.showFirstTab()
         primaryPages.present(space: space.id)
         secondaryPages.present(space: space.id)
         XCTAssertFalse(

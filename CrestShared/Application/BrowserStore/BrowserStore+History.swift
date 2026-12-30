@@ -101,27 +101,6 @@ extension BrowserStore {
                 tabID: id))
     }
 
-    /// Reopens the tabs one incoming merge closed. The core checks the
-    /// row and the number the menu offered again before restoring anything.
-    func restoreSyncedTabs(_ restore: SyncedTabRestore, matching assignment: BrowserSpaceRuntimeAssignment) -> Bool {
-        guard let space = spaceModel(matching: assignment),
-            selectedSpaceID == assignment.spaceID,
-            space.archive.contains(tabID: restore.tabID)
-        else { return false }
-        return sendRecords(
-            RestoreSyncedTabs(
-                workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID,
-                restore: restore))
-    }
-
-    /// Reopens the tab the Space this window shows archived last, which the
-    /// core chooses, and shows it here. False when it keeps none.
-    @discardableResult
-    func reopenClosedTab() -> Bool {
-        guard let space = shownSpace else { return false }
-        return sendRecords(ReopenClosedTab(workspaceID: family.workspaceID, windowID: windowID, spaceID: space.id))
-    }
-
     /// Runs a history, archive or retention intent from this window, and
     /// answers whether it changed the session.
     @discardableResult

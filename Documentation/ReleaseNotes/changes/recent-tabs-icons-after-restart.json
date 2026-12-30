@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "recent-tabs-icons-after-restart",
+      "category": "fixed",
+      "message": "Recent Tabs on the Start Page shows each site's icon after a restart, instead of a globe.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

@@ -17,15 +17,9 @@ struct SiteControlsPageRouter<ExtensionsPage: View>: View {
             SiteControlsPageSection {
                 SiteControlsRowLabel(title: Text("Automatic Picture in Picture"), symbol: "pip") {
                     Menu {
-                        Group {
-                            Button("Use App Settings", systemImage: "gearshape") {
-                                model.setDecision(.ask, for: .automaticPictureInPicture)
-                            }
-                            Button("Block", systemImage: "nosign") {
-                                model.setDecision(.denyPersistently, for: .automaticPictureInPicture)
-                            }
+                        SiteControlsMenuRows(model: model) {
+                            SiteControlsPermissionMenu(target: $0, permission: .automaticPictureInPicture)
                         }
-                        .crestMenuActionLabelStyle()
                     } label: {
                         HStack(spacing: 4) {
                             Text(

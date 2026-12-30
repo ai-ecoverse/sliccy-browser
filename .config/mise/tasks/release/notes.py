@@ -6,7 +6,8 @@
 
 A release's version is the one `crest_version.py` computes for its commit,
 unless the workflow passes the version it built. A Stable release whose
-version has a curated write-up publishes that write-up. Every other release
+version has a curated write-up on main publishes that write-up, so a build can
+be written up after main has moved past its commit. Every other release
 lists the public entries that reach the platform after its channel's cursor or,
 without a cursor, the entries the previous release's commit did not have. Each
 release links to its page on the product site.
@@ -22,11 +23,12 @@ import urllib.parse
 
 import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
-from crest_version import Version, VersionError, place
+from crest_version import Version, VersionError, main_ref, place
 from release_note_catalog import (
     LEGACY_CATALOG_PATH,
     CatalogValidationError,
     ReleaseNoteEntry,
+    ReleaseWriteUp,
     file_at,
     read_catalog_at,
 )
@@ -133,6 +135,13 @@ def changes_since(
     ]
 
 
+def stable_write_up(repository_root: pathlib.Path, version: Version, current_commit: str) -> ReleaseWriteUp | None:
+    """The version's write-up as main has it now, which may be newer than the release's commit."""
+    catalog = read_catalog_at(repository_root, main_ref(repository_root, None) or current_commit)
+    notes = catalog.notes(version) if catalog else None
+    return notes.write_up if notes else None
+
+
 def highlight_lines(changes: list[ReleaseNoteEntry]) -> list[str]:
     visible = changes[-MAX_HIGHLIGHTS:]
     lines: list[str] = []
@@ -179,8 +188,7 @@ def release_notes(
         release_version = Version.parse(version) if version else place(repository_root, current_commit).version
     except VersionError as error:
         raise CatalogValidationError(str(error)) from error
-    version_notes = catalog.notes(release_version)
-    write_up = version_notes.write_up if channel == "stable" and version_notes else None
+    write_up = stable_write_up(repository_root, release_version, current_commit) if channel == "stable" else None
 
     lines = ["## Highlights", ""]
     if write_up is not None:

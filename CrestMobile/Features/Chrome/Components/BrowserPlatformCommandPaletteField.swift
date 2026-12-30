@@ -66,10 +66,8 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
         model.applyCompletion = { [weak coordinator = coordinator] text, range in
             coordinator?.insert(text, replacementRange: range)
         }
-        model.replaceText = { [weak field] text in
-            guard let field else { return }
-            field.text = text
-            field.sendActions(for: .editingChanged)
+        model.replaceText = { [weak coordinator] text in
+            coordinator?.replaceText(text)
         }
         return field
     }
@@ -99,13 +97,22 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
         weak var field: CompletionField?
         weak var openingKeyboard: MobileOpeningKeyboard?
         var didRequestFocus = false
+        private var isReplacingText = false
+        /// Whether Return arrived while the field's text was being replaced.
+        private var returnsAfterReplacing = false
+        /// The text the palette last heard the field holds.
+        private var reportedText: String
 
-        init(model: BrowserCommandPaletteModel) { self.model = model }
+        init(model: BrowserCommandPaletteModel) {
+            self.model = model
+            reportedText = model.query
+        }
 
         @objc func editingChanged() {
-            guard let field, let range = field.selectedTextRange else { return }
+            guard !isReplacingText, let field, let range = field.selectedTextRange else { return }
+            reportedText = field.text ?? ""
             model.updateCompletionEditing(
-                text: field.text ?? "",
+                text: reportedText,
                 selection: NSRange(
                     location: field.offset(from: field.beginningOfDocument, to: range.start),
                     length: field.offset(from: range.start, to: range.end)),
@@ -142,18 +149,60 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
 
         func textFieldShouldReturn(_ textField: UITextField) -> Bool {
             guard textField.markedTextRange == nil else { return false }
+            guard !isReplacingText else {
+                returnsAfterReplacing = true
+                return false
+            }
             model.pressReturn()
             return false
         }
 
-        /// Delete in an empty field leaves the site search or scope.
+        /// The screen keyboard's Tab types a tab, which runs the palette's Tab
+        /// chain as a hardware keyboard's Tab does.
         func textField(
             _ textField: UITextField, shouldChangeCharactersIn range: NSRange, replacementString string: String
         )
             -> Bool
         {
-            guard string.isEmpty, range.length == 0, (textField.text ?? "").isEmpty else { return true }
-            return !model.leaveScope()
+            guard string == "\t", textField.markedTextRange == nil else { return true }
+            model.pressTab()
+            field?.refreshSuffix()
+            return false
+        }
+
+        /// Replaces the text the palette knows of, and leaves the cursor at the
+        /// end. Typing over the old text lets Undo bring that back.
+        ///
+        /// Selecting the old text first delivers the keys a hardware keyboard
+        /// has waiting for the field, so what they changed at its end is
+        /// carried over to the new text, and a Return among them runs once the
+        /// palette is done.
+        func replaceText(_ text: String) {
+            guard let field else { return }
+            isReplacingText = true
+            defer {
+                isReplacingText = false
+                editingChanged()
+                if returnsAfterReplacing {
+                    returnsAfterReplacing = false
+                    Task { [model] in model.pressReturn() }
+                }
+            }
+            guard field.isFirstResponder else {
+                field.text = text
+                return
+            }
+            selectAll(in: field)
+            let held = field.text ?? ""
+            let kept = held.commonPrefix(with: reportedText, options: .literal)
+            let deleted = reportedText.count - kept.count
+            // The keys that arrived moved the end of what is selected.
+            if held != reportedText { selectAll(in: field) }
+            field.insertText(String(text.dropLast(deleted)) + held.dropFirst(kept.count))
+        }
+
+        private func selectAll(in field: CompletionField) {
+            field.selectedTextRange = field.textRange(from: field.beginningOfDocument, to: field.endOfDocument)
         }
 
         func insert(_ text: String, replacementRange: NSRange) {
@@ -202,6 +251,16 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
             return super.accessibilityActivate()
         }
 
+        /// Delete in an empty field leaves the site search or scope. The text
+        /// system asks the delegate nothing when there is no text to delete.
+        override func deleteBackward() {
+            if !hasText, markedTextRange == nil, model?.leaveScope() == true {
+                refreshSuffix()
+                return
+            }
+            super.deleteBackward()
+        }
+
         /// A hardware keyboard's Tab runs the palette's Tab chain, Shift-Tab
         /// moves back, Right Arrow accepts the completion, and Return with
         /// Command, Shift or Option opens the row where those keys choose.
@@ -212,8 +271,8 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
                 command("\t", .shift, #selector(pressBacktab), nil),
                 command(UIKeyCommand.inputEscape, [], #selector(pressEscape), nil),
             ]
-            if model?.urlCompletion != nil {
-                commands.append(command(UIKeyCommand.inputRightArrow, [], #selector(acceptCompletion), nil))
+            if model?.urlCompletion != nil || model?.selectedEditableAddress != nil {
+                commands.append(command(UIKeyCommand.inputRightArrow, [], #selector(pressRightArrow), nil))
             }
             for mask in model?.openingModifiers ?? [] {
                 commands.append(
@@ -233,8 +292,9 @@ struct BrowserPlatformCommandPaletteField: UIViewRepresentable {
             return command
         }
 
-        @objc private func acceptCompletion() {
-            model?.acceptURLCompletion()
+        @objc private func pressRightArrow() {
+            guard let model else { return }
+            _ = model.acceptURLCompletion() || model.fillSelectedRowAddress()
             refreshSuffix()
         }
 

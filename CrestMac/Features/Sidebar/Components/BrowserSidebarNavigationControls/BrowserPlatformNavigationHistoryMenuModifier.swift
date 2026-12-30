@@ -13,22 +13,16 @@ final class BrowserNavigationHistoryMenuAnchor {
 /// (`BrowserNavigationHistoryMenuTriggerView` says why). Show Menu still opens
 /// it for an accessibility client.
 struct BrowserPlatformNavigationHistoryMenuModifier: ViewModifier {
-    /// The entries the menu lists, nearest first, read when it opens.
-    let items: () -> [BrowserNavigationHistoryItem]
-    let emptyTitle: LocalizedStringResource
-    let choose: (BrowserNavigationHistoryItem) -> Void
-    let showFullHistory: () -> Void
+    let direction: BrowserSidebarNavigationControl
+    let port: BrowserSidebarNavigationPort
 
     @State private var anchor = BrowserNavigationHistoryMenuAnchor()
 
     func body(content: Content) -> some View {
         content
             .overlay {
-                BrowserNavigationHistoryMenuTrigger(
-                    anchor: anchor, items: items, emptyTitle: emptyTitle, choose: choose,
-                    showFullHistory: showFullHistory
-                )
-                .accessibilityHidden(true)
+                BrowserNavigationHistoryMenuTrigger(anchor: anchor, direction: direction, port: port)
+                    .accessibilityHidden(true)
             }
             .accessibilityAction(.showMenu) { anchor.view?.presentMenuBelowControl() }
     }

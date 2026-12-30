@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "start-page-keyboard-after-space-switch",
+      "category": "fixed",
+      "message": "Switching to a Space that shows its Start Page puts the keyboard in the search field every time, so you can type right away.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

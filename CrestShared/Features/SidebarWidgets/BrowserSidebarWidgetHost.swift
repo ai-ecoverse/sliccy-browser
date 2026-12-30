@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension EnvironmentValues {
-    @Entry var browserSidebarWidgetRuntime: BrowserSidebarWidgetRuntime? = nil
+    @Entry var browserSidebarWidgets: BrowserSidebarWidgets? = nil
     @Entry var browserApplicationIcon: Image? = nil
     /// Switches the deck to its compact faces, where the deck offers its
     /// looks; a full card shows a chevron for it while its controls show.
@@ -22,25 +22,23 @@ struct BrowserSidebarWidgetHost: View {
         sidebarIsPresented && !isPrivateBrowsing
     }
 
-    let capabilities: BrowserSidebarWidgetCapabilities
-    let activateMediaSession: (BrowserTabRuntimeAssignment) -> Void
-    let ownerFaviconData: (BrowserTabRuntimeAssignment) -> Data?
+    let showTab: (BrowserTabRuntimeAssignment) -> Void
+    let faviconData: (BrowserTabRuntimeAssignment) -> Data?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.browserInteractionCapabilities) private var interaction
-    @Environment(\.browserSidebarWidgetRuntime) private var runtime
-    @State private var visibleInstanceID: BrowserSidebarWidgetID?
+    @Environment(\.browserSidebarWidgets) private var widgets
 
     var body: some View {
-        if !instances.isEmpty {
-            deck
+        if let deck = widgets?.deck, !deck.cards.isEmpty {
+            presented(deck)
+                .animation(deckAnimation, value: deck.selectedID)
                 .padding(.horizontal, BrowserSidebarMetrics.layerInset)
                 .contextMenu { looksMenu }
                 .overlay(alignment: .trailing) {
-                    if instances.count > 1 {
+                    if deck.cards.count > 1 {
                         BrowserSidebarWidgetDeckStepper(
-                            instances: instances,
-                            selectedInstanceID: visibleInstanceID,
+                            deck: deck,
                             select: select,
                             cycle: cycle,
                             keepsPageIndicator: !look.showsCards && metrics.stacksFaces
@@ -60,44 +58,21 @@ struct BrowserSidebarWidgetHost: View {
                         ? .opacity
                         : .opacity.combined(with: .move(edge: .bottom))
                 )
-                .onChange(of: instanceIDs, initial: true) {
-                    reconcileSelection()
-                }
-                .onChange(of: runtimeSelection) { _, selectedID in
-                    guard selectedID != visibleInstanceID else { return }
-                    withAnimation(deckAnimation) {
-                        visibleInstanceID = selectedID
-                    }
-                }
-                .onChange(of: visibleInstanceID) { _, selectedID in
-                    guard let selectedID, selectedID != runtimeSelection else {
-                        return
-                    }
-                    runtime?.selectCarouselInstance(
-                        selectedID,
-                        visibleInstances: instances
-                    )
-                }
         }
     }
 
     /// The widgets in the look the deck shows: the front one's compact face
     /// alone, or the deck of cards or stacked faces.
-    @ViewBuilder private var deck: some View {
-        if !look.showsCards, !metrics.stacksFaces, let front {
-            BrowserSidebarWidgetCompactFace(
-                instance: front, perform: perform, activateMediaSession: activateMediaSession,
-                showFull: { choose(.full) }
-            )
-            .id(front.id)
-            .transition(.opacity)
+    @ViewBuilder
+    private func presented(_ deck: SidebarWidgetDeck) -> some View {
+        if !look.showsCards, !metrics.stacksFaces, let front = widgets?.front {
+            BrowserSidebarWidgetCompactFace(card: front, source: source, showFull: { choose(.full) })
+                .id(front.id)
+                .transition(.opacity)
         } else {
             BrowserSidebarWidgetDeck(
-                instances: instances,
-                selectedInstanceID: visibleInstanceID,
-                perform: perform,
-                activateMediaSession: activateMediaSession,
-                ownerFaviconData: ownerFaviconData,
+                deck: deck,
+                source: source,
                 cycle: cycle,
                 look: look,
                 showFull: { choose(.full) }
@@ -134,8 +109,8 @@ struct BrowserSidebarWidgetHost: View {
     /// platform starts with.
     private var look: WidgetLook { BrowserDeviceAppearanceStore.shared.widgetLook }
 
-    private var front: BrowserSidebarWidgetInstance? {
-        instances.first { $0.id == visibleInstanceID } ?? instances.first
+    private var source: BrowserSidebarWidgetSource {
+        BrowserSidebarWidgetSource(widgets: widgets, showTab: showTab, faviconData: faviconData)
     }
 
     /// Shows the deck in `choice`, the room around it following in one
@@ -146,51 +121,16 @@ struct BrowserSidebarWidgetHost: View {
         }
     }
 
-    private var instances: [BrowserSidebarWidgetInstance] {
-        runtime?.instances(capabilities: capabilities) ?? []
-    }
-
-    private var instanceIDs: [BrowserSidebarWidgetID] {
-        instances.map(\.id)
-    }
-
-    private var runtimeSelection: BrowserSidebarWidgetID? {
-        runtime?.carouselSelection
-    }
-
     private var deckAnimation: Animation? {
         CrestMotion.spaceSwipe.unlessReducingMotion(reduceMotion)
     }
 
-    private func reconcileSelection() {
-        withAnimation(deckAnimation) {
-            runtime?.reconcileCarouselSelection(visibleInstances: instances)
-            visibleInstanceID = runtime?.carouselSelection ?? instances.first?.id
-        }
-    }
-
-    private func select(_ instanceID: BrowserSidebarWidgetID) {
-        guard instanceID != visibleInstanceID else { return }
-        withAnimation(deckAnimation) {
-            runtime?.selectCarouselInstance(
-                instanceID,
-                visibleInstances: instances
-            )
-            visibleInstanceID = instanceID
-        }
+    private func select(_ id: String) {
+        withAnimation(deckAnimation) { widgets?.select(id) }
     }
 
     private func cycle(_ direction: BrowserSidebarWidgetCarouselDirection) {
-        guard
-            let nextID = direction.adjacentID(to: visibleInstanceID, in: instances)
-        else { return }
+        guard let nextID = widgets.flatMap({ direction.adjacentID(in: $0.deck) }) else { return }
         select(nextID)
-    }
-
-    private func perform(
-        _ action: BrowserSidebarWidgetAction,
-        on instanceID: BrowserSidebarWidgetID
-    ) {
-        runtime?.perform(action, on: instanceID)
     }
 }

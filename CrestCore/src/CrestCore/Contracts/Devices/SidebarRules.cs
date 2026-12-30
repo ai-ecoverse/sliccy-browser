@@ -8,9 +8,6 @@ internal sealed class SidebarRules {
     /// showing the full-screen tab viewer.
     internal bool SupportsCompactFloating { get; }
 
-    /// Whether Settings uses the core-owned widget preferences.
-    internal bool UsesCoreWidgetPreferences { get; }
-
     /// Whether a shortcut that moves the window to another Space shows a hidden
     /// sidebar for a moment, by choice. iPhone and iPad have no hidden sidebar
     /// to show.
@@ -37,13 +34,11 @@ internal sealed class SidebarRules {
     /// Sets the rules for one platform.
     internal SidebarRules(
         bool supportsCompactFloating,
-        bool usesCoreWidgetPreferences,
         bool revealsOnSpaceShortcut,
         bool shapesCorners,
         bool holdsToPreviewTabs,
         bool showsSplitsInOneRow) {
         SupportsCompactFloating = supportsCompactFloating;
-        UsesCoreWidgetPreferences = usesCoreWidgetPreferences;
         RevealsOnSpaceShortcut = revealsOnSpaceShortcut;
         ShapesCorners = shapesCorners;
         HoldsToPreviewTabs = holdsToPreviewTabs;

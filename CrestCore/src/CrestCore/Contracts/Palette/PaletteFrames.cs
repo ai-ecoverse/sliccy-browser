@@ -32,8 +32,10 @@ public sealed record PaletteRankedGroup(PaletteSection Section, IReadOnlyList<Pa
 /// `Forget`: The action to forget this result when allowed.
 /// `IsProminent`: Whether the row is a primary action or top hit.
 /// `ShowsCategory`: Whether to show the kind alongside the result.
+/// `EditableAddress`: The full URL to fill into the palette field for editing, if the row has one.
 public sealed record PaletteRankedRow(string Id, PaletteRow Row, PaletteKeyChoice Primary,
-    IReadOnlyList<PaletteKeyChoice> Alternates, ForgetPalettePick? Forget, bool IsProminent, bool ShowsCategory);
+    IReadOnlyList<PaletteKeyChoice> Alternates, ForgetPalettePick? Forget, bool IsProminent, bool ShowsCategory,
+    string? EditableAddress = null);
 
 /// A move and its opening hint for one exact key mask.
 /// `Modifiers`: The exact modifiers for this choice.

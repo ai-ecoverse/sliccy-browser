@@ -126,39 +126,11 @@ extension BrowserStore {
                 placement: nil, shows: true),
             in: assignment.spaceID)?.first?.copyTabID
     }
-
-    @discardableResult
-    func duplicateSelectedTab() -> UUID? {
-        guard let space = shownSpace, let tab = shownTab else { return nil }
-        return duplicateTab(tab.id, matching: BrowserSpaceRuntimeAssignment(space: space))
-    }
-
 }
 
 // MARK: - Split Groups
 
 extension BrowserStore {
-    /// Joins a dragged tab to the split group `targetTabID` belongs to.
-    ///
-    /// The destination is the item's own Space: a split never spans Spaces, so
-    /// a drag that started in another Space is refused outright rather than
-    /// quietly relocating the tab first.
-    @discardableResult
-    func addTabToSplit(
-        _ item: BrowserTabDragItem,
-        joining targetTabID: UUID,
-        at memberIndex: Int?
-    ) -> Bool {
-        guard presentsSpace(item.spaceID), let space = spaceModel(matching: item.spaceAssignment) else {
-            return false
-        }
-        return sendCopying(
-            JoinSplit(
-                workspaceID: family.workspaceID, windowID: windowID, spaceID: space.id,
-                tabID: item.tabID, targetTabID: targetTabID, index: memberIndex),
-            in: space.id) != nil
-    }
-
     /// Removal relocates the departing tab past its run, so it goes through the
     /// same presented-Space requirement every other placement move has.
     @discardableResult
@@ -217,19 +189,6 @@ extension BrowserStore {
 
     private func stepping(_ tabID: UUID, by offset: Int, in spaceID: UUID) -> StepSplitMember {
         StepSplitMember(workspaceID: family.workspaceID, spaceID: spaceID, tabID: tabID, offset: offset)
-    }
-
-    @discardableResult
-    func dissolveSplit(
-        containing tabID: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment
-    ) -> Bool {
-        guard let space = spaceModel(matching: assignment), let groupID = space.shownTab(tabID)?.splitGroupID else {
-            return false
-        }
-        return family.send(
-            DissolveSplit(workspaceID: family.workspaceID, spaceID: space.id, groupID: groupID),
-            from: self)
     }
 
     @discardableResult
@@ -301,13 +260,6 @@ extension BrowserStore {
                 workspaceID: family.workspaceID, spaceID: assignment.spaceID, groupID: groupID,
                 isCollapsed: isCollapsed),
             from: self)
-    }
-
-    /// The tab "Split With Next Tab" would add to the split of the tab this
-    /// window shows, as the core answers it: the next tab row in the shown
-    /// tab's own sidebar list that is in no split, when the core would join it.
-    var nextSplitJoinCandidate: UUID? {
-        (try? core.query(SplitJoinCandidate(windowID: windowID)))?.tabID
     }
 
     /// The tabs a swipe reaches back and on from the tab this window shows, as

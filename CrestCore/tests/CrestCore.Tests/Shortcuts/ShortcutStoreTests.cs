@@ -75,7 +75,7 @@ public sealed class ShortcutStoreTests {
             new StoredShortcutRow("newTab", "é", 0, 3),
             new StoredShortcutRow("previousTab", "f20", 1, 36),
             new StoredShortcutRow("showHistory", null, 0, 0)
-        ], StoredShortcutRows(directory.File));
+        ], StoredShortcutRows(directory.InLibrary(LibraryFile.Device)));
         var (relaunched, _, _) = DeviceApp(directory);
         using var relaunchedDisposal = relaunched;
         var restored = Bindings(relaunched.Send(new AdoptShortcuts(null)));

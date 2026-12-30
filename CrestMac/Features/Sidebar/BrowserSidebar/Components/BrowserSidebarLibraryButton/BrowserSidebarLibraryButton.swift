@@ -19,6 +19,7 @@ import SwiftUI
 struct BrowserSidebarLibraryButton: View {
     // MARK: - Variables
 
+    let browser: BrowserStore
     let isOpen: Bool
     let newDownloads: [DownloadState]
     /// The finished files nobody has looked at, newest first.
@@ -26,8 +27,6 @@ struct BrowserSidebarLibraryButton: View {
     /// Whether the button has downloads to list when the pointer rests on it.
     let listsDownloads: Bool
     let toggle: () -> Void
-    /// Opens the Library on one of its lists.
-    let open: (BrowserUtilitySurface) -> Void
     /// What the hand does with the pile's top file.
     let topHand: BrowserDownloadFilePickUp.Hand
     /// Reports where the button lies, so a finished download flies to it.
@@ -53,17 +52,16 @@ struct BrowserSidebarLibraryButton: View {
     // MARK: - Initializers
 
     init(
-        isOpen: Bool, newDownloads: [DownloadState], stacked: [DownloadRowPresentation], listsDownloads: Bool,
-        toggle: @escaping () -> Void,
-        open: @escaping (BrowserUtilitySurface) -> Void, topHand: BrowserDownloadFilePickUp.Hand,
+        browser: BrowserStore, isOpen: Bool, newDownloads: [DownloadState], stacked: [DownloadRowPresentation],
+        listsDownloads: Bool, toggle: @escaping () -> Void, topHand: BrowserDownloadFilePickUp.Hand,
         recordFrame: @escaping (CGRect) -> Void, flyout: BrowserSidebarLibraryFlyoutPresentation
     ) {
+        self.browser = browser
         self.isOpen = isOpen
         self.newDownloads = newDownloads
         self.stacked = stacked
         self.listsDownloads = listsDownloads
         self.toggle = toggle
-        self.open = open
         self.topHand = topHand
         self.recordFrame = recordFrame
         self.flyout = flyout
@@ -85,6 +83,7 @@ struct BrowserSidebarLibraryButton: View {
         let utility = context.utilityPresentation
         let stacked = carriesDownloads ? corner.stacked : []
         self.init(
+            browser: context.browser,
             isOpen: surface == .library ? utility.surface != nil : utility.surface == surface,
             newDownloads: carriesDownloads
                 ? space.map { downloadCenter.unacknowledgedItems(for: $0.profileID) } ?? [] : [],
@@ -93,7 +92,6 @@ struct BrowserSidebarLibraryButton: View {
             toggle: surface == .library
                 ? utility.toggleLibrary
                 : { utility.surface == surface ? utility.dismiss(surface) : utility.present(surface) },
-            open: utility.present,
             topHand: stacked.first.map { corner.hand(for: $0.download, presentation: flyout) }
                 ?? BrowserDownloadFilePickUp.Hand(),
             recordFrame: carriesDownloads ? utility.recordTriggerFrame : { _ in },
@@ -111,14 +109,9 @@ struct BrowserSidebarLibraryButton: View {
         face
             .animation(CrestMotion.collection.unlessReducingMotion(reduceMotion), value: stacked.isEmpty)
             .contextMenu {
-                Group {
-                    ForEach(BrowserUtilitySurface.all) { surface in
-                        Button(String(localized: surface.title), systemImage: surface.systemImage) {
-                            open(surface)
-                        }
-                    }
+                if let space = browser.shownSpace {
+                    BrowserLibraryMenuRows(browser: browser, assignment: BrowserSpaceRuntimeAssignment(space: space))
                 }
-                .crestMenuActionLabelStyle()
             }
             .accessibilityValue(accessibilityValue)
             .accessibilityIdentifier("library-button")

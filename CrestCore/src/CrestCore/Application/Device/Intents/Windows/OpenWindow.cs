@@ -34,13 +34,16 @@ public sealed record OpenWindow(Guid WindowId, Guid WorkspaceId, bool Saved, Gui
                     ? Window.Copying(source, WindowId, Saved)
                     : Window.Launching(WindowId, WorkspaceId, Saved, device.Drawn(session),
                         WorkspaceId == device.PersistentWorkspace ? device.LegacyShownTabs : new Dictionary<Guid, Guid>());
-            if (!RestoresTabs) window.ForgetTabs();
+            // Where a Space opens without loading, a window with no record has no tab to return to.
+            bool returns = device.SavedWindows.ContainsKey(WindowId) || !device.Platform.Tabs.OpensSpacesWithoutLoading;
+            if (!RestoresTabs || !returns) window.ForgetTabs();
             foreach (var shown in ShowingTabs) window.Adopt(shown.SpaceId, shown.TabId);
             if (ShowingSpaceId is { } showing && session.Space(showing) is not null) window.MoveTo(showing);
             window.Repair(device.Drawn(session));
             device.OpenWindows[window.Id] = window;
             if (Saved) device.Reopen(window.Id);
             turn.Changes.Publish(device.Publishing(window, session)!);
+            if (Saved) device.SayWaiting(turn.Changes);
         }
     }
 

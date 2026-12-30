@@ -27,7 +27,6 @@ struct BrowserSidebarUtilityCoordinator {
     var actions: BrowserUtilityListActions {
         BrowserUtilityListActions(
             restoreArchivedTab: restoreArchivedTab,
-            restoreSyncedTabs: restoreSyncedTabs,
             openHistoryEntry: openHistoryEntry,
             openDownload: openDownload,
             performDownloadAction: performDownloadAction
@@ -54,17 +53,6 @@ struct BrowserSidebarUtilityCoordinator {
         platformActions.selectRestoredTab(tabID)
     }
 
-    private func restoreSyncedTabs(
-        _ restore: SyncedTabRestore,
-        matching assignment: BrowserSpaceRuntimeAssignment
-    ) {
-        guard
-            browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil,
-            browser.restoreSyncedTabs(restore, matching: assignment)
-        else { return }
-        platformActions.selectRestoredTab(restore.tabID)
-    }
-
     private func openHistoryEntry(
         _ entry: HistoryEntryState,
         matching assignment: BrowserSpaceRuntimeAssignment
@@ -76,15 +64,16 @@ struct BrowserSidebarUtilityCoordinator {
         platformActions.openHistoryEntry(url, assignment)
     }
 
-    /// Hands the finished file of the download `downloadID` to `destination`,
-    /// while the shown Space's profile still holds it.
+    /// Has the core send the finished file of the download `downloadID` to
+    /// `destination`, unless the Space may not show it.
     private func openDownload(
         _ downloadID: UUID, in destination: DownloadDestination, matching assignment: BrowserSpaceRuntimeAssignment
     ) {
-        guard let space = browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess),
-            let download = downloadCenter.item(downloadID), download.profileID == space.profileID
-        else { return }
-        platformActions.openFinishedDownload(download, destination)
+        guard browser.selectedUnlockedSpace(matching: assignment, accessController: spaceAccess) != nil else { return }
+        let choice = DownloadDestinationChoice(
+            workspaceID: browser.family.workspaceID, spaceID: assignment.spaceID, downloadID: downloadID,
+            destination: destination)
+        browser.choose(.downloadDestinationChoice(choice), matching: assignment)
     }
 
     /// Has the core carry `action` out on the download `downloadID`, unless

@@ -79,4 +79,26 @@ public sealed class PictureInPictureTests {
         app.Report(engine, new PageStateChanged(video, Showing("https://video.example/") with { Media = Floating }));
         Assert.Equal(2, Exits(binding, video));
     }
+
+    [Fact]
+    public void HidingPictureInPictureExitsFloatingPagesWithoutRequiringFocusOrRedock() {
+        var session = TwoSpaceSession();
+        var (left, right) = (SpaceId(session["spaces"]![0]!), SpaceId(session["spaces"]![1]!));
+        var clock = new TestClock(new DateTimeOffset(2026, 9, 27, 12, 0, 0, TimeSpan.Zero));
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Desktop), clock, new TestIds());
+        var binding = new RecordingEngine();
+        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.Required, IsDefault: true),
+            binding.Run);
+        var workspace = TestWorkspaces.Open(app, session);
+        var window = Guid.NewGuid();
+        app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
+        var (_, background) = ShowNewTab(app, engine, clock, workspace, window, left, "https://background.example/");
+        var (_, idle) = ShowNewTab(app, engine, clock, workspace, window, right, "https://idle.example/");
+        app.Send(new SetAppPreferences(workspace, AppPreferences.Default with { RedocksVideoOnFocus = false }));
+        app.Report(engine, new PageStateChanged(background, Showing("https://background.example/") with { Media = Floating }));
+
+        app.Send(new HidePictureInPicture(background));
+        app.Send(new HidePictureInPicture(idle));
+        Assert.Equal((1, 0), (Exits(binding, background), Exits(binding, idle)));
+    }
 }

@@ -61,9 +61,7 @@ struct MobileFoldedControlsRow<Address: View, PageActions: View>: View {
         BrowserReloadControl(
             isLoading: port.isLoading(),
             isDeveloperMode: port.activeURL()?.isLocalDevelopmentAddress == true,
-            reloadOrStop: port.reloadOrStop,
-            reload: port.reload,
-            reloadFromOrigin: port.reloadFromOrigin,
+            perform: port.perform,
             clearCookiesAndReload: port.clearCookiesAndReload,
             isEnabled: port.hasActivePage(),
             reloadControlSize: Self.metrics.controlSize,

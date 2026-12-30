@@ -307,7 +307,7 @@ void EngineBoundary() {
   assert(std::memcmp(engine_fingerprint, engine::kFingerprint.data(), sizeof(engine_fingerprint)) == 0);
   // AppConfiguration(StorageDirectory: null, Platform: Desktop, ImportNames: null,
   // Languages: null, FilterResourcesUrl: null).
-  const uint8_t memory_only[] = {0, 0, 0, 0, 0};
+  const uint8_t memory_only[] = {0, 0, 0, 0, 0, 1};
   uint64_t app = 0;
   crest_buffer_t buffer = {nullptr, 0};
   assert(crest_app_create(fingerprint, sizeof(fingerprint), memory_only, sizeof(memory_only), &app, &buffer) == CREST_OK);

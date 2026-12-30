@@ -71,7 +71,9 @@ public sealed record DockMenuSpace(Guid SpaceId, Guid ProfileId, string Name, st
 #region Changes
 
 /// A window comes to the front, with the app: it shows the tab whose page the
-/// person returned to from Picture in Picture.
+/// person returned to from Picture in Picture, or the question a page asks
+/// before a window or the app closes. A Quick Window's own frame goes by its
+/// own identity.
 public sealed record WindowBroughtForward(Guid WindowId) : Change;
 
 /// An open window shows something else: it opened, a person chose what it

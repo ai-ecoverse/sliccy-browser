@@ -75,10 +75,6 @@ struct BrowserSidebarSpacePage: View {
 
     private func content(for space: SpaceModel) -> some View {
         let isLocked = spaceAccess.isLocked(space)
-        // These callbacks use the page and their action owners, independently
-        // of the selected role that changes on the surrounding native host.
-        let pageSpace = space
-        let actions = chromeActions
         return SpaceSidebarContent(
             space: space,
             browser: browser,
@@ -86,11 +82,9 @@ struct BrowserSidebarSpacePage: View {
             spaceAccess: spaceAccess,
             capabilities: capabilities,
             openNewTab: openNewTab,
-            showHistory: { actions.presentHistory(BrowserSpaceRuntimeAssignment(space: pageSpace)) },
             commandSurfaceNamespace: commandSurfaceNamespace,
             tabPromotionNamespace: tabPromotionNamespace,
-            editSpace: { actions.presentSpaceSettings(BrowserSpaceRuntimeAssignment(space: pageSpace)) },
-            createSpace: actions.createSpace,
+            chromeActions: chromeActions,
             utilitySurface: utilityPresentation.surface,
             utilitySearchText: utilitySearchText,
             downloadCenter: downloadCenter,

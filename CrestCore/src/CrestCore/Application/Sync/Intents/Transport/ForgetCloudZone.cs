@@ -9,8 +9,11 @@ public sealed record ForgetCloudZone(CloudZoneLoss Loss) : CloudTransportIntent 
     #region Actions - Sync
 
     internal override IReadOnlyList<Change> Apply(CloudTransportStore transport, Func<bool> journalHoldsUploads) =>
-        transport.Changing(() => transport.Save(Loss.RestoresLocalRecords ? transport.Record : transport.Record with { EngineState = null },
-            CloudFieldWrite.Cleared));
+        transport.Changing(() => {
+            transport.Save(Loss.RestoresLocalRecords ? transport.Record : transport.Record with { EngineState = null },
+                CloudFieldWrite.Cleared);
+            transport.DiscardArrivals();
+        });
 
     #endregion
 }

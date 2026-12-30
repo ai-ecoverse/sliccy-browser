@@ -12,16 +12,16 @@ public sealed record SiteControlSlotMenu(SiteControlTarget Target, int Slot, Sit
         if (Target.Current(app) is not { SiteControlShowsError: false } page || top.ElementAtOrDefault(Slot) != Expected)
             return menu.Build();
         var replacements = new MenuBuilder();
-        var offered = SiteControlAction.All.Where(action => action.IsOffered(app.Device.Platform, page.Engine.Supports));
+        var offered = SiteControlAction.All.Where(action => action.IsOffered(app, page));
         foreach (var group in offered.GroupBy(action => action.Group)) {
-            replacements.Separator().Add(new MenuSectionHeaderRow(new MenuLiteralTitle(group.Key.Title)));
+            replacements.Separator().Add(new MenuSectionHeaderRow(new MenuSiteControlGroupTitle(group.Key)));
             foreach (var action in group)
-                replacements.Add(new MenuActionRow(new MenuLiteralTitle(action.Title), new SymbolMenuIcon(action.Symbol),
+                replacements.Add(new MenuActionRow(new MenuSiteControlActionTitle(action), new SymbolMenuIcon(action.Symbol),
                     new SiteControlSlotChoice(Target, Slot, Expected, SiteControlSlotEdit.Replace, action)));
         }
         var replace = SiteControlSlotEdit.Replace;
         if (!replacements.IsEmpty)
-            menu.Add(new MenuSubmenuRow(new MenuLiteralTitle(replace.Label.Text), new SymbolMenuIcon(replace.Symbol),
+            menu.Add(new MenuSubmenuRow(new MenuSiteControlLabelTitle(replace.Label), new SymbolMenuIcon(replace.Symbol),
                 replacements.Build().Rows));
         menu.Add(Row(SiteControlSlotEdit.MoveLeft, Slot > 0));
         menu.Add(Row(SiteControlSlotEdit.MoveRight, Slot + 1 < top.Count));
@@ -31,7 +31,7 @@ public sealed record SiteControlSlotMenu(SiteControlTarget Target, int Slot, Sit
     }
 
     private MenuActionRow Row(SiteControlSlotEdit edit, bool isEnabled = true) =>
-        new(new MenuLiteralTitle(edit.Label.Text), new SymbolMenuIcon(edit.Symbol),
+        new(new MenuSiteControlLabelTitle(edit.Label), new SymbolMenuIcon(edit.Symbol),
             new SiteControlSlotChoice(Target, Slot, Expected, edit), IsEnabled: isEnabled);
 
     #endregion

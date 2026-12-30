@@ -5,8 +5,11 @@ extension BrowserLayoutEditorCanvas {
     // MARK: - Actions - Hover
 
     func refreshHover() {
-        guard let window else { return }
-        updateHover(at: read(convert(window.mouseLocationOutsideOfEventStream, from: nil)))
+        if let window {
+            updateHover(at: read(convert(window.mouseLocationOutsideOfEventStream, from: nil)))
+        }
+        // The piece under the pointer may be the same one, somewhere else.
+        placeHandles()
     }
 
     func updateHover(at point: CGPoint) {
@@ -113,6 +116,8 @@ extension BrowserLayoutEditorCanvas {
         let tile = tile ?? id.flatMap { measure?.frames.placement(of: $0)?.piece.tileID }
         let lights = tile != hoveredTile
         let changed = id != hovered
+        // The pointer moves far more often than what it is on changes.
+        guard lights || changed else { return }
         hovered = id
         hoveredTile = tile
         if lights, let scene, let measure {
@@ -121,11 +126,15 @@ extension BrowserLayoutEditorCanvas {
                 tint(cell, for: tile, in: scene, animated: true)
             }
         }
+        placeHandles()
+        if changed { window?.invalidateCursorRects(for: self) }
+    }
+
+    /// Stands the badge, the grip, the grabbers and the chip by their pieces.
+    func placeHandles() {
         placeBadge()
-        placeMoveGrip()
         placeGrips()
         placeChip()
-        if changed { window?.invalidateCursorRects(for: self) }
     }
 
     private var hoveredPlacement: Placement? {

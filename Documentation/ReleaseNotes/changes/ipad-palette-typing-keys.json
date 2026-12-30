@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "ipad-palette-typing-keys",
+      "category": "fixed",
+      "message": "Typing fast on a hardware keyboard while a site search or filter opens in the command palette on iPhone and iPad now keeps the letters and the cursor in order.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "ipad-palette-delete-and-tab",
+      "category": "fixed",
+      "message": "In the command palette on iPhone and iPad, Delete in an empty site search or filter now leaves it, and the iPad screen keyboard's Tab key now completes an address or enters a search instead of typing a tab.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

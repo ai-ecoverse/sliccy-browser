@@ -56,45 +56,35 @@ jobs:
           BUILD_ENABLED: ${{ vars.CHROMIUM_CI_ENABLED }}
         run: python3 .config/mise/tasks/engine/resolve-upstream.py
 
-  engine:
+  plan:
     needs: resolve
-    if: needs.resolve.outputs.operation != 'check'
-    # Only trusted dispatches and the integration branch reach this persistent Mac.
-    # Never add a pull_request or pull_request_target trigger to this job.
-    runs-on: [self-hosted, macOS, ARM64, crest-chromium]
-    timeout-minutes: 1440
+    if: needs.resolve.outputs.operation == 'update'
+    # The plan applies patches with macOS's own tools, as the build does.
+    runs-on: blacksmith-6vcpu-macos-26
+    timeout-minutes: 120
     permissions:
       contents: write
       issues: write
       pull-requests: write
     outputs:
-      pull_request: ${{ steps.update.outputs.pull_request || steps.rebase.outputs.pull_request }}
+      blocked: ${{ steps.plan.outputs.blocked }}
     env:
-      CREST_CHROMIUM_WORKSPACE: ${{ vars.CHROMIUM_WORKSPACE }}
-      CHROMIUM_SDK: ${{ vars.CHROMIUM_SDK }}
+      CREST_CHROMIUM_WORKSPACE: /Users/runner/CrestChromium
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.resolve.outputs.base_sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Check managed build tools
-        run: |
-          test -n "$CREST_CHROMIUM_WORKSPACE"
-          test -d "$CHROMIUM_SDK"
-          test -x "$CREST_CHROMIUM_WORKSPACE/tools/bin/python"
-          echo '/opt/homebrew/bin' >> "$GITHUB_PATH"
-          echo "$CREST_CHROMIUM_WORKSPACE/tools/bin" >> "$GITHUB_PATH"
-      - name: Test fork and release contracts
-        run: python -m unittest discover -s .config/mise/tests
+      - uses: ./.github/actions/setup-mise
+        with:
+          tools: python
       - name: Check Crest's patches against the release
         id: plan
-        if: needs.resolve.outputs.operation == 'update'
         env:
           UPSTREAM_VERSION: ${{ needs.resolve.outputs.version }}
           MAJOR: ${{ needs.resolve.outputs.major }}
         run: |
-          # Planning changes no source, so it runs while a session holds the tree, into this job's own report.
           args=(plan --version "$UPSTREAM_VERSION" --when-published --report "$RUNNER_TEMP/chromium-plan-$UPSTREAM_VERSION")
           if [[ "$MAJOR" == true ]]; then args+=(--allow-major); fi
           python .config/mise/tasks/engine/fork.py "${args[@]}"
@@ -114,67 +104,83 @@ jobs:
           if [[ -n "$REVIEWER" ]]; then args+=(--reviewer "$REVIEWER"); fi
           if [[ "$EXPLOITED" == true ]]; then args+=(--exploited); fi
           python .config/mise/tasks/publish/engine-update.py "${args[@]}"
-      - name: Prepare and compile the engine
-        id: build
-        if: needs.resolve.outputs.operation == 'build' || steps.plan.outputs.blocked == 'false'
+      - name: Alert that the release fixes a vulnerability exploited in the wild
+        # A failed run emails the maintainer on top of the draft's label and mention.
+        if: needs.resolve.outputs.exploited == 'true' && steps.rebase.outcome == 'success'
         env:
-          GH_TOKEN: ${{ github.token }}
-          OPERATION: ${{ needs.resolve.outputs.operation }}
           UPSTREAM_VERSION: ${{ needs.resolve.outputs.version }}
-          MAJOR: ${{ needs.resolve.outputs.major }}
-          JOBS: ${{ vars.CHROMIUM_BUILD_JOBS || '8' }}
+          PULL_REQUEST: ${{ steps.rebase.outputs.pull_request }}
         run: |
-          args=("$OPERATION" --sdk "$CHROMIUM_SDK" --jobs "$JOBS")
-          if [[ "$OPERATION" == update ]]; then
-            # A session or another engine build may own the shared tree; the update then waits for the next check.
-            args+=(--version "$UPSTREAM_VERSION" --when-idle)
-            # A full stable milestone may replace the previous one's source, once that engine is published.
-            if [[ "$MAJOR" == true ]]; then args+=(--allow-major --replace-published-pinned); fi
-          fi
-          python .config/mise/tasks/engine/fork.py "${args[@]}"
-      - name: Publish the pinned engine
-        if: needs.resolve.outputs.operation == 'build'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ENGINE_SOURCE: ${{ steps.build.outputs.source }}
-        run: |
-          python .config/mise/tasks/publish/engine.py \
-            --source "$ENGINE_SOURCE" --ninja "$CREST_CHROMIUM_WORKSPACE/tools/bin/ninja" \
-            --repository "$GITHUB_REPOSITORY"
-      - name: Hold the engine as a draft candidate
-        id: candidate
-        # Release packaging asks only for the published engine's tag, so it never reads this draft.
-        if: needs.resolve.outputs.operation == 'update' && steps.build.outcome == 'success' && steps.build.outputs.skipped != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ENGINE_SOURCE: ${{ steps.build.outputs.source }}
-        run: |
-          python .config/mise/tasks/publish/engine.py --candidate \
-            --source "$ENGINE_SOURCE" --ninja "$CREST_CHROMIUM_WORKSPACE/tools/bin/ninja" \
-            --repository "$GITHUB_REPOSITORY"
+          echo "::error title=Chromium::Chromium $UPSTREAM_VERSION fixes a vulnerability exploited in the wild. Review $PULL_REQUEST and ship it today."
+          exit 1
+
+  build:
+    needs: resolve
+    if: needs.resolve.outputs.operation == 'build'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/chromium-engine-hosted.yml
+    with:
+      source_sha: ${{ needs.resolve.outputs.base_sha }}
+      upload: published engine
+
+  update:
+    needs: [resolve, plan]
+    # Neither a blocked plan nor a release without a source archive yet is built.
+    if: needs.plan.outputs.blocked == 'false'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/chromium-engine-hosted.yml
+    with:
+      source_sha: ${{ needs.resolve.outputs.base_sha }}
+      version: ${{ needs.resolve.outputs.version }}
+      allow_major: ${{ needs.resolve.outputs.major == 'true' }}
+      # Release packaging asks only for the published engine's tag, so it never reads this draft.
+      upload: draft candidate
+
+  propose:
+    needs: [resolve, update]
+    runs-on: blacksmith-4vcpu-ubuntu-2604
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.base_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: engine-update
+          path: ${{ runner.temp }}/engine-update
       - name: Open the update as a draft for review
         id: update
-        # The engine stays unpublished: a maintainer tests it, publishes it and merges.
-        if: steps.candidate.outcome == 'success'
+        # The engine stays unpublished: a maintainer tests it and merges, and the merge publishes it.
         env:
           GH_TOKEN: ${{ github.token }}
           BASE_SHA: ${{ needs.resolve.outputs.base_sha }}
           REVIEWER: ${{ vars.CHROMIUM_UPDATE_REVIEWER }}
           EXPLOITED: ${{ needs.resolve.outputs.exploited }}
-          CANDIDATE: ${{ steps.candidate.outputs.candidate }}
+          CANDIDATE: ${{ needs.update.outputs.candidate }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          update="$RUNNER_TEMP/engine-update"
+          cp "$update/source.lock.json" "$update/host-inputs.json" CrestEngines/Chromium/
           git config --local credential.https://github.com.helper '!gh auth git-credential'
-          args=(--base-sha "$BASE_SHA" --repository "$GITHUB_REPOSITORY"
-                --receipt "$CREST_CHROMIUM_WORKSPACE/last-build.json" --candidate "$CANDIDATE")
+          args=(--base-sha "$BASE_SHA" --repository "$GITHUB_REPOSITORY" --run-url "$RUN_URL"
+                --receipt "$update/receipt.json" --candidate "$CANDIDATE")
           if [[ -n "$REVIEWER" ]]; then args+=(--reviewer "$REVIEWER"); fi
           if [[ "$EXPLOITED" == true ]]; then args+=(--exploited); fi
-          python .config/mise/tasks/publish/engine-update.py "${args[@]}"
+          python3 .config/mise/tasks/publish/engine-update.py "${args[@]}"
       - name: Alert that the release fixes a vulnerability exploited in the wild
         # A failed run emails the maintainer on top of the draft's label and mention.
-        if: needs.resolve.outputs.exploited == 'true' && (steps.update.outcome == 'success' || steps.rebase.outcome == 'success')
+        if: needs.resolve.outputs.exploited == 'true'
         env:
           UPSTREAM_VERSION: ${{ needs.resolve.outputs.version }}
-          PULL_REQUEST: ${{ steps.update.outputs.pull_request || steps.rebase.outputs.pull_request }}
+          PULL_REQUEST: ${{ steps.update.outputs.pull_request }}
         run: |
           echo "::error title=Chromium::Chromium $UPSTREAM_VERSION fixes a vulnerability exploited in the wild. Review $PULL_REQUEST and ship it today."
           exit 1
@@ -182,28 +188,23 @@ jobs:
   preflight:
     needs: resolve
     if: needs.resolve.outputs.preflight != ''
-    # Only trusted dispatches and the integration branch reach this persistent Mac.
-    # Never add a pull_request or pull_request_target trigger to this job.
-    runs-on: [self-hosted, macOS, ARM64, crest-chromium]
+    runs-on: blacksmith-6vcpu-macos-26
     timeout-minutes: 120
     permissions:
       contents: write
       issues: write
       pull-requests: write
     env:
-      CREST_CHROMIUM_WORKSPACE: ${{ vars.CHROMIUM_WORKSPACE }}
+      CREST_CHROMIUM_WORKSPACE: /Users/runner/CrestChromium
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.resolve.outputs.base_sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Check managed build tools
-        run: |
-          test -n "$CREST_CHROMIUM_WORKSPACE"
-          test -x "$CREST_CHROMIUM_WORKSPACE/tools/bin/python"
-          echo '/opt/homebrew/bin' >> "$GITHUB_PATH"
-          echo "$CREST_CHROMIUM_WORKSPACE/tools/bin" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/setup-mise
+        with:
+          tools: python
       - name: Check Crest's patches against the early stable release
         id: plan
         env:

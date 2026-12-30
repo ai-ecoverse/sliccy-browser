@@ -9,6 +9,9 @@ namespace CrestCore.Application;
 internal sealed class DevicePart {
     #region Static Variables
 
+    /// How the statement that creates a table begins, before its name.
+    private const string Creating = "CREATE TABLE IF NOT EXISTS ";
+
     public static readonly DevicePart Windows = new(
         [
             "CREATE TABLE IF NOT EXISTS device_window (id TEXT PRIMARY KEY, shown_space TEXT NOT NULL, used INTEGER NOT NULL)",
@@ -128,10 +131,19 @@ internal sealed class DevicePart {
         (records, other) => records.Agents.Equals(other.Agents),
         (store, records, _) => store.WriteAgents(records.Agents));
 
-    public static readonly DevicePart ReopeningPages = new(
+    public static readonly DevicePart EarlyEnds = new(
         ["CREATE TABLE IF NOT EXISTS device_launch (id INTEGER PRIMARY KEY CHECK (id = 0), reopening_pages INTEGER NOT NULL)"],
-        (records, other) => records.ReopeningPages == other.ReopeningPages,
-        (store, records, _) => store.WriteReopeningPages(records.ReopeningPages));
+        (records, other) => records.EarlyEnds == other.EarlyEnds,
+        (store, records, _) => store.WriteEarlyEnds(records.EarlyEnds));
+
+    /// The tabs the next launch loads again.
+    public static readonly DevicePart LoadedTabs = new(
+        [
+            "CREATE TABLE IF NOT EXISTS device_loaded_tab (window TEXT NOT NULL, space TEXT NOT NULL, tab TEXT NOT NULL, "
+                + "PRIMARY KEY (window, tab))"
+        ],
+        (records, other) => records.LoadedTabs.SequenceEqual(other.LoadedTabs),
+        (store, records, _) => store.WriteLoadedTabs(records.LoadedTabs));
 
     public static readonly DevicePart LaunchedRelease = new(
         ["CREATE TABLE IF NOT EXISTS device_release (id INTEGER PRIMARY KEY CHECK (id = 0), version TEXT NOT NULL)"],
@@ -236,9 +248,9 @@ internal sealed class DevicePart {
 
     public static IReadOnlyList<DevicePart> All { get; } = [
         Windows, Reopening, SitePermissions, SiteEngines, DefaultEngine, Shortcuts, Links, SetupDraft, SetupCompleted, Adoptions,
-        TabGroups, PaletteMemories, SearchCatalog, Agents, ReopeningPages, LaunchedRelease, SaidNotices, ContentBlockingLevel,
+        TabGroups, PaletteMemories, SearchCatalog, Agents, EarlyEnds, LaunchedRelease, SaidNotices, ContentBlockingLevel,
         FilterListChoices, BlockingSites, CustomFilterLists, CustomFilters, Pages, Downloads, SyncsWithICloud, SiteControlTopActions,
-        SiteControlExtensionOrder, SiteZoom, Appearance, Layout, Bar
+        SiteControlExtensionOrder, SiteZoom, Appearance, Layout, Bar, LoadedTabs
     ];
 
     #endregion
@@ -248,6 +260,9 @@ internal sealed class DevicePart {
     /// The statements that create the part's tables, which are additive: a
     /// build that predates one reads the file as before.
     public IReadOnlyList<string> Tables { get; }
+
+    /// The names of those tables.
+    public IReadOnlyList<string> TableNames { get; }
 
     private readonly Func<DeviceRecords, DeviceRecords, bool> same;
     private readonly Action<SqliteConnection, DeviceRecords, DeviceRecords?> write;
@@ -259,6 +274,7 @@ internal sealed class DevicePart {
     private DevicePart(IReadOnlyList<string> tables, Func<DeviceRecords, DeviceRecords, bool> same,
         Action<SqliteConnection, DeviceRecords, DeviceRecords?> write) {
         Tables = tables;
+        TableNames = [.. tables.Select(table => table[Creating.Length..table.IndexOf(' ', Creating.Length)])];
         this.same = same;
         this.write = write;
     }

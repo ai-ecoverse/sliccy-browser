@@ -14,25 +14,9 @@ extension BrowserStore {
         space.membership?.primaryID.flatMap(spaceModel) ?? space
     }
 
-    /// Whether `space` leads Sub-Spaces that stay.
-    func leadsGroup(_ space: SpaceModel) -> Bool {
-        space.group.map { $0.primaryID == space.id && $0.members.count > 1 } ?? false
-    }
-
     /// Whether `space` is a Sub-Space: it joined another Space's session.
     func isSubSpace(_ space: SpaceModel) -> Bool {
         space.membership?.primaryID != nil
-    }
-
-    /// Whether `space` may become a Sub-Space of another group.
-    func canJoinGroup(_ space: SpaceModel) -> Bool {
-        space.group?.members.contains { $0.spaceID == space.id && $0.mayJoinAnother } == true
-    }
-
-    /// The groups `space` may join, by the Space each is shown as, its
-    /// primary: every other group of the workspace.
-    func joinableGroups(for space: SpaceModel) -> [SpaceModel] {
-        spaceGroups.map { $0[0] }.filter { !isDeleting($0.id) && $0 !== primary(of: space) }
     }
 
     /// The Spaces of this window's workspace grouped as the picker and the
@@ -41,20 +25,6 @@ extension BrowserStore {
         (workspaceModel?.spaceGroups ?? [])
             .map { $0.members.compactMap { spaceModel($0.spaceID) } }
             .filter { !$0.isEmpty }
-    }
-
-    /// `spaces`, in their order, split where one group ends and the next
-    /// begins, as menus that list Spaces separate them.
-    func grouped(_ spaces: [SpaceModel]) -> [[SpaceModel]] {
-        var groups: [[SpaceModel]] = []
-        for space in spaces {
-            if let last = groups.last?.last, primary(of: last) === primary(of: space) {
-                groups[groups.count - 1].append(space)
-            } else {
-                groups.append([space])
-            }
-        }
-        return groups
     }
 
     // MARK: - Actions - Changing groups

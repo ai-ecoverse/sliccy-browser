@@ -214,6 +214,25 @@ extension MobileBrowserRootContent {
             openURL: openURL, openSettings: model.openSettings)
     }
 
+    /// Site Controls a command opened, as a sheet from the page, or from the
+    /// window.
+    func siteControlsSheet(overPage: Bool) -> Binding<MobileSiteControlsRequest?> {
+        Binding(
+            get: { pageCoversWindow == overPage ? presentedSiteControls : nil },
+            set: { presentedSiteControls = $0 }
+        )
+    }
+
+    @ViewBuilder func siteControlsSheetContent(_ request: MobileSiteControlsRequest) -> some View {
+        if let actions = model.selectedPageActions {
+            MobileSiteControlsContent(
+                browser: browser, pages: actions, page: request.page,
+                commands: model.commandReadings.commands(of: self),
+                source: nil, hideToolbar: nil, downloadsAccess: nil, usesSheet: true,
+                destination: request.destination, dismiss: { presentedSiteControls = nil })
+        }
+    }
+
     /// Puts the shown Space's `surface` up as a sheet, unless the Space is
     /// locked.
     func presentListSheet(_ surface: BrowserUtilitySurface) {
@@ -236,25 +255,5 @@ extension MobileBrowserRootContent {
 
     var compactTransition: MobileCompactChromeTransition {
         navigation.compactShowsPage ? .revealTabViewer(from: compactBarEdge) : .revealPage
-    }
-
-    var mobileBrowserCommandContext: MobileBrowserCommandContext {
-        model.commandContext(
-            transientBrowsing: transientBrowsing,
-            layoutDirection: layoutDirection,
-            usesPageToolbars: !presentation.usesEdgeToEdgeWebViewport(
-                sidebarPresentation: navigation.regularSidebarPresentation
-            ),
-            togglePrivateBrowsing: togglePrivateBrowsing,
-            openInPrivateBrowsing: { url in openInPrivateBrowsing?(url) },
-            openNewTab: beginNewTab,
-            openLocation: openLocation,
-            prepareForSelectionSynchronization: dismissAddressFocus,
-            prepareForSpaceSwitch: prepareForSpaceSwitch,
-            toggleSidebar: toggleSidebarFromCommand,
-            presentHistory: presentHistoryFromCommand,
-            presentArchive: presentArchiveFromCommand,
-            presentDownloads: presentDownloadsFromCommand
-        )
     }
 }

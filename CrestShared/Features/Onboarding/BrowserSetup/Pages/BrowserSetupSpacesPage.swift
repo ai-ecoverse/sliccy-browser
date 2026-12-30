@@ -105,28 +105,10 @@ struct BrowserSetupSpacesPage: View {
         }
         .buttonStyle(.crestFormRow)
         .accessibilityLabel(isSubSpace ? Text("\(space.name), Sub-Space") : Text(space.name))
-        .contextMenu { arrangeMenu(for: space.id, isSubSpace: isSubSpace) }
-    }
-
-    /// Moving a Space of the setup up or down among the Spaces, and taking
-    /// out one setup made.
-    @ViewBuilder
-    private func arrangeMenu(for spaceID: UUID, isSubSpace: Bool) -> some View {
-        let order = groups.map(\.id)
-        Group {
-            if !isSubSpace, let index = order.firstIndex(of: spaceID), setup.space(spaceID) != nil {
-                if index > 0, setup.space(order[index - 1]) != nil {
-                    Button("Move Up", systemImage: "arrow.up") { setup.moveSpace(spaceID, to: order[index - 1]) }
-                }
-                if index < order.count - 1, setup.space(order[index + 1]) != nil {
-                    Button("Move Down", systemImage: "arrow.down") { setup.moveSpace(spaceID, to: order[index + 1]) }
-                }
-            }
-            if setup.space(spaceID)?.isNew == true {
-                Button("Remove Space", systemImage: "trash", role: .destructive) { setup.removeSpace(spaceID) }
-            }
+        .contextMenu {
+            CoreMenuAnswerRows(
+                core: setup.core, question: setup.menu(of: space.id), choose: { setup.core.choose($0) })
         }
-        .crestMenuActionLabelStyle()
     }
 
     // MARK: - Actions - Reading

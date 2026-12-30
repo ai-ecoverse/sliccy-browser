@@ -380,10 +380,6 @@ final class BrowserLayoutEditorCanvas: NSView {
             measure, scene: scene, painter: painter, redraws: redraws, holds: session.drag != nil, along: spring)
         placeFloating(measure, scene: scene, painter: painter)
         refreshHover()
-        // The selected piece's grabbers and chip stand by it, wherever the
-        // pointer is.
-        placeGrips()
-        placeChip()
         window?.invalidateCursorRects(for: self)
     }
 
@@ -882,7 +878,7 @@ final class BrowserLayoutEditorCanvas: NSView {
             stretch = nil
             place(redraws: false)
         }
-        placeShareLine()
+        placeHandles()
         return true
     }
 

@@ -652,10 +652,6 @@ final class MobileBrowserPage: NSObject {
 
     // MARK: - Actions - Content & display
 
-    func reloadOrStop() {
-        performReload(.standard)
-    }
-
     func togglePreferredContentMode() {
         isRequestingDesktopSite.toggle()
         webView.configuration.defaultWebpagePreferences.preferredContentMode =
@@ -681,6 +677,13 @@ final class MobileBrowserPage: NSObject {
 
     func presentFind() {
         findSession.present(hasLoadedPage: webView.url != nil)
+    }
+
+    /// Whether there is something to find again.
+    var canFindAgain: Bool { findSession.canFindAgain }
+
+    func findAgain(_ direction: BrowserFindDirection) {
+        findSession.findAgain(direction, hasLoadedPage: webView.url != nil, using: enginePage)
     }
 
     func invalidateFindDocument() {
@@ -712,7 +715,15 @@ final class MobileBrowserPage: NSObject {
         readerModeSession.toggle()
     }
 
-    // MARK: - Actions - Printing & export
+    // MARK: - Actions - Sharing, printing & export
+
+    /// Shares the page's link from the share sheet, which points at `source`,
+    /// a frame in the window, where it shows as a popover.
+    func sharePage(from source: CGRect?) {
+        guard let url = linkToCopy?.url else { return }
+        dialogPresenter.present(
+            UIActivityViewController(activityItems: [url], applicationActivities: nil), from: source, fallback: {})
+    }
 
     func printPage() {
         guard webView.url != nil else { return }
@@ -987,7 +998,8 @@ final class MobileBrowserPage: NSObject {
     }
 
     private func refreshFavicon() {
-        guard navigationContext?.iconMode.followsPage == true,
+        // A page without a tab, such as a Peek's, always wears its site's icon.
+        guard navigationContext?.iconMode.followsPage != false,
             webView.url != nil
         else { return }
         faviconSession.refresh()

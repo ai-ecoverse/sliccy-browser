@@ -2,12 +2,9 @@
     import { untrack } from "svelte";
 
     import {
-        HideLayoutAction,
         HoldLayoutButton,
         type LayoutFieldButtonsControl,
-        LayoutPieceSetting,
         OfferFieldButtons,
-        RemoveLayoutPiece,
         SetLayoutHeldButton,
     } from "@crest/contracts";
 
@@ -15,11 +12,12 @@
     import { Segmented } from "../../../../settings/controls";
     import SymbolIcon from "../../../../SymbolIcon.svelte";
     import ChromeButton from "../../../ChromeButton.svelte";
-    import ActionPicker from "./ActionPicker.svelte";
+    import { LayoutEditorText } from "../LayoutEditorText";
+    import ActionMenuButton from "./ActionMenuButton.svelte";
     import type { LayoutControlProps } from "./LayoutControlProps";
     import LayoutSettingSection from "./LayoutSettingSection.svelte";
 
-    /** The buttons an address field holds at one of its ends, each always shown or on hover. */
+    /** The buttons an address field holds at one of its ends, each always shown or on hover, with a menu that moves it or takes it out. */
     let { setting, control, piece, editor }: LayoutControlProps<LayoutFieldButtonsControl> = $props();
     const offers = untrack(
         () =>
@@ -37,39 +35,24 @@
 <LayoutSettingSection title={setting.title} note={setting.note}>
     {#each control.buttons as held (held.id)}
         <div class="layout-setting-button">
-            <SymbolIcon name={editor.contents.symbol(held.command)} size={15} />
-            <span>{held.command.title}</span>
-            <ChromeButton
-                symbol={held.leads ? "arrow.forward" : "arrow.backward"}
-                label={held.leads ? "Move to End" : "Move to Start"}
-                onClick={() =>
-                    void editor.change(
-                        SetLayoutHeldButton({ id: held.id, leads: !held.leads, showsOnHover: held.showsOnHover }),
-                    )}
-            />
-            {#if held.command.button?.view.mayHide}
-                <ChromeButton
-                    symbol="eye.slash"
-                    label={LayoutPieceSetting.hidesButton.title}
-                    pressed={held.hides}
-                    onClick={() => void editor.change(HideLayoutAction({ id: held.id, hides: !held.hides }))}
-                />
-            {/if}
-            <ChromeButton
-                symbol="minus.circle"
-                label="Remove from Field"
-                onClick={() => void editor.change(RemoveLayoutPiece({ id: held.id }))}
-            />
+            <SymbolIcon name={editor.contents.symbol(held.command)} size={16} />
+            <span>{LayoutEditorText.action(held.command)}</span>
             <Segmented
                 value={held.showsOnHover}
                 choices={shows}
-                label={held.command.title}
+                label={LayoutEditorText.action(held.command)}
                 onChange={(showsOnHover) =>
                     void editor.change(SetLayoutHeldButton({ id: held.id, leads: held.leads, showsOnHover }))}
             />
+            <ChromeButton
+                symbol="ellipsis"
+                label="Change {LayoutEditorText.action(held.command)}"
+                hasPopup="menu"
+                onClick={(button) => editor.menus.openHeld(button, held)}
+            />
         </div>
     {/each}
-    <ActionPicker
+    <ActionMenuButton
         {editor}
         title="Add Button"
         sections={offers.current?.sections ?? []}

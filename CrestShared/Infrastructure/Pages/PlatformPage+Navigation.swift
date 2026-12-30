@@ -29,16 +29,6 @@ extension BrowserPlatformPage {
         corePage.stepHistory(by: 1)
     }
 
-    /// The entries the page's back and forward menus list, nearest first, as
-    /// the core keeps its history.
-    var backHistory: [BrowserNavigationHistoryItem] { BrowserNavigationHistoryItem.listed(corePage.history.back) }
-    var forwardHistory: [BrowserNavigationHistoryItem] { BrowserNavigationHistoryItem.listed(corePage.history.forward) }
-
-    /// Returns to the entry a history menu offered.
-    func goToHistory(_ item: BrowserNavigationHistoryItem) {
-        corePage.showHistoryEntry(item.id)
-    }
-
     /// Intercepted, same-document navigations have no didFinish callback.
     /// Retire their pending destination once the engine publishes that URL, and
     /// publish history from the same observation path as the address bar.

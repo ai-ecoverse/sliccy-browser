@@ -10,7 +10,6 @@ struct BrowserSettingsCoreDestination: View {
     var openSpace: ((UUID, SettingsSpaceTab) -> Void)? = nil
     var wrapsForm = true
 
-    @Environment(\.browserSidebarWidgetRuntime) private var sidebarWidgets
     @Environment(\.deviceFolds) private var deviceFolds
 
     // MARK: - Actions - Drawing
@@ -18,7 +17,6 @@ struct BrowserSettingsCoreDestination: View {
     var body: some View {
         var surfaces = surfaces
         surfaces.browser = browser
-        surfaces.widgetRuntime = sidebarWidgets
         return BrowserSettingsCorePage(
             destination: destination,
             core: browser.core,

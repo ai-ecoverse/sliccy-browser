@@ -57,6 +57,14 @@ class ContributionCheckTests(unittest.TestCase):
         self.assertTrue(self.check.exempt_from_sign_off("owner", {"owner"}))
         self.assertFalse(self.check.exempt_from_sign_off("person", {"owner"}))
 
+    def test_only_dependabots_own_account_skips_the_ai_declaration(self) -> None:
+        dependabot = {"id": 49699333, "login": "dependabot[bot]", "type": "Bot"}
+
+        self.assertTrue(self.check.exempt_from_ai_declaration(dependabot))
+        self.assertFalse(self.check.exempt_from_ai_declaration({**dependabot, "id": 1}))
+        self.assertFalse(self.check.exempt_from_ai_declaration({**dependabot, "type": "User"}))
+        self.assertFalse(self.check.exempt_from_ai_declaration({}))
+
 
 if __name__ == "__main__":
     unittest.main()

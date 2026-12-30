@@ -177,12 +177,15 @@ public sealed class MediaSessionTests {
             value["accessPolicyModifiedAt"] = 1_800_000_000;
         }))]);
         Task merging;
-        using (var holding = SqliteConnection.Open(files.File, Sqlite.OpenReadWrite)) {
+        using (var holding = SqliteConnection.Open(files.InLibrary(LibraryFile.Spaces), Sqlite.OpenReadWrite)) {
             // The file stays locked, so the merge waits to save once it published the lock.
             holding.Execute("BEGIN IMMEDIATE");
+            using var refusals = new DeviceRefusals();
             merging = Task.Run(() => app.Send(locking));
-            Assert.True(SpinWait.SpinUntil(() => device.Session.IsLocked(device.Session.Current.Spaces[0]), TimeSpan.FromSeconds(10)),
-                "The merge never locked the Space.");
+            bool locked = false;
+            // A merge that ended without its lock was refused, so there is nothing more to wait for.
+            SpinWait.SpinUntil(() => (locked = device.Session.IsLocked(device.Session.Current.Spaces[0])) || merging.IsCompleted, TimeSpan.FromSeconds(10));
+            Assert.True(locked, $"The merge never locked the Space. It is {merging.Status}. {refusals} {merging.Exception?.InnerException}");
             Assert.DoesNotContain(app.Query(new CatchUp()).Changes, change => change is MediaSessionsChanged);
             var batch = app.Drain();
             Assert.Contains(batch, change => change is SpaceAvailabilityChanged { IsLocked: true });

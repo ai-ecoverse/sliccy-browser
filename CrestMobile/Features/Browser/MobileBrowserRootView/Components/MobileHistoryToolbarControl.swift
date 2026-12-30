@@ -15,12 +15,7 @@ struct MobileHistoryToolbarControl: View {
 
     var body: some View {
         Menu {
-            BrowserNavigationHistoryMenu(
-                items: direction.history(port),
-                emptyTitle: direction.emptyHistoryTitle,
-                action: { direction.navigateToItem(port, $0) },
-                showFullHistory: port.showHistory
-            )
+            BrowserNavigationHistoryMenu(direction: direction, port: port)
             ending
         } label: {
             Label {
