@@ -76,10 +76,17 @@ and an app from the App Store can't or needn't have:
   which the team doesn't have.
 
 The app runs in the App Store's sandbox. `MAC_SANDBOX` in `brand.py` lists what
-it may do there. So it can't do two things Crest can: warn about
-fraudulent websites, since the sandbox refuses WebKit's Safe Browsing service,
-and look through other apps' data for browsers setup doesn't list. It reads a
-listed browser's folder once the person allows it in the panel setup opens.
+it may do there. So it can't look through other apps' data for browsers setup
+doesn't list. It reads a listed browser's folder once the person allows it in
+the panel setup opens.
+
+One entry is an exception from the sandbox. WebKit asks the system service
+`com.apple.Safari.SafeBrowsing.Service` whether a page is fraudulent. The
+sandbox refuses it to any app but one that loads the private
+`SafariSafeBrowsing.framework` at launch, and WebKit then opens the page without
+a warning. Apple wants the reason for each exception and decides in App Review
+whether an app may have it. `build-mac.sh` uploads no app with another one, or
+without this one.
 
 It keeps its data in folders of its own name, so it can be installed beside
 Crest, and a copy built under another identifier keeps folders of that name.
@@ -271,13 +278,13 @@ xcodebuild -project Crest.xcodeproj -scheme Crest -xcconfig Fork/Sliccy/SliccyMa
 ```
 
 `build-mac.sh` makes the Mac app for TestFlight. It archives it with the Mac App
-Store profile, checks its identity, build number, sandbox and signature, puts it
-in an installer package signed with the team's Mac installer identity, and
-uploads that with the key `build-ios.sh` takes. `package` stops before the
-upload. `MAC_INSTALLER_KEYCHAIN` names the unlocked keychain that has the
-installer identity, when it isn't one in use. Don't open or install the app it
-makes on a Mac with Sliccy Browser: it has the installed app's identity and would
-open its data.
+Store profile, checks its identity, build number, sandbox with its one
+exception, and signature, puts it in an installer package signed with the team's
+Mac installer identity, and uploads that with the key `build-ios.sh` takes.
+`package` stops before the upload. `MAC_INSTALLER_KEYCHAIN` names the unlocked
+keychain that has the installer identity, when it isn't one in use. Don't open
+or install the app it makes on a Mac with Sliccy Browser: it has the installed
+app's identity and would open its data.
 
 ```sh
 ASC_KEY_ID=… ASC_ISSUER_ID=… Fork/Sliccy/build-mac.sh testflight
