@@ -48,6 +48,7 @@ internal sealed partial class SessionStorage {
             managedButtons = buttons;
             if (managed is null or { IsGone: true }) managed = ManagedSpaceStore.Open(Directory, opens, buttons, now, ids) ?? managed;
             managedSpace = managed is { IsGone: false } ? managed.Part : null;
+            if (managedSpace is not null) EmptyLogsWithin(LaunchLogsDelay);
             return managedSpace is { } part ? (part, managed!.Device) : null;
         }
     }
@@ -107,7 +108,7 @@ internal sealed partial class SessionStorage {
     /// writer lock.
     private StorageException? WriteManagedSpace() {
         try {
-            managed?.Write();
+            if (managed?.Write() == true) EmptyLogsWithin(RemovalLogsDelay);
             return null;
         } catch (StorageException error) {
             return error;

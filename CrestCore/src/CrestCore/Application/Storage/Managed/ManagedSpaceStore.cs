@@ -249,19 +249,27 @@ internal sealed class ManagedSpaceStore : IDisposable {
     }
 
     /// Writes what the library doesn't hold yet, and nothing of a Space being
-    /// erased. Throws `StorageException`, leaving the rest for the next time.
-    public void Write() {
-        if (library is not { } target) return;
+    /// erased. Answers whether that removed something its logs may go on
+    /// holding; see `EmptyLogs`. Throws `StorageException`, leaving the rest
+    /// for the next time.
+    public bool Write() {
+        if (library is not { } target) return false;
         var changes = new LibraryChanges();
         var next = ledger.Holding(Part.Alone, journal: null, changes);
         if (writtenPlace != Part.Place)
             changes.Add(LibraryFile.Spaces, LibraryEntry.Only(PlaceKind, LibraryEntry.Encode(new JsonObject { [PlaceKey] = Part.Place })));
         target.Commit(changes);
+        bool leavesBehind = ledger.LeavesBehind(next);
         (ledger, writtenPlace) = (next, Part.Place);
-        if (Device.Equals(writtenDevice)) return;
+        if (Device.Equals(writtenDevice)) return leavesBehind;
         target.Device.InTransaction(() => target.Device.WriteDevice(Device, writtenDevice));
         writtenDevice = Device;
+        return leavesBehind;
     }
+
+    /// Empties the library's logs of what saves removed; see
+    /// `Library.EmptyLogs`. Throws `StorageException`.
+    public void EmptyLogs() => library?.EmptyLogs();
 
     #endregion
 

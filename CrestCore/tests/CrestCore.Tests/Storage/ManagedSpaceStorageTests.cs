@@ -155,6 +155,36 @@ public sealed class ManagedSpaceStorageTests : IDisposable {
         Assert.DoesNotContain(core.ReadEntries(), entry => entry.Data is { } data && Encoding.UTF8.GetString(data).Contains("managed", StringComparison.Ordinal));
     }
 
+    /// What the person removes from the Space leaves its library's logs too,
+    /// as it does the shared library's.
+    [Fact]
+    public void WhatThePersonRemovesLeavesTheManagedSpacesLogs() {
+        const string removed = "https://intranet.work.example/removed";
+        var (app, workspace) = Run(directory.Path);
+        using var disposal = app;
+        app.Send(new CreateManagedSpace(workspace, work));
+        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: true), new RecordingEngine().Run);
+        app.Send(new OpenWindow(window, workspace, Saved: true, null, work, [], RestoresTabs: true));
+        app.Send(new ShowSpace(window, work));
+        var (_, page) = LiveTab(app, engine, workspace, window, work, removed);
+        PageFixtures.Browse(app, engine, page, removed, "Removed");
+        PageFixtures.Browse(app, engine, page, WorkAddress, "Plan");
+        Settle(app);
+        Assert.True(Holds());
+        // A launch empties the logs once by itself, after ten seconds.
+        Thread.Sleep(TimeSpan.FromSeconds(11));
+        app.Send(new RemoveHistoryAddress(workspace, work, removed));
+
+        Assert.True(SpinWait.SpinUntil(() => !Holds(), TimeSpan.FromSeconds(30)));
+
+        bool Holds() => Directory.GetFiles(Path.Combine(Folder, Library.DirectoryName)).Where(file => !file.EndsWith("-shm", StringComparison.Ordinal)).Any(path => {
+            using var stored = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var bytes = new MemoryStream();
+            stored.CopyTo(bytes);
+            return bytes.ToArray().AsSpan().IndexOf(Encoding.UTF8.GetBytes(removed)) >= 0;
+        });
+    }
+
     #endregion
 
     #region Actions - Crashes
