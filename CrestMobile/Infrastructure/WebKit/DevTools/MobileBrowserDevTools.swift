@@ -8,8 +8,9 @@ import WebKit
 /// Spaces on screen, so it lasts only as long as the person keeps it on: it is
 /// on for a fresh install and opens at launch until they turn it off, which
 /// Crest remembers across launches, as it does turning it back on. What it
-/// never shows: a private window, a locked Space, a Space no window shows, and
-/// pages of an allowed origin, which are the clients' own.
+/// never shows: a private window, a locked Space, the managed account's, a
+/// Space no window shows, and pages of an allowed origin, which are the
+/// clients' own.
 @Observable
 @MainActor
 final class MobileBrowserDevTools: DevToolsBrowsing {
@@ -227,7 +228,7 @@ final class MobileBrowserDevTools: DevToolsBrowsing {
 
     /// Tells open pages of an allowed origin where the port is.
     private func offerEndpoint() {
-        for page in stores.liveStores.flatMap(\.residentPages) {
+        for page in stores.liveStores.flatMap(\.residentPages) where !page.isInManagedSpace {
             guard let script = DevToolsPin.shared.clientScript(for: page.webView.url) else { continue }
             page.webView.evaluateJavaScript(script, completionHandler: nil)
         }
@@ -264,6 +265,12 @@ final class MobileBrowserDevTools: DevToolsBrowsing {
         return url.devToolsOrigin.map(allowedOrigins.contains) ?? false
     }
 
+    /// Whether a client may reach `space`: one that isn't locked and that no
+    /// organization manages.
+    static func isReachable(_ space: SpaceModel, by access: BrowserSpaceAccessController) -> Bool {
+        !space.isManaged && !access.isLocked(space)
+    }
+
     /// The tabs a client may reach, each with its window's store. A window
     /// over a Space the primary store also shows owns that Space's pages, so
     /// its store answers: a tab has one page, however many stores list it.
@@ -271,7 +278,7 @@ final class MobileBrowserDevTools: DevToolsBrowsing {
         var seen: Set<UUID> = []
         var reachable: [(tab: TabStateModel, store: MobileBrowserPageStore, space: SpaceModel)] = []
         for store in stores.liveStores.reversed() where !store.isPrivateBrowsing {
-            guard let space = store.browser.shownSpace, !spaceAccess.isLocked(space) else { continue }
+            guard let space = store.browser.shownSpace, Self.isReachable(space, by: spaceAccess) else { continue }
             for tab in space.tabs.models where tab.nativeContent == nil && seen.insert(tab.id).inserted {
                 reachable.append((tab: tab, store: store, space: space))
             }
@@ -317,7 +324,7 @@ final class MobileBrowserDevTools: DevToolsBrowsing {
     /// it needs to.
     func openTarget(url: URL, inBackground _: Bool) async -> String? {
         guard !isProtected(url), let store = stores.liveStores.last(where: { !$0.isPrivateBrowsing }),
-            let space = store.browser.shownSpace, !spaceAccess.isLocked(space),
+            let space = store.browser.shownSpace, Self.isReachable(space, by: spaceAccess),
             let tabID = store.browser.openNewTab(url: url, in: space.id, selecting: false)
         else { return nil }
         return tabID.uuidString

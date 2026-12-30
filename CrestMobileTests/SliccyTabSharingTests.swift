@@ -174,6 +174,44 @@
             XCTAssertEqual(device.groups.first?.tabs.map(\.url), ["https://example.com/work"])
         }
 
+        /// What an organization manages leaves the device by no tab sharing,
+        /// and a tab another device sends never lands beside it, not even when
+        /// that Space is the one shown or named.
+        func testTheManagedSpaceSharesNothingAndTakesNoTabSentHere() async throws {
+            let database = SliccyMemoryTabDatabase()
+            let own = SpaceState.Seed(
+                name: "Own",
+                tabs: [TabState.Seed(title: "Own", url: URL(string: "https://example.com/own"), placement: .current)])
+            var managed = SpaceState.Seed(
+                name: "Work",
+                tabs: [TabState.Seed(title: "Plan", url: URL(string: "https://intranet.example/"), placement: .current)]
+            )
+            managed.isManaged = true
+            managed.settings.credentialPreferences.isEnabled = false
+            let browser = BrowserStore(seed: SessionState.Seed(spaces: [own, managed]), showing: managed.id)
+            let sharing = SliccyTabSharing(deviceID: Self.pad, deviceName: "iPad")
+            sharing.attach(browser: browser, database: database, authorization: { .allowed })
+            let request = try SliccySharedTabCodec.requestRecord(
+                .init(
+                    id: "5d1c9a1e-0000-4000-8000-000000000005", targetDevice: Self.pad, sourceDevice: Self.mac,
+                    createdAt: Date(),
+                    payload: .init(
+                        url: "https://example.com/sent", title: "", group: managed.id.uuidString.lowercased(),
+                        from: "Mac")))
+            database.records[request.recordID.recordName] = request
+
+            await sharing.sync()
+
+            let record = try XCTUnwrap(database.records["device:\(Self.pad)"])
+            guard case .device(let device) = SliccySharedTabCodec.decode(record) else {
+                return XCTFail("The device record doesn't decode")
+            }
+            XCTAssertEqual(device.groups.map(\.name), ["Own"])
+            let spaces = browser.spaceModels
+            XCTAssertTrue(spaces[0].tabs.models.contains { $0.url == "https://example.com/sent" })
+            XCTAssertEqual(spaces[1].tabs.models.map(\.url), ["https://intranet.example/"])
+        }
+
         func testATabSentHereIsAcknowledgedOnlyOnceItOpened() async throws {
             let database = SliccyMemoryTabDatabase()
             let sharing = SliccyTabSharing(deviceID: Self.pad, deviceName: "iPad")

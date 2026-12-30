@@ -12,11 +12,13 @@
         /// Draws a run of the core's rows.
         @ViewBuilder let draw: ([MenuRow]) -> Rows
 
-        /// Where the tab's link is copied, and the tab.
+        /// Where the tab's link is copied, and the tab, unless its Space is the
+        /// managed account's, which sends nothing.
         private var copying: (index: Int, tab: TabStateModel)? {
             for (index, row) in rows.enumerated() {
                 guard case .menuActionRow(let action) = row, case .tabMenuChoice(let choice) = action.choice,
-                    choice.action == .copyLinkURL, let tab = browser.spaceModel(choice.spaceID)?.shownTab(choice.tabID)
+                    choice.action == .copyLinkURL, let space = browser.spaceModel(choice.spaceID), !space.isManaged,
+                    let tab = space.shownTab(choice.tabID)
                 else { continue }
                 return (index, tab)
             }

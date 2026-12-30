@@ -405,11 +405,11 @@ final class MobileBrowserPage: NSObject {
 
     /// Offers the vault store to the document that just committed, or takes it
     /// away. An ordinary site never sees it, and neither does a page whose
-    /// storage is meant to end with it.
+    /// storage is meant to end with it or one of the managed account's Space.
     func updateVaultStore() {
         let controller = webView.configuration.userContentController
         let isOffered =
-            ownsUserContentController && host?.keepsWebsiteData == true
+            ownsUserContentController && host?.keepsWebsiteData == true && !isInManagedSpace
             && BrowserVaultAccess.current.offers(toPage: webView.url?.devToolsOrigin)
         if isOffered, vaultStoreBridge == nil {
             let bridge = BrowserVaultStoreBridge(profileID: profileID)
@@ -423,11 +423,15 @@ final class MobileBrowserPage: NSObject {
 
     // MARK: - Actions - Network bridge
 
-    /// Whether the page may fetch from any site for an allowed origin: never
-    /// in a private window or ephemeral session, nor in a locked Space.
+    /// Whether the page may fetch from any site for an allowed origin, and
+    /// use folders the person picks: never in a private window or ephemeral
+    /// session, nor in a locked Space or the managed account's.
     private var mayReachAnySite: Bool {
-        host?.keepsWebsiteData == true && linkDestinationHost.showsUnlockedSpace(spaceID)
+        host?.keepsWebsiteData == true && linkDestinationHost.showsUnlockedSpace(spaceID) && !isInManagedSpace
     }
+
+    /// Whether the page is one of the managed account's Space.
+    var isInManagedSpace: Bool { linkDestinationHost.isManagedSpace(spaceID) }
 
     /// Offers the network bridge before a main-frame document from `url`
     /// starts.

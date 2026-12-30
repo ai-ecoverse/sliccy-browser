@@ -32,21 +32,23 @@
         // MARK: - Actions - Policy
 
         /// The organization wiped the account's data: the Work Space goes with
-        /// everything it kept before this returns, and the SDK removes the
-        /// files it marked as the account's.
+        /// everything it kept before this returns, and answers whether it did.
+        /// What can't go now the SDK learns of, which removes the files it
+        /// marked as the account's, and the next launch finishes.
         @objc(wipeDataForAccountId:)
         func wipeData(forAccountId accountId: String) -> Bool {
             guard !Thread.isMainThread else {
-                Task { @MainActor in await SliccyIntune.shared.removeWorkSpace() }
+                Task { @MainActor in await SliccyIntune.shared.eraseWorkSpace() }
                 return false
             }
             let done = DispatchSemaphore(value: 0)
+            nonisolated(unsafe) var isErased = false
             Task { @MainActor in
-                await SliccyIntune.shared.removeWorkSpace()
+                isErased = await SliccyIntune.shared.eraseWorkSpace()
                 done.signal()
             }
             done.wait()
-            return false
+            return isErased
         }
 
         /// The SDK restarts the app itself once it applies policy the first time.
@@ -57,7 +59,7 @@
         func addAccountId(_ accountId: String, completionHandler: @escaping (IntuneMAMAddIdentityResult) -> Void) {
             nonisolated(unsafe) let completion = completionHandler
             Task { @MainActor in
-                SliccyIntune.shared.refresh()
+                await SliccyIntune.shared.refresh()
                 completion(SliccyIntune.shared.managedAccountID == accountId ? .success : .failed)
             }
         }

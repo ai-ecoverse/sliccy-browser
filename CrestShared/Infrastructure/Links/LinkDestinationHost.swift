@@ -22,6 +22,12 @@ struct BrowserLinkDestinationHost {
         return !spaceAccess.isLocked(space)
     }
 
+    /// Whether the Space `spaceID` names is the managed account's. No tool of an
+    /// agent, and no page an agent runs in, reaches its pages or runs in them.
+    func isManagedSpace(_ spaceID: UUID) -> Bool {
+        browser?.spaceModel(spaceID)?.isManaged == true
+    }
+
     func canOpenLink(from source: BrowserTabRuntimeAssignment) -> Bool {
         guard let browser, let spaceAccess,
             let space = browser.selectedUnlockedSpace(

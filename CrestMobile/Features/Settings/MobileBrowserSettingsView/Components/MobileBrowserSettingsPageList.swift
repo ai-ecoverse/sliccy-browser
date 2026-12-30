@@ -31,6 +31,9 @@ struct MobileBrowserSettingsPageList<Row: View>: View {
                 Section {
                     MobileSettingsBuildHeader()
                 }
+                #if SLICCY_INTUNE
+                    SliccyWorkAccountSection()
+                #endif
                 Section {
                     ForEach(destinations) { destination in
                         row(destination)

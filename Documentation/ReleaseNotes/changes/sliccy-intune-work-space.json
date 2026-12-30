@@ -1,14 +1,9 @@
 {
   "entries": [
     {
-      "id": "space-files-of-their-own",
-      "category": "improved",
-      "message": "Each Space now keeps its tabs and history in a file of its own, and deleting a Space removes that file with it."
-    },
-    {
       "id": "sliccy-intune-work-space",
       "category": "internal",
-      "message": "Sliccy Browser can link Microsoft Intune: a work account its organization manages gets a Work Space that stays on the device, never syncs and keeps its tabs apart from other Spaces.",
+      "message": "Sliccy Browser can be built with Microsoft Intune, which needs an Entra client ID. A work account its organization manages then gets a Work Space, kept in a folder of its own on the device. It never syncs, and shortcuts, agents and other Spaces don't reach it.",
       "platforms": ["ios"]
     }
   ]

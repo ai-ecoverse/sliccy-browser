@@ -327,10 +327,10 @@
 
         // MARK: - Actions - Publishing
 
-        /// The web tabs of every Space nobody locked, one group each, with the
-        /// addresses Super Copy cleans, as any address leaving the app is.
+        /// The web tabs of every Space nobody locked or manages, one group each,
+        /// with the addresses Super Copy cleans, as any address leaving the app is.
         private func groups(of browser: BrowserStore) -> [SliccySharedTabGroup] {
-            (browser.workspaceModel?.spaces.models ?? []).filter { $0.settings.accessPolicy == .open }.map { space in
+            (browser.workspaceModel?.spaces.models ?? []).filter(isShared).map { space in
                 let selected = browser.selectedTabID(in: space.id)
                 let tabs = space.tabs.models.filter { $0.surface == .webPage }.compactMap { tab -> SliccySharedTab? in
                     guard let address = tab.address, let cleaned = browser.core.linkToCopy(address).url else {
@@ -342,6 +342,12 @@
                 }
                 return SliccySharedTabGroup(id: space.id.uuidString.lowercased(), name: space.settings.name, tabs: tabs)
             }
+        }
+
+        /// Whether `space` takes part in sharing: nobody locked it, and no
+        /// organization manages it.
+        private func isShared(_ space: SpaceModel) -> Bool {
+            space.settings.accessPolicy == .open && !space.isManaged
         }
 
         private func publish(to database: any SliccySharedTabDatabase, generation: Int) async {
@@ -470,7 +476,7 @@
             let front = activeWindow.flatMap { $0.isClosed ? nil : $0 }
             guard let window = front ?? browser, let url = URL(string: request.payload.url) else { return false }
             func unlocked(_ space: SpaceModel?) -> SpaceModel? {
-                guard let space, space.settings.accessPolicy == .open, !window.isDeleting(space.id) else { return nil }
+                guard let space, isShared(space), !window.isDeleting(space.id) else { return nil }
                 return space
             }
             let named = request.payload.group.flatMap(UUID.init(uuidString:)).flatMap(window.spaceModel)

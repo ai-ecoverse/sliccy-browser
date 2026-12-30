@@ -62,11 +62,13 @@ port fails to open, the plain one stays, Settings › Agents says so, and the lo
 ## What a client can see
 
 A client sees the tabs of unlocked Spaces, which on iPhone and iPad means the
-Spaces windows show. It never sees a private window, a locked Space, or a page
-of an allowed origin, which are the clients' own: those pages hold what an agent
-must not read, so they can't be attached to or navigated to, and their cookies
-aren't reported. A page a client touched can't navigate into such an origin,
-which its navigation delegate refuses.
+Spaces windows show. It never sees a private window, a locked Space, the Space
+of an account an organization manages, or a page of an allowed origin, which are
+the clients' own: those pages hold what an agent must not read, so they can't be
+attached to or navigated to, and their cookies aren't reported. A page a client
+touched can't navigate into such an origin, which its navigation delegate
+refuses. A page of an allowed origin in a managed Space is offered neither the
+port nor any bridge below.
 
 ## WebKit's limits
 

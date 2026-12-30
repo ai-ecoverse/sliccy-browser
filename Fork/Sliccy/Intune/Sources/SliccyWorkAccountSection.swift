@@ -28,7 +28,7 @@
                     .disabled(intune.isSigningIn)
                 }
             } footer: {
-                if let problem = intune.problem {
+                if let problem = intune.problem ?? intune.unreadable {
                     Text(problem)
                 }
             }

@@ -5,9 +5,12 @@
     extension View {
         /// Runs the window this view is in under the managed account while
         /// `store` shows the Work Space, and unmanaged otherwise, as Intune
-        /// needs before the window shows a Space's content.
-        func sliccyIntuneWindow(showing store: BrowserStore, isPrivate: Bool) -> some View {
-            modifier(SliccyIntuneWindowIdentity(store: store, isPrivate: isPrivate))
+        /// needs before the window shows a Space's content. Says in `notices`
+        /// when the device keeps a Work Space that can't be opened now.
+        func sliccyIntuneWindow(
+            showing store: BrowserStore, isPrivate: Bool, notices: BrowserNotices
+        ) -> some View {
+            modifier(SliccyIntuneWindowIdentity(store: store, isPrivate: isPrivate, notices: notices))
         }
     }
 
@@ -15,6 +18,7 @@
     private struct SliccyIntuneWindowIdentity: ViewModifier {
         let store: BrowserStore
         let isPrivate: Bool
+        let notices: BrowserNotices
 
         @State private var window: UIWindow?
 
@@ -28,6 +32,10 @@
                 ) {
                     guard let window else { return }
                     SliccyIntune.shared.windowShows(store, isPrivate: isPrivate, in: window)
+                }
+                .onChange(of: SliccyIntune.shared.unreadable, initial: true) { _, unreadable in
+                    guard let unreadable else { return }
+                    notices.show(BrowserNotice(message: unreadable, systemImage: "briefcase.fill"))
                 }
         }
 

@@ -69,7 +69,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
         updateVaultStore()
         updateNetworkBridge()
         updateFolderBridge()
-        if let script = DevToolsPin.shared.clientScript(for: webView.url) {
+        if !isInManagedSpace, let script = DevToolsPin.shared.clientScript(for: webView.url) {
             webView.evaluateJavaScript(script, completionHandler: nil)
         }
         externalSchemeCoordinator.pageCommitted(at: webView.url)

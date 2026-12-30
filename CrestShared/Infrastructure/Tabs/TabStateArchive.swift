@@ -72,7 +72,8 @@ final class BrowserTabStateArchive: BrowserTabStateArchiving, @unchecked Sendabl
     }
 
     func directory(profileID: UUID) -> URL {
-        rootDirectory.appendingPathComponent(profileID.uuidString, isDirectory: true)
+        (ManagedSpaceFolder.shared.directory(named: Self.directoryName, forProfile: profileID) ?? rootDirectory)
+            .appendingPathComponent(profileID.uuidString, isDirectory: true)
     }
 
     func stateFileURL(profileID: UUID, tabID: UUID) -> URL {

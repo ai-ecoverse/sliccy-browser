@@ -18,6 +18,7 @@
     final class SliccySessionCookies: WebKitSessionCookieKeeping {
         // MARK: - Static Variables
 
+        private static let directoryName = "SessionCookies"
         /// The app's own, while it keeps any.
         private static weak var running: SliccySessionCookies?
 
@@ -55,7 +56,7 @@
             guard !launch.usesEphemeralProfileStorage,
                 let session = try? BrowserLaunchLibrary(launchEnvironment: launch).directory()
             else { return nil }
-            self.init(directory: session.appendingPathComponent("SessionCookies", isDirectory: true)) {
+            self.init(directory: session.appendingPathComponent(Self.directoryName, isDirectory: true)) {
                 launch.websiteDataStoreIdentifier(forProfileID: $0)
             }
         }
@@ -147,7 +148,10 @@
         // MARK: - Actions - Files
 
         private func file(of profileID: UUID) -> SliccySessionCookieFile {
-            SliccySessionCookieFile(storeID: storeID(profileID), directory: directory, keychain: keychain)
+            // The managed account's Space keeps its own in its own folder, which `keepOnly` never lists.
+            let folder = ManagedSpaceFolder.shared.directory(named: Self.directoryName, forProfile: profileID)
+            return SliccySessionCookieFile(
+                storeID: storeID(profileID), directory: folder ?? directory, keychain: keychain)
         }
     }
 #endif

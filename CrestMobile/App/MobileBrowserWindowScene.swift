@@ -114,7 +114,8 @@ struct MobileBrowserWindowScene: View {
             .onDisappear(perform: closeWindowRuntime)
             .onOpenURL(perform: openExternalURL)
             #if SLICCY_INTUNE
-                .sliccyIntuneWindow(showing: model.browser, isPrivate: workspaceKind.isPrivate)
+                .sliccyIntuneWindow(
+                    showing: model.browser, isPrivate: workspaceKind.isPrivate, notices: model.pages.notices)
             #endif
             // UIKit's warning supplements the kernel pressure source, and reaches a
             // foregrounded app only. Every scene hears it, and the app's one monitor

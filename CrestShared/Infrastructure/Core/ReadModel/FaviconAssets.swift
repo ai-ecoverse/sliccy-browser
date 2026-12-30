@@ -147,12 +147,13 @@ final class FaviconAssets {
     /// one: an open tab whose image changed since the store last took it is
     /// written, one that wore an image and now wears none loses it from the
     /// store too, and the images of tabs it no longer holds open go, or with
-    /// `pruning` the images of every tab it no longer holds open.
+    /// `pruning` the images of every tab it no longer holds open. The managed
+    /// account's Space has no images there, since the store is every Space's.
     func keepImages(of workspace: WorkspaceModel, pruning: Bool = false) {
         guard let keeper, keeper.workspaceID == workspace.id else { return }
         guard pruning || needsKeepSync || !savedChanges.isEmpty else { return }
         var open: [UUID: BrowserFaviconPayloadIdentity?] = [:]
-        for space in workspace.spaces.models {
+        for space in workspace.spaces.models where !space.isManaged {
             for tab in space.tabs.models {
                 let icon = slots[tab.id]?.image
                 open.updateValue(icon?.identity, forKey: tab.id)
