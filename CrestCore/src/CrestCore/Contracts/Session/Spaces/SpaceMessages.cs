@@ -108,6 +108,19 @@ public sealed record ManagedSpaceExists(Guid SpaceId) : Rejection {
     #endregion
 }
 
+/// The device keeps the managed account's Space, but its folder can't be read
+/// now, as while the device is locked or its management refuses it. Nothing in
+/// it was changed.
+public sealed record ManagedSpaceUnreadable : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "Your work Space can’t be opened right now.";
+
+    #endregion
+}
+
 /// The edit would carry what the managed account's Space holds into another
 /// Space or the other way, or join it to a group, or make another one.
 public sealed record ManagedSpaceKeepsApart(Guid SpaceId) : Rejection {

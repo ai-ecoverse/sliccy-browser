@@ -88,12 +88,13 @@ internal sealed partial class Device {
         && source.SpaceId == page.SpaceId
         && Attached(page.WorkspaceId) is { } workspace ? InternalLinkDestination(workspace, page.SpaceId, url) : null;
 
-    /// Matches routes within the source's workspace. An internal route cannot open or unlock another workspace.
+    /// Matches routes within the source's workspace. An internal route cannot open or unlock another workspace,
+    /// nor take a link out of the managed account's Space.
     internal Guid? InternalLinkDestination(NativeSessionAuthority workspace, Guid sourceSpaceId, string url) {
         if (workspace.Kind != WorkspaceKind.Persistent) return null;
         var session = workspace.Current;
         bool IsAvailable(Guid id) => Available(session, id) is { } space && !workspace.IsLocked(space);
-        if (!IsAvailable(sourceSpaceId)) return null;
+        if (!IsAvailable(sourceSpaceId) || session.Space(sourceSpaceId) is { IsManaged: true }) return null;
         LinkPreferences preferences;
         lock (gate) preferences = links;
         var destination = preferences.RouteInternal(url, id => Available(session, id) is { } space && !workspace.IsLocked(space)

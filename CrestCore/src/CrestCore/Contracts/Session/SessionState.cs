@@ -58,34 +58,6 @@ public sealed record SessionState(
 
     #region Actions - Spaces
 
-    /// The rule `ManagedSpaceKeepsApart` names that `this`, an edit of
-    /// `basis`, breaks, or null: the Space of the device's managed account is
-    /// one at most, stays managed or not as it was made, joins no group and
-    /// shares no profile, and no tab or folder moves into it or out of it.
-    internal Rejection? ManagedFlaw(SessionState basis) {
-        if (!Spaces.Any(space => space.IsManaged) && !basis.Spaces.Any(space => space.IsManaged)) return null;
-        var managed = Spaces.Where(space => space.IsManaged).ToArray();
-        if (managed.Length > 1) return new ManagedSpaceKeepsApart(managed[1].Id);
-        foreach (var space in Spaces) {
-            if (basis.Space(space.Id) is { } before && before.IsManaged != space.IsManaged) return new ManagedSpaceKeepsApart(space.Id);
-        }
-        if (managed.SingleOrDefault() is { } work) {
-            if (work.Membership is not null) return new ManagedSpaceKeepsApart(work.Id);
-            if (Spaces.Any(space => space.Id != work.Id && (space.PrimaryId == work.Id || space.ProfileId == work.ProfileId)))
-                return new ManagedSpaceKeepsApart(work.Id);
-        }
-        var wasManaged = new Dictionary<Guid, bool>();
-        foreach (var space in basis.Spaces) {
-            foreach (var tab in space.Tabs) wasManaged[tab.Id] = space.IsManaged;
-            foreach (var folder in space.Folders) wasManaged[folder.Id] = space.IsManaged;
-        }
-        foreach (var space in Spaces) {
-            foreach (var id in space.Tabs.Select(tab => tab.Id).Concat(space.Folders.Select(folder => folder.Id)))
-                if (wasManaged.TryGetValue(id, out var managedBefore) && managedBefore != space.IsManaged) return new ManagedSpaceKeepsApart(space.Id);
-        }
-        return null;
-    }
-
     /// The Spaces of the session that are not going away.
     internal IReadOnlyList<SpaceState> StayingSpaces => [.. Spaces.Where(space => PendingDeletion(space.Id) is null)];
 

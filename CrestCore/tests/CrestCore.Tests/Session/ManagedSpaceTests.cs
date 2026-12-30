@@ -7,6 +7,7 @@ using CrestCore.Contracts;
 using Xunit;
 
 using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.PageFixtures;
 using static CrestCore.Tests.SessionFixtures;
 using static CrestCore.Tests.StorageFixtures;
 
@@ -46,12 +47,21 @@ public sealed class ManagedSpaceTests {
         Assert.IsType<ManagedSpaceKeepsApart>(Assert.Throws<Rejected>(() => app.Send(new JoinSpace(workspace, work, first))).Rejection);
         Assert.IsType<ManagedSpaceKeepsApart>(Assert.Throws<Rejected>(() => app.Send(new JoinSpace(workspace, first, work))).Rejection);
 
-        // An edit of another Space stages, and the journal never learns of the work Space.
+        // It saves no passwords, which would sync, and never stands in for the last Space of the person's own.
+        Assert.IsType<ManagedSpaceKeepsApart>(Assert.Throws<Rejected>(() => app.Send(new SetCredentialPreferences(workspace, work,
+            new CredentialPreferences(IsEnabled: true, SyncsCrestPasswordsWithICloud: false, AlsoOffersSaveToSystemPasswords: false, NeverSavedSites: [])))).Rejection);
+        Assert.IsType<CannotDeleteLastSpace>(Assert.Throws<Rejected>(() =>
+            app.Send(new BeginDeletingSpace(workspace, window, first, Guid.NewGuid()))).Rejection);
+
+        // An edit of another Space stages, and the journal never learns of the work Space, not even that something of it went.
         app.Send(Renaming(workspace, document, "Staged"));
+        app.Send(new CloseTab(workspace, window, work, tab));
+        app.Send(new ClearHistory(workspace, work, BrowsingDataRange.AllTime));
         app.StoredSync!.Flush();
         var journal = Encoding.UTF8.GetString(app.StoredSync.Snapshot.Read());
         Assert.Contains("Staged", journal, StringComparison.Ordinal);
         Assert.DoesNotContain(work.ToString("D"), journal, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(tab.ToString("D"), journal, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(WorkAddress, journal, StringComparison.Ordinal);
     }
 
@@ -71,5 +81,65 @@ public sealed class ManagedSpaceTests {
         Assert.Equal([personal, work, other], Ids(materialized["spaces"]));
         Assert.True(materialized["spaces"]![1]!["managed"]!.GetValue<bool>());
         Assert.Equal(WorkAddress, materialized["spaces"]![1]!["tabs"]![0]!["url"]!.GetValue<string>());
+    }
+    /// Shortcuts, a Focus and agents know only the person's own Spaces, an
+    /// export writes only those, and nothing else of the app hands its pages,
+    /// or the addresses it saw, to another Space.
+    [Fact]
+    public void NothingThatReadsTheSessionForAnotherPlaceReachesTheManagedSpace() {
+        using var directory = new StorageDirectory();
+        var (app, workspace, spaces) = DeviceApp(directory, platform: DevicePlatform.Mobile);
+        using var disposal = app;
+        var (first, work, window) = (SpaceId(spaces[0]!), Guid.NewGuid(), Guid.NewGuid());
+        app.Send(new CreateManagedSpace(workspace, work));
+        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: true), new RecordingEngine().Run);
+        app.Send(new OpenWindow(window, workspace, Saved: true, null, null, [], RestoresTabs: true));
+        app.Send(new ShowSpace(window, work));
+        var (tab, page) = LiveTab(app, engine, workspace, window, work, WorkAddress);
+        Browse(app, engine, page, WorkAddress, "Intranet");
+
+        Assert.DoesNotContain(app.Query(new AutomationSpaces()).Spaces, space => space.SpaceId == work);
+        Assert.NotEmpty(app.Query(new AutomationTabs()).Tabs);
+        Assert.DoesNotContain(app.Query(new AutomationTabs()).Tabs, listed => listed.SpaceId == work);
+        Assert.IsType<AutomationTabUnavailable>(Assert.Throws<Rejected>(() => app.Send(new HoldAutomationTab(tab, Held: true))).Rejection);
+        Assert.False(app.Device.OffersToAgents(work));
+        Assert.True(app.Device.OffersToAgents(first));
+
+        foreach (var format in ExportFormat.All)
+            Assert.DoesNotContain(WorkAddress, Encoding.UTF8.GetString(app.Query(new ExportWorkspace(workspace, format)).Contents), StringComparison.Ordinal);
+
+        Assert.IsType<ManagedSpaceKeepsApart>(Assert.Single(app.Query(
+            new CommandReadings(ContextFor(window, page), BrowserCommand.OpenPageInPrivateWindow))).Obstacle);
+
+        // A page of a window over the Space is never one the next launch loads by itself.
+        Assert.DoesNotContain(app.Device.Records().LoadedTabs, loaded => loaded.SpaceId == work);
+        // A Peek's page stays where it was opened, either way.
+        foreach (var (from, to) in new[] { (work, first), (first, work) }) {
+            var peek = Guid.NewGuid();
+            app.Send(new OpenPage(peek, workspace, from, null, window, TransientPresentation.Peek));
+            app.Report(engine, new PageCreated(peek));
+            Assert.IsType<ManagedSpaceKeepsApart>(Assert.Throws<Rejected>(() =>
+                app.Send(new PromoteTransientPage(workspace, window, peek, to, TabPlacement.Current))).Rejection);
+        }
+        app.Send(new RememberQuickWindowSpace(WorkAddress, work));
+        Assert.Empty(app.Device.Links.RememberedSites);
+    }
+
+    /// The cloud's copy taking the place of this device's Spaces, even an
+    /// empty one, leaves the managed Space and a Space of the person's own.
+    [Fact]
+    public void ReplacingEverythingWithTheCloudsCopyLeavesTheManagedSpaceBesideOneOfTheirOwn() {
+        var (personal, work) = (Fixed(3_100), Fixed(3_101));
+        var managed = SpaceOf(work, Fixed(3_191), "Work", tabs: [TabOf(Fixed(3_111), url: WorkAddress)]);
+        managed["managed"] = true;
+        var local = TestWorkspaces.Seed(SessionOf(SpaceOf(personal, Fixed(3_190), "Personal", tabs: [TabOf(Fixed(3_110))]), managed));
+        var emptySpace = NewSpace();
+
+        var replaced = NativeSyncSessionTransition.Prepare(NativeSyncJournal.Fresh(Fixed(3_199)), local, [], replacing: true, DateTimeOffset.UtcNow,
+            emptySpace, access: null, new TestIds()).Session;
+
+        Assert.Equal(WorkAddress, replaced.KnownSpace(work).Tabs[0].Url);
+        Assert.Equal((2, false), (replaced.Spaces.Count, replaced.Spaces.Any(space => space.Id == personal)));
+        Assert.NotEqual(work, replaced.DefaultSpaceId);
     }
 }

@@ -55,7 +55,7 @@ public sealed record NativeSyncSessionTransition {
             pending.Add(local.Deleting(space, Guid.NewGuid(), leaving));
         }
         local = local with { SpaceDeletions = pending };
-        var raw = replacing && incoming.Count == 0 ? local with { Spaces = [], DisposableSeedMarker = null }
+        var raw = replacing && incoming.Count == 0 ? local with { Spaces = [.. local.Spaces.Where(space => space.IsManaged)], DisposableSeedMarker = null }
             : NativeSyncMaterializer.Materialize(local, NativeSyncProjection.Preferences(journal.Preferences), records, now, access,
                 replacing || incoming.Count == 0 ? null : ids);
         var repaired = NativeSessionMaintenance.Repair(raw, now, emptySpace, ids, out var origins);

@@ -180,11 +180,14 @@ internal sealed partial class Device {
 
     /// Forgets the sites a deleted Space turned blocking off for that only the
     /// process kept. A site turned off from a persistent Space holds
-    /// everywhere, so it outlives that Space.
-    public void ForgetBlockingSites(Guid spaceId, ChangeFeed changes) {
+    /// everywhere, so it outlives that Space, unless `includingKept` has those
+    /// go too, as the managed Space's do.
+    public void ForgetBlockingSites(Guid spaceId, ChangeFeed changes, bool includingKept = false) {
         ArgumentNullException.ThrowIfNull(changes);
         lock (gate) {
-            if (!contentBlocking.ForgetPassingSites(spaceId)) return;
+            bool stored = includingKept && contentBlocking.ForgetKeptSites(spaceId);
+            if (stored) storage?.EnqueueDevice(Records());
+            if (!contentBlocking.ForgetPassingSites(spaceId) && !stored) return;
             changes.Publish(new SiteContentBlockingChanged(contentBlocking.BlockingSites));
         }
     }

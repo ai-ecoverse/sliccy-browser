@@ -59,9 +59,10 @@ internal sealed class MenuSpace {
     }
 
     /// The other Spaces a tab or folder may move to, unlocked and staying,
-    /// in runs that share a group, as a "Move to Space" menu lists them.
+    /// in runs that share a group, as a "Move to Space" menu lists them. None
+    /// takes one from the managed account's Space or gives it one.
     internal IReadOnlyList<IReadOnlyList<SpaceState>> Destinations => SessionState.GroupedSpaces(
-        [.. Session.StayingSpaces.Where(space => space.Id != Space.Id && !Workspace.IsLocked(space))]);
+        [.. Session.StayingSpaces.Where(space => space.Id != Space.Id && !space.IsManaged && !Space.IsManaged && !Workspace.IsLocked(space))]);
 
     #endregion
 

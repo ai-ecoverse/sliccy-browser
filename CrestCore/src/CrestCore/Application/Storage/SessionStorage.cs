@@ -141,7 +141,7 @@ internal sealed partial class SessionStorage : IDisposable {
     /// The newest file revision up to which everything is on disk. The caller
     /// holds the queue lock.
     private ulong WrittenThrough =>
-        new[] { pending?.Since, pendingDevice?.Since, pendingJournal?.Since }.Min() is { } unwritten ? unwritten - 1 : fileRevision;
+        new[] { pending?.Since, pendingDevice?.Since, pendingJournal?.Since, managedSince }.Min() is { } unwritten ? unwritten - 1 : fileRevision;
 
     #endregion
 
@@ -390,8 +390,10 @@ internal sealed partial class SessionStorage : IDisposable {
         lock (writing) {
             RequireOpen();
             WriteDevice(records);
+            var failure = WriteManagedSpace();
             lock (queue) {
                 pendingDevice = null;
+                NoteManagedSpace(failure, fileRevision);
                 saved = Advance();
             }
         }
@@ -408,7 +410,7 @@ internal sealed partial class SessionStorage : IDisposable {
         lock (queue) {
             OweConfirmed();
             mayStopUntil = Environment.TickCount64 + (long)Durability.Deferred.Delay.TotalMilliseconds;
-            if (pending is null && pendingDevice is null && pendingJournal is null) return;
+            if (pending is null && pendingDevice is null && pendingJournal is null && managedSince is null) return;
             WriteWithin(TimeSpan.Zero);
         }
     }
@@ -476,12 +478,14 @@ internal sealed partial class SessionStorage : IDisposable {
                 Unwritten<(SessionState Session, ulong Revision)>? owedSession = null;
                 Unwritten<DeviceRecords>? owedDevice = null;
                 Unwritten<NativeSyncJournal>? owedJournal = null;
+                bool owesManaged;
                 lock (queue) {
+                    owesManaged = managedSince is not null;
                     if (pending is { } next && next.Value.Revision > writtenRevision) owedSession = next;
                     owedDevice = pendingDevice;
                     owedJournal = pendingJournal;
                 }
-                if (owedSession is null && owedDevice is null && owedJournal is null) return null;
+                if (owedSession is null && owedDevice is null && owedJournal is null && !owesManaged) return null;
                 if (owedSession is not null || owedJournal is not null) WriteSession(owedSession?.Value.Session, owedJournal?.Value);
                 if (owedSession is not null) writtenRevision = owedSession.Value.Revision;
                 lock (queue) {
@@ -490,9 +494,11 @@ internal sealed partial class SessionStorage : IDisposable {
                 }
                 // Windows name tabs, so they are saved after the session that holds those.
                 if (owedDevice is not null) WriteDevice(owedDevice.Value);
+                var failure = WriteManagedSpace();
                 lock (queue) {
                     if (owedDevice is not null) pendingDevice = pendingDevice?.After(owedDevice.Revision);
-                    return Advance();
+                    managedSince = failure is null ? null : new[] { managedSince, owedSession?.Since, owedDevice?.Since }.Min();
+                    return failure is null ? Advance() : new StorageFailed(failure.Reason);
                 }
             }
         } catch (Exception error) {
@@ -521,6 +527,7 @@ internal sealed partial class SessionStorage : IDisposable {
             }
             if (session is null && journal is null) return null;
             WriteSession(session, journal);
+            var failure = WriteManagedSpace();
             if (session is not null) writtenRevision = revision;
             lock (queue) {
                 if (journal is not null) {
@@ -534,6 +541,7 @@ internal sealed partial class SessionStorage : IDisposable {
                     fileRevision++;
                     if (pending is { } superseded && superseded.Value.Revision <= revision) pending = null;
                 }
+                NoteManagedSpace(failure, owed?.Since ?? fileRevision);
                 return Advance();
             }
         }
@@ -554,6 +562,7 @@ internal sealed partial class SessionStorage : IDisposable {
     /// Writes the rows of `session` and `journal` that changed, in one save.
     /// The caller holds the writer lock.
     private void WriteSession(SessionState? session, NativeSyncJournal? journal) {
+        if (session is not null) session = SplitManagedSpace(session);
         var changes = new LibraryChanges();
         var next = ledger.Holding(session, journal, changes);
         var receipts = session is null ? [] : VaultDeletionReceipts(session);
@@ -574,6 +583,7 @@ internal sealed partial class SessionStorage : IDisposable {
 
     /// Writes the parts of `records` that changed. The caller holds the writer lock.
     private void WriteDevice(DeviceRecords records) {
+        if (managed is not null) records = managed.Hold(records);
         if (!records.Equals(writtenDevice)) library.Device.InTransaction(() => library.Device.WriteDevice(records, writtenDevice));
         writtenDevice = records;
     }
@@ -672,6 +682,7 @@ internal sealed partial class SessionStorage : IDisposable {
         lock (writing) {
             closed = true;
             library.Dispose();
+            managed?.Dispose();
         }
     }
 

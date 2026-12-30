@@ -29,7 +29,7 @@ internal sealed record LoadedTab(Guid WindowId, Guid SpaceId, Guid TabId);
 /// launch is reopening its windows' pages, the release launched last, the
 /// notices said once, the actions on top of Site Controls, and how Crest looks
 /// on this device.
-internal sealed record DeviceRecords(IReadOnlyList<SavedWindow> Windows, IReadOnlyList<Guid> Reopening,
+internal sealed partial record DeviceRecords(IReadOnlyList<SavedWindow> Windows, IReadOnlyList<Guid> Reopening,
     IReadOnlyList<SitePermissionRecord> SitePermissions, IReadOnlyList<SiteEngineChoice> SiteEngines, ShortcutOverrides Shortcuts,
     LinkPreferences Links, KeptSetupDraft? SetupDraft, bool SetupCompleted, IReadOnlySet<DeviceAdoption> Adopted,
     IReadOnlyList<TabGroupRecord> TabGroups, EngineKind? DefaultEngine = null) {

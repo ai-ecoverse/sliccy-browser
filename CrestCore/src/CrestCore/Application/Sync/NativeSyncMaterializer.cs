@@ -58,13 +58,14 @@ public static class NativeSyncMaterializer {
             if (!profiles.Add(local.OwnProfileId)) throw Error(SyncRecordFlaw.SharedProfile, local.OwnProfileId);
             spaces.Add(local);
         }
+        if (spaces.Count == 0) return session;
         // The managed account's Space never syncs, so it stays where this device keeps it.
         foreach (var (local, index) in session.Spaces.Select((space, index) => (space, index))
                      .Where(entry => entry.space.IsManaged && spaces.All(space => space.Id != entry.space.Id))) {
             if (!profiles.Add(local.OwnProfileId)) throw Error(SyncRecordFlaw.SharedProfile, local.OwnProfileId);
             spaces.Insert(Math.Min(index, spaces.Count), local);
         }
-        return spaces.Count == 0 ? session : session with { Spaces = spaces, DisposableSeedMarker = null };
+        return session with { Spaces = spaces, DisposableSeedMarker = null };
     }
 
     private static IEnumerable<T> Payloads<T>(IReadOnlyList<SyncSessionRecord> records) where T : SyncPayload =>

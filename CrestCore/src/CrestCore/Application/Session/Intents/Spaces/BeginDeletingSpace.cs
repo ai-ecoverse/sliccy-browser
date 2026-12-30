@@ -26,7 +26,7 @@ public sealed record BeginDeletingSpace(Guid WorkspaceId, Guid WindowId, Guid Sp
             return pending.Id == OperationId
                 ? new(turn.Basis, SyncStaging.Withdrawal)
                 : throw new Rejected(new WrongDeletionOperation(space.Id));
-        SessionState.RequireRemovable(turn.Basis.Spaces.Count - turn.Basis.SpaceDeletions.Count);
+        SessionState.RequireRemovable(turn.Basis.Spaces.Count - turn.Basis.SpaceDeletions.Count - ManagedSpacePart.StayingBeside(turn.Basis, space.Id));
         var basis = turn.Basis;
         Guid? successor = null;
         if (basis.Leads(space.Id)) {
