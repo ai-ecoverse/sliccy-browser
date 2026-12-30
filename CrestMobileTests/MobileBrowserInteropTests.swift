@@ -51,15 +51,16 @@ final class MobileBrowserInteropTests: XCTestCase {
             page.webKitPage.startDownload(download, isUserInitiated: true)
         }
 
+        // The core lists the question a moment before the app's own copy of the
+        // download follows.
         try await waitUntil(timeout: .seconds(5)) {
-            (try? browser.core.query(WaitingQuestions()))?.questions.isEmpty == false
+            pages.downloadCenter.items.first?.phase == .awaitingApproval
         }
         let question = try XCTUnwrap(browser.core.query(WaitingQuestions()).questions.first)
         XCTAssertEqual(question.windowID, browser.windowID)
         guard case .buttonPrompt(let prompt) = question.surface else { return XCTFail("The download must ask.") }
         XCTAssertTrue(prompt.display.title.contains(filename))
         XCTAssertTrue(prompt.display.paragraphs.contains { $0.contains("localhost") && $0.contains("Private") })
-        XCTAssertEqual(pages.downloadCenter.items.first?.phase, .awaitingApproval)
         XCTAssertEqual(
             pages.downloadCenter.items.first?.profileID,
             privateSpace.profileID
