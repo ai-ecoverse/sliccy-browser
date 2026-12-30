@@ -189,30 +189,35 @@ final class WebKitDevToolsDocument: NSObject {
         return true
     }
 
-    /// Whether a client listening to the page answers its dialogs. A dialog
-    /// holds the page's scripts until it's answered, and an agent's tab is
-    /// usually off screen, where no person would see it.
-    static func answersDialogs(in webView: WKWebView) -> Bool {
-        attached.object(forKey: webView)?.sessions.contains(where: \.isPageEnabled) ?? false
+    /// Whether a client listening to the page answers a dialog of `kind`. A
+    /// dialog holds the page's scripts until it's answered, and an agent's tab
+    /// is usually off screen, where no person would see it. Whether to leave
+    /// the page stays with the person, whose unsaved text it is about.
+    static func answers(_ kind: JavaScriptDialogKind, in webView: WKWebView) -> Bool {
+        guard kind != .beforeUnload else { return false }
+        return attached.object(forKey: webView)?.sessions.contains(where: \.isPageEnabled) ?? false
     }
 
-    /// Asks the client to answer a dialog. One that doesn't answer in time has
-    /// it dismissed, as Chromium's clients do by default.
+    /// Asks the client to answer the dialog `frame` opened. One that doesn't
+    /// answer in time has it dismissed, as Chromium's clients do by default.
+    /// Clients answer only for the page's own frame, so a child frame is never
+    /// named as that, and goes unnamed where the port has no id for it.
     static func askClient(
-        type: String, message: String, defaultText: String?, in webView: WKWebView
+        type: String, message: String, defaultText: String?, frame: WKFrameInfo, in webView: WKWebView
     ) async -> (accepted: Bool, text: String?) {
         guard let document = attached.object(forKey: webView) else { return (false, nil) }
+        let url = (frame.isMainFrame ? webView.url : frame.request.url)?.absoluteString ?? ""
+        let frameID = frame.isMainFrame ? document.frameID : frameAddresses.object(forKey: webView)?.ids[url]
+        var opening: [String: DevToolsValue] = [
+            "url": .string(url), "message": .string(message), "type": .string(type),
+            "hasBrowserHandler": .bool(false), "defaultPrompt": .string(defaultText ?? ""),
+        ]
+        if let frameID { opening["frameId"] = .string(frameID) }
         let reply = await withCheckedContinuation { continuation in
             document.openDialog?.resume(returning: (false, nil))
             document.openDialog = continuation
             for session in document.sessions {
-                session.report(
-                    "Page.javascriptDialogOpening",
-                    [
-                        "url": .string(webView.url?.absoluteString ?? ""), "message": .string(message),
-                        "type": .string(type), "hasBrowserHandler": .bool(false),
-                        "defaultPrompt": .string(defaultText ?? ""),
-                    ], when: session.isPageEnabled)
+                session.report("Page.javascriptDialogOpening", opening, when: session.isPageEnabled)
             }
             Task { @MainActor [weak document] in
                 try? await Task.sleep(for: dialogWait)
