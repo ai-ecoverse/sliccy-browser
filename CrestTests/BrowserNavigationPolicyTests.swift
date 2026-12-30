@@ -38,7 +38,7 @@ final class BrowserNavigationPolicyTests: XCTestCase {
 @MainActor
 final class BrowserExternalSchemeCoordinatorTests: XCTestCase {
     func testUserInitiatedHandOffPromptsOnceThenRemembersTheApproval() async throws {
-        let harness = Harness(response: .openAndRemember)
+        let harness = Harness(response: .alwaysAllow)
         let mailURL = try XCTUnwrap(URL(string: "mailto:person@example.com"))
 
         await harness.coordinator.resolve(
@@ -105,7 +105,7 @@ final class BrowserExternalSchemeCoordinatorTests: XCTestCase {
     }
 
     func testWithdrawnQuestionCountsAsCancelled() async throws {
-        let harness = Harness(response: .openAndRemember)
+        let harness = Harness(response: .alwaysAllow)
         let mailURL = try XCTUnwrap(URL(string: "mailto:person@example.com"))
         harness.whileAsking = { $0.coordinator.withdrawQuestions() }
 
@@ -169,16 +169,15 @@ final class BrowserExternalSchemeCoordinatorTests: XCTestCase {
         /// Runs while a question waits, before its answer arrives.
         var whileAsking: (Harness) -> Void = { _ in }
 
-        init(response: BrowserExternalSchemePromptResponse) {
+        init(response: ExternalApplicationChoice) {
             var recordOpen: (URL) -> Void = { _ in }
             var recordPrompt: (BrowserPromptDismissal) -> Void = { _ in }
             var readCanAsk: () -> Bool = { true }
             coordinator = BrowserExternalSchemeCoordinator(
                 spaceID: spaceID,
-                spaceName: "Work",
                 permissionCenter: permissionCenter,
                 canAsk: { readCanAsk() },
-                prompt: { _, _, _, dismissal in
+                prompt: { _, _, dismissal in
                     recordPrompt(dismissal)
                     return response
                 },

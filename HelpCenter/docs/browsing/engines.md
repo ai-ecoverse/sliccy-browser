@@ -47,7 +47,7 @@ Rules match the website's scheme, host and port. A rule for `example.com` does n
 
 ## Protected video
 
-Protected video plays in WebKit, with Apple's FairPlay. Netflix, Disney+, Max and Prime Video open in WebKit unless you choose an engine for them.
+Protected video plays in WebKit, with Apple's FairPlay. Netflix, Disney+, Max, Prime Video and JioHotstar open in WebKit unless you choose an engine for them.
 
 When a page in Chromium asks for Widevine or PlayReady protected video, the page stays in Chromium and Crest offers **Open in WebKit**, which can play it with FairPlay. Some websites ask only to find out what your browser can play, so ignore the offer if nothing is missing. Crest offers it once for each website in a tab, and not for a website you have chosen an engine for. A video player the page embeds from another website makes no offer; choose **Page → Open Page in WebKit** instead.
 

@@ -98,7 +98,9 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
 
     /// Begins preparing to close `pageIds`, and to quit when `quits`. A close
     /// with no page to ask is ready at once, even while another preparation is
-    /// under way; any other is refused with `ClosePreparationUnderway` then.
+    /// under way. Any other does not go then: where another window shows that
+    /// preparation's question, it comes to the front, and otherwise the close is
+    /// refused with `ClosePreparationUnderway`.
     internal void Start(Guid requestId, bool quits, IEnumerable<Guid> pageIds, CoreTurn turn,
         Action<bool, CoreTurn>? completion = null) {
         var closing = pageIds.Distinct().ToList();
@@ -107,7 +109,15 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
             else turn.Changes.Publish(new CloseReady(requestId, Allowed: true));
             return;
         }
-        if (underway is not null) throw new Rejected(new ClosePreparationUnderway(underway.RequestId));
+        if (underway is not null) {
+            // The person closes a window while another one asks, so the window that asks comes forward.
+            if (completion is null && (underway.Awaiting is { } asking && prompts.HasBeforeUnload(asking) && ShowQuestion(asking, turn)
+                || ShowDownloadsQuestion(turn))) {
+                turn.Changes.Publish(new CloseReady(requestId, Allowed: false));
+                return;
+            }
+            throw new Rejected(new ClosePreparationUnderway(underway.RequestId));
+        }
         underway = new(requestId, quits, () => closing, asksAgain: false, completion);
         Advance(turn);
     }
@@ -273,16 +283,45 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
     /// The page `pageId` names asks before it goes. The window that shows the
     /// question comes to the front, since the person may be closing another
     /// one, with this one behind it or minimized. Only a close the person
-    /// asked for does this: a tab or an engine move asks where it is.
-    internal void ShowQuestion(Guid pageId, CoreTurn turn) {
-        if (device.Platform.Prompts.AnswersOnlyThroughWindows && underway is { Completion: null, Canceled: false }
-            && underway.Awaiting == pageId && pages.Hosted(pageId) is { } page)
-            turn.Changes.Publish(new WindowBroughtForward(page.NativeWindowId));
+    /// asked for does this: a tab or an engine move asks where it is. Answers
+    /// whether a window came forward.
+    internal bool ShowQuestion(Guid pageId, CoreTurn turn) {
+        if (!device.Platform.Prompts.AnswersOnlyThroughWindows || underway is not { Completion: null, Canceled: false }
+            || underway.Awaiting != pageId || pages.Hosted(pageId) is not { } page)
+            return false;
+        // A question the window can't list yet waits for the person in its page's Space.
+        if (page.QuickWindowFrameId is null && device.OpenWindow(page.WindowId) is not null && pages.Shown(page) is null)
+            new ShowSpace(page.WindowId, page.SpaceId).Apply(device, turn);
+        turn.Changes.Publish(new WindowBroughtForward(page.NativeWindowId));
+        return true;
     }
 
     #endregion
 
     #region Actions - Downloads
+
+    /// Where only windows answer, the window that quits comes to the front with
+    /// its question about the downloads in progress, since it may be behind the
+    /// window whose page asked before it, or the one the person closes now.
+    /// Answers whether it came forward: a quit no open window asked for has none.
+    private bool ShowDownloadsQuestion(CoreTurn turn) {
+        if (!device.Platform.Prompts.AnswersOnlyThroughWindows || underway is not { PromptId: not null } preparation
+            || device.OpenWindow(preparation.RequestId) is null)
+            return false;
+        turn.Changes.Publish(new WindowBroughtForward(preparation.RequestId));
+        return true;
+    }
+
+    /// The question about downloads in progress, while a quit waits for it: a
+    /// warning whose default, Keep Browsing, also answers Escape.
+    internal IEnumerable<WaitingQuestion> Asked() {
+        if (QuitPromptId is not { } promptId) yield break;
+        PromptAction Button(PromptLabel title, bool quits) => new(title.Plain(), AccessibilityTitle: null, IsDestructive: false,
+            IsDefault: !quits, AnswersEscape: !quits, new PromptCommitMove(new AnswerQuitWithDownloads(promptId, quits)));
+        yield return new(promptId, PageId: null, WindowId: null, new ButtonPrompt(new(
+            PromptLabel.QuitWithDownloadsQuestion.WithCount(downloads.LiveCount), Paragraphs: [],
+            [Button(PromptLabel.KeepBrowsing, quits: false), Button(PromptLabel.Quit, quits: true)], Warns: true)), ComesForward: true);
+    }
 
     /// The person chose to quit and stop the downloads in progress. Each is
     /// stopped on its engine, and the quit goes once none is live, as the
@@ -357,6 +396,7 @@ internal sealed class ClosePreparations(Device device, Pages pages, Prompts prom
         if (preparation.Quits && live > 0) {
             preparation.PromptId = turn.Ids.Next();
             turn.Changes.Publish(new QuitWithDownloadsAsked(preparation.PromptId.Value, preparation.RequestId, live));
+            ShowDownloadsQuestion(turn);
             return;
         }
         Finish(allowed: true, turn);

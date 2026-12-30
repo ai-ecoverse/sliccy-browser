@@ -136,6 +136,7 @@ public sealed class AnswerRefreshTests {
             device.Hold(new SettingsCatalog()),
             device.Hold(new SiteControls(window, page, HasCertificate: false)),
             device.Hold(new TaskbarDownloads()),
+            device.Hold(new WaitingQuestions()),
             device.Hold(new WebsiteDataRemoval(workspace, space, Guid.NewGuid())),
             device.Hold(new WindowPromptQueue(window)),
             device.Hold(new WorkspaceAllowsProtectedExport(workspace)),

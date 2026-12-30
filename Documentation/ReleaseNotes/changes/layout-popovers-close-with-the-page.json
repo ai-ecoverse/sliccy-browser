@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "layout-popovers-close-with-the-page",
+      "category": "fixed",
+      "message": "The Space Selector’s list and a bar’s More menu close when you click the page, and a sidebar that hides stays out while one of them is open.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

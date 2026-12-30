@@ -16,6 +16,12 @@ final class BrowserLayoutFieldPlace {
         let edge: LayoutEdge
     }
 
+    /// A field a bar shows, and where it stands.
+    private struct Field {
+        let id: UUID
+        let place: Place
+    }
+
     // MARK: - Variables
 
     /// The field's place, nil until a bar shows one. It stays where the last
@@ -26,30 +32,35 @@ final class BrowserLayoutFieldPlace {
         set { publish(newValue, into: \.placeStorage, as: \.place) }
     }
     @ObservationIgnored private var placeStorage: Place?
-    /// The field that stands there, or nil while no bar shows one. One going
-    /// away as another arrives, as a field moved between bars does, leaves
-    /// the other's place alone.
-    @ObservationIgnored private var field: UUID?
+    /// The fields the bars show, the newest last, whose place is the
+    /// window's. Two are shown while a field moves between bars, and the one
+    /// going away may still move after the other has arrived.
+    private var fields: [Field] = []
 
     // MARK: - Actions - Presentation
 
     /// Whether the whole field is on screen in a window of `size`, as one in
     /// a bar that hides past its edge is not.
     func isInView(of size: CGSize) -> Bool {
-        guard field != nil, let place else { return false }
+        guard !fields.isEmpty, let place else { return false }
         return CGRect(origin: .zero, size: size).insetBy(dx: -1, dy: -1).contains(place.frame)
     }
 
     // MARK: - Mutators
 
-    func stand(_ field: UUID, at frame: CGRect, along edge: LayoutEdge) {
-        self.field = field
-        place = Place(frame: frame, edge: edge)
+    func stand(_ id: UUID, at frame: CGRect, along edge: LayoutEdge) {
+        let field = Field(id: id, place: Place(frame: frame, edge: edge))
+        if let index = fields.firstIndex(where: { $0.id == id }) {
+            fields[index] = field
+        } else {
+            fields.append(field)
+        }
+        place = fields.last?.place
     }
 
-    func leave(_ field: UUID) {
-        guard self.field == field else { return }
-        self.field = nil
+    func leave(_ id: UUID) {
+        fields.removeAll { $0.id == id }
+        if let newest = fields.last { place = newest.place }
     }
 }
 

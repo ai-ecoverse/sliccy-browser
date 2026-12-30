@@ -26,6 +26,7 @@ final class BrowserPeekGroundView: BrowserStagePiece {
     override init() {
         super.init()
         dim.backgroundColor = NSColor.black.cgColor
+        dim.cornerCurve = .continuous
         layer?.addSublayer(dim)
         setAccessibilityElement(false)
         // Nothing shows until the ground fades in.
@@ -65,7 +66,7 @@ final class BrowserPeekGroundView: BrowserStagePiece {
         stage?.replayCard()
     }
 
-    /// Dims the ground inside its insets.
+    /// Dims the ground inside its insets, rounded as the page beneath it.
     private func placeDim() {
         let insets = scrim?.insets ?? EdgeInsets()
         let shown = NSRect(
@@ -73,10 +74,12 @@ final class BrowserPeekGroundView: BrowserStagePiece {
             width: max(0, bounds.width - insets.leading - insets.trailing),
             height: max(0, bounds.height - insets.top - insets.bottom))
         let frame = convertToLayer(shown)
-        guard dim.frame != frame else { return }
+        let cornerRadius = scrim?.cornerRadius ?? 0
+        guard dim.frame != frame || dim.cornerRadius != cornerRadius else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         dim.frame = frame
+        dim.cornerRadius = cornerRadius
         CATransaction.commit()
     }
 

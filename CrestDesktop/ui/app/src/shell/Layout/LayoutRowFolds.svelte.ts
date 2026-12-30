@@ -15,6 +15,7 @@ import { glyphs } from "@crest/design";
 import { FrameAnswer } from "../../core/FrameAnswer.svelte";
 import { LayoutItems } from "./LayoutItems";
 import type { LayoutPieces } from "./LayoutPieces.svelte";
+import { PieceFlyout } from "./PieceFlyout.svelte";
 
 // #region Types
 
@@ -44,11 +45,8 @@ export class LayoutRowFolds {
     /** How wide the row stands. */
     public width = $state(0);
 
-    /** Where the More button stood as it was pressed, while its popover is open. */
-    public anchor: DOMRect | null = $state.raw(null);
-
-    /** The More button, whose press the open popover leaves to it. */
-    public button: HTMLButtonElement | null = $state.raw(null);
+    /** The popover that opens from the More button. */
+    public readonly flyout = new PieceFlyout();
 
     /** The row's pieces, in order. */
     private readonly all: readonly LayoutPiece[] = $derived.by(() => LayoutItems.pieces(this.source.row.items));
@@ -146,20 +144,6 @@ export class LayoutRowFolds {
                 return kept?.least === least && kept.full === full && kept.grows === grows;
             })
         );
-    }
-
-    // #endregion
-
-    // #region Actions - Popover
-
-    /** Opens the folded pieces under `button`, or closes them. */
-    public toggle(button: HTMLButtonElement): void {
-        this.button = button;
-        this.anchor = this.anchor ? null : button.getBoundingClientRect();
-    }
-
-    public close(): void {
-        this.anchor = null;
     }
 
     // #endregion

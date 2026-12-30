@@ -8,8 +8,8 @@ import SwiftUI
 /// Fit, the default, keeps each Space at its usual size until the well runs
 /// out, then narrows them all together, as far as the core's fit allows;
 /// the well keeps its height. Past that, or at a size the person fixed,
-/// arrows come in at the well's ends and its track scrolls, keeping the
-/// shown Space in view.
+/// its track scrolls, keeping the shown Space in view, and fades at an end
+/// that Spaces lie hidden past.
 struct BrowserLayoutSpaceWell: View {
     // MARK: - Variables
 
@@ -59,9 +59,7 @@ struct BrowserLayoutSpaceWell: View {
                 reorderState: sidebarInteraction.sidebarReorderState,
                 metrics: metrics.scaled(by: scale),
                 selectSpace: selectSpace,
-                allocation: BrowserSpaceSwitcherCompactAllocation(
-                    pickerViewportWidth: width, pickerContentWidth: style.contentWidth(spaceCount: fit.perRow),
-                    overflowButtonWidth: style.overflowButtonWidth),
+                width: width,
                 style: style,
                 sidebarLook: browser.availableSpaces.first { $0.id == browser.selectedSpaceID }?.shown
             )

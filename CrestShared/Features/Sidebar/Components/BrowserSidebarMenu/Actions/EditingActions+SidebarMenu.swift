@@ -6,6 +6,10 @@ extension BeginTabRename {
     @MainActor func perform(on turn: BrowserSidebarMenuTurn) { turn.host.editing.rename() }
 }
 
+extension BeginSavedAddressEdit {
+    @MainActor func perform(on turn: BrowserSidebarMenuTurn) { turn.host.editing.editAddress(address) }
+}
+
 extension PickTabIcon {
     @MainActor func perform(on turn: BrowserSidebarMenuTurn) { turn.host.editing.changeIcon() }
 }

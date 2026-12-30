@@ -1,55 +1,23 @@
 import SwiftUI
 
 struct BrowserCommandPaletteRowIcon: View {
+    // MARK: - Variables
+
     let model: BrowserCommandPaletteModel
     let row: PaletteRow
 
-    var body: some View {
-        Group {
-            if let tab = model.tab(for: row) {
-                TabStateFaviconView(
-                    tab: tab,
-                    favicons: model.browser.core.state.favicons,
-                    profileID: model.space?.profileID,
-                    size: BrowserCommandPaletteMetrics.rowFaviconSize
-                )
-                .overlay(alignment: .bottomTrailing) {
-                    TabEngineBadge(
-                        tabID: tab.id,
-                        scale: BrowserCommandPaletteMetrics.rowFaviconSize / TabFaviconMetrics.defaultSize)
-                }
-            } else if let provider = model.searchProvider(for: row) {
-                BrowserSearchProviderIcon(
-                    provider: provider,
-                    profileID: model.space?.profileID,
-                    size: BrowserCommandPaletteMetrics.rowFaviconSize
-                )
-            } else if let icon = model.siteIcon(for: row) {
-                BrowserCommandPaletteSiteIcon(icon: icon, badge: row.symbol) { symbol }
-            } else {
-                symbol
-            }
-        }
-        .frame(
-            width: BrowserCommandPaletteMetrics.rowIconContainerSize,
-            height: BrowserCommandPaletteMetrics.rowIconContainerSize
-        )
-        .background(
-            .primary.opacity(BrowserCommandPaletteMetrics.rowIconBackgroundOpacity),
-            in: .rect(cornerRadius: CrestRadius.compact)
-        )
-    }
+    // MARK: - Actions - Presentation
 
-    /// The row's own symbol, which it wears when nothing else stands for it.
-    private var symbol: some View {
-        Image(systemName: row.symbol)
-            .font(
-                .system(
-                    size: BrowserCommandPaletteMetrics.rowSymbolPointSize,
-                    weight: .semibold
-                )
+    var body: some View {
+        BrowserCommandPaletteActionIcon(model: model, row: row, size: BrowserCommandPaletteMetrics.rowFaviconSize)
+            .frame(
+                width: BrowserCommandPaletteMetrics.rowIconContainerSize,
+                height: BrowserCommandPaletteMetrics.rowIconContainerSize
             )
-            .foregroundStyle(.secondary)
+            .background(
+                .primary.opacity(BrowserCommandPaletteMetrics.rowIconBackgroundOpacity),
+                in: .rect(cornerRadius: CrestRadius.compact)
+            )
     }
 }
 

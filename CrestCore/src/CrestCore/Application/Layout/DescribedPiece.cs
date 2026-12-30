@@ -32,6 +32,9 @@ internal sealed record DescribedPiece(LayoutPiece Piece, DeviceLayout Layout, IR
     internal bool StandsInColumn => Stood?.Form == LayoutForm.Column;
     internal bool StandsInRail => Stood?.Form.IsRail == true;
     internal bool StandsInBar => Stood is { Form.IsAcross: true, InSide: false };
+    internal bool StandsInTopBar => StandsInBar && Layout.Region(LayoutEdge.Top).Items
+        .Concat(Layout.Corners.Where(corner => corner.Corner.Bar == LayoutEdge.Top).SelectMany(corner => corner.Items))
+        .SelectMany(item => item.Pieces()).Any(piece => piece.Id == Piece.Id);
     internal bool StandsAcross => Stood?.Form.IsAcross == true;
     internal bool SharesBar => Stood?.SharesBar == true;
 

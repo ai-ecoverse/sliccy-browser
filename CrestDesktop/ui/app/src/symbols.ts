@@ -297,6 +297,7 @@ export const symbols: Readonly<Partial<Record<string, LucideIcon>>> = {
     creditcard: CreditCard,
     eyedropper: Pipette,
     "text.cursor": TextCursor,
+    "character.cursor.ibeam": TextCursor,
     "eye.slash": EyeOff,
     flask: FlaskConical,
     translate: Languages,

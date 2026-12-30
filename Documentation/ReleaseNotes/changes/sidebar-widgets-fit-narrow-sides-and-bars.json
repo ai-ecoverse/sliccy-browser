@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-widgets-fit-narrow-sides-and-bars",
+      "category": "fixed",
+      "message": "What’s playing and a waiting update are no longer cut off in a narrow sidebar or a bar, as in the Icons and Tab Strip layouts. They show as a small button or a field, and the button opens the full card.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-menus-over-full-screen-page",
+      "category": "fixed",
+      "message": "Menus, tab previews, the address search and dialogs opened from the sidebar show while a video or another part of a page fills the screen.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "page-click-after-rename-in-full-screen",
+      "category": "fixed",
+      "message": "While a page fills the screen, clicking it after renaming a tab puts the sidebar away and the page keeps the click.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

@@ -9,6 +9,13 @@ namespace CrestCore.Application;
 /// when it began on one. Only that window shows and answers the question.
 /// `IsExtensionReview` includes the consent owned by the review.
 internal sealed record PromptOwner(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid? PageId, bool IsExtensionReview = false) {
+    #region Static Variables
+
+    /// The owner of a question that belongs to no window.
+    public static readonly PromptOwner None = new(Guid.Empty, Guid.Empty, Guid.Empty, PageId: null);
+
+    #endregion
+
     #region Actions - Pages
 
     /// The owner of what `page` asks now.

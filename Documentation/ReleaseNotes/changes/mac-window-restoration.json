@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "mac-dock-window-order",
+      "category": "fixed",
+      "message": "Clicking Crest in the Dock brings your windows forward together, keeping the one you were using on top. Thanks to Alex Bondarevskyi (@Alex-Bond).",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "mac-restore-window-display",
+      "category": "fixed",
+      "message": "After you quit and reopen Crest, browser windows return to their previous positions across displays. Thanks to Alex Bondarevskyi (@Alex-Bond).",
+      "platforms": ["mac"]
+    }
+  ]
+}

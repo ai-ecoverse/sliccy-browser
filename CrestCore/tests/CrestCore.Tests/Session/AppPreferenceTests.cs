@@ -122,6 +122,7 @@ public sealed class AppPreferenceTests {
             Assert.False(preferences.FloatsMutedVideo);
             Assert.True(preferences.PausesVideoOnPictureInPictureClose);
             Assert.True(preferences.ReopensLoadedTabs);
+            Assert.True(preferences.OpensReleaseNotesAfterUpdate);
 
             var appSwitch = preferences with { FloatsVideoOnAppSwitch = true };
             device.Send(new SetAppPreferences(device.Workspace, appSwitch));
@@ -132,7 +133,8 @@ public sealed class AppPreferenceTests {
                 RedocksVideoOnFocus = false,
                 FloatsMutedVideo = true,
                 PausesVideoOnPictureInPictureClose = false,
-                ReopensLoadedTabs = false
+                ReopensLoadedTabs = false,
+                OpensReleaseNotesAfterUpdate = false
             };
             device.Send(new SetAppPreferences(device.Workspace, desktopSwitch));
             Assert.Equal(desktopSwitch, device.Authority.Current.AppPreferences);
@@ -148,6 +150,7 @@ public sealed class AppPreferenceTests {
         Assert.True(restored.FloatsMutedVideo);
         Assert.False(restored.PausesVideoOnPictureInPictureClose);
         Assert.False(restored.ReopensLoadedTabs);
+        Assert.False(restored.OpensReleaseNotesAfterUpdate);
     }
 
     [Fact]

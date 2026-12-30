@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "dragged-out-tab-stays-single",
+      "category": "fixed",
+      "message": "With iCloud sync on, a tab you drag out into its own window no longer appears in the sidebar a second time.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

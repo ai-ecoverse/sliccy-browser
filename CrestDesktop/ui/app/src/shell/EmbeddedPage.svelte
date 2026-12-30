@@ -47,6 +47,7 @@
             bind:this={model.element}
             class="page-frame"
             class:page-frame-fullscreen={model.isFullscreen}
+            class:page-frame-undrawn={!model.revealed}
             type="application/x-chromium-surface-embed"
             data-content-id={model.currentSurface.content}
             data-allow-pinch-zoom=""

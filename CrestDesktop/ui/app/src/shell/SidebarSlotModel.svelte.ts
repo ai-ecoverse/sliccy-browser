@@ -105,6 +105,9 @@ export class SidebarSlotModel {
     /** Whether the pointer was last seen off the floating card. */
     private isPastCard = $state(false);
 
+    /** Whether a field in the card has the keyboard, as while a tab is renamed. */
+    private isFieldFocused = $state(false);
+
     private resting: Point | null = null;
 
     private running: SidebarMorph | null = null;
@@ -148,14 +151,20 @@ export class SidebarSlotModel {
         return PointerHold.shared.isHeld || PointerHold.sidebarDrop.isHeld;
     }
 
-    /** Whether a gesture or an extension's popup keeps the card out. */
+    /** Whether a popup or popover that opened from the card keeps it out. */
+    private get popupHoldsSidebar(): boolean {
+        return PointerHold.extensionPopup.isHeld || PointerHold.pieceFlyout.isHeld;
+    }
+
+    /** Whether a gesture or something that opened from the card keeps it out. */
     private get holdsSidebar(): boolean {
-        return this.gestureHoldsSidebar || PointerHold.extensionPopup.isHeld;
+        return this.gestureHoldsSidebar || this.popupHoldsSidebar;
     }
 
     /**
      * Whether the pointer going past the float is worth knowing, as a page that fills the screen covers a preview too.
-     * Under an extension's popup only the first move past it is, so the card goes once the popup closes.
+     * Under a popup of its own, or while a field in the card has the keyboard, only the first move past it is: the
+     * card goes once that ends, and the press on the page that ends it stays the page's.
      */
     public get awaitsRetreat(): boolean {
         return (
@@ -163,7 +172,7 @@ export class SidebarSlotModel {
             !this.morphing &&
             this.spaceHold === undefined &&
             !this.gestureHoldsSidebar &&
-            !(PointerHold.extensionPopup.isHeld && this.isPastCard) &&
+            !((this.popupHoldsSidebar || this.isFieldFocused) && this.isPastCard) &&
             !this.props.menuLayer.isOpen
         );
     }
@@ -250,12 +259,16 @@ export class SidebarSlotModel {
                     this.retreat();
                 };
                 const root = document.documentElement;
+                // A field that goes while it has the keyboard says so in the middle of the update that takes it away.
+                const movedFocus = (): void => queueMicrotask(() => this.followField());
                 const leftSlotFocus = (event: FocusEvent): void => {
+                    movedFocus();
                     if (event.target instanceof HTMLElement && this.slot?.contains(event.target))
                         queueMicrotask(() => this.retreat());
                 };
                 document.addEventListener("mousemove", moved, true);
                 document.addEventListener("pointerup", released, true);
+                document.addEventListener("focusin", movedFocus, true);
                 document.addEventListener("focusout", leftSlotFocus, true);
                 root.addEventListener("mouseleave", leftWindow);
                 let isMoving = transport?.frame.inMoveSizeLoop ?? false;
@@ -272,19 +285,34 @@ export class SidebarSlotModel {
                 const pressedPage = (): void => {
                     if (this.props.menuLayer.isOpen) this.pointer = null;
                 };
+                // A press that closes a popover of the card's says so by giving the page the keyboard.
+                const pressedPast = (event: FocusEvent): void => {
+                    if (event.target instanceof HTMLEmbedElement && PointerHold.pieceFlyout.isHeld) this.pointer = null;
+                };
                 window.addEventListener("blur", pressedPage, true);
+                document.addEventListener("focusin", pressedPast, true);
                 const stopFrame = transport?.subscribeFrame(lostFocus);
                 if (!transport) window.addEventListener("blur", lostFocus);
                 return () => {
                     window.removeEventListener("blur", pressedPage, true);
+                    document.removeEventListener("focusin", pressedPast, true);
                     if (!transport) window.removeEventListener("blur", lostFocus);
                     document.removeEventListener("mousemove", moved, true);
                     document.removeEventListener("pointerup", released, true);
+                    document.removeEventListener("focusin", movedFocus, true);
                     document.removeEventListener("focusout", leftSlotFocus, true);
                     root.removeEventListener("mouseleave", leftWindow);
                     stopFrame?.();
                 };
             });
+        });
+
+        $effect(() => {
+            if (!this.isFieldFocused || !this.slot) return;
+            // Once a press has given the page the keyboard, a field that goes says nothing.
+            const removal = new MutationObserver(() => this.followField());
+            removal.observe(this.slot, { childList: true, subtree: true });
+            return () => removal.disconnect();
         });
 
         $effect(() => {
@@ -356,6 +384,17 @@ export class SidebarSlotModel {
 
     private keepsCard(): boolean {
         return this.held() || (this.isActive() && (this.onCard() || this.outside));
+    }
+
+    /**
+     * Follows the keyboard into and out of a field in the card. The card goes with the field, before the press on the
+     * page that ended it is let go, so nothing comes between the page and the rest of its click.
+     */
+    private followField(): void {
+        const active = document.activeElement;
+        const wasFocused = this.isFieldFocused;
+        this.isFieldFocused = active instanceof HTMLInputElement && this.slot?.contains(active) === true;
+        if (wasFocused && !this.isFieldFocused) this.retreat();
     }
 
     /** Lets the card retreat unless the pointer or a menu holds it out. */

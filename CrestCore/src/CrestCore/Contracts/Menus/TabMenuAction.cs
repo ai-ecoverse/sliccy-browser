@@ -51,7 +51,8 @@ public sealed partial class TabMenuAction {
             StopSharing, CopyLinkUrl, Rename, ReplaceWithCurrentUrl, ReturnToSavedUrl, PullNewIcon, ClearIcon, ChangeIcon,
             Pin, Unpin, Unsave, Save, NewGroup, NewFolder, RemoveFromFolder, RemoveFromGroup, SaveToSavedTabs, MoveToCurrentTabs,
             SplitWithCurrentTab, MoveLeft, MoveRight, RemoveFromSplit, KeepLoaded, StopKeepingLoaded, Unload, PutPageAway,
-            Duplicate, Close, Delete, AddToSelection, SelectAllTabs, NewSavedFolder, PinnedTabsFull, Select
+            Duplicate, Close, Delete, AddToSelection, SelectAllTabs, NewSavedFolder, PinnedTabsFull, Select,
+            EditUrl
         ];
     }
 

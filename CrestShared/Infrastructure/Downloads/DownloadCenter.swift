@@ -42,7 +42,11 @@ final class BrowserDownloadCenter: NSObject {
     }
 
     @ObservationIgnored let permissionCenter: BrowserSitePermissionCenter
-    @ObservationIgnored let approveRiskyDownload: RiskApprovalHandler
+    /// Answers whether to save a dangerous file in the person's place, as a
+    /// test does.
+    @ObservationIgnored private let approvesRiskyDownload: RiskApprovalHandler?
+    /// How to close each question whether to save a file, while it waits.
+    @ObservationIgnored private var dataSaveDismissals: [UUID: BrowserPromptDismissal] = [:]
     @ObservationIgnored let resolveDownloadDestination: DownloadDestinationChooser
     @ObservationIgnored private var feedbackExpirationTasks: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var dataSaveAssignments: [UUID: BrowserSpaceRuntimeAssignment] = [:]
@@ -51,7 +55,7 @@ final class BrowserDownloadCenter: NSObject {
 
     init(
         core: CrestCore = CrestCore(),
-        approveRiskyDownload: @escaping RiskApprovalHandler = { _, _, _, _ in false },
+        approveRiskyDownload: RiskApprovalHandler? = nil,
         permissionCenter: BrowserSitePermissionCenter = BrowserSitePermissionCenter(),
         resolveDownloadDestination:
             @escaping DownloadDestinationChooser = {
@@ -66,7 +70,7 @@ final class BrowserDownloadCenter: NSObject {
             }
     ) {
         self.core = core
-        self.approveRiskyDownload = approveRiskyDownload
+        self.approvesRiskyDownload = approveRiskyDownload
         self.permissionCenter = permissionCenter
         self.resolveDownloadDestination = resolveDownloadDestination
         super.init()
@@ -167,7 +171,7 @@ final class BrowserDownloadCenter: NSObject {
     /// removes the downloads still running in each profile it erases; a
     /// profile a Space that stays browses with keeps its list.
     func deleteRecords(of deletion: SpaceDeletionState) {
-        dataSaveAssignments = dataSaveAssignments.filter { $0.value.spaceID != deletion.spaceID }
+        endSaves { $0.spaceID == deletion.spaceID }
         for profileID in deletion.erasing { send(RemoveProfileDownloads(profileID: profileID)) }
     }
 
@@ -175,8 +179,16 @@ final class BrowserDownloadCenter: NSObject {
     /// its profile's engines still run.
     func deleteRecords(profileID: UUID, spaceID: UUID) {
         let assignment = BrowserSpaceRuntimeAssignment(spaceID: spaceID, profileID: profileID)
-        dataSaveAssignments = dataSaveAssignments.filter { $0.value != assignment }
+        endSaves { $0 == assignment }
         send(RemoveProfileDownloads(profileID: profileID))
+    }
+
+    /// Ends the saves of the Spaces that `match`, with the question each waits on.
+    private func endSaves(where match: (BrowserSpaceRuntimeAssignment) -> Bool) {
+        for (itemID, assignment) in dataSaveAssignments where match(assignment) {
+            dataSaveAssignments[itemID] = nil
+            dataSaveDismissals.removeValue(forKey: itemID)?.dismiss()
+        }
     }
 
     // MARK: - Actions - Native data saves
@@ -223,7 +235,8 @@ final class BrowserDownloadCenter: NSObject {
         guard isSaving(itemID, for: assignment) else { return }
         let assessment = verdict.assessment
         if verdict.requiresConfirmation {
-            let approved = await approveRiskyDownload(assessment, originatingURL, spaceName, assignment.profileID)
+            let approved = await approvesSaving(
+                assessment, as: itemID, from: originatingURL, for: assignment, spaceName: spaceName)
             guard isSaving(itemID, for: assignment) else { return }
             guard approved else {
                 send(
@@ -237,6 +250,29 @@ final class BrowserDownloadCenter: NSObject {
         // native panel is open. A late response must never resurrect the save.
         guard isSaving(itemID, for: assignment) else { return }
         resolution.save(data, as: itemID, from: originatingURL, in: self)
+    }
+
+    /// Asks whether to save the dangerous file `assessment` describes, in the
+    /// window over its Space, until its Space goes.
+    private func approvesSaving(
+        _ assessment: DownloadRiskAssessment, as itemID: UUID, from url: URL,
+        for assignment: BrowserSpaceRuntimeAssignment, spaceName: String
+    ) async -> Bool {
+        if let approvesRiskyDownload {
+            return await approvesRiskyDownload(assessment, url, spaceName, assignment.profileID)
+        }
+        let approval = SavedFileApproval(
+            profileID: assignment.profileID, spaceName: spaceName, assessment: assessment, sourceHost: url.host())
+        guard let asked = try? core.query(approval) else { return false }
+        let dismissal = BrowserPromptDismissal()
+        dataSaveDismissals[itemID] = dismissal
+        defer { dataSaveDismissals[itemID] = nil }
+        return await withCheckedContinuation { continuation in
+            let question = BrowserQuestion(asked.display) { continuation.resume(returning: $0) }
+            core.questions.ask(question, in: asked.windowID, dismissal: dismissal) {
+                continuation.resume(returning: false)
+            }
+        }
     }
 
     /// Whether the save `itemID` still goes on for `assignment`: neither

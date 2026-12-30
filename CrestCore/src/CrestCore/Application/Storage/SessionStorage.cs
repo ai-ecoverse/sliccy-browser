@@ -161,6 +161,7 @@ internal sealed partial class SessionStorage : IDisposable {
         writtenDevice = device;
         writtenTransport = cloudTransport;
         this.announce = announce;
+        logsDue = Environment.TickCount64 + (long)LaunchLogsDelay.TotalMilliseconds;
         worker = new Thread(Run) { IsBackground = true, Name = "Crest session storage" };
         worker.Start();
     }
@@ -448,11 +449,11 @@ internal sealed partial class SessionStorage : IDisposable {
                 OweConfirmed();
                 WriteWithin(TimeSpan.Zero);
             }
-            if (due <= now || copyDue <= now) {
+            if (due <= now || copyDue <= now || logsDue <= now) {
                 if (due <= now) due = null;
                 return true;
             }
-            if (new[] { due, confirmed?.Latest, copyDue }.Min() is { } latest) Monitor.Wait(queue, TimeSpan.FromMilliseconds(latest - now));
+            if (new[] { due, confirmed?.Latest, copyDue, logsDue }.Min() is { } latest) Monitor.Wait(queue, TimeSpan.FromMilliseconds(latest - now));
             else Monitor.Wait(queue);
         }
         return false;
@@ -465,6 +466,7 @@ internal sealed partial class SessionStorage : IDisposable {
             }
             Announce(WriteBehindBatch());
             RefreshOlderCopy();
+            EmptyLogs();
         }
     }
 
@@ -575,6 +577,7 @@ internal sealed partial class SessionStorage : IDisposable {
         }
         library.Commit(changes);
         if (forgets) forgettingSaves++;
+        if (ledger.LeavesBehind(next)) EmptyLogsWithin(RemovalLogsDelay);
         if (session is not null) ForgetCompletedVaultDeletions(session);
         foreach (var receipt in receipts) RecordReceipt(receipt);
         olderStamp = stamp;

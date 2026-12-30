@@ -365,7 +365,8 @@ so Chromium's own module failed inside the page instead of letting it move. A
 page that asks for Widevine or PlayReady now moves to WebKit, which plays
 FairPlay, through `ProtectedMediaUnavailable`, unless the person chose an
 engine for the site. The core's `ProtectedMediaService` names Netflix,
-Disney+, Max and Prime Video, whose sites open in WebKit from the start.
+Disney+, Max, Prime Video and JioHotstar, whose sites open in WebKit from the
+start.
 
 ## GitHub Actions
 

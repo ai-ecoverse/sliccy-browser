@@ -5,6 +5,11 @@ import WebKit
 extension BrowserPlatformPage {
     /// The WebKit port behind this page, or nil when another engine hosts it.
     var webKitEngine: BrowserWebKitPageEngine? { (pageEngine as any BrowserPageEngine) as? BrowserWebKitPageEngine }
+    /// Whether the person has yet to answer a question that WebKit's
+    /// navigation waits for: to send a form again, or to leave the page.
+    var isAskingToNavigate: Bool {
+        webKitEnginePage?.formResubmission.isAsking == true || webKitEngine?.isAskingToLeave == true
+    }
 
     /// Tells the core WebKit ended the page's web content process. The core
     /// decides whether WebKit reloads it now, once a window shows it, or
@@ -75,13 +80,63 @@ extension BrowserPlatformPage {
             decisionHandler(.cancel)
             return
         }
-        if navigationAction.targetFrame?.isMainFrame == true {
-            if navigationAction.navigationType == .linkActivated {
-                navigationHistory.recordLink(to: navigationAction.request.url, in: webView.backForwardList)
+        guard navigationAction.targetFrame?.isMainFrame == true else { return decisionHandler(.allow) }
+        let destination = navigationAction.request.url
+        // Another navigation replaced the one that asked.
+        webKitPage?.formResubmission.withdraw()
+        if navigationAction.navigationType == .formResubmitted {
+            guard let webKitPage else { return decisionHandler(.cancel) }
+            guard committedNavigationCount > 0 else {
+                // A tab brought back shows nothing to stay on, so it opens the
+                // address without the form rather than ask as Crest starts.
+                decisionHandler(.cancel)
+                if let destination { corePage.load(destination) }
+                return
             }
-            prepareForNavigation(to: navigationAction.request.url)
+            webKitPage.askToSendFormAgain(to: destination) { [weak self] answer in
+                switch answer {
+                case .send:
+                    guard let self else { return decisionHandler(.cancel) }
+                    self.leave(for: navigationAction, in: webView, decisionHandler: decisionHandler)
+                case .stay:
+                    decisionHandler(.cancel)
+                    self?.navigationReporter?.stayed()
+                case .withdrawn:
+                    decisionHandler(.cancel)
+                }
+            }
+            return
         }
-        decisionHandler(.allow)
+        leave(for: navigationAction, in: webView, decisionHandler: decisionHandler)
+    }
+
+    /// Lets the page go where `navigationAction` leads, once its document
+    /// agrees to be left.
+    private func leave(
+        for navigationAction: WKNavigationAction,
+        in webView: WKWebView,
+        decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
+    ) {
+        let destination = navigationAction.request.url
+        let followsLink = navigationAction.navigationType == .linkActivated
+        let proceed: @MainActor (BrowserPlatformPage) -> Void = { page in
+            if followsLink { page.navigationHistory.recordLink(to: destination, in: webView.backForwardList) }
+            page.prepareForNavigation(to: destination)
+            decisionHandler(.allow)
+        }
+        guard let engine = webKitEngine else { return proceed(self) }
+        engine.departure.ask(to: destination, through: engine) { [weak self] answer in
+            switch answer {
+            case .leave:
+                guard let self else { return decisionHandler(.cancel) }
+                proceed(self)
+            case .stay:
+                decisionHandler(.cancel)
+                self?.navigationReporter?.stayed()
+            case .withdrawn:
+                decisionHandler(.cancel)
+            }
+        }
     }
 
     /// Answers WebKit for a navigation's response: a media file the page opened

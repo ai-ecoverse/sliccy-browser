@@ -18,11 +18,12 @@ internal sealed class DownloadRules {
     /// free path in Downloads.
     internal bool RequiresDestinationFilename { get; }
 
-    /// Whether the window that owns a download destination question may answer
-    /// it after showing another Space, while the download's Space remains
-    /// accessible. True on Windows, where the shell's chooser can return after
-    /// a Space change.
-    internal bool AnswersDestinationsAcrossSpaces { get; }
+    /// Whether the window that owns a download's question asks and answers it
+    /// whichever Space it shows, while the download's Space remains
+    /// accessible. Its question then has no default button, since the person
+    /// may be typing elsewhere. True on Windows, where a window's queue asks;
+    /// the Apple apps ask as soon as the core does.
+    internal bool AsksAcrossSpaces { get; }
 
     /// Whether cancelling a download with a waiting question requires its
     /// owning window. True on Windows, where download rows send choices in
@@ -48,14 +49,14 @@ internal sealed class DownloadRules {
         ByteSizeStyle byteSizeStyle,
         PromptLabel? marking,
         bool requiresDestinationFilename,
-        bool answersDestinationsAcrossSpaces,
+        bool asksAcrossSpaces,
         bool requiresOwningWindowToCancelWhenPrompted,
         bool asksWhereToSave,
         bool announcesInWindowsOnItsSpace) {
         ByteSizeStyle = byteSizeStyle;
         Marking = marking;
         RequiresDestinationFilename = requiresDestinationFilename;
-        AnswersDestinationsAcrossSpaces = answersDestinationsAcrossSpaces;
+        AsksAcrossSpaces = asksAcrossSpaces;
         RequiresOwningWindowToCancelWhenPrompted = requiresOwningWindowToCancelWhenPrompted;
         AsksWhereToSave = asksWhereToSave;
         AnnouncesInWindowsOnItsSpace = announcesInWindowsOnItsSpace;

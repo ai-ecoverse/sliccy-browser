@@ -58,7 +58,7 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     /** Open Location edits the window's address, as the Mac's `openLocationInKeyQuickWindow`. */
     public openLocationPalette(_action: Actions.OpenLocationPalette): void {
-        this.window.palette.toggle();
+        this.window.palette.editLocation();
     }
 
     public openNormalWindow(_action: Actions.OpenNormalWindow): void {
@@ -163,6 +163,8 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     public addTabToSidebarSelection(_action: Actions.AddTabToSidebarSelection): void {}
 
     public beginFolderRename(_action: Actions.BeginFolderRename): void {}
+
+    public beginSavedAddressEdit(_action: Actions.BeginSavedAddressEdit): void {}
 
     public beginSidebarPicking(_action: Actions.BeginSidebarPicking): void {}
 
@@ -313,6 +315,10 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     }
 
     public openExtensionSidePanel(action: Actions.OpenExtensionSidePanel): void {
+        this.neverOffered(action);
+    }
+
+    public closeExtensionSidePanel(action: Actions.CloseExtensionSidePanel): void {
         this.neverOffered(action);
     }
 

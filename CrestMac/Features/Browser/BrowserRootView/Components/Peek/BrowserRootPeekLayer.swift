@@ -1,14 +1,17 @@
 import SwiftUI
 
 struct BrowserRootPeekLayer: View {
+    // MARK: - Variables
+
     let model: BrowserRootModel
     let transientBrowsing: BrowserTransientBrowsingCoordinator
     let space: SpaceModel
     /// Whether the pages meet a docked sidebar, which leaves no frame on that
     /// edge.
     let docked: Bool
-
     @Environment(\.layoutDirection) private var layoutDirection
+
+    // MARK: - Actions - Drawing
 
     @ViewBuilder
     var body: some View {
@@ -30,7 +33,8 @@ struct BrowserRootPeekLayer: View {
                     .pageInsets(docked: docked, direction: layoutDirection),
                 // A top bar that hides comes out over the page, so the card's
                 // controls stand below its place, whether or not it shows.
-                reservedTopHeight: model.windowPlan.top.map { $0.hides ? $0.height : 0 } ?? 0
+                reservedTopHeight: model.windowPlan.top.map { $0.hides ? $0.height : 0 } ?? 0,
+                shownSidebarRowFrame: shownSidebarRowFrame
             )
             .environment(
                 \.browserWebFocusRestorationGate,
@@ -46,5 +50,13 @@ struct BrowserRootPeekLayer: View {
             .onDisappear { model.splitCoveringChrome.record(request, frame: nil) }
             .zIndex(BrowserRootMetrics.peekZIndex)
         }
+    }
+
+    // MARK: - Actions - Background Tab Landing
+
+    private func shownSidebarRowFrame(ofTab tabID: UUID, in assignment: BrowserSpaceRuntimeAssignment) -> CGRect? {
+        guard model.sidebarPresentation.showsSidebar, assignment == BrowserSpaceRuntimeAssignment(space: space)
+        else { return nil }
+        return model.sidebarInteraction.sidebarReorderState.geometry.frame(ofRow: .tab(tabID), in: assignment)
     }
 }

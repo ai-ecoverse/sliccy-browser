@@ -24,15 +24,24 @@ struct BrowserSpacePageSurface: NSViewRepresentable {
 
     func updateNSView(_ view: SpaceContentPagerView<BrowserRootPageSurface>, context: Context) {
         let objects = pageEnvironment.objects
+        let windowCornerRadius = context.environment.browserWindowCornerRadius
+        let sidebarEdge = context.environment.browserSidebarEdge
+        let layoutDirection = context.environment.layoutDirection
+        let restingFrame = { @MainActor [model] in
+            SpaceContentFrame(
+                .device(windowCornerRadius: windowCornerRadius), docked: model.sidebarDocksBesidePage,
+                at: sidebarEdge, direction: layoutDirection)
+        }
         view.update(
             spaces: model.browser.availableSpaces,
             selectedSpaceID: model.browser.selectedSpaceID,
             lockedSpaceIDs: model.lockedSpaceIDs,
             shownPins: shownPins,
-            layoutDirection: context.environment.layoutDirection,
+            layoutDirection: layoutDirection,
             presentation: context.environment.spacePagerPresentation,
             slides: SpacePageMotionPreference.slides(
-                animatesPages: animatesSpacePages, reduceMotion: context.environment.accessibilityReduceMotion)
+                animatesPages: animatesSpacePages, reduceMotion: context.environment.accessibilityReduceMotion),
+            restingFrame: restingFrame
         ) { space, isSelected in
             SpacePageRoot(
                 content: BrowserRootPageSurface(
@@ -40,7 +49,7 @@ struct BrowserSpacePageSurface: NSViewRepresentable {
                     transientBrowsing: transientBrowsing,
                     tabPromotionNamespace: tabPromotionNamespace,
                     shortcuts: shortcuts,
-                    layoutDirection: context.environment.layoutDirection),
+                    layoutDirection: layoutDirection),
                 assignment: BrowserSpaceRuntimeAssignment(space: space), objects: objects)
         }
     }

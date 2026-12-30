@@ -7,6 +7,9 @@ struct BrowserTransientStageScrim {
     let allowsDismissal: Bool
     /// The part of the surface the ground leaves undimmed along each edge.
     let insets: EdgeInsets
+    /// The corner radius of the page the ground dims, which a shell's own
+    /// stage rounds the ground to.
+    let cornerRadius: CGFloat
     /// Whether the ground fades to each opacity it is given on its own curve,
     /// as the card grows, instead of taking the opacity at once.
     let fadesIn: Bool

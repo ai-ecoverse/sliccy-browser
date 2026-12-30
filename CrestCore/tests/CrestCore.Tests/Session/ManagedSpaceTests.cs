@@ -119,8 +119,16 @@ public sealed class ManagedSpaceTests {
             app.Send(new OpenPage(peek, workspace, from, null, window, TransientPresentation.Peek));
             app.Report(engine, new PageCreated(peek));
             Assert.IsType<ManagedSpaceKeepsApart>(Assert.Throws<Rejected>(() =>
-                app.Send(new PromoteTransientPage(workspace, window, peek, to, TabPlacement.Current))).Rejection);
+                app.Send(new PromoteTransientPage(workspace, window, peek, to, TabPlacement.Current, Shows: true))).Rejection);
         }
+        // A link's menu offers the page's own Space alone, from there and from anywhere else.
+        var link = app.Query(new PageContentMenu(window, page, "https://elsewhere.example/", null, IsMainFrame: true)).Leading;
+        Assert.IsType<PageContentMenuChoice>(Assert.IsType<MenuActionRow>(Assert.Single(link)).Choice);
+        app.Send(new ShowSpace(window, first));
+        var (_, own) = LiveTab(app, engine, workspace, window, first, "https://own.example/");
+        app.Report(engine, new PageStateChanged(own, Showing("https://own.example/")));
+        Assert.DoesNotContain(app.Query(new PageContentMenu(window, own, "https://elsewhere.example/", null, IsMainFrame: true)).Leading
+            .OfType<MenuSubmenuRow>().SelectMany(row => row.Items).OfType<MenuActionRow>(), row => row.Choice is PageLinkToSpaceChoice choice && choice.SpaceId == work);
         app.Send(new RememberQuickWindowSpace(WorkAddress, work));
         Assert.Empty(app.Device.Links.RememberedSites);
     }

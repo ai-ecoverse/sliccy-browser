@@ -167,7 +167,6 @@ extension MobileBrowserRootContent {
             .sheet(isPresented: settingsSheet(overPage: true)) { settingsSheetContent }
             .sheet(item: listSheet(overPage: true)) { listSheetContent($0) }
             .sheet(item: siteControlsSheet(overPage: true)) { siteControlsSheetContent($0) }
-            .modifier(downloadRiskConfirmation(overPage: true))
         )
     }
 

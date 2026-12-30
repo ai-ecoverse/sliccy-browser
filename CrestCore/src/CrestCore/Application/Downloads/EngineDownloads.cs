@@ -191,8 +191,23 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     /// The prompts waiting in `window`, each with its place among every
     /// prompt asked.
     internal IEnumerable<(long Arrival, RoutedPrompt Prompt)> Routed(PromptWindow window) =>
-        waiting.Where(entry => entry.Value.Download.Owner is { } owner && window.Lists(owner))
+        waiting.Where(entry => Asks(entry.Value, window))
             .Select(entry => (entry.Value.Arrival, window.Route(entry.Key, entry.Value.Download.Owner!, address: null, entry.Value.Describe)));
+
+    /// Every prompt waiting, whichever window its download belongs to, each
+    /// with its place among every prompt asked.
+    internal IEnumerable<(long Arrival, WaitingQuestion Question)> Asked() =>
+        waiting.Select(entry => (entry.Value.Arrival, new WaitingQuestion(entry.Key, PageId: null, entry.Value.Download.Owner?.WindowId,
+            entry.Value.Describe(PromptContext.Of(device, entry.Key, entry.Value.Download.Owner, address: null)), ComesForward: false)));
+
+    /// Whether `prompt` asks in `window` now, which may then answer it. A
+    /// download needs no page or Space on screen and its warning names its
+    /// Space, so on a platform that asks across Spaces its window asks
+    /// whichever Space it shows, and the download goes on without waiting for
+    /// the person to come back.
+    internal bool Asks(Waiting prompt, PromptWindow window) =>
+        prompt.Download.Owner is { } owner
+            && (device.Platform.Downloads.AsksAcrossSpaces ? window.Owns(owner) : window.Lists(owner));
 
     /// Hands the questions of each download that waits on the person to a
     /// window that may show them: one whose window closed goes to the window
@@ -231,7 +246,7 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     /// The one Space of `profileId` the person may see, in the window over its
     /// workspace that shows it, else any window over that workspace; null
     /// while no such window is open.
-    private PromptOwner? ProfileOwner(Guid profileId) =>
+    internal PromptOwner? ProfileOwner(Guid profileId) =>
         device.ShowableSpaceOf(profileId) is { } showable
             && device.ReturnWindow(showable.WorkspaceId, showable.SpaceId, hostId: Guid.Empty) is { } window
             ? new(showable.WorkspaceId, window, showable.SpaceId, PageId: null) : null;
@@ -258,7 +273,7 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     /// belongs to another window, or waits for one, but the person's choice
     /// counts while they may still use the download's Space.
     internal bool IsChosenAfterClosing(Guid promptId, Guid windowId) =>
-        device.Platform.Downloads.AnswersDestinationsAcrossSpaces
+        device.Platform.Downloads.AsksAcrossSpaces
             && pages.Framed(windowId) is null && waiting.TryGetValue(promptId, out var prompt) && prompt.Question.AsksForDestination
             && prompt.Download is { Owner: { } owner } download && download.ChooserFrameId == windowId
             && PromptContext.AccessibleSpace(device, owner.WorkspaceId, owner.SpaceId) is not null;

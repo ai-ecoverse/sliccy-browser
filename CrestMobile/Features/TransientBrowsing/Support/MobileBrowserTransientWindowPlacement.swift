@@ -31,6 +31,14 @@ struct MobileBrowserTransientWindowPlacement: Equatable {
             label: source.label
         )
     }
+
+    /// The middle of `target`, a frame in the window, normalized against the
+    /// overlay; nil while the overlay has no size.
+    func normalizedCenter(of target: CGRect) -> CGPoint? {
+        guard frame.width > 0, frame.height > 0 else { return nil }
+        return CGPoint(
+            x: (target.midX - frame.minX) / frame.width, y: (target.midY - frame.minY) / frame.height)
+    }
 }
 
 extension MobileBrowserTransientWindowPlacement {

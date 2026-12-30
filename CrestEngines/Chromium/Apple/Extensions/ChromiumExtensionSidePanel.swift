@@ -2,6 +2,14 @@
     import AppKit
     import SwiftUI
 
+    /// What an extension action's menu can do with the extension's side panel.
+    struct ChromiumExtensionSidePanelOffer {
+        /// Whether the window showed the panel as the menu opened.
+        let isShowing: Bool
+        let open: @MainActor () -> Void
+        let close: @MainActor () -> Void
+    }
+
     extension BrowserExtensionSidePanelHost {
         // MARK: - Static Variables
 
@@ -12,22 +20,30 @@
 
         // MARK: - Actions - Requests
 
-        /// The action the extension action's context menu should offer, or `nil`
+        /// What the extension action's context menu should offer, or `nil`
         /// when this extension has no side panel entry for `page`'s own tab.
         ///
         /// The panel document belongs to the engine and the card to `host`, so the
         /// engine's own dismissal only drops the card and a dismissal from the card
         /// only releases the document.
-        static func opener(
+        static func menuOffer(
             _ action: BrowserExtensionActionPresentation,
             page: ChromiumNativePage,
             host: BrowserExtensionSidePanelHost?
-        ) -> (@MainActor () -> Void)? {
-            guard let host, page.sidePanelScope(action.id) != .unavailable else { return nil }
-            return { [weak host, weak page] in
-                guard let host, let page, host.panel(on: page.pageID)?.id != action.id else { return }
-                present(action.id, title: action.displayName, icon: action.icon, page: page, host: host)
-            }
+        ) -> ChromiumExtensionSidePanelOffer? {
+            guard let host else { return nil }
+            let isShowing = host.panel(on: page.pageID)?.id == action.id
+            guard isShowing || page.sidePanelScope(action.id) != .unavailable else { return nil }
+            return ChromiumExtensionSidePanelOffer(
+                isShowing: isShowing,
+                open: { [weak host, weak page] in
+                    guard let host, let page, host.panel(on: page.pageID)?.id != action.id else { return }
+                    present(action.id, title: action.displayName, icon: action.icon, page: page, host: host)
+                },
+                close: { [weak host, weak page] in
+                    guard let host, let page, host.panel(on: page.pageID)?.id == action.id else { return }
+                    host.close(on: page.pageID)
+                })
         }
 
         /// Applies a request the engine made for `page`'s own tab.

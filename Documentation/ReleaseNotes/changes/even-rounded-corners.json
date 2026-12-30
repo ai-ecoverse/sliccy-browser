@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "peek-even-corners",
+      "category": "fixed",
+      "message": "A dark page in Peek no longer shows a pale line around its rounded corners.",
+      "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "peek-shade-follows-page-corners",
+      "category": "fixed",
+      "message": "On the Mac, the shade behind Peek follows the page's rounded corners.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "mac-page-corners-between-spaces",
+      "category": "fixed",
+      "message": "On the Mac, the page keeps its rounded corners and border while you swipe between Spaces, and the pages move beneath them.",
+      "platforms": ["mac"]
+    }
+  ]
+}

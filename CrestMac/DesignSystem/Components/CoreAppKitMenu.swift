@@ -1,7 +1,8 @@
 import AppKit
 
 /// An AppKit menu of rows the core answered, for a view that opens its menu
-/// itself. It is made as it opens and hands the chosen row to `choose`.
+/// itself, or the items alone for a menu something else builds. It is made as
+/// it opens and hands the chosen row to `choose`.
 @MainActor
 struct CoreAppKitMenu {
     // MARK: - Variables
@@ -9,6 +10,8 @@ struct CoreAppKitMenu {
     let rows: [MenuRow]
     /// The keys an item shows, where they aren't the row's own.
     var keys: ((MenuActionRow) -> BrowserShortcut?)?
+    /// The Space a choice leads to, whose own identity also draws its lock.
+    var space: (MenuChoice) -> BrowserSpaceIdentity? = { _ in nil }
     let choose: (MenuChoice) -> Void
 
     // MARK: - Actions - Making
@@ -16,9 +19,11 @@ struct CoreAppKitMenu {
     func make() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
-        for row in rows { menu.addItem(item(for: row)) }
+        for item in items() { menu.addItem(item) }
         return menu
     }
+
+    func items() -> [NSMenuItem] { rows.map(item(for:)) }
 
     private func item(for row: MenuRow) -> NSMenuItem {
         switch row {
@@ -36,7 +41,7 @@ struct CoreAppKitMenu {
         item.isEnabled = row.isEnabled
         item.toolTip = row.hint
         item.setKeys(keys.map { $0(row) } ?? row.keys.flatMap(BrowserShortcut.init(boundKeys:)))
-        item.show(symbol: row.icon.symbol)
+        item.show(row.icon.image(of: space(row.choice), titled: row.title))
         return item
     }
 
@@ -51,7 +56,7 @@ struct CoreAppKitMenu {
         let item = NSMenuItem(title: row.title, action: nil, keyEquivalent: "")
         item.isEnabled = row.isEnabled
         item.show(symbol: row.icon.symbol)
-        item.submenu = CoreAppKitMenu(rows: row.items, keys: keys, choose: choose).make()
+        item.submenu = CoreAppKitMenu(rows: row.items, keys: keys, space: space, choose: choose).make()
         return item
     }
 
@@ -93,6 +98,17 @@ private final class CoreAppKitMenuItem: NSMenuItem {
 }
 
 extension MenuIcon {
+    /// What an AppKit menu shows for the icon beside `title`: the crest of
+    /// `space`, or else the one the icon describes, and any other icon's symbol.
+    @MainActor
+    fileprivate func image(of space: BrowserSpaceIdentity?, titled title: String) -> NSImage? {
+        guard case .spaceCrestMenuIcon(let crest) = self else {
+            return NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        }
+        return BrowserSpaceSymbolArtworkRenderer.shared.menuImage(
+            for: space ?? BrowserSpaceIdentity(crest: crest, name: title))
+    }
+
     /// The SF Symbol an AppKit menu shows for the icon.
     fileprivate var symbol: String {
         switch self {

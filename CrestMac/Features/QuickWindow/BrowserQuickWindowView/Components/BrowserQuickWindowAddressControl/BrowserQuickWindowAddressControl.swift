@@ -5,7 +5,7 @@ struct BrowserQuickWindowAddressControl: View {
 
     /// The whole field, Space chip included, which the address centers its
     /// text in.
-    private static let field = NamedCoordinateSpace.named("crest.quick-window.address-field")
+    private static let field = "crest.quick-window.address-field"
 
     // MARK: - Variables
 
@@ -68,7 +68,7 @@ struct BrowserQuickWindowAddressControl: View {
             isEditing: isAddressEditing,
             activate: openFromSurface
         )
-        .coordinateSpace(Self.field)
+        .coordinateSpace(name: Self.field)
         .anchorPreference(key: BrowserQuickWindowCommandPaletteLayer.FieldAnchor.self, value: .bounds) { $0 }
         // The palette rises over the field and its input line takes the
         // field's place until it closes.

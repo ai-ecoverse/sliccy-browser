@@ -63,8 +63,7 @@ public sealed class PageGroupTests {
         app.Send(new ReleasePage(thirdPage, KeepsState: true));
         app.Report(engine, new PageClosed(thirdPage, RestoreState: null));
         Assert.Equivalent(new[] { secondTab, thirdTab }, GroupFolder(app, workspace, space, group).Tabs, strict: true);
-        var reopened = Guid.NewGuid();
-        app.Send(new OpenPage(reopened, workspace, space, thirdTab, window));
+        var reopened = HostedPage(app, workspace, space, thirdTab, window);
         app.Report(engine, new PageCreated(reopened));
         var asked = Assert.IsType<GroupPages>(binding.Commands[^1]);
         Assert.Equal((group, "Research", TabGroupColor.Blue, true), (asked.GroupId, asked.Title, asked.Color, asked.IsCollapsed));
@@ -137,8 +136,7 @@ public sealed class PageGroupTests {
         var shown = Guid.NewGuid();
         relaunched.Send(new OpenWindow(shown, persistent, Saved: false, null, null, [], RestoresTabs: true));
         Assert.Equal([tab], GroupFolder(relaunched, persistent, space, group).Tabs);
-        var reopened = Guid.NewGuid();
-        relaunched.Send(new OpenPage(reopened, persistent, space, tab, shown));
+        var reopened = HostedPage(relaunched, persistent, space, tab, shown);
         relaunched.Report(engineAgain, new PageCreated(reopened));
 
         var asked = Assert.IsType<GroupPages>(restarted.Commands[^1]);

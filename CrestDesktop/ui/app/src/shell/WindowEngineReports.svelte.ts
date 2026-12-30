@@ -20,6 +20,7 @@ import { DeveloperCaptures } from "./DeveloperTools/DeveloperCaptures";
 import { DeveloperTools } from "./DeveloperTools/DeveloperTools";
 import { PageCosmetics } from "./ElementBlocking/PageCosmetics.svelte";
 import { PageExports } from "./PageExports";
+import { PagePress } from "./PagePress";
 import { PeekPaintMessage } from "./PeekPaintMessage";
 import { PageAddressLoads } from "./Sidebar/PageAddressLoads.svelte";
 import { PageMediaSessions } from "./TabStatus/PageMediaSessions.svelte";
@@ -115,6 +116,7 @@ export class WindowEngineReports extends EnginePresentationResponder<ShellLinkBo
         this.respond(presentation, bounds);
         this.addressLoads.respond(presentation);
         this.notifications.respond(presentation);
+        PagePress.shared.respond(presentation);
         PageExports.shared.respond(presentation);
         DeveloperTools.of(session).respond(presentation);
         PageCosmetics.of(session)?.respond(presentation);

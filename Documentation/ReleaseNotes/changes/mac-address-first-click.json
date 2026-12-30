@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mac-address-first-click",
+      "category": "fixed",
+      "message": "While you edit the address in a bar at the top or bottom, or in a Quick Window, the first click on the page now reaches it.",
+      "platforms": ["mac"]
+    }
+  ]
+}

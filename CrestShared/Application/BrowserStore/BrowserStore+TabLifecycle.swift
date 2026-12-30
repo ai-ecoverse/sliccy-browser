@@ -218,6 +218,25 @@ extension BrowserStore {
             from: self)
     }
 
+    /// Makes `address`, as the person typed it, the saved address of the
+    /// tab, and answers what to tell the person when the core refuses it, as it
+    /// does text that names no address.
+    func setSavedAddress(
+        _ address: String, for id: UUID, matching assignment: BrowserSpaceRuntimeAssignment
+    ) -> String? {
+        guard spaceModel(matching: assignment)?.shownTab(id) != nil else { return nil }
+        do {
+            try family.commit(
+                EditSavedAddress(
+                    workspaceID: family.workspaceID, spaceID: assignment.spaceID, tabID: id, address: address),
+                from: self)
+            return nil
+        } catch {
+            return error.unsupportedAddress == nil
+                ? error.explanation : String(localized: "Enter a website address.")
+        }
+    }
+
     /// Gives the tab `emoji` as its icon, which the core refuses when its
     /// first character does not present as an emoji.
     @discardableResult

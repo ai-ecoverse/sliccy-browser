@@ -577,7 +577,6 @@ public sealed class SiteControlsTests {
             Workspace = TestWorkspaces.Open(App, TwoSpaceSession(), WorkspaceKind.Persistent);
             Space = App.Workspace(Workspace).Current.Spaces[0].Id;
             Window = Guid.NewGuid();
-            Page = Guid.NewGuid();
             App.Send(new OpenWindow(WindowId: Window, WorkspaceId: Workspace, Saved: false, CopyingWindowId: null,
                 ShowingSpaceId: Space, ShowingTabs: [], RestoresTabs: true));
             Guid? tab = null;
@@ -586,7 +585,8 @@ public sealed class SiteControlsTests {
                 App.Send(new OpenTab(Workspace, Window, Space, tab.Value, new TabContent(Address: "https://news.example/", View: null, Title: null),
                     TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
             }
-            App.Send(new OpenPage(PageId: Page, WorkspaceId: Workspace, SpaceId: Space, TabId: tab, WindowId: Window));
+            Page = tab is { } shown ? HostedPage(App, Workspace, Space, shown, Window) : Guid.NewGuid();
+            if (tab is null) App.Send(new OpenPage(PageId: Page, WorkspaceId: Workspace, SpaceId: Space, TabId: null, WindowId: Window));
             App.Report(Engine, new PageCreated(PageId: Page));
             App.Drain();
             Navigate("https://news.example/");

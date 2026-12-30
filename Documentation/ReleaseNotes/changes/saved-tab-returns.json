@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "desktop-saved-tab-returns",
+      "category": "fixed",
+      "message": "A saved or pinned tab you drag out into its own window now goes back to its folder and place when you close that window or drag the tab back.",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ]
+    }
+  ]
+}

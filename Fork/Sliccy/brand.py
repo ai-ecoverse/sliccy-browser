@@ -90,16 +90,20 @@ LAUNCHER_GROUP = "S8LB56P782.ai.sliccy"
 # What the sandbox lets the Mac app do, beside the camera, microphone and
 # location Crest's own entitlements name: load pages, answer SLICC's page on the
 # loopback DevTools port, save downloads, open and keep the files and folders
-# the person chooses, and print.
-MAC_SANDBOX = (
-    "com.apple.security.app-sandbox",
-    "com.apple.security.network.client",
-    "com.apple.security.network.server",
-    "com.apple.security.files.downloads.read-write",
-    "com.apple.security.files.user-selected.read-write",
-    "com.apple.security.files.bookmarks.app-scope",
-    "com.apple.security.print",
-)
+# the person chooses, and print. The last is an exception from the sandbox, and
+# App Review asks the reason for each: WebKit asks this service whether a page is
+# fraudulent, and shows no warning when the sandbox refuses it. build-mac.sh
+# uploads no app with any other exception.
+MAC_SANDBOX = {
+    "com.apple.security.app-sandbox": True,
+    "com.apple.security.network.client": True,
+    "com.apple.security.network.server": True,
+    "com.apple.security.files.downloads.read-write": True,
+    "com.apple.security.files.user-selected.read-write": True,
+    "com.apple.security.files.bookmarks.app-scope": True,
+    "com.apple.security.print": True,
+    "com.apple.security.temporary-exception.mach-lookup.global-name": ["com.apple.Safari.SafeBrowsing.Service"],
+}
 
 # What the Mac app's Info.plist drops: Sparkle's feed and settings, since the
 # App Store updates the app, and the Dock tile plug-in, which only draws
@@ -251,7 +255,7 @@ def mac_entitlements():
     # Apple grants it by request, and hasn't been asked for this app.
     entitlements.pop("com.apple.developer.web-browser.public-key-credential", None)
     entitlements["com.apple.security.application-groups"] = [LAUNCHER_GROUP]
-    entitlements.update(dict.fromkeys(MAC_SANDBOX, True))
+    entitlements.update(MAC_SANDBOX)
     return entitlements
 
 

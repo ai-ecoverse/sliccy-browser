@@ -57,6 +57,10 @@ internal sealed partial class SqliteConnection : IDisposable {
         if (result != Sqlite.Ok) throw Failure(result);
     }
 
+    /// Has a row that goes, or that moves within the file, written over from
+    /// now on, not only given up for reuse.
+    public void OverwriteWhatGoes() => Execute("PRAGMA secure_delete=ON");
+
     /// Runs `body` inside `BEGIN IMMEDIATE … COMMIT`; any failure rolls back.
     public void InTransaction(Action body) => InTransaction(() => {
         body();

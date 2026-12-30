@@ -98,8 +98,9 @@ port nor any bridge below.
   the person's cookies, and a client can't reach a protected one. This is accepted.
 - **Network events are reports** of finished resources, with no headers or
   bodies, from `PerformanceObserver`.
-- **Dialogs** go to a client that enabled `Page`, as `Page.javascriptDialogOpening`,
-  and are dismissed if it doesn't answer within 10 seconds. Without such a client
+- **Dialogs** go to a client that enabled `Page`, as `Page.javascriptDialogOpening`
+  with the `frameId` that asked, and are dismissed if it doesn't answer within 10
+  seconds. A child frame the port has no id for goes unnamed. Without such a client
   the person answers them, in Crest's own UI. A leave-page question stays with the
   person.
 - **`Target.setAutoAttach`** answers *not found* on a page session, deliberately.

@@ -8,7 +8,8 @@ namespace CrestCore.Contracts;
 /// When both windows show this workspace the tab stays where it is. When the
 /// destination shows another workspace, one that borrows this one's Space or
 /// whose Space this one borrows, the tab leaves this workspace and joins that
-/// one's open tabs after the tab its window shows. Both workspaces change
+/// one's open tabs after the tab its window shows; a saved or pinned tab that
+/// comes back goes to its place there instead. Both workspaces change
 /// together, the one that keeps a file saved with its sync journal before the
 /// intent returns, or neither changes; the window the tab left shows the tab
 /// it showed before. Refused with `WindowNotOpen` for a destination window

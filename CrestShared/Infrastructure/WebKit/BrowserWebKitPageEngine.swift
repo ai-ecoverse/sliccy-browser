@@ -69,6 +69,12 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
     @ObservationIgnored private weak var supersededStoppedNavigation: WKNavigation?
     @ObservationIgnored private var closeCompletion: (@MainActor (Bool) -> Void)?
     @ObservationIgnored private var closeTimeout: Task<Void, Never>?
+    /// WebKit reported that the page may close, and the page has yet to say so.
+    @ObservationIgnored private var isConfirmingClose = false
+    /// The page's leave for another site, which its document may question.
+    @ObservationIgnored let departure = WebKitPageDeparture()
+    /// Whether the person has yet to answer the page's question before it is left.
+    @ObservationIgnored private(set) var isAskingToLeave = false
 
     /// The binding's page this port serves, which stages links through the
     /// core.
@@ -246,6 +252,7 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
     }
 
     func navigationDidStart(_ navigation: WKNavigation?) {
+        departure.navigationStarted()
         if historyTraversal?.navigation === navigation {
             historyTraversal?.isProvisional = true
             // WebKit's place is the new step's from here on.
@@ -259,6 +266,7 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
     /// committed. Answers whether it replaces the history a stopped step
     /// left, which the core must hear before this turn ends.
     func documentDidCommit(_ navigation: WKNavigation?) -> Bool {
+        departure.documentCommitted(at: webView.url)
         let isTraversal = historyTraversal.map { $0.navigation === navigation } ?? false
         let hadStoppedHistory = stoppedHistory != nil || historyTraversal?.pinnedOriginOnStop == true
         retireHistoryTraversal()
@@ -277,6 +285,7 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
     }
 
     func clearHistoryTraversal() {
+        departure.navigationFailed()
         retireHistoryTraversal()
         stoppedHistory = nil
     }
@@ -296,6 +305,7 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
     /// Finishes the stopped traversal after the host has reported its failure.
     /// A retry can now use the same item even while it is the native cursor.
     func provisionalNavigationFailed(_ navigation: WKNavigation?, error: any Error) {
+        departure.navigationFailed()
         guard let traversal = historyTraversal, traversal.navigation === navigation else { return }
         historyTraversal = nil
         guard traversal.stopRequested else { return }
@@ -348,14 +358,18 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
     /// immediately when no document in the process needs the event, and
     /// otherwise ends in `webViewDidClose` or a beforeunload panel the person
     /// can decline. Approval leaves the page alive; the caller releases it.
-    func prepareToClose(completion: @escaping @MainActor (Bool) -> Void) {
+    ///
+    /// A page that is `navigating` isn't woken first on iOS. It is in use
+    /// already, and waking one whose process has yet to start would start it
+    /// only to leave it.
+    func prepareToClose(navigating: Bool = false, completion: @escaping @MainActor (Bool) -> Void) {
         guard closeCompletion == nil else {
             completion(false)
             return
         }
         closeCompletion = completion
         #if os(iOS)
-            wakeToClose()
+            if navigating { tryClose() } else { wakeToClose() }
         #else
             tryClose()
         #endif
@@ -409,26 +423,49 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
         }
     #endif
 
+    /// Whether the person already answered the question WebKit asks now, for
+    /// the navigation Crest asked about first.
+    var hasAgreedToLeave: Bool { closeCompletion == nil && departure.hasAgreed }
+
     /// The person is deciding; a prompt has no time limit.
-    func beforeUnloadPanelWillAppear() { closeTimeout?.cancel() }
+    func beforeUnloadPanelWillAppear() {
+        isAskingToLeave = true
+        closeTimeout?.cancel()
+    }
 
     /// Staying ends the close here: WebKit sends nothing more. Leaving still
     /// waits for WebKit's close callback.
     func beforeUnloadPanelDidFinish(leaving: Bool) {
+        isAskingToLeave = false
+        if leaving { departure.agree() }
         guard closeCompletion != nil else { return }
-        if leaving { scheduleCloseTimeout() } else { finishClose(false) }
+        guard leaving, !isConfirmingClose else { return finishClose(leaving) }
+        scheduleCloseTimeout()
     }
 
     /// Returns true when the callback answers this port's own close request,
     /// so it must not be treated as the page calling `window.close()`.
     func webViewDidClose() -> Bool {
         guard closeCompletion != nil else { return false }
-        finishClose(true)
+        confirmClose()
         return true
     }
 
-    // WebKit already closes after its own short timeout when the web process
-    // does not answer; this only guards against a callback that never comes.
+    /// Makes sure the page's handlers ran. WebKit also reports a page that says
+    /// nothing for a twentieth of a second as one that may close. The page
+    /// answers a script only once its handlers are done, and one that objects
+    /// after all puts its question first.
+    private func confirmClose() {
+        isConfirmingClose = true
+        scheduleCloseTimeout()
+        let confirmation = closeTimeout
+        webView.evaluateJavaScript("0") { [weak self] _, _ in
+            guard let confirmation, !confirmation.isCancelled, self?.closeTimeout == confirmation else { return }
+            self?.finishClose(true)
+        }
+    }
+
+    // A page that stays silent this long goes without its answer.
     private func scheduleCloseTimeout() {
         closeTimeout?.cancel()
         closeTimeout = Task { @MainActor [weak self] in
@@ -440,6 +477,7 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
     private func finishClose(_ allowed: Bool) {
         closeTimeout?.cancel()
         closeTimeout = nil
+        isConfirmingClose = false
         let completion = closeCompletion
         closeCompletion = nil
         completion?(allowed)

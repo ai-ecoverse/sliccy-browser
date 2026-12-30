@@ -2,6 +2,7 @@ import { untrack } from "svelte";
 
 import type { AddressCompletion } from "@crest/contracts";
 
+import type { AddressEdit } from "../AddressEdit.svelte";
 import type { PaletteInteraction } from "../PaletteInteraction.svelte";
 import { PaletteInput } from "./PaletteInput.svelte";
 
@@ -12,6 +13,7 @@ export interface SearchFieldSource {
     readonly model: PaletteInteraction;
     readonly embedded: boolean;
     readonly takesFocus?: boolean;
+    readonly edit?: AddressEdit;
 }
 
 // #endregion
@@ -47,9 +49,9 @@ export class SearchFieldModel {
 
     /** Binds the field of `source.model`. */
     public constructor(source: SearchFieldSource) {
-        this.field = $derived(new PaletteInput(source.model, source.embedded));
-        this.completion = $derived(source.model.completion);
-        this.expanded = $derived(source.model.rows.length > 0);
+        this.field = $derived(new PaletteInput(source.model, source.embedded, source.edit));
+        this.completion = $derived(source.edit && !source.edit.revealed ? null : source.model.completion);
+        this.expanded = $derived((source.edit?.revealed ?? true) && source.model.rows.length > 0);
         this.native = $state();
         this.mirror = $state();
         $effect(() => {

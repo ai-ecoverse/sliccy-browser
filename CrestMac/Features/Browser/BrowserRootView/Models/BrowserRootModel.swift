@@ -535,11 +535,16 @@ extension BrowserRootModel {
         )
     }
 
-    /// Which side of the field-to-palette morph holds the shared identity:
-    /// the address field, while the layout shows it, in the sidebar while
-    /// the sidebar shows, docked or floating.
+    /// A new tab may stand at the same field, but still owns its own input.
+    var editsTopAddress: Bool {
+        chrome.isEditingLocation && chrome.holdsPalette(along: .top) && browser.shownTab?.surface != .startPage
+            && !browser.showsSpaceManager && isCommandPaletteShown
+    }
+
+    /// The in-place editor keeps the field visible throughout.
     func commandPaletteHandoff(reduceMotion: Bool) -> BrowserCommandPaletteHandoff {
-        .resolve(
+        if editsTopAddress { return .neither }
+        return .resolve(
             isPaletteShown: isCommandPaletteShown,
             isFieldOnScreen: windowPlan.showsAddressField(sidebarShown: sidebarPresentation.showsSidebar),
             animates: BrowserCommandSurfaceMorph.animatesCommandPalette(reduceMotion: reduceMotion)

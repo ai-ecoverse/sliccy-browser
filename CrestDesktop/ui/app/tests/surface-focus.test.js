@@ -120,3 +120,32 @@ test("a question whose first holder is gone gives the page the keyboard", async 
     await Promise.resolve();
     assert.equal(host.activeElement, page);
 });
+
+test("a question over the open address field keeps the keyboard until it is answered", async () => {
+    const field = new Field();
+    const card = new Focusable();
+    card.children.push(field);
+    card.querySelector = () => field;
+    field.hasAttribute = () => false;
+    const close = SurfaceFocus.hold(true, "input")(card);
+    await Promise.resolve();
+    assert.equal(host.activeElement, field);
+
+    const sheet = new Focusable();
+    const answer = new Focusable();
+    sheet.children.push(answer);
+    host.querySelector = (selector) =>
+        selector.includes("alertdialog") && sheet.contains(host.activeElement) ? sheet : null;
+    const arrive = (target) => {
+        host.activeElement = target;
+        const event = new Event("focusin");
+        Object.defineProperty(event, "target", { value: target });
+        host.dispatchEvent(event);
+    };
+    arrive(answer);
+    assert.equal(host.activeElement, answer);
+
+    arrive(new Focusable());
+    assert.equal(host.activeElement, field);
+    close();
+});

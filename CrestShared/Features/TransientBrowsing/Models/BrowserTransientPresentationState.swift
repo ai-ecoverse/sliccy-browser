@@ -27,6 +27,9 @@ struct BrowserTransientPresentationState {
     /// The part of the overlay the scrim covers. Zero wherever the overlay
     /// owns the whole of its container.
     var scrimInsets = EdgeInsets()
+    /// The corner radius of the page the scrim covers. Zero wherever the
+    /// overlay owns the whole of its container.
+    var scrimCornerRadius: CGFloat = 0
     /// How far down the overlay chrome that hides may come out over it, which
     /// the card and its controls stand clear of whether or not it shows.
     var reservedTopHeight: CGFloat = 0

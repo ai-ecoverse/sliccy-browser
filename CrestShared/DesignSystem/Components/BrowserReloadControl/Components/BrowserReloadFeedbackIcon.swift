@@ -1,75 +1,56 @@
 import SwiftUI
 
 struct BrowserReloadFeedbackIcon: View {
-    private static let restingRotation = 0.0
-    private static let pressedRotation = Double(CrestLayout.reloadQuarterTurn)
-    private static let phaseDuration = CrestMotion.reloadFeedbackPhaseDuration
+    // MARK: - Static Variables
 
-    let systemName: String
-    let pulse: Int
-    let animates: Bool
+    /// How far the arrowhead moves the ring below the symbol's middle, as a
+    /// share of the symbol's size.
+    private static let ringOffsetShare = 0.1
+
+    // MARK: - Variables
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var stopDegrees = 0.0
+
+    let degrees: Double
+    let showsStop: Bool
+    let lateTurn: Bool
     let pointSize: CGFloat
-    let feedbackDidComplete: (Int) -> Void
-
-    @State private var rotation = Self.restingRotation
-    @State private var feedbackTask: Task<Void, Never>?
 
     var body: some View {
-        BrowserChromeSymbolLabel(
-            systemName: systemName,
-            pointSize: pointSize
-        )
-        .rotationEffect(.degrees(rotation), anchor: .center)
-        .onChange(of: pulse) {
-            playFeedback()
-        }
-        .onChange(of: animates) {
-            updateAnimationAvailability()
-        }
-        .onDisappear(perform: cancelFeedback)
-    }
+        // The SF Symbol's arrowhead sits above the ring. Center the ring on
+        // the pivot, then restore the symbol's original vertical alignment.
+        let ringOffset = pointSize * Self.ringOffsetShare
+        ZStack {
+            BrowserChromeSymbolLabel(systemName: "arrow.clockwise", pointSize: pointSize)
+                .offset(y: -ringOffset)
+                .rotationEffect(.degrees(degrees))
+                .offset(y: ringOffset)
+                // Flatten each symbol before it fades: glass still lit from a
+                // press draws any other solid until its opacity reaches zero.
+                .compositingGroup()
+                .opacity(showsStop ? 0 : 1)
 
-    private func playFeedback() {
-        cancelFeedback()
-        resetRotation()
-        guard animates else {
-            feedbackDidComplete(pulse)
-            return
-        }
-
-        let playingPulse = pulse
-        feedbackTask = Task { @MainActor in
-            withAnimation(CrestMotion.reloadTurnOut) {
-                rotation = Self.pressedRotation
-            }
-            try? await Task.sleep(for: Self.phaseDuration)
-            guard !Task.isCancelled else { return }
-            withAnimation(
-                CrestMotion.reloadTurnIn,
-                completionCriteria: .logicallyComplete
-            ) {
-                rotation = Self.restingRotation
-            } completion: {
-                feedbackDidComplete(playingPulse)
-            }
-        }
-    }
-
-    private func updateAnimationAvailability() {
-        guard !animates else { return }
-        cancelFeedback()
-        resetRotation()
-        feedbackDidComplete(pulse)
-    }
-
-    private func cancelFeedback() {
-        feedbackTask?.cancel()
-        feedbackTask = nil
-    }
-
-    private func resetRotation() {
-        withTransaction(Transaction(animation: nil)) {
-            rotation = Self.restingRotation
+            BrowserChromeSymbolLabel(systemName: "xmark", pointSize: pointSize)
+                .rotationEffect(.degrees(stopDegrees))
+                .onChange(of: showsStop) {
+                    guard showsStop, !reduceMotion else { return }
+                    // A quarter-turn leaves the X upright without unwinding on exit.
+                    withAnimation(lateTurn ? CrestMotion.lateStopTurn : CrestMotion.stopSettle) {
+                        stopDegrees += 90
+                    }
+                }
+                .scaleEffect(showsStop ? 1 : CrestMotion.entranceScale)
+                .animation(
+                    (showsStop ? CrestMotion.stopSettle : CrestMotion.controlState).unlessReducingMotion(reduceMotion),
+                    value: showsStop
+                )
+                .compositingGroup()
+                .opacity(showsStop ? 1 : 0)
+                .animation(
+                    (showsStop ? CrestMotion.surface : CrestMotion.controlState).unlessReducingMotion(reduceMotion),
+                    value: showsStop
+                )
         }
     }
 }

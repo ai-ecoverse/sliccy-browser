@@ -52,6 +52,13 @@ protocol MobileBrowserTransientRequest: Equatable, Sendable {
     /// Takes the request off screen when the person closes it or keeps its page.
     func close(on overlay: MobileBrowserTransientOverlayModel)
 
+    /// Closes the card into its background tab once `landingPoint` finds that
+    /// tab on screen, normalized against the overlay's surface, or closes it
+    /// where the request has no such motion.
+    func close(
+        intoLanding landingPoint: @MainActor () -> CGPoint?, on overlay: MobileBrowserTransientOverlayModel
+    ) async
+
     /// A lease on a new page for this request in `space`.
     func makePageLease(
         for overlay: MobileBrowserTransientOverlayModel,

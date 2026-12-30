@@ -143,11 +143,96 @@ final class BrowserNativeWindowInputTests: XCTestCase {
         stage.show(nil, scrim: nil, fromBelow: false, along: nil)
         XCTAssertTrue(window.firstResponder === control.currentEditor())
         XCTAssertTrue(window.makeFirstResponder(input))
+
+        // The editor in the top bar has no overlay card to protect its focus.
+        let model = BrowserCommandPaletteModel(
+            browser: browser, space: browser.shownSpace, selectedTabID: browser.shownTab?.id,
+            initialQuery: "address", commands: nil, isSourceAvailable: { _ in true }, dismiss: {})
+        let field = NSHostingView(
+            rootView: BrowserPlatformCommandPaletteField(
+                model: model, presentation: .droppingFromBar, identifier: "address", focused: true
+            ).environment(\.browserAddressEdit, BrowserAddressEdit()))
+        field.frame = content.bounds
+        content.addSubview(field)
+        field.layoutSubtreeIfNeeded()
+        try await waitUntil("the top field to take focus") {
+            (window.firstResponder as? NSTextView)?.isDescendant(of: field) == true
+        }
+        XCTAssertFalse(window.makeFirstResponder(input))
+        field.removeFromSuperview()
+        XCTAssertTrue(window.makeFirstResponder(input))
         XCTAssertTrue(window.firstResponder === input.currentEditor())
 
         stage.show(palette, scrim: nil, fromBelow: false, along: nil)
         stage.removeFromSuperview()
         XCTAssertTrue(window.makeFirstResponder(input))
+    }
+
+    func testAddressResultsLeaveMouseSelectionToTheField() async throws {
+        let window = BrowserMacWindowKind.browser.makeWindow(identifiedBy: UUID())
+        defer { window.close() }
+        let content = try XCTUnwrap(window.contentView)
+        let browser = BrowserStore.hostingPages(.preview)
+        let edit = BrowserAddressEdit()
+        let model = BrowserCommandPaletteModel(
+            browser: browser, space: browser.shownSpace, selectedTabID: browser.shownTab?.id,
+            initialQuery: "https://example.com/path", commands: nil, isSourceAvailable: { _ in true }, dismiss: {})
+        let field = CGRect(x: content.bounds.midX - 180, y: content.bounds.midY - 18, width: 360, height: 36)
+        let host = NSHostingView(
+            rootView: BrowserPlatformCommandPaletteField(
+                model: model, presentation: .droppingFromBar, identifier: "address", focused: true
+            )
+            .frame(width: field.width, height: field.height)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay { BrowserAddressResults(edit: edit, model: model, field: field) }
+            .environment(\.browserAddressEdit, edit))
+        host.frame = content.bounds
+        content.addSubview(host)
+        host.layoutSubtreeIfNeeded()
+        try await waitUntil("the address to take focus") { window.firstResponder is NSTextView }
+        let editor = try XCTUnwrap(window.firstResponder as? NSTextView)
+        let center = editor.convert(CGPoint(x: editor.visibleRect.midX, y: editor.visibleRect.midY), to: content)
+        XCTAssertTrue(host.hitTest(center) === editor)
+        let outside = CGPoint(x: center.x, y: center.y - 100)
+        XCTAssertTrue(host.hitTest(outside) is BrowserPlatformCommandPaletteDismissLayer.ClickView)
+    }
+
+    func testAnOpenAddressFollowsItsPageWithoutListingSuggestions() async throws {
+        let window = BrowserMacWindowKind.browser.makeWindow(identifiedBy: UUID())
+        defer { window.close() }
+        let content = try XCTUnwrap(window.contentView)
+        let browser = BrowserStore.hostingPages(.preview)
+        let model = BrowserCommandPaletteModel(
+            browser: browser, space: browser.shownSpace, selectedTabID: browser.shownTab?.id,
+            initialQuery: "https://example.com/first", commands: nil, isSourceAvailable: { _ in true }, dismiss: {})
+        let host = NSHostingView(
+            rootView: BrowserPlatformCommandPaletteField(
+                model: model, presentation: .droppingFromBar, identifier: "address", focused: true
+            ).environment(\.browserAddressEdit, BrowserAddressEdit()))
+        host.frame = content.bounds
+        content.addSubview(host)
+        host.layoutSubtreeIfNeeded()
+        try await waitUntil("the address to take focus") { window.firstResponder is NSTextView }
+        let editor = try XCTUnwrap(window.firstResponder as? NSTextView)
+
+        let address = "https://example.com/second"
+        model.followAddress(address)
+        await model.waitForPendingResults()
+        XCTAssertEqual(editor.string, address)
+        XCTAssertEqual(model.query, address)
+        XCTAssertEqual(editor.selectedRange(), NSRange(location: 0, length: address.utf16.count))
+        XCTAssertFalse(model.requestedResults)
+
+        // A caret placed in the address stays, with the text it is in, and
+        // Escape then has the page's own address to go back to.
+        let caret = NSRange(location: 8, length: 0)
+        editor.setSelectedRange(caret)
+        let third = "https://example.com/third"
+        model.followAddress(third)
+        XCTAssertEqual(editor.string, address)
+        XCTAssertEqual(editor.selectedRange(), caret)
+        XCTAssertTrue(model.restoreOpeningAddress())
+        XCTAssertEqual(editor.string, third)
     }
 
     func testBackgroundSelectionClearsOnlyItsOwnEditor() throws {
@@ -230,6 +315,30 @@ final class BrowserNativeWindowInputTests: XCTestCase {
         let next = NSApp.nextEvent(matching: .keyDown, until: .distantPast, inMode: .default, dequeue: false)
         XCTAssertNotEqual(next, shortcut)
         XCTAssertNotEqual(next, letter)
+    }
+
+    func testOpeningAddressReplaysTypingBeforeEscape() throws {
+        let window = makeWindow()
+        defer { window.close() }
+        let letter = try XCTUnwrap(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 1,
+                windowNumber: window.windowNumber, context: nil, characters: "a", charactersIgnoringModifiers: "a",
+                isARepeat: false, keyCode: 0))
+        let escape = try XCTUnwrap(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 2,
+                windowNumber: window.windowNumber, context: nil, characters: "\u{1b}",
+                charactersIgnoringModifiers: "\u{1b}",
+                isARepeat: false, keyCode: BrowserShortcutHardwareKeyCode.escape.rawValue))
+        BrowserCommandPaletteTypeahead.hold(in: window)
+        NSApp.sendEvent(letter)
+        NSApp.sendEvent(escape)
+        BrowserCommandPaletteTypeahead.handOver(in: window)
+        let replay = NSApp.nextEvent(matching: .keyDown, until: .distantPast, inMode: .default, dequeue: true)
+        XCTAssertEqual(replay, letter)
+        let next = NSApp.nextEvent(matching: .keyDown, until: .distantPast, inMode: .default, dequeue: true)
+        XCTAssertEqual(next, escape)
     }
 
     private func controlAreas(in view: NSView) -> [BrowserWindowTitleBarControlAreaView] {

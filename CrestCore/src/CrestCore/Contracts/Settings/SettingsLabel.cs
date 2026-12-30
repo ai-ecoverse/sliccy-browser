@@ -578,6 +578,8 @@ public sealed class SettingsLabel {
     public static readonly SettingsLabel Centered = new(name: "centered", text: "Centered");
     public static readonly SettingsLabel AtTheField = new(name: "atTheField", text: "At the Field");
 
+    public static readonly SettingsLabel Left = new(name: "left", text: "Left");
+
     public static IReadOnlyList<SettingsLabel> All { get; } = [
         Instant, Milliseconds, ClearLearnedChoicesQuestion, ClearLearnedChoicesMessage, ClearLearnedChoices,
         Customized, FilterListUpdateFailed, FilterListUpdating, FilterListNotYetUpdated, FilterListUpdateNow,
@@ -606,7 +608,7 @@ public sealed class SettingsLabel {
         SeparateShortcutsWithCommas, ProviderKind, ProviderName, SearchUrl, SuggestionsUrl, Optional, ProviderColor,
         SearchWordsPlaceholder, RemoveProvider, UnlockSpacesToExport,
         ImportedBrowserData, ImportedOneHistoryEntry, ImportedHistoryEntries, AppsAllowed, AppsBlocked,
-        Auto, Centered, AtTheField
+        Auto, Centered, AtTheField, Left
     ];
 
     #endregion

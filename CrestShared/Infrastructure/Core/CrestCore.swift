@@ -81,6 +81,8 @@ final class CrestCore {
     let state = CoreState()
     /// The engines this core hosts pages on, which the composition registers.
     @ObservationIgnored private(set) lazy var engines = Engines(core: self)
+    /// Shows the person the questions the core asks, one at a time in each window.
+    @ObservationIgnored private(set) lazy var questions = BrowserQuestionLine(core: self)
     /// Where the core keeps its library; nil when it keeps everything in
     /// memory.
     let storageDirectory: URL?
@@ -387,6 +389,11 @@ final class CrestCore {
         followers(of: [Change].self).follow(owner) { changes in
             if changes.contains(where: question.isRefreshed(by:)) { refresh() }
         }
+    }
+
+    /// Starts showing the questions the core asks the person in its windows.
+    func showQuestions() {
+        _ = questions
     }
 
     /// Shows `host` each question the core asks the person and closes each

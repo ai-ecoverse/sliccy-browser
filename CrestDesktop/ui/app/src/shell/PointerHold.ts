@@ -18,6 +18,9 @@ export class PointerHold {
     /** Keeps the floating sidebar visible while an extension's popup is open. */
     public static readonly extensionPopup = new PointerHold();
 
+    /** Keeps the bar or floating sidebar visible while a piece's popover hangs from it. */
+    public static readonly pieceFlyout = new PointerHold();
+
     // #endregion
 
     // #region Variables

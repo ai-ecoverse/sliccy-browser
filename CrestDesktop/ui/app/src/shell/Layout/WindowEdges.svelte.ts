@@ -3,6 +3,7 @@ import { LayoutEdge } from "@crest/contracts";
 import type { WindowPalette } from "../../palette/WindowPalette.svelte";
 import type { Session } from "../../Session";
 import type { MenuLayer } from "../ContextMenu/MenuLayer.svelte";
+import { PointerHold } from "../PointerHold";
 import { WindowPrompts } from "../prompts/WindowPrompts.svelte";
 import type { WindowAppMenu } from "../WindowAppMenu.svelte";
 import type { WindowSpaceState } from "../WindowSpaceState.svelte";
@@ -90,7 +91,7 @@ export class WindowEdges {
                 return isNeeded();
             },
             get showsMenu() {
-                return menuLayer.isOpen || appMenu.isOpen;
+                return menuLayer.isOpen || appMenu.isOpen || PointerHold.pieceFlyout.isHeld;
             },
         });
     }

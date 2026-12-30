@@ -6,7 +6,7 @@ import Foundation
 /// Fitting takes the largest step of the Space icon scale, from the usual
 /// size down to `fittingFloor`, at which every Space lies side by side across
 /// the strip, and never draws them larger than usual. Below the floor the
-/// strip scrolls with its overflow arrows instead of shrinking further.
+/// strip scrolls, its ends fading, instead of shrinking further.
 /// Fitting moves in the slider's own steps, so a live sidebar resize redraws
 /// the crests only as the strip crosses one, not on every frame.
 extension SpaceIconSizing {

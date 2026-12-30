@@ -17,6 +17,8 @@ Peek and Quick Window are transient browsing surfaces. Both use a real Crest Spa
 
 Peek opens a link above the source page. Close it to return immediately, or choose the primary action to promote it into a full tab. **Command-W** closes an open Peek and **Command-O** promotes it.
 
+To keep a Peek for later and stay on the page you're reading, open it in the background. On Mac, **Command-click** or middle-click **Open In**, as you would a link; it says **Open in Background** while you hold the key. With **Switch to tabs opened from links** on, it opens in front instead. On iPhone and iPad, touch and hold **Open In** until it says **Open in Background**, then let go.
+
 In **Settings → Links**, you can automatically open cross-site links from pinned and saved tabs in Peek. You can also choose whether **Option-click**, **Command-click** or **Shift-click** explicitly opens Peek. **Command-click** opens the link in a new tab, or **Option-click** when Command opens Peek.
 
 Peek stays attached to its source tab when you open another tab or switch Spaces. Return to the source tab to continue in its Peek. If the source is one card in Split View, promotion and page commands follow that focused card.
@@ -29,7 +31,7 @@ Choose this behavior in **Settings → Links → Drag links to Peek**. Hold **Op
 
 On Mac, Peek dims only the page behind it by default. Turn off **Settings → Links → Dim the page behind Peek** to keep that page at full brightness. **Peek size** sets how much of the window Peek uses, and **Test Peek** opens a sample to try it.
 
-On iPhone and iPad, touch and hold a link to open it in Peek, which grows from the link. Peek's **…** offers **Open in New Tab**, **Copy Link**, **Share…** and **Download Linked File**. Touch and hold an image for image actions such as saving it.
+On iPhone and iPad, touch and hold a link to open it in Peek, which grows from the link. Peek's **…** offers **Open in Background**, **Open in New Tab**, **Copy Link**, **Share…** and **Download Linked File**. Touch and hold an image for image actions such as saving it.
 
 ## Quick Window
 

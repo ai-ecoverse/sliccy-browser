@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "edit-address-in-place",
+      "category": "improved",
+      "message": "Edit addresses directly in the top bar, with suggestions below. Choose Centered or Left in the Layout Builder. Thanks to Alex Bondarevskyi (@Alex-Bond).",
+      "platforms": ["mac", "windows", "linux"]
+    }
+  ]
+}

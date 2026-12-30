@@ -12,7 +12,7 @@
 # in use.
 # BUILD_NUMBER and the App Store Connect API key's ASC_KEY_ID, ASC_ISSUER_ID and
 # ASC_KEY_PATH work as in build-ios.sh. The package's identity, build number,
-# sandbox and signatures are checked before it is uploaded. SYMBOLS_FOLDER names
+# sandbox with its one exception, and signatures are checked before it is uploaded. SYMBOLS_FOLDER names
 # a folder that gets the build's debug symbols, which crash reports need and
 # App Store Connect never sees (README.md says how to use them). The build
 # products are deleted afterwards. Never open the app it builds: it has the
@@ -80,6 +80,12 @@ entitlement() { /usr/libexec/PlistBuddy -c "Print :$1" "$work/entitlements.plist
 [[ "$(entitlement com.apple.developer.team-identifier)" == "$team" ]] \
   || fail "The app doesn't name its team, so Sliccy would refuse it."
 [[ "$(entitlement com.apple.security.app-sandbox)" == true ]] || fail "The app is not sandboxed."
+# App Review gets a reason for each exception from the sandbox, and this is the
+# one the app asks for.
+exceptions="$(plutil -convert json -o - "$work/entitlements.plist" \
+  | jq -cS 'with_entries(select(.key | contains("temporary-exception")))')"
+[[ "$exceptions" == '{"com.apple.security.temporary-exception.mach-lookup.global-name":["com.apple.Safari.SafeBrowsing.Service"]}' ]] \
+  || fail "The app's exceptions from the sandbox are not the one for Safe Browsing: $exceptions"
 [[ "$(entitlement com.apple.security.get-task-allow || true)" != true ]] || fail "The app lets debuggers in."
 [[ "$(entitlement com.apple.developer.icloud-container-environment)" == Production ]] \
   || fail "The app doesn't use the production iCloud container."

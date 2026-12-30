@@ -1,3 +1,5 @@
+import { DesignLayout } from "@crest/contracts";
+
 import type { SpacePager } from "./SpacePager";
 import type { SpacePickerMetrics } from "./SpacePickerMetrics";
 
@@ -11,10 +13,10 @@ export interface PickerFrame {
     readonly height: number;
 }
 
-/** The first Space concealed by the lane in each direction. */
+/** How far the lane fades at each end: as much as lies hidden past it, up to the whole fade. */
 export interface PickerEdges {
-    readonly previous: number | null;
-    readonly next: number | null;
+    readonly previous: number;
+    readonly next: number;
 }
 
 // #endregion
@@ -89,21 +91,12 @@ export class SpacePickerTrack {
 
     // #region Actions - Overflow
 
-    /** Reads the hidden Spaces on the edges of the viewport. */
+    /** Reads how far each end of the lane fades where it has scrolled to. */
     public overflowEdges(lane: HTMLElement): PickerEdges {
         const left = lane.scrollLeft;
-        const right = left + lane.clientWidth;
-        return {
-            previous: left > 0.5 ? this.indexAt(left) : null,
-            next: right < lane.scrollWidth - 0.5 ? this.indexAt(right) : null,
-        };
-    }
-
-    private indexAt(x: number): number {
-        return Math.min(
-            this.count - 1,
-            Math.max(0, Math.floor((x - this.offset - this.metrics.trackPadding) / this.metrics.segmentWidth)),
-        );
+        const hidden = lane.scrollWidth - lane.clientWidth - left;
+        const fade = DesignLayout.spaceSwitcherFade.points;
+        return { previous: Math.min(fade, Math.max(0, left)), next: Math.min(fade, Math.max(0, hidden)) };
     }
 
     // #endregion

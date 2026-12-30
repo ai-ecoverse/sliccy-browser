@@ -31,6 +31,9 @@ internal sealed class CaptionWindowButtons : WindowButtonsRule {
 
     public override bool HasTitleBar => true;
 
+    /// The window moves only by what Crest says it does.
+    public override bool MovesWindowByTop => false;
+
     #endregion
 
     #region Actions - Checking

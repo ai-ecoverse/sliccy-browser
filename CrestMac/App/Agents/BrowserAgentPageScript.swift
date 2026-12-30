@@ -73,8 +73,11 @@ struct BrowserAgentPageScript {
             };
             const hidden = (node) => {
               if (node.getAttribute("aria-hidden") === "true" || property(node, "hidden")) return true;
-              if (node.checkVisibility) return !node.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
               const style = getComputedStyle(node);
+              // A display: contents wrapper has no box of its own, so only the visibility it
+              // passes down hides what it holds.
+              if (style.display === "contents") return style.visibility !== "visible";
+              if (node.checkVisibility) return !node.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
               return style.display === "none" || style.visibility === "hidden";
             };
             const uidOf = (node) => {
@@ -120,6 +123,8 @@ struct BrowserAgentPageScript {
                 if (child.nodeType !== Node.ELEMENT_NODE) continue;
                 if (["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "SVG", "HEAD", "META", "LINK"].includes(child.tagName.toUpperCase())) continue;
                 if (hidden(child)) continue;
+                // A slot the page has filled shows that, never its own default words.
+                if (child.tagName === "SLOT" && child.assignedNodes().length) continue;
                 const role = roleOf(child);
                 if (role && (interactive.has(role) || landmarks.has(role))) {
                   emit(depth, describe(child, role));
@@ -149,8 +154,19 @@ struct BrowserAgentPageScript {
             source: state + """
                 const target = element(\(json(uid)));
                 if (!target) return { error: "unknown" };
-                target.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
-                const box = target.getBoundingClientRect();
+                // A display: contents element has no box of its own, so it is where the first
+                // thing it holds is.
+                const boxless = getComputedStyle(target).display === "contents";
+                const shown = boxless
+                  ? [...target.querySelectorAll("*")].find((node) => node.getClientRects().length) ?? target.parentElement
+                  : target;
+                shown?.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+                const held = document.createRange();
+                held.selectNodeContents(target);
+                const box = boxless
+                  ? [...held.getClientRects()].find((rect) => rect.width && rect.height)
+                  : target.getBoundingClientRect();
+                if (!box) return { error: "unknown" };
                 return { x: box.left + box.width / 2, y: box.top + box.height / 2, left: box.left, top: box.top,
                   width: box.width, height: box.height, viewportWidth: innerWidth, viewportHeight: innerHeight,
                   tag: target.tagName.toLowerCase(), editable: target.isContentEditable || ["INPUT", "TEXTAREA"].includes(target.tagName),

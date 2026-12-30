@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-close-shows-waiting-question",
+      "category": "fixed",
+      "message": "Closing a window while another one asks whether to leave a page brings that question to the front.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

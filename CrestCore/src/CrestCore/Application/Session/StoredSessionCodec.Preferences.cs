@@ -177,7 +177,8 @@ internal static partial class StoredSessionCodec {
             TolerantFlag(value[Key.HidesNowPlaying]) ?? defaults.HidesNowPlaying,
             NewTabPosition.Named(TolerantText(value[Key.LinkTabPosition])),
             TolerantFlag(value[Key.PausesVideoOnPictureInPictureClose]) ?? defaults.PausesVideoOnPictureInPictureClose,
-            TolerantFlag(value[Key.ReopensLoadedTabs]) ?? defaults.ReopensLoadedTabs);
+            TolerantFlag(value[Key.ReopensLoadedTabs]) ?? defaults.ReopensLoadedTabs,
+            TolerantFlag(value[Key.OpensReleaseNotesAfterUpdate]) ?? defaults.OpensReleaseNotesAfterUpdate);
     }
 
     /// The app-wide preferences. Store newer optional preferences only when
@@ -211,6 +212,7 @@ internal static partial class StoredSessionCodec {
         Put(value, Key.LinkTabPosition, preferences.LinkTabPosition?.Name);
         if (!preferences.PausesVideoOnPictureInPictureClose) value[Key.PausesVideoOnPictureInPictureClose] = false;
         if (!preferences.ReopensLoadedTabs) value[Key.ReopensLoadedTabs] = false;
+        if (!preferences.OpensReleaseNotesAfterUpdate) value[Key.OpensReleaseNotesAfterUpdate] = false;
         return value;
     }
 

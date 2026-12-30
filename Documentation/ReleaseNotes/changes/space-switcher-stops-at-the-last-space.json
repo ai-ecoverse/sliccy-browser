@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "space-switcher-stops-at-the-last-space",
+      "category": "fixed",
+      "message": "Dragging a Space to the end of the Space switcher no longer scrolls past the last Space.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "space-switcher-wheel-glides",
+      "category": "improved",
+      "message": "The Space switcher glides when you turn the mouse wheel over it.",
+      "platforms": ["windows"]
+    }
+  ]
+}

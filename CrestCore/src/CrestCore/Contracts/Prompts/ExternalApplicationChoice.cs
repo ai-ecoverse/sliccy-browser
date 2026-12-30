@@ -15,8 +15,12 @@ public sealed class ExternalApplicationChoice {
     #region Variables
 
     public string Name { get; }
-    internal bool Grants { get; }
-    internal bool Remembers { get; }
+
+    /// Whether the other app opens.
+    public bool Grants { get; }
+
+    /// Whether the site's later links to that app open without asking.
+    public bool Remembers { get; }
 
     #endregion
 

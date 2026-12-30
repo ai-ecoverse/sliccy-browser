@@ -50,7 +50,6 @@ final class MobileBrowserPageStore:
     /// copied link.
     let notices = BrowserNotices()
     let downloadCenter: BrowserDownloadCenter
-    let downloadRiskConfirmation: MobileDownloadRiskConfirmationCoordinator
     /// The answers to the core's questions about this mode's downloads, which
     /// a store made on its own keeps while it lives.
     @ObservationIgnored private let downloadPrompts: BrowserDownloadPrompts
@@ -59,7 +58,6 @@ final class MobileBrowserPageStore:
     /// profile.
     @ObservationIgnored let serverTrustOverrides = BrowserServerTrustOverrideStore()
     @ObservationIgnored let mediaSessionStore: BrowserMediaSessionStore?
-    @ObservationIgnored let linkDestinationHost: BrowserLinkDestinationHost
     @ObservationIgnored private let openModifiedLink: ModifiedLinkOpener
     /// Shows the Peeks this scene's pages open, or nil where they open none.
     @ObservationIgnored private let transientBrowsing: BrowserTransientBrowsingCoordinator?
@@ -91,7 +89,6 @@ final class MobileBrowserPageStore:
             @escaping HTTPAuthenticationCredentialSaver = { _, _ in },
         tabStateArchive: (any BrowserTabStateArchiving)? = nil,
         tabPictureArchive: (any BrowserTabPictureArchiving)? = nil,
-        linkDestinationHost: BrowserLinkDestinationHost = .unavailable,
         openModifiedLink: @escaping ModifiedLinkOpener = { _, _, _ in nil },
         transientBrowsing: BrowserTransientBrowsingCoordinator? = nil,
         windowAnchor: MobileWindowAnchor? = nil
@@ -110,7 +107,6 @@ final class MobileBrowserPageStore:
         self.permissionCenter = permissionCenter
         self.loadHTTPAuthenticationCredential = loadHTTPAuthenticationCredential
         self.saveHTTPAuthenticationCredential = saveHTTPAuthenticationCredential
-        self.linkDestinationHost = linkDestinationHost
         self.openModifiedLink = openModifiedLink
         self.transientBrowsing = transientBrowsing
         self.windowAnchor = windowAnchor
@@ -123,7 +119,7 @@ final class MobileBrowserPageStore:
                 workspaceKind: workspaceKind,
                 permissionCenter: permissionCenter
             )
-        downloadRiskConfirmation = downloads.riskConfirmation
+        if let windowAnchor { browser.core.questions.show(questionsOf: browser.windowID, in: windowAnchor) }
         downloadCenter = downloads.center
         downloadPrompts = downloads.prompts
         contentBlocking = BrowserContentBlockingController(rules: browser.core.engines.webKit?.contentRules)
@@ -138,15 +134,15 @@ final class MobileBrowserPageStore:
         followPutAwayPages()
     }
 
-    /// A standard window's store: its pages' saved sign-ins, link destinations
-    /// and modified clicks go through `browser`, and `transientBrowsing` shows
+    /// A standard window's store: its pages' saved sign-ins and modified clicks
+    /// go through `browser`, and `transientBrowsing` shows
     /// their Peeks.
     convenience init(
         window browser: BrowserStore, usesEphemeralWebsiteDataStores: Bool,
         permissionCenter: BrowserSitePermissionCenter, mediaSessionStore: BrowserMediaSessionStore?,
         downloads: MobileBrowserDownloads?, tabStateArchive: (any BrowserTabStateArchiving)?,
         tabPictureArchive: (any BrowserTabPictureArchiving)?,
-        spaceAccess: BrowserSpaceAccessController, transientBrowsing: BrowserTransientBrowsingCoordinator,
+        transientBrowsing: BrowserTransientBrowsingCoordinator,
         windowAnchor: MobileWindowAnchor? = nil
     ) {
         self.init(
@@ -161,7 +157,6 @@ final class MobileBrowserPageStore:
                     protectionSpace: request.protectionSpace, in: spaceID, replacing: request.replacing)
             },
             tabStateArchive: tabStateArchive, tabPictureArchive: tabPictureArchive,
-            linkDestinationHost: BrowserLinkDestinationHost(browser: browser, spaceAccess: spaceAccess),
             openModifiedLink: { url, spaceID, selecting in
                 browser.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
@@ -500,7 +495,6 @@ final class MobileBrowserPageStore:
             saveHTTPAuthenticationCredential: { [saveHTTPAuthenticationCredential] request in
                 try await saveHTTPAuthenticationCredential(request, space.id)
             },
-            linkDestinationHost: linkDestinationHost,
             openModifiedLink: openModifiedLink,
             transientBrowsing: transientBrowsing,
             windowAnchor: windowAnchor
@@ -509,6 +503,8 @@ final class MobileBrowserPageStore:
         return page
     }
 
+    /// Moves a Peek's or Quick Window's live page into `tabID`, and brings the
+    /// tab forward when the core shows it in this window.
     @discardableResult
     func adoptTransientPage(
         _ lease: MobileBrowserTransientPageLease,
@@ -520,7 +516,7 @@ final class MobileBrowserPageStore:
         else { return false }
         page.adopt(tabID: tabID, tab: BrowserPageTab(tab, images: browser.core.state.favicons))
         host.retain(page, for: tabID)
-        activate(page)
+        if browser.shownTab?.id == tabID { activate(page) }
         return true
     }
 

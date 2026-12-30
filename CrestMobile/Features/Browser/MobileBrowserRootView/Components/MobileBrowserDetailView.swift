@@ -1,6 +1,19 @@
 import SwiftUI
 
 struct MobileBrowserDetailView: View {
+    // MARK: - Types
+
+    /// Where the compact bar's Tabs button lies, in global coordinates.
+    struct TabsButtonFrame: PreferenceKey {
+        static let defaultValue: CGRect? = nil
+
+        static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) {
+            value = value ?? nextValue()
+        }
+    }
+
+    // MARK: - Variables
+
     let browser: BrowserStore
     let pages: MobileBrowserPageStore
     let spaceAccess: BrowserSpaceAccessController
@@ -93,6 +106,7 @@ struct MobileBrowserDetailView: View {
     @State private var credentialBandShows = false
     /// Whether Site Controls show from the compact bar.
     @State private var siteControlsShow = false
+    @State private var tabsButtonFrame: CGRect?
     /// The software keyboard as the system last showed it.
     @State private var keyboard = MobileSoftwareKeyboard.hidden
     /// The namespace in which the command palette grows out of the compact
@@ -146,6 +160,9 @@ struct MobileBrowserDetailView: View {
                     browser: browser, pages: pages, coordinator: transientBrowsing,
                     spaceAccess: spaceAccess, didPromote: didPromoteTransientPage
                 )
+                // The Tabs button stands for every tab, so a card kept in the
+                // background closes towards it.
+                .environment(\.mobileBackgroundTabLandingFrame) { _, _ in tabsButtonFrame }
                 // An edge to edge page runs on behind the status bar and under
                 // the toolbars, so what dims it does too, while the card keeps
                 // clear of them.
@@ -199,6 +216,7 @@ struct MobileBrowserDetailView: View {
             }
         }
         .onPreferenceChange(MobileSiteControlsHoldsSidebarKey.self) { siteControlsShow = $0 }
+        .onPreferenceChange(TabsButtonFrame.self) { tabsButtonFrame = $0 }
         .overlayPreferenceValue(MobileCompactCommandPaletteLayer.FieldAnchor.self) { anchor in
             if isCompact, let paletteMode {
                 if isCompactPaletteShown, controlPlacement.pageRunsUnderToolbar || side != nil {

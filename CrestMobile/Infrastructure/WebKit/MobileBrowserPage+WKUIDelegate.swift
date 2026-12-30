@@ -40,36 +40,27 @@ extension MobileBrowserPage: WKUIDelegate {
         in webView: WKWebView,
         completionHandler: @escaping @MainActor (UIContextMenuConfiguration?) -> Void
     ) {
-        guard webView === self.webView,
-            let context = linkNavigationContext,
-            let url = elementInfo.linkURL,
-            ExternalWebLink.accepts(url),
-            let window = webView.window
+        guard webView === self.webView, let url = elementInfo.linkURL, let window = webView.window,
+            !linkMenuRows(for: url).isEmpty
         else {
             // WebKit supplies image and detected-data previews and their actions.
             completionHandler(nil)
             return
         }
-        let source = BrowserTabRuntimeAssignment(
-            tabID: context.tabID, spaceID: context.spaceID, profileID: context.assignment.profileID
-        )
         let generation = committedNavigationCount
         let isCurrent: () -> Bool = { [weak self, weak window] in
             guard let self, let window else { return false }
-            return self.webView.window === window
-                && self.committedNavigationCount == generation
-                && self.linkNavigationContext?.tabID == source.tabID
-                && self.linkNavigationContext?.assignment
-                    == BrowserSpaceRuntimeAssignment(spaceID: source.spaceID, profileID: source.profileID)
-                && self.linkDestinationHost.browser?.shownTab?.id == source.tabID
-                && self.linkDestinationHost.canOpenLink(from: source)
+            return self.webView.window === window && committedNavigationCount == generation
+                && !linkMenuRows(for: url).isEmpty
         }
-        let open: (BrowserSpaceRuntimeAssignment) -> Void = { [weak self] destination in
-            guard isCurrent(), let self else { return }
-            self.linkDestinationHost.openLink(url, from: source, in: destination)
+        let choose: (MenuChoice) -> Void = { [weak self] choice in
+            guard isCurrent() else { return }
+            self?.choose(choice)
         }
-        let currentSpace = BrowserSpaceRuntimeAssignment(spaceID: source.spaceID, profileID: source.profileID)
-        contextMenuPreviewCommit = { open(currentSpace) }
+        // Tapping the preview opens the link as its first row does.
+        let opening = PageContentMenuChoice(
+            pageID: corePage.id, linkURL: url.absoluteString, selectionText: nil, action: .currentSpace)
+        contextMenuPreviewCommit = { choose(.pageContentMenuChoice(opening)) }
         completionHandler(
             UIContextMenuConfiguration(
                 identifier: nil,
@@ -82,35 +73,16 @@ extension MobileBrowserPage: WKUIDelegate {
             ) { [weak self] suggested in
                 // The press opened Peek while WebKit was preparing its menu.
                 if self?.linkPeekPressCoordinator.phase == .committed { return UIMenu(children: []) }
-                guard let self, isCurrent(),
-                    let space = linkDestinationHost.browser?.spaceModel(source.spaceID)
-                else { return UIMenu(children: suggested) }
-                @MainActor func icon(for space: SpaceModel) -> UIImage? {
-                    let renderer = ImageRenderer(content: BrowserSpaceIdentityIcon(space: space))
-                    renderer.scale = window.traitCollection.displayScale
-                    return renderer.uiImage?.withRenderingMode(.alwaysOriginal)
-                }
-                let current = UIAction(
-                    title: String(localized: "Open in Current Space"), image: icon(for: space)
-                ) { _ in
-                    open(currentSpace)
-                }
-                var actions: [UIMenuElement] = [current]
-                let spaces = linkDestinationHost.otherSpaces(from: source)
-                if !spaces.isEmpty {
-                    actions.append(
-                        UIMenu(
-                            title: String(localized: "Open in Other Space"),
-                            image: UIImage(systemName: "square.stack"),
-                            children: spaces.map { space in
-                                UIAction(title: space.settings.name, image: icon(for: space)) { _ in
-                                    open(BrowserSpaceRuntimeAssignment(space: space))
-                                }
-                            }
-                        ))
-                }
-                return UIMenu(children: [UIMenu(options: .displayInline, children: actions)] + suggested)
+                guard let self, isCurrent() else { return UIMenu(children: suggested) }
+                let rows = CoreUIKitMenu(
+                    rows: linkMenuRows(for: url), displayScale: window.traitCollection.displayScale, choose: choose)
+                return UIMenu(children: [UIMenu(options: .displayInline, children: rows.elements())] + suggested)
             })
+    }
+
+    /// Crest's rows for the link to `url`, as the core offers them now.
+    private func linkMenuRows(for url: URL) -> [MenuRow] {
+        contentMenu(link: url)?.leading ?? []
     }
 
     /// WebKit asked for a held link's menu before the press opened Peek, as
@@ -180,6 +152,7 @@ extension MobileBrowserPage: WKUIDelegate {
         completionHandler: @escaping @MainActor @Sendable (Bool) -> Void
     ) {
         let engine = webKitEngine
+        if engine?.hasAgreedToLeave == true { return completionHandler(true) }
         engine?.beforeUnloadPanelWillAppear()
         askScriptDialog(.beforeUnload, message: message, defaultText: nil, frame: frame) { [weak self] leaving, _ in
             completionHandler(leaving)

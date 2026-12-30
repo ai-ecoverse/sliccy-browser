@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// A stable-height scroll lane with explicit controls for mouse-only scrolling.
+/// A stable-height scroll lane as wide as its room, fading at an end that
+/// Spaces lie hidden past.
 struct BrowserSpaceSwitcherCompactPicker: View {
     // MARK: - Variables
 
@@ -9,7 +10,8 @@ struct BrowserSpaceSwitcherCompactPicker: View {
     var reorderState: BrowserSidebarReorderState? = nil
     let metrics: BrowserSpacePickerMetrics
     let selectSpace: (UUID) -> Void
-    let allocation: BrowserSpaceSwitcherCompactAllocation
+    /// How wide the lane is.
+    let width: CGFloat
     /// The picker's style, before its corners take the tabs' radius.
     var style: CrestSpaceIconPickerStyle = .compact
     /// The selected Space's look as the sidebar the picker lies on draws it,
@@ -17,16 +19,17 @@ struct BrowserSpaceSwitcherCompactPicker: View {
     var sidebarLook: PaintedLook? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.self) private var environment
     @Environment(\.spacePagerPresentation) private var spacePagerPresentation
     @Environment(\.spacePickerStandsOverList) private var standsOverList
     private let appearance = BrowserDeviceAppearanceStore.shared
-    /// Which Spaces the lane hides at each end, as SwiftUI last heard.
+    /// How far the lane fades at each end, as SwiftUI last heard.
     @State private var scrolledOverflow = BrowserSpacePickerOverflow()
     @State private var lane = SpacePickerLane()
     @State private var viewport = CGRect.zero
 
-    /// Which Spaces the lane hides at each end, for the arrows there.
+    /// How far the lane fades at each end.
     private var overflow: BrowserSpacePickerOverflow { lane.overflow ?? scrolledOverflow }
 
     /// The picker's style with corners as round as the tabs' and pins'.
@@ -38,26 +41,17 @@ struct BrowserSpaceSwitcherCompactPicker: View {
 
     var body: some View {
         ScrollViewReader { reader in
-            HStack(spacing: 0) {
-                if allocation.usesOverflow {
-                    overflowButton(forward: false, reader: reader)
+            track
+                .task(id: selectedSpaceID) {
+                    await Task.yield()
+                    revealSelection(reader, animated: true)
                 }
-                track
-                if allocation.usesOverflow {
-                    overflowButton(forward: true, reader: reader)
+                .onChange(of: width) {
+                    revealSelection(reader, animated: false)
                 }
-            }
-            .frame(width: allocation.pickerViewportWidth)
-            .task(id: selectedSpaceID) {
-                await Task.yield()
-                revealSelection(reader, animated: true)
-            }
-            .onChange(of: allocation.pickerViewportWidth) {
-                revealSelection(reader, animated: false)
-            }
-            .onChange(of: spaces.map(\.id)) {
-                revealSelection(reader, animated: false)
-            }
+                .onChange(of: spaces.map(\.id)) {
+                    revealSelection(reader, animated: false)
+                }
         }
         .accessibilitySortPriority(BrowserSpaceSwitcherLayout.pickerAccessibilityPriority)
     }
@@ -92,14 +86,14 @@ struct BrowserSpaceSwitcherCompactPicker: View {
                     BrowserSpacePickerIcon(space: space, metrics: metrics, dots: dots, symbolColor: overrides[space.id])
                 }
             }
-            .frame(minWidth: allocation.scrollViewportWidth, alignment: .center)
+            .frame(minWidth: width, alignment: .center)
         }
         .environment(\.spacePickerLane, lane)
-        // `.hidden` still reserves a legacy scrollbar on macOS. The flanking
-        // buttons provide scrolling without requiring a horizontal gesture.
+        // `.hidden` still reserves a legacy scrollbar on macOS.
         .scrollIndicators(.never)
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-        .frame(width: allocation.scrollViewportWidth, height: style.trackHeight)
+        .frame(width: width, height: style.trackHeight)
+        .mask { endFades }
         .clipShape(CrestSpaceIconPickerShape(style: style))
         .background {
             if standsOverList {
@@ -114,8 +108,7 @@ struct BrowserSpaceSwitcherCompactPicker: View {
         .onScrollGeometryChange(for: BrowserSpacePickerOverflow.self) { geometry in
             BrowserSpacePickerOverflow(
                 visibleRect: geometry.visibleRect,
-                contentWidth: geometry.contentSize.width,
-                spaceCount: spaces.count, segmentWidth: segmentWidth, style: style
+                contentWidth: geometry.contentSize.width
             )
         } action: { _, value in
             scrolledOverflow = value
@@ -153,42 +146,31 @@ struct BrowserSpaceSwitcherCompactPicker: View {
             })
     }
 
-    private func overflowButton(forward: Bool, reader: ScrollViewProxy) -> some View {
-        let targetIndex = forward ? overflow.nextIndex : overflow.previousIndex
-        let title: LocalizedStringResource = forward ? "Show Next Spaces" : "Show Previous Spaces"
-        return Button {
-            guard let targetIndex, spaces.indices.contains(targetIndex) else { return }
-            if let mover = lane.mover {
-                mover.bring(targetIndex, to: forward ? .leading : .trailing, animation: scrollAnimation)
-                return
-            }
-            withAnimation(scrollAnimation) {
-                reader.scrollTo(spaces[targetIndex].id, anchor: forward ? .leading : .trailing)
-            }
-        } label: {
-            Image(systemName: forward ? "chevron.forward" : "chevron.backward")
-                .font(.caption.weight(.semibold))
-                .frame(
-                    width: style.overflowButtonWidth,
-                    height: style.height
-                )
-                .contentShape(.rect)
-                // The sidebar's own ink reaches the arrow, so the button
-                // style leaves it as strong where it does nothing.
-                .opacity(targetIndex == nil ? CrestOpacity.disabledGlyph : 1)
-        }
-        .buttonStyle(.borderless)
-        .disabled(targetIndex == nil)
-        .accessibilityLabel(Text(title))
-        .help(Text(title))
-        .accessibilityIdentifier(forward ? "space-picker-next" : "space-picker-previous")
+    /// Fades the track out at an end that Spaces lie hidden past, and shows
+    /// all of it otherwise. A gradient runs from left to right whichever way
+    /// the Spaces do.
+    private var endFades: some View {
+        let runsLeftToRight = layoutDirection == .leftToRight
+        let left = runsLeftToRight ? overflow.previousFade : overflow.nextFade
+        let right = runsLeftToRight ? overflow.nextFade : overflow.previousFade
+        let length = max(1, width)
+        return LinearGradient(
+            stops: [
+                .init(color: .black.opacity(left > 0 ? 0 : 1), location: 0),
+                .init(color: .black, location: min(0.5, left / length)),
+                .init(color: .black, location: 1 - min(0.5, right / length)),
+                .init(color: .black.opacity(right > 0 ? 0 : 1), location: 1),
+            ], startPoint: UnitPoint(x: 0, y: 0.5), endPoint: UnitPoint(x: 1, y: 0.5)
+        )
+        .environment(\.layoutDirection, .leftToRight)
+        .animation(CrestMotion.styleChange.unlessReducingMotion(reduceMotion), value: overflow)
     }
 
     private var segmentWidth: CGFloat {
         guard style.fillsSegments, !spaces.isEmpty else { return style.minimumSegmentWidth }
         return max(
             style.minimumSegmentWidth,
-            (allocation.scrollViewportWidth - 2 * style.trackPadding) / CGFloat(style.perRow(of: spaces.count)))
+            (width - 2 * style.trackPadding) / CGFloat(style.perRow(of: spaces.count)))
     }
 
     private var scrollAnimation: Animation? {

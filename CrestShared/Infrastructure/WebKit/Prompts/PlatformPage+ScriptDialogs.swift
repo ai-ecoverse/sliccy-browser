@@ -11,10 +11,11 @@ extension BrowserPlatformPage {
         _ kind: JavaScriptDialogKind, message: String, defaultText: String?, frame: WKFrameInfo,
         answer: @escaping @MainActor (Bool, String?) -> Void
     ) {
-        if let webView = webKitView, WebKitDevToolsDocument.answersDialogs(in: webView) {
+        if let webView = webKitView, WebKitDevToolsDocument.answers(kind, in: webView) {
             Task { @MainActor in
                 let reply = await WebKitDevToolsDocument.askClient(
-                    type: String(describing: kind), message: message, defaultText: defaultText, in: webView)
+                    type: String(describing: kind), message: message, defaultText: defaultText, frame: frame,
+                    in: webView)
                 answer(reply.accepted, reply.text)
             }
             return

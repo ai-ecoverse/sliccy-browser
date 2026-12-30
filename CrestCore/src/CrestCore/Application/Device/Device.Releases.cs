@@ -1,10 +1,13 @@
+using CrestCore.Contracts;
+
 namespace CrestCore.Application;
 
 /// The release this device launched last, which the device store keeps, and
 /// the release whose notes a launch that follows an update shows in the first
 /// window that asks. A device that has not completed setup shows none, and
-/// neither does a launch of the same or an earlier release, nor a platform
-/// whose store says what changed (`UpdateRules.OpensReleaseNotesAfterUpdate`).
+/// neither does a launch of the same or an earlier release, a platform whose
+/// store says what changed (`UpdateRules.OpensReleaseNotesAfterUpdate`), or a
+/// person who turned them off (`AppPreferences.OpensReleaseNotesAfterUpdate`).
 internal sealed partial class Device {
     #region Variables
 
@@ -13,13 +16,6 @@ internal sealed partial class Device {
     private string? launchedRelease;
     /// The release whose notes this launch shows, until a window takes them.
     private string? releaseNotesDue;
-
-    /// The notes waiting to open, which a failed tab creation leaves pending.
-    internal string? PendingReleaseNotes {
-        get {
-            lock (gate) return releaseNotesDue;
-        }
-    }
 
     #endregion
 
@@ -44,9 +40,22 @@ internal sealed partial class Device {
         }
     }
 
+    /// The release whose notes this launch still has to show, which a failed
+    /// tab creation leaves pending. The choice is read here, once a window is
+    /// open and the saved preferences are too, and notes the person turned off
+    /// stay gone for this launch.
+    internal string? PendingReleaseNotes() {
+        bool wanted = (PersistentPreferences() ?? AppPreferences.Default).OpensReleaseNotesAfterUpdate;
+        lock (gate) {
+            if (!wanted) releaseNotesDue = null;
+            return releaseNotesDue;
+        }
+    }
+
     /// The release whose notes this launch shows, for the first window that
-    /// asks; null for every other one, and when no notes are due.
+    /// asks; null for every other one, and when no notes are due or wanted.
     internal string? TakeReleaseNotes() {
+        if (PendingReleaseNotes() is null) return null;
         lock (gate) {
             var due = releaseNotesDue;
             releaseNotesDue = null;

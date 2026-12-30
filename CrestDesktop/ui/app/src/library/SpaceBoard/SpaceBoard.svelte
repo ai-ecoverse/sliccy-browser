@@ -57,6 +57,9 @@
                 get windowRoot() {
                     return host.layout.windowRoot;
                 },
+                get pageFillsScreen() {
+                    return host.layout.fullscreen.active;
+                },
                 get menus() {
                     return host.menus;
                 },

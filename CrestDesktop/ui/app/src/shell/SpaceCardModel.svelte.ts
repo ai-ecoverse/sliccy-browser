@@ -5,7 +5,6 @@ import {
     PagePhase,
     PagePresentation,
     type PageState,
-    RestoreTabPage,
     type ShortcutBinding,
     type SpaceState,
     type TabState,
@@ -49,13 +48,6 @@ export interface CardHost {
     readonly infoBars: WindowInfoBars;
     readonly pictures: TabPictures;
     readonly pagePlacement: WindowPagePlacement;
-    /** The tabs whose pages are being opened. */
-    readonly opening: Set<string>;
-    /** The Space the window is entering, which opens no remembered page until it shows a Start Page. */
-    readonly entering: { readonly current: string | null };
-    /** Whether a tab is taking a Peek's page, which no card opens another page for meanwhile. */
-    readonly adopting: { readonly current: boolean };
-    readonly entries: number;
     /** The window's command owner, which also hosts a Start Page's palette. */
     readonly commands: WindowCommands;
     readonly bindings: readonly ShortcutBinding[];
@@ -85,8 +77,8 @@ export interface SpaceCardSource {
 
 /**
  * Coordinates one card in a Space's column row: core presentation state,
- * automatic page restore, initial navigation, Start Page palette lifecycle,
- * native-view selection, find bar, and page prompts.
+ * initial navigation, Start Page palette lifecycle, native-view selection,
+ * find bar, and page prompts.
  */
 export class SpaceCardModel {
     // #region Variables
@@ -162,11 +154,6 @@ export class SpaceCardModel {
         const failure = this.failure?.failure;
         return !!failure && (failure.replacedDocument || !this.page?.live.url);
     }
-
-    /** Whether this card should automatically open a page for its unloaded tab. */
-    private readonly restoresPage = $derived.by(
-        () => !this.source.passive && this.presentation.current === PagePresentation.automaticRestore,
-    );
 
     /** Whether this card already has an engine page. */
     private readonly hasPage = $derived(this.page !== null);
@@ -339,7 +326,6 @@ export class SpaceCardModel {
             }),
         );
 
-        $effect(() => this.restoreUnloadedPage());
         $effect(() => this.disposePalette());
         $effect(() => this.focusStartPageWhenFocused());
     }
@@ -356,42 +342,6 @@ export class SpaceCardModel {
     // #endregion
 
     // #region Actions - Lifecycle
-
-    private restoreUnloadedPage(): void {
-        const restores = this.restoresPage;
-        const hasPage = this.hasPage;
-        const spaceId = this.spaceId;
-        const tabId = this.source.tabId;
-        // A failed handoff releases the transient page, leaving the tab free to restore.
-        if (restores && !hasPage) void this.source.pages;
-        void this.source.host.entries;
-        untrack(() => {
-            const { session, opening, entering, adopting } = this.source.host;
-            if (
-                !restores ||
-                hasPage ||
-                opening.has(tabId) ||
-                session.closing.current ||
-                entering.current === spaceId ||
-                adopting.current
-            ) {
-                return;
-            }
-            opening.add(tabId);
-            void session.core
-                .send(
-                    RestoreTabPage({
-                        pageId: crypto.randomUUID(),
-                        workspaceId: session.workspaceId,
-                        spaceId,
-                        tabId,
-                        windowId: session.windowId,
-                    }),
-                )
-                .catch(() => undefined)
-                .finally(() => opening.delete(tabId));
-        });
-    }
 
     private disposePalette(): () => void {
         const model = this.palette;

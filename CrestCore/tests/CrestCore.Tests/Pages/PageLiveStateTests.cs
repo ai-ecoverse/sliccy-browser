@@ -106,6 +106,32 @@ public sealed class PageLiveStateTests {
         Begins(next, named: current);
         Shows(current);
 
+        // A page the person chooses to stay on keeps its document, and with it
+        // the address and the lock, since the load never begins.
+        Commits(current);
+        app.Send(new Navigate(page, next));
+        var leave = Guid.NewGuid();
+        app.Report(engine, new ScriptDialogOpened(leave, page,
+            new ScriptDialogQuestion(JavaScriptDialogKind.BeforeUnload, Message: "", DefaultText: "", SourceUrl: current)));
+        Shows(next, isSecure: false);
+        app.Send(new AnswerScriptDialog(leave, Accepted: false, Text: null));
+        Shows(current);
+
+        // A load that ends before it began leaves the page on its document.
+        Commits(current);
+        app.Send(new Navigate(page, next));
+        Report(new PageStateChanged(page, Heading(current, next)));
+        Shows(next, isSecure: false);
+        Report(new PageStateChanged(page, Heading(current, next) with { IsLoading = false }));
+        Shows(current);
+        Report(new PageStateChanged(page, Heading(current, next) with { IsLoading = false, Title = "Counts" }));
+        Shows(current);
+        Assert.Null(app.Pages.Known(page).Live.PendingUrl);
+        app.Send(new Navigate(page, next));
+        Shows(next, isSecure: false);
+        Begins(next, named: current);
+        Shows(next, isSecure: false);
+
         // Going back shows the entry the person goes to once its engine
         // heads there.
         var entries = new[] { new PageHistoryEntry(Guid.NewGuid(), next, "Next"), new PageHistoryEntry(Guid.NewGuid(), current, "Current") };

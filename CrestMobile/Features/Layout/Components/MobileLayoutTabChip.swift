@@ -58,6 +58,8 @@ struct MobileLayoutTabChip: View {
 
     /// What the chip's menu changes now, in a popover over it.
     @State private var editedField: BrowserLayoutChipEdits.Field?
+    /// The saved address the chip's menu asked to edit, or nil.
+    @State private var addressEdit: BrowserSavedAddressEditPopover.Request?
     @State private var isConfirmingDeletion = false
 
     private var space: SpaceModel { list.space }
@@ -100,6 +102,11 @@ struct MobileLayoutTabChip: View {
             .frame(width: look.width)
             .accessibilityElement(children: .contain)
             .modifier(MobileLayoutChipEditor(edits: edits, field: $editedField))
+            .modifier(
+                BrowserSavedAddressEditPopover(tabID: row.id, request: $addressEdit) {
+                    context.browser.setSavedAddress($0, for: row.id, matching: list.assignment)
+                }
+            )
             .background {
                 if let folder {
                     Color.clear.modifier(
@@ -197,6 +204,7 @@ struct MobileLayoutTabChip: View {
             subject: subject, context: list, assignment: list.assignment,
             editing: BrowserSidebarMenuEditing(
                 rename: { editedField = .name }, changeIcon: { editedField = .icon },
+                editAddress: { [tabID = row.id] in addressEdit = .init(tabID: tabID, address: $0) },
                 changeColor: { editedField = .color }),
             confirmDeletion: folder == nil ? nil : { isConfirmingDeletion = true })
         MobileLayoutMenuEnding(context: context)

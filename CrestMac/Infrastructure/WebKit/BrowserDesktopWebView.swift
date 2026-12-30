@@ -232,18 +232,18 @@ final class BrowserDesktopWebView: WKWebView {
     /// by WebKit's own row that opens a link in a new tab.
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
         super.willOpenMenu(menu, with: event)
-        let newTab = menuHost?.opensLinksInCurrentSpace == true ? menu.webKitOpenLinkInNewTabItem() : nil
         menu.removeWebKitSelectionSearch()
         guard let menuHost else { return }
         // Without a capture of what the right-click landed on, Crest adds no
         // rows of its own, and the new-tab row still leads.
         let context = menuHost.takeMenuContext()
+        let leadsWithNewTab = menuHost.navigationContext != nil
         BrowserPageContextMenu(
-            actions: context.map {
-                menuHost.contextMenuActions(linkURL: $0.linkURL, selectionText: $0.selectionText)
-            } ?? [],
-            host: menuHost, view: self
-        ).insert(into: menu, leading: newTab, opening: context?.linkURL)
+            answer: context.flatMap { menuHost.contentMenu(link: $0.linkURL, selection: $0.selectionText) }
+                ?? PageContentMenuAnswer(leading: [], trailing: [], leadsWithNewTab: leadsWithNewTab),
+            page: menuHost, view: self
+        ).insert(
+            into: menu, leading: leadsWithNewTab ? menu.webKitOpenLinkInNewTabItem() : nil, opening: context?.linkURL)
         guard let context else { return }
         if context.isEditable, let paste = menu.webKitPasteItem {
             let item = NSMenuItem(

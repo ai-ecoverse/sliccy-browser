@@ -39,7 +39,7 @@ public sealed record ExternalApplicationHandoff(Guid WindowId, Guid PageId, Guid
         var decision = app.Device.Answer(new SiteDecision(SpaceId, Origin, permission, scheme)).Decision;
         if (decision.Denies) return Declined;
         if (decision.Grants) return new(Opens: true, Prompt: null, Remember: null);
-        if (Choice is null) return new(Opens: false, Describe(scheme, space.Settings.Name), Remember: null);
+        if (Choice is null) return new(Opens: false, ExternalApplicationQuestion.Describe(Origin, scheme, Destination, space.Settings.Name), Remember: null);
         var remember = Choice.Remembers
             ? new DecideSitePermission(SpaceId, Origin, permission, scheme, SitePermissionDecision.GrantPersistently)
             : null;
@@ -52,29 +52,6 @@ public sealed record ExternalApplicationHandoff(Guid WindowId, Guid PageId, Guid
         page.QuickWindowFrameId is { } quick ? WindowId == quick
             : app.Device.OnScreen(WindowId) is { } screen && screen.WorkspaceId == page.WorkspaceId &&
                 (page.TabId is { } tab ? screen.TabIds.Contains(tab) : page.WindowId == WindowId);
-
-    /// As in BrowserDialogPresenter, a host stands for a hierarchical URL and
-    /// a hostless destination shows its path without the query or fragment.
-    private ExternalApplicationPrompt Describe(string scheme, string spaceName) {
-        var path = Destination[(Destination.IndexOf(':') + 1)..];
-        var suffix = path.AsSpan().IndexOfAny('?', '#');
-        if (suffix >= 0) path = path[..suffix];
-        var destination = path.StartsWith("//", StringComparison.Ordinal) &&
-            Uri.TryCreate(Destination, UriKind.Absolute, out var url) && url.Host.Length > 0
-            ? $"{scheme}://{url.IdnHost}" : $"{scheme}:{path}";
-        var space = new PromptLiteralText(spaceName);
-        return new(
-            PromptLabel.ExternalApplicationQuestion.Naming(PromptLiteral.Origin.Text(scheme)),
-            PromptLabel.ExternalApplicationScope.Pairing(
-                PromptLabel.ExternalApplicationDestination.Pairing(PromptLiteral.Host.Text(Origin.Host), PromptLiteral.Host.Text(destination)),
-                space),
-            [
-                new(PromptLabel.OpenExternalApplication.Plain(), ExternalApplicationChoice.Open, IsDefault: true, AnswersEscape: false),
-                new(PromptLabel.RememberExternalApplication.Naming(space), ExternalApplicationChoice.AlwaysAllow, IsDefault: false,
-                    AnswersEscape: false),
-                new(PromptLabel.Cancel.Plain(), ExternalApplicationChoice.Cancel, IsDefault: false, AnswersEscape: true)
-            ]);
-    }
 
     #endregion
 }

@@ -160,6 +160,8 @@ opens the running release's page, and the Mac's update card opens the page of
 the update it offers, each in a new tab. After an update on the Mac or
 Windows, the first window opens the new release's page; the core keeps the
 release each device launched last and decides when a launch follows an update.
+**Open What's New after an update** in Settings › About, on by default, turns
+that off.
 iPhone and iPad open no page after an update, since the App Store and
 TestFlight say what changed.
 

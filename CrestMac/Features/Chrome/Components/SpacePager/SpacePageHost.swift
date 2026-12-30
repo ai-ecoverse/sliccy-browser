@@ -14,6 +14,8 @@ struct SpacePageRoot<Content: View>: View {
     let assignment: BrowserSpaceRuntimeAssignment
     let objects: SpacePageObjects
     var contentPresentation = SpaceContentPresentation.interactive
+    /// Whether the page slides beneath a frame that stands still over it.
+    var passesUnderFrame = false
     /// What glides the page as the top of the page moves, where the pager
     /// moves its pages itself.
     var topGlide: (any BrowserPageTopGlide)?
@@ -23,6 +25,7 @@ struct SpacePageRoot<Content: View>: View {
     var body: some View {
         content
             .environment(\.spaceContentPresentation, contentPresentation)
+            .environment(\.browserPagePassesUnderFrame, passesUnderFrame)
             .environment(\.browserPageTopGlide, topGlide)
             .environment(\.spacePageSlide, slide)
             .environment(objects.sidebarInteraction)

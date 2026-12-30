@@ -43,31 +43,12 @@ export class WindowContents {
     /** The live page of the tab the window shows, or null while it has none. */
     public readonly page: PageState | null = $derived.by(() => this.pageOf(this.tabId));
 
-    private entries = $state(0);
-
-    /**
-     * How many times the window has finished entering a Space or keeping a
-     * Peek as a tab, after which each card asks again whether it opens its page.
-     */
-    public get entryCount(): number {
-        return this.entries;
-    }
-
     // #endregion
 
     // #region Constructors
 
     public constructor(session: Session) {
         this.session = session;
-    }
-
-    // #endregion
-
-    // #region Actions - Entering
-
-    /** The window finished entering a Space, or keeping a Peek as a tab. */
-    public entered(): void {
-        this.entries += 1;
     }
 
     // #endregion

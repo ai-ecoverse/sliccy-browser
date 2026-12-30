@@ -92,6 +92,7 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
     @Environment(\.browserWindowCornerRadius) private var windowCornerRadius
     @Environment(\.browserSplitUsesBorderlessFrame) private var borderless
     @Environment(\.browserBorderlessPageCornerRadius) private var borderlessCornerRadius
+    @Environment(\.browserPagePassesUnderFrame) private var passesUnderFrame
     @Environment(\.browserSplitInterCardGap) private var interCardGap
     @Environment(\.browserSplitStacksCards) private var stacksCards
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -235,8 +236,11 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
                         BrowserSplitCardFocusIndicator(
                             isFocused: member.id == focusedTabID,
                             accent: accent,
-                            cornerRadius: borderless ? borderlessCornerRadius : appearance.framedPageCornerRadius
+                            cornerRadius: borderless
+                                ? borderlessCornerRadius
+                                : max(0, appearance.framedPageCornerRadius - ringInset)
                         )
+                        .padding(ringInset)
                     }
                 }
                 .accessibilityAction(named: "Focus This Split View Card") {
@@ -254,6 +258,11 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
             surface
         }
     }
+
+    /// How far inside its card the focus ring lies: on the card's own edge at
+    /// rest, and on the page's while the card slides beneath a still frame,
+    /// which would cut the ring anywhere further out.
+    private var ringInset: CGFloat { passesUnderFrame && !borderless ? appearance.seamWidth : 0 }
 
     /// The page surface every column wears, member or not. A drop placeholder
     /// that borrowed a border of its own would read as a different kind of thing
@@ -499,6 +508,9 @@ extension BrowserSplitColumnsView where Panel == EmptyView {
 // Default preserves the mobile and embedded split presentation.
 extension EnvironmentValues {
     @Entry var browserSplitUsesBorderlessFrame = false
+    /// Whether the page slides beneath a frame that stands still over it, as
+    /// Spaces change, rather than wearing its own.
+    @Entry var browserPagePassesUnderFrame = false
     /// The space between cards: wider where a display's fold runs between
     /// them, so neither page reaches into the crease.
     @Entry var browserSplitInterCardGap = BrowserSplitLayoutMetrics.interCardGap

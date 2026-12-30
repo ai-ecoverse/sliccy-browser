@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-starts-at-window-top",
+      "category": "fixed",
+      "message": "A sidebar that holds the window's top corner beside a top bar starts at the window's top, with no empty space above its tabs.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

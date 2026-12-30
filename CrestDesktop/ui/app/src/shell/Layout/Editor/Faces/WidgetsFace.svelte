@@ -12,9 +12,7 @@
      */
     let { piece, form, contents }: LayoutFaceProps = $props();
 
-    const look = $derived(
-        contents.session.appearance.current.widgetLook ?? contents.session.platform.standardWidgetLook,
-    );
+    const look = $derived(contents.session.widgetLook);
     const { artist, owner, title } = LayoutEditorText.widgetSample;
 </script>
 

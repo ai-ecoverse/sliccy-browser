@@ -10,6 +10,12 @@ struct BrowserHostedWebNotificationDelivery: Equatable, Sendable {
     let body: String
     let origin: SiteOrigin
     let isSilent: Bool
+    /// The name of the extension that posted it, or nil for a page's, which
+    /// goes by its site.
+    var extensionName: String?
+
+    /// Whom the person sees it is from.
+    var sender: String { extensionName ?? origin.host }
 }
 
 enum BrowserHostedWebNotificationEvent: Equatable, Sendable {

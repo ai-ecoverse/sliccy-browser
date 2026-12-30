@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// Only the highlight layer and icon lane follow touch samples. Icon buttons,
-/// accessibility, ordering and overflow controls remain in the shared picker.
+/// accessibility, ordering and the fading ends remain in the shared picker.
 struct PlatformSpacePickerPresentation: UIViewRepresentable {
     let presentation: SpacePagerPresentation
     let style: CrestSpaceIconPickerStyle
@@ -75,7 +75,7 @@ final class SpacePickerPresentationView: UIView {
         // they show changes.
         layer.opacity = drawsHighlight ? 1 : 0
         // Anchor resolution introduces subpixel rounding during native scrolling.
-        // That is not a layout change and must not recenter manual overflow taps.
+        // That is not a layout change and must not recenter manual scrolling.
         let oldWidth = ids.first.flatMap { self.frames[$0]?.width } ?? 0
         let newWidth = spaces.first.flatMap { frames[$0.id]?.width } ?? 0
         if ids != spaces.map(\.id) || abs(oldWidth - newWidth) > 0.5 { needsInitialPosition = true }

@@ -40,15 +40,18 @@ internal sealed class EditedPieces(LayoutSizes sizes, LayoutDrawingFacts drawing
 
     /// Stands `parts`, what a side holds, down `frame` in `form`, on the
     /// columns of `grid`, its first row on the line of the window's own
-    /// buttons where the side `reachesTop`, and `headEnd` short of its end.
-    public void StandSide(LayoutEdgeParts parts, LayoutForm form, LayoutFrame frame, LayoutGrid grid, bool reachesTop, double headEnd) {
+    /// buttons where the side `reachesTop`, and `headEnd` short of its end, or
+    /// where it `leavesTitleBand`, its pieces below that.
+    public void StandSide(LayoutEdgeParts parts, LayoutForm form, LayoutFrame frame, LayoutGrid grid, bool reachesTop, bool leavesTitleBand,
+        double headEnd) {
         if (frame.IsEmpty) return;
         var inRail = form.IsRail;
         IReadOnlyList<LayoutColumnBlock> Blocks(IReadOnlyList<LayoutItem> part) => new LayoutSideColumn(part, grid.Count, inRail).Blocks(column).Blocks;
         var foot = Blocks(parts.Foot);
         IReadOnlyList<LayoutColumnBlock> blocks = [.. Blocks(parts.Head), .. Blocks(parts.Body), .. foot];
         var items = parts.Head.Concat(parts.Body).Concat(parts.Foot).ToList();
-        var room = LayoutSideColumn.Room([.. blocks.Select(block => block.IsBand)], inRail, reachesTop, items.FirstOrDefault() is LayoutRow, editor.BlockGap);
+        var room = LayoutSideColumn.Room([.. blocks.Select(block => block.IsBand)], inRail, leavesTitleBand, items.FirstOrDefault() is LayoutRow,
+            editor.BlockGap);
         var share = new LayoutColumnShare([.. blocks.Select(block => new LayoutBlockMeasure(block.Height, block.Least, block.Grows, block.Weight))])
             .Share(frame.Height - room.Top - room.Bottom - room.Gaps.Sum());
         var inset = inRail ? 0 : sizes.Inset;

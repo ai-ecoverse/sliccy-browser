@@ -99,6 +99,7 @@ internal sealed class LibraryFolder {
             var own = new LibraryChanges();
             journal.Recovered(Guid.NewGuid()).Write(own, journal);
             using var connection = SqliteConnection.Open(Path.Combine(partial, LibraryFile.Spaces.FileName), Sqlite.OpenReadWrite);
+            connection.OverwriteWhatGoes();
             connection.InTransaction(() => connection.WriteEntries(own.In(LibraryFile.Spaces)));
         }
         if (File.Exists(Path.Combine(directory, OlderVersionCopy.FileName) + OlderVersionCopy.CloudRecoverySuffix))
@@ -110,6 +111,7 @@ internal sealed class LibraryFolder {
     /// device's holding the device store of the session file at `older`.
     private static void MakeFile(string parent, LibraryFile file, IReadOnlyList<LibraryEntry> entries, string? older = null) {
         using var connection = SqliteConnection.Open(Path.Combine(parent, file.FileName), Sqlite.OpenReadWrite | Sqlite.OpenCreate | Sqlite.OpenUri);
+        connection.OverwriteWhatGoes();
         connection.Execute("PRAGMA synchronous=FULL");
         if (!file.HoldsSession && older is not null) connection.CopyDeviceStore(older);
         connection.InTransaction(() => {

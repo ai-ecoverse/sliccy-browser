@@ -174,6 +174,12 @@ struct MobileBarPieceView: View {
             Label(piece.title, systemImage: piece.symbol)
         }
         .accessibilityIdentifier(BrowserMobileAccessibilityID.tabViewerButton)
+        .background {
+            GeometryReader { proxy in
+                Color.clear.preference(
+                    key: MobileBrowserDetailView.TabsButtonFrame.self, value: proxy.frame(in: .global))
+            }
+        }
     }
 
     private var spaces: some View {

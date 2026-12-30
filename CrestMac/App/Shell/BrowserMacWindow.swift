@@ -19,6 +19,7 @@ final class BrowserMacWindow: NSWindow {
     /// it back before a page that keeps its own; see `BrowserMacWindowUndo`.
     var undoLeadsPage = false
     weak var commandPaletteCard: BrowserStagePiece?
+    weak var topAddressEditor: NSTextField?
     private var frameBeforeZoom: NSRect?
     private(set) var wasZoomedBeforeFullScreen = false
 
@@ -44,10 +45,9 @@ final class BrowserMacWindow: NSWindow {
     /// Both engines can request focus as a page appears. Refuse the covered
     /// page before AppKit asks the palette's editor to resign.
     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
-        if let card = commandPaletteCard, card.window === self, !card.isAway,
-            BrowserWebHostView.isPageContent(responder)
-        {
-            return false
+        let cardIsUp = commandPaletteCard.map { $0.window === self && !$0.isAway } ?? false
+        if cardIsUp || topAddressEditor?.window === self {
+            if BrowserWebHostView.isPageContent(responder) { return false }
         }
         return super.makeFirstResponder(responder)
     }

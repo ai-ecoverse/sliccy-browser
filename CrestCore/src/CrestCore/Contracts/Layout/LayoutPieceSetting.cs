@@ -63,6 +63,8 @@ public sealed class LayoutPieceSetting {
     public static readonly LayoutPieceSetting AddressDisplay = new(name: "addressDisplay", title: "Address",
         motion: DesignMotion.StyleChange);
 
+    public static readonly LayoutPieceSetting AddressAlignment = new(name: "addressAlignment", title: "URL Alignment", showsByTouch: false);
+
     public static readonly LayoutPieceSetting AddressFill = new(name: "addressFill", title: "Fill");
     public static readonly LayoutPieceSetting AddressBorder = new(name: "addressBorder", title: "Border");
 
@@ -111,7 +113,7 @@ public sealed class LayoutPieceSetting {
         Size, Grows, SpansRows, SpansRowsPastWindowButtons, Share, GroupButtons, HidesButton, HidesGroupButton, Arrangement,
         ArrangementInBarRow, ArrangementInRail, JoinsAction, FillsGroup, ButtonsAtStart, ButtonsAtEnd, AddressDisplay, AddressFill,
         AddressBorder, UsesAccentWhenEditing, AnimatesIntoCommandPalette, NewTabPalette, AddressPalette, TintsPalette, SpaceIcons, IconSize,
-        SpaceSizing, SpaceScale, PinsPerRow, PinsFillRow, KeepsRoom, Alignment, HidesTitle, WidgetLook
+        SpaceSizing, SpaceScale, PinsPerRow, PinsFillRow, KeepsRoom, Alignment, HidesTitle, WidgetLook, AddressAlignment
     ];
 
     #endregion

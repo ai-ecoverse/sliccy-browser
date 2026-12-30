@@ -12,6 +12,10 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Environment(\.browserLayoutEdge) private var edge
+
+    private var topField: Bool { edge == .top && !context.isBeside && !form.isInSide }
+
     private var model: BrowserRootModel { slot.context.model }
     private var context: BrowserLayoutPieceContext { slot.context }
     private var piece: LayoutPiece { slot.piece }
@@ -75,8 +79,9 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
                 // The field keeps the shown Space's ink as its contents slide.
                 BrowserLayoutSpacePages(
                     browser: model.browser, space: context.space, swipe: swipe, inks: false, step: proxy.size.width
-                ) { shown, _ in
+                ) { shown, current in
                     addressBand(space, showing: shown)
+                        .environment(\.browserAddressEdit, current && topField ? model.chrome.addressEdit : nil)
                         .frame(width: proxy.size.width, height: proxy.size.height)
                 }
             }
@@ -96,16 +101,19 @@ struct BrowserLayoutAddressFieldRenderer: BrowserLayoutComponentRenderer {
     private func addressSurface(_ space: SpaceModel) -> some View {
         let page = context.isBeside ? nil : model.pages.activePage
         let handoff = model.commandPaletteHandoff(reduceMotion: reduceMotion)
+        let editing = topField && model.editsTopAddress
         return Color.clear
             .browserAddressFieldSurface(
                 metrics: BrowserInteractionCapabilities().addressFieldMetrics,
                 progress: 0,
                 progressProvider: { page?.estimatedProgress ?? 0 },
                 isLoading: page?.live.isLoading == true,
-                isEditing: !context.isBeside && model.isAddressEditingBinding.wrappedValue,
+                isEditing: editing || !context.isBeside && model.isAddressEditingBinding.wrappedValue,
                 ownAccent: space.settings.paint.primary,
-                activate: { model.chrome.openLocation(model.address) }
+                activate: editing ? nil : { model.chrome.openLocation(model.address) }
             )
+            .environment(\.browserAddressEdit, topField ? model.chrome.addressEdit : nil)
+            .animation(model.chrome.addressEdit.surfaceAnimation(reduceMotion: reduceMotion), value: editing)
             .modifier(SurfaceToneAppearance())
             // It goes as the field turns into the command palette, as the
             // field's own surface does.

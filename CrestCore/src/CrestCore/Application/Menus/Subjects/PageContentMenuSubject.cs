@@ -4,11 +4,10 @@ using CrestCore.Domain;
 namespace CrestCore.Application;
 
 /// What a page's context menu acts on, read once for one answer or one choice,
-/// as the Mac's `BrowserPage.contextMenuActions` reads it: the page the menu
-/// opened on in the window that asked, the web link under the pointer and the
-/// text selected there, and, while the window shows the page's tab in its
-/// unlocked Space, that Space, which the menu's link rows open in
-/// (`BrowserLinkDestinationHost.canOpenLink`).
+/// the page the menu opened on in the window that asked, the web link under
+/// the pointer and the text selected there, and, while the window shows the
+/// page's tab in its unlocked Space, that Space, which the menu's link rows
+/// open in.
 internal sealed class PageContentMenuSubject {
     #region Variables
 
@@ -38,6 +37,10 @@ internal sealed class PageContentMenuSubject {
     /// Whether the page shows in a tab, rather than in a Quick Window or Peek.
     internal bool HasTab => Page.TabId is not null;
 
+    /// Whether the link's rows open it in tabs, of this Space or another,
+    /// rather than beside the page.
+    internal bool OpensLinksInTabs => Platform.Pages.OpensMenuLinksInTabs;
+
     /// The search for `Selection` with the Space's engine, when its results
     /// address is one Crest opens from a page; otherwise null.
     internal SelectionSearchAnswer? Search => Space is { } space && Selection is { } selection
@@ -51,8 +54,7 @@ internal sealed class PageContentMenuSubject {
         && space.Allows(new OpenLinkInSplit(space.WorkspaceId, windowId, space.Space.Id, Guid.NewGuid(), tabId,
             OpenLinkInSplit.ProbeAddress));
 
-    /// The other Spaces the link opens in, each in a Quick Window of its own,
-    /// in runs that share a group.
+    /// The other Spaces the link opens in, in runs that share a group.
     internal IReadOnlyList<IReadOnlyList<SpaceState>> OtherSpaces =>
         Link is not null && Space is { } space ? space.Destinations : [];
 
@@ -67,9 +69,8 @@ internal sealed class PageContentMenuSubject {
         }
     }
 
-    /// Whether the element picker can start on the page, as the Mac's
-    /// `canPickElementToBlock` asks: Crest blocks content, the page's engine
-    /// blocks it, and the page shows a site on the web.
+    /// Whether the element picker can start on the page: Crest blocks content,
+    /// the page's engine blocks it, and the page shows a site on the web.
     internal bool CanBlockElement => App.Device.ContentBlockingLevel.BlocksContent
         && Page.Engine.Supports(EngineCapability.ContentBlocking) && WebAddress(Page.Live.Url) is not null;
 
@@ -84,6 +85,28 @@ internal sealed class PageContentMenuSubject {
         Link = link;
         Selection = selection;
         Space = space;
+    }
+
+    #endregion
+
+    #region Actions - Opening
+
+    /// Opens `address` in a new tab of the Space `spaceId` that the window
+    /// shows, where the person opens links; in the page's own Space the tab
+    /// goes after the page's.
+    internal void OpenTab(string address, Guid spaceId, CommandTurn turn) =>
+        turn.TryCommit(new OpenTab(Space!.WorkspaceId, WindowId!.Value, spaceId, turn.NextId(),
+            new TabContent(address, View: null, Title: null), TabPlacement.Current,
+            AfterTabId: spaceId == Space.Space.Id ? Page.TabId : null, Shows: true, TabOpening.Link), announces: true);
+
+    /// Opens the link as a new tab in a split with the page's tab. The tab's
+    /// page is one this page opened.
+    internal void OpenSplit(CommandTurn turn) {
+        var tabId = turn.NextId();
+        Page.MenuLinkTab = tabId;
+        if (!turn.TryCommit(new OpenLinkInSplit(Space!.WorkspaceId, WindowId!.Value, Space.Space.Id, tabId, Page.TabId!.Value, Link!),
+            announces: true))
+            Page.MenuLinkTab = null;
     }
 
     #endregion

@@ -257,8 +257,7 @@ final class BrowserWebCompatibilityTests: XCTestCase {
             let browser = store.makeWindowStore(
                 BrowserWindowOpening(id: windowID, saved: true, copying: store.windowID))
             let pages = primary.makeWindowPool(
-                browser: browser, sharesRuntimes: true, transientBrowsing: BrowserTransientBrowsingCoordinator(),
-                spaceAccess: spaceAccess)
+                browser: browser, sharesRuntimes: true, transientBrowsing: BrowserTransientBrowsingCoordinator())
             return (browser, pages)
         }
         let quickWindows = QuickWindowStandIn(browser: store, primary: primary, spaceAccess: spaceAccess)

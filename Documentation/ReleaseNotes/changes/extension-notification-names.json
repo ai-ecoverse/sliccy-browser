@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "extension-notification-names",
+      "category": "fixed",
+      "message": "A notification from an extension shows the extension's name instead of its ID.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

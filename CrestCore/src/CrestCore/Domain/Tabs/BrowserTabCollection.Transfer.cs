@@ -58,6 +58,26 @@ public sealed partial class BrowserTabCollection {
         return selected == id ? fallback is { } next && tabs.Any(t => t.Id == next) ? next : null : selected;
     }
 
+    /// Moves the open tab `id` back to `home`, the place it left when a move
+    /// took it to another workspace: into its folder there, or to the end of
+    /// its section once that folder is gone, before the nearest row that
+    /// followed it and is still there, or last. A pinned tab whose section
+    /// filled up meanwhile goes where that section overflows to.
+    internal void ReturnTo(TabHome home, Guid id, DateTimeOffset now) {
+        var placement = home.Tab.Placement.Fitting(tabs.Count(tab => tab.Placement == home.Tab.Placement) + 1);
+        var folder = folders.FirstOrDefault(kept => kept.Id == home.Tab.FolderId && kept.Location == placement)?.Id;
+        SidebarRow? next = null;
+        if (placement == home.Tab.Placement && folder == home.Tab.FolderId) {
+            var rows = SidebarOutline.Of(TabStates, folders).Lists.First(list => list.Section == placement && list.FolderId == folder).Rows;
+            next = home.Following.Select(following => rows.FirstOrDefault(row => row.Listed.Contains(following))).FirstOrDefault(row => row is not null);
+        }
+        Tab(id).Belong(home);
+        var before = next is { Kind.OpensList: false } ? next.Members[0] : (Guid?)null;
+        if (placement.HoldsFolders)
+            FileTabs([id], placement, folder, now, before, next is { Kind.OpensList: true } ? next.Id : null, detachSplitMembers: true);
+        else MoveTab(id, placement, folder, before, detachSplit: true, now);
+    }
+
     /// Moves the folder `id`, with every folder and tab inside it however
     /// deep, into `destination`, another Space's organization, at the top
     /// level of its section there, after what that section holds. Each folder

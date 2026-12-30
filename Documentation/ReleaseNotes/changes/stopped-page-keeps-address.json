@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "stopped-page-keeps-address",
+      "category": "fixed",
+      "message": "The address and the tab name the page you see when you stay on it instead of going to another one."
+    }
+  ]
+}

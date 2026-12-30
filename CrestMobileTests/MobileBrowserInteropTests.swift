@@ -42,7 +42,6 @@ final class MobileBrowserInteropTests: XCTestCase {
         defer {
             server.stop()
             try? FileManager.default.removeItem(at: destination)
-            pages.downloadRiskConfirmation.cancelAll()
             pages.closePrivateBrowsingSession(browser.spaceModels.map(BrowserSpaceRuntimeAssignment.init(space:)))
         }
 
@@ -53,20 +52,20 @@ final class MobileBrowserInteropTests: XCTestCase {
         }
 
         try await waitUntil(timeout: .seconds(5)) {
-            pages.downloadRiskConfirmation.request != nil
+            (try? browser.core.query(WaitingQuestions()))?.questions.isEmpty == false
         }
-        let request = try XCTUnwrap(pages.downloadRiskConfirmation.request)
-        XCTAssertEqual(request.assessment.sanitizedFilename, filename)
-        XCTAssertTrue(request.assessment.reasons.contains(.dangerousTypeMismatch))
-        XCTAssertEqual(request.spaceName, "Private")
-        XCTAssertEqual(request.sourceLabel, "localhost")
+        let question = try XCTUnwrap(browser.core.query(WaitingQuestions()).questions.first)
+        XCTAssertEqual(question.windowID, browser.windowID)
+        guard case .buttonPrompt(let prompt) = question.surface else { return XCTFail("The download must ask.") }
+        XCTAssertTrue(prompt.display.title.contains(filename))
+        XCTAssertTrue(prompt.display.paragraphs.contains { $0.contains("localhost") && $0.contains("Private") })
         XCTAssertEqual(pages.downloadCenter.items.first?.phase, .awaitingApproval)
         XCTAssertEqual(
             pages.downloadCenter.items.first?.profileID,
             privateSpace.profileID
         )
 
-        pages.downloadRiskConfirmation.cancel()
+        _ = try browser.core.send(AnswerDownloadApproval(promptID: question.promptID, approved: false))
 
         try await waitUntil(timeout: .seconds(5)) {
             pages.downloadCenter.items.contains {

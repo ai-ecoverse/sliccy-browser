@@ -50,6 +50,8 @@ final class DevToolsClient {
         "Runtime.evaluate", "Runtime.callFunctionOn", "Runtime.awaitPromise",
         // A navigation can be waiting for exactly this answer.
         "Fetch.continueRequest", "Fetch.failRequest",
+        // So can a click or a key whose script opened the dialog.
+        "Page.handleJavaScriptDialog",
     ]
 
     /// Events that name a session the engine opened under a page.

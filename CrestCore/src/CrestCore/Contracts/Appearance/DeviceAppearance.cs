@@ -58,7 +58,7 @@ public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial Surfa
             AppearanceSwitch.UsesAccentWhenEditing.Standard, AppearanceSwitch.AnimatesIntoCommandPalette.Standard,
             AppearanceSwitch.TintsPaletteWithSpaceAccent.Standard, AppearanceSwitch.ShowsCopyUrlButton.Standard,
             AppearanceSwitch.OpensNewTabAtField.Standard, AppearanceSwitch.OpensAddressCentered.Standard, AddressDisplay.TwoLines,
-            Color: null),
+            Color: null, AlignsLeft: AppearanceSwitch.AlignsAddressLeft.Standard),
         new FolderAppearance(AppearanceSwitch.FoldersAlwaysVisible.Standard, AppearanceSwitch.FoldersShowTabCounts.Standard,
             AppearanceSwitch.FoldersShowBorders.Standard, AppearanceSwitch.FoldersIconOnly.Standard,
             AppearanceSwitch.FoldersTintTitle.Standard),

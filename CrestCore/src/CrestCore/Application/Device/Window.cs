@@ -395,6 +395,9 @@ internal sealed class Window {
         Present(spaceId, tabId, arrives);
     }
 
+    /// Whether the card's page may load: the person did not unload it.
+    internal bool MayLoad(Guid tabId) => !heldUnloaded.Contains(tabId);
+
     /// Holds explicitly unloaded cards until the person reselects them or
     /// leaves the displayed tab or split.
     internal void HoldUnloaded(SpaceState space, IReadOnlySet<Guid> tabIds) {

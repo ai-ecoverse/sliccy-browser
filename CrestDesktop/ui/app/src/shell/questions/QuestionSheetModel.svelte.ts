@@ -2,6 +2,7 @@ import type { Attachment } from "svelte/attachments";
 
 import { PointerPress } from "../../core/PointerPress";
 import { SpecialKey } from "../../core/SpecialKey";
+import { WindowShortcuts } from "../WindowShortcuts.svelte";
 import type { QuestionButton } from "./QuestionButton";
 import type { SheetQuestion } from "./SheetQuestion";
 import { WindowQuestion } from "./WindowQuestion";
@@ -14,7 +15,8 @@ import type { WindowQuestions } from "./WindowQuestions.svelte";
  * only, and the focus can't leave it by any other way; Escape and Return
  * press what the question says they press, and a key that would press the
  * default button does nothing until the sheet has shown for the arming delay,
- * so a key meant for the page doesn't answer a question that just came;
+ * so a key meant for the page doesn't answer a question that just came, and
+ * starts that wait over with each letter typed at it meanwhile;
  * and once answered, or put away because the question no longer applies,
  * the focus goes back to what had it. It also follows whether its words
  * wrap, which turns them to read from the leading edge, as a longer alert
@@ -50,6 +52,8 @@ export class QuestionSheetModel {
     private returnsFocusTo: HTMLElement | null = null;
     /** When, on the clock of `performance.now()`, a key may press the default button. */
     private armsAt = Number.POSITIVE_INFINITY;
+    /** When a key may answer again after a letter that was meant for what the question interrupted. */
+    private typingEndsAt = 0;
 
     /** Whether this presentation is still current and has shown long enough to answer. */
     private get isArmed(): boolean {
@@ -169,7 +173,7 @@ export class QuestionSheetModel {
         if (event.isComposing) return false;
         event.preventDefault();
         event.stopPropagation();
-        return !event.repeat && this.armedFor(event);
+        return !event.repeat && this.armedFor(event) && event.timeStamp >= this.typingEndsAt;
     }
 
     /** Checks when the gesture began, including input delivered after a busy frame. */
@@ -198,19 +202,27 @@ export class QuestionSheetModel {
 
     private holdIn(sheet: HTMLElement): () => void {
         this.sheet = sheet;
-        const active = document.activeElement;
-        this.returnsFocusTo = active instanceof HTMLElement && !sheet.contains(active) ? active : null;
         this.armsAt = performance.now() + QuestionSheetModel.armingDelay;
-        this.focusDefault();
+        this.takeFocus();
+        const undraw = this.questions.drew(this);
         const keep = (event: FocusEvent): void => this.keep(event);
         sheet.addEventListener("focusout", keep);
         return () => {
             sheet.removeEventListener("focusout", keep);
+            undraw();
             // Put away unanswered, as a question about a Space that went is: the focus it held goes back.
             const now = document.activeElement;
             if (now === null || now === document.body || sheet.contains(now)) this.giveFocusBack();
             this.sheet = null;
         };
+    }
+
+    /** Takes the keyboard from what has it, which gets it back once the sheet goes. */
+    public takeFocus(): void {
+        const active = document.activeElement;
+        if (!this.isAsked || this.sheet?.contains(active)) return;
+        this.returnsFocusTo = active instanceof HTMLElement ? active : null;
+        this.focusDefault();
     }
 
     /** Escape and Return answer as the question says; Tab and Shift-Tab go round the sheet's own controls. */
@@ -223,13 +235,23 @@ export class QuestionSheetModel {
             if (this.freshKey(event)) this.question.answerReturn(this, event);
             return;
         }
-        if (!SpecialKey.tab.matches(event)) return;
+        if (!SpecialKey.tab.matches(event)) {
+            this.noticeTyping(event);
+            return;
+        }
         const controls = this.controls();
         if (controls.length === 0) return;
         const at = controls.indexOf(document.activeElement as HTMLElement);
         const step = event.shiftKey ? -1 : 1;
         event.preventDefault();
         controls[(at + step + controls.length) % controls.length].focus();
+    }
+
+    /** Words typed on without looking up answer nothing, their spaces included. */
+    private noticeTyping(event: KeyboardEvent): void {
+        const typesInSheet = event.target instanceof Element && WindowShortcuts.editsText(event.target);
+        if (event.key.length === 1 && !typesInSheet)
+            this.typingEndsAt = event.timeStamp + QuestionSheetModel.armingDelay;
     }
 
     /** The control the question starts on takes the focus, its text selected, or else the sheet itself. */

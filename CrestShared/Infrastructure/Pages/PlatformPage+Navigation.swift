@@ -57,11 +57,19 @@ extension BrowserPlatformPage {
         return cleared
     }
 
+    // Reload and Stop leave a question about where the page goes open: WebKit
+    // drops the navigation that waits for it on either, and the answer would
+    // then do nothing.
+
     func performReload(_ mode: BrowserPageReloadMode) {
+        guard !isAskingToNavigate else { return }
         mode.perform(on: enginePage, isLoading: live.isLoading)
     }
 
-    func stopLoading() { enginePage.stop() }
+    func stopLoading() {
+        guard !isAskingToNavigate else { return }
+        enginePage.stop()
+    }
 
     func retryAfterNavigationFailure() {
         guard let url = live.displayURL else { return }

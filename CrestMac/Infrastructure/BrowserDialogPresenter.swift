@@ -21,89 +21,7 @@ final class BrowserDialogPresenter {
             ?? NSApp.orderedWindows.first { $0.isVisible && $0.canBecomeKey && $0.sheetParent == nil }
     }
 
-    // MARK: - Actions - Script dialogs
-
-    func presentAlert(
-        message: String,
-        request: URLRequest,
-        display: PromptDisplay? = nil,
-        on window: NSWindow? = nil,
-        dismissal: BrowserPromptDismissal? = nil,
-        completion: @escaping @MainActor @Sendable () -> Void
-    ) {
-        let alert = makeAlert(message: message, request: request)
-        if let display { alert.messageText = display.title }
-        alert.addButton(
-            withTitle: display?.actions.first(where: \.isDefault)?.title ?? String(localized: PromptLabel.okay.text))
-        present(alert, on: window, dismissal: dismissal) { _ in completion() }
-    }
-
-    func presentConfirm(
-        message: String,
-        request: URLRequest,
-        display: PromptDisplay? = nil,
-        on window: NSWindow? = nil,
-        dismissal: BrowserPromptDismissal? = nil,
-        completion: @escaping @MainActor @Sendable (Bool) -> Void
-    ) {
-        let alert = makeAlert(message: message, request: request)
-        if let display { alert.messageText = display.title }
-        alert.addButton(
-            withTitle: display?.actions.first(where: \.isDefault)?.title ?? String(localized: PromptLabel.okay.text))
-        alert.addButton(
-            withTitle: display?.actions.first(where: \.answersEscape)?.title
-                ?? String(localized: PromptLabel.cancel.text))
-        present(alert, on: window, dismissal: dismissal) { completion($0 == .alertFirstButtonReturn) }
-    }
-
-    /// Pages no longer choose the wording of a beforeunload prompt, so the
-    /// message names the site rather than repeating page-supplied text.
-    func presentBeforeUnload(
-        request: URLRequest,
-        display: PromptDisplay? = nil,
-        on window: NSWindow? = nil,
-        dismissal: BrowserPromptDismissal? = nil,
-        completion: @escaping @MainActor @Sendable (Bool) -> Void
-    ) {
-        let alert = NSAlert()
-        alert.messageText = display?.title ?? String(localized: PromptLabel.leavePageQuestion.text)
-        alert.informativeText =
-            display?.paragraphs.first ?? PromptLabel.unsavedChanges.formatted(Self.sourceLabel(for: request))
-        alert.alertStyle = .warning
-        alert.addButton(
-            withTitle: display?.actions.first(where: \.isDefault)?.title
-                ?? String(localized: PromptLabel.leavePage.text))
-        alert.addButton(
-            withTitle: display?.actions.first(where: \.answersEscape)?.title
-                ?? String(localized: PromptLabel.stayOnPage.text))
-        present(alert, on: window, comesForward: true, dismissal: dismissal) {
-            completion($0 == .alertFirstButtonReturn)
-        }
-    }
-
-    func presentPrompt(
-        message: String,
-        defaultText: String?,
-        request: URLRequest,
-        display: PromptDisplay? = nil,
-        on window: NSWindow? = nil,
-        dismissal: BrowserPromptDismissal? = nil,
-        completion: @escaping @MainActor @Sendable (String?) -> Void
-    ) {
-        let alert = makeAlert(message: message, request: request)
-        if let display { alert.messageText = display.title }
-        let input = NSTextField(string: defaultText ?? "")
-        input.frame = NSRect(x: 0, y: 0, width: 300, height: 24)
-        alert.accessoryView = input
-        alert.addButton(
-            withTitle: display?.actions.first(where: \.isDefault)?.title ?? String(localized: PromptLabel.okay.text))
-        alert.addButton(
-            withTitle: display?.actions.first(where: \.answersEscape)?.title
-                ?? String(localized: PromptLabel.cancel.text))
-        present(alert, on: window, dismissal: dismissal) { response in
-            completion(response == .alertFirstButtonReturn ? input.stringValue : nil)
-        }
-    }
+    // MARK: - Actions - Building
 
     /// The page's server as a dialog names it, which the core formats: its
     /// host, with the port only when it is not the scheme's default.
@@ -176,88 +94,6 @@ final class BrowserDialogPresenter {
         }
     }
 
-    // MARK: - Actions - Authentication
-
-    func presentHTTPAuthentication(
-        prompt: BrowserHTTPAuthenticationPrompt,
-        spaceName: String,
-        dismissal: BrowserPromptDismissal? = nil
-    ) async -> BrowserHTTPAuthenticationPromptResponse? {
-        let descriptor = prompt.descriptor
-        let alert = NSAlert()
-        alert.messageText = PromptLabel.signInSource.formatted(descriptor.source)
-        alert.informativeText = authenticationMessage(
-            prompt: prompt,
-            spaceName: spaceName
-        )
-        alert.alertStyle = descriptor.isSecureTransport ? .informational : .warning
-
-        let username = NSTextField(string: prompt.suggestedUsername ?? "")
-        username.placeholderString = String(localized: PromptLabel.username.text)
-        username.setAccessibilityLabel(String(localized: PromptLabel.username.text))
-        let password = NSSecureTextField(string: "")
-        password.placeholderString = String(localized: PromptLabel.password.text)
-        password.setAccessibilityLabel(String(localized: PromptLabel.password.text))
-
-        let savePassword = NSButton(
-            checkboxWithTitle: String(localized: "Save in \(spaceName)"),
-            target: nil,
-            action: nil
-        )
-        savePassword.state = .on
-        savePassword.setAccessibilityLabel(String(localized: "Save this sign-in in the Space “\(spaceName)”"))
-
-        let accessoryHeight: CGFloat = prompt.allowsSaving ? 84 : 56
-        let fields = NSView(frame: NSRect(x: 0, y: 0, width: 280, height: accessoryHeight))
-        username.frame = NSRect(x: 0, y: accessoryHeight - 24, width: 280, height: 24)
-        password.frame = NSRect(x: 0, y: accessoryHeight - 56, width: 280, height: 24)
-        fields.addSubview(username)
-        fields.addSubview(password)
-        if prompt.allowsSaving {
-            savePassword.frame = NSRect(x: 0, y: 0, width: 280, height: 20)
-            fields.addSubview(savePassword)
-        }
-        alert.accessoryView = fields
-        alert.addButton(withTitle: String(localized: PromptLabel.signIn.text))
-        alert.addButton(withTitle: String(localized: PromptLabel.cancel.text))
-        alert.window.initialFirstResponder = username
-
-        return await withCheckedContinuation { continuation in
-            present(alert, dismissal: dismissal) { response in
-                guard response == .alertFirstButtonReturn else {
-                    continuation.resume(returning: nil)
-                    return
-                }
-                continuation.resume(
-                    returning: BrowserHTTPAuthenticationPromptResponse(
-                        username: username.stringValue,
-                        password: password.stringValue,
-                        shouldSave: prompt.allowsSaving && savePassword.state == .on
-                    )
-                )
-            }
-        }
-    }
-
-    private func authenticationMessage(
-        prompt: BrowserHTTPAuthenticationPrompt,
-        spaceName: String
-    ) -> String {
-        let descriptor = prompt.descriptor
-        var components: [String] = []
-        if let realm = descriptor.realm, !realm.isEmpty {
-            components.append(PromptLabel.realm.formatted(realm))
-        }
-        components.append((prompt.allowsSaving ? PromptLabel.signInKept : .signInNotKept).formatted(spaceName))
-        if descriptor.previousFailureCount > 0 {
-            components.append(String(localized: PromptLabel.credentialsRejected.text))
-        }
-        if !descriptor.isSecureTransport {
-            components.append(String(localized: PromptLabel.insecureSignIn.text))
-        }
-        return components.joined(separator: "\n\n")
-    }
-
     // MARK: - Actions - System permissions
 
     /// Explains the second, app-level permission boundary before leaving Crest.
@@ -328,42 +164,6 @@ final class BrowserDialogPresenter {
 
     // MARK: - Actions - External applications
 
-    /// Asks before Crest leaves the browser for another application. Cancelling
-    /// is not offered as a saved block, so Escape declines this one hand-off
-    /// rather than silently muting the site for good.
-    func presentExternalApplicationPermission(
-        origin: SiteOrigin,
-        destinationURL: URL,
-        spaceName: String,
-        on window: NSWindow? = nil,
-        dismissal: BrowserPromptDismissal? = nil
-    ) async -> BrowserExternalSchemePromptResponse {
-        let scheme = destinationURL.scheme?.lowercased() ?? "link"
-        return await withCheckedContinuation { continuation in
-            let alert = NSAlert()
-            alert.messageText = String(localized: "Open this “\(scheme)” link in another app?")
-            let destination = Self.externalDestinationLabel(for: destinationURL)
-            alert.informativeText = String(
-                localized:
-                    "\(origin.host) wants to leave Crest and open \(destination). The choice belongs only to the \(spaceName) Space and can be changed in Settings > Site Permissions."
-            )
-            alert.alertStyle = .informational
-            alert.addButton(withTitle: String(localized: "Open"))
-            alert.addButton(withTitle: String(localized: "Always Allow in \(spaceName)"))
-            alert.addButton(withTitle: String(localized: "Cancel"))
-            present(alert, on: window, dismissal: dismissal) { response in
-                switch response {
-                case .alertFirstButtonReturn:
-                    continuation.resume(returning: .open)
-                case .alertSecondButtonReturn:
-                    continuation.resume(returning: .openAndRemember)
-                default:
-                    continuation.resume(returning: .cancel)
-                }
-            }
-        }
-    }
-
     /// Shows enough of an external URL to judge it without pasting a whole
     /// tracker-laden query string into an alert.
     static func externalDestinationLabel(for url: URL) -> String {
@@ -376,76 +176,7 @@ final class BrowserDialogPresenter {
         return trimmed.isEmpty ? url.absoluteString : "\(scheme):\(trimmed)"
     }
 
-    // MARK: - Actions - Downloads
-
-    func approveRiskyDownload(
-        assessment: DownloadRiskAssessment,
-        sourceURL: URL?,
-        spaceName: String
-    ) async -> Bool {
-        await withCheckedContinuation { continuation in
-            let alert = NSAlert()
-            alert.messageText = String(localized: "Download “\(assessment.sanitizedFilename)”?")
-            var paragraphs = assessment.reasons.map { String(localized: $0.message) }
-            if let host = sourceURL?.host() {
-                paragraphs.append(String(localized: "Source: \(host) · Space: \(spaceName)"))
-            } else {
-                paragraphs.append(String(localized: "Space: \(spaceName)"))
-            }
-            paragraphs.append(
-                String(localized: "macOS will quarantine the completed file. Open it only if you trust its source."))
-            alert.informativeText = paragraphs.joined(separator: "\n\n")
-            alert.alertStyle = .warning
-            alert.addButton(withTitle: String(localized: "Download"))
-            alert.addButton(withTitle: String(localized: "Cancel"))
-            present(alert) { response in
-                continuation.resume(returning: response == .alertFirstButtonReturn)
-            }
-        }
-    }
-
-    /// Whether to go on with a download the core judged dangerous, before its
-    /// file has a place, or to keep one its engine warned about while it
-    /// downloads: the core's reasons, the engine's warning, where it came from
-    /// and the Space it belongs to.
-    func approveDownload(
-        _ asked: DownloadApprovalAsked, spaceName: String?, dismissal: BrowserPromptDismissal? = nil
-    ) async -> Bool {
-        await withCheckedContinuation { continuation in
-            let alert = NSAlert()
-            let keeps = asked.warning != nil
-            alert.messageText =
-                keeps
-                ? PromptLabel.keepQuestion.formatted(asked.filename)
-                : PromptLabel.downloadQuestion.formatted(asked.filename)
-            var paragraphs = asked.reasons.map { String(localized: $0.message) }
-            if let warning = asked.warning { paragraphs.append(String(localized: warning.approvalMessage)) }
-            switch (asked.sourceHost, spaceName) {
-            case (let host?, let space?): paragraphs.append(PromptLabel.downloadSourceAndSpace.formatted(host, space))
-            case (let host?, nil): paragraphs.append(String(localized: "Source: \(host)"))
-            case (nil, let space?): paragraphs.append(PromptLabel.downloadSpace.formatted(space))
-            case (nil, nil): break
-            }
-            if !keeps {
-                paragraphs.append(
-                    String(localized: PromptLabel.macQuarantine.text)
-                )
-            }
-            alert.informativeText = paragraphs.joined(separator: "\n\n")
-            alert.alertStyle = .warning
-            if keeps {
-                alert.addButton(withTitle: String(localized: PromptLabel.cancel.text))
-                alert.addButton(withTitle: String(localized: PromptLabel.keepDownload.text))
-            } else {
-                alert.addButton(withTitle: String(localized: PromptLabel.download.text))
-                alert.addButton(withTitle: String(localized: PromptLabel.cancel.text))
-            }
-            present(alert, dismissal: dismissal) { response in
-                continuation.resume(
-                    returning: response == (keeps ? .alertSecondButtonReturn : .alertFirstButtonReturn))
-            }
-        }
-    }
+    // MARK: - Actions - Agents
 
     /// Whether `agent`, which macOS vouches for by its code signature, may use
     /// Crest. The question names the program macOS verified, never what the
@@ -589,33 +320,16 @@ final class BrowserDialogPresenter {
         return String(String.UnicodeScalarView(kept))
     }
 
-    /// Whether to quit and stop the `count` downloads still in progress.
-    func approveQuitWithDownloads(count: Int, dismissal: BrowserPromptDismissal? = nil) async -> Bool {
-        await withCheckedContinuation { continuation in
-            let alert = NSAlert()
-            alert.messageText = String(localized: "Quit and cancel \(count) downloads in progress?")
-            alert.alertStyle = .warning
-            alert.addButton(withTitle: String(localized: "Keep Browsing"))
-            alert.addButton(withTitle: String(localized: "Quit"))
-            present(alert, comesForward: true, dismissal: dismissal) { response in
-                continuation.resume(returning: response == .alertSecondButtonReturn)
-            }
-        }
-    }
-
     // MARK: - Actions - Presentation
 
     // A `dismissal` closes the sheet once its question no longer waits; the
     // sheet then answers as declined.
 
-    /// Shows `alert` as a sheet on `preferred`, or the window Crest hosts
-    /// questions on, or on its own while Crest has none. A question that holds
-    /// up leaving a page or quitting `comesForward`: Crest activates first,
-    /// so a quit asked from outside it (the updater's relaunch, the Dock, a
-    /// logout) never waits on a question the person cannot see.
+    /// Shows `alert` as a sheet on the window Crest hosts questions on, or on
+    /// its own while Crest has none. One that `comesForward` activates Crest
+    /// first, so the person sees it.
     private func present(
         _ alert: NSAlert,
-        on preferred: NSWindow? = nil,
         comesForward: Bool = false,
         dismissal: BrowserPromptDismissal? = nil,
         completion: @escaping @MainActor @Sendable (NSApplication.ModalResponse) -> Void
@@ -623,7 +337,7 @@ final class BrowserDialogPresenter {
         if comesForward, !NSApp.isActive {
             NSApp.activate(ignoringOtherApps: true)
         }
-        guard let window = preferred ?? hostWindow else {
+        guard let window = hostWindow else {
             dismissal?.attach { [weak alert] in
                 guard let alert, alert.window.isVisible else { return }
                 NSApp.stopModal(withCode: .cancel)

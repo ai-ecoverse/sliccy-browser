@@ -233,14 +233,37 @@ public sealed class WindowPromptTests {
         desk.App.Drain();
 
         // A tab's own close asks in the window that shows it.
-        var (tab, page) = (Guid.NewGuid(), Guid.NewGuid());
+        var tab = Guid.NewGuid();
         desk.App.Send(new OpenTab(desk.Workspace, desk.Window, desk.First, tab, new TabContent("https://example.test/", null, null),
             TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
-        desk.App.Send(new OpenPage(page, desk.Workspace, desk.First, tab, desk.Window));
+        var page = HostedPage(desk.App, desk.Workspace, desk.First, tab, desk.Window);
         desk.App.Report(desk.Engine, new PageCreated(page));
         desk.App.Drain();
         Assert.Empty(Forward(desk.App.Send(new CloseTab(desk.Workspace, desk.Window, desk.First, tab))));
         Assert.Empty(Forward(Asks(page)));
+    }
+
+    /// Otherwise the second close does nothing, and nothing says why. A Mac's
+    /// close is refused as before.
+    [Theory]
+    [InlineData("windows", true)]
+    [InlineData("desktop", false)]
+    public void ClosingAnotherWindowWhileOneAsksShowsTheQuestion(string platform, bool comes) {
+        using var desk = Desk(DevicePlatform.Named(platform));
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        desk.App.Send(new PrepareToClosePages(first, [desk.Quick]));
+        var close = new PrepareToClosePages(second, [desk.Shown]);
+        // Until the page asks there is nothing to show.
+        Assert.Equal(new ClosePreparationUnderway(first), Refusal(desk.App, close));
+
+        desk.App.Report(desk.Engine, new ScriptDialogOpened(Guid.NewGuid(), desk.Quick, Dialog(JavaScriptDialogKind.BeforeUnload)));
+        desk.App.Drain();
+        if (comes) Assert.Equal([new WindowBroughtForward(desk.Other), new CloseReady(second, Allowed: false)], desk.App.Send(close));
+        else Assert.Equal(new ClosePreparationUnderway(first), Refusal(desk.App, close));
+
+        // The question that waits still decides its own close.
+        desk.App.Report(desk.Engine, new BeforeUnloadAnswered(desk.Quick, Proceeds: true));
+        Assert.Contains(new CloseReady(first, Allowed: true), desk.App.Drain());
     }
 
     [Fact]
@@ -257,6 +280,38 @@ public sealed class WindowPromptTests {
         desk.App.Report(desk.Engine, new PromptWithdrawn(prompt));
 
         Assert.Equal(new UnknownPrompt(prompt), Assert.Throws<Rejected>(() => desk.App.Query(question)).Rejection);
+    }
+
+    /// The Mac, iPhone and iPad show every question wherever its page is, so
+    /// one of a hidden page or a closed window is listed too, in the order it
+    /// was asked, and answered without naming a window.
+    [Theory]
+    [InlineData("desktop")]
+    [InlineData("mobile")]
+    public void AnAppleAppListsEveryWaitingQuestionOldestFirstAndAnswersItAnywhere(string platform) {
+        using var desk = Desk(DevicePlatform.Named(platform));
+        var (hidden, quick, signIn, camera) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        desk.App.Report(desk.Engine, new ScriptDialogOpened(hidden, desk.Hidden, Dialog(JavaScriptDialogKind.BeforeUnload)));
+        desk.App.Report(desk.Engine, new PermissionRequested(camera, desk.Shown, CameraQuestion()));
+        desk.App.Report(desk.Engine, Destination(Guid.NewGuid(), Transfer(ProfileOf(desk.App, desk.Workspace, desk.First), desk.Shown),
+            "setup.pkg", userInitiated: false) with {
+            Facts = new DownloadRiskFacts("setup.pkg", "setup.pkg", null, ExtensionRunsCode: true, MimeTypeRunsCode: false, TypesRelated: null)
+        });
+        desk.App.Report(desk.Engine, new ScriptDialogOpened(quick, desk.Quick, Dialog(JavaScriptDialogKind.Prompt)));
+        desk.App.Report(desk.Engine, new AuthenticationChallenged(signIn, desk.Shown, SignInQuestion()));
+        desk.App.Send(new CloseWindow(desk.Other));
+
+        var questions = desk.App.Query(new WaitingQuestions()).Questions;
+        var download = questions[1].PromptId;
+        Assert.Equal([(hidden, desk.Hidden, true), (download, null, false), (quick, desk.Quick, false), (signIn, (Guid?)desk.Shown, false)],
+            questions.Select(question => (question.PromptId, question.PageId, question.ComesForward)));
+        Assert.Equal(desk.Window, questions[1].WindowId);
+
+        foreach (var question in questions) {
+            var declining = Assert.Single(DisplayOf(question.Surface).Actions, action => action.AnswersEscape);
+            Assert.Contains(new PromptSettled(question.PromptId), desk.App.Send(Assert.IsType<PromptCommitMove>(declining.Move).Intent));
+        }
+        Assert.Empty(desk.App.Query(new WaitingQuestions()).Questions);
     }
 
     [Theory]
@@ -315,7 +370,10 @@ public sealed class WindowPromptTests {
                 return;
             }
             Assert.DoesNotContain(changes, change => change is PromptSettled);
-            Assert.Equal(commandsBefore, desk.Binding.Commands.Count);
+            // Windows on iPad keep pages of their own, so the one the page left
+            // opens another for the tab it still shows; the page that asked hears nothing.
+            foreach (var command in desk.Binding.Commands.Skip(commandsBefore))
+                Assert.NotEqual(desk.Shown, command is CreatePage create ? create.PageId : Assert.IsType<LoadPage>(command).PageId);
             desk.App.Send(new ShowSpace(desk.Other, desk.First));
             Assert.Equal(0, Settles(prompt));
             Assert.Contains(new PromptSettled(prompt), desk.App.Send(new AnswerScriptDialog(prompt, Accepted: true, Text: null)));
@@ -1092,9 +1150,8 @@ public sealed class WindowPromptTests {
         Assert.Equal([prompt], desk.Waiting(frame));
         Assert.Empty(desk.Waiting(desk.Window));
 
-        var tab = Guid.NewGuid();
-        desk.App.Send(new OpenTab(desk.Workspace, desk.Window, desk.First, tab, new TabContent("https://popup.example/", View: null, Title: null),
-            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
+        var tab = Assert.Single(desk.App.Send(new PromoteTransientPage(desk.Workspace, desk.Window, popup, desk.First, TabPlacement.Current, Shows: true))
+            .OfType<TransientPagePromoted>()).TabId;
         desk.App.Send(new MovePage(popup, desk.Workspace, desk.First, tab, desk.Window));
         Assert.Equal([prompt], desk.Waiting(desk.Window));
         Assert.Equal(new WindowNotOpen(frame), Assert.Throws<Rejected>(() => desk.Queue(frame)).Rejection);
@@ -1298,18 +1355,18 @@ public sealed class WindowPromptTests {
         Assert.Equal(commands, desk.Binding.Commands.Count);
     }
 
-    /// A Windows chooser can answer after its window changes Spaces. Its
-    /// question is hidden there and still belongs to that window.
+    /// A download can begin after its window shows another Space. That window
+    /// asks where the file goes all the same, so the file is saved, and answers.
     [Fact]
-    public void AWindowsDownloadChooserCanAnswerAcrossSpacesOnlyInItsWindow() {
+    public void AWindowsDownloadAsksAndIsAnsweredAcrossSpacesOnlyInItsWindow() {
         using var desk = Desk(DevicePlatform.Windows);
         var profile = ProfileOf(desk.App, desk.Workspace, desk.First);
         var prompt = Guid.NewGuid();
+        desk.App.Send(new ShowSpace(desk.Window, desk.Second));
         desk.App.Report(desk.Engine, Destination(prompt, Transfer(profile, desk.Shown), "notes.txt"));
         desk.App.Drain();
-        Assert.Equal([prompt], desk.Waiting(desk.Window));
-        desk.App.Send(new ShowSpace(desk.Window, desk.Second));
-        Assert.Empty(desk.Waiting(desk.Window));
+        var asked = Assert.Single(desk.Queue(desk.Window).Waiting);
+        Assert.Equal((prompt, desk.First), (asked.PromptId, asked.SpaceId));
         Assert.Empty(desk.Waiting(desk.Other));
 
         var path = Path.Combine(Path.GetTempPath(), "notes.txt");
@@ -1323,6 +1380,44 @@ public sealed class WindowPromptTests {
         desk.App.Send(new ShowSpace(desk.Window, desk.First));
         Assert.Empty(desk.Waiting(desk.Window));
         Assert.Equal(new UnknownPrompt(prompt), Refusal(desk.App, new AnswerWindowPrompt(desk.Window, answer)));
+    }
+
+    /// Its warning would otherwise wait out of sight, with the file neither kept nor refused.
+    /// The person may be typing in the other Space, so no button takes Return or Space.
+    [Fact]
+    public void AWindowsDownloadWarnsAcrossSpacesOnlyInItsWindow() {
+        using var desk = Desk(DevicePlatform.Windows);
+        var profile = ProfileOf(desk.App, desk.Workspace, desk.First);
+        desk.App.Send(new ShowSpace(desk.Window, desk.Second));
+        RoutedPrompt Asked() {
+            var asked = Assert.Single(desk.Queue(desk.Window).Waiting);
+            Assert.Equal(desk.First, asked.SpaceId);
+            Assert.Empty(desk.Waiting(desk.Other));
+            return asked;
+        }
+        void AssertNothingTypedAnswers(RoutedPrompt asked) => Assert.Equal([
+            (new AnswerWindowPrompt(desk.Window, new AnswerDownloadApproval(asked.PromptId, Approved: true)), false, false, false),
+            ((object)new AnswerWindowPrompt(desk.Window, new AnswerDownloadApproval(asked.PromptId, Approved: false)), false, true, false)
+        ], Buttons(asked.Surface));
+
+        desk.App.Report(desk.Engine, Destination(Guid.NewGuid(), Transfer(profile, desk.Shown), "setup.exe", userInitiated: false) with {
+            Facts = new DownloadRiskFacts("setup.exe", "setup.exe", null, ExtensionRunsCode: true, MimeTypeRunsCode: false, TypesRelated: null)
+        });
+        var risk = Asked();
+        AssertNothingTypedAnswers(risk);
+        var goOn = new AnswerDownloadApproval(risk.PromptId, Approved: true);
+        Assert.Equal(new PromptNotInWindow(risk.PromptId, desk.Other), Refusal(desk.App, new AnswerWindowPrompt(desk.Other, goOn)));
+        desk.App.Send(new AnswerWindowPrompt(desk.Window, goOn));
+        var place = Asked();
+        desk.App.Send(new AnswerWindowPrompt(desk.Window,
+            new AnswerDownloadDestination(place.PromptId, Path.Combine(Path.GetTempPath(), "setup.exe"))));
+
+        desk.App.Report(desk.Engine, new EngineDownloadChanged(Transfer(profile, desk.Shown, EngineDownloadState.AwaitingApproval,
+            warning: EngineDownloadWarning.UncommonContent, token: "uncommon")));
+        var warning = Asked();
+        AssertNothingTypedAnswers(warning);
+        desk.App.Send(new AnswerWindowPrompt(desk.Window, new AnswerDownloadApproval(warning.PromptId, Approved: false)));
+        Assert.Empty(desk.Waiting(desk.Window));
     }
 
     /// A Windows download with a waiting question can be canceled only from
@@ -1527,6 +1622,25 @@ public sealed class WindowPromptTests {
         Assert.Equal(new SettlePermission(id, Grants: false, Remembers: remembers),
             Assert.Single(desk.Binding.Commands.OfType<SettlePermission>()));
         Assert.Equal(SitePermissionDecision.DenyPersistently, desk.App.Query(new SiteDecision(desk.First, origin, SitePermission.Camera, null)).Decision);
+    }
+
+    /// Return and Escape both keep the page, so no key sends a form again,
+    /// and a page nobody can answer for sends nothing.
+    [Fact]
+    public void NoKeySendsAFormAgain() {
+        using var desk = Desk();
+        var request = new FormResubmission(desk.Shown, "https://shop.example:8443/order?item=1");
+
+        var prompt = Assert.IsType<FormResubmissionPrompt>(desk.App.Query(request).Prompt);
+        var keyed = Assert.Single(prompt.Buttons, button => button.IsDefault || button.AnswersEscape);
+        Assert.False(keyed.Sends);
+        Assert.True(keyed is { IsDefault: true, AnswersEscape: true });
+        Assert.Single(prompt.Buttons, button => button.Sends);
+        Assert.Equal(PromptLabel.SendFormAgainDetail.Naming(new PromptLiteralText("shop.example:8443")), prompt.Detail);
+
+        Assert.Null(desk.App.Query(request with { PageId = Guid.NewGuid() }).Prompt);
+        desk.App.Send(new ReleasePage(desk.Shown, KeepsState: false));
+        Assert.Null(desk.App.Query(request).Prompt);
     }
 
     [Theory]

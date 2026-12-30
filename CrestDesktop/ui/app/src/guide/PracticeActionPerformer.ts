@@ -225,6 +225,8 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     public returnHostTabToSavedAddress(_action: Actions.ReturnHostTabToSavedAddress): void {}
 
+    public beginSavedAddressEdit(_action: Actions.BeginSavedAddressEdit): void {}
+
     public unloadHostTabs(_action: Actions.UnloadHostTabs): void {}
 
     public loadHostTab(_action: Actions.LoadHostTab): void {}
@@ -272,6 +274,10 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
     public openBlankWindow(_action: Actions.OpenBlankWindow): void {}
 
     public openExtensionSidePanel(action: Actions.OpenExtensionSidePanel): void {
+        this.neverOffered(action);
+    }
+
+    public closeExtensionSidePanel(action: Actions.CloseExtensionSidePanel): void {
         this.neverOffered(action);
     }
 

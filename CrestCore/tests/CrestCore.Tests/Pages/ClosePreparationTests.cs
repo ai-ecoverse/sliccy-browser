@@ -56,9 +56,10 @@ public sealed class ClosePreparationTests {
         }
 
         internal Guid OpenPage(Guid? tab, Guid? window = null, Guid? peeksFrom = null) {
-            var page = Guid.NewGuid();
-            App.Send(new OpenPage(page, Workspace, Space, tab, window ?? Window,
-                peeksFrom is null ? null : TransientPresentation.Peek, peeksFrom));
+            var page = tab is { } shown ? HostedPage(App, Workspace, Space, shown, window ?? Window) : Guid.NewGuid();
+            if (tab is null)
+                App.Send(new OpenPage(page, Workspace, Space, tab, window ?? Window,
+                    peeksFrom is null ? null : TransientPresentation.Peek, peeksFrom));
             App.Report(Engine, new PageCreated(page));
             App.Drain();
             return page;
@@ -133,12 +134,12 @@ public sealed class ClosePreparationTests {
         var fixture = SavedSession();
         var (app, engine, binding, workspace, first) = PageHost(fixture.Document["session"]!, platform: DevicePlatform.Windows);
         using var disposal = app;
-        var (second, tab, page) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var (second, tab) = (Guid.NewGuid(), Guid.NewGuid());
         app.Send(new OpenTab(workspace, first, fixture.Space, tab, new TabContent("https://saved.example/", null, null),
             TabPlacement.Saved, AfterTabId: null, Shows: true, TabOpening.Beside));
         app.Send(new OpenWindow(second, workspace, Saved: false, null, fixture.Space, [new ShownTab(fixture.Space, tab)],
             RestoresTabs: true));
-        app.Send(new OpenPage(page, workspace, fixture.Space, tab, first));
+        var page = HostedPage(app, workspace, fixture.Space, tab, first);
         app.Report(engine, new PageCreated(page));
         app.Drain();
 
@@ -147,6 +148,36 @@ public sealed class ClosePreparationTests {
 
         Assert.Contains(new PageRemoved(page), app.Send(new PutAwayTabs(workspace, second, fixture.Space, [tab])));
         Assert.Equal(page, Assert.IsType<ClosePage>(binding.Commands[^1]).PageId);
+    }
+
+    /// Otherwise the last window stays open and nothing says why.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AQuestionThatHoldsUpClosingIsReachableFromTheWindowThatHasItsPage(bool movedFromAClosedWindow) {
+        var session = TwoSpaceSession();
+        var (space, tab, other) = (SpaceId(session["spaces"]![0]!), TabId(session["spaces"]![0]!, 0), SpaceId(session["spaces"]![1]!));
+        var (app, engine, _, workspace, source) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        var (window, page, prompt) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        app.Send(new OpenWindow(window, workspace, Saved: false, null, other, [], RestoresTabs: true));
+        app.Send(new SetSpaceAccess(workspace, space, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        Unlock(app.Send, workspace, space);
+        app.Send(new OpenPage(page, workspace, space, tab, movedFromAClosedWindow ? source : window));
+        app.Report(engine, new PageCreated(page));
+        app.Drain();
+        app.Send(new CloseWindow(source));
+        if (movedFromAClosedWindow) app.CommitShownPageHandoff(page, source, window);
+        app.Send(new LockSpace(space));
+
+        app.Send(new PrepareToQuit(window));
+        app.Report(engine, new ScriptDialogOpened(prompt, page, new ScriptDialogQuestion(JavaScriptDialogKind.BeforeUnload, "", "", "")));
+        Assert.Contains(new WindowBroughtForward(window), app.Drain());
+        Assert.Equal(space, app.Device.OnScreen(window)!.Value.SpaceId);
+        Assert.Empty(app.Query(new WindowPromptQueue(window)).Waiting);
+
+        Unlock(app.Send, workspace, space);
+        Assert.Equal(prompt, Assert.Single(app.Query(new WindowPromptQueue(window)).Waiting).PromptId);
     }
 
     [Fact]
@@ -192,6 +223,37 @@ public sealed class ClosePreparationTests {
             Refusal(app, new AnswerQuitWithDownloads(asked.PromptId, Quits: false)));
         var answered = app.Send(new AnswerWindowPrompt(window, new AnswerQuitWithDownloads(asked.PromptId, Quits: false)));
         Assert.Contains(new CloseReady(request, Allowed: false), answered);
+    }
+
+    /// Otherwise the question waits unseen behind the window the person closes.
+    [Fact]
+    public void ClosingAnotherWindowShowsTheQuestionAboutDownloadsWhereOnlyWindowsAnswer() {
+        var fixture = SavedSession();
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        var binding = new RecordingEngine();
+        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.All, IsDefault: true), binding.Run);
+        var workspace = TestWorkspaces.Open(app, fixture.Document["session"]!);
+        var (window, page) = (Guid.NewGuid(), Guid.NewGuid());
+        app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
+        app.Send(new OpenPage(page, workspace, fixture.Space, fixture.Tab, window));
+        app.Report(engine, new PageCreated(page));
+        app.Report(engine, new EngineDownloadChanged(Transfer(ProfileOf(app, workspace, fixture.Space), page,
+            EngineDownloadState.Downloading)));
+        app.Drain();
+
+        app.Send(new PrepareToQuit(window));
+        app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
+        var changes = app.Drain();
+        var asked = Assert.Single(changes.OfType<QuitWithDownloadsAsked>());
+        Assert.Contains(new WindowBroughtForward(window), changes);
+
+        var close = Guid.NewGuid();
+        Assert.Equal([new WindowBroughtForward(window), new CloseReady(close, Allowed: false)],
+            app.Send(new PrepareToClosePages(close, [page])));
+
+        // The question that waits still decides its own quit.
+        Assert.Contains(new CloseReady(window, Allowed: false),
+            app.Send(new AnswerWindowPrompt(window, new AnswerQuitWithDownloads(asked.PromptId, Quits: false))));
     }
 
     /// A quit the person agrees to stops the downloads in progress on their
@@ -277,10 +339,9 @@ public sealed class ClosePreparationTests {
         var window = Guid.NewGuid();
         app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
         var tab = Guid.NewGuid();
-        var page = Guid.NewGuid();
         app.Send(new OpenTab(workspace, window, fixture.Space, tab, new TabContent("https://example.test/", null, null),
             TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
-        app.Send(new OpenPage(page, workspace, fixture.Space, tab, window));
+        var page = HostedPage(app, workspace, fixture.Space, tab, window);
         app.Report(engine, new PageCreated(page));
         foreach (var url in new[] { "https://example.test/", "https://example.test/next" }) {
             app.Report(engine, new NavigationStarted(page, url, SameDocument: false));
@@ -321,19 +382,18 @@ public sealed class ClosePreparationTests {
 
         var engineState = new PageRestoreState("https://example.test/next", [1, 2, 3]);
         app.Report(engine, new PageClosed(page, engineState));
-        app.Send(new RestoreClearedTabs(workspace, window, fixture.Space, clear));
-        var restored = Guid.NewGuid();
-        var opened = Assert.Single(app.Send(new RestoreTabPage(restored, workspace, fixture.Space, tab, window))
-            .OfType<PageOpened>());
+        // The opened.Page.Id tab shows again, so its page opens with it.
+        var opened = Assert.Single(app.Send(new RestoreClearedTabs(workspace, window, fixture.Space, clear)).OfType<PageOpened>(),
+            opened => opened.Page.TabId == tab);
         Assert.Equal(engineState, Assert.IsType<CreatePage>(binding.Commands[^1]).RestoreState);
         Assert.True(opened.Page.Live.CanGoBack);
 
-        app.Report(engine, new PageCreated(restored));
+        app.Report(engine, new PageCreated(opened.Page.Id));
         app.Drain();
         var delete = new ChooseMenuEntry(new SelectionMenuChoice(workspace, fixture.Space, selection, SelectionMenuAction.Delete),
-            context with { PageId = restored });
+            context with { PageId = opened.Page.Id });
         Assert.Empty(PlatformActionsIn(app.Send(delete)));
-        app.Report(engine, new BeforeUnloadAnswered(restored, Proceeds: true));
+        app.Report(engine, new BeforeUnloadAnswered(opened.Page.Id, Proceeds: true));
         Assert.Contains(new ClearSidebarSelection(fixture.Space, 7), PlatformActionsIn(app.Drain()));
     }
 
@@ -437,25 +497,6 @@ public sealed class ClosePreparationTests {
         Assert.Contains(other, host.TabIds);
     }
 
-    /// A platform that keeps its tabs' pages itself hears that they may go
-    /// with the session that closed the tabs, and never before.
-    [Fact]
-    public void APlatformThatKeepsItsPagesHearsWhichTabsClosedWithTheSession() {
-        using var host = new ClosingHost(DevicePlatform.Desktop);
-        var tab = host.OpenTab();
-        var page = host.OpenPage(tab);
-
-        Assert.Empty(host.Close(tab));
-        Assert.Empty(host.Answer(page, leaves: false));
-        host.Close(tab);
-        var closed = host.Answer(page, leaves: true);
-        var dismissed = Assert.Single(closed.OfType<TabPagesDismissed>());
-        Assert.Equal((host.Workspace, tab), (dismissed.WorkspaceId, Assert.Single(dismissed.TabIds)));
-        Assert.True(closed.ToList().FindIndex(change => change is TabsChanged) < closed.ToList().IndexOf(dismissed));
-        Assert.Contains(closed, change => change is TabsChanged);
-        Assert.NotNull(host.App.Pages.Hosted(page));
-    }
-
     /// The recent tabs a window holds learn whether the highlighted tab
     /// closed: not when its page stays, another close asks, or the window left
     /// the Space they are held for before the page answered.
@@ -534,10 +575,9 @@ public sealed class ClosePreparationTests {
         var window = Guid.NewGuid();
         app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
         var tab = Guid.NewGuid();
-        var page = Guid.NewGuid();
         app.Send(new OpenTab(workspace, window, fixture.Space, tab, new TabContent("https://example.test/", null, null),
             TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
-        app.Send(new OpenPage(page, workspace, fixture.Space, tab, window));
+        var page = HostedPage(app, workspace, fixture.Space, tab, window);
         app.Report(engine, new PageCreated(page));
         app.Drain();
 

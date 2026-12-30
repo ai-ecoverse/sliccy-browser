@@ -14,7 +14,11 @@ struct BrowserSidebarAddressFieldContent<
     /// How each button the field holds draws.
     private let heldButton: (BrowserAddressHeldButtons.Button) -> HeldButton
 
+    @Environment(\.browserAddressEdit) private var edit
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @Namespace private var row
+    @State private var trailingSpace: CGFloat = 0
 
     init(
         configuration: BrowserSidebarAddressFieldConfiguration,
@@ -33,6 +37,9 @@ struct BrowserSidebarAddressFieldContent<
         // the site's controls pop out and the new Space's pop in, unless
         // both Spaces show only the prompt.
         let held = configuration.heldButtons
+        // AppKit paints past the field's alignment rect. Keep the gap
+        // before the hidden controls so the visible text clears the curve.
+        let extensionWidth = edit?.model == nil ? 0 : max(0, trailingSpace - configuration.metrics.contentSpacing)
         HStack(spacing: configuration.metrics.contentSpacing) {
             if !held.leadingKept.isEmpty {
                 heldRow(held.leadingKept)
@@ -66,17 +73,27 @@ struct BrowserSidebarAddressFieldContent<
                 promptSymbol: configuration.promptSymbol,
                 swapID: configuration.swapID,
                 display: BrowserDeviceAppearanceStore.shared.address.display,
+                editorExtension: extensionWidth,
                 submit: configuration.submit
             )
             .modifier(
                 BrowserSidebarTrailingControlClearance(
                     width: BrowserAddressHeldButtons.width(
                         of: held.trailingFloating, spacing: configuration.metrics.accessorySpacing),
-                    isActive: !held.trailingFloating.isEmpty)
+                    isActive: edit?.model == nil && !held.trailingFloating.isEmpty)
             )
+            // Keep the controls in the layout for the resting summary, but
+            // give the editor their space while they are hidden.
+            .padding(.trailing, -extensionWidth)
+            .onGeometryChange(for: CGFloat.self) { [row, measures = edit != nil] proxy in
+                guard measures, let bounds = proxy.bounds(of: .named(row)) else { return 0 }
+                return max(0, bounds.maxX - proxy.size.width)
+            } action: {
+                trailingSpace = $0
+            }
             .overlay(alignment: .trailing) {
                 if !held.trailingFloating.isEmpty {
-                    heldRow(held.trailingFloating)
+                    trailing(heldRow(held.trailingFloating))
                         .transition(.opacity)
                 }
             }
@@ -92,14 +109,15 @@ struct BrowserSidebarAddressFieldContent<
                 // A row of its own: the swap stacks what it holds in one
                 // place, which would draw two controls over each other.
                 BrowserAddressSwap(swapID: configuration.swapID) {
-                    HStack(spacing: configuration.metrics.accessorySpacing) { trailingAccessory }
+                    trailing(HStack(spacing: configuration.metrics.accessorySpacing) { trailingAccessory })
                 }
             }
 
             if !held.trailingKept.isEmpty {
-                heldRow(held.trailingKept)
+                trailing(heldRow(held.trailingKept))
             }
         }
+        .coordinateSpace(name: row)
         // The site's controls can follow the Space a moment later, once its
         // page is ready. They pop with the address's timing, and it moves
         // aside for them as smoothly.
@@ -112,6 +130,16 @@ struct BrowserSidebarAddressFieldContent<
     private var siteControlsAnimation: Animation? {
         let animation = configuration.hasActiveSite ? CrestMotion.addressSwapIn : CrestMotion.addressSwapOut
         return animation.unlessReducingMotion(reduceMotion)
+    }
+
+    private func trailing(_ controls: some View) -> some View {
+        let editing = edit?.model != nil
+        return
+            controls
+            .opacity(editing ? 0 : 1)
+            .allowsHitTesting(!editing)
+            .accessibilityHidden(editing)
+            .animation(edit?.surfaceAnimation(reduceMotion: reduceMotion), value: editing)
     }
 
     private func heldRow(_ buttons: [BrowserAddressHeldButtons.Button]) -> some View {

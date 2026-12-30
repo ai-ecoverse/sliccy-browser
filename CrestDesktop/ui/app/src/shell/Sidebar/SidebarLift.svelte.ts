@@ -442,6 +442,11 @@ export class SidebarLift implements PointerDragSource {
         return this.pressed !== null;
     }
 
+    /** A page of the window may take the keyboard during a lift. The window's frame says when the window goes out of use. */
+    public staysInUse(): boolean {
+        return this.session.shell?.frame.active === true;
+    }
+
     /** Lifts the pressed row. The sidebar keeps the pointer, as the row leaves its list. */
     public lift(_pressed: HTMLElement, start: PointerPlace): Element | null {
         const { pressed, area } = this;
