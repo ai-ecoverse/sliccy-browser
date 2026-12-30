@@ -31,10 +31,10 @@ has the details.
 
 - Pull requests never change the version. `Config/Version.xcconfig` holds the
   release line's anchor version and changes only when a maintainer opens a
-  new line with `Scripts/set-version.sh --release X.Y.Z`.
+  new line with `mise run version set --release X.Y.Z`.
 - Every commit on `main` takes its version from git: the anchor plus the
   commits on main's first-parent history since it, as
-  `Scripts/crest_version.py` computes. Pull requests therefore merge in any
+  `.config/mise/lib/crest_version.py` computes. Pull requests therefore merge in any
   order without re-bumping.
 - Do not change `CURRENT_PROJECT_VERSION`; the release pipeline owns
   distributed build numbers.
@@ -61,8 +61,7 @@ has the details.
   fragment or in the per-version files under
   `Documentation/ReleaseNotes/<major>.<minor>/`, which are history. The
   **Version and release notes** check enforces these rules on every pull
-  request; after committing, run it locally with
-  `python3 Scripts/release_note_catalog.py --pull-request origin/main`.
+  request; after committing, run it locally with `mise run notes:check`.
 
 ## Generated localization catalog
 
@@ -73,11 +72,11 @@ has the details.
 ## Published Chromium engine
 
 - The release workflows cannot build Chromium; each downloads a prebuilt
-  engine for its host, named by the key `Scripts/control-plane/chromium_engine.py`
+  engine for its host, named by the key `.config/mise/lib/chromium_engine.py`
   computes over that host's inputs. Every host shares
   `CrestEngines/Chromium/source.lock.json`, `host-inputs.json`, `Patches/`,
-  `Overlay/`, the engine contract headers, and the prepare, apply, configure,
-  and build scripts in `Scripts/control-plane/`. Each host adds its own: the
+  `Overlay/`, the engine contract headers, and the `engine:prepare`, `engine:apply`,
+  `engine:configure` and `engine:build` tasks with the `chromium_host.py` they import. Each host adds its own: the
   Mac's `Apple/CrestChromiumHost.h`, and Windows' `Hosts/win-x64.json` with the
   layers it names under `Layers/` (`Desktop`, the desktop shell, and
   `Windows`).
@@ -94,11 +93,12 @@ has the details.
   the merge.
 - Swift, native core, and packaging changes reuse the published engine and
   need no new one.
-- The core links a prebuilt content filter the same way:
-  `CrestCore/native/ContentFilter/artifact.lock.json` names it, and a change to
-  that crate or its build recipe needs a maintainer to publish a new
-  `content-filter-<key>` release, as its README describes. Say so in the pull
-  request too.
+- The core links a prebuilt content filter by key:
+  `CrestCore/native/ContentFilter/artifact.lock.json` names it. A change to
+  that crate or its build recipe runs `mise run filter lock` and commits the
+  lock; the `Content filter` workflow builds and publishes the new
+  `content-filter-<key>` release in the merge queue, as its README describes.
+  Say in the pull request that the content filter changed.
 
 ## Test retention and cleanup
 

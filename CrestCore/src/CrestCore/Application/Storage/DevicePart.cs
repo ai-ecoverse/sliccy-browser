@@ -9,6 +9,10 @@ namespace CrestCore.Application;
 internal sealed class DevicePart {
     #region Static Variables
 
+    /// How the statement that creates a table begins, before its name.
+    private const string Creating = "CREATE TABLE IF NOT EXISTS ";
+    private const string CreatingTemporary = "CREATE TEMP TABLE IF NOT EXISTS ";
+
     public static readonly DevicePart Windows = new(
         [
             "CREATE TABLE IF NOT EXISTS device_window (id TEXT PRIMARY KEY, shown_space TEXT NOT NULL, used INTEGER NOT NULL)",
@@ -51,7 +55,8 @@ internal sealed class DevicePart {
         [
             "CREATE TABLE IF NOT EXISTS device_shortcut (command TEXT PRIMARY KEY, key TEXT, special INTEGER NOT NULL, "
                 + "modifiers INTEGER NOT NULL)",
-            "CREATE TABLE IF NOT EXISTS device_shortcut_preference (command TEXT PRIMARY KEY, preference TEXT NOT NULL)"
+            "CREATE TABLE IF NOT EXISTS device_shortcut_preference (command TEXT PRIMARY KEY, preference TEXT NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS device_shortcut_repeat (command TEXT PRIMARY KEY, repeats INTEGER NOT NULL)"
         ],
         (records, other) => records.Shortcuts.SameAs(other.Shortcuts),
         (store, records, _) => store.WriteShortcuts(records.Shortcuts));
@@ -120,20 +125,36 @@ internal sealed class DevicePart {
                 + "runs_scripts INTEGER NOT NULL)",
             "CREATE TABLE IF NOT EXISTS device_agent_space (space TEXT PRIMARY KEY, position INTEGER NOT NULL)",
             "CREATE TABLE IF NOT EXISTS device_agent (position INTEGER PRIMARY KEY, team TEXT, signing TEXT, path TEXT, "
-                + "client TEXT, name TEXT NOT NULL)"
+                + "client TEXT, name TEXT NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS device_automation_tool (position INTEGER PRIMARY KEY, scheme TEXT NOT NULL, "
+                + "host TEXT NOT NULL, port INTEGER NOT NULL, name TEXT NOT NULL)"
         ],
         (records, other) => records.Agents.Equals(other.Agents),
         (store, records, _) => store.WriteAgents(records.Agents));
 
-    public static readonly DevicePart ReopeningPages = new(
+    public static readonly DevicePart EarlyEnds = new(
         ["CREATE TABLE IF NOT EXISTS device_launch (id INTEGER PRIMARY KEY CHECK (id = 0), reopening_pages INTEGER NOT NULL)"],
-        (records, other) => records.ReopeningPages == other.ReopeningPages,
-        (store, records, _) => store.WriteReopeningPages(records.ReopeningPages));
+        (records, other) => records.EarlyEnds == other.EarlyEnds,
+        (store, records, _) => store.WriteEarlyEnds(records.EarlyEnds));
+
+    /// The tabs the next launch loads again.
+    public static readonly DevicePart LoadedTabs = new(
+        [
+            "CREATE TABLE IF NOT EXISTS device_loaded_tab (window TEXT NOT NULL, space TEXT NOT NULL, tab TEXT NOT NULL, "
+                + "PRIMARY KEY (window, tab))"
+        ],
+        (records, other) => records.LoadedTabs.SequenceEqual(other.LoadedTabs),
+        (store, records, _) => store.WriteLoadedTabs(records.LoadedTabs));
 
     public static readonly DevicePart LaunchedRelease = new(
         ["CREATE TABLE IF NOT EXISTS device_release (id INTEGER PRIMARY KEY CHECK (id = 0), version TEXT NOT NULL)"],
         (records, other) => records.LaunchedRelease == other.LaunchedRelease,
         (store, records, _) => store.WriteLaunchedRelease(records.LaunchedRelease));
+
+    public static readonly DevicePart SaidNotices = new(
+        ["CREATE TABLE IF NOT EXISTS device_said_notice (name TEXT PRIMARY KEY)"],
+        (records, other) => records.SaidNotices.SetEquals(other.SaidNotices),
+        (store, records, _) => store.WriteSaidNotices(records.SaidNotices));
 
     public static readonly DevicePart ContentBlockingLevel = new(
         ["CREATE TABLE IF NOT EXISTS device_content_blocking (id INTEGER PRIMARY KEY CHECK (id = 0), level TEXT NOT NULL)"],
@@ -213,11 +234,24 @@ internal sealed class DevicePart {
         (records, other) => records.Appearance.Equals(other.Appearance),
         (store, records, _) => store.WriteAppearance(records.Appearance));
 
+    /// How this device lays out a window's chrome, as one document.
+    public static readonly DevicePart Layout = new(
+        ["CREATE TABLE IF NOT EXISTS device_layout (id INTEGER PRIMARY KEY CHECK (id = 0), document TEXT NOT NULL)"],
+        (records, other) => Equals(records.Layout, other.Layout),
+        (store, records, _) => store.WriteLayout(records.Layout, records.LayoutItems, records.WindowButtons));
+
+    /// How this device lays out its bar on a phone, or in a window as narrow
+    /// as one, as one document.
+    public static readonly DevicePart Bar = new(
+        ["CREATE TABLE IF NOT EXISTS device_bar (id INTEGER PRIMARY KEY CHECK (id = 0), document TEXT NOT NULL)"],
+        (records, other) => Equals(records.Bar, other.Bar),
+        (store, records, _) => store.WriteBar(records.Bar));
+
     public static IReadOnlyList<DevicePart> All { get; } = [
         Windows, Reopening, SitePermissions, SiteEngines, DefaultEngine, Shortcuts, Links, SetupDraft, SetupCompleted, Adoptions,
-        TabGroups, PaletteMemories, SearchCatalog, Agents, ReopeningPages, LaunchedRelease, ContentBlockingLevel, FilterListChoices,
-        BlockingSites, CustomFilterLists, CustomFilters, Pages, Downloads, SyncsWithICloud, SiteControlTopActions,
-        SiteControlExtensionOrder, SiteZoom, Appearance
+        TabGroups, PaletteMemories, SearchCatalog, Agents, EarlyEnds, LaunchedRelease, SaidNotices, ContentBlockingLevel,
+        FilterListChoices, BlockingSites, CustomFilterLists, CustomFilters, Pages, Downloads, SyncsWithICloud, SiteControlTopActions,
+        SiteControlExtensionOrder, SiteZoom, Appearance, Layout, Bar, LoadedTabs
     ];
 
     #endregion
@@ -228,6 +262,13 @@ internal sealed class DevicePart {
     /// build that predates one reads the file as before.
     public IReadOnlyList<string> Tables { get; }
 
+    /// The names of those tables.
+    public IReadOnlyList<string> TableNames { get; }
+
+    /// The statements that create the same tables for one connection alone,
+    /// which leave the file as it is.
+    public IReadOnlyList<string> TemporaryTables { get; }
+
     private readonly Func<DeviceRecords, DeviceRecords, bool> same;
     private readonly Action<SqliteConnection, DeviceRecords, DeviceRecords?> write;
 
@@ -237,7 +278,11 @@ internal sealed class DevicePart {
 
     private DevicePart(IReadOnlyList<string> tables, Func<DeviceRecords, DeviceRecords, bool> same,
         Action<SqliteConnection, DeviceRecords, DeviceRecords?> write) {
+        if (tables.FirstOrDefault(table => !table.StartsWith(Creating, StringComparison.Ordinal)) is { } other)
+            throw new ArgumentException($"A device part's statement must begin with \"{Creating}\": {other}", nameof(tables));
         Tables = tables;
+        TableNames = [.. tables.Select(table => table[Creating.Length..table.IndexOf(' ', Creating.Length)])];
+        TemporaryTables = [.. tables.Select(table => CreatingTemporary + table[Creating.Length..])];
         this.same = same;
         this.write = write;
     }

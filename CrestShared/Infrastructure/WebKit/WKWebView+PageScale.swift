@@ -19,13 +19,13 @@ extension WKWebView {
     /// page zoom.
     var pageScale: CGFloat {
         get {
-            #if os(iOS)
+            #if os(iOS) || os(visionOS)
                 if Self.hasViewScale, let scale = value(forKey: Self.viewScaleKey) as? CGFloat { return scale }
             #endif
             return pageZoom
         }
         set {
-            #if os(iOS)
+            #if os(iOS) || os(visionOS)
                 if Self.hasViewScale {
                     setValue(newValue, forKey: Self.viewScaleKey)
                     return

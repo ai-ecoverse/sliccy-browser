@@ -7,74 +7,75 @@ struct BrowserRootCommandPaletteLayer: View {
     var spaceSettingsPresentation: BrowserSpaceSettingsPresentationState? = nil
     let commandSurfaceNamespace: Namespace.ID
     var contentInsets = EdgeInsets()
-    /// Where this layer begins in the window, so the field the palette drops
-    /// out of, which the window's fields report in its coordinates, can be
-    /// placed here.
-    var fieldOrigin = CGPoint.zero
+    /// Where the layer starts in its window, which the address field's place
+    /// is measured in.
+    var origin = CGPoint.zero
 
     @Environment(\.browserMacWindows) private var windows
     @Environment(\.layoutDirection) private var layoutDirection
 
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let isShown = model.isCommandPaletteShown
-        ZStack {
-            if let mode = model.chrome.commandPaletteMode, isShown {
-                BrowserCommandPalette(
-                    browser: model.browser,
-                    space: paletteSpace,
-                    selectedTabID: model.browser.shownTab?.id,
-                    initialQuery: mode.initialQuery,
-                    commands: model.paletteRegistry(
-                        windows: windows, layoutDirection: layoutDirection, shortcuts: shortcuts,
-                        settings: spaceSettingsPresentation),
-                    surface: mode.surface,
-                    didCommit: model.paletteDidCommit,
-                    isSourceAvailable: model.isPaletteSourceAvailable,
-                    openQuickWindow: { source, url, fallbackInput in
-                        model.openPaletteQuickWindow(url, from: source, fallbackInput: fallbackInput, windows: windows)
-                    },
-                    dismiss: model.chrome.dismissCommandPalette,
-                    presentation: fieldFrame == nil ? .overlay : .dropping,
-                    morphNamespace: commandSurfaceNamespace,
-                    overlayContentInsets: contentInsets,
-                    fieldFrame: fieldFrame,
-                    destination: model.emptySelectionPaletteActions,
-                    readPasteboard: BrowserPasteboardStringCache.currentString
-                )
-                .id(
-                    BrowserCommandPalettePresentationIdentity(
-                        mode: mode,
-                        space: paletteSpace,
-                        source: model.selectedTabAssignment
-                    )
-                )
-                // The same scheme as the address field it grows out of.
-                .environment(\.colorScheme, paletteColorScheme)
-                .transition(.browserCommandPaletteOverlay)
-                .zIndex(BrowserRootMetrics.commandPaletteZIndex)
-            }
-        }
-        .animation(
-            BrowserCommandSurfaceMorph.commandPaletteAnimation(reduceMotion: reduceMotion),
-            value: isShown
+        // On the window's stage, which plays the palette's arrival and
+        // departure in Core Animation.
+        BrowserCommandPaletteStageLayer(
+            mode: model.isCommandPaletteShown ? model.chrome.commandPaletteMode : nil,
+            dimsWindow: field == nil,
+            comesFromBelow: field?.edge == .bottom,
+            dismiss: model.chrome.dismissCommandPalette,
+            palette: palette(for:dismiss:)
         )
     }
 
-    /// The field the palette drops out of while the address bar is on top, in
-    /// this layer's coordinates, or nil to centre it over the window. Read
-    /// here rather than handed down, so the window's shell never depends on
-    /// the shown tab.
-    private var fieldFrame: CGRect? {
-        model.paletteFieldFrame?.offsetBy(dx: -fieldOrigin.x, dy: -fieldOrigin.y)
+    /// The address field the palette stands at, read here so only the palette
+    /// follows it: none for one opened over the window's middle, or over the
+    /// Space manager, which covers the field.
+    private var field: BrowserLayoutFieldPlace.Place? {
+        guard model.chrome.paletteStandsAtField, !model.browser.showsSpaceManager else { return nil }
+        return model.chrome.addressFieldPlace.place
+    }
+
+    /// The palette `mode` opens, over the Space the window shows, which
+    /// `dismiss` closes.
+    private func palette(for mode: BrowserCommandPaletteMode, dismiss: @escaping () -> Void) -> some View {
+        BrowserCommandPalette(
+            browser: model.browser,
+            space: paletteSpace,
+            selectedTabID: model.browser.shownTab?.id,
+            initialQuery: mode.initialQuery,
+            commands: model.paletteRegistry(
+                windows: windows, layoutDirection: layoutDirection, shortcuts: shortcuts,
+                settings: spaceSettingsPresentation),
+            surface: mode.surface,
+            didCommit: model.paletteDidCommit,
+            isSourceAvailable: model.isPaletteSourceAvailable,
+            openQuickWindow: { source, url, fallbackInput in
+                model.openPaletteQuickWindow(url, from: source, fallbackInput: fallbackInput, windows: windows)
+            },
+            dismiss: dismiss,
+            presentation: field.map { $0.edge == .bottom ? .risingFromBar : .droppingFromBar } ?? .overlay,
+            morphNamespace: commandSurfaceNamespace,
+            overlayContentInsets: contentInsets,
+            fieldFrame: field?.frame.offsetBy(dx: -origin.x, dy: -origin.y),
+            destination: model.emptySelectionPaletteActions,
+            readPasteboard: BrowserPasteboardStringCache.currentString
+        )
+        .id(
+            BrowserCommandPalettePresentationIdentity(
+                mode: mode,
+                space: paletteSpace,
+                source: model.selectedTabAssignment
+            )
+        )
+        // The same scheme as the address field it grows out of.
+        .environment(\.colorScheme, paletteColorScheme)
     }
 
     /// The palette's scheme: the material color's, over the Space it searches.
     private var paletteColorScheme: ColorScheme {
-        let spaceScheme = paletteSpace?.settings.look.shown.colorScheme(over: colorScheme) ?? colorScheme
-        return CrestSurfaceTone.shownScheme(over: spaceScheme, window: colorScheme)
+        let spaceScheme = paletteSpace?.shown.paint.colorScheme(over: colorScheme) ?? colorScheme
+        return SurfaceTone.shownScheme(over: spaceScheme, window: colorScheme)
     }
 
     /// The Space the window shows, unless it is being deleted.

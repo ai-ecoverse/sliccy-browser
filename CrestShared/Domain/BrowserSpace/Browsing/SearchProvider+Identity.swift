@@ -7,11 +7,6 @@ extension SearchProvider: Identifiable {
         name
     }
 
-    /// Whether a person added the provider rather than Crest shipping it.
-    var isCustom: Bool {
-        customID != nil
-    }
-
     /// The website whose icon stands for a provider without a logo.
     var iconPageURL: URL? {
         guard logo == nil, !site.isEmpty else { return nil }

@@ -1,6 +1,6 @@
-// Sliccy Browser: ai-ecoverse's iPhone and iPad build of this fork, under its
-// own name, icon, bundle identifier, signing team and iCloud container, as
-// TRADEMARKS.md asks of a modified build. Fork/Sliccy/build-ios.sh passes this
+// Sliccy Browser: ai-ecoverse's iPhone, iPad and Apple Vision Pro build of
+// this fork, under its own name, icon, bundle identifier, signing team and
+// iCloud container, as TRADEMARKS.md asks of a modified build. Fork/Sliccy/build-ios.sh passes this
 // file to xcodebuild with -xcconfig, after brand.py has written the Info.plist
 // and entitlements files it names into Fork/Sliccy/.generated.
 
@@ -8,23 +8,46 @@ DEVELOPMENT_TEAM = S8LB56P782
 
 // Manual signing with the team's named profiles, so a build needs no Xcode
 // account: README.md says how they're made. build-ios.sh sets SLICCY_SIGNING
-// to development for a device build and to appstore for TestFlight.
-SLICCY_SIGNING = development
+// to development for a device build and to appstore for TestFlight; without
+// it, a build signs for development. The file must not set SLICCY_SIGNING
+// itself: xcodebuild ranks an -xcconfig file above the command line, so the
+// file's value would win and an archive for TestFlight would ask for the
+// development profiles.
+SLICCY_SIGNING_MODE = $(SLICCY_SIGNING:default=development)
 CODE_SIGN_STYLE = Manual
 SLICCY_IDENTITY_development = Apple Development
 SLICCY_IDENTITY_appstore = Apple Distribution
-CODE_SIGN_IDENTITY = $(SLICCY_IDENTITY_$(SLICCY_SIGNING))
+CODE_SIGN_IDENTITY = $(SLICCY_IDENTITY_$(SLICCY_SIGNING_MODE))
 SLICCY_PROFILE_Crest_development = Sliccy Browser Development
 SLICCY_PROFILE_CrestShareExtension_development = Sliccy Browser Share Development
 SLICCY_PROFILE_Crest_appstore = Sliccy Browser App Store
 SLICCY_PROFILE_CrestShareExtension_appstore = Sliccy Browser Share App Store
-PROVISIONING_PROFILE_SPECIFIER = $(SLICCY_PROFILE_$(PRODUCT_NAME)_$(SLICCY_SIGNING))
+PROVISIONING_PROFILE_SPECIFIER = $(SLICCY_PROFILE_$(PRODUCT_NAME)_$(SLICCY_SIGNING_MODE))
 CREST_MOBILE_BUNDLE_IDENTIFIER = ai.sliccy.browser
 
 SLICCY_GENERATED = $(SRCROOT)/Fork/Sliccy/.generated
-INFOPLIST_FILE = $(SLICCY_GENERATED)/$(PRODUCT_NAME)-Info.plist
-CODE_SIGN_ENTITLEMENTS = $(SLICCY_GENERATED)/$(PRODUCT_NAME).entitlements
+// Only the app and its share extension take the generated files; the unit
+// tests keep the Info.plist Xcode generates for them, so they run under the
+// brand on the Simulator.
+SLICCY_INFOPLIST_Crest = $(SLICCY_GENERATED)/Crest-Info.plist
+SLICCY_INFOPLIST_CrestShareExtension = $(SLICCY_GENERATED)/CrestShareExtension-Info.plist
+SLICCY_ENTITLEMENTS_Crest = $(SLICCY_GENERATED)/Crest.entitlements
+SLICCY_ENTITLEMENTS_CrestShareExtension = $(SLICCY_GENERATED)/CrestShareExtension.entitlements
+INFOPLIST_FILE = $(SLICCY_INFOPLIST_$(PRODUCT_NAME))
+CODE_SIGN_ENTITLEMENTS = $(SLICCY_ENTITLEMENTS_$(PRODUCT_NAME))
 
 ASSETCATALOG_COMPILER_APPICON_NAME = SliccyIcon
 // Crest's alternate icons are Crest marks, so the build offers none.
 ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES =
+ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = SliccyAccent
+
+// The brand: Fork/Sliccy/Sources compiles under SLICCY and stands in for
+// the upstream files left out here, which brand.py checks are the ones its
+// copies were made from. Space Grotesk replaces Allo. This line outranks one
+// on the command line, so Fork CI's Release test build passes
+// SLICCY_TEST_CONDITIONS=CREST_TEST_FIXTURES for the tests' fixtures; no
+// other build sets it.
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) SLICCY $(SLICCY_TEST_CONDITIONS)
+EXCLUDED_SOURCE_FILE_NAMES = $(inherited) CrestBrandPalette.swift CrestBrandTheme.swift CrestDisplayFace.swift CrestStartPageMark.swift BrowserPlatformAppIcon.swift BrowserPlatformAppIconSettingsSection.swift ProductIdentity.swift MobileSetupBringPage.swift AlloVariable.ttf AlloVariable-OFL.txt
+// The build phase that names the app Sliccy Browser in its string tables.
+SLICCY_BRAND = YES

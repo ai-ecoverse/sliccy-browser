@@ -40,14 +40,13 @@
             </span>
             {#if model.hasEmblems}
                 <div class="forge-gallery crest-emblem-grid">
-                    {#each model.shown as symbol (symbol.name)}
-                        {@const tile = model.studio.emblemTile(symbol)}
-                        <ChoiceTile
-                            title={symbol.title}
-                            selected={model.wears(symbol)}
-                            onChoose={() => model.pickHeraldic(symbol)}
-                        >
-                            <SpaceCrestIcon branding={tile.look} paint={tile.paint} size={CrestEmblemModel.crestSize} />
+                    {#each model.shown as tile (tile.name)}
+                        <ChoiceTile title={tile.title} selected={tile.isWorn} onChoose={() => studio.choose(tile.edit)}>
+                            <SpaceCrestIcon
+                                branding={tile.preview.look}
+                                paint={tile.preview.paint}
+                                size={CrestEmblemModel.crestSize}
+                            />
                         </ChoiceTile>
                     {/each}
                 </div>

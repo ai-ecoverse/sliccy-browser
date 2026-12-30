@@ -1,16 +1,17 @@
 import {
     type BrandColor,
+    BrowserCommand,
+    DesignBrandPalette,
     type GuideChapter,
     GuideLabel,
     PracticeAction,
     type PracticeDocument,
-    ShortcutCommand,
     type SpaceState,
     type TabState,
     TextFormat,
     type WindowState,
 } from "@crest/contracts";
-import { brand } from "@crest/design";
+import { DesignColor } from "@crest/design";
 
 import { Browsing } from "../core/Browsing";
 import { ShortcutKeys } from "../core/ShortcutKeys";
@@ -44,18 +45,13 @@ export class PracticeWindowModel {
     private static readonly textFormat = TextFormat.shared;
 
     /** The Mac's CrestBrandPalette coral, the practice's split ring. */
-    public static readonly coral: BrandColor = {
-        red: brand.coral[0] / 255,
-        green: brand.coral[1] / 255,
-        blue: brand.coral[2] / 255,
-        alpha: 1,
-    };
+    public static readonly coral: BrandColor = DesignColor.brandColor(DesignBrandPalette.coral.color);
 
     /** The three traffic-light dots drawn in the practice window's chrome bar. */
     public static readonly chromeDots: readonly string[] = [
-        `rgb(${brand.coral.join(" ")})`,
-        `rgb(${brand.butter.join(" ")})`,
-        `rgb(${brand.sage.join(" ")})`,
+        DesignColor.css(DesignBrandPalette.coral.color),
+        DesignColor.css(DesignBrandPalette.butter.color),
+        DesignColor.css(DesignBrandPalette.sage.color),
     ];
 
     // #endregion
@@ -151,8 +147,8 @@ export class PracticeWindowModel {
     /** Formatted shortcut hint for moving a focused split card, or null if unbound. */
     public get moveShortcutText(): string | null {
         return this.shortcutPairText(
-            ShortcutCommand.moveSplitCardLeft,
-            ShortcutCommand.moveSplitCardRight,
+            BrowserCommand.moveSplitCardLeft,
+            BrowserCommand.moveSplitCardRight,
             GuideLabel.splitMoveShortcut.text,
         );
     }
@@ -160,8 +156,8 @@ export class PracticeWindowModel {
     /** Formatted shortcut hint for focusing adjacent split cards, or null if unbound. */
     public get focusShortcutText(): string | null {
         return this.shortcutPairText(
-            ShortcutCommand.focusPreviousSplitCard,
-            ShortcutCommand.focusNextSplitCard,
+            BrowserCommand.focusPreviousSplitCard,
+            BrowserCommand.focusNextSplitCard,
             GuideLabel.splitFocusShortcut.text,
         );
     }
@@ -185,6 +181,7 @@ export class PracticeWindowModel {
             new HeldModifiers(),
             this.questions,
         );
+        this.sidebar.keysActHere = false;
         const context = new SidebarCommandContext(this.session, this.sidebar);
         this.menus = new SidebarMenus(this.session, this.sidebar, new CoreMenuPresenter(this.session, context, layer));
         const performer = new PracticeActionPerformer(this.sidebar, new WindowClipboard(this.session.shell));
@@ -302,10 +299,7 @@ export class PracticeWindowModel {
         this.sidebar.answered();
     }
 
-    /** Practice sidebars stay docked and ignore dock toggles. */
-    public ignoreDockToggle(): void {}
-
-    private shortcutPairText(left: ShortcutCommand, right: ShortcutCommand, template: string): string | null {
+    private shortcutPairText(left: BrowserCommand, right: BrowserCommand, template: string): string | null {
         this.session.coreVersion;
         const bindings = this.session.core.state.shortcuts?.bindings ?? [];
         const firstKeys = bindings.find((binding) => binding.command === left)?.keys;

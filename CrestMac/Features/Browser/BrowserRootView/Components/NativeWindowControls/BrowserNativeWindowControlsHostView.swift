@@ -62,17 +62,8 @@ final class BrowserNativeWindowControlsHostView: NSView {
     /// The sidebar's card, or nil where none stands in the window.
     private var anchor: BrowserWindowControlsAnchor?
     /// Whether the sidebar's card carries the controls. Otherwise they keep
-    /// AppKit's place, or the line of a split's cards' bars.
+    /// AppKit's place.
     private var carriesControls = false
-    /// Where the controls are centred, down from the window's top, while no
-    /// card carries them and they stand over a split's cards, on the line of
-    /// the cards' bars; nil at the height AppKit gives them.
-    var centerY: CGFloat?
-    /// Whether the controls are moving onto or off the line of a split's
-    /// cards' bars. AppKit lays its title bar out again on every window
-    /// update, and putting them straight at their destination then would cut
-    /// the move short.
-    private var isMovingControls = false
     /// Whether the controls show at AppKit's place. On a card that carries
     /// them they show while the card is in the window, coming out and going
     /// away with it.
@@ -80,11 +71,41 @@ final class BrowserNativeWindowControlsHostView: NSView {
     /// Whether the window shows the system's standard title bar: while it is
     /// fullscreen and its title bar is revealed, and not once it starts to
     /// leave.
-    private var showsStandardTitleBar = false
+    private var showsStandardTitleBar = false {
+        didSet {
+            if showsStandardTitleBar != oldValue { titleBarCoverChanged(titleBarCover) }
+        }
+    }
     /// Follows the window that holds the title bar in fullscreen, which AppKit
     /// shows from just before the title bar slides down with the menu bar
     /// until just after it slides away.
     private var fullScreenTitleBarObservation: NSKeyValueObservation?
+
+    /// Hears when the window starts to leave full screen, and when it has left
+    /// with its toolbar showing again.
+    var leavingFullScreenChanged: (Bool) -> Void = { _ in }
+    /// Hears how much of the window's top the system's title bar and the menu
+    /// bar cover in full screen, or 0 while they don't show there.
+    var titleBarCoverChanged: (CGFloat) -> Void = { _ in }
+    /// Whether the window is on its way out of full screen, as far as this
+    /// view has heard. One that is back in full screen, or that the view no
+    /// longer follows, isn't.
+    private var isLeavingFullScreen = false {
+        didSet {
+            if isLeavingFullScreen != oldValue { leavingFullScreenChanged(isLeavingFullScreen) }
+        }
+    }
+
+    /// How much of the window's top the revealed title bar covers in full
+    /// screen, with the menu bar above it. Beside a camera housing, the menu
+    /// bar has the room above the window.
+    private var titleBarCover: CGFloat {
+        guard showsStandardTitleBar, let window, let screen = window.screen,
+            let titleBar = window.standardWindowButton(.closeButton)?.superview
+        else { return 0 }
+        let menuBar = NSApp.mainMenu?.menuBarHeight ?? 0
+        return titleBar.frame.height + max(0, menuBar - (screen.frame.maxY - window.frame.maxY))
+    }
 
     /// How far below AppKit's own place the close button stands now, partway
     /// through a move or wherever the last one left it.
@@ -142,13 +163,14 @@ final class BrowserNativeWindowControlsHostView: NSView {
 
     /// Shows the controls wherever they can be seen: at AppKit's place while
     /// the sidebar shows them, and on the card that carries them while any of
-    /// them lies inside the window and the card is not sliding. Fullscreen
+    /// them lies inside the window and the card is neither sliding nor
+    /// tucked away. Fullscreen
     /// shows them with its title bar.
     private func showWindowControls() {
         guard let window else { return }
         let carrier = carriesControls ? anchor?.topEdge : nil
-        let isSliding = anchor?.isSliding ?? false
-        let onCard = carrier.map { !isSliding && isInWindow(movedBy: cardOffset(of: $0, in: window).x) }
+        let isAway = anchor.map { $0.isSliding || $0.isTucked } ?? false
+        let onCard = carrier.map { !isAway && isInWindow(movedBy: cardOffset(of: $0, in: window).x) }
         let shows = window.styleMask.showsWindowControls(sidebarPresentationShowsControls: onCard ?? isVisible)
         for type in Self.buttonTypes {
             guard let button = window.standardWindowButton(type), button.isHidden == shows else { continue }
@@ -180,15 +202,10 @@ final class BrowserNativeWindowControlsHostView: NSView {
             window.windowTitlebarLayoutDirection == .rightToLeft
             ? topEdge.maxX - window.frame.width
             : topEdge.minX
-        return (x, Swift.max(0, window.frame.height - topEdge.maxY))
-    }
-
-    /// How far below AppKit's place a sidebar card whose top edge is
-    /// `topEdge` holds a control spanning `span` across the window, or nil
-    /// where the card does not stand under it.
-    private func cardDrop(of topEdge: CGRect, under span: ClosedRange<CGFloat>, in window: NSWindow) -> CGFloat? {
-        guard topEdge.minX < span.upperBound, topEdge.maxX > span.lowerBound else { return nil }
-        return cardOffset(of: topEdge, in: window).drop
+        // A card on its way in from above the window has its buttons above
+        // their place by as much.
+        let rise = anchor?.rise ?? 0
+        return (x, Swift.max(0, window.frame.height - topEdge.maxY + rise) - rise)
     }
 
     /// `distance` on the pixels of `window`'s screen, rounded as SwiftUI
@@ -225,18 +242,14 @@ final class BrowserNativeWindowControlsHostView: NSView {
 
     /// Move the existing AppKit controls inside their titlebar, retaining their
     /// native actions, accessibility, sizes and order: as far along and down
-    /// the card that carries them as AppKit's place lies in the window, onto
-    /// the line of a split's cards' bars, or back at AppKit's own place.
-    /// Over a split, the sidebar's card under them takes them up off the
-    /// bars' line as it rises above it, docking, and lowers them onto it
-    /// again as it lifts. Fullscreen owns placement.
-    private func positionWindowControls(atAppKitPlace: Bool = false, animated: Bool = false) {
-        guard let window, animated || !isMovingControls, !window.styleMask.contains(.fullScreen) else { return }
-        let topEdge = atAppKitPlace ? nil : anchor?.topEdge
-        let card = carriesControls ? topEdge.map { cardOffset(of: $0, in: window) } : nil
+    /// the card that carries them as AppKit's place lies in the window, or
+    /// back at AppKit's own place. Fullscreen owns placement.
+    private func positionWindowControls(atAppKitPlace: Bool = false) {
+        guard let window, !window.styleMask.contains(.fullScreen) else { return }
+        let card =
+            atAppKitPlace || !carriesControls ? nil : anchor?.topEdge.map { cardOffset(of: $0, in: window) }
         // Buttons waiting out the card's slide stay where they are, hidden.
         let waits = card != nil && anchor?.isSliding == true
-        let centerY = atAppKitPlace || card != nil ? nil : centerY
         for type in Self.buttonTypes {
             guard let button = window.standardWindowButton(type), let parent = button.superview else { continue }
             if nativeButtonOrigins[type] == nil {
@@ -252,19 +265,12 @@ final class BrowserNativeWindowControlsHostView: NSView {
             guard let origin = nativeButtonOrigins[type], let nativeY = nativeButtonHeights[type] else { continue }
             let nativeX = fromTitleBarLayoutEdge(origin, in: window)
             let nativeWindowY = parent.convert(NSPoint(x: 0, y: nativeY), to: nil).y
-            // Over a split's cards each button is centred on their bars'
-            // line, or as high as a sidebar card under it holds it.
-            let nativeTop: CGFloat = window.frame.height - nativeWindowY - button.frame.height
-            let splitDrop = centerY.map { onPixels($0 - button.frame.height / 2, of: window) - nativeTop }
-            let span = nativeX...(nativeX + button.frame.width)
-            let lift = centerY == nil ? nil : topEdge.flatMap { cardDrop(of: $0, under: span, in: window) }
-            let drop: CGFloat = Swift.min(splitDrop ?? card?.drop ?? 0, lift ?? .infinity)
             // Whole pixels along, so a card slowing to a stop moves them
             // only when it has moved a pixel.
             let along = nativeX + onPixels(card?.x ?? 0, of: window)
             let target = NSPoint(
                 x: parent.convert(NSPoint(x: along, y: 0), from: nil).x,
-                y: parent.convert(NSPoint(x: 0, y: nativeWindowY - drop), from: nil).y
+                y: parent.convert(NSPoint(x: 0, y: nativeWindowY - (card?.drop ?? 0)), from: nil).y
             )
             // A button hidden past the window's edge stays where it is until
             // the card brings it back in: moving one lays the title bar out.
@@ -273,7 +279,7 @@ final class BrowserNativeWindowControlsHostView: NSView {
             let moves =
                 !staysAway && (abs(button.frame.minX - target.x) > 0.01 || abs(button.frame.minY - target.y) > 0.01)
             if moves {
-                (animated ? button.animator() : button).setFrameOrigin(target)
+                button.setFrameOrigin(target)
             }
             // The height the button rests at once any move ends: taking a
             // height it was never moved to for AppKit's would lower it by the
@@ -283,8 +289,8 @@ final class BrowserNativeWindowControlsHostView: NSView {
     }
 
     /// Puts the controls on the sidebar card `anchor` marks while it
-    /// carries them, or at AppKit's place or a split's bars' line otherwise,
-    /// shown there as `isVisible` says.
+    /// carries them, or at AppKit's place otherwise, shown there as
+    /// `isVisible` says.
     func configure(isVisible: Bool, anchor: BrowserWindowControlsAnchor?, carriesControls: Bool) {
         self.isVisible = isVisible
         self.carriesControls = carriesControls
@@ -294,32 +300,17 @@ final class BrowserNativeWindowControlsHostView: NSView {
         anchor?.host = self
     }
 
-    /// Keeps the controls on the card that carries them as it moves, or
-    /// lets it take them up off a split's bars' line, in the same update that
-    /// draws it there.
+    /// Keeps the controls on the card that carries them as it moves, in the
+    /// same update that draws it there.
     func anchorMoved() {
         guard anchor != nil else { return }
         positionWindowControls()
         showWindowControls()
     }
 
-    /// Takes the controls onto or off the line of a split's cards' bars
-    /// inside the animation the window changes with.
-    func moveWindowControls(centerY: CGFloat?) {
-        self.centerY = centerY
-        isMovingControls = true
-        positionWindowControls(animated: true)
-    }
-
-    func finishMovingWindowControls() {
-        isMovingControls = false
-        applyBrowserChrome()
-    }
-
     func restoreWindowChrome() {
         stopObservingWindow()
         guard let window, let originalChrome else { return }
-        isMovingControls = false
         positionWindowControls(atAppKitPlace: true)
         nativeButtonOrigins.removeAll()
         nativeButtonHeights.removeAll()
@@ -465,6 +456,7 @@ final class BrowserNativeWindowControlsHostView: NSView {
             positionWindowControls(atAppKitPlace: true)
             return
         case NSWindow.didEnterFullScreenNotification:
+            isLeavingFullScreen = false
             observeFullScreenTitleBar()
         case NSWindow.willExitFullScreenNotification:
             // The title bar returns to the window as it leaves fullscreen, so
@@ -472,6 +464,7 @@ final class BrowserNativeWindowControlsHostView: NSView {
             stopObservingFullScreenTitleBar()
             showsStandardTitleBar = false
             if let window { applyTitleBar(to: window) }
+            isLeavingFullScreen = true
             return
         case NSWindow.didExitFullScreenNotification:
             showsStandardTitleBar = false
@@ -480,6 +473,7 @@ final class BrowserNativeWindowControlsHostView: NSView {
         }
         DispatchQueue.main.async { [weak self] in
             self?.applyBrowserChrome()
+            if name == NSWindow.didExitFullScreenNotification { self?.isLeavingFullScreen = false }
         }
     }
 
@@ -515,6 +509,7 @@ final class BrowserNativeWindowControlsHostView: NSView {
     }
 
     private func stopObservingWindow() {
+        isLeavingFullScreen = false
         stopObservingFullScreenTitleBar()
         titleObservation?.invalidate()
         titleObservation = nil

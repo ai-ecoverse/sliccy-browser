@@ -18,7 +18,7 @@ public sealed record AdoptSitePermissions(byte[]? Records) : SitePermissionInten
     /// once, merged after any the store already holds, and saves them before
     /// returning. Every call publishes each Space that holds a choice, and
     /// the other Spaces of its group.
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         var groups = device.PermissionGroups();
         lock (device.Gate) {
             if (device.Storage is { } target && !device.Adopted.Contains(DeviceAdoption.SitePermissions)) {

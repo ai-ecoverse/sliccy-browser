@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "default-browser-own-name",
+      "category": "fixed",
+      "message": "Settings shows Sliccy Browser, not Crest, as the default browser once you choose Sliccy Browser as your default",
+      "platforms": ["ios"]
+    }
+  ]
+}

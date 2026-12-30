@@ -6,14 +6,10 @@ namespace CrestCore.Contracts;
 /// rule the core adds to the person's own filters. Refused for a page that is
 /// not on the web, a selector a rule cannot hold, or filters longer than the
 /// core keeps.
-public sealed record BlockElement(string PageUrl, string Selector) : Intent {
+public sealed record BlockElement(string PageUrl, string Selector) : FilterSubscriptionIntent {
     #region Actions - Content blocking
 
-    internal override IReadOnlyList<Change> Route(CrestApp app) => app.ChangeFilters(() => {
-        if (!app.Device.AddCustomFilter(ElementRule.For(PageUrl, Selector).Text)) return false;
-        app.Filters.SubscriptionsChanged();
-        return true;
-    });
+    internal override bool Apply(Device device) => device.AddCustomFilter(ElementRule.For(PageUrl, Selector).Text);
 
     #endregion
 }

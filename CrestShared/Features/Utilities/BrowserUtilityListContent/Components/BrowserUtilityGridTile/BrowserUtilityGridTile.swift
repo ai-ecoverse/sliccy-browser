@@ -18,22 +18,27 @@ struct BrowserUtilityGridTile: View {
 
     var body: some View {
         switch item {
-        case .archive(let archived):
+        case .archive(let archived, _, let visit, _):
             Button {
                 actions.restoreArchivedTab(archived.tab.id, assignment)
             } label: {
                 BrowserUtilityGridTileLabel(
                     title: archived.tab.shownTitle,
-                    subtitle: subtitle(Text(archived.reason.title), at: archived.archivedAt)
+                    subtitle: subtitle(
+                        Text(archived.reason.title),
+                        at: max(archived.archivedAt, visit?.lastVisitedAt ?? archived.archivedAt))
                 ) {
                     favicon(of: archived.tab, size: Self.pageIconSize)
+                        .browserLibraryBadge(item, size: BrowserLibraryBadge.tileSize)
                 } badge: {
                     favicon(of: archived.tab, size: TabFaviconMetrics.defaultSize)
                 }
             }
             .buttonStyle(Self.tileStyle)
             .accessibilityLabel("Restore \(archived.tab.shownTitle)")
+            .accessibilityValue(visit == nil ? Text("") : Text(BrowserUtilitySurface.history.title))
             .accessibilityIdentifier(BrowserTabAccessibilityID.archivedRow(archived.tab.id))
+            .modifier(BrowserLibraryRowMenu(item: item))
 
         case .history(let entry):
             Button {
@@ -45,7 +50,9 @@ struct BrowserUtilityGridTile: View {
                 ) {
                     TabFaviconView(
                         subject: BrowserTabFaviconSubject(visit: entry), profileID: assignment.profileID,
-                        size: Self.pageIconSize)
+                        size: Self.pageIconSize
+                    )
+                    .browserLibraryBadge(item, size: BrowserLibraryBadge.tileSize)
                 } badge: {
                     TabFaviconView(subject: BrowserTabFaviconSubject(visit: entry), profileID: assignment.profileID)
                 }
@@ -53,9 +60,11 @@ struct BrowserUtilityGridTile: View {
             .buttonStyle(Self.tileStyle)
             .accessibilityLabel("Open \(entry.title)")
             .accessibilityIdentifier(BrowserUtilityAccessibilityID.historyRow(entry.id))
+            .modifier(BrowserLibraryRowMenu(item: item))
 
-        case .download(let download):
-            BrowserUtilityDownloadTile(download: download, assignment: assignment, actions: actions)
+        case .download(let row):
+            BrowserUtilityDownloadTile(row: row, assignment: assignment, actions: actions)
+                .modifier(BrowserLibraryRowMenu(item: item))
         }
     }
 
@@ -87,62 +96,48 @@ struct BrowserUtilityGridTile: View {
 /// A download's tile: the file as it looks once finished, its progress while
 /// it arrives, and the control that pauses, resumes or retries it.
 private struct BrowserUtilityDownloadTile: View {
-    let download: DownloadState
+    let row: DownloadRowPresentation
     let assignment: BrowserSpaceRuntimeAssignment
     let actions: BrowserUtilityListActions
 
+    private var download: DownloadState { row.download }
+
     var body: some View {
         Group {
-            if let primaryDestination {
+            if let primaryDestination = row.primaryDestination {
                 Button {
-                    actions.performDownloadAction(.open(download.id, primaryDestination), assignment)
+                    actions.openDownload(download.id, primaryDestination, assignment)
                 } label: {
                     label
                 }
                 .buttonStyle(BrowserUtilityGridTile.tileStyle)
-                .browserDownloadFilePickUp(download, style: .tile) {
-                    actions.performDownloadAction(.open(download.id, primaryDestination), assignment)
+                .browserDownloadFilePickUp(row, style: .tile) {
+                    actions.openDownload(download.id, primaryDestination, assignment)
                 }
-                .accessibilityLabel(Text(primaryDestination.title))
+                .accessibilityLabel(Text(verbatim: row.accessibilityLabel))
                 .accessibilityValue(Text(verbatim: download.filename))
             } else {
                 label
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text(verbatim: download.filename))
+                    .accessibilityLabel(Text(verbatim: row.accessibilityLabel))
             }
         }
         .overlay(alignment: .topTrailing) {
             if !download.phase.isComplete {
-                BrowserDownloadRowAction(
-                    item: download,
-                    destinations: actions.downloadDestinations,
-                    perform: { actions.performDownloadAction($0, assignment) }
-                )
-                .padding(CrestSpacing.extraSmall)
+                BrowserDownloadRowAction(row: row, assignment: assignment, actions: actions)
+                    .padding(CrestSpacing.extraSmall)
             }
         }
         .accessibilityIdentifier(BrowserUtilityAccessibilityID.downloadRow(download.id))
     }
 
     private var label: some View {
-        BrowserUtilityGridTileLabel(title: download.filename, subtitle: subtitle) {
-            BrowserDownloadThumbnail(download: download, style: .tile)
+        BrowserUtilityGridTileLabel(title: download.filename, subtitle: Text(verbatim: row.tileSubtitle)) {
+            BrowserDownloadThumbnail(row: row, style: .tile)
+                .browserLibraryBadge(.download(row), size: BrowserLibraryBadge.tileSize, staysInside: true)
                 .browserDownloadPickUpPicture()
         } badge: {
             EmptyView()
         }
-    }
-
-    private var primaryDestination: BrowserUtilityDownloadDestination? {
-        BrowserUtilityDownloadDestination.primary(for: download.phase, among: actions.downloadDestinations)
-    }
-
-    private var subtitle: Text {
-        guard download.phase.isComplete else {
-            return BrowserDownloadRowPresentation.resolve(item: download).statusText.view
-        }
-        let size = download.telemetry.bytesReceived.formatted(.byteCount(style: .file))
-        let time = download.createdAt.formatted(date: .omitted, time: .shortened)
-        return Text("\(size) · \(time)")
     }
 }

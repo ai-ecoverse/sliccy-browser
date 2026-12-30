@@ -21,7 +21,7 @@ struct BrowserSidebarPageAccess {
     let containsResidentPageMatching: @MainActor (BrowserTabRuntimeAssignment) -> Bool
 
     /// The accent a site's own theme color contributes to its favicon.
-    let siteThemeIconAccent: @MainActor (BrowserTabRuntimeAssignment) -> BrowserTabIconAccent?
+    let siteThemeIconAccent: @MainActor (BrowserTabRuntimeAssignment) -> TabIconAccent?
 
     /// Bumped by the store whenever residency changes. Read it to make a view
     /// depend on residency, which is otherwise invisible to Observation.
@@ -33,19 +33,6 @@ struct BrowserSidebarPageAccess {
     /// Takes every presented page off screen without evicting it, which is what
     /// a Space returning to its locked state needs.
     let deactivatePagePresentation: @MainActor () -> Void
-
-    /// Releases the tabs' resident pages, if the Space and profile still own
-    /// them. Saved and pinned tabs close together, their pages asked once
-    /// whether they may go.
-    let unloadPages: @MainActor ([UUID], BrowserSpaceRuntimeAssignment) -> Void
-
-    /// Asks a resident page for a fresh favicon. Returns `nil` when the tab has
-    /// no page, has moved, or the page cannot produce one.
-    let pullFavicon:
-        @MainActor (
-            UUID,
-            BrowserSpaceRuntimeAssignment
-        ) async -> (data: Data, iconAccent: BrowserTabIconAccent?)?
 
     /// Shared across both shells already, so the sidebar holds the real thing
     /// rather than a closure over it.
@@ -77,6 +64,9 @@ struct BrowserSidebarPageAccess {
     /// The engine's measure of the sound a tab's page plays, band by band, or
     /// nil where its engine does not measure it.
     var audioSpectrum: @MainActor (BrowserTabRuntimeAssignment) -> BrowserAudioSpectrumFeed? = { _ in nil }
+
+    /// The Peek the tab shows on its icon in this window.
+    var tabPeek: @MainActor (BrowserTabRuntimeAssignment) -> BrowserTabPeek? = { _ in nil }
 }
 
 extension BrowserSidebarPageAccess {
@@ -87,10 +77,7 @@ extension BrowserSidebarPageAccess {
     /// The owner is captured rather than read once: every closure goes back to
     /// it at call time, which is what keeps a row's residency and favicon
     /// reads inside Observation's tracking.
-    init(
-        pages: some BrowserPageOwner, browser: BrowserStore, spaceAccess: BrowserSpaceAccessController,
-        selectPages: (@MainActor () -> Void)? = nil
-    ) {
+    init(pages: some BrowserPageOwner, selectPages: (@MainActor () -> Void)? = nil) {
         self.init(
             containsResidentPage: { tabID in
                 pages.containsResidentPage(for: tabID) || pages.nativeTabs.tabIDs.contains(tabID)
@@ -104,31 +91,15 @@ extension BrowserSidebarPageAccess {
             residencyRevision: { pages.residencyRevision &+ pages.nativeTabs.residencyRevision },
             selectPages: selectPages ?? { pages.select(at: .now) },
             deactivatePagePresentation: { pages.deactivatePagePresentation() },
-            unloadPages: { tabIDs, assignment in
-                guard let space = browser.spaceModel(matching: assignment) else { return }
-                let tabs = tabIDs.compactMap { space.shownTab($0) }
-                for tab in tabs where !tab.placement.isDurable {
-                    pages.unloadPage(for: tab.id, matching: assignment)
-                }
-                let durable = tabs.filter(\.placement.isDurable).map {
-                    BrowserTabRuntimeAssignment(
-                        tabID: $0.id, spaceID: assignment.spaceID, profileID: assignment.profileID)
-                }
-                if !durable.isEmpty,
-                    BrowserDurableTabCloseAction(browser: browser, spaceAccess: spaceAccess).perform(durable)
-                {
-                    pages.select(at: .now)
-                }
-            },
-            pullFavicon: { tabID, assignment in
-                await pages.pullFavicon(for: tabID, matching: assignment)
-            },
             downloadCenter: pages.downloadCenter,
             mediaSession: { assignment in
                 pages.mediaSession(matching: assignment)
             },
             setMuted: { muted, assignment in
                 pages.setMuted(muted, matching: assignment)
+            },
+            tabPeek: { assignment in
+                pages.tabPeek(matching: assignment)
             }
         )
     }

@@ -49,12 +49,27 @@ export class SidebarElements {
     /** Focuses a visible member of the unit, or its split header when no member is drawn. */
     public focus(unit: readonly string[]): void {
         const row =
-            unit.map((item) => this.row(item)).find((element) => element !== undefined) ??
-            [...this.representatives].find(
-                (element) => this.items.get(element) === unit[0] && !SidebarElements.inOtherSpace(element),
-            );
+            unit.map((item) => this.row(item)).find((element) => element !== undefined) ?? this.representative(unit[0]);
         row?.focus({ preventScroll: true });
         row?.scrollIntoView({ block: "nearest" });
+    }
+
+    /** Moves only the tab list, as the Mac's SidebarListReorder reveals a row. */
+    public reveal(item: string): void {
+        const row = this.row(item) ?? this.representative(item);
+        const list = row?.closest<HTMLElement>(".tab-list");
+        if (!row || !list?.clientHeight || !row.getClientRects().length) return;
+        const viewport = list.getBoundingClientRect();
+        const bounds = row.getBoundingClientRect();
+        const bottom = viewport.bottom - parseFloat(getComputedStyle(list).scrollPaddingBottom);
+        const offset = bounds.top < viewport.top ? bounds.top - viewport.top : Math.max(0, bounds.bottom - bottom);
+        if (offset) list.scrollBy({ top: offset, behavior: "instant" });
+    }
+
+    private representative(item: string): HTMLElement | undefined {
+        return [...this.representatives].find(
+            (element) => this.items.get(element) === item && !SidebarElements.inOtherSpace(element),
+        );
     }
 
     // #endregion

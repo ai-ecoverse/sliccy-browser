@@ -13,7 +13,7 @@ struct BrowserSettingsCompactPageIdentity: View {
                     Label {
                         Text(back.title)
                     } icon: {
-                        Image(systemName: "chevron.left")
+                        Image(systemName: "chevron.backward")
                     }
                 }
                 .buttonStyle(.borderless)

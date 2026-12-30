@@ -79,6 +79,37 @@ final class BrowserWebCompatibilityTests: XCTestCase {
         await removeDataStore(profileB)
     }
 
+    /// A page of an origin allowed to reach the DevTools port opens windows
+    /// without a grant and keeps running out of sight; any other site needs a
+    /// grant, does what the person chose, and changes nothing for its opener.
+    func testADevToolsAllowedOriginOpensWindowsWithoutAGrant() async throws {
+        let allowed = try XCTUnwrap(URL(string: "https://agent-popups.crest.test/"))
+        let other = try XCTUnwrap(URL(string: "https://other-popups.crest.test/"))
+        let key = ProductContainer.setting("devTools.allowedOrigins")
+        let saved = UserDefaults.standard.object(forKey: key)
+        UserDefaults.standard.set(["https://agent-popups.crest.test"], forKey: key)
+        defer { UserDefaults.standard.set(saved, forKey: key) }
+        let space = makeSpace(profile: UUID(), tabs: [TabState.Seed(title: "Agent", url: nil, placement: .current)])
+        let pool = BrowserPagePool(browser: BrowserStore.hostingPages(SessionState.Seed(spaces: [space])))
+
+        pool.select()
+        let page = try XCTUnwrap(pool.activePage)
+        page.synchronizePopupPermission(for: allowed)
+        XCTAssertTrue(page.webView.configuration.preferences.javaScriptCanOpenWindowsAutomatically)
+
+        page.synchronizePopupPermission(for: other)
+        XCTAssertFalse(page.webView.configuration.preferences.javaScriptCanOpenWindowsAutomatically)
+
+        page.prepareForNavigation(to: allowed)
+        let popup = BrowserDesktopWebKit.makeWebView(configuration: page.webView.configuration)
+        BrowserWebKitFeatureFlagStore.active.applyBackgroundActivity(
+            to: popup.configuration.preferences, headingTo: other)
+        XCTAssertEqual(page.webView.configuration.preferences.inactiveSchedulingPolicy, .none)
+
+        page.prepareForNavigation(to: other)
+        XCTAssertEqual(page.webView.configuration.preferences.inactiveSchedulingPolicy, .suspend)
+    }
+
     func testUnapprovedAutomaticWindowOpenIsBlockedAndCoalesced() async throws {
         let origin = try XCTUnwrap(URL(string: "https://blocked-popups.crest.test/"))
         let openerTab = TabState.Seed(title: "Opener", url: nil, placement: .current)
@@ -117,6 +148,11 @@ final class BrowserWebCompatibilityTests: XCTestCase {
 
             XCTAssertEqual(openResults, "null,null,null")
             XCTAssertEqual(store.shownSpace?.tabs.models.map(\.id), [openerTab.id])
+            // Reading the fixture's results does not wait for WebKit to
+            // deliver its separate script message to the native page.
+            try await waitUntil("the blocked popup report from WebKit") {
+                opener.blockedPopupState.notice != nil
+            }
             XCTAssertEqual(
                 opener.blockedPopupState.notice,
                 BrowserBlockedPopupNotice(
@@ -313,7 +349,7 @@ final class BrowserWebCompatibilityTests: XCTestCase {
             self.browser = browser
             self.primary = primary
             self.spaceAccess = spaceAccess
-            registry = BrowserPagePoolRegistry(primary: primary, spaceAccess: spaceAccess)
+            registry = BrowserPagePoolRegistry(primary: primary)
         }
 
         func open(_ request: BrowserQuickWindowRequest) {

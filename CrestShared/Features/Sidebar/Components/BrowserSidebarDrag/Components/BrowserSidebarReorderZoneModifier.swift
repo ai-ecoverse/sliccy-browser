@@ -19,6 +19,10 @@ struct BrowserSidebarReorderZoneModifier: ViewModifier {
     /// Space chip hidden past the picker's edge cannot claim a lift released
     /// over the page beside it.
     var visibleRegion: CGRect? = nil
+    /// Whether the zone opens as a lift begins, and takes its room then.
+    var opensForLift = false
+    /// How the zone lays its rows out, or nil for as its section stands.
+    var arrangement: CarryArrangement? = nil
 
     /// Identity for this registration. The mobile space pager keeps neighbouring
     /// pages alive and they register the same targets, so registrations must not
@@ -30,6 +34,7 @@ struct BrowserSidebarReorderZoneModifier: ViewModifier {
     @Environment(\.browserSidebarDropViewportID) private var sidebarViewportID
     @Environment(\.sidebarSpaceIsSelected) private var isSelected
     @Environment(\.sidebarSpacePresentation) private var presentation
+    @Environment(\.browserPinnedTabArrangement) private var pinnedArrangement
 
     func body(content: Content) -> some View {
         let isActive =
@@ -40,9 +45,13 @@ struct BrowserSidebarReorderZoneModifier: ViewModifier {
         // Zones inside a scrolling list are only queried during an active
         // drag lift. Mounting the geometry observer in a conditional background
         // keeps `content`'s structural identity intact while eliminating dozens
-        // of per-scroll-frame AttributeGraph geometry passes when idle.
+        // of per-scroll-frame AttributeGraph geometry passes when idle. A touch
+        // lift is held before it moves, which leaves time to measure. A
+        // pointer's begins with the move that may already end it, so its zones
+        // are measured beforehand, as the rows beside them are.
         let observesZone =
-            contentSpace == nil || (isActive && isSelected != false && state.hasLiftInFlight)
+            contentSpace == nil
+            || (isActive && isSelected != false && (state.hasLiftInFlight || !capabilities.supportsTouch))
         content
             .background {
                 if observesZone {
@@ -53,12 +62,15 @@ struct BrowserSidebarReorderZoneModifier: ViewModifier {
                         topInset: topInset,
                         minimumHeight: minimumHeight,
                         visibleRegion: visibleRegion,
+                        opensForLift: opensForLift,
+                        arrangement: arrangement,
                         identity: identity,
                         supportsTouch: capabilities.supportsTouch,
                         scrollRegionID: scrollRegionID,
                         contentSpace: contentSpace,
                         sidebarViewportID: sidebarViewportID,
-                        space: presentation?.assignment
+                        space: presentation?.assignment,
+                        pinnedArrangement: pinnedArrangement
                     )
                 }
             }
@@ -72,12 +84,19 @@ private struct BrowserSidebarReorderZoneGeometryObserver: View {
     let topInset: CGFloat
     let minimumHeight: CGFloat
     let visibleRegion: CGRect?
+    let opensForLift: Bool
+    let arrangement: CarryArrangement?
     let identity: UUID
     let supportsTouch: Bool
     let scrollRegionID: UUID?
     let contentSpace: NamedCoordinateSpace?
     let sidebarViewportID: UUID?
     let space: BrowserSpaceRuntimeAssignment?
+    let pinnedArrangement: BrowserPinnedTabArrangement
+
+    /// What the zone last measured. A zone that leaves the screen and comes
+    /// back in the same place measures nothing new, so it registers this again.
+    @State private var measuredZone: BrowserSidebarReorderZone?
 
     var body: some View {
         let isActive = isActive
@@ -85,8 +104,11 @@ private struct BrowserSidebarReorderZoneGeometryObserver: View {
         let topInset = topInset
         let minimumHeight = minimumHeight
         let visibleRegion = visibleRegion
+        let opensForLift = opensForLift
+        let arrangement = arrangement
         let supportsTouch = supportsTouch
         let space = space
+        let pinnedArrangement = pinnedArrangement
         let contentSpace = contentSpace
         Color.clear
             .allowsHitTesting(false)
@@ -99,7 +121,7 @@ private struct BrowserSidebarReorderZoneGeometryObserver: View {
                     } else {
                         proxy.frame(in: BrowserSidebarReorderSpace.globalSpace)
                     }
-                var frame = Self.resolvedFrame(measuredFrame, target: target, topInset: topInset)
+                var frame = Self.resolvedFrame(measuredFrame, topInset: topInset)
                 if let visibleRegion {
                     frame = frame.intersection(visibleRegion)
                     guard !frame.isNull, !frame.isEmpty else { return nil }
@@ -109,31 +131,39 @@ private struct BrowserSidebarReorderZoneGeometryObserver: View {
                     frame: frame,
                     minimumHeight: minimumHeight,
                     supportsTouch: supportsTouch,
-                    space: space)
+                    pinnedArrangement: pinnedArrangement,
+                    opensForLift: opensForLift,
+                    space: space,
+                    arrangement: arrangement)
             } action: { zone in
+                measuredZone = zone
                 guard let zone else {
-                    state.removeZone(for: identity)
+                    state.geometry.removeZone(for: identity)
                     return
                 }
-                state.register(
-                    zone: zone,
-                    for: identity,
-                    sidebarViewportID: sidebarViewportID,
-                    scrollRegionID: scrollRegionID,
-                    isContentRelative: contentSpace != nil
-                )
+                register(zone)
+            }
+            .onAppear {
+                if let measuredZone { register(measuredZone) }
             }
             .onDisappear {
-                state.removeZone(for: identity)
+                state.geometry.removeZone(for: identity)
             }
     }
 
-    /// A nesting target claims only the middle of its row so the edges stay
-    /// available for reordering past it.
-    nonisolated private static func resolvedFrame(
-        _ frame: CGRect, target: BrowserSidebarReorderZone.Target, topInset: CGFloat
-    ) -> CGRect {
-        if target.nests { return BrowserSidebarReorderZone.nestingFrame(for: frame) }
+    private func register(_ zone: BrowserSidebarReorderZone) {
+        state.geometry.register(
+            zone: zone,
+            for: identity,
+            sidebarViewportID: sidebarViewportID,
+            scrollRegionID: scrollRegionID,
+            isContentRelative: contentSpace != nil
+        )
+    }
+
+    /// The zone below `topInset`, which a zone leaves to what stands above
+    /// it.
+    nonisolated private static func resolvedFrame(_ frame: CGRect, topInset: CGFloat) -> CGRect {
         guard topInset > 0, frame.height > topInset else { return frame }
         return CGRect(
             x: frame.minX,
@@ -152,7 +182,9 @@ extension View {
         requiresSelectedSpace: Bool = false,
         topInset: CGFloat = 0,
         minimumHeight: CGFloat = 0,
-        visibleRegion: CGRect? = nil
+        visibleRegion: CGRect? = nil,
+        opensForLift: Bool = false,
+        arrangement: CarryArrangement? = nil
     ) -> some View {
         modifier(
             BrowserSidebarReorderZoneModifier(
@@ -160,7 +192,8 @@ extension View {
                 state: state,
                 isActive: isActive,
                 requiresSelectedSpace: requiresSelectedSpace,
-                topInset: topInset, minimumHeight: minimumHeight, visibleRegion: visibleRegion
+                topInset: topInset, minimumHeight: minimumHeight, visibleRegion: visibleRegion,
+                opensForLift: opensForLift, arrangement: arrangement
             )
         )
     }

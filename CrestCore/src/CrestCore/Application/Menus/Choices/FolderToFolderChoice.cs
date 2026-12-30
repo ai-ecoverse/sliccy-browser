@@ -13,7 +13,7 @@ public sealed record FolderToFolderChoice(Guid WorkspaceId, Guid SpaceId, Guid F
     /// folder that holds it now is dimmed.
     internal static IEnumerable<MenuRow> Rows(FolderMenuSubject subject) {
         var space = subject.Scope.Space;
-        var excluded = space.FolderAndDescendants(subject.Folder.Id);
+        var excluded = space.FolderTree.Subtree(subject.Folder.Id);
         foreach (var (destination, path) in space.FolderChoices(TabPlacement.Saved, TabPlacement.Current)) {
             if (excluded.Contains(destination.Id) || !subject.Scope.Allows(Moving(subject, destination))) continue;
             var section = destination.Location == TabPlacement.Saved ? MenuLabel.SavedTabs : MenuLabel.CurrentTabs;
@@ -27,11 +27,11 @@ public sealed record FolderToFolderChoice(Guid WorkspaceId, Guid SpaceId, Guid F
 
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (FolderMenuSubject.Of(turn.App, WorkspaceId, turn.WindowId, SpaceId, FolderId) is not { Kind.HoldsFolders: true } subject
             || subject.Folder.ParentId == DestinationFolderId
             || subject.Scope.Space.Folders.FirstOrDefault(folder => folder.Id == DestinationFolderId) is not { } destination
-            || subject.Scope.Space.FolderAndDescendants(subject.Folder.Id).Contains(destination.Id)) {
+            || subject.Scope.Space.FolderTree.Subtree(subject.Folder.Id).Contains(destination.Id)) {
             return;
         }
         turn.TryCommit(Moving(subject, destination), announces: false);

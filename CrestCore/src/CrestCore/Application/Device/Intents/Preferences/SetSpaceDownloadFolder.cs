@@ -6,7 +6,7 @@ namespace CrestCore.Contracts;
 public sealed record SetSpaceDownloadFolder(Guid SpaceId, DownloadFolder? Folder) : DevicePreferenceIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) => device.KeepDownloadFolder(SpaceId, Folder, turn.Changes);
+    internal override void Apply(Device device, CoreTurn turn) => device.KeepDownloadFolder(SpaceId, Folder, turn.Changes);
 
     #endregion
 }

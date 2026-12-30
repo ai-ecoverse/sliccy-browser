@@ -3,13 +3,17 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// Tab groups an extension makes of an engine's pages: the core shows each as
 /// the folder of the same identity in its Space's open tabs, the folder
 /// follows what the engine reports, and the person's edits to the folder reach
 /// the group, without ever taking a page out that the folder cannot hold.
-public sealed partial class BrowserContractsTests {
+public sealed class PageGroupTests {
     /// The folder `group` shows as, and the tabs it holds in order.
     private static (FolderState? Folder, List<Guid> Tabs) GroupFolder(CrestApp app, Guid workspace, Guid space, Guid group) {
         var held = app.Workspace(workspace).Current.Spaces.Single(candidate => candidate.Id == space);
@@ -86,6 +90,24 @@ public sealed partial class BrowserContractsTests {
         Assert.Null(GroupFolder(app, workspace, space, group).Folder);
         Assert.All(CurrentTabs(app, workspace, space), tab => Assert.Null(tab.FolderId));
         Assert.Equal(issued, binding.Commands.Count);
+    }
+
+    [Fact]
+    public void AnExtensionsNewGroupStandsWhereItsFirstTabStood() {
+        var session = TwoSpaceSession();
+        var space = SpaceId(session["spaces"]![0]!);
+        var (app, engine, _, workspace, window) = PageHost(session);
+        using var disposal = app;
+        var pages = new[] { "one", "two", "three" }
+            .Select(name => LiveTab(app, engine, workspace, window, space, $"https://{name}.example/"))
+            .ToDictionary(live => live.Item1, live => live.Item2);
+        Guid[] Order() => [.. CurrentTabs(app, workspace, space).Select(tab => tab.Id)];
+        var before = Order();
+        var first = before.First(pages.ContainsKey);
+        Assert.NotEqual(first, before[^1]);
+
+        app.Report(engine, new PageGroupChanged(Guid.NewGuid(), window, "Work", TabGroupColor.Blue, IsCollapsed: false, [pages[first]]));
+        Assert.Equal(before, Order());
     }
 
     [Fact]

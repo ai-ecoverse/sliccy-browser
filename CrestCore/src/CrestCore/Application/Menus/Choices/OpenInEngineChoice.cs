@@ -9,8 +9,8 @@ public sealed record OpenInEngineChoice(Guid PageId, EngineKind Engine) : MenuCh
 
     /// A row for each registered engine the page `subject`'s window shows is
     /// not on, titled "Open Page in" the engine.
-    internal static IEnumerable<MenuRow> Rows(MenuBarSubject subject) {
-        if (subject.Commands.ShownPage is not { } page) yield break;
+    internal static IEnumerable<MenuRow> Rows(CommandMenuSubject subject) {
+        if (subject.Place.ShownPage is not { } page) yield break;
         foreach (var engine in EngineKind.All) {
             if (engine == page.Engine.Kind || subject.App.Engines.Registered(engine) is null) continue;
             yield return new MenuActionRow(MenuLabel.OpenPageIn.WithTitle(new MenuEngineTitle(engine)),
@@ -22,7 +22,7 @@ public sealed record OpenInEngineChoice(Guid PageId, EngineKind Engine) : MenuCh
 
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (turn.App.Pages.Hosted(PageId) is { } page && page.Engine.Kind != Engine
             && turn.App.Engines.Registered(Engine) is not null) {
             turn.Commit(new RehostPage(PageId, Engine));

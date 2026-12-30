@@ -10,10 +10,10 @@ struct BrowserSoftwareUpdateActions: View {
 
     var body: some View {
         HStack(spacing: CrestSpacing.small) {
-            if let buttons = model.phase.windowButtons(for: model.snapshot) {
-                ForEach(buttons.leading, id: \.action, content: button)
+            if let buttons = BrowserSoftwareUpdateWindowButtons(of: model) {
+                ForEach(buttons.leading, id: \.id, content: button)
                 Spacer()
-                ForEach(buttons.trailing, id: \.action, content: button)
+                ForEach(buttons.trailing, id: \.id, content: button)
             }
         }
         .tint(CrestBrandTheme.accent)
@@ -22,13 +22,13 @@ struct BrowserSoftwareUpdateActions: View {
     // MARK: - Actions - Buttons
 
     @ViewBuilder
-    private func button(_ button: BrowserSoftwareUpdatePhase.WindowButton) -> some View {
+    private func button(_ button: BrowserSoftwareUpdateWindowButtons.Entry) -> some View {
         if let destination = button.destination {
             prominence(Link(destination: destination) { Text(button.title) }, button)
         } else {
             prominence(
                 Button {
-                    button.action.perform(on: model)
+                    button.perform(model)
                 } label: {
                     Text(button.title)
                 }
@@ -39,7 +39,7 @@ struct BrowserSoftwareUpdateActions: View {
     }
 
     @ViewBuilder
-    private func prominence(_ content: some View, _ button: BrowserSoftwareUpdatePhase.WindowButton) -> some View {
+    private func prominence(_ content: some View, _ button: BrowserSoftwareUpdateWindowButtons.Entry) -> some View {
         if button.isProminent {
             content.buttonStyle(.borderedProminent)
         } else {

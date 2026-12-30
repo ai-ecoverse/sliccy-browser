@@ -7,9 +7,7 @@ import SwiftUI
 struct MobileSpaceSelectionSection: View {
     let browser: BrowserStore
     @Binding var selectedSpaceID: UUID?
-    let addSubSpace: (UUID) -> Void
-    let requestGroupChange: (BrowserSpaceGroupChange) -> Void
-    let requestDeletion: (BrowserSpaceDeletionRequest) -> Void
+    let follower: BrowserSpaceMenuFollower
 
     var body: some View {
         Section {
@@ -57,17 +55,9 @@ struct MobileSpaceSelectionSection: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(BrowserMobileAccessibilityID.spaceSettingsRow(space.id))
         .contextMenu {
-            Group {
-                let order = BrowserSpaceOrderActions(browser: browser, spaceID: space.id)
-                Button("Move Up", systemImage: "arrow.up", action: order.moveUp).disabled(!order.canMoveUp)
-                Button("Move Down", systemImage: "arrow.down", action: order.moveDown).disabled(!order.canMoveDown)
-                Divider()
-                BrowserSpaceGroupMenuItems(
-                    browser: browser, space: space, requestGroupChange: requestGroupChange, addSubSpace: addSubSpace)
-                Divider()
-                BrowserSpaceDeletionMenuItems(browser: browser, space: space, requestDeletion: requestDeletion)
+            BrowserSpaceSettingsMenuRows(space: space, follower: follower) {
+                SpaceSettingsMenu(workspaceID: $0, windowID: $1, spaceID: $2)
             }
-            .crestMenuActionLabelStyle()
         }
     }
 }

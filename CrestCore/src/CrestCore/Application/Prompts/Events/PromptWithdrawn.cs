@@ -8,9 +8,9 @@ public sealed record PromptWithdrawn(Guid PromptId) : PromptEvent(PromptId) {
     #region Actions - Prompts
 
     /// Only the engine that asked withdraws a prompt.
-    internal override void Apply(Prompts prompts, Engine engine, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Apply(Prompts prompts, Engine engine, CoreTurn turn) {
         if (prompts.WaitingPrompts.TryGetValue(PromptId, out var prompt) && ReferenceEquals(prompt.Engine, engine))
-            prompts.Settle(PromptId, changes);
+            prompts.Settle(PromptId, turn.Changes);
     }
 
     #endregion

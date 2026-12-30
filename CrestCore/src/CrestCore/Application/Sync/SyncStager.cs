@@ -11,11 +11,14 @@ namespace CrestCore.Application;
 /// newest edit's reason. So the edits one turn of the host makes stage once,
 /// however many there are, and each record one of them removed is deleted for
 /// the reason of the edit that removed it. A stage requested later replaces
-/// one that has not committed, taking over its edits; one that finds itself
-/// replaced when it seals is dropped, and the newer one stages instead. A
-/// stage that runs outside the worker, because its revision is saved with the
-/// journal or because a merge stages the local session itself, supersedes
-/// whatever is queued.
+/// one that has not committed, taking over its edits and how long they have
+/// waited; one that finds itself replaced when it seals is dropped, and the
+/// newer one stages instead. Once a stage has sealed it is no longer dropped,
+/// so a request queued after that waits as long as its own edits may: a page
+/// that reports while a large journal is written does not have it written
+/// again at once. A stage that runs outside the worker, because its revision
+/// is saved with the journal or because a merge stages the local session
+/// itself, supersedes whatever is queued.
 ///
 /// Its state is guarded by the session gate, which the worker also waits on.
 internal sealed class SyncStager {
@@ -24,8 +27,8 @@ internal sealed class SyncStager {
     /// One requested stage: the session to stage, the reason its removals are
     /// deleted for unless an earlier edit removed them, the edits it covers,
     /// when its delay ends, the host turn it was queued in and its place among
-    /// requests. `Delay` is the shortest delay among the edits it covers and
-    /// `Since` when the first of them was queued.
+    /// requests. `Delay` is the shortest delay among the edits it waits for
+    /// and `Since` when the first of them was queued.
     internal sealed record Request(SessionState Session, SyncDeletionReason Reason, SyncRemovals Removals, DateTimeOffset Due,
         ulong Turn, ulong Sequence, TimeSpan Delay, DateTimeOffset Since) {
         #region Actions - Supersession
@@ -56,6 +59,9 @@ internal sealed class SyncStager {
     /// The request the worker is staging, whose edits a newer request takes
     /// over in case its stage is dropped.
     private Request? staging;
+    /// The newest request whose stage sealed: it commits or fails, and is no
+    /// longer dropped for a newer request.
+    private ulong sealedThrough;
     /// The newest request or supersession; only a stage for it may commit.
     private ulong requested;
     /// Every request up to this one has staged, failed, or been superseded by
@@ -88,7 +94,7 @@ internal sealed class SyncStager {
             requested++;
             var removals = Pending.Adding(new(previous, next, edit.Reason, edit.Deleted, edit.Emptied));
             var now = owner.Clock.Now;
-            var waiting = queued ?? staging;
+            var waiting = queued ?? (staging?.Sequence > sealedThrough ? staging : null);
             var delay = waiting is { } earlier && earlier.Delay < edit.Urgency.Delay ? earlier.Delay : edit.Urgency.Delay;
             var since = waiting?.Since ?? now;
             var due = now + delay;
@@ -146,6 +152,15 @@ internal sealed class SyncStager {
     /// Whether a stage for `sequence` may still commit. The caller holds the
     /// session gate.
     public bool IsCurrent(ulong sequence) => sequence == requested;
+
+    /// Seals the worker's stage for `sequence` when it may still commit, so a
+    /// request queued from now on no longer takes over its wait. Answers
+    /// whether it may. The caller holds the session gate.
+    public bool Seal(ulong sequence) {
+        if (!IsCurrent(sequence)) return false;
+        sealedThrough = sequence;
+        return true;
+    }
 
     /// The edits no stage has committed yet: those of the queued request, or
     /// of the one being staged. The caller holds the session gate.

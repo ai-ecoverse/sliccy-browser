@@ -47,6 +47,18 @@ final class SpaceModel: ObservedModel, Identifiable {
         set { publish(newValue, into: \.pinOwnerIDStorage, as: \.pinOwnerID) }
     }
     @ObservationIgnored private var pinOwnerIDStorage: UUID?
+    /// Whether this process may not show the Space, as the core decides it.
+    private(set) var isLocked: Bool {
+        get { observed(\.isLockedStorage, as: \.isLocked) }
+        set { publish(newValue, into: \.isLockedStorage, as: \.isLocked) }
+    }
+    @ObservationIgnored private var isLockedStorage: Bool
+    /// Whether this device is deleting the Space, as the core recorded it.
+    private(set) var isDeleting: Bool {
+        get { observed(\.isDeletingStorage, as: \.isDeleting) }
+        set { publish(newValue, into: \.isDeletingStorage, as: \.isDeleting) }
+    }
+    @ObservationIgnored private var isDeletingStorage: Bool
     /// What a person chose for each split. Membership stays on the tabs.
     private(set) var splitGroups: [SplitGroupState] {
         get { observed(\.splitGroupsStorage, as: \.splitGroups) }
@@ -58,19 +70,25 @@ final class SpaceModel: ObservedModel, Identifiable {
         SpaceState(
             id: id, ownProfileID: ownProfileID, settings: settings.value, folders: folders.values, tabs: tabs.values,
             splitGroups: splitGroups, archivedTabs: archive.entries, history: history.entries, membership: membership,
-            isManaged: isManaged, profileID: profileID, pinOwnerID: pinOwnerID,
-            sidebar: sidebar.outline(folders: folders.models),
-            sharedPins: nil)
+            isManaged: isManaged,
+            profileID: profileID, pinOwnerID: pinOwnerID, sidebar: sidebar.outline(folders: folders.models),
+            sharedPins: nil, isLocked: isLocked, isDeleting: isDeleting)
     }
 
-    /// The Spaces of the workspace that holds this one, which the workspace
-    /// links so a Sub-Space can read the pinned tabs its group shares.
-    @ObservationIgnored weak var siblings: ObservedList<SpaceModel>?
+    /// The workspace that holds this Space, which links itself so a Space can
+    /// read its group and a Sub-Space the pinned tabs its group shares.
+    @ObservationIgnored weak var workspace: WorkspaceModel?
+
+    /// The group the Space belongs to, or nil for one being deleted that leads
+    /// no group.
+    var group: SpaceGroupState? {
+        workspace?.spaceGroups.first { $0.members.contains { $0.spaceID == id } }
+    }
 
     /// The Space whose pinned tabs this Space's sidebar shows: its primary
     /// while its group shares them, otherwise itself.
     var pinSource: SpaceModel {
-        pinOwnerID.flatMap { siblings?.model($0) } ?? self
+        pinOwnerID.flatMap { workspace?.spaces.model($0) } ?? self
     }
 
     /// Every tab the Space holds, open or archived.
@@ -87,6 +105,8 @@ final class SpaceModel: ObservedModel, Identifiable {
         profileIDStorage = value.profileID
         membershipStorage = value.membership
         pinOwnerIDStorage = value.pinOwnerID
+        isLockedStorage = value.isLocked
+        isDeletingStorage = value.isDeleting
         settings = SpaceSettingsModel(value.settings)
         tabs = ObservedList(value.tabs)
         folders = ObservedList(value.folders)
@@ -100,6 +120,8 @@ final class SpaceModel: ObservedModel, Identifiable {
     /// still holds.
     func update(_ value: SpaceState) {
         precondition(value.id == id, "A SpaceModel takes only its own Space's values.")
+        isLocked = value.isLocked
+        isDeleting = value.isDeleting
         profileID = value.profileID
         membership = value.membership
         pinOwnerID = value.pinOwnerID
@@ -128,13 +150,10 @@ final class SpaceModel: ObservedModel, Identifiable {
         return tab
     }
 
-    /// The Spaces of this Space's group as its workspace lists them, the
-    /// primary first: a primary and the Sub-Spaces that joined its session,
-    /// or this Space alone.
+    /// The Spaces of this Space's group, the primary first, or this Space
+    /// alone when it is in none.
     var groupMembers: [SpaceModel] {
-        let primaryID = membership?.primaryID ?? id
-        let members = siblings?.models.filter { $0.id == primaryID || $0.membership?.primaryID == primaryID } ?? []
-        return members.isEmpty ? [self] : members
+        group?.members.compactMap { workspace?.spaces.model($0.spaceID) } ?? [self]
     }
 
     /// The history of this Space's group, newest visit first: what its
@@ -161,6 +180,11 @@ final class SpaceModel: ObservedModel, Identifiable {
     }
 
     // MARK: - Actions - Changes
+
+    func apply(_ change: SpaceAvailabilityChanged) {
+        isLocked = change.isLocked
+        isDeleting = change.isDeleting
+    }
 
     func apply(_ change: SpaceSettingsChanged) {
         settings.update(change.settings)

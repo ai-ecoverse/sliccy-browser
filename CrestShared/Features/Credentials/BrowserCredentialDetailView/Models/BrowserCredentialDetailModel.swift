@@ -1,6 +1,7 @@
 import Foundation
-import LocalAuthentication
 import Observation
+
+// MARK: - Types
 
 typealias BrowserCredentialClipboardWriter =
     @MainActor (
@@ -51,6 +52,16 @@ struct BrowserCredentialDetailOperationToken: Equatable, Sendable {
 @Observable
 @MainActor
 final class BrowserCredentialDetailModel {
+    // MARK: - Static Variables
+
+    private static var accessFailureMessage: String {
+        String(
+            localized: "Crest couldn’t authenticate and read that password from this Space."
+        )
+    }
+
+    // MARK: - Variables
+
     private(set) var revealLease: BrowserCredentialSecretLease?
     private(set) var isAuthenticating = false
     private(set) var copiedUntil: Date?
@@ -110,6 +121,8 @@ final class BrowserCredentialDetailModel {
         copiedUntil != nil
     }
 
+    // MARK: - Initializers
+
     init(
         browser: BrowserStore,
         spaceAccess: BrowserSpaceAccessController,
@@ -137,16 +150,18 @@ final class BrowserCredentialDetailModel {
             guard browser.spaceModel(matching: spaceAssignment) != nil else {
                 throw BrowserCredentialSensitiveAccessError.missingCredential
             }
-            return try await browser.credentialExtras(id: credentialID, in: spaceAssignment.spaceID)
+            return try await browser.passwords.credentialExtras(id: credentialID, in: spaceAssignment.spaceID)
         }
         saveEdit = { credentialID, spaceAssignment, edit in
             guard browser.spaceModel(matching: spaceAssignment) != nil else {
                 throw BrowserCredentialSensitiveAccessError.missingCredential
             }
-            return try await browser.editCredential(id: credentialID, in: spaceAssignment.spaceID, edit: edit)
+            return try await browser.passwords.editCredential(id: credentialID, in: spaceAssignment.spaceID, edit: edit)
         }
         makeStrongPassword = {
-            (try? browser.strongPasswordRecipe()).flatMap { try? BrowserStrongPasswordGenerator.generate(from: $0) }
+            (try? browser.passwords.strongPasswordRecipe()).flatMap {
+                try? BrowserStrongPasswordGenerator.generate(from: $0)
+            }
         }
         writeClipboard = BrowserCredentialClipboard.write
         now = { .now }
@@ -190,31 +205,54 @@ final class BrowserCredentialDetailModel {
         self.sleep = sleep
     }
 
+    // MARK: - Actions - Showing
+
     func toggleReveal() async {
         if visiblePassword != nil {
             revealLease = nil
             return
         }
-        guard let token = beginAuthentication() else { return }
-        let task = Task { @MainActor [weak self] in
-            guard let self else { return }
-            await self.performReveal(token: token)
+        await authenticated(
+            reason: String(localized: "Authenticate to reveal the Crest password for \(descriptor.origin.host).")
+        ) { credential, _ in
+            self.revealLease = .reveal(password: credential.password, issuedAt: self.now())
         }
-        activeOperationTask = task
-        await task.value
-        finishAuthentication(token: token)
+    }
+
+    /// Authenticates and shows the notes and code the login keeps.
+    func revealExtras() async {
+        guard revealedExtras == nil else { return }
+        await authenticated(
+            reason: String(localized: "Authenticate to view the notes and code for \(descriptor.origin.host)."),
+            readsExtras: true
+        ) { _, extras in
+            self.revealedExtras = extras ?? .empty
+        }
     }
 
     func copy() async {
-        guard let token = beginAuthentication() else { return }
-        let task = Task { @MainActor [weak self] in
-            guard let self else { return }
-            await self.performCopy(token: token)
+        await authenticated(
+            reason: String(localized: "Authenticate to copy the Crest password for \(descriptor.origin.host).")
+        ) { credential, _ in
+            let lease = BrowserCredentialSecretLease.clipboard(password: credential.password, issuedAt: self.now())
+            guard self.writeClipboard(lease) else {
+                self.errorMessage = String(localized: "Crest couldn’t copy that password.")
+                return
+            }
+            self.copiedUntil = lease.expiration
         }
-        activeOperationTask = task
-        await task.value
-        finishAuthentication(token: token)
     }
+
+    func clearSensitiveState() {
+        cancelActiveOperation()
+        revealLease = nil
+        copiedUntil = nil
+        errorMessage = nil
+        revealedExtras = nil
+        draft = nil
+    }
+
+    // MARK: - Actions - Expiry
 
     func expireReveal(at expiration: Date) async {
         guard await waitUntil(expiration), !Task.isCancelled else { return }
@@ -228,13 +266,14 @@ final class BrowserCredentialDetailModel {
         copiedUntil = nil
     }
 
-    func clearSensitiveState() {
-        cancelActiveOperation()
-        revealLease = nil
-        copiedUntil = nil
-        errorMessage = nil
-        revealedExtras = nil
-        draft = nil
+    private func waitUntil(_ date: Date) async -> Bool {
+        let delay = max(0, date.timeIntervalSince(now()))
+        do {
+            try await sleep(.seconds(delay))
+            return true
+        } catch {
+            return false
+        }
     }
 
     // MARK: - Actions - Editing
@@ -242,29 +281,17 @@ final class BrowserCredentialDetailModel {
     /// Authenticates once and opens the login for editing, its password and
     /// notes in the fields.
     func beginEditing() async {
-        guard draft == nil, let token = beginAuthentication() else { return }
-        let task = Task { @MainActor [weak self] in
-            guard let self else { return }
-            do {
-                let credential = try await revealCredential(
-                    descriptor.id, spaceAssignment,
-                    String(localized: "Authenticate to edit the Crest password for \(descriptor.origin.host)."))
-                let extras = try await readExtras(descriptor.id, spaceAssignment)
-                guard !Task.isCancelled, activeOperationToken == token, isCurrent(token),
-                    credentialMatchesRequest(credential)
-                else { return }
-                revealedExtras = extras ?? .empty
-                draft = BrowserCredentialDraft(
-                    title: descriptor.displayName ?? "", username: descriptor.username, password: credential.password,
-                    sites: descriptor.sites.map(\.description), notes: extras?.notes ?? "", codeLink: extras?.codeLink)
-            } catch {
-                guard !Task.isCancelled, activeOperationToken == token, isCurrent(token) else { return }
-                handleAccessError(error)
-            }
+        guard draft == nil else { return }
+        await authenticated(
+            reason: String(localized: "Authenticate to edit the Crest password for \(descriptor.origin.host)."),
+            readsExtras: true
+        ) { credential, extras in
+            self.revealedExtras = extras ?? .empty
+            self.draft = BrowserCredentialDraft(
+                title: self.descriptor.displayName ?? "", username: self.descriptor.username,
+                password: credential.password, sites: self.descriptor.sites.map(\.description),
+                notes: extras?.notes ?? "", codeLink: extras?.codeLink)
         }
-        activeOperationTask = task
-        await task.value
-        finishAuthentication(token: token)
     }
 
     func cancelEditing() {
@@ -313,20 +340,27 @@ final class BrowserCredentialDetailModel {
         }
     }
 
-    /// Authenticates and shows the notes and code the login keeps.
-    func revealExtras() async {
-        guard revealedExtras == nil, let token = beginAuthentication() else { return }
+    // MARK: - Actions - Authentication
+
+    /// Authenticates for `reason`, reads the login, with its notes and code
+    /// when `readsExtras`, and hands them to `show`. Nothing reaches `show`
+    /// once the operation was canceled, the Space locked or changed, or the
+    /// login read is another one.
+    private func authenticated(
+        reason: String,
+        readsExtras: Bool = false,
+        show: @escaping @MainActor (BrowserCredential, BrowserCredentialExtras?) -> Void
+    ) async {
+        guard let token = beginAuthentication() else { return }
         let task = Task { @MainActor [weak self] in
             guard let self else { return }
             do {
-                let credential = try await revealCredential(
-                    descriptor.id, spaceAssignment,
-                    String(localized: "Authenticate to view the notes and code for \(descriptor.origin.host)."))
-                let extras = try await readExtras(descriptor.id, spaceAssignment)
+                let credential = try await revealCredential(descriptor.id, spaceAssignment, reason)
+                let extras = readsExtras ? try await readExtras(descriptor.id, spaceAssignment) : nil
                 guard !Task.isCancelled, activeOperationToken == token, isCurrent(token),
                     credentialMatchesRequest(credential)
                 else { return }
-                revealedExtras = extras ?? .empty
+                show(credential, extras)
             } catch {
                 guard !Task.isCancelled, activeOperationToken == token, isCurrent(token) else { return }
                 handleAccessError(error)
@@ -335,65 +369,6 @@ final class BrowserCredentialDetailModel {
         activeOperationTask = task
         await task.value
         finishAuthentication(token: token)
-    }
-
-    private func performReveal(token: BrowserCredentialDetailOperationToken) async {
-        do {
-            let credential = try await revealCredential(
-                descriptor.id,
-                spaceAssignment,
-                String(
-                    localized: "Authenticate to reveal the Crest password for \(descriptor.origin.host)."
-                )
-            )
-            guard !Task.isCancelled,
-                activeOperationToken == token,
-                isCurrent(token),
-                credentialMatchesRequest(credential)
-            else { return }
-            revealLease = .reveal(
-                password: credential.password,
-                issuedAt: now()
-            )
-        } catch {
-            guard !Task.isCancelled, activeOperationToken == token,
-                isCurrent(token)
-            else { return }
-            handleAccessError(error)
-        }
-    }
-
-    private func performCopy(token: BrowserCredentialDetailOperationToken) async {
-        do {
-            let credential = try await revealCredential(
-                descriptor.id,
-                spaceAssignment,
-                String(
-                    localized: "Authenticate to copy the Crest password for \(descriptor.origin.host)."
-                )
-            )
-            guard !Task.isCancelled,
-                activeOperationToken == token,
-                isCurrent(token),
-                credentialMatchesRequest(credential)
-            else { return }
-            let lease = BrowserCredentialSecretLease.clipboard(
-                password: credential.password,
-                issuedAt: now()
-            )
-            guard writeClipboard(lease) else {
-                errorMessage = String(
-                    localized: "Crest couldn’t copy that password."
-                )
-                return
-            }
-            copiedUntil = lease.expiration
-        } catch {
-            guard !Task.isCancelled, activeOperationToken == token,
-                isCurrent(token)
-            else { return }
-            handleAccessError(error)
-        }
     }
 
     private func beginAuthentication() -> BrowserCredentialDetailOperationToken? {
@@ -449,34 +424,9 @@ final class BrowserCredentialDetailModel {
             && credential.descriptor.spaceID == descriptor.spaceID
     }
 
+    /// Declining to authenticate says nothing.
     private func handleAccessError(_ error: Error) {
-        guard !Self.isAuthenticationCancellation(error) else { return }
+        guard (error as? BrowserCredentialSensitiveAccessError) != .authenticationDenied else { return }
         errorMessage = Self.accessFailureMessage
-    }
-
-    private func waitUntil(_ date: Date) async -> Bool {
-        let delay = max(0, date.timeIntervalSince(now()))
-        do {
-            try await sleep(.seconds(delay))
-            return true
-        } catch {
-            return false
-        }
-    }
-
-    private static var accessFailureMessage: String {
-        String(
-            localized: "Crest couldn’t authenticate and read that password from this Space."
-        )
-    }
-
-    private static func isAuthenticationCancellation(_ error: Error) -> Bool {
-        guard let error = error as? LAError else { return false }
-        return switch error.code {
-        case .userCancel, .appCancel, .systemCancel:
-            true
-        default:
-            false
-        }
     }
 }

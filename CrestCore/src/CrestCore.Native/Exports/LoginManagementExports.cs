@@ -43,19 +43,14 @@ public static unsafe partial class Exports {
         if (result == null) return CoreStatus.InvalidArgument;
         *result = default;
         if (space == null || filter == null || length is 0 or > 4096) return CoreStatus.InvalidArgument;
-        if (!LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidHandle;
-        try {
-            if (!entry.Window.Management.ShowsSettings()) return CoreStatus.InvalidState;
+        return OnLoginWindow(handle, window => {
+            if (!window.Management.ShowsSettings()) return CoreStatus.InvalidState;
             var criteria = JsonSerializer.Deserialize(new ReadOnlySpan<byte>(filter, (int)length), LoginManagementJson.Default.LoginManagementFilter);
             if (criteria?.Search is null || criteria.Sort is null || criteria.Concern is null) return CoreStatus.InvalidArgument;
-            var list = entry.Window.Management.List(LoginGuid(space), criteria);
+            var list = window.Management.List(LoginGuid(space), criteria);
             *result = Allocate(JsonSerializer.SerializeToUtf8Bytes(list, LoginManagementJson.Default.LoginManagementList));
             return CoreStatus.Ok;
-        } catch (JsonException) {
-            return CoreStatus.InvalidMessage;
-        } catch {
-            return CoreStatus.InternalError;
-        }
+        });
     }
 
     /// Supplies one password directly to an authorized, synchronous native recipient.
@@ -79,11 +74,10 @@ public static unsafe partial class Exports {
     }
 
     private static int ReadHostedLogin(ulong handle, byte* selection, nuint length, HostedLoginRecordSink sink) {
-        if (!LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidArgument;
-        try {
-            if (!entry.Window.Management.ShowsSettings()) return CoreStatus.InvalidState;
+        return OnLoginWindow(handle, window => {
+            if (!window.Management.ShowsSettings()) return CoreStatus.InvalidState;
             if (ReadLoginSelection(selection, length) is not { Records: [var record] } request) return CoreStatus.InvalidMessage;
-            return ManagementReply(entry.Window.Management.Read(request.Space, record.ToRevision(), (descriptor, password) => {
+            return ManagementReply(window.Management.Read(request.Space, record.ToRevision(), (descriptor, password) => {
                 var site = StrictLoginText.GetBytes(descriptor.Origin.Spelling);
                 var user = StrictLoginText.GetBytes(descriptor.Username);
                 var notes = StrictLoginText.GetBytes(descriptor.Notes ?? "");
@@ -99,19 +93,15 @@ public static unsafe partial class Exports {
                     CryptographicOperations.ZeroMemory(notes);
                 }
             }));
-        } catch (Exception error) when (error is FormatException or OverflowException or JsonException) {
-            return CoreStatus.InvalidMessage;
-        } catch {
-            return CoreStatus.InternalError;
-        }
+        }, unknown: CoreStatus.InvalidArgument);
     }
 
     /// Generates a password directly into a native editor.
     [UnmanagedCallersOnly(EntryPoint = "crest_host_login_generate_v1", CallConvs = [typeof(CallConvCdecl)])]
     public static int HostLoginGenerate(ulong handle, nint target, delegate* unmanaged[Cdecl]<nint, byte*, nuint, int> sink) {
-        if (sink == null || !LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidArgument;
-        try {
-            if (!entry.Window.Management.ShowsSettings()) return CoreStatus.InvalidState;
+        if (sink == null) return CoreStatus.InvalidArgument;
+        return OnLoginWindow(handle, window => {
+            if (!window.Management.ShowsSettings()) return CoreStatus.InvalidState;
             var recipe = PasswordRequirements.None.Recipe(PasswordStyle.Grouped);
             Span<byte> password = stackalloc byte[recipe.Length];
             try {
@@ -120,9 +110,7 @@ public static unsafe partial class Exports {
             } finally {
                 CryptographicOperations.ZeroMemory(password);
             }
-        } catch {
-            return CoreStatus.InternalError;
-        }
+        }, unknown: CoreStatus.InvalidArgument);
     }
 
     /// Receives a password from a native editor while its buffers are live.
@@ -148,37 +136,31 @@ public static unsafe partial class Exports {
             || secret == null || secretLength is 0 or > LoginVaultCipher.MaximumPasswordBytes
             || notes == null && notesLength != 0 || notesLength > LoginVaultDescriptor.MaximumNotesLength * 3
             || sites == null && sitesLength != 0 || sitesLength > LoginVaultDescriptor.MaximumSites * 1024
-            || code == null && codeLength != 0 || codeLength > OneTimeCodeSetup.MaximumTextLength * 3
-            || !LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidArgument;
-        try {
-            if (!entry.Window.Management.ShowsSettings()) return CoreStatus.InvalidState;
+            || code == null && codeLength != 0 || codeLength > OneTimeCodeSetup.MaximumTextLength * 3) return CoreStatus.InvalidArgument;
+        return OnLoginWindow(handle, window => {
+            if (!window.Management.ShowsSettings()) return CoreStatus.InvalidState;
             if (ReadLoginSelection(selection, length) is not { Records.Length: <= 1 } request) return CoreStatus.InvalidMessage;
             string website = StrictLoginText.GetString(new ReadOnlySpan<byte>(site, (int)siteLength));
             string username = StrictLoginText.GetString(new ReadOnlySpan<byte>(user, (int)userLength));
             byte[] password = new ReadOnlySpan<byte>(secret, (int)secretLength).ToArray();
             try {
-                return ManagementReply(entry.Window.Management.Save(request.Space, request.Records.SingleOrDefault()?.ToRevision(),
+                return ManagementReply(window.Management.Save(request.Space, request.Records.SingleOrDefault()?.ToRevision(),
                     website, username, password, new(StrictLoginText.GetString(new ReadOnlySpan<byte>(notes, (int)notesLength)),
                         StrictLoginText.GetString(new ReadOnlySpan<byte>(sites, (int)sitesLength)),
                         code == null ? null : StrictLoginText.GetString(new ReadOnlySpan<byte>(code, (int)codeLength)))));
             } finally {
                 CryptographicOperations.ZeroMemory(password);
             }
-        } catch (Exception error) when (error is FormatException or OverflowException or JsonException or DecoderFallbackException) {
-            return CoreStatus.InvalidMessage;
-        } catch {
-            return CoreStatus.InternalError;
-        }
+        }, unknown: CoreStatus.InvalidArgument);
     }
 
     /// Streams the code and countdown to the protected native panel.
     [UnmanagedCallersOnly(EntryPoint = "crest_host_login_code_v1", CallConvs = [typeof(CallConvCdecl)])]
     public static int HostLoginReadCode(ulong handle, byte* selection, nuint length, byte* preview, nuint previewLength,
         nint target, delegate* unmanaged[Cdecl]<nint, byte*, nuint, byte*, nuint, int, int> sink) {
-        if (sink == null || preview == null && previewLength != 0 || previewLength > OneTimeCodeSetup.MaximumTextLength * 3
-            || !LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidArgument;
-        try {
-            var management = entry.Window.Management;
+        if (sink == null || preview == null && previewLength != 0 || previewLength > OneTimeCodeSetup.MaximumTextLength * 3) return CoreStatus.InvalidArgument;
+        return OnLoginWindow(handle, window => {
+            var management = window.Management;
             if (!management.ShowsSettings()) return CoreStatus.InvalidState;
             if (ReadLoginSelection(selection, length) is not { Records: [var record] } request) return CoreStatus.InvalidMessage;
             string? text = preview == null ? null : StrictLoginText.GetString(new ReadOnlySpan<byte>(preview, (int)previewLength));
@@ -194,11 +176,7 @@ public static unsafe partial class Exports {
                     CryptographicOperations.ZeroMemory(code);
                 }
             }));
-        } catch (Exception error) when (error is FormatException or OverflowException or JsonException or DecoderFallbackException) {
-            return CoreStatus.InvalidMessage;
-        } catch {
-            return CoreStatus.InternalError;
-        }
+        }, unknown: CoreStatus.InvalidArgument);
     }
 
     [UnmanagedCallersOnly(EntryPoint = "crest_host_login_remove_v1", CallConvs = [typeof(CallConvCdecl)])]
@@ -214,16 +192,11 @@ public static unsafe partial class Exports {
 
     private static int ChangeManagedLogins(ulong handle, byte* selection, nuint length,
         Func<LoginManagement, HostedLoginSelection, LoginVaultStatus> change) {
-        if (!LoginWindows.TryGetValue(handle, out var entry)) return CoreStatus.InvalidHandle;
-        try {
-            if (!entry.Window.Management.ShowsSettings()) return CoreStatus.InvalidState;
+        return OnLoginWindow(handle, window => {
+            if (!window.Management.ShowsSettings()) return CoreStatus.InvalidState;
             return ReadLoginSelection(selection, length) is { } request
-                ? ManagementReply(change(entry.Window.Management, request)) : CoreStatus.InvalidMessage;
-        } catch (Exception error) when (error is FormatException or OverflowException or JsonException) {
-            return CoreStatus.InvalidMessage;
-        } catch {
-            return CoreStatus.InternalError;
-        }
+                ? ManagementReply(change(window.Management, request)) : CoreStatus.InvalidMessage;
+        });
     }
 
     private static HostedLoginSelection? ReadLoginSelection(byte* selection, nuint length) =>

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-mac-tab-sharing",
+      "category": "new",
+      "message": "Sliccy Browser shows the tabs Sliccy lists for the SLICC instances on your Mac, from a button on the Start Page, and sends a tab to your Mac from its menu. Your Mac sees the tabs of every Space you haven't locked, while Sync with iCloud is on.",
+      "platforms": ["ios"]
+    }
+  ]
+}

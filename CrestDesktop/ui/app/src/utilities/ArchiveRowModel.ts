@@ -1,6 +1,7 @@
-import { type ArchiveUtilityRow, RestoreArchivedTab, ShowTab, type SpaceState } from "@crest/contracts";
+import { type ArchiveUtilityRow, RestoreArchivedTab, ShowTab, type SpaceState, UtilitySurface } from "@crest/contracts";
 
 import type { Session } from "../Session";
+import type { UtilityListModel } from "./UtilityListModel.svelte";
 
 /**
  * One archived tab's row in a Space's Archive list, as the Mac's
@@ -10,9 +11,16 @@ import type { Session } from "../Session";
 export class ArchiveRowModel {
     // #region Variables
 
+    private readonly list: UtilityListModel;
     public readonly row: ArchiveUtilityRow;
     public readonly session: Session;
     private readonly space: SpaceState;
+
+    public get accessibilityLabel(): string {
+        return this.row.history
+            ? this.row.accessibilityLabel + ", " + UtilitySurface.history.title
+            : this.row.accessibilityLabel;
+    }
 
     /** The colour of the reason's tone, or the secondary text's when it has none. */
     public get subtitleColor(): string {
@@ -24,10 +32,23 @@ export class ArchiveRowModel {
 
     // #region Constructors
 
-    public constructor(session: Session, space: SpaceState, row: ArchiveUtilityRow) {
+    public constructor(list: UtilityListModel, session: Session, space: SpaceState, row: ArchiveUtilityRow) {
+        this.list = list;
         this.session = session;
         this.space = space;
         this.row = row;
+    }
+
+    // #endregion
+
+    // #region Actions - Menu
+
+    public menu(event: MouseEvent): void {
+        const { visits, archivedTab } = this.row;
+        this.list.pageMenu(event, visits, {
+            id: archivedTab.tab.id,
+            date: archivedTab.archivedAt,
+        });
     }
 
     // #endregion

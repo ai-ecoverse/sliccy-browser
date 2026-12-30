@@ -5,11 +5,15 @@ import SwiftUI
 ///
 /// The sidebar is the shipping one at the sidebar's real width, and the page
 /// takes every remaining point the way it does in a window. When the column is
-/// shorter than the sidebar's contents, the whole window scales down uniformly
-/// so all of it stays in view; given room, it returns to real size and the page
+/// shorter than the sidebar's contents, or too narrow for the sidebar and a
+/// readable page edge, the whole window scales down uniformly so all of it
+/// stays in view; given room, it returns to real size and the page
 /// and atmosphere fill the rest. Moving the sidebar to the other edge slides it
 /// across the crop, with the page giving way underneath, as the window does.
 struct BrowserLookAndFeelSidebarCrop: View {
+    /// The width a real window gives the sidebar.
+    static let sidebarWidth = BrowserChromeLayout.sidebarIdealWidth
+
     var space: BrowserSpaceAppearance?
 
     private var pageZoom = BrowserDefaultPageZoomStore.shared
@@ -27,7 +31,7 @@ struct BrowserLookAndFeelSidebarCrop: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let scale = Self.scale(fitting: sidebarContentHeight, in: geometry.size.height)
+            let scale = Self.scale(fitting: sidebarContentHeight, in: geometry.size)
             let designWidth = geometry.size.width / scale
             let designHeight = max(sidebarContentHeight, geometry.size.height / scale)
             window(width: designWidth, height: designHeight, scale: scale)
@@ -40,7 +44,7 @@ struct BrowserLookAndFeelSidebarCrop: View {
             RoundedRectangle(cornerRadius: BrowserLookAndFeelPreviewMetrics.cardCornerRadius, style: .continuous)
                 .strokeBorder(.primary.opacity(CrestOpacity.border))
         }
-        .environment(\.colorScheme, branding.colorScheme(over: colorScheme))
+        .environment(\.colorScheme, look.paint.colorScheme(over: colorScheme))
         .animation(
             CrestMotion.collection.unlessReducingMotion(reduceMotion),
             value: BrowserDeviceAppearanceStore.shared.sidebarOnRight
@@ -50,40 +54,36 @@ struct BrowserLookAndFeelSidebarCrop: View {
         .accessibilityValue(Text(stateDescription))
     }
 
-    /// How far the window shrinks so the sidebar's contents fit the column. It
-    /// never grows past real size.
-    static func scale(fitting contentHeight: CGFloat, in height: CGFloat) -> CGFloat {
-        guard contentHeight > 0, height > 0, contentHeight > height else { return 1 }
-        return height / contentHeight
-    }
-
-    /// The sidebar keeps the width a real window gives it; only the page grows
-    /// as the crop widens. A crop too narrow for that shrinks the sidebar
-    /// instead of losing the page edge.
-    static func sidebarWidth(in width: CGFloat) -> CGFloat {
-        min(
-            BrowserChromeLayout.sidebarIdealWidth,
-            max(0, width - BrowserLookAndFeelPreviewMetrics.pageMinimumWidth)
-        )
+    /// How far the window shrinks so the sidebar's contents fit the column's
+    /// height, and the sidebar and a page edge fit its width. It never grows past
+    /// real size.
+    ///
+    /// The sidebar keeps its real width at every scale. Were its width to follow
+    /// the scale, its contents would wrap to a new height, which sets the scale
+    /// again, and the crop could lay itself out without end.
+    static func scale(fitting contentHeight: CGFloat, in size: CGSize) -> CGFloat {
+        guard size.width > 0, size.height > 0 else { return 1 }
+        let widthScale = size.width / (sidebarWidth + BrowserLookAndFeelPreviewMetrics.pageMinimumWidth)
+        let heightScale = contentHeight > 0 ? size.height / contentHeight : 1
+        return min(1, widthScale, heightScale)
     }
 
     private func window(width: CGFloat, height: CGFloat, scale: CGFloat) -> some View {
-        let sidebarWidth = Self.sidebarWidth(in: width)
-        return ZStack(alignment: edge == .leading ? .topLeading : .topTrailing) {
+        ZStack(alignment: edge == .leading ? .topLeading : .topTrailing) {
             HStack(spacing: 0) {
-                Color.clear.frame(width: edge == .leading ? sidebarWidth : 0)
+                Color.clear.frame(width: edge == .leading ? Self.sidebarWidth : 0)
                 page(scale: scale)
-                Color.clear.frame(width: edge == .trailing ? sidebarWidth : 0)
+                Color.clear.frame(width: edge == .trailing ? Self.sidebarWidth : 0)
             }
             sidebar
-                .frame(width: sidebarWidth)
+                .frame(width: Self.sidebarWidth)
                 .background {
-                    travellingAtmosphere(cropWidth: width, sidebarWidth: sidebarWidth)
+                    travellingAtmosphere(cropWidth: width)
                 }
         }
         .frame(width: width, height: height, alignment: .topLeading)
         .background {
-            BrowserSpaceBannerBackground(branding: branding)
+            BrowserSpaceBannerBackground(look: look)
         }
     }
 
@@ -114,11 +114,11 @@ struct BrowserLookAndFeelSidebarCrop: View {
     /// by the sidebar's position, so at rest it lines up with the background
     /// behind it to the pixel; while the sidebar travels, the shift animates
     /// with it and the panel stays opaque.
-    private func travellingAtmosphere(cropWidth: CGFloat, sidebarWidth: CGFloat) -> some View {
-        BrowserSpaceBannerBackground(branding: branding)
+    private func travellingAtmosphere(cropWidth: CGFloat) -> some View {
+        BrowserSpaceBannerBackground(look: look)
             .frame(width: cropWidth)
-            .offset(x: edge == .leading ? 0 : -(cropWidth - sidebarWidth))
-            .frame(width: sidebarWidth, alignment: .leading)
+            .offset(x: edge == .leading ? 0 : -(cropWidth - Self.sidebarWidth))
+            .frame(width: Self.sidebarWidth, alignment: .leading)
             .clipped()
     }
 
@@ -158,8 +158,8 @@ struct BrowserLookAndFeelSidebarCrop: View {
 
     private var edge: HorizontalEdge { appearance.sidebarEdge(in: layoutDirection) }
 
-    private var branding: SpaceBranding {
-        space?.branding ?? SpaceHouse.crest.look
+    private var look: PaintedLook {
+        space?.look ?? SpaceHouse.crest.look.painted
     }
 
     private var stateDescription: String {

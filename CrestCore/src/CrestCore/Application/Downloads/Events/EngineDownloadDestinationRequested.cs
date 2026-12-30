@@ -16,22 +16,22 @@ public sealed record EngineDownloadDestinationRequested(Guid PromptId, EngineDow
 
     /// Judges the download's risk, then asks where its file goes, or first
     /// whether to go on with it when the person must confirm it.
-    internal override void Apply(EngineDownloads engineDownloads, Engine engine, EngineDownloadTurn turn) {
-        if (engineDownloads.Track(engine, Download, turn.Changes, turn.Now) is not { IsLive: true } download
+    internal override void Apply(EngineDownloads engineDownloads, Engine engine, CoreTurn turn) {
+        if (engineDownloads.Track(engine, Download, turn) is not { IsLive: true } download
             || engineDownloads.SpaceOf(Download) is not { } space) {
             turn.Issue(engine, new SettleDownloadDestination(PromptId, Path: null));
             return;
         }
         download.SourceHost = SourceHost is { Length: > 0 and <= SiteOrigin.MaximumDnsHostLength } host ? host : null;
         var verdict = engineDownloads.Verdict(Facts, UserInitiated);
-        engineDownloads.Record(new AssessDownloadRisk(download.DownloadId, verdict.Assessment), turn.Changes);
+        engineDownloads.Record(new AssessDownloadRisk(download.DownloadId, verdict.Assessment, download.SourceHost), turn.Changes);
         download.Reasons = verdict.Assessment.Reasons;
         download.ReasonsApproved = false;
         if (!verdict.RequiresConfirmation) {
             engineDownloads.AskDestination(download, this, space, turn.Changes);
             return;
         }
-        var asked = new DownloadApprovalAsked(engineDownloads.Ids.Next(), download.DownloadId, space, DownloadFilename.Safe(SuggestedFilename),
+        var asked = new DownloadApprovalAsked(turn.Ids.Next(), download.DownloadId, space, DownloadFilename.Safe(SuggestedFilename),
             download.Reasons, Warning: null, download.SourceHost);
         engineDownloads.AskApproval(download, EngineDownloadQuestion.Risk, DownloadApprovalSurface.Proceeding, asked, Download, turn.Changes,
             held: this);

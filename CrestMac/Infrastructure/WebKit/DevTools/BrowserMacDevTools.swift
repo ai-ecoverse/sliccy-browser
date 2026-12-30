@@ -15,7 +15,7 @@ import WebKit
 final class BrowserMacDevTools: DevToolsBrowsing {
     // MARK: - Static Variables
 
-    private static let allowedOriginsKey = "devTools.allowedOrigins"
+    private static let allowedOriginsKey = ProductContainer.setting("devTools.allowedOrigins")
     private static let defaultOrigins = ["https://www.sliccy.ai"]
 
     // MARK: - Variables
@@ -33,11 +33,24 @@ final class BrowserMacDevTools: DevToolsBrowsing {
 
     @ObservationIgnored private unowned let application: BrowserMacApplication
     @ObservationIgnored private var servers: [DevToolsServer] = []
+    /// The link to Sliccy, the launcher, in a build entitled to it, which
+    /// serves this same browser to the programs Sliccy lets in.
+    @ObservationIgnored private(set) lazy var launcherLink = DevToolsLauncherLink(browser: self) { [weak self] in
+        // The port's clients may still hold the pages' sessions.
+        guard let self, servers.isEmpty else { return }
+        WebKitDevToolsDocument.releaseAll()
+    }
+
+    @ObservationIgnored private let pageUserAgent = WebKitPageUserAgent()
 
     var isOn: Bool { endpoint != nil }
 
-    let product = "Crest"
-    var userAgent: String { "Crest" }
+    /// A client tells WebKit's emulation from Chromium by the product's name,
+    /// as it does on iPhone and iPad. The dual-engine build serves both
+    /// engines' pages under the one name.
+    let product =
+        BrowserEngineRegistration.current.kind == .webKit
+        ? "\(ProductIdentity.name) (WebKit)" : ProductIdentity.name
 
     // MARK: - Initializers
 
@@ -51,6 +64,7 @@ final class BrowserMacDevTools: DevToolsBrowsing {
     /// Opens the port as Crest launches, when the person left it on or never
     /// turned it off.
     func openAtLaunch() {
+        launcherLink?.openAtLaunch()
         guard DevToolsLaunchChoice().opensAtLaunch else { return }
         Task { await start() }
     }
@@ -74,17 +88,36 @@ final class BrowserMacDevTools: DevToolsBrowsing {
             endpoint = try await plain.start()
             servers = [plain]
         } catch {
+            DiagnosticLog.devTools.error("The port couldn’t open: \(error)")
             failure = "The port couldn’t open."
             return
         }
-        guard let certificate = try? DevToolsCertificate() else { return }
-        let secure = DevToolsServer(browser: self, allowedOrigins: origins, identity: certificate.identity)
-        guard let securePoint = try? await secure.start() else { return }
-        servers.append(secure)
-        DevToolsPin.shared.pin(fingerprint: certificate.fingerprint, endpoint: securePoint, allowedOrigins: origins)
+        do {
+            let certificate = try DevToolsCertificate()
+            let secure = DevToolsServer(browser: self, allowedOrigins: origins, identity: certificate.identity)
+            let securePoint = try await secure.start()
+            servers.append(secure)
+            DevToolsPin.shared.pin(
+                fingerprint: certificate.fingerprint, endpoint: securePoint, allowedOrigins: origins)
+            offerEndpoint()
+        } catch {
+            DevToolsCertificate.remove()
+            DiagnosticLog.devTools.error("The allowed websites’ port couldn’t open: \(error)")
+            failure = "The port for allowed websites couldn’t open, so they can’t control your tabs."
+        }
+    }
+
+    /// Tells open pages of an allowed origin where the port is. Later ones hear
+    /// it as they load.
+    private func offerEndpoint() {
+        for webView in application.pagePoolRegistry.livePools.flatMap(\.livePages).compactMap(\.webKitView) {
+            guard let script = DevToolsPin.shared.clientScript(for: webView.url) else { continue }
+            webView.evaluateJavaScript(script, completionHandler: nil)
+        }
     }
 
     private func stop() {
+        failure = nil
         for server in servers { server.stop() }
         servers = []
         endpoint = nil
@@ -133,6 +166,12 @@ final class BrowserMacDevTools: DevToolsBrowsing {
 
     // MARK: - Actions - Browsing
 
+    /// The dual-engine build's engines send one each, so it names none.
+    func userAgent() async -> String {
+        guard BrowserEngineRegistration.current.kind == .webKit else { return ProductIdentity.name }
+        return await pageUserAgent.value()
+    }
+
     private func isProtected(_ url: URL) -> Bool {
         url.devToolsOrigin.map(allowedOrigins.contains) ?? false
     }
@@ -170,6 +209,15 @@ final class BrowserMacDevTools: DevToolsBrowsing {
             let isProtected: @MainActor (URL) -> Bool = { [weak self] url in self?.isProtected(url) ?? true }
             return EngineDevToolsPage(page: page.enginePage, isProtected: isProtected, events: events)
         }
+        // A tab no window has shown has no size, so its page lays out to
+        // nothing and pictures nothing. It takes the size of the window over
+        // its Space, as it does for Crest's own agents, and lays out again
+        // before the client reads it.
+        if webView.window == nil, webView.frame.isEmpty,
+            page.enginePage.holdRendering(true, size: application.renderingSize(over: reached.space))
+        {
+            try? await Task.sleep(for: .milliseconds(150))
+        }
         let document = WebKitDevToolsDocument.shared(
             for: webView, targetID: id, observesPage: true,
             host: WebKitDevToolsDocument.Host(
@@ -196,7 +244,10 @@ final class BrowserMacDevTools: DevToolsBrowsing {
         return application.browser.activateSessionTab(reached.tab.id, in: reached.space.id)
     }
 
+    /// Takes the sessions' runtime out of every page once the port closes,
+    /// unless the link to Sliccy still serves a client.
     func releaseSessions() {
+        guard launcherLink?.servesClients != true else { return }
         WebKitDevToolsDocument.releaseAll()
     }
 }

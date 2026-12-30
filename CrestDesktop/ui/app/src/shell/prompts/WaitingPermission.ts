@@ -14,6 +14,13 @@ import type { WindowPrompts } from "./WindowPrompts.svelte";
  * core describes them, so no key pressed in the page grants it.
  */
 export class WaitingPermission {
+    // #region Static Variables
+
+    /** Lets the panel take the keyboard first, which reads the request by itself. */
+    private static readonly speakingDelay = 100;
+
+    // #endregion
+
     // #region Variables
 
     private readonly prompts: WindowPrompts;
@@ -50,6 +57,20 @@ export class WaitingPermission {
         this.rememberLabel = surface.rememberLabel;
         this.choice = choice;
         this.buttons = surface.display.actions.map((action) => new PromptButton(prompts, promptId, action, choice));
+    }
+
+    // #endregion
+
+    // #region Actions - Speaking
+
+    /** Has assistive technologies read the request where its panel leaves the keyboard elsewhere. */
+    public speak(element: HTMLElement): () => void {
+        const speaking = setTimeout(() => {
+            const panel = element.closest('[role="alertdialog"]');
+            if (panel?.contains(document.activeElement)) return;
+            element.textContent = [this.title, ...this.details].join(" ");
+        }, WaitingPermission.speakingDelay);
+        return () => clearTimeout(speaking);
     }
 
     // #endregion

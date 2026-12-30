@@ -34,6 +34,10 @@ final class BrowserPictureInPicturePlayback {
     private(set) var duration: TimeInterval?
     /// Whether the engine moves within the video when asked.
     var canSeek = false
+    /// Whether the source page's audio can be muted from the player.
+    private(set) var canMute = false
+    /// Whether the source page's audio is currently muted.
+    private(set) var isMuted = false
     private var position: TimeInterval = 0
     private var rate: Double = 0
     private var reportedAt = Date()
@@ -80,5 +84,10 @@ final class BrowserPictureInPicturePlayback {
     func moved(to time: TimeInterval) {
         position = min(max(0, time), duration ?? .infinity)
         reportedAt = Date()
+    }
+
+    func setMuteState(canMute: Bool, isMuted: Bool) {
+        self.canMute = canMute
+        self.isMuted = isMuted
     }
 }

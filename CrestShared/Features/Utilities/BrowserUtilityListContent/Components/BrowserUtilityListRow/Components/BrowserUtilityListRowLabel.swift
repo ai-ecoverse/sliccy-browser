@@ -51,25 +51,6 @@ struct BrowserUtilityListRowLabel<Icon: View, Trailing: View>: View {
     }
 }
 
-extension BrowserUtilityListRowLabel where Trailing == EmptyView {
-    init(
-        title: String,
-        subtitle: Text,
-        subtitleIsFailure: Bool = false,
-        subtitleStyle: AnyShapeStyle? = nil,
-        @ViewBuilder icon: () -> Icon
-    ) {
-        self.init(
-            title: title,
-            subtitle: subtitle,
-            subtitleIsFailure: subtitleIsFailure,
-            subtitleStyle: subtitleStyle,
-            icon: icon,
-            trailing: EmptyView.init
-        )
-    }
-}
-
 #if DEBUG
     #Preview("History and failed download") {
         VStack(spacing: 16) {

@@ -93,23 +93,9 @@ private struct SiteControlsSpaceChip: View {
     @Environment(\.siteControlsMetrics) private var metrics
 
     var body: some View {
-        let groups = model.platform.otherSpaceGroups
-        let opens = model.page.live.documentURL.map { ExternalWebLink.accepts($0) } == true && !groups.isEmpty
+        let opens = model.prepared?.navigation.space?.menu != nil
         Menu {
-            Section("Open This Page in") {
-                ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
-                    if index > 0 { Divider() }
-                    ForEach(group) { other in
-                        Button {
-                            model.platform.dismiss()
-                            model.platform.openPage(in: other)
-                        } label: {
-                            BrowserSpaceIdentityLabel(space: other)
-                        }
-                    }
-                }
-            }
-            .crestMenuActionLabelStyle()
+            SiteControlsMenuRows(model: model) { SiteControlSpaceMenu(target: $0) }
         } label: {
             HStack(spacing: 5) {
                 BrowserSpaceIdentityLabel(space: space, iconSize: metrics.chipHeight * 0.62)

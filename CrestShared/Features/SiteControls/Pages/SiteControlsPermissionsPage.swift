@@ -28,27 +28,17 @@ struct SiteControlsPermissionsPage: View {
     }
 
     private func row(_ permission: SitePermission, _ decision: SitePermissionDecision) -> some View {
-        SiteControlsRowLabel(title: Text(permission.title), symbol: permission.symbol) {
+        let selection =
+            model.appChoices(for: permission, decision: decision).map { Text($0) }
+            ?? Text(permission.title(for: decision))
+        return SiteControlsRowLabel(title: Text(permission.title), symbol: permission.symbol) {
             Menu {
-                Group {
-                    Button(String(localized: permission.askChoiceTitle), systemImage: "questionmark.circle") {
-                        model.setDecision(.ask, for: permission)
-                    }
-                    // The system asks each time for some capabilities, so
-                    // nothing allows a site ahead of that question.
-                    if !permission.isAskedBySystem {
-                        Button("Allow", systemImage: "checkmark.circle") {
-                            model.setDecision(.grantPersistently, for: permission)
-                        }
-                    }
-                    Button("Block", systemImage: "nosign") {
-                        model.setDecision(.denyPersistently, for: permission)
-                    }
+                SiteControlsMenuRows(model: model) {
+                    SiteControlsPermissionMenu(target: $0, permission: permission)
                 }
-                .crestMenuActionLabelStyle()
             } label: {
                 HStack(spacing: 4) {
-                    Text(permission.title(for: decision))
+                    selection
                     Image(systemName: "chevron.up.chevron.down")
                         .imageScale(.small)
                 }
@@ -59,7 +49,7 @@ struct SiteControlsPermissionsPage: View {
             .buttonStyle(.plain)
             .fixedSize()
             .accessibilityLabel(Text(permission.title))
-            .accessibilityValue(Text(permission.title(for: decision)))
+            .accessibilityValue(selection)
             .accessibilityIdentifier("site-permission-\(permission.name)")
         }
     }

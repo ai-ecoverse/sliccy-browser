@@ -38,6 +38,7 @@ struct CrestSelectableCardSurface: View {
                 value: isSelected
             )
             .onHover { isHovering = $0 && isEnabled }
+            .crestGazeHover(in: shape, isEnabled: isEnabled)
     }
 
     // MARK: - Actions - Drawing

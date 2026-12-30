@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mac-close-fill-suggestions",
+      "category": "fixed",
+      "message": "Password, one-time code, address and card suggestions have a Close button, so you can reach what’s under them, and no longer come back when you switch apps.",
+      "platforms": ["mac"]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "smooth-library-slide",
+      "category": "improved",
+      "message": "On Mac, the sidebar slides between your tabs and the Library smoothly at your display's full frame rate.",
+      "platforms": ["mac"]
+    }
+  ]
+}

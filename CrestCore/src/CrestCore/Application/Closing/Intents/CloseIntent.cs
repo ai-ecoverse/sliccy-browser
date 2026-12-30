@@ -6,19 +6,18 @@ namespace CrestCore.Contracts;
 /// asking each page it would close whether it may go. One preparation asks at
 /// a time; a close with nothing to ask is ready at once. Each ends with
 /// `CloseReady`.
-public abstract record CloseIntent(Guid RequestId) : Intent {
+public abstract record CloseIntent(Guid RequestId) : TurnIntent {
     #region Abstract Methods
 
-    /// Runs the intent on the close preparations, publishing what it changed
-    /// to `changes` and handing the pages' engines what they are asked.
-    internal abstract void Apply(ClosePreparations preparations, ChangeFeed changes, Action<Engine, EngineCommand> issue);
+    /// Runs the intent on the close preparations, handing the pages'
+    /// engines what they are asked.
+    internal abstract void Apply(ClosePreparations preparations, CoreTurn turn);
 
     #endregion
 
     #region Actions - Routing
 
-    internal sealed override IReadOnlyList<Change> Route(CrestApp app) =>
-        app.Turn(changes => app.ClosePreparations.Handle(this, changes, app.Issue));
+    internal sealed override void Run(CoreTurn turn) => turn.App.ClosePreparations.Handle(this, turn);
 
     #endregion
 }

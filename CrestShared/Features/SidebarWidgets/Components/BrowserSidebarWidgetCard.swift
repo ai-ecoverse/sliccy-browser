@@ -1,17 +1,22 @@
 import SwiftUI
 
 struct BrowserSidebarWidgetCard: View {
-    let instance: BrowserSidebarWidgetInstance
+    let card: SidebarWidgetCard
     /// Zero identifies the active card; rear-card content fades with depth.
     let depth: Int
     /// Rear cards use the active card's height.
     let fixedHeight: CGFloat?
-    let perform: (BrowserSidebarWidgetAction, BrowserSidebarWidgetID) -> Void
-    let activateMediaSession: (BrowserTabRuntimeAssignment) -> Void
-    let ownerFaviconData: (BrowserTabRuntimeAssignment) -> Data?
+    let source: BrowserSidebarWidgetSource
+
+    @Environment(\.browserInteractionCapabilities) private var interaction
+    @State private var isHovering = false
 
     var body: some View {
-        presentation
+        BrowserSidebarWidgetCardContent(card: card, source: source)
+            .environment(
+                \.browserSidebarWidgetShowsCardControls,
+                depth == 0 && interaction.widgetMetrics.showsControls(isHovering: isHovering)
+            )
             .padding(CrestSpacing.medium)
             .frame(maxWidth: .infinity, alignment: .top)
             .frame(height: fixedHeight, alignment: .top)
@@ -20,41 +25,8 @@ struct BrowserSidebarWidgetCard: View {
             .clipShape(BrowserSidebarWidgetDeckStyle.cardShape)
             .modifier(BrowserSidebarWidgetCardChrome(depth: depth))
             .contentShape(BrowserSidebarWidgetDeckStyle.cardShape)
+            .onHover { isHovering = $0 }
             .accessibilityElement(children: .contain)
-    }
-
-    @ViewBuilder
-    private var presentation: some View {
-        switch instance.presentation {
-        case .nowPlaying(let session):
-            BrowserNowPlayingSidebarWidget(
-                instance: instance,
-                session: session,
-                faviconData: ownerFaviconData(session.owner),
-                perform: perform,
-                activate: activateMediaSession
-            )
-        case .softwareUpdate(let update):
-            BrowserSoftwareUpdateSidebarWidget(
-                instance: instance,
-                update: update,
-                perform: perform
-            )
-        }
-    }
-
-}
-
-/// Fades rear-card controls before the clipping edge.
-private struct BrowserSidebarWidgetCardContentFade: ViewModifier {
-    let depth: Int
-
-    func body(content: Content) -> some View {
-        if BrowserSidebarWidgetDeckStyle.masksContent(forDepth: depth) {
-            content.mask { BrowserSidebarWidgetDeckStyle.contentMask }
-        } else {
-            content
-        }
     }
 }
 

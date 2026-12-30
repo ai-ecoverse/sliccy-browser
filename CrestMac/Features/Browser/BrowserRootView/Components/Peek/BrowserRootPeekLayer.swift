@@ -27,13 +27,17 @@ struct BrowserRootPeekLayer: View {
                 layoutDirection: layoutDirection,
                 spaceAccess: model.spaceAccess,
                 frameInsets: BrowserChromeAppearance.device(windowCornerRadius: nil)
-                    .pageInsets(docked: docked, direction: layoutDirection)
+                    .pageInsets(docked: docked, direction: layoutDirection),
+                // A top bar that hides comes out over the page, so the card's
+                // controls stand below its place, whether or not it shows.
+                reservedTopHeight: model.windowPlan.top.map { $0.hides ? $0.height : 0 } ?? 0
             )
             .environment(
                 \.browserWebFocusRestorationGate,
                 BrowserWebFocusRestorationGate(
                     browserChromeOwnsFocus: !request.isSelected(in: model.browser), pageChromeOwnsFocus: false)
             )
+            .transformEnvironment(\.browserWindowCommands) { $0?.isInPeek = true }
             // The card keeps Split View from handing the pointer to the card
             // beneath it.
             .environment(\.browserTransientCardFrameReport) { [chrome = model.splitCoveringChrome] frame in

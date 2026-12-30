@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "setup-lands-on-slicc",
+      "category": "improved",
+      "message": "Finishing setup now opens SLICC in your first Space instead of the Getting Started guide",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

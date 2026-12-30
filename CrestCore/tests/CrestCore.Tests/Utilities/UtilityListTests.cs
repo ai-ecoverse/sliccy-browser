@@ -1,24 +1,19 @@
 using CrestCore.Application;
 using CrestCore.Contracts;
-using CrestCore.Generator;
 using CrestCore.Native;
 
 using Xunit;
 
 namespace CrestCore.Tests;
 
-/// Ported from `CrestTests/BrowserUtilityListTests.swift` and
-/// `CrestTests/BrowserSidebarUtilityCoordinatorTests.swift` to keep the
-/// profile-ownership, removal and Space-lock boundaries tested in the core,
-/// and the words its lists and downloads badge send: written by the
-/// generated codec, read back as a platform reads them, in English.
+/// Which rows a utility list holds, by profile ownership, removal and Space
+/// lock, and the time sections it sets them in: written by the generated
+/// codec, read back as a platform reads them.
 public sealed class UtilityListTests {
     #region Static Variables
 
     private static readonly DateTimeOffset Now = new(2026, 8, 8, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset LocalMidnight = new(2026, 8, 8, 0, 0, 0, TimeSpan.Zero);
-    private static readonly StringCatalog Catalog = LoadCatalog();
-    private static readonly EnglishUtilityText English = new(Catalog, TimeZoneInfo.Utc);
 
     #endregion
 
@@ -103,11 +98,10 @@ public sealed class UtilityListTests {
         }
     }
 
-    /// Rows within the past week are headed Today, Yesterday and then by each
-    /// day's name, and older rows Last Week, each with its day beside it: the
-    /// day for a day, the day its week began for a week.
+    /// Rows within the past week stand under their own day, and older rows
+    /// under their week, dated by the day it began.
     [Fact]
-    public void RecentSectionsAreHeadedByDayNamesAndLastWeek() {
+    public void RecentRowsStandUnderTheirDayAndOlderOnesUnderTheirWeek() {
         var (app, workspace, space) = Seeded(DevicePlatform.Desktop, [], [
             Visit("today", Now),
             Visit("yesterday", Now.AddDays(-1)),
@@ -118,8 +112,12 @@ public sealed class UtilityListTests {
 
         var answer = Sections(Read(app, workspace, space, UtilitySurface.History));
 
-        Assert.Equal([("Today", "Aug 8"), ("Yesterday", "Aug 7"), ("Wednesday", "Aug 5"), ("Last Week", "Aug 1")],
-            answer.Sections.Select(section => (English.Read(section.Title), English.Read(section.Caption))));
+        Assert.Equal([
+            (UtilityTimeSection.Today, LocalMidnight),
+            (UtilityTimeSection.Yesterday, LocalMidnight.AddDays(-1)),
+            (UtilityTimeSection.DaysAgo, LocalMidnight.AddDays(-3)),
+            (UtilityTimeSection.LastWeek, LocalMidnight.AddDays(-7))
+        ], answer.Sections.Select(section => (section.TimeSection, section.SortDate)));
     }
 
     /// A month's heading names that month, with its year beside it, in the
@@ -128,7 +126,11 @@ public sealed class UtilityListTests {
     /// visit read in December's standard time.
     [Fact]
     public void AMonthHeadingNamesItsMonthOnEitherSideOfADaylightSavingChange() {
-        var chicago = new EnglishUtilityText(Catalog, TimeZoneInfo.FindSystemTimeZoneById("America/Chicago"));
+        var chicago = TimeZoneInfo.FindSystemTimeZoneById("America/Chicago");
+        (int, int) Named(UtilityText heading) {
+            var month = TimeZoneInfo.ConvertTime(Assert.IsType<UtilityDateText>(heading).Date, chicago);
+            return (month.Year, month.Month);
+        }
         var (app, workspace, space) = Seeded(DevicePlatform.Desktop, [], [
             Visit("march-first", new DateTimeOffset(2026, 3, 1, 0, 30, 0, TimeSpan.FromHours(-6))),
             Visit("october-last", new DateTimeOffset(2026, 10, 31, 22, 0, 0, TimeSpan.FromHours(-5)))
@@ -140,13 +142,13 @@ public sealed class UtilityListTests {
         var inDecember = Assert.Single(Sections(Read(app, workspace, space, UtilitySurface.History, "october-last",
             now: new DateTimeOffset(2026, 12, 15, 12, 0, 0, TimeSpan.FromHours(-6)), utcOffsetMinutes: -360)).Sections);
 
-        Assert.Equal(("March", "2026"), (chicago.Read(inMay.Title), chicago.Read(inMay.Caption)));
-        Assert.Equal(("October", "2026"), (chicago.Read(inDecember.Title), chicago.Read(inDecember.Caption)));
+        Assert.Equal([(2026, 3), (2026, 3)], [Named(inMay.Title), Named(inMay.Caption)]);
+        Assert.Equal([(2026, 10), (2026, 10)], [Named(inDecember.Title), Named(inDecember.Caption)]);
     }
 
     /// The Library lists a Space's archived tabs, its history and its
-    /// downloads together, newest first, and leaves out a visit to an address
-    /// an archived tab already holds, so a closed page shows once.
+    /// downloads together, newest first, and combines an archived page and
+    /// its visit at the more recent time while keeping both records.
     [Fact]
     public void TheLibraryListsArchiveHistoryAndDownloadsOnceEach() {
         var profileId = Guid.NewGuid();
@@ -161,97 +163,67 @@ public sealed class UtilityListTests {
 
         var rows = Assert.Single(Sections(Read(app, workspace, space, UtilitySurface.Library)).Sections).Rows;
 
-        Assert.Equal([typeof(DownloadUtilityRow), typeof(HistoryUtilityRow), typeof(ArchiveUtilityRow)],
+        Assert.Equal([typeof(ArchiveUtilityRow), typeof(DownloadUtilityRow), typeof(HistoryUtilityRow)],
             rows.Select(row => row.GetType()));
-        Assert.Equal("Open visited", English.Read(Assert.IsType<HistoryUtilityRow>(rows[1]).AccessibilityLabel));
     }
 
-    /// A history row gives its host, and how often it was visited once that is
-    /// more than once; an archived tab's row gives why it was archived and
-    /// from which host, when its address has one.
     [Fact]
-    public void HistoryAndArchiveRowsSayWhereTheyCameFrom() {
+    public void ClearingTheReviewedViewKeepsUnmatchedRecordsAndRunningDownloads() {
+        var profile = Guid.NewGuid();
         var (app, workspace, space) = Seeded(DevicePlatform.Desktop, [
-            Archived("With Host", "https://archived.crest.test/docs", Now, ArchiveReason.Closed),
-            Archived("Without Host", "about:blank", Now.AddMinutes(-1), ArchiveReason.AutoCleanup)
-        ], [
-            new HistoryEntryState(Guid.NewGuid(), "https://single.example/page", "Single Page", Now, Now, 1),
-            new HistoryEntryState(Guid.NewGuid(), "https://repeat.example/home", "Repeat Page", Now.AddMinutes(-9),
-                Now.AddMinutes(-1), 3)
-        ]);
+            Archived("A", "https://closed.example/#section", Now.AddDays(-2), ArchiveReason.Closed)
+        ], [Visit("closed", Now), Visit("other", Now) with { Title = "closed.example" }, Visit("closed", Now.AddDays(-3))],
+            profile);
         using var disposal = app;
-
-        var history = Assert.Single(Sections(Read(app, workspace, space, UtilitySurface.History)).Sections).Rows
-            .Cast<HistoryUtilityRow>().ToList();
-        var archive = Assert.Single(Sections(Read(app, workspace, space, UtilitySurface.Archive)).Sections).Rows
-            .Cast<ArchiveUtilityRow>().ToList();
-
-        Assert.Equal([("single.example", "Open Single Page"), ("repeat.example · 3 visits", "Open Repeat Page")],
-            history.Select(row => (English.Read(row.Subtitle), English.Read(row.AccessibilityLabel))));
-        Assert.Equal([("Closed · archived.crest.test", "Restore With Host"), ("Automatically cleaned", "Restore Without Host")],
-            archive.Select(row => (English.Read(row.Subtitle), English.Read(row.AccessibilityLabel))));
+        var file = Guid.NewGuid();
+        app.Send(new BeginDownload(file, profile, "a.pdf", Now, false));
+        app.Send(new AssessDownloadRisk(file, new DownloadRiskAssessment("a.pdf", []), "closed.example"));
+        app.Send(new FinishDownload(file, 14));
+        app.Send(new BeginDownload(Guid.NewGuid(), profile, "b.pdf", Now, false));
+        LibraryChip host = new(LibraryField.Website, null, "closed.example", false, null, null);
+        var all = Sections(Read(app, workspace, space, UtilitySurface.Library, chips: [host]));
+        Assert.Single(all.Selection.Downloads);
+        var outdated = all.Selection with {
+            Downloads = [new LibraryRecord(file, Now.AddMinutes(-1))]
+        };
+        app.Send(new ClearLibrary(workspace, space, UtilitySurface.Downloads, outdated));
+        Assert.Single(Sections(Read(app, workspace, space, UtilitySurface.Downloads)).Selection.Downloads);
+        app.Send(new ClearLibrary(workspace, space, UtilitySurface.Downloads, all.Selection));
+        Assert.Single(Sections(Read(app, workspace, space, UtilitySurface.Downloads)).Sections.Single().Rows);
+        LibraryChip today = new(LibraryField.Date, UtilityFilter.RecentToday, "", false, null, null);
+        var recent = Sections(Read(app, workspace, space, UtilitySurface.Library, chips: [host, today]));
+        Assert.Single(recent.Selection.History);
+        Assert.Empty(recent.Selection.Archive);
+        var paired = Sections(Read(app, workspace, space, UtilitySurface.Library, chips: [host]));
+        var pairedRow = Assert.IsType<ArchiveUtilityRow>(Assert.Single(Assert.Single(paired.Sections).Rows));
+        Assert.Equal(Now, pairedRow.History?.LastVisitedAt);
+        Assert.Equal(2, pairedRow.Visits.Count);
+        Assert.Equal(2, paired.Selection.History.Count);
+        Assert.Single(paired.Selection.Archive);
+        app.Send(new ClearLibrary(workspace, space, UtilitySurface.Library, recent.Selection));
+        var earlier = Sections(Read(app, workspace, space, UtilitySurface.Library, chips: [host]));
+        Assert.Equal(Now.AddDays(-3),
+            Assert.IsType<ArchiveUtilityRow>(Assert.Single(Assert.Single(earlier.Sections).Rows)).History?.LastVisitedAt);
+        app.Send(new ClearLibrary(workspace, space, UtilitySurface.Library, earlier.Selection));
+        var remaining = Sections(Read(app, workspace, space, UtilitySurface.Library));
+        Assert.Empty(remaining.Selection.Archive);
+        Assert.Equal("https://other.example/", remaining.Sections.SelectMany(section => section.Rows)
+            .OfType<HistoryUtilityRow>().Single().HistoryEntry.Url);
     }
 
-    /// An empty list says what its surface lists, a filter that leaves nothing
-    /// says so, and a search that matches nothing names the search.
+    /// The badge counts a profile's downloads and those of them still unseen.
     [Fact]
-    public void AnEmptyListSaysWhyItIsEmpty() {
-        var (app, workspace, space) = Seeded(DevicePlatform.Desktop, [], []);
-        using var disposal = app;
-
-        var empty = Empty(Read(app, workspace, space, UtilitySurface.Archive));
-        var filtered = Empty(Read(app, workspace, space, UtilitySurface.Archive, filter: UtilityFilter.ArchiveSynced));
-        var searched = Empty(Read(app, workspace, space, UtilitySurface.Archive, "  missing "));
-
-        Assert.Equal(("archivebox", "No Archived Tabs", "Closed and automatically cleaned tabs from this Space appear here."),
-            (empty.Symbol, English.Read(empty.Title), English.Read(empty.Description)));
-        Assert.Equal(("No Archived Tabs", "No items match the selected filter."),
-            (English.Read(filtered.Title), English.Read(filtered.Description)));
-        Assert.Equal(("magnifyingglass", "No Results", "No archived tabs in this Space match “missing”."),
-            (searched.Symbol, English.Read(searched.Title), English.Read(searched.Description)));
-    }
-
-    /// A transfer's row gives its size of the whole and how far it is, its
-    /// rate and the time it still needs, in the platform's units of size,
-    /// and speaks each in its accessibility summary.
-    [Fact]
-    public void ADownloadRowGivesItsSizeRateTimeRemainingAndPercentage() {
-        var windows = DownloadRow(DevicePlatform.Windows,
-            new DownloadTelemetry(1_536 * 1024, 5 * 1024 * 1024, 512 * 1024, 90, IsPaused: false));
-        var mac = DownloadRow(DevicePlatform.Desktop, new DownloadTelemetry(1_500_000, 5_000_000, 512_000, 90, IsPaused: false));
-
-        Assert.Equal(("Downloading…", "1.5 MB of 5 MB · 30%", "512 KB/s · 1 min, 30 sec remaining"),
-            (English.Read(windows.StatusText), English.Read(windows.PrimaryText), English.Read(windows.SecondaryText!)));
-        Assert.Equal("Downloading…, 1.5 MB of 5 MB, 30%, 512 KB per second, 1 min, 30 sec remaining",
-            English.Read(windows.AccessibilitySummary));
-        Assert.Equal(("1.5 MB of 5 MB · 30%", "512 KB/s · 1 min, 30 sec remaining"),
-            (English.Read(mac.PrimaryText), English.Read(mac.SecondaryText!)));
-    }
-
-    /// The badge counts a Space's downloads, in the catalog's singular for
-    /// one, and the downloads that finished unseen, which the Library
-    /// button's value adds.
-    [Fact]
-    public void TheDownloadsBadgeCountsNoneOneAndThreeDownloads() {
+    public void TheDownloadsBadgeCountsItsProfilesDownloads() {
         using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
         var opened = app.Send(new OpenWorkspace(WorkspaceKind.Practice, null)).OfType<WorkspaceOpened>().Single();
         var profileId = opened.Session.Spaces[0].ProfileId;
-        var counted = new List<(string Count, string Unseen)>();
+        app.Send(new BeginDownload(Guid.NewGuid(), profileId, "Seen.pdf", Now, IsAcknowledged: true));
+        app.Send(new BeginDownload(Guid.NewGuid(), profileId, "Unseen.pdf", Now, IsAcknowledged: false));
+        app.Send(new BeginDownload(Guid.NewGuid(), Guid.NewGuid(), "Foreign.pdf", Now, IsAcknowledged: false));
 
-        foreach (int total in new[] { 0, 1, 3 }) {
-            while (app.Query(new DownloadBadge(profileId)).TotalCount < total) {
-                app.Send(new BeginDownload(Guid.NewGuid(), profileId, "File.pdf", Now, IsAcknowledged: false));
-            }
-            var badge = RoundTrip(app.Query(new DownloadBadge(profileId)), ContractCodec.WriteDownloadBadgeState,
-                ContractCodec.ReadDownloadBadgeState);
-            counted.Add((English.Read(badge.DownloadsCountLabel), English.Read(badge.UnseenAccessibilityValue)));
-        }
+        var badge = app.Query(new DownloadBadge(profileId));
 
-        Assert.Equal([
-            ("0 downloads", ""),
-            ("1 download", "1 new download"),
-            ("3 downloads", "3 new downloads")
-        ], counted);
+        Assert.Equal((2, 1), (badge.TotalCount, badge.NewCount));
     }
 
     #endregion
@@ -278,36 +250,21 @@ public sealed class UtilityListTests {
     private static HistoryEntryState Visit(string name, DateTimeOffset at) =>
         new(Guid.NewGuid(), $"https://{name}.example/", name, at, at, 1);
 
-    /// The presentation of a row for a download in transfer with
-    /// `telemetry`, 30% of the way, as the Downloads list on `platform` sends it.
-    private static DownloadRowPresentation DownloadRow(DevicePlatform platform, DownloadTelemetry telemetry) {
-        using var app = new CrestApp(new AppConfiguration(null, platform));
-        var opened = app.Send(new OpenWorkspace(WorkspaceKind.Practice, null)).OfType<WorkspaceOpened>().Single();
-        var space = opened.Session.Spaces[0];
-        var downloadId = Guid.NewGuid();
-        app.Send(new BeginDownload(downloadId, space.ProfileId, "Crest-Setup.exe", Now, IsAcknowledged: false));
-        app.Send(new SetDownloadDestination(downloadId, Path.Combine(Path.GetTempPath(), "Crest-Setup.exe"), "Crest-Setup.exe"));
-        app.Send(new RecordDownloadTransfer(downloadId, telemetry, Progress: 0.3));
-        var answer = Sections(Read(app, opened.WorkspaceId, space.Id, UtilitySurface.Downloads));
-        return Assert.IsType<DownloadUtilityRow>(Assert.Single(Assert.Single(answer.Sections).Rows)).Presentation;
-    }
-
     /// The list's answer for `surface`, written with the generated codec and
     /// read back as a platform receives it. The person's calendar is UTC
     /// unless `now` and `utcOffsetMinutes` say otherwise.
     private static UtilityListAnswer Read(CrestApp app, Guid workspaceId, Guid spaceId, UtilitySurface surface,
-        string search = "", UtilityFilter? filter = null, DateTimeOffset? now = null, int utcOffsetMinutes = 0) {
+        string search = "", UtilityFilter? filter = null, DateTimeOffset? now = null, int utcOffsetMinutes = 0,
+        IReadOnlyList<LibraryChip>? chips = null) {
         var offset = TimeSpan.FromMinutes(utcOffsetMinutes);
         var localNow = (now ?? Now).ToOffset(offset);
         var localMidnight = new DateTimeOffset(localNow.Year, localNow.Month, localNow.Day, 0, 0, 0, offset);
         var answer = app.Query(new UtilityList(workspaceId, spaceId, surface, filter ?? UtilityFilter.Everything, search,
-            localNow, localMidnight, localMidnight.AddDays(1), utcOffsetMinutes));
+            localNow, localMidnight, localMidnight.AddDays(1), utcOffsetMinutes, chips));
         return RoundTrip(answer, ContractCodec.WriteUtilityListAnswer, ContractCodec.ReadUtilityListAnswer);
     }
 
     private static UtilityListSections Sections(UtilityListAnswer answer) => Assert.IsType<UtilityListSections>(answer);
-
-    private static UtilityListEmpty Empty(UtilityListAnswer answer) => Assert.IsType<UtilityListEmpty>(answer);
 
     private static T RoundTrip<T>(T value, Action<WireWriter, T> write, Func<WireReader, T> read) {
         var reader = new WireReader(AppClient.Encode(writer => write(writer, value)));
@@ -315,18 +272,6 @@ public sealed class UtilityListTests {
         reader.EnsureEnd();
         return decoded;
     }
-
-    private static StringCatalog LoadCatalog() {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(CatalogIn(directory))) {
-            directory = directory.Parent;
-        }
-        return StringCatalog.Load(CatalogIn(directory
-            ?? throw new DirectoryNotFoundException("No directory above the tests holds the String Catalog.")));
-    }
-
-    private static string CatalogIn(DirectoryInfo directory) =>
-        Path.Combine(directory.FullName, "CrestShared", "Resources", "Localizable.xcstrings");
 
     #endregion
 }

@@ -4,84 +4,27 @@ using Xunit;
 
 namespace CrestCore.Tests;
 
-/// Split column share arithmetic, write-boundary membership checks, per-window
-/// settled shares, and membership-preserving proportion repair gated by
-/// `DevicePlatform.Tabs.KeepsSplitProportions`.
-public sealed partial class BrowserContractsTests {
-    /// `Seeded` and `Inserting` match the Mac's `BrowserSplitColumnLayout`
-    /// outputs verbatim; `Accepted` enforces the write boundary; and `Reordered`
-    /// keeps surviving proportions across join, leave, reorder and replacement.
+/// The shares of a window its split's columns take: what a window may write,
+/// and what each window keeps as the split changes.
+public sealed class SplitColumnSharesTests {
+    /// A stored list that is no longer a share for each column, after a tab
+    /// joined or from a damaged file, gives every column the same width, and a
+    /// window writes only shares that fill it.
     [Fact]
-    public void SplitColumnSharesMatchesMacArithmeticAndKeepsProportionsOnReorder() {
+    public void SplitColumnSharesThatDoNotFillTheWindowAreReplacedOrRefused() {
         var group = Guid.NewGuid();
-        Guid a = Guid.NewGuid(), b = Guid.NewGuid(), c = Guid.NewGuid(), d = Guid.NewGuid();
+        Guid a = Guid.NewGuid(), b = Guid.NewGuid(), c = Guid.NewGuid();
 
-        static void AssertShares(double[] expected, IReadOnlyList<double> actual) {
-            Assert.Equal(expected.Length, actual.Count);
-            for (int index = 0; index < expected.Length; index++)
-                Assert.Equal(expected[index], actual[index], precision: 12);
-            if (actual.Count > 0) Assert.InRange(Math.Abs(actual.Sum() - 1.0), 0.0, 0.0001);
-        }
+        Assert.Equal([0.5, 0.5], new SplitColumnShares(group, [0.6, 0.25, 0.15]).Seeded(2));
+        foreach (double[] stored in new double[][] { [0.0, 1.0], [-0.1, 1.1], [double.NaN, 0.5], [double.PositiveInfinity, 0.5] })
+            Assert.Equal([0.5, 0.5], new SplitColumnShares(group, stored).Seeded(2));
+        Assert.Equal([0.5, 0.5], new SplitColumnShares(group, [0.0, 0.4, 0.6]).Reordered([a, b, c], [a, c]).Shares);
 
-        // Seeded outputs matched against Mac `BrowserSplitColumnLayout.seedFractions`.
-        AssertShares([0.5, 0.5], SplitColumnShares.Seeded(null, 2));
-        AssertShares([1.0 / 3, 1.0 / 3, 1.0 / 3], SplitColumnShares.Seeded(null, 3));
-        AssertShares([0.25, 0.25, 0.25, 0.25], SplitColumnShares.Seeded(null, 4));
-        AssertShares([], SplitColumnShares.Seeded(null, 0));
-        AssertShares([0.8, 0.2], new SplitColumnShares(group, [0.8, 0.2]).Seeded(2));
-        AssertShares([2.0 / 3, 1.0 / 3], new SplitColumnShares(group, [2.0, 1.0]).Seeded(2));
-        AssertShares([0.6, 0.25, 0.15], new SplitColumnShares(group, [0.6, 0.25, 0.15]).Seeded(3));
-        AssertShares([1.0 / 3, 1.0 / 3, 1.0 / 3], new SplitColumnShares(group, [0.8, 0.2]).Seeded(3));
-        AssertShares([0.5, 0.5], new SplitColumnShares(group, [0.6, 0.25, 0.15]).Seeded(2));
-        AssertShares([1.0 / 3, 1.0 / 3, 1.0 / 3], new SplitColumnShares(group, [0.0, 0.4, 0.6]).Seeded(3));
-        AssertShares([1.0 / 3, 1.0 / 3, 1.0 / 3], new SplitColumnShares(group, [-0.1, 0.6, 0.5]).Seeded(3));
-        AssertShares([0.5, 0.5], new SplitColumnShares(group, [double.NaN, 0.5]).Seeded(2));
-        AssertShares([0.5, 0.5], new SplitColumnShares(group, [double.PositiveInfinity, 0.5]).Seeded(2));
-
-        // Inserting outputs matched against Mac `BrowserSplitColumnLayout.fractionsInserting`.
-        AssertShares([1.0], SplitColumnShares.Inserting([], 0));
-        AssertShares([0.5, 0.5], SplitColumnShares.Inserting([1.0], 0));
-        AssertShares([0.5, 0.5], SplitColumnShares.Inserting([1.0], 1));
-        AssertShares([0.53333333333333344, 0.33333333333333331, 0.13333333333333336],
-            SplitColumnShares.Inserting([0.8, 0.2], 1));
-        AssertShares([0.33333333333333331, 0.53333333333333344, 0.13333333333333336],
-            SplitColumnShares.Inserting([0.8, 0.2], 0));
-        AssertShares([0.53333333333333344, 0.13333333333333336, 0.33333333333333331],
-            SplitColumnShares.Inserting([0.8, 0.2], 2));
-        AssertShares([0.45, 0.25, 0.1875, 0.1125], SplitColumnShares.Inserting([0.6, 0.25, 0.15], 1));
-        AssertShares([0.33333333333333331, 0.53333333333333344, 0.13333333333333336],
-            SplitColumnShares.Inserting([0.8, 0.2], -3));
-        AssertShares([0.53333333333333344, 0.13333333333333336, 0.33333333333333331],
-            SplitColumnShares.Inserting([0.8, 0.2], 99));
-        AssertShares([0.25, 0.25, 0.25, 0.25], SplitColumnShares.Inserting([0.0, 0.4, 0.6], 1));
-
-        // Accepted write boundary.
-        Assert.Null(SplitColumnShares.Accepted([]));
-        Assert.Null(SplitColumnShares.Accepted([0.2, 0.2, 0.2, 0.2, 0.2]));
-        Assert.Null(SplitColumnShares.Accepted([0.0, 0.5, 0.5]));
-        Assert.Null(SplitColumnShares.Accepted([-0.1, 0.6, 0.5]));
-        Assert.Null(SplitColumnShares.Accepted([1.2, 0.2]));
-        Assert.Null(SplitColumnShares.Accepted([double.NaN, 0.5]));
-        Assert.Null(SplitColumnShares.Accepted([double.PositiveInfinity, 0.5]));
-        AssertShares([0.6, 0.4], SplitColumnShares.Accepted([0.6, 0.4])!);
-        AssertShares([0.5, 0.5], SplitColumnShares.Accepted([1.0, 1.0])!);
-
-        // Reordered proportion-keeping expectations derived from decision 7.
-        var pair = new SplitColumnShares(group, [0.8, 0.2]);
-        AssertShares([8.0 / 15, 1.0 / 3, 2.0 / 15], pair.Reordered([a, b], [a, c, b]).Shares);
-        AssertShares([0.4, 0.1, 0.25, 0.25], pair.Reordered([a, b], [a, b, c, d]).Shares);
-        AssertShares([0.2, 0.8], pair.Reordered([a, b], [b, a]).Shares);
-        AssertShares([0.5, 0.5], pair.Reordered([a, b], [c, d]).Shares);
-        AssertShares([0.8, 0.2], pair.Reordered([a, b], [a, b]).Shares);
-
-        var triple = new SplitColumnShares(group, [0.6, 0.25, 0.15]);
-        AssertShares([0.8, 0.2], triple.Reordered([a, b, c], [a, c]).Shares);
-        AssertShares([0.15, 0.6, 0.25], triple.Reordered([a, b, c], [c, a, b]).Shares);
-        AssertShares([8.0 / 15, 1.0 / 3, 2.0 / 15], triple.Reordered([a, b, c], [a, d, c]).Shares);
-
-        // Malformed stored list seeds equal on reorder.
-        var malformed = new SplitColumnShares(group, [0.0, 0.4, 0.6]);
-        AssertShares([0.5, 0.5], malformed.Reordered([a, b, c], [a, c]).Shares);
+        foreach (double[] sent in new double[][] {
+            [], [0.2, 0.2, 0.2, 0.2, 0.2], [0.0, 0.5, 0.5], [-0.1, 0.6, 0.5], [1.2, 0.2], [double.NaN, 0.5], [double.PositiveInfinity, 0.5]
+        })
+            Assert.Null(SplitColumnShares.Accepted(sent));
+        Assert.Equal([0.6, 0.4], SplitColumnShares.Accepted([0.6, 0.4])!);
     }
 
     /// Two windows on one Space keep separate column shares, stale

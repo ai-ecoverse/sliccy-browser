@@ -113,7 +113,7 @@ struct BrowserPasswordDescriptorRow: View {
     /// The Accent of the Space the password belongs to, or Crest blue for a
     /// password no Space holds.
     private var spaceAccent: Color {
-        space?.branding.primaryColor.color ?? CrestBrandTheme.accent
+        space?.paint.primary.color ?? CrestBrandTheme.accent
     }
 
     @ViewBuilder

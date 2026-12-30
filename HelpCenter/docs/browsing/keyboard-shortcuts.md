@@ -40,7 +40,7 @@ On Mac, **Command-L** opens the address editor while keeping a collapsed sidebar
 | Reopen Last Closed Tab | Shift-Command-T |
 | Clear Other Tabs | Shift-Command-K |
 | Clear All Tabs | Option-Shift-Command-K |
-| Archive Tab | Command-E |
+| Archive Tab | Shift-Command-E on Mac, Command-E on iPad |
 | Previous Tab | Option-Command-Up Arrow |
 | Next Tab | Option-Command-Down Arrow |
 | Most Recent Tab | Control-Tab |
@@ -49,6 +49,7 @@ On Mac, **Command-L** opens the address editor while keeping a collapsed sidebar
 | Previous Space | Option-Command-Left Arrow |
 | Next Space | Option-Command-Right Arrow |
 | Select Space 1–9 | Control-1 through Control-9 |
+| Show Spaces (Mac) | Option-Command-S |
 
 Tap **Control-Tab** to jump to the tab you used last. On a Mac, hold it to see your recent tabs: press **Tab** or the arrow keys to move through them and let go of **Control** to switch. **Control-Shift-Tab** goes to the tab you used longest ago. A split appears as one card. To skip the previews, turn off **Show recent tabs while switching** in Settings > Tabs.
 
@@ -71,6 +72,7 @@ Tap **Control-Tab** to jump to the tab you used last. On a Mac, hold it to see y
 | Show or Hide Reader | Unassigned |
 | Show or Hide Translation Toolbar | Shift-Command-L |
 | Toggle Content Blocking | Unassigned |
+| Open Next Extension (Mac) | Command-E |
 | Find in Page | Command-F |
 | Find Next | Command-G |
 | Find Previous | Shift-Command-G |
@@ -85,16 +87,21 @@ Tap **Control-Tab** to jump to the tab you used last. On a Mac, hold it to see y
 | Save Web Archive | Unassigned |
 | Print Page | Command-P |
 
+On Mac, each press of **Open Next Extension** opens the next extension's popup, the pinned ones from left to right and then the others, and the press after the last closes it.
+
 ## Browser surfaces and developer tools
 
 | Action | Default |
 | --- | --- |
 | Show or Hide Sidebar | Command-S |
+| Page Only (Mac) | Control-Command-P |
 | Show History | Command-Y |
 | Show Archive | Unassigned |
 | Show Downloads | Shift-Command-J |
 | Show Web Inspector | Option-Command-I |
 | Show or Hide Developer Toolbar (Mac) | Shift-Command-I |
+
+**Show History**, **Show Archive** and **Show Downloads** open the Library on that list. See [History, Archive, downloads, and retention](../privacy/history-archive-and-downloads.md).
 
 ## iPad hardware keyboards
 

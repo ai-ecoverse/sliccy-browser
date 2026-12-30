@@ -14,9 +14,10 @@ struct BrowserDownloadThumbnail: View {
         // MARK: - Static Variables
 
         /// A row's picture, a little larger than a tab's icon, so a photo or
-        /// a page reads at a glance.
+        /// a page reads at a glance, and small enough to stand in the
+        /// column the Library's other icons keep.
         static let row = Style(
-            frame: CGSize(width: 32, height: 32), iconSize: 32, glyphSize: 19, cornerRadius: 4,
+            frame: CGSize(width: 28, height: 28), iconSize: 28, glyphSize: 17, cornerRadius: 4,
             keepsProportions: true)
         /// A tile's card, which the file lies on, a little in from its edge,
         /// its corners following the card's, one container inside its tile
@@ -88,11 +89,13 @@ struct BrowserDownloadThumbnail: View {
 
     // MARK: - Variables
 
-    let download: DownloadState
+    let row: DownloadRowPresentation
     let style: Style
 
     @Environment(\.displayScale) private var displayScale
     @State private var picture: Picture?
+
+    private var download: DownloadState { row.download }
 
     var body: some View {
         content
@@ -140,7 +143,7 @@ struct BrowserDownloadThumbnail: View {
                 .frame(width: style.iconSize, height: style.iconSize)
                 .transition(.opacity)
         } else {
-            BrowserDownloadStatusIcon(item: download)
+            BrowserDownloadStatusIcon(row: row)
                 .font(.system(size: style.glyphSize, weight: .medium))
                 .foregroundStyle(.secondary)
                 .frame(width: style.iconSize, height: style.iconSize)

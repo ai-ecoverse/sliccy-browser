@@ -3,7 +3,7 @@ namespace CrestCore.Contracts;
 /// A Settings row the platform draws by hand, because what it shows comes from
 /// the system or changes faster than a page is asked for: the default browser
 /// status, the downloaded translation languages, the picture-in-picture
-/// preview, Tidy, the sidebar's widgets, the link routes, the palette's sections,
+/// preview, Tidy, the link routes, the palette's sections,
 /// the search providers, and Appearance's preview, cards, accent well and app
 /// icons. Each platform draws every member
 /// through its visitor, so a member added here fails to compile until each
@@ -28,9 +28,6 @@ public sealed class SettingsSurface {
     /// Whether the sidebar offers Tidy, which can be turned on only where the
     /// system's model runs, with what Tidy is downloading or why it cannot run.
     public static readonly SettingsSurface TabTidying = new(name: "tabTidying");
-
-    /// The sidebar widgets the platform registers, each turned on or off.
-    public static readonly SettingsSurface SidebarWidgets = new(name: "sidebarWidgets");
 
     /// The routes that send matching links from other apps to a Space, each
     /// edited in place, moved or removed, and the way to add one.
@@ -95,6 +92,10 @@ public sealed class SettingsSurface {
     /// the chosen one marked, each choosing its place.
     public static readonly SettingsSurface AddressBarPlacement = new(name: "addressBarPlacement");
 
+    /// One preview card for each layout the window starts from, drawn as this
+    /// device would wear it, the one it wears marked, each choosing it.
+    public static readonly SettingsSurface WindowLayout = new(name: "windowLayout");
+
     /// One preview card for each way the Space switcher shows Spaces, the
     /// chosen one marked, each choosing its way.
     public static readonly SettingsSurface SpaceIconDisplay = new(name: "spaceIconDisplay");
@@ -143,12 +144,12 @@ public sealed class SettingsSurface {
     public static readonly SettingsSurface ClearBrowsingData = new(name: "clearBrowsingData");
 
     public static IReadOnlyList<SettingsSurface> All { get; } = [
-        DefaultBrowser, TranslationLanguages, PictureInPicturePreview, TabTidying, SidebarWidgets, LinkRoutes,
+        DefaultBrowser, TranslationLanguages, PictureInPicturePreview, TabTidying, LinkRoutes,
         AppIdentity, SoftwareUpdates, ReleaseNotes, DataPortability, PaletteSections, SearchProviders,
         AdsAndTrackersFilterLists, RegionalFilterLists, AnnoyancesFilterLists, FilterListUpdates,
         CustomFilterLists, CustomFilters, BlockingSites, Shortcuts, EngineFeatureFlags, LookAndFeelPreview,
         AddressBarPlacement, SpaceIconDisplay, AppearanceAccent, AppIcon, DownloadLocation, SpaceLock, SystemPermissions,
-        ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions, WebsiteData, ClearBrowsingData
+        ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions, WebsiteData, ClearBrowsingData, WindowLayout
     ];
 
     #endregion

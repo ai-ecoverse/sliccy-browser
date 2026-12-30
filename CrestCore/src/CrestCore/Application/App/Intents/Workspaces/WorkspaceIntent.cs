@@ -6,7 +6,7 @@ namespace CrestCore.Contracts;
 /// one, borrowing a Space into one and closing one. The core gives each
 /// workspace its identity and publishes `WorkspaceOpened` with its whole
 /// session, which every later change to that session names.
-public abstract record WorkspaceIntent : Intent {
+public abstract record WorkspaceIntent : TurnIntent {
     #region Abstract Methods
 
     /// Runs the intent on the app's workspaces. What it changes joins the
@@ -17,7 +17,7 @@ public abstract record WorkspaceIntent : Intent {
 
     #region Actions - Routing
 
-    internal sealed override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(_ => app.Handle(this));
+    internal sealed override void Run(CoreTurn turn) => turn.App.Handle(this);
 
     #endregion
 }

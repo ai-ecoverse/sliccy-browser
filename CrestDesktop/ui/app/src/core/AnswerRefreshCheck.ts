@@ -1,38 +1,16 @@
 import type { AnswerOfQuery, Change, Query, Rejection } from "@crest/contracts";
 import { CoreRejection, type CrestCore } from "@crest/core-client";
 
-// #region Types
-
-interface RefreshCheckState {
-    mismatches: number;
-    pending: number;
-    enabled: boolean;
-}
-
-interface RefreshCheckHost {
-    crestRefreshCheck?: RefreshCheckState;
-}
-
-// #endregion
-
 /**
- * Verifies a held query's `[RefreshedBy]` declaration in development builds and
- * snapshot runs over the development bridge: after a batch that should not refresh the held question, asks the
- * core again and reports any difference with `console.error`, counting
- * mismatches on `globalThis.crestRefreshCheck` for the snapshot harness.
+ * Verifies a held query's `[RefreshedBy]` declaration in development builds
+ * over the development bridge: after a batch that should not refresh the held
+ * question, asks the core again and reports any difference with `console.error`.
  */
 export class AnswerRefreshCheck {
-    // #region Static Variables
-
-    private static readonly checksRefreshes =
-        import.meta.env.DEV || new URLSearchParams(location.search).has("sessionSnapshotFixture");
-
-    // #endregion
-
     // #region Variables
 
     private readonly core: CrestCore;
-    private readonly state: RefreshCheckState | null;
+    private readonly checks: boolean;
     private generation = 0;
 
     // #endregion
@@ -42,13 +20,7 @@ export class AnswerRefreshCheck {
     /** Checks answers `core` gives, in a development session (`development`), and nowhere else. */
     public constructor(core: CrestCore, development: boolean) {
         this.core = core;
-        if (development && AnswerRefreshCheck.checksRefreshes) {
-            const host = globalThis as RefreshCheckHost;
-            this.state =
-                host.crestRefreshCheck ?? (host.crestRefreshCheck = { mismatches: 0, pending: 0, enabled: true });
-        } else {
-            this.state = null;
-        }
+        this.checks = import.meta.env.DEV && development;
     }
 
     // #endregion
@@ -70,25 +42,16 @@ export class AnswerRefreshCheck {
         heldRefusal: Rejection | null,
         batch: readonly Change[],
     ): void {
-        const state = this.state;
-        if (state === null || !state.enabled) return;
+        if (!this.checks) return;
         const token = this.generation;
-        state.pending += 1;
-        void this.core
-            .query(question)
-            .then(
-                (freshAnswer) =>
-                    this.compareAnswer(token, state, question, heldAnswer, heldRefusal, freshAnswer, batch),
-                (error: unknown) => this.compareError(token, state, question, heldRefusal, error, batch),
-            )
-            .finally(() => {
-                state.pending -= 1;
-            });
+        void this.core.query(question).then(
+            (freshAnswer) => this.compareAnswer(token, question, heldAnswer, heldRefusal, freshAnswer, batch),
+            (error: unknown) => this.compareError(token, question, heldRefusal, error, batch),
+        );
     }
 
     private compareAnswer<Q extends Query>(
         token: number,
-        state: RefreshCheckState,
         question: Q,
         heldAnswer: AnswerOfQuery<Q> | null,
         heldRefusal: Rejection | null,
@@ -97,12 +60,11 @@ export class AnswerRefreshCheck {
     ): void {
         if (token !== this.generation) return;
         if (heldRefusal === null && this.sameValue(heldAnswer, freshAnswer)) return;
-        this.reportMismatch(state, question, batch);
+        this.reportMismatch(question, batch);
     }
 
     private compareError<Q extends Query>(
         token: number,
-        state: RefreshCheckState,
         question: Q,
         heldRefusal: Rejection | null,
         error: unknown,
@@ -111,11 +73,10 @@ export class AnswerRefreshCheck {
         if (token !== this.generation) return;
         if (!(error instanceof CoreRejection)) return;
         if (heldRefusal !== null && this.sameValue(heldRefusal, error.rejection)) return;
-        this.reportMismatch(state, question, batch);
+        this.reportMismatch(question, batch);
     }
 
-    private reportMismatch(state: RefreshCheckState, question: Query, batch: readonly Change[]): void {
-        state.mismatches += 1;
+    private reportMismatch(question: Query, batch: readonly Change[]): void {
         const changeKinds = [...new Set(batch.map((change) => change.$kind))].join(", ");
         console.error(`[RefreshedBy] ${question.$kind} answer changed after non-refreshing batch [${changeKinds}].`);
     }

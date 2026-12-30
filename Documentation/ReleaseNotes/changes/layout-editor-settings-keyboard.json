@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "layout-editor-settings-keyboard",
+      "category": "improved",
+      "message": "In Customize Layout, press Enter on a piece to change its size and other settings from the keyboard.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

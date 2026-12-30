@@ -104,9 +104,9 @@ export class DevelopmentWorkspace {
 
     // #region Actions - Opening
 
-    /** Opens the workspace and answers what the core published, `WorkspaceOpened` among it. It never had to be created. */
-    public async open(core: CrestCore): Promise<{ changes: readonly Change[]; created: boolean }> {
-        return { changes: await this.opening(core), created: false };
+    /** Opens the workspace and answers what the core published, `WorkspaceOpened` among it. */
+    public open(core: CrestCore): Promise<readonly Change[]> {
+        return this.opening(core);
     }
 
     /**

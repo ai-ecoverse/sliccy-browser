@@ -59,7 +59,8 @@ struct BrowserSidebarReorderSourceModifier: ViewModifier {
             reorder.browser.presentsSpace(item.spaceAssignment.spaceID),
             !state.hasLiftInFlight
         else { return }
-        guard let (lifted, liftedSection, plan) = liftedItem(in: reorder) else {
+        guard let (lifted, liftedSection, plan) = reorder.lifting(item, from: section, parentItemID: parentItemID)
+        else {
             input.rejectedGesture = true
             return
         }
@@ -90,54 +91,6 @@ struct BrowserSidebarReorderSourceModifier: ViewModifier {
     private var source: BrowserSidebarReorderInputSession.Source {
         .init(item: item, section: section, parentItemID: parentItemID)
     }
-
-    /// What pulling this row lifts: the row alone, or the window's selection
-    /// when it holds the row, as the core previews it. A selection lifts as
-    /// the split or folder around this row when one of its picks is that
-    /// split or holds this row. Pinned tabs a selection would carry with
-    /// others are let go first; nil when that leaves this row behind.
-    private func liftedItem(
-        in reorder: BrowserSidebarReorderContext
-    ) -> (BrowserSidebarReorderItem, BrowserSidebarReorderSection, BrowserSidebarLiftPlan)? {
-        let browser = reorder.browser
-        let firstID = item.firstSelectionID
-        let picks = firstID.flatMap { BrowserSidebarSelection.picks(for: $0, in: browser) }
-        guard let prepared = reorder.prepare(item, carrying: picks) else { return nil }
-        if !prepared.releasedPinIDs.isEmpty {
-            browser.tabMultiSelection.releasePinnedTabs(
-                prepared.releasedPinIDs, keeping: prepared.picks.members.map(\.id))
-            if prepared.releasedPinIDs.contains(item.id.rowID) { return nil }
-        }
-        guard picks != nil, let firstID else {
-            return reorder.plan(for: item, prepared: prepared).map { (item, section, $0) }
-        }
-        guard !prepared.picks.roots.isEmpty else { return nil }
-        let captured = BrowserCapturedSelection(assignment: item.spaceAssignment, selected: prepared.picks)
-        guard let space = browser.spaceModel(item.spaceAssignment.spaceID) else { return nil }
-        var lifted = item.selecting(captured)
-        var liftedSection = section
-        if let parentItemID, case .splitGroup(let groupID) = parentItemID, lifted.selectionRowIDs.contains(parentItemID)
-        {
-            lifted = .splitGroup(
-                BrowserSplitGroupDragItem(
-                    groupID: groupID, spaceID: space.id, profileID: space.profileID,
-                    memberTabIDs: space.splitMembers(of: groupID).map(\.id), selection: captured))
-        }
-        if !lifted.selectionRowIDs.contains(item.id),
-            let root = captured.rootItems.compactMap(\.folderID).first(where: { root in
-                let holds = Set(space.folderChoices(inside: root).map(\.id)).union([root])
-                if let folder = firstID.folderID { return holds.contains(folder) }
-                return space.tabIDs(inFolder: root).contains { $0 == firstID.tabID }
-            }), let folder = space.folders.model(root)
-        {
-            lifted = .folder(
-                BrowserFolderDragItem(
-                    folderID: root, spaceID: space.id, profileID: space.profileID, selection: captured))
-            liftedSection = folder.reorderSection
-        }
-        return reorder.plan(for: lifted, prepared: prepared).map { (lifted, liftedSection, $0) }
-    }
-
 }
 
 /// Only the input token outlives a lazy row; no SwiftUI State storage is captured.
@@ -204,6 +157,7 @@ final class BrowserSidebarReorderInputSession {
     /// takes it, and otherwise where it landed in the sidebar.
     func release(source: Source, reorder: BrowserSidebarReorderContext, windowDrop: BrowserSidebarWindowDrop?) {
         guard holdsLift(from: source, in: reorder) else { return }
+        reorder.browser.tabMultiSelection.forgetPress()
         let state = reorder.state
         if let lift = state.liftPreview, windowDrop?.perform(lift) == true {
             cancel(in: state)
@@ -211,6 +165,7 @@ final class BrowserSidebarReorderInputSession {
             return
         }
         liftSessionToken = nil
+        reorder.shakeFullPins()
         let presentation = state.prepareLanding()
         // Commit once while the native release event still supplies tear-off coordinates.
         var transaction = Transaction(animation: nil)
@@ -218,9 +173,9 @@ final class BrowserSidebarReorderInputSession {
         withTransaction(transaction) {
             if let drop = state.end() {
                 let receipt = reorder.commit(drop)
-                if let presentation { state.land(presentation, receipt: receipt) }
+                if let presentation { state.landing.begin(presentation, receipt: receipt) }
             } else if let presentation {
-                state.land(
+                state.landing.begin(
                     presentation,
                     receipt: BrowserSidebarDropReceipt(
                         assignment: presentation.item.spaceAssignment, rows: presentation.item.selectionRowIDs))

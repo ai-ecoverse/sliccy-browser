@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "ad-blocking-rules-memory-crash",
+      "category": "fixed",
+      "message": "Crest no longer closes shortly after opening when your device is short of memory while Ad Blocking loads its rules. It tries the rules again later.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    }
+  ]
+}

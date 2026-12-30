@@ -6,10 +6,12 @@ namespace CrestCore.Application;
 public sealed partial class NativeSessionAuthority {
     #region Actions - App preferences
 
-    /// The app-wide behavior preferences belong to the persistent workspace and
-    /// stay on this device: sync neither uploads nor replaces them, and no
-    /// edit of them reaches the journal.
-    internal void RequirePreferenceOwner() {
+    /// Refuses any workspace but the persistent one, with
+    /// `PersistentWorkspaceRequired`: it alone keeps the app-wide behavior
+    /// preferences and takes setup and imports. The preferences stay on this
+    /// device: sync neither uploads nor replaces them, and no edit of them
+    /// reaches the journal.
+    internal void RequirePersistent() {
         if (!workspaceKind.KeepsAppPreferences) throw new Rejected(new PersistentWorkspaceRequired(workspaceId));
     }
 

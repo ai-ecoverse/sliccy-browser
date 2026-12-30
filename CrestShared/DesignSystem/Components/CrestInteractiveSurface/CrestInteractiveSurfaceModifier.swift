@@ -87,7 +87,14 @@ struct CrestInteractiveSurfaceModifier: ViewModifier {
     private var showsMaterial: Bool { isSelected || isPressed || showsRestingSurface }
 
     /// The sheet of paper the surface is now, or nil where it is material.
-    private var paper: CrestPaperSheet? { isSelected || isPressed ? selectionPaper : nil }
+    /// A visionOS window stands on glass, so there a selection stays material.
+    private var paper: CrestPaperSheet? {
+        #if os(visionOS)
+            nil
+        #else
+            isSelected || isPressed ? selectionPaper : nil
+        #endif
+    }
 
     /// Whether the surface is a sheet of paper now, rather than material.
     private var isPaper: Bool { paper != nil }
@@ -96,7 +103,7 @@ struct CrestInteractiveSurfaceModifier: ViewModifier {
     /// material, else the surroundings'.
     private var contentScheme: ColorScheme {
         if isPaper { return .light }
-        return showsMaterial ? CrestSurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme) : colorScheme
+        return showsMaterial ? SurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme) : colorScheme
     }
 
     /// Selected, pressed and resting surfaces are layers of the device's
@@ -166,7 +173,6 @@ private struct CrestHoverSurfaceModifier: ViewModifier {
     let showsRestingSurface: Bool
     let selectedBorderColor: Color
     let selectedBorderWidth: CGFloat
-    let selectsOnPaper: Bool
 
     @Environment(\.isEnabled) private var isEnabled
     @State private var isHovering = false
@@ -181,11 +187,11 @@ private struct CrestHoverSurfaceModifier: ViewModifier {
                     isPressed: isPressed && isEnabled,
                     showsRestingSurface: showsRestingSurface,
                     selectedBorderColor: selectedBorderColor,
-                    selectedBorderWidth: selectedBorderWidth,
-                    selectionPaper: selectsOnPaper ? .opaque : nil
+                    selectedBorderWidth: selectedBorderWidth
                 )
             )
             .onHover { isHovering = $0 }
+            .crestGazeHover(in: .rect(cornerRadius: cornerRadius, style: .continuous), isEnabled: isEnabled)
     }
 }
 
@@ -222,8 +228,7 @@ extension View {
         showsRestingSurface: Bool = false,
         selectedBorderColor: Color = CrestColor.selectedBorder,
         selectedBorderWidth: CGFloat =
-            CrestInteractiveSurfaceMetrics.defaultSelectedBorderWidth,
-        selectsOnPaper: Bool = false
+            CrestInteractiveSurfaceMetrics.defaultSelectedBorderWidth
     ) -> some View {
         modifier(
             CrestHoverSurfaceModifier(
@@ -232,8 +237,7 @@ extension View {
                 isPressed: isPressed,
                 showsRestingSurface: showsRestingSurface,
                 selectedBorderColor: selectedBorderColor,
-                selectedBorderWidth: selectedBorderWidth,
-                selectsOnPaper: selectsOnPaper
+                selectedBorderWidth: selectedBorderWidth
             )
         )
     }

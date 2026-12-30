@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "focus-filter-restores-across-relaunch-test",
+      "category": "internal",
+      "message": "Tests cover the Focus filter restoring the Space or private browsing shown before, across a relaunch.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    }
+  ]
+}

@@ -1,5 +1,15 @@
 import SwiftUI
 
+// MARK: - Types
+
+/// What the list of saved passwords is asked to show, and in what order.
+struct BrowserPasswordListRequest: Equatable {
+    var search = ""
+    var sort = PasswordSort.byName
+    /// The concern the list shows only the logins with, or nil for all.
+    var concern: PasswordConcern?
+}
+
 /// The Space-scoped credential work both shells were doing twice.
 ///
 /// Reading a Space's Keychain descriptors, deleting one, turning iCloud
@@ -21,6 +31,14 @@ final class BrowserCredentialSpaceStore {
     /// The notes of the logins that keep some, read so a search finds them.
     /// They never show here; the editor shows them after authentication.
     @ObservationIgnored private var notes: [UUID: String] = [:]
+    /// What the list was asked to show, and the request `listedIDs` answers,
+    /// which is an earlier one while the core works out the latest.
+    @ObservationIgnored private var request = BrowserPasswordListRequest()
+    private(set) var answeredRequest = BrowserPasswordListRequest()
+    private var listedIDs: [UUID] = []
+    /// Counts the questions about the list, so only the latest one's answer
+    /// is kept.
+    @ObservationIgnored private var listQuestion = 0
     /// How many of the Space's saved passwords no longer read back, which
     /// `descriptors` leaves out.
     private(set) var unreadableCount = 0
@@ -47,16 +65,35 @@ final class BrowserCredentialSpaceStore {
         self.browser = browser
     }
 
-    /// The descriptors that match a query, over the fields both shells
-    /// searched and the logins' notes.
-    func descriptors(matching query: String) -> [CredentialDescriptor] {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let matches = Set(descriptors.matching(query).map(\.id))
-        return descriptors.filter {
-            matches.contains($0.id)
-                || !trimmed.isEmpty && notes[$0.id]?.localizedCaseInsensitiveContains(trimmed) == true
-                || !trimmed.isEmpty && $0.sites.contains { $0.description.localizedCaseInsensitiveContains(trimmed) }
-        }
+    /// The logins the core last answered that the list shows, in its order.
+    var listedDescriptors: [CredentialDescriptor] {
+        let known = Dictionary(descriptors.map { ($0.id, $0) }) { first, _ in first }
+        return listedIDs.compactMap { known[$0] }
+    }
+
+    /// Shows what `request` asks for.
+    func list(_ request: BrowserPasswordListRequest) async {
+        self.request = request
+        await orderList()
+    }
+
+    /// Has the core search and order the logins. Their notes cross only for
+    /// the question. An answer that comes after another question, or after the
+    /// list was cleared, is dropped.
+    private func orderList() async {
+        listQuestion += 1
+        let question = listQuestion
+        let request = self.request
+        let query = PasswordListOrder(
+            entries: descriptors.map {
+                ListedPassword($0, notes: notes[$0.id], concerns: health[$0.id]?.concerns ?? [])
+            },
+            search: request.search, sort: request.sort, concern: request.concern)
+        let core = browser.core
+        let answer = await Task.detached(priority: .userInitiated) { try? core.query(query) }.value
+        guard question == listQuestion, let answer else { return }
+        listedIDs = answer.ids
+        answeredRequest = request
     }
 
     func isDeleting(_ descriptor: CredentialDescriptor) -> Bool {
@@ -79,9 +116,9 @@ final class BrowserCredentialSpaceStore {
         do {
             // Old spellings of IP addresses are mended once per launch.
             if Self.respelledSpaces.insert(spaceID).inserted {
-                _ = try? await browser.respellCredentials(in: spaceID)
+                _ = try? await browser.passwords.respellCredentials(in: spaceID)
             }
-            let inventory = try await browser.savedCredentialInventory(in: spaceID)
+            let inventory = try await browser.passwords.savedCredentialInventory(in: spaceID)
             guard !Task.isCancelled,
                 unlockedSpace(spaceID, accessController: accessController) != nil
             else {
@@ -93,6 +130,7 @@ final class BrowserCredentialSpaceStore {
             extras = inventory.extras
             await readNotes(in: spaceID, accessController: accessController)
             await checkHealth(in: spaceID, accessController: accessController)
+            await orderList()
         } catch {
             guard !Task.isCancelled,
                 unlockedSpace(spaceID, accessController: accessController) != nil
@@ -102,33 +140,32 @@ final class BrowserCredentialSpaceStore {
             }
             descriptors = []
             unreadableCount = 0
-            errorMessage = "Crest couldn’t read this Space’s saved-password metadata."
+            errorMessage = String(localized: "Crest couldn’t read this Space’s saved-password metadata.")
         }
     }
 
     /// Reads the notes of the logins that keep some, for search.
     private func readNotes(in spaceID: UUID, accessController: BrowserSpaceAccessController) async {
-        var read: [UUID: String] = [:]
-        for (id, summary) in extras where summary.hasNotes {
-            if let extras = try? await browser.credentialExtras(id: id, in: spaceID), !extras.notes.isEmpty {
-                read[id] = extras.notes
-            }
-        }
+        let read =
+            extras.values.contains(where: \.hasNotes)
+            ? (try? await browser.passwords.credentialExtras(in: spaceID))?.mapValues(\.notes).filter {
+                !$0.value.isEmpty
+            } : nil
         guard !Task.isCancelled, unlockedSpace(spaceID, accessController: accessController) != nil else { return }
-        notes = read
+        notes = read ?? [:]
     }
 
     /// Has the core check the Space's passwords. They cross only for the
     /// question; the answer names none.
     private func checkHealth(in spaceID: UUID, accessController: BrowserSpaceAccessController) async {
-        var checked: [CheckedCredential] = []
-        for descriptor in descriptors where descriptor.scope == .webForm {
-            guard let credential = try? await browser.credential(id: descriptor.id, in: spaceID) else { continue }
-            checked.append(
+        let listed = Set(descriptors.map(\.id))
+        let checked = ((try? await browser.passwords.savedCredentials(in: spaceID)) ?? [])
+            .filter { $0.descriptor.scope == .webForm && listed.contains($0.descriptor.id) }
+            .map {
                 CheckedCredential(
-                    id: descriptor.id, origin: descriptor.origin, username: descriptor.username,
-                    password: credential.password))
-        }
+                    id: $0.descriptor.id, origin: $0.descriptor.origin, username: $0.descriptor.username,
+                    password: $0.password)
+            }
         let core = browser.core
         let query = PasswordHealth(credentials: checked)
         let report = await Task.detached(priority: .utility) { try? core.query(query) }.value
@@ -152,6 +189,8 @@ final class BrowserCredentialSpaceStore {
         health = [:]
         extras = [:]
         notes = [:]
+        listedIDs = []
+        listQuestion += 1
         unreadableCount = 0
         deletingCredentialIDs = []
         errorMessage = nil
@@ -170,13 +209,13 @@ final class BrowserCredentialSpaceStore {
         Task { @MainActor in
             defer { deletingCredentialIDs.remove(descriptor.id) }
             do {
-                try await browser.deleteCredential(
+                try await browser.passwords.deleteCredential(
                     id: descriptor.id,
                     in: descriptor.spaceID
                 )
                 await load(in: spaceID, accessController: accessController)
             } catch {
-                errorMessage = "Crest couldn’t delete that password from this Space."
+                errorMessage = String(localized: "Crest couldn’t delete that password from this Space.")
             }
         }
     }
@@ -191,7 +230,7 @@ final class BrowserCredentialSpaceStore {
         errorMessage = nil
         Task { @MainActor in
             do {
-                try await browser.deleteUnreadableCredentials(in: spaceID)
+                try await browser.passwords.deleteUnreadableCredentials(in: spaceID)
                 await load(in: spaceID, accessController: accessController)
             } catch {
                 errorMessage = String(localized: "Crest couldn’t remove the passwords it can’t read.")
@@ -216,7 +255,7 @@ final class BrowserCredentialSpaceStore {
                 try await browser.setCrestPasswordSynchronization(enabled, in: spaceID)
                 await load(in: spaceID, accessController: accessController)
             } catch {
-                errorMessage = "Crest couldn’t update iCloud synchronization."
+                errorMessage = String(localized: "Crest couldn’t update iCloud synchronization.")
             }
         }
     }
@@ -238,7 +277,7 @@ final class BrowserCredentialSpaceStore {
 
     /// Authenticates, builds the CSV, and reports whether the exporter should open.
     /// The Space is re-checked afterwards because authentication can outlive the
-    /// reader's interest in that Space.
+    /// reader's interest in that Space. Declining to authenticate says nothing.
     func prepareExport(
         in spaceID: UUID,
         only ids: Set<UUID>? = nil,
@@ -258,14 +297,16 @@ final class BrowserCredentialSpaceStore {
             exportDocument = BrowserCredentialCSVDocument(data: export.contents)
             exportFilename = export.fileName
             return true
+        } catch BrowserCredentialSensitiveAccessError.authenticationDenied {
+            return false
         } catch {
-            errorMessage = "Crest couldn’t authenticate and export this Space’s passwords."
+            errorMessage = String(localized: "Crest couldn’t authenticate and export this Space’s passwords.")
             return false
         }
     }
 
     func reportExportFailure() {
-        errorMessage = "Crest couldn’t export those passwords."
+        errorMessage = String(localized: "Crest couldn’t export those passwords.")
     }
 
     func prepareImport(
@@ -306,11 +347,7 @@ final class BrowserCredentialSpaceStore {
             return
         }
         guard isStillSelected(), browser.spaceModel(matching: assignment) != nil else { return }
-        var existingExtras: [UUID: BrowserCredentialExtras] = [:]
-        for credential in existing {
-            existingExtras[credential.descriptor.id] = try? await browser.credentialExtras(
-                id: credential.descriptor.id, in: spaceID)
-        }
+        let existingExtras = (try? await browser.passwords.credentialExtras(in: spaceID)) ?? [:]
         do {
             let plan = try await Self.plan(
                 importing: try Self.document(at: url), against: existing, extras: existingExtras, core: browser.core)
@@ -411,7 +448,7 @@ final class BrowserCredentialSpaceStore {
         do {
             resolution = try plan.resolvedInventory()
             if resolution.summary.acceptedCount > 0 {
-                try await browser.replaceCredentialInventory(
+                try await browser.passwords.replaceCredentialInventory(
                     resolution.credentials,
                     in: plan.destination.spaceID
                 )
@@ -433,16 +470,18 @@ final class BrowserCredentialSpaceStore {
         var unsavedDetails = 0
         for (id, details) in resolution.details {
             do {
-                let saved = try await browser.credentialExtras(id: id, in: plan.destination.spaceID)
-                try await browser.saveCredentialExtras(
+                let saved = try await browser.passwords.credentialExtras(id: id, in: plan.destination.spaceID)
+                try await browser.passwords.saveCredentialExtras(
                     details.merged(into: saved), forCredential: id, in: plan.destination.spaceID)
             } catch {
                 unsavedDetails += 1
             }
         }
-        importReview = nil
         // The import is done; a Space chosen meanwhile shows its own passwords.
-        guard isStillSelected(), browser.spaceModel(matching: plan.destination) != nil else { return }
+        // Asked before the review goes, as the asker looks for it.
+        let isShown = isStillSelected() && browser.spaceModel(matching: plan.destination) != nil
+        importReview = nil
+        guard isShown else { return }
         if unsavedDetails == 0 {
             BrowserNoticeCenter.shared.post(resolution.summary.notice)
         }
@@ -480,7 +519,7 @@ final class BrowserCredentialSpaceStore {
             else { return false }
             guard isStillSelected(), browser.spaceModel(matching: assignment) != nil else { return false }
             for id in ids {
-                try await browser.deleteCredential(id: id, in: spaceID)
+                try await browser.passwords.deleteCredential(id: id, in: spaceID)
             }
             await load(in: spaceID, accessController: accessController)
             return true
@@ -511,7 +550,7 @@ final class BrowserCredentialSpaceStore {
                         localized:
                             "Authenticate to move passwords from \(space.settings.name) to \(target.settings.name)."))
             else { return false }
-            try await browser.moveCredentials(Array(ids), from: spaceID, to: destination)
+            try await browser.passwords.moveCredentials(Array(ids), from: spaceID, to: destination)
             await load(in: spaceID, accessController: accessController)
             BrowserNoticeCenter.shared.post(.passwordsMoved(count: ids.count, to: target.settings.name))
             return true
@@ -529,7 +568,7 @@ final class BrowserCredentialSpaceStore {
         descriptor.deletionMessage(
             spaceName: space?.settings.name
                 ?? browser.spaceModel(descriptor.spaceID)?.settings.name
-                ?? "this Space"
+                ?? String(localized: "this Space")
         )
     }
 

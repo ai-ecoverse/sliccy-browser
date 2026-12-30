@@ -25,12 +25,13 @@ struct MobileCredentialStripActions {
 /// the site's saved logins as chips when a sign-in field is focused, or the
 /// offer of a strong password for a new one, then the previous and next field
 /// buttons and Done. Choosing a login fills it; More opens the full offer in a
-/// band at the top of the page.
+/// band at the top of the page. It is a capsule of the system's glass, as
+/// WebKit's bar is.
 struct MobileCredentialStrip: View {
     // MARK: - Static Variables
 
-    /// The strip's height above the keyboard.
-    static let height: CGFloat = 48
+    /// The strip's height above the keyboard, with the room under it.
+    static let height: CGFloat = 48 + CrestSpacing.extraSmall
 
     /// How many logins the strip shows before More.
     private static let shownLogins = 3
@@ -51,7 +52,7 @@ struct MobileCredentialStrip: View {
                 HStack(spacing: CrestSpacing.extraSmall) {
                     chips
                 }
-                .padding(.horizontal, CrestSpacing.extraSmall)
+                .padding(.horizontal, CrestSpacing.small)
             }
             .scrollIndicators(.hidden)
             Group {
@@ -69,16 +70,21 @@ struct MobileCredentialStrip: View {
                 .accessibilityLabel("Next Field")
             }
             .buttonStyle(CrestChromeButtonStyle(controlSize: CGSize(width: 40, height: 40)))
-            Button("Done", action: actions.done)
-                .fontWeight(.semibold)
-                .buttonStyle(CrestChromeButtonStyle(controlSize: nil))
+            Button(action: actions.done) {
+                Image(systemName: "checkmark")
+                    .fontWeight(.semibold)
+            }
+            .accessibilityLabel("Done")
+            .buttonStyle(CrestChromeButtonStyle(controlSize: CGSize(width: 40, height: 40)))
         }
-        .foregroundStyle(CrestBrandTheme.accentText)
-        .padding(.trailing, CrestSpacing.small)
+        .foregroundStyle(.primary)
+        .padding(.trailing, CrestSpacing.extraSmall)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(.capsule)
+        .glassEffect(.regular, in: .capsule)
+        .padding(.horizontal, CrestSpacing.large)
+        .padding(.bottom, CrestSpacing.extraSmall)
         .frame(height: Self.height)
-        .frame(maxWidth: .infinity)
-        .background(CrestBrandTheme.flyout)
-        .overlay(alignment: .top) { Divider() }
         .task(id: request?.id) {
             codes = []
             records = []
@@ -119,8 +125,8 @@ struct MobileCredentialStrip: View {
                         Text("Code for \(suggestion.descriptor.username)"), systemImage: "clock.badge.checkmark",
                         isFirst: index == 0
                     ) {
-                        guard let code = browser.oneTimeCode(forLink: suggestion.link, at: .now),
-                            let values = browser.spread(code.code, into: fields)
+                        guard let code = browser.passwords.oneTimeCode(forLink: suggestion.link, at: .now),
+                            let values = browser.passwords.spread(code.code, into: fields)
                         else { return }
                         actions.fillValues(values, request.id)
                     }
@@ -157,13 +163,13 @@ struct MobileCredentialStrip: View {
     private func loadRecords(for offer: BrowserAutofillOffer) async {
         var found: [BrowserAutofillSuggestion] = []
         if offer.takesCard {
-            for card in (try? await browser.savedCards()) ?? [] {
+            for card in (try? await browser.passwords.savedCards()) ?? [] {
                 found.append(
                     BrowserAutofillSuggestion(
                         id: card.id, title: card.title, detail: "", systemImage: "creditcard.fill"))
             }
         } else {
-            for address in (try? await browser.savedAddresses()) ?? [] {
+            for address in (try? await browser.passwords.savedAddresses()) ?? [] {
                 found.append(
                     BrowserAutofillSuggestion(
                         id: address.id, title: address.label.nilIfEmpty ?? address.oneLine, detail: "",
@@ -176,10 +182,10 @@ struct MobileCredentialStrip: View {
 
     /// The site's logins that make codes, the one the page just filled first.
     private func loadCodes(for request: BrowserCredentialFillRequest) async {
-        let logins = (try? await browser.credentialSuggestions(for: request.origin, in: state.spaceID)) ?? []
+        let logins = (try? await browser.passwords.credentialSuggestions(for: request.origin, in: state.spaceID)) ?? []
         var found: [BrowserCodeSuggestion] = []
         for login in logins {
-            if let link = try? await browser.credentialExtras(id: login.id, in: state.spaceID)?.codeLink {
+            if let link = try? await browser.passwords.credentialExtras(id: login.id, in: state.spaceID)?.codeLink {
                 found.append(BrowserCodeSuggestion(descriptor: login, link: link))
             }
         }

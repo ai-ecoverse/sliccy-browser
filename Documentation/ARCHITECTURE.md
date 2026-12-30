@@ -7,8 +7,8 @@ From Crest 0.7, browser rules live in a portable .NET core and pages render thro
 ## Source map
 
 ```text
-CrestCore/            Portable .NET core: session, sync, access and policy rules
-CrestContracts/       C ABI header and native ABI test for the core library
+CrestCore/             Portable .NET core: session, sync, access and policy rules
+CrestContracts/        C ABI header and native ABI test for the core library
 CrestShared/
   Application/       Cross-platform coordination and stores
   DesignSystem/      Tokens, reusable components, and modifiers
@@ -16,10 +16,20 @@ CrestShared/
   Features/          Shared feature presentation by user purpose
   Infrastructure/    Core adapters, engine ports, WebKit adapter, Keychain, and sync transport
   Resources/         Localizations, privacy manifest, and app icon
-CrestMac/             macOS app, page host, WebKit adapter, commands, and presentation
-CrestDesktop/         Svelte desktop interface, development bridge, and Windows installer
-CrestMobile/          iPhone/iPad app, adaptive chrome, and WebKit host
-CrestEngines/Chromium Chromium host overlay, patches, and Chromium adapter
+CrestMac/              macOS app, page host, WebKit adapter, commands, and presentation
+CrestMobile/           iPhone/iPad app, adaptive chrome, and WebKit host
+CrestDesktop/          Svelte desktop interface, development bridge, and Windows installer
+CrestEngines/Chromium/ Chromium host overlay, patches, and Chromium adapter
+CrestAgents/           Agent protocol and tool definitions the Mac app and its helper share
+CrestAgentHelper/      crest-browser, the Mac command-line helper agents reach Crest through
+CrestDockTilePlugin/   Mac Dock plug-in that draws the chosen app icon
+CrestShareExtension/   iPhone/iPad share sheet extension
+CrestTests/            Mac app tests
+CrestMobileTests/      iPhone/iPad app tests
+Config/                Version, signing, dependency, and architecture-check settings
+Documentation/         Contributor documentation and release notes
+HelpCenter/            Crest Help pages
+ThirdParty/            License notices for bundled software and data
 ```
 
 `project.yml` is the target and build-setting source of truth. XcodeGen produces `Crest.xcodeproj`.
@@ -44,6 +54,8 @@ Space deletion is coordinated across browser state, website data, credentials, s
 
 Local state is durable first. CloudKit synchronizes portable Space, tab, history, and preference records while secrets remain in the Keychain. Ordered collections use fractional positions so independent devices can insert and reorder without renumbering every record. Merge behavior is deterministic, and deletion wins through tombstones.
 
+Where the core opens and releases tabs' pages itself, on Windows and Linux, it also keeps each tab's Back and Forward history in a file of its own beside the library (`TabHistories`). Those files stay on the device, are never part of the library, its recovery copy or sync, and go when their tab does. A file and its tab's address reach the disk apart, so a history that Crest was ended in the middle of saving follows the address its tab shows. On Apple platforms the apps keep tab state themselves (`BrowserTabStateArchive`).
+
 Crest can import browser bookmarks and sessions, and its portable archive format keeps migration separate from live CloudKit records. Archive readers validate identifiers and relationships before applying imported state.
 
 The core reads other browsers' data. Its import readers share URL and whitespace sanitation while retaining their own title limits, fallback rules, and errors. An import is one core intent, saved with its sync journal before it returns.
@@ -62,7 +74,19 @@ The torn-off window appears with the grabbed point on its measured sidebar row a
 
 A window a page asks for, such as a sign-in popup, opens as a Quick Window over the window that shows its opener, in the opener's Space and on the opener's engine. It never becomes a window of its own.
 
-Crest's windows stay movable, so Move & Resize, the green button's tiling, the Globe-Control tiling keys and a display change all move them. The window's content extends under the title bar, where the window server would otherwise drag the window by a press at the very top of a page. While the pointer is on a page under the title bar, or 32 points below it, or on a control there such as a Quick Window's address field, a `BrowserTitleBarPointerTracker` claims the window's `BrowserWindowTitleBarGuard`, which makes the window unmovable until the pointer leaves; holding Globe and Control hands the window back for the tiling keys. Crest's own chrome, the navigation strip and the backdrop, acts as the title bar (`BrowserWindowTitleBarSurface`): it moves the window and runs the double-click action the person chose in System Settings.
+Crest's windows stay movable, so Move & Resize, the green button's tiling, the Globe-Control tiling keys and a display change all move them. The window's content extends under the title bar, where the window server would otherwise drag the window by a press at the very top of a page. While the pointer is on a page under the title bar, or 32 points below it, or on a control there such as a Quick Window's address field, a `BrowserTitleBarPointerTracker` claims the window's `BrowserWindowTitleBarGuard`, which makes the window unmovable until the pointer leaves; holding Globe and Control hands the window back for the tiling keys. A control there also stands on a `BrowserWindowTitleBarControlArea`, which leaves its frame out of the window server's drag strip before any pointer arrives, so a press that beats the pointer's arrival still reaches the control. A bar under the title bar sets `guardsTitleBarInput` for its content, and each enabled button in `CrestChromeButtonStyle` there brings an area of its own. Crest's own chrome, the navigation strip and the backdrop, acts as the title bar (`BrowserWindowTitleBarSurface`): it moves the window and runs the double-click action the person chose in System Settings.
+
+## Window layout on macOS
+
+A Mac window draws its sidebar, bars and buttons from the device's layout: four edges round the page, each holding pieces, and the corners where they meet. The layout is device state (`Contracts/Layout/DeviceLayout.cs`). It never syncs, and until a person customizes it, it is the one their settings describe.
+
+- **The core owns the rules.** Each piece has a kind (`LayoutPieceKind`), and its kind's role makes one component (`Application/Layout/Components`) that holds everything true of it: the sizes it takes, how it gives way in a full row, how it lands where it is dropped. Every button is one kind, whose piece names the command it runs (`LayoutActions`), and the command says how its button draws and stands (`CommandButton`). `WindowLayoutPass` says how each edge stands at a window's size. Its answer also says how far the window and its sidebar may be resized with everything in place (`LayoutHold`), so a platform may draw that much of a drag from one answer. The app measures text, asks, and draws the answer.
+- **The platform says where its window buttons stand.** On the Mac they are a piece that leads the window's top edge. On Windows they stand in the top right corner outside the layout, whose own first piece is Crest's menu. `DevicePlatform.WindowButtons` holds that rule (`WindowButtonsRule`), which also says what a layout may hold there.
+- **Changes are named edits.** An editor sends a `LayoutEdit` with the revision it read. The core makes the change, checks the whole layout, and keeps its undo history. The editor asks for the same edit's result as a query to draw a drag before it is let go.
+- **A kept layout outlives the rules.** The device store keeps pieces and fields a later build added. When a build's rules change, `DeviceLayout.Repaired` brings a person's layout up to them rather than discarding it, so a rule may tighten without anyone losing theirs.
+- **A renderer per role.** On the Mac, each role has one renderer (`CrestMac/Features/Layout/Components/Renderers`), reached through a visitor, so a role added to the core does not compile until the Mac draws it.
+
+To add a button, add its command. To add any other component, add its kind, a role if it behaves like no other, that role's component in the core and its renderer. To offer the editor on another platform, draw the roles there and turn on `DevicePlatform.DrawsWindowLayout`, then `DevicePlatform.SupportsLayoutEditor`.
 
 ## Scenes on iPhone and iPad
 
@@ -74,7 +98,7 @@ The macOS window coordinator, live-page handoff and mirrored preview, Blank Wind
 
 Crest Passwords are stored in the Keychain and matched by origin. Each Space can disable Crest-owned suggestions, generation, save prompts, and HTTP-auth reuse without deleting its stored credentials. Sensitive reveals and exports require device authentication. Page-to-app credential messages are schema-checked and origin-bound. Crest's suggestions answer only the person's own input: before an agent's input reaches a page, the credential bridge in each of its documents closes the popup, and until the engine has delivered that input no field offers a fill and no key reaches the popup.
 
-The privacy manifest is shipped from `CrestShared/Resources/PrivacyInfo.xcprivacy`. The macOS app declares Apple's approved Web Browser Public Key Credential entitlement for system passkey access and the iCloud Passwords helper. Its signing profiles must include that capability; system passkey access also requires the user's authorization. Other managed capabilities remain gated on platform-specific Apple approval.
+The privacy manifest is shipped from `CrestShared/Resources/PrivacyInfo.xcprivacy`. The macOS app declares Apple's approved Web Browser Public Key Credential entitlement for system passkey access and the iCloud Passwords helper. Its signing profiles must include that capability; system passkey access also requires the user's authorization. The iPhone and iPad app declares the Default Web Browser entitlement, which Apple grants to development and App Store profiles alone. Other managed capabilities remain gated on platform-specific Apple approval.
 
 On macOS, Crest requests browser-wide passkey consent through AuthenticationServices when the first foreground HTTPS page opens, only if the system decision is undetermined. WebKit handles website credential requests directly, and Chromium sends them to the system passkey sheet; Crest does not intercept WebAuthn calls or insert permission checks into sign-in. Settings shares the same consent controller. On WebKit, file uploads validate reads in the host app before handing paths to the engine, retain picker security scopes until the page is removed, and surface denied access with a route to system settings. Chromium uses its own file chooser.
 

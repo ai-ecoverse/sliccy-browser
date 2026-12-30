@@ -13,6 +13,8 @@ struct BrowserCommandPaletteResultList: View {
     /// The rows' own height as laid out, which text size and platform make
     /// taller or shorter than the metrics estimate.
     @State private var contentHeight: CGFloat?
+    /// Whether the rows are wide enough to say what pressing one does.
+    @State private var wordsActions = true
 
     /// The rows' height, at most `maximumResultAreaHeight`, past which they
     /// scroll.
@@ -48,7 +50,13 @@ struct BrowserCommandPaletteResultList: View {
                     guard !fillsHeight, contentHeight != newHeight else { return }
                     contentHeight = newHeight
                 }
+                .onGeometryChange(for: Bool.self) {
+                    $0.size.width >= BrowserCommandPaletteMetrics.wordedActionMinimumWidth
+                } action: {
+                    wordsActions = $0
+                }
             }
+            .environment(\.browserCommandPaletteWordsActions, wordsActions)
             .defaultScrollAnchor(listsUpward ? .bottom : .top)
             // The scroll bar stays clear of the card's rounded corners.
             .contentMargins(.vertical, BrowserCommandPaletteMetrics.resultContentPadding, for: .scrollIndicators)
@@ -76,4 +84,10 @@ struct BrowserCommandPaletteResultList: View {
         // selection deliberately does not initiate scrolling under the pointer.
         reader.scrollTo(model.items[model.selectedResultIndex].id)
     }
+}
+
+extension EnvironmentValues {
+    /// Whether a palette's rows have the room to say in words what pressing
+    /// one does.
+    @Entry var browserCommandPaletteWordsActions = true
 }

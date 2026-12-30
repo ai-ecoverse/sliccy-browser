@@ -25,8 +25,7 @@ extension BrowserPeekRequest {
             url: sampleURL,
             sourceTabID: tab.tabID,
             sourceTitle: String(localized: "Settings"),
-            spaceAssignment: tab.spaceAssignment,
-            trigger: .sample
+            spaceAssignment: tab.spaceAssignment
         )
     }
 }

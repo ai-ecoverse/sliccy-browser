@@ -8,25 +8,39 @@ struct PinnedTabSelectionButton: View {
     let profileID: UUID
     let isSelected: Bool
     let isLoaded: Bool
-    let siteTheme: BrowserTabIconAccent?
+    let siteTheme: TabIconAccent?
     let select: () -> Void
     var isMultiSelected = false
-    var branding: SpaceBranding? = nil
+    /// The accent of the Space the tile belongs to.
+    var ownAccent: BrandColor? = nil
     /// The tab's page, whose statuses dress the tile while they last.
     var statusSource: BrowserTabStatusSource? = nil
     let iconCustomization: BrowserIconCustomizationPresentation
 
     @Environment(\.browserInteractionCapabilities) private var capabilities
+    @Environment(\.browserSidebarSelectionStage) private var selectionStage
+    @Environment(\.browserSidebarSelectionGlide) private var selectionGlide
     @Environment(\.tabFaviconIsReplaced) private var isIconReplaced
+    @Environment(\.browserPinnedTabArrangement) private var arrangement
     @State private var isHovering = false
     /// The colors the pin's favicon is seen in, once read from its image.
-    @State private var palette: BrowserFaviconPalette?
-    private var iconScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
+    @State private var palette: FaviconPalette?
+    private var iconScale: Double { BrowserDeviceAppearanceStore.shared.tabSize }
     private var favicon: FaviconAssets.Image? { tab.iconMode.showsFavicon ? favicons.icon(of: tab.id) : nil }
+
+    /// What the tile draws of the selection: what the list that moves it
+    /// says, or the selection on its way to it, or all of it where the tile
+    /// is selected and neither says.
+    private var look: BrowserSidebarRowLook {
+        selectionStage?.tileLook(of: tab.id) ?? selectionGlide?.look(of: tab.id)
+            ?? (isSelected ? .selected : .resting)
+    }
 
     // MARK: - Body
 
     var body: some View {
+        let look = self.look
+        let isLed = isSelected && selectionStage != nil
         let contentScale = BrowserSidebarDensity(iconScale).contentScale
         let iconSize = 19 * contentScale
         let plateInset = CrestSpacing.extraSmall * contentScale
@@ -42,24 +56,28 @@ struct PinnedTabSelectionButton: View {
                 .drawingGroup()
                 .padding(-plateInset)
                 .browserTabResidency(isLoaded: tab.nativeContent != nil || isLoaded)
+                .modifier(BrowserTabPeekIcon(size: iconSize))
                 .browserIconCustomizationPopover(iconCustomization, arrowEdge: iconPickerArrowEdge)
                 .overlay(alignment: .bottomTrailing) {
                     TabEngineBadge(tabID: tab.id, scale: BrowserSidebarDensity(iconScale).contentScale)
                 }
                 .anchorPreference(key: TabFaviconBoundsKey.self, value: .bounds) { $0 }
                 .frame(maxWidth: .infinity)
+                // A tile in a line is a cell of it tall; in the grid, a pin's height.
                 .frame(
-                    height: BrowserSidebarDensity(iconScale).pinHeight(touch: capabilities.supportsTouch)
+                    height: arrangement.run?.tile.height
+                        ?? BrowserSidebarDensity(iconScale).pinHeight(touch: capabilities.supportsTouch)
                 )
                 .contentShape(.rect)
                 .modifier(
                     PinnedTabInteractionSurface(
+                        tabID: tab.id,
                         palette: palette,
                         siteTheme: siteTheme,
-                        isSelected: isSelected,
-                        isHovering: isHovering || isMultiSelected,
+                        isSelected: look.drawsSurface,
+                        isHovering: isHovering && !isLed || isMultiSelected,
                         isMultiSelected: isMultiSelected,
-                        branding: branding,
+                        ownAccent: ownAccent,
                         statusSource: statusSource
                     )
                 )

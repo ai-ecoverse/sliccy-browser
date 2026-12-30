@@ -9,10 +9,6 @@ struct BrowserEmptySelectionPaletteActions: BrowserPaletteDestination {
     let accessController: BrowserSpaceAccessController
     let didSelectTab: () -> Void
 
-    /// The New Tab surface is the window's own: its palette speaks for the
-    /// Space the window shows.
-    var paletteSpaceID: UUID? { nil }
-
     var isAvailable: Bool {
         guard
             let space = browser.selectedUnlockedSpace(matching: source, accessController: accessController)

@@ -1,12 +1,10 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct BrowserPlatformTabDragSourceModifier: ViewModifier {
     let tab: TabStateModel
     let favicons: FaviconAssets
     let profileID: UUID
     let spaceID: UUID
-    let dragState: BrowserTabDragState
     var reorder: BrowserSidebarReorderContext?
     var parentSplitGroupID: UUID?
     var isEnabled = true
@@ -14,20 +12,21 @@ struct BrowserPlatformTabDragSourceModifier: ViewModifier {
     /// paper its row is.
     var isTabSelected = false
 
-    @State private var sessionToken: BrowserDragSessionToken?
-    @State private var sourceSize = CGSize.zero
     @Environment(\.colorScheme) private var colorScheme
 
     private var item: BrowserTabDragItem {
         BrowserTabDragItem(tabID: tab.id, spaceID: spaceID, profileID: profileID)
     }
 
+    private var section: BrowserSidebarReorderSection {
+        .tabs(placement: tab.placement, folderID: tab.folderID)
+    }
+
     @ViewBuilder
     func body(content: Content) -> some View {
-        if !isEnabled {
-            content
-        } else if let reorder {
-            let shape = reorder.state.liftTargetShape ?? .resting(for: tab.placement)
+        if let reorder {
+            let shape = reorder.state.picture.previewShape ?? .resting(for: tab.placement)
+            let parentItemID = parentSplitGroupID.map(BrowserSidebarReorderItemID.splitGroup)
             // The lift comes from drag-and-drop, not a gesture: a row carries a
             // context menu, and UIKit cancels a competing gesture the moment the
             // menu claims the touch. Holding still opens the menu, pulling lifts
@@ -35,32 +34,13 @@ struct BrowserPlatformTabDragSourceModifier: ViewModifier {
             content
                 .browserSidebarReorderSource(
                     item: .tab(item),
-                    section: .tabs(
-                        placement: tab.placement,
-                        folderID: tab.folderID
-                    ),
+                    section: section,
                     reorder: reorder,
-                    parentItemID: parentSplitGroupID.map(BrowserSidebarReorderItemID.splitGroup)
+                    parentItemID: parentItemID,
+                    isEnabled: isEnabled
                 )
-                .browserMobileDraggable(previewShape: shape) {
-                    reorder.state.stage(
-                        item: .tab(item),
-                        section: .tabs(
-                            placement: tab.placement,
-                            folderID: tab.folderID
-                        ),
-                        plan: reorder.plan(for: .tab(item))
-                    )
-                    let payload = (try? JSONEncoder().encode(item)) ?? Data()
-                    let provider = NSItemProvider(
-                        item: payload as NSData,
-                        typeIdentifier: UTType.json.identifier
-                    )
-                    let token = reorder.state.sessionToken
-                    return BrowserMobileDragSession(provider: provider) {
-                        guard let token else { return }
-                        reorder.state.cancel(session: token)
-                    }
+                .browserMobileDraggable(previewShape: shape, isEnabled: isEnabled) {
+                    .lifting(.tab(item), from: section, parentItemID: parentItemID, in: reorder)
                 } preview: { sourceWidth in
                     BrowserTabDragPreview(
                         tab: tab,
@@ -76,38 +56,12 @@ struct BrowserPlatformTabDragSourceModifier: ViewModifier {
                     .environment(\.colorScheme, colorScheme)
                 }
         } else {
-            legacyDraggable(content)
-        }
-    }
-
-    @ViewBuilder
-    private func legacyDraggable(_ content: Content) -> some View {
-        let draggableContent =
+            // A row outside the reorder layout, as in a folder's card, has
+            // nowhere to land. It must not fall back to SwiftUI's `onDrag`: a
+            // view holds one drag source, so SwiftUI's would replace the
+            // router's and, once the card closed, leave none, and UIKit throws
+            // when the next drag begins.
             content
-            .onDrag {
-                let item = BrowserTabDragItem(
-                    tabID: tab.id,
-                    spaceID: spaceID,
-                    profileID: profileID
-                )
-                sessionToken = dragState.begin(item: item)
-                let data = (try? JSONEncoder().encode(item)) ?? Data()
-                return NSItemProvider(
-                    item: data as NSData,
-                    typeIdentifier: UTType.json.identifier
-                )
-            } preview: {
-                BrowserTabDragPreview(
-                    tab: tab,
-                    favicons: favicons,
-                    profileID: profileID,
-                    progress: BrowserTabDragPreviewLayout.progress(for: tab.placement),
-                    isSelected: isTabSelected,
-                    rowMetrics: .touch
-                )
-                .environment(\.colorScheme, colorScheme)
-            }
-
-        draggableContent.endingSidebarDrag({ sessionToken }, in: dragState)
+        }
     }
 }

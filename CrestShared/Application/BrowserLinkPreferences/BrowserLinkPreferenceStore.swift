@@ -48,32 +48,7 @@ final class BrowserLinkPreferenceStore {
         }
     }
 
-    /// A store over a memory-only core of its own, as previews and tests
-    /// use, which keeps nothing.
-    convenience init() {
-        self.init(core: CrestCore())
-    }
-
     // MARK: - Actions - Changes
-
-    func setBehavior(_ behavior: LinkBehavior, isOn: Bool) {
-        send(SetLinkBehavior(behavior: behavior, isOn: isOn))
-    }
-
-    /// Where a link from another app opens when no route takes it; `spaceID`
-    /// names the Space a destination that asks for one opens, and nil keeps
-    /// the one chosen before.
-    func chooseExternalDestination(_ destination: ExternalLinkDestination, spaceID: UUID? = nil) {
-        send(ChooseExternalLinkDestination(destination: destination, spaceID: spaceID))
-    }
-
-    func choosePeekModifier(_ modifier: LinkPeekModifier) {
-        send(ChoosePeekModifier(modifier: modifier))
-    }
-
-    func chooseArchivePolicy(_ policy: QuickWindowArchivePolicy) {
-        send(ChooseQuickWindowArchivePolicy(policy: policy))
-    }
 
     func addRoute(destinationSpaceID: UUID) {
         send(AddLinkRoute(routeID: UUID(), destinationSpaceID: destinationSpaceID))

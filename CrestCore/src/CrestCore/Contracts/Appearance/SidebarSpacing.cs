@@ -1,11 +1,11 @@
 namespace CrestCore.Contracts;
 
 /// How much room the sidebar keeps between what it stacks: its rows, the
-/// address field, the pins, and the headers of its sections, as the Mac's
-/// `BrowserSidebarSpacing`. Each is a share of the room the sidebar is
-/// designed with; the rows keep the size the tab size gives them. The device
-/// store spells a spacing as its `Name`, so a name never changes, and a
-/// spacing travels as its index in `All`, so `All` is append-only.
+/// address field, the pins, and the headers of its sections. Each is a share
+/// of the room the sidebar is designed with; the rows keep the size the tab
+/// size gives them. The device store spells a spacing as its `Name`, so a name
+/// never changes, and a spacing travels as its index in `All`, so `All` is
+/// append-only.
 public sealed class SidebarSpacing {
     #region Static Variables
 

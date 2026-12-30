@@ -6,6 +6,9 @@ import SwiftUI
 /// outset inside its bounds, so the blur can fade before reaching it.
 struct BrowserTabSelectionGlow: View {
     static let outset: CGFloat = 12
+    static let blurRadius: CGFloat = 5
+    /// How strongly the glow wears its color at the setting's most.
+    static let strength = 0.6
 
     let cornerRadius: CGFloat
     let color: Color
@@ -18,7 +21,7 @@ struct BrowserTabSelectionGlow: View {
             shape
                 .fill(color)
                 .frame(width: geometry.size.width, height: geometry.size.height)
-                .blur(radius: 5)
+                .blur(radius: Self.blurRadius)
                 .padding(Self.outset)
                 .mask {
                     Path { path in

@@ -19,12 +19,21 @@ final class BrowserNotices {
     /// Counts the notices shown, so only the latest one's time running out
     /// puts a notice away.
     @ObservationIgnored private var revision = 0
+    /// Whether the Space manager stands over the window.
+    @ObservationIgnored private var isUnderSpaceManager = false
+    /// The notice to show once the Space manager has gone.
+    @ObservationIgnored private var waiting: BrowserNotice?
 
     // MARK: - Actions - Showing
 
     /// Shows `notice`, replacing any notice already showing, for as long as
-    /// it lasts.
+    /// it lasts, or keeps it until the Space manager has gone if it waits for
+    /// that.
     func show(_ notice: BrowserNotice) {
+        guard !isUnderSpaceManager || !notice.waitsForSpaceManager else {
+            waiting = notice
+            return
+        }
         revision &+= 1
         let shownRevision = revision
         shown = notice
@@ -33,6 +42,15 @@ final class BrowserNotices {
             guard let self, revision == shownRevision else { return }
             shown = nil
         }
+    }
+
+    /// The Space manager came over the window, or has gone, when the notice
+    /// that waited for it shows.
+    func setUnderSpaceManager(_ isUnder: Bool) {
+        isUnderSpaceManager = isUnder
+        guard !isUnder, let notice = waiting else { return }
+        waiting = nil
+        show(notice)
     }
 
     /// Puts `notice` away early, if it is the one showing, once what it

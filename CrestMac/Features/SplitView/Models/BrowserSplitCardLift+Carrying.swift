@@ -4,10 +4,9 @@ import SwiftUI
 /// slot the gap it leaves is standing in, and how the row is drawn while
 /// somebody is carrying one.
 ///
-/// Every decision is arithmetic over frames and booleans, for the same reason
-/// the surface's focus guards are: the gesture itself is a local `NSEvent`
-/// monitor no unit test can drive, so what *is* testable has to be the answers
-/// it asks for rather than the asking.
+/// The gesture itself is a local `NSEvent` monitor no unit test can drive, so
+/// what *is* testable has to be the answers it asks for rather than the asking:
+/// arithmetic over frames and booleans here, and the slot from the core.
 extension BrowserSplitCardLift {
     // MARK: - Static Variables
 
@@ -127,41 +126,28 @@ extension BrowserSplitCardLift {
         }
     }
 
-    /// The slot the carried card would drop into, from where the pointer is and
-    /// where the cards it is *not* carrying are.
+    /// The slot the core would drop the carried card into, with the pointer at
+    /// `point`, or nil when it can't answer.
     ///
-    /// The lifted card's own column is the gap, and a gap the pointer is inside
-    /// is not a card it has passed, so the card is excluded before the same
-    /// arithmetic a drag from the sidebar uses runs over what is left. The
-    /// remaining `n - 1` neighbours answer in `0...n - 1`, which is exactly the
-    /// vocabulary `moveSplitMember(toMemberIndex:)` takes — remove the card, put
-    /// it back at this index — so the index the gap is drawn at is the index the
-    /// release commits, with no translation in between.
-    ///
-    /// The answer survives the layout it causes, the way the drop placeholder's
-    /// does: moving the gap toward the pointer moves the neighbour it passed the
-    /// other way, which is the direction that holds the new index rather than
-    /// arguing with it.
-    ///
-    /// Frames are screen geometry and member order is reading order, and the two
-    /// only agree left to right. A mirrored row draws the first member at the
-    /// trailing edge, so the count of cards the pointer has passed is counted
-    /// from the wrong end and is reflected back before it leaves.
+    /// The row is handed over as it stands now, the carried card's column where
+    /// the gap is, so the answer keeps up with a sidebar or a window that
+    /// changes its size during the carry. It counts the cards that are left in
+    /// the row, which is exactly the vocabulary
+    /// `moveSplitMember(toMemberIndex:)` takes — remove the card, put it back at
+    /// this index — so the index the gap is drawn at is the index the release
+    /// commits, with no translation in between.
     static func gapIndex(
         at point: CGPoint,
         cardFrames: [UUID: CGRect],
         lifted liftedTabID: UUID,
-        layoutDirection: LayoutDirection
-    ) -> Int {
-        let neighbours = BrowserSplitColumnLayout.orderedCardFrames(
-            cardFrames.lazy.filter { $0.key != liftedTabID }.map(\.value)
-        )
-        let passed = BrowserSplitColumnLayout.insertionIndex(
-            at: point,
-            orderedCardFrames: neighbours
-        )
-        guard layoutDirection == .rightToLeft else { return passed }
-        return neighbours.count - passed
+        layoutDirection: LayoutDirection,
+        core: CrestCore
+    ) -> Int? {
+        let readsRightToLeft = layoutDirection == .rightToLeft
+        let row = cardFrames.filter { !$0.value.isEmpty }
+            .sorted { readsRightToLeft ? $0.value.maxX > $1.value.maxX : $0.value.minX < $1.value.minX }
+        return StripScene(.splitCards, slots: row.map(\.value), readsRightToLeft: readsRightToLeft)
+            .aim(lifted: row.firstIndex { $0.key == liftedTabID }, at: point, by: core)?.index
     }
 
     /// The row as it is drawn while one card is being carried: the lifted member

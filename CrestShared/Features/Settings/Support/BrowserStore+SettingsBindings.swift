@@ -45,40 +45,6 @@ extension BrowserStore {
         }
     }
 
-    /// One field of a Space's browsing preferences — its search provider, its
-    /// current-tab cleanup policy, its content-blocking policy.
-    func browsingPreferenceBinding<Value>(
-        _ keyPath: WritableKeyPath<BrowsingPreferences, Value>,
-        in space: SpaceModel
-    ) -> Binding<Value> {
-        Binding {
-            space.settings.browsingPreferences[keyPath: keyPath]
-        } set: { [self] value in
-            var preferences = space.settings.browsingPreferences
-            preferences[keyPath: keyPath] = value
-            updateBrowsingPreferences(preferences, in: space.id)
-        }
-    }
-
-    /// The same, addressed by identifier, for panes whose Space selection is an
-    /// optional they resolve per read — Privacy asks for a policy before it is sure
-    /// it has a Space.
-    func browsingPreferenceBinding<Value>(
-        _ keyPath: WritableKeyPath<BrowsingPreferences, Value>,
-        in spaceID: UUID?,
-        default defaultValue: Value
-    ) -> Binding<Value> {
-        Binding { [self] in
-            guard let spaceID, let space = spaceModel(spaceID) else { return defaultValue }
-            return space.settings.browsingPreferences[keyPath: keyPath]
-        } set: { [self] value in
-            guard let spaceID, let space = spaceModel(spaceID) else { return }
-            var preferences = space.settings.browsingPreferences
-            preferences[keyPath: keyPath] = value
-            updateBrowsingPreferences(preferences, in: spaceID)
-        }
-    }
-
     /// One field of a Space's credential preferences. Synchronization is *not*
     /// written through here: turning iCloud Keychain on or off rewrites existing
     /// items and can fail, so it goes through ``BrowserCredentialSpaceStore``.
@@ -102,15 +68,6 @@ extension BrowserStore {
             space.settings.look
         } set: { [self] branding in
             updateSpaceBranding(branding, in: space.id)
-        }
-    }
-
-    /// The Space a pane defaults to, for preferences that always resolve to one.
-    func defaultSpaceBinding() -> Binding<UUID> {
-        Binding { [self] in
-            workspaceModel?.defaultSpaceID ?? selectedSpaceID
-        } set: { [self] spaceID in
-            setDefaultSpace(spaceID)
         }
     }
 }

@@ -78,6 +78,10 @@ public sealed class SiteControlLabel {
     public static readonly SiteControlLabel Downloads = new(name: "downloads", text: "Downloads");
     public static readonly SiteControlLabel MoreActions = new(name: "moreActions", text: "More Actions");
     public static readonly SiteControlLabel EditActions = new(name: "editActions", text: "Edit Actions");
+
+    /// The menu row that opens the actions editor, whose page `EditActions` names.
+    public static readonly SiteControlLabel OpenActionsEditor = new(name: "openActionsEditor", text: "Edit Actions…");
+
     public static readonly SiteControlLabel ResetActions = new(name: "resetActions", text: "Reset to Default");
     public static readonly SiteControlLabel SavedOnDevice = new(name: "savedOnDevice", text: "Saved on this device.");
     public static readonly SiteControlLabel ShowAllDownloads = new(name: "showAllDownloads", text: "Show All Downloads");
@@ -137,7 +141,7 @@ public sealed class SiteControlLabel {
         Controls, Permissions, PermissionSelection, Blocking, TurnOffBlocking, TurnOnBlocking, ReviewCertificate, Certificate,
         ConnectionSecure, ConnectionNotSecure, ConnectionUnconfirmed, InstallExtension, Allow, AllowPopups, AllowPopupsHint, NoticeAndControls,
         Extensions, ManageExtensions, NoExtensionActions, PinExtension, UnpinExtension, PermissionWaiting, Connection, SiteData, Downloads, MoreActions,
-        EditActions, ResetActions, SavedOnDevice, ShowAllDownloads, DownloadsInProgress, NewDownloads, InSpace, OpenThisPageIn,
+        EditActions, OpenActionsEditor, ResetActions, SavedOnDevice, ShowAllDownloads, DownloadsInProgress, NewDownloads, InSpace, OpenThisPageIn,
         OpenInAnotherSpace, Zoom, PageZoom, Back, SelectSlot, InSlot, PutInSlot, RemoveAction, BlockingLevel, BlockingInSpace, ClearsSignIn,
         Actions, Edit, EditTopActions, EditActionsHint, SpaceChip, MoveLeft, MoveRight, RemoveFromActions, ReplaceWith,
         Custom, HiddenByYou, BlockedOn, AllowedOn, Allowed, Blocked, Done, OffForSite, OffInSpace, OnThisPage,

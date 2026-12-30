@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "shared-tab-folder-split-menus",
+      "category": "internal",
+      "message": "The menus of tabs, folders, Split Views and selections come from Crest's shared core on every platform, with the same rows, order and wording.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    },
+    {
+      "id": "save-split-tab-in-new-folder",
+      "category": "improved",
+      "message": "Save in Folder › New Folder on a tab in a Split View now saves only that tab and leaves the other tabs in place.",
+      "platforms": [
+        "mac",
+        "ios",
+        "windows"
+      ]
+    }
+  ]
+}

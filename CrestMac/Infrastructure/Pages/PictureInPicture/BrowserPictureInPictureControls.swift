@@ -11,29 +11,87 @@ enum BrowserPictureInPictureControls {
         let playPause: () -> Void
         let skip: (TimeInterval) -> Void
         let seek: (TimeInterval) -> Void
+        let minimize: () -> Void
         let restore: () -> Void
+        let toggleMute: () -> Void
         let settings: () -> Void
         let close: () -> Void
     }
 
-    /// Close, Return to Tab and Settings, in one capsule at the top's middle.
+    /// Close, Minimize, Return to Tab, Mute and Settings, in one capsule at the
+    /// top's middle. When the player is too narrow for every button, secondary
+    /// controls drop in priority order so Close and Return to Tab stay visible.
     struct Top: View {
+        // MARK: - Static Variables
+
+        /// How many buttons of the top capsule fit in `width`.
+        static func maxButtons(fitting width: CGFloat) -> Int {
+            let slot = CrestLayout.minimumHitTarget + CrestSpacing.extraSmall
+            return max(0, Int(floor((width - CrestSpacing.extraSmall) / slot)))
+        }
+
+        // MARK: - Variables
+
+        let playback: BrowserPictureInPicturePlayback
         let actions: Actions
+        let maxButtons: Int
+
+        @Bindable private var preferences = BrowserAppPreferenceStore.shared
+
+        private var extraSlots: Int { max(0, maxButtons - 2) }
+        private var showsMute: Bool { playback.canMute && extraSlots >= 1 }
+        private var showsMinimize: Bool {
+            preferences.pausesVideoOnPictureInPictureClose && extraSlots >= (showsMute ? 2 : 1)
+        }
+        private var showsSettings: Bool {
+            extraSlots >= (showsMute ? 1 : 0) + (showsMinimize ? 1 : 0) + 1
+        }
+
+        // MARK: - Initializers
+
+        init(playback: BrowserPictureInPicturePlayback, actions: Actions, maxButtons: Int = 5) {
+            self.playback = playback
+            self.actions = actions
+            self.maxButtons = maxButtons
+        }
+
+        // MARK: - Actions - Drawing
 
         var body: some View {
             HStack(spacing: CrestSpacing.extraSmall) {
                 control("Close", symbol: "xmark", action: actions.close)
+                if showsMinimize {
+                    control("Minimize Picture in Picture", symbol: "minus", action: actions.minimize)
+                }
                 control("Return to Tab", symbol: "pip.exit", action: actions.restore)
-                control("Picture in Picture Settings", symbol: "gearshape", action: actions.settings)
+                if showsMute {
+                    muteControl
+                }
+                if showsSettings {
+                    control("Picture in Picture Settings", symbol: "gearshape", action: actions.settings)
+                }
             }
             .padding(CrestSpacing.extraSmall)
             .crestGlass(in: Capsule())
             .environment(\.colorScheme, .dark)
             .fixedSize()
         }
+
+        private var muteControl: some View {
+            let title: LocalizedStringResource = playback.isMuted ? "Unmute" : "Mute"
+            return Button(action: actions.toggleMute) {
+                Image(systemName: playback.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                    .contentTransition(.symbolEffect(.replace))
+                    .accessibilityLabel(Text(title))
+            }
+            .buttonStyle(CrestChromeButtonStyle.circle(diameter: CrestLayout.minimumHitTarget))
+            .accessibilityValue(playback.isMuted ? Text("Muted") : Text("Unmuted"))
+            .help(String(localized: title))
+        }
     }
 
-    /// Skip back, play or pause, and skip forward.
+    /// Skip back, play or pause, and skip forward, from left to right whichever
+    /// way the interface reads.
     struct Transport: View {
         // MARK: - Static Variables
 
@@ -64,6 +122,7 @@ enum BrowserPictureInPictureControls {
                         action: { actions.skip(BrowserPictureInPicturePlayback.skipInterval) })
                 }
             }
+            .environment(\.layoutDirection, .leftToRight)
             .padding(CrestSpacing.extraSmall)
             .crestGlass(in: Capsule())
             .environment(\.colorScheme, .dark)
@@ -72,7 +131,8 @@ enum BrowserPictureInPictureControls {
     }
 
     /// Where the video stands, how long it runs and what remains, with a bar
-    /// that moves within it; a live video shows that it is live instead.
+    /// that moves within it, from left to right whichever way the interface
+    /// reads; a live video shows that it is live instead.
     struct Timeline: View {
         // MARK: - Static Variables
 
@@ -120,6 +180,7 @@ enum BrowserPictureInPictureControls {
                         scrubber(elapsed: elapsed, duration: duration)
                     }
                 }
+                .environment(\.layoutDirection, .leftToRight)
             }
         }
 
@@ -202,7 +263,7 @@ private struct BrowserPictureInPictureScrubber: View {
             let width = max(geometry.size.width, 1)
             let shown = min(max(fraction, 0), 1)
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.25)).frame(height: Self.track)
+                Capsule().fill(.white.opacity(CrestOpacity.progressTrack)).frame(height: Self.track)
                 Capsule().fill(.white).frame(width: shown * width, height: Self.track)
                 Circle()
                     .fill(.white)

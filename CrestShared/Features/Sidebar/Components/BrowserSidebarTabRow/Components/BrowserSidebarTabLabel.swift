@@ -14,7 +14,7 @@ struct BrowserSidebarTabLabel: View {
     var faviconPrimaryClick: (() -> Void)?
     var titleOpacity = 1.0
     var iconOffset: CGFloat = 0
-    private var textScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
+    private var textScale: Double { BrowserDeviceAppearanceStore.shared.tabSize }
 
     var body: some View {
         BrowserSidebarTabLabelContent(

@@ -19,7 +19,6 @@ struct BrowserMacWindowScene: View {
     private let spaceSettingsPresentation: BrowserSpaceSettingsPresentationState
     private let startupBehavior: StartupBehavior
     private let shortcuts: BrowserShortcutStore?
-    private let sidebarWidgets: BrowserSidebarWidgetRuntime
     private let softwareUpdates: BrowserSoftwareUpdateService
 
     init(
@@ -30,7 +29,6 @@ struct BrowserMacWindowScene: View {
         spaceSettingsPresentation: BrowserSpaceSettingsPresentationState,
         startupBehavior: StartupBehavior,
         shortcuts: BrowserShortcutStore? = nil,
-        sidebarWidgets: BrowserSidebarWidgetRuntime,
         softwareUpdates: BrowserSoftwareUpdateService
     ) {
         self.model = model
@@ -40,7 +38,6 @@ struct BrowserMacWindowScene: View {
         self.spaceSettingsPresentation = spaceSettingsPresentation
         self.startupBehavior = startupBehavior
         self.shortcuts = shortcuts
-        self.sidebarWidgets = sidebarWidgets
         self.softwareUpdates = softwareUpdates
     }
 
@@ -87,11 +84,10 @@ struct BrowserMacWindowScene: View {
                 attach: { window in
                     guard coordinator.attach(window, to: id) else { return }
                     activateWindow()
-                    pages.setWindowFocused(window.isKeyWindow)
+                    // A window that is key already posts no notification for it.
+                    setWindowFocused(window.isKeyWindow)
                 },
-                focusChanged: { focused in
-                    pages.setWindowFocused(focused)
-                },
+                focusChanged: setWindowFocused,
                 close: closeWindowRuntime)
         )
         .onAppear(perform: activateWindow)
@@ -132,7 +128,6 @@ struct BrowserMacWindowScene: View {
             if phase == .active {
                 activateWindow()
             } else {
-                sidebarWidgets.suspendHost(id: id)
                 flushPendingPersistence()
             }
         }
@@ -140,14 +135,6 @@ struct BrowserMacWindowScene: View {
 
     private func activateWindow() {
         softwareUpdates.applicationDidBecomeActive()
-        sidebarWidgets.activateHost(
-            id: id,
-            capabilities: [
-                .persistentSidebar,
-                .mediaSessions,
-                .directSoftwareUpdates,
-            ]
-        )
         pagePoolRegistry.register(
             pages,
             browser: browser,
@@ -155,11 +142,18 @@ struct BrowserMacWindowScene: View {
         )
     }
 
+    private func setWindowFocused(_ focused: Bool) {
+        pages.setWindowFocused(focused)
+        #if SLICCY
+            // Tabs another device sends open in the window in front.
+            if focused { SliccyTabSharing.shared.windowDidBecomeActive(browser) }
+        #endif
+    }
+
     private func closeWindowRuntime() {
         guard !closed else { return }
         closed = true
         (browser.interactionObserver as? BrowserSidebarInteractionState)?.cancel()
-        sidebarWidgets.removeHost(id: id)
         pagePoolRegistry.unregister(pages, for: id)
         flushPendingPersistence()
         coordinator.closeWindow(id)

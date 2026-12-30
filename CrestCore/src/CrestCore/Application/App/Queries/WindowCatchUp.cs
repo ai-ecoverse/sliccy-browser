@@ -11,10 +11,9 @@ public sealed record WindowCatchUp(Guid WorkspaceId, Guid WindowId) : Query<Caug
     internal override CaughtUp Answer(CrestApp app) {
         var window = app.Device.Opened(WindowId);
         if (window.WorkspaceId != WorkspaceId) throw new Rejected(new WindowNotOpen(WindowId));
-        var workspace = app.Device.Workspace(WorkspaceId);
-        var session = workspace.Current;
+        var opened = app.Device.Workspace(WorkspaceId).Opened();
         lock (app.Device.Gate) return new([
-            new WorkspaceOpened(WorkspaceId, workspace.Kind, session),
+            opened,
             new WindowChanged(app.Device.PublishedWindows[WindowId]),
         ]);
     }

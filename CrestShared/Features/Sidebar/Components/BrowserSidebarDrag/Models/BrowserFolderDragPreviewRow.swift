@@ -45,14 +45,7 @@ struct BrowserFolderDragPreviewRow: Identifiable {
     /// How many folders hold the folder.
     @MainActor
     static func depth(of folderID: UUID, in space: SpaceModel) -> Int {
-        var depth = 0
-        var visited: Set<UUID> = [folderID]
-        var parent = space.folders.model(folderID)?.parentID
-        while let id = parent, visited.insert(id).inserted {
-            depth += 1
-            parent = space.folders.model(id)?.parentID
-        }
-        return depth
+        space.folderChain(from: space.folders.model(folderID)?.parentID).count
     }
 }
 

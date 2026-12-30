@@ -38,7 +38,7 @@ struct BrowserInlineSpaceName: View {
 
     var body: some View {
         HStack(spacing: size <= 18 ? 6 : 10) {
-            #if os(iOS)
+            #if os(iOS) || os(visionOS)
                 if isEditing {
                     TextField("Space name", text: $draftName)
                         .textFieldStyle(.plain)

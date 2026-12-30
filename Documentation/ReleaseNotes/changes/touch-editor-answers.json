@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "touch-editor-answers",
+      "category": "internal",
+      "message": "The core answers the layout editor on touch: how each piece stands and may be sized, which settings it offers, and where a carried piece lands.",
+      "platforms": ["ios"]
+    }
+  ]
+}

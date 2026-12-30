@@ -1,8 +1,20 @@
 import Foundation
 
-/// A tab the window just opened, which the list of its Space brings into view
-/// once. Each request is new, so opening the same tab again asks again.
+/// A tab the window just opened or stepped to, which its list reveals once.
 struct BrowserSidebarRevealRequest: Equatable {
+    // MARK: - Types
+
+    /// Where a row is: laid out at a frame in the same space as the list's
+    /// viewport; not laid out yet, behind a row on the way to it that is,
+    /// such as an open folder; or not laid out at all. A row not laid out
+    /// carries how far down the list it falls, from 0 at the top to 1 at the
+    /// foot, where the list goes so it lays the row out.
+    enum Location {
+        case placed(CGRect, viewport: CGRect)
+        case leading(CGRect, viewport: CGRect, estimate: Double)
+        case estimated(Double)
+    }
+
     // MARK: - Static Variables
 
     /// How long a request waits for its list. One a list takes later, as when
@@ -14,6 +26,9 @@ struct BrowserSidebarRevealRequest: Equatable {
     let id = UUID()
     let tabID: UUID
     let spaceID: UUID
+    /// A step follows the shown row only while it remains selected. A newly
+    /// opened tab may be in the background.
+    var followsSelection = false
     private let madeAt = ContinuousClock.now
 
     var isStale: Bool { ContinuousClock.now - madeAt > Self.lifetime }
@@ -29,25 +44,21 @@ struct BrowserSidebarRevealRequest: Equatable {
     /// out, an open folder around it leads the list toward it, or else where
     /// the row falls among the rows the list draws.
     @MainActor func location(
-        in space: SpaceModel, reorder: BrowserSidebarReorderState, scrollRegionID: UUID
-    ) -> SidebarScrollReveal.Location? {
+        in space: SpaceModel, showsSavedTabs: Bool, reorder: BrowserSidebarReorderState, scrollRegionID: UUID
+    ) -> Location? {
         guard spaceID == space.id, let tab = space.tabs.model(tabID), !tab.placement.isGrid,
-            !tab.placement.isCollapsible || space.settings.isSavedTabsExpanded
+            !tab.placement.isCollapsible || showsSavedTabs
         else { return nil }
         let assignment = BrowserSpaceRuntimeAssignment(space: space)
         func frame(_ item: BrowserSidebarReorderItemID) -> CGRect? {
-            reorder.registeredFrame(of: item, in: assignment, scrollRegionID: scrollRegionID)
+            reorder.geometry.frame(ofRow: item, in: assignment, scrollRegionID: scrollRegionID)
         }
-        var enclosing: [FolderStateModel] = []
-        var folderID = tab.folderID
-        while let id = folderID, !enclosing.contains(where: { $0.id == id }), let folder = space.folders.model(id) {
-            enclosing.append(folder)
-            folderID = folder.parentID
-        }
+        let enclosing = space.folderChain(from: tab.folderID)
         let collapsed = enclosing.lastIndex(where: \.isCollapsed)
-        let rowID = collapsed.map { enclosing[$0].id } ?? tabID
-        guard let estimate = Self.placement(of: rowID, in: space) else { return nil }
-        guard let viewport = reorder.scrollRegionFrame(for: scrollRegionID) else { return .estimated(estimate) }
+        let rows = space.listedRows(showsSavedTabs: showsSavedTabs)
+        guard let place = space.place(of: tab, in: rows) else { return nil }
+        let estimate = (Double(place) + 0.5) / Double(rows.count)
+        guard let viewport = reorder.geometry.scrollRegions[scrollRegionID] else { return .estimated(estimate) }
         if let row = frame(.tab(tabID)) ?? tab.splitGroupID.flatMap({ frame(.splitGroup($0)) }) {
             return .placed(row, viewport: viewport)
         }
@@ -59,25 +70,5 @@ struct BrowserSidebarRevealRequest: Equatable {
             return .leading(open, viewport: viewport, estimate: estimate)
         }
         return .estimated(estimate)
-    }
-
-    /// How far down the rows `space`'s list draws the row of `rowID` falls,
-    /// from 0 at the top to 1 at the foot, or nil when the list draws none:
-    /// the saved section while it is open, then the open one, each with the
-    /// inside of every open folder.
-    @MainActor private static func placement(of rowID: UUID, in space: SpaceModel) -> Double? {
-        var rows: [SidebarRow] = []
-        func visit(_ list: SidebarListModel) {
-            for row in list.rows {
-                rows.append(row)
-                if row.kind.opensList, space.folders.model(row.id)?.isCollapsed == false {
-                    visit(space.sidebar.inside(row.id))
-                }
-            }
-        }
-        if space.settings.isSavedTabsExpanded { visit(space.sidebar.section(.saved)) }
-        visit(space.sidebar.section(.current))
-        guard let index = rows.firstIndex(where: { $0.id == rowID || $0.members.contains(rowID) }) else { return nil }
-        return (Double(index) + 0.5) / Double(rows.count)
     }
 }

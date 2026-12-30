@@ -16,7 +16,7 @@ public sealed record ForgetSitePermissionChoice(Guid RecordId) : MenuChoice {
 
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) => turn.Commit(new ResetSitePermission(RecordId));
+    internal override void Perform(CommandTurn turn) => turn.Commit(new ResetSitePermission(RecordId));
 
     #endregion
 }

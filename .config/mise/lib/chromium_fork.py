@@ -1,0 +1,742 @@
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import html
+import http.server
+import json
+import os
+from pathlib import Path
+import platform
+import plistlib
+import re
+import selectors
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.parse
+import urllib.request
+
+import affected_prebuilts
+import chromium_engine
+from chromium_engine import ENGINE, REPO
+from chromium_host import building, fetch, sha256  # noqa: F401
+
+REPOSITORY = "crest-browser/Crest"
+RUNNER_WORK = "runner-work"
+VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+")
+# ADR 0004: workspace sources are named so pruning can recognise them
+SOURCE_NAME = re.compile(r"[0-9a-f]{20}")
+PREPARATION_FIELDS = ("chromium", "dependencies", "cipd", "crestPatches")
+UNIVERSAL_OUTPUT = "out/CrestUniversal"
+MACHINES = {"arm64": "arm64", "x64": "x86_64"}
+MACH_O_MAGIC = (bytes.fromhex("cafebabe"), bytes.fromhex("cffaedfe"), bytes.fromhex("cefaedfe"))
+# ADR 0004: must match kLaunchSentinel in crest_exe_main_mac.cc
+LAUNCH_SENTINEL = b"crest-browser-launch"
+# ADR 0004: must match the resource names Crest's entry point reads
+PRODUCT_HOST = "Crest-Native-Host"
+EXPERIMENT_HOST = "Crest-Isolated-Experiment"
+HOST_MARKERS = ("Crest-App-Owned-Host", PRODUCT_HOST, EXPERIMENT_HOST)
+# ADR 0004: entry point's exit when an experiment names no profile folder
+EXPERIMENT_REFUSED = 64
+PRODUCT_PROFILES = "Library/Application Support/Crest/Chromium"
+DEFAULT_PROFILES = "Library/Application Support/Chromium"
+UPGRADE_PROFILE = "Crest-Upgrade-Check"
+STABLE_RELEASE = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+")
+# ADR 0003: long enough for Rosetta's first translation of the framework
+LAUNCH_TIMEOUT = 180
+LSREGISTER = ("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework"
+              "/Support/lsregister")
+ADVANCING = "advancing.json"
+HOST_TIMES = "host-times.json"
+PREPARE_FREE_GIB = 50
+RELEASE_NOTES = "https://chromereleases.googleblog.com/feeds/posts/default?alt=json&max-results=80"
+FULL_STABLE = "Stable Channel Update for Desktop"
+NOTED_VERSIONS = re.compile(r"\b(\d+\.\d+\.\d+\.)(\d+)((?:/\.\d+)*)")
+SEVERITY = re.compile(r"\b(Critical|High|Medium|Low)\s+(CVE-\d{4}-\d+)")
+COMPILED = (".c", ".cc", ".cpp", ".m", ".mm")
+
+
+def run(*args, cwd=None, capture=False):
+    return subprocess.run([str(arg) for arg in args], cwd=cwd, check=True,
+                          text=True, capture_output=capture).stdout
+
+
+def read_json(path):
+    return json.loads(Path(path).read_text())
+
+
+def write_json(path, value):
+    path = Path(path)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(value, indent=2) + "\n")
+    temporary.replace(path)
+
+
+def release_version(version):
+    if not VERSION.fullmatch(version):
+        raise ValueError(f"Not a Chromium version: {version}")
+    return tuple(map(int, version.split(".")))
+
+
+def select_update(current, releases, allow_major=False, stable_milestone=None):
+    current_version = release_version(current)
+    newer = [version for version in releases
+             if VERSION.fullmatch(version) and release_version(version) > current_version]
+    checked = stable_milestone is not None
+    ceiling = stable_milestone if checked else current_version[0]
+    stable = [version for version in newer if release_version(version)[0] <= ceiling]
+    early = [version for version in newer if release_version(version)[0] > ceiling]
+    eligible = [version for version in stable if allow_major or release_version(version)[0] == current_version[0]]
+
+    def newest(versions):
+        return max(versions, key=release_version) if versions else None
+
+    return {
+        "current": current,
+        "candidate": newest(eligible),
+        "latest": newest(stable) or current,
+        "earlyStable": newest(early) if checked else None,
+        "stableMilestone": stable_milestone,
+        "majorReviewRequired": any(release_version(version)[0] > current_version[0] for version in stable),
+    }
+
+
+def release_feed():
+    try:
+        with urllib.request.urlopen(RELEASE_NOTES, timeout=60) as response:
+            return json.load(response)
+    except (OSError, ValueError):
+        return None
+
+
+def stable_milestone(feed):
+    milestones = []
+    for entry in (feed or {}).get("feed", {}).get("entry", []):
+        if entry.get("title", {}).get("$t", "").strip() != FULL_STABLE:
+            continue
+        text = html.unescape(re.sub(r"<[^>]+>", " ", entry.get("content", {}).get("$t", "")))
+        if found := NOTED_VERSIONS.search(text):
+            milestones.append(release_version(found[1] + found[2])[0])
+    return max(milestones, default=None)
+
+
+def upstream_releases(policy):
+    upstream = policy["upstream"]
+    query = urllib.parse.urlencode({"channel": upstream["channel"], "platform": upstream["platform"], "num": 50})
+    with urllib.request.urlopen(f"{upstream['releases']}?{query}", timeout=60) as response:
+        return [release["version"] for release in json.load(response)]
+
+
+def validate_workspace(root, repo):
+    root, repo = root.expanduser().resolve(), repo.resolve()
+    # ADR 0004: the runner's work directory holds no Chromium source or output
+    checked_out_by_runner = root / RUNNER_WORK in repo.parents
+    if root == repo or repo in root.parents or (root in repo.parents and not checked_out_by_runner):
+        raise ValueError("The build workspace must be separate from the Crest checkout")
+    if root == Path.home() or root == Path("/"):
+        raise ValueError("Choose a dedicated Chromium workspace directory")
+    return root
+
+
+def remove_path(path):
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path)
+    elif path.exists() or path.is_symlink():
+        path.unlink()
+
+
+@contextlib.contextmanager
+def timed(timings, step):
+    start = time.monotonic()
+    try:
+        yield
+    finally:
+        timings[step] = round(time.monotonic() - start)
+
+
+@contextlib.contextmanager
+def exclusive_workspace(root):
+    import fcntl  # ADR 0001: imported here because Windows imports this module, lacks fcntl
+    root.mkdir(parents=True, exist_ok=True)
+    with (root / ".crest-build.lock").open("a+") as stream:
+        try:
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ValueError(f"Another Chromium operation owns {root}") from None
+        yield
+
+
+def prune_downloads(root, lock):
+    keep = {Path(lock["chromium"]["sourceArchive"]).name}
+    keep |= {architecture["pgoProfile"] for architecture in lock["architectures"].values()}
+    stale = [path for pattern in ("downloads/chromium-*-lite.tar.xz", "profiles/*.profdata")
+             for path in sorted(root.glob(pattern)) if path.name not in keep]
+    if stale and building():
+        raise ValueError("A Chromium build is running; remove cached archives and profiles after it finishes")
+    for path in stale:
+        path.unlink()
+    return [path.name for path in stale]
+
+
+def prune_sources(root, keep):
+    sources = root / "sources"
+    if not sources.is_dir():
+        return []
+    stale = [directory for directory in sorted(sources.iterdir())
+             if SOURCE_NAME.fullmatch(directory.name) and directory.name not in keep
+             and directory.is_dir() and not directory.is_symlink()]
+    if stale and building():
+        raise ValueError("A Chromium build is running; remove superseded sources after it finishes")
+    for directory in stale:
+        shutil.rmtree(directory)
+    return [directory.name for directory in stale]
+
+
+def remember_host_times(directory, source, inputs):
+    times = {name: {"sha256": sha256(source / name), "mtime": (source / name).stat().st_mtime_ns}
+             for name in inputs if (source / name).is_file() and not (source / name).is_symlink()}
+    write_json(directory / HOST_TIMES, times)
+
+
+def restore_host_times(directory, source):
+    record = directory / HOST_TIMES
+    if not record.exists():
+        return 0
+    restored = 0
+    for name, recorded in read_json(record).items():
+        path = source / name
+        if path.is_file() and not path.is_symlink() and sha256(path) == recorded["sha256"]:
+            os.utime(path, ns=(path.stat().st_atime_ns, recorded["mtime"]))
+            restored += 1
+    record.unlink()
+    return restored
+
+
+def restore_host_base(source, previous, desired):
+    # ADR 0004: a run that stopped before writing host.json leaves the source at the new patch
+    target_states = {name: set(hashes.values()) for name, hashes in desired.items()}
+    target_states.update({name: {hashes["before"]} for name, hashes in previous["inputs"].items()
+                          if name not in desired})
+    if all((source / name).is_file() and sha256(source / name) in hashes
+           for name, hashes in target_states.items()):
+        return
+    for name, hashes in previous["inputs"].items():
+        if not (source / name).is_file() or sha256(source / name) != hashes["after"]:
+            raise ValueError(f"Locally modified host source: {name}")
+    subprocess.run(["patch", "--batch", "--fuzz=0", "-R", "-p1"],
+                   input=chromium_engine.reversed_patch(previous["patch"]), cwd=source, text=True, check=True)
+
+
+class Workspace:
+    def __init__(self, root, repo=REPO):
+        self.root = validate_workspace(root, repo)
+        self.repo = repo
+        self.lock = read_json(repo / ENGINE / "source.lock.json")
+        inputs = {field: self.lock[field] for field in PREPARATION_FIELDS}
+        inputs["prepareScript"] = sha256(repo / chromium_engine.STEPS["prepare"])
+        self.key = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+        self.directory = self.root / "sources" / self.key[:20]
+        self.source = self.directory / "src"
+        self.downloads = self.root / "downloads"
+
+    def script(self, step, *args, capture=False):
+        return run(sys.executable, self.repo / chromium_engine.STEPS[step], *args, capture=capture)
+
+    def prepare(self):
+        self.directory.mkdir(parents=True, exist_ok=True)
+        marker = self.directory / "prepared.json"
+        if (self.directory / ADVANCING).exists():
+            raise ValueError(f"An advance to a new release stopped partway at {self.directory}. Inspect it before building.")
+        if marker.exists():
+            if read_json(marker)["preparationKey"] != self.key or not (self.source / "out/CrestBaseline/gn").is_file():
+                raise ValueError("Prepared workspace is incomplete or has different inputs")
+            self.script("prepare", "--source", self.source, "--verify-only")
+        elif self.source.exists() or self.source.with_name("src.partial").exists():
+            raise ValueError(f"Incomplete preparation at {self.directory}. Inspect it before removing or resuming it.")
+        else:
+            if (free := shutil.disk_usage(self.directory).free) < PREPARE_FREE_GIB * 1024**3:
+                raise ValueError(f"A fresh Chromium source preparation needs at least {PREPARE_FREE_GIB} GiB free and "
+                                 f"{free // 1024**3} GiB is free; existing builds are retained")
+            self.script("prepare", "--source", self.source, "--downloads", self.downloads)
+            write_json(marker, {"preparationKey": self.key})
+
+    def apply_host(self):
+        if building():
+            raise ValueError("Wait for the active Chromium build before changing the host")
+        installed = self.directory / "host.json"
+        patch = chromium_engine.host_patch(self.repo)
+        inputs = read_json(self.repo / ENGINE / "host-inputs.json")
+        overlay = {p.relative_to(self.repo / ENGINE / "Overlay").as_posix(): sha256(p)
+                   for p in (self.repo / ENGINE / "Overlay").rglob("*") if p.is_file()}
+        if installed.exists():
+            previous = read_json(installed)
+            if previous["patch"] != patch:
+                remember_host_times(self.directory, self.source, previous["inputs"])
+                restore_host_base(self.source, previous, inputs)
+            for name, checksum in previous.get("overlay", {}).items():
+                if name not in overlay:
+                    destination = self.source / name
+                    if destination.exists() and sha256(destination) != checksum:
+                        raise ValueError(f"Locally modified removed overlay: {name}")
+                    destination.unlink(missing_ok=True)
+        self.script("apply", "--source", self.source, "--apply")
+        restore_host_times(self.directory, self.source)
+        write_json(installed, {"patch": patch, "inputs": inputs, "overlay": overlay})
+
+    def build(self, sdk, ninja, jobs, reserve, timings):
+        with timed(timings, "prepare"):
+            self.prepare()
+        with timed(timings, "host"):
+            self.apply_host()
+        with timed(timings, "configure"):
+            self.configure(sdk, ninja)
+        for cpu, architecture in self.lock["architectures"].items():
+            with timed(timings, f"compile-{cpu}"):
+                self.script("build", "--source", self.source, "--ninja", ninja,
+                            "--jobs", jobs, "--min-free-gib", reserve, "--output", architecture["output"])
+        with timed(timings, "universal"):
+            browser = universal_engine(self.source, self.lock)
+            require_crest_launch(browser)
+        with timed(timings, "smoke"):
+            smoke_engine(browser, self.root, self.lock, previous_engine(self.root, self.repo))
+
+    def configure(self, sdk, ninja):
+        for cpu, architecture in self.lock["architectures"].items():
+            profile = download_profile(self.root, architecture)
+            if performance_configuration_matches(self.source, self.lock, sdk, cpu):
+                # ADR 0002: regenerate in place; a new PGO path invalidates every compile
+                run(self.source / "buildtools/mac/gn", "gen", architecture["output"], "--fail-on-unused-args",
+                    cwd=self.source)
+            else:
+                self.script("configure", "--source", self.source, "--configuration", "performance",
+                            "--cpu", cpu, "--sdk", sdk, "--pgo-profile", profile)
+            if not performance_configuration_matches(self.source, self.lock, sdk, cpu):
+                raise ValueError(f"{architecture['output']}/args.gn contains unpinned overrides; review it before "
+                                 "building a published engine")
+            require_overlay_compiled(self.repo, self.source, ninja, architecture["output"])
+
+
+def universal_engine(source, lock):
+    browsers = [source / architecture["output"] / "Chromium.app" for architecture in lock["architectures"].values()]
+    merged = source / UNIVERSAL_OUTPUT / "Chromium.app"
+    if merged.exists():
+        shutil.rmtree(merged)
+    merged.parent.mkdir(parents=True, exist_ok=True)
+    run(sys.executable, source / "chrome/installer/mac/universalizer.py", *browsers, merged, cwd=source)
+    require_universal(merged, lock)
+    return merged
+
+
+def require_universal(browser, lock):
+    machines = {MACHINES[cpu] for cpu in lock["architectures"]}
+    for path in sorted(browser.rglob("*")):
+        if not path.is_file() or path.is_symlink():
+            continue
+        with path.open("rb") as stream:
+            if stream.read(4) not in MACH_O_MAGIC:
+                continue
+        held = set(subprocess.run(["lipo", "-archs", str(path)], capture_output=True, text=True).stdout.split())
+        if missing := machines - held:
+            raise ValueError(f"{path.relative_to(browser)} lacks {', '.join(sorted(missing))}")
+
+
+def require_crest_launch(browser):
+    executable = browser / "Contents/MacOS/Chromium"
+    machines = subprocess.run(["lipo", "-archs", str(executable)], capture_output=True, text=True,
+                              check=True).stdout.split()
+    universal = "Non-fat" not in subprocess.run(["lipo", "-info", str(executable)], capture_output=True,
+                                                 text=True, check=True).stdout
+    for machine in machines:
+        linked = subprocess.run(["otool", "-arch", machine, "-L", str(executable)], capture_output=True,
+                                text=True, check=True).stdout
+        if " Framework.framework/" in linked:
+            raise ValueError(f"The browser executable links the Chromium framework ({machine}); Crest's entry "
+                             "point must open it only when Chromium is needed")
+        with tempfile.TemporaryDirectory(prefix="crest-launch-") as temporary:
+            image = executable
+            if universal:
+                image = Path(temporary) / executable.name
+                subprocess.run(["lipo", "-thin", machine, "-output", str(image), str(executable)], check=True)
+            if LAUNCH_SENTINEL not in image.read_bytes():
+                raise ValueError(f"The browser executable lacks Crest's entry point ({machine}); check the "
+                                 "source the chrome_app target builds")
+
+
+def smoke_engine(browser, workspace, lock, previous=None):
+    with (browser / "Contents/Info.plist").open("rb") as stream:
+        actual = plistlib.load(stream)["CFBundleShortVersionString"]
+    if lock["chromium"]["version"] != actual:
+        raise ValueError(f"Built engine reports an unexpected version: {actual}")
+    scratch = workspace / "scratch"
+    scratch.mkdir(exist_ok=True)
+    native = platform.machine()
+    machines = [MACHINES[cpu] for cpu in lock["architectures"]]
+    with launch_directory("hosts-", scratch) as temporary:
+        product = host_copy(browser, temporary / "Product.app", PRODUCT_HOST)
+        experiment = host_copy(browser, temporary / "Experiment.app", EXPERIMENT_HOST)
+        for machine in machines:
+            # ADR 0003: Rosetta translates a fresh framework first, about 35 s
+            timeout = 30 if machine == native else LAUNCH_TIMEOUT
+            check_renders_page(browser / "Contents/MacOS/Chromium", scratch, timeout=timeout, machine=machine)
+            check_launches_without_profile_folder(product, experiment, scratch, machine)
+    if previous:
+        check_profile_upgrade(browser / "Contents/MacOS/Chromium", previous / "Contents/MacOS/Chromium", scratch,
+                              machines)
+
+
+@contextlib.contextmanager
+def launch_directory(prefix, parent=None):
+    apps = []
+    try:
+        with tempfile.TemporaryDirectory(prefix=prefix, dir=parent) as temporary:
+            root = Path(temporary).resolve()
+            try:
+                yield root
+            finally:
+                apps = [path for path in root.rglob("*.app") if path.is_dir() and not path.is_symlink()]
+    finally:
+        for app in apps:
+            subprocess.run([LSREGISTER, "-u", str(app)], capture_output=True)
+
+
+def host_copy(browser, copy, marker):
+    run("cp", "-cR", browser, copy)
+    resources = copy / "Contents/Resources"
+    for name in HOST_MARKERS:
+        (resources / name).unlink(missing_ok=True)
+    (resources / marker).write_text("Launch check.\n")
+    return copy
+
+
+def launch_without_profile_folder(app, home, machine=None):
+    home.mkdir(parents=True)
+    launcher = ["arch", f"-{machine}"] if machine else []
+    # ADR 0003: only the folder switch and mock keychain; no real keychain
+    process = subprocess.Popen([*launcher, str(app / "Contents/MacOS/Chromium"), "--crest-print-user-data-dir",
+                                "--use-mock-keychain"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                               start_new_session=True,
+                               env={**os.environ, "HOME": str(home), "CFFIXED_USER_HOME": str(home)})
+    try:
+        output, errors = process.communicate(timeout=LAUNCH_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise ValueError(f"{app.name} kept running instead of reporting its profile folder; the engine lacks "
+                         "Crest's launch checks") from None
+    finally:
+        stop_process_group(process)
+    return subprocess.CompletedProcess(process.args, process.returncode, output, errors)
+
+
+def check_launches_without_profile_folder(product, experiment, scratch, machine=None):
+    with tempfile.TemporaryDirectory(prefix="launch-", dir=scratch) as temporary:
+        root = Path(temporary).resolve()
+        home = root / "product"
+        launch = launch_without_profile_folder(product, home, machine)
+        expected = str(home / PRODUCT_PROFILES)
+        reported = launch.stdout.strip().rpartition("\n")[2] if launch.returncode == 0 else "nothing"
+        if reported != expected:
+            raise ValueError(f"A product launch without a profile folder opened {reported} instead of {expected} "
+                             f"(exit {launch.returncode}): {launch.stderr[-2000:]}")
+        if strays := sorted(path.name for path in (home / DEFAULT_PROFILES).glob("Crest-*")):
+            raise ValueError("A launch made engine profiles in Chromium's default folder: " + ", ".join(strays))
+        home = root / "experiment"
+        launch = launch_without_profile_folder(experiment, home, machine)
+        if (launch.returncode != EXPERIMENT_REFUSED or (home / DEFAULT_PROFILES).exists()
+                or (home / PRODUCT_PROFILES).exists()):
+            raise ValueError(f"An experiment started without a profile folder (exit {launch.returncode}): "
+                             f"{launch.stderr[-2000:]}")
+
+
+def stop_process_group(process):
+    for stop, grace in ((signal.SIGTERM, 10), (signal.SIGKILL, 10)):
+        deadline = time.monotonic() + grace
+        try:
+            os.killpg(process.pid, stop)
+            while time.monotonic() < deadline:
+                process.poll()
+                os.killpg(process.pid, 0)
+                time.sleep(0.1)
+        except (ProcessLookupError, PermissionError):
+            break
+    process.wait()
+
+
+def stop_helpers(folder, grace=30):
+    deadline = time.monotonic() + grace
+    while True:
+        listing = run("ps", "-axww", "-o", "pid=,command=", capture=True)
+        helpers = [int(pid) for pid, _, command in (line.strip().partition(" ") for line in listing.splitlines())
+                   if folder in command and pid.isdigit()]
+        if not helpers:
+            return
+        if time.monotonic() > deadline:
+            for pid in helpers:
+                with contextlib.suppress(ProcessLookupError, PermissionError):
+                    os.kill(pid, signal.SIGKILL)
+        time.sleep(0.2)
+
+
+class FixtureSite:
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/signin":
+                self.send_response(302)
+                self.send_header("Set-Cookie", "session=upgrade-check; Max-Age=31536000; Path=/; SameSite=Lax")
+                self.send_header("Location", "/")
+                self.end_headers()
+                return
+            signed_in = "session=upgrade-check" in self.headers.get("Cookie", "")
+            body = f"<title>{'Signed in' if signed_in else 'Signed out'}</title>".encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format, *args):
+            pass
+
+    def __enter__(self):
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), self.Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        return self
+
+    def __exit__(self, *exception):
+        self.server.shutdown()
+        self.server.server_close()
+
+    def url(self, path):
+        return f"http://127.0.0.1:{self.server.server_address[1]}/{path}"
+
+
+def open_in_product_profile(executable, home, url, machine=None):
+    data = home / PRODUCT_PROFILES
+    launcher = ["arch", f"-{machine}"] if machine else []
+    with tempfile.TemporaryFile() as output:
+        process = subprocess.Popen([*launcher, str(executable), "--headless", "--disable-gpu",
+                                    "--disable-background-networking", "--no-first-run", "--no-default-browser-check",
+                                    "--use-mock-keychain", f"--user-data-dir={data}",
+                                    f"--profile-directory={UPGRADE_PROFILE}", "--dump-dom", url],
+                                   stdout=output, stderr=subprocess.DEVNULL, start_new_session=True,
+                                   env={**os.environ, "HOME": str(home), "CFFIXED_USER_HOME": str(home)})
+        try:
+            process.wait(timeout=LAUNCH_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            raise ValueError(f"{executable.name} did not finish loading {url}") from None
+        finally:
+            stop_process_group(process)
+            stop_helpers(str(data))
+        if process.returncode != 0:
+            raise ValueError(f"{executable.name} exited with status {process.returncode} after loading {url}")
+        output.seek(0)
+        title = re.search(r"<title>([^<]*)</title>", output.read().decode(errors="replace"))
+    return title[1] if title else None
+
+
+def check_profile_upgrade(executable, previous, scratch, machines=(None,)):
+    with FixtureSite() as site, tempfile.TemporaryDirectory(prefix="upgrade-", dir=scratch) as temporary:
+        root = Path(temporary).resolve()
+        made = root / "previous"
+        if open_in_product_profile(previous, made, site.url("signin")) != "Signed in":
+            raise ValueError("The previous engine could not sign in to the upgrade check's local site")
+        for machine in machines:
+            home = root / f"upgraded-{machine or 'native'}"
+            run("ditto", made, home)
+            for launch in ("launch", "relaunch"):
+                if (title := open_in_product_profile(executable, home, site.url(""), machine)) != "Signed in":
+                    raise ValueError(f"On its {launch} as {machine or 'native'}, the engine found the previous "
+                                     f"engine's profile {title or 'unreadable'}: its cookies are lost")
+                for name in ("Secure Preferences", "Preferences"):
+                    path = home / PRODUCT_PROFILES / UPGRADE_PROFILE / name
+                    if path.is_file() and read_json(path).get("prefs", {}).get("preference_reset_time"):
+                        raise ValueError("The engine reset the tracked settings of a profile it opened, "
+                                         "extensions among them")
+
+
+def stable_engine_key(repo, repository):
+    releases = json.loads(run("gh", "release", "list", "--repo", repository, "--exclude-drafts",
+                              "--exclude-pre-releases", "--limit", "100", "--json", "tagName", capture=True))
+    tags = [release["tagName"] for release in releases if STABLE_RELEASE.fullmatch(release["tagName"])]
+    if not tags:
+        raise ValueError(f"{repository} has no stable release to check profile upgrades from")
+    ref = "refs/tags/" + max(tags, key=lambda tag: tuple(int(part) for part in tag[1:].split(".")))
+    if subprocess.run(["git", "-C", repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
+                      capture_output=True).returncode:
+        run("git", "-C", repo, "fetch", "--quiet", "--depth=1", "--no-tags", f"https://github.com/{repository}.git",
+            f"{ref}:{ref}")
+    # ADR 0002: release's own scripts, own interpreter; no module leaks in
+    key = affected_prebuilts.commit_keys(ref, affected_prebuilts.ENGINE_INPUTS, affected_prebuilts.ENGINE_KEY,
+                                         chromium_engine.MAC, repo=repo)
+    if key is None:
+        raise ValueError(f"{ref}'s own scripts could not key the engine it was built with")
+    return key
+
+
+def published_engine(key, directory, repository):
+    browser = directory / "Chromium.app"
+    if browser.is_dir():
+        return browser
+    tag = chromium_engine.release_tag(key)
+    release = chromium_engine.published_release(repository, key)
+    if release is None or release.get("draft") or key not in (release.get("body") or ""):
+        raise ValueError(f"{tag}, the engine to check profile upgrades from, is not published")
+    # ADR 0002: engines published before universal builds name their arch
+    names = {item["name"] for item in release.get("assets", []) if item.get("state") == "uploaded"}
+    archives = sorted(name for name in names if name.startswith(f"Crest-Chromium-Engine-{key[:16]}-")
+                      and name.endswith(".zip") and f"{name}.sha256" in names)
+    if not archives:
+        raise ValueError(f"{tag} has no zipped engine with a checksum")
+    asset = archives[0]
+    directory.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="download-", dir=directory) as temporary:
+        download = Path(temporary)
+        run("gh", "release", "download", tag, "--repo", repository, "--pattern", asset, "--pattern",
+            f"{asset}.sha256", "--dir", download)
+        if sha256(download / asset) != (download / f"{asset}.sha256").read_text().split()[0]:
+            raise ValueError(f"{asset} does not match its published checksum")
+        run("ditto", "-x", "-k", download / asset, download / "unpacked")
+        (download / "unpacked/Chromium.app").rename(browser)
+    return browser
+
+
+def previous_engine(root, repo):
+    repository = os.environ.get("GITHUB_REPOSITORY") or REPOSITORY
+    key = stable_engine_key(repo, repository)
+    if key == chromium_engine.engine_key(repo):
+        return None
+    engines = root / "engines"
+    for stale in engines.glob("*"):
+        if stale.name != key[:16]:
+            remove_path(stale)
+    return published_engine(key, engines / key[:16], repository)
+
+
+def check_renders_page(browser, scratch, timeout=30, machine=None):
+    with tempfile.TemporaryDirectory(prefix="smoke-", dir=scratch) as profile:
+        page = "data:text/html,<script>document.title='crest-'+(6*7)</script>"
+        launcher = ["arch", f"-{machine}"] if machine else []
+        process = subprocess.Popen([*launcher, str(browser), "--headless", "--disable-gpu", "--disable-background-networking",
+            "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--timeout=10000",
+            f"--user-data-dir={profile}", "--dump-dom", page], stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, start_new_session=True)
+        output, errors = bytearray(), bytearray()
+        try:
+            deadline = time.monotonic() + timeout
+            with selectors.DefaultSelector() as selector:
+                selector.register(process.stdout, selectors.EVENT_READ, output)
+                selector.register(process.stderr, selectors.EVENT_READ, errors)
+                while b"<title>crest-42</title>" not in output and time.monotonic() < deadline:
+                    events = selector.select(timeout=min(1, max(0, deadline - time.monotonic())))
+                    for key, _ in events:
+                        data = os.read(key.fileobj.fileno(), 65536)
+                        if data:
+                            key.data.extend(data)
+                        else:
+                            selector.unregister(key.fileobj)
+                    if not selector.get_map():
+                        break
+            if b"<title>crest-42</title>" not in output:
+                waited = timeout - max(0, deadline - time.monotonic())
+                status = process.poll()
+                ending = "still running" if status is None else f"exited with status {status}"
+                raise ValueError(f"Engine JavaScript smoke check failed as {machine or platform.machine()} after "
+                                 f"{waited:.0f} of {timeout} s, {ending}.\nOutput: "
+                                 f"{output[-1000:].decode(errors='replace')}\nErrors: {errors[-2000:].decode(errors='replace')}")
+        finally:
+            # ADR 0003: helpers can hold output pipes open after dump-dom completes
+            stop_process_group(process)
+
+
+def require_overlay_compiled(repo, source, ninja, output="out/CrestBaseline"):
+    listing = run(ninja, "-C", source / output, "-t", "inputs", "chrome", capture=True)
+    inputs = {os.path.normpath(os.path.join(output, line)) for line in listing.splitlines() if line}
+    overlay = repo / ENGINE / "Overlay"
+    missing = sorted(relative for path in overlay.rglob("*")
+                     if path.suffix in COMPILED and (relative := path.relative_to(overlay).as_posix()) not in inputs)
+    if missing:
+        raise ValueError("The browser target compiles none of these overlay sources; check the target that lists them: "
+                         + ", ".join(missing))
+
+
+def performance_configuration_matches(source, lock, sdk=None, cpu="arm64"):
+    def assignments(text):
+        values = {}
+        for line in text.splitlines():
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            match = re.fullmatch(r"\s*(\w+)\s*=\s*(.+?)\s*", line)
+            if not match:
+                raise ValueError("Unsupported GN argument expression")
+            values[match[1]] = json.loads(match[2])
+        return values
+
+    architecture = lock["architectures"][cpu]
+    try:
+        values = assignments((source / architecture["output"] / "args.gn").read_text())
+    except (ValueError, OSError):
+        return False
+    expected_flags = {"target_cpu": cpu, **lock["buildArguments"], **lock["performanceBuildArguments"]}
+    actual_flags = {name: value for name, value in values.items() if name not in ("mac_sdk_path", "pgo_data_path")}
+    if actual_flags != expected_flags:
+        return False
+    selected_sdk = values.get("mac_sdk_path", "")
+    if not selected_sdk.startswith("//"):
+        return False
+    sdk_path = (source / selected_sdk[2:]).resolve()
+    expected = lock["performanceInputs"]
+    if sdk is not None and sdk_path != sdk.resolve():
+        return False
+    if not (sdk_path / "SDKSettings.json").is_file() or read_json(sdk_path / "SDKSettings.json")["Version"] != expected["macSDKVersion"]:
+        return False
+    profile = Path(values.get("pgo_data_path", ""))
+    return (profile.is_file() and profile.name == architecture["pgoProfile"]
+            and sha256(profile) == architecture["pgoSHA256"]
+            and (source / architecture["pgoProfileFile"]).read_text().strip() == profile.name)
+
+
+def download_profile(root, inputs):
+    name = inputs["pgoProfile"]
+    if Path(name).name != name or not re.fullmatch(r"[A-Za-z0-9.-]+\.profdata", name):
+        raise ValueError("Invalid PGO profile name")
+    return fetch(f"https://storage.googleapis.com/chromium-optimization-profiles/pgo_profiles/{name}",
+                 root / "profiles" / name, inputs.get("pgoSHA256") or None)
+
+
+def noted_versions(text):
+    versions = set()
+    for prefix, last, more in NOTED_VERSIONS.findall(text):
+        versions |= {prefix + last} | {prefix + extra for extra in re.findall(r"\d+", more)}
+    return versions
+
+
+def release_notes(version, feed=None):
+    feed = release_feed() if feed is None else feed
+    try:
+        entries = feed["feed"]["entry"]
+    except (TypeError, KeyError):
+        return {"error": "Release notes unavailable"}
+    wanted = release_version(version)
+    best = None
+    for entry in entries:
+        title = entry["title"]["$t"]
+        if "Desktop" not in title or "Stable" not in title or "Extended" in title:
+            continue
+        text = html.unescape(re.sub(r"<[^>]+>", " ", entry["content"]["$t"]))
+        noted = [release_version(item) for item in noted_versions(text)]
+        eligible = [item for item in noted if item[0] == wanted[0] and item <= wanted]
+        if eligible and (best is None or max(eligible) > best[0]):
+            best = (max(eligible), title, entry["published"]["$t"], text)
+    if best is None:
+        return {"error": f"No release note covers {version}"}
+    noted, title, published, text = best
+    severities = {cve: severity for severity, cve in SEVERITY.findall(text)}
+    return {"notedVersion": ".".join(map(str, noted)), "exact": noted == wanted, "title": title, "published": published,
+            "earlyStable": "Early Stable" in title,
+            "securityFixes": len(set(re.findall(r"CVE-\d{4}-\d+", text))),
+            "critical": sum(1 for severity in severities.values() if severity == "Critical"),
+            "high": sum(1 for severity in severities.values() if severity == "High"),
+            "exploited": bool(re.search(r"exists in the wild", text))}

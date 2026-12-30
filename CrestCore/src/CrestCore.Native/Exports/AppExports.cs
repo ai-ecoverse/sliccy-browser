@@ -209,9 +209,13 @@ public static unsafe partial class Exports {
             WriteChanges(writer, crest.Send(Finished(ContractCodec.ReadIntent(reader), reader))));
 
     [UnmanagedCallersOnly(EntryPoint = "crest_app_query", CallConvs = [typeof(CallConvCdecl)])]
-    public static int AppQuery(ulong app, byte* query, nuint length, CrestBuffer* output) =>
-        Call(app, query, length, output, ContractCodec.MaximumQueryBytes, (crest, reader, writer) =>
-            ContractCodec.WriteAnswer(writer, crest, Finished(ContractCodec.ReadQuery(reader), reader)));
+    public static int AppQuery(ulong app, byte* query, nuint length, CrestBuffer* output) {
+        object? question = null;
+        return Call(app, query, length, output, ContractCodec.MaximumQueryBytes, (crest, reader, writer) => {
+            question = Finished(ContractCodec.ReadQuery(reader), reader);
+            ContractCodec.WriteAnswer(writer, crest, question);
+        }, () => (question as ILargeAnswerQuery)?.NoRoom);
+    }
 
     /// The address of the app's content filter slot, for an engine binding that
     /// checks each request itself with `crest_content_filter_slot_check`, which
@@ -291,17 +295,20 @@ public static unsafe partial class Exports {
     /// the encoded rejection with REJECTED. A message longer than its type's
     /// limit, which its leading tag names, is refused before it is read.
     private static int Call(ulong app, byte* input, nuint length, CrestBuffer* output, Func<int, int> maximumBytes,
-        Action<CrestApp, WireReader, WireWriter> run) {
+        Action<CrestApp, WireReader, WireWriter> run, Func<Rejection?>? noRoom = null) {
         if (output == null) return CoreStatus.InvalidArgument;
         *output = default;
         if (!Apps.TryGetValue(app, out var crest)) return CoreStatus.InvalidHandle;
-        return Run(input, length, output, maximumBytes, (reader, writer) => run(crest, reader, writer));
+        return Run(input, length, output, maximumBytes, (reader, writer) => run(crest, reader, writer), noRoom);
     }
 
     /// Decodes one message and runs it, as `Call` does, without an app. The
     /// core's copies of the message and its answer are cleared once the
-    /// caller holds the answer, since either may hold passwords.
-    private static int Run(byte* input, nuint length, CrestBuffer* output, Func<int, int> maximumBytes, Action<WireReader, WireWriter> run) {
+    /// caller holds the answer, since either may hold passwords. `noRoom` is
+    /// what a message whose answer the device has no memory for is refused
+    /// with; one without it stops the app, as any other fault does.
+    internal static int Run(byte* input, nuint length, CrestBuffer* output, Func<int, int> maximumBytes, Action<WireReader, WireWriter> run,
+        Func<Rejection?>? noRoom = null) {
         if (input == null && length != 0) return CoreStatus.InvalidArgument;
         int tag = WireReader.PeekTag(new ReadOnlySpan<byte>(input, (int)Math.Min(length, (nuint)WireReader.MaximumTagBytes)));
         if (length > (nuint)maximumBytes(tag)) return CoreStatus.LimitExceeded;
@@ -311,14 +318,13 @@ public static unsafe partial class Exports {
             var reader = new WireReader(message);
             try {
                 run(reader, writer);
+                *output = Allocate(writer.WrittenSpan);
+                return CoreStatus.Ok;
             } catch (Rejected rejected) {
-                var rejection = new WireWriter();
-                ContractCodec.WriteRejection(rejection, rejected.Rejection);
-                *output = Allocate(rejection.WrittenSpan);
-                return CoreStatus.Rejected;
+                return Refuse(rejected.Rejection, output);
+            } catch (OutOfMemoryException) when (noRoom?.Invoke() is { } refusal) {
+                return Refuse(refusal, output);
             }
-            *output = Allocate(writer.WrittenSpan);
-            return CoreStatus.Ok;
         } catch (WireFormatException) {
             return CoreStatus.InvalidMessage;
         } catch {
@@ -327,6 +333,13 @@ public static unsafe partial class Exports {
             Array.Clear(message);
             writer.Clear();
         }
+    }
+
+    private static int Refuse(Rejection rejection, CrestBuffer* output) {
+        var writer = new WireWriter();
+        ContractCodec.WriteRejection(writer, rejection);
+        *output = Allocate(writer.WrittenSpan);
+        return CoreStatus.Rejected;
     }
 
     private static void Wake(nint callback, nint context) => ((delegate* unmanaged[Cdecl]<nint, void>)callback)(context);

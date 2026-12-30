@@ -49,12 +49,12 @@ public sealed record SiteControlNavigation(SiteControlSpace? Space, SiteControlP
     #region Actions - Reading
 
     internal static (IReadOnlyList<SiteControlActionReading> TopActions, SiteControlNavigation Navigation) Read(
-        CrestApp app, Page page, SiteControlTarget target, CommandExecution run, bool showsExtensions, SiteBlockingReading? blocking, IReadOnlyList<PanelPermissionReading> permissions) {
+        CrestApp app, Page page, SiteControlTarget target, CommandPlace place, bool showsExtensions, SiteBlockingReading? blocking, IReadOnlyList<PanelPermissionReading> permissions) {
         var platform = app.Device.Platform;
         var top = app.Device.SiteControlTopActions.Actions;
-        var shortcuts = app.Device.Shortcuts(Engines.OfferedCommands(app.RegisteredEngines(), platform)).Bindings;
-        var offered = SiteControlAction.All.Where(action => action.IsOffered(platform, page.Engine.Supports))
-            .Select(action => ReadAction(action, run, shortcuts)).ToArray();
+        var shortcuts = app.Device.Shortcuts(Engines.OfferedCommands(app.RegisteredEngines(), app.Device)).Bindings;
+        var offered = SiteControlAction.All.Where(action => action.IsOffered(app, page))
+            .Select(action => ReadAction(action, place, shortcuts)).ToArray();
         var more = offered.Where(row => !top.Contains(row.Action)).ToArray();
         var editor = Sections(offered);
         var moreSections = Sections(more.Where(row => row.IsAvailable || !row.Action.ShowsOnlyWhenAvailable));
@@ -67,8 +67,8 @@ public sealed record SiteControlNavigation(SiteControlSpace? Space, SiteControlP
         var site = target.Origin is not null;
         double defaultZoom = app.Device.Pages.DefaultZoom;
         var zoom = page.SiteControlShowsError ? null : new SiteControlZoom(
-            PageZoomStep.Percent(run.CommandPage?.CurrentZoom(run, defaultZoom) ?? defaultZoom),
-            run.Allows(ShortcutCommand.ZoomOut), run.Allows(ShortcutCommand.ActualSize), run.Allows(ShortcutCommand.ZoomIn));
+            PageZoomStep.Percent(place.CommandPage?.CurrentZoom(app, defaultZoom) ?? defaultZoom),
+            place.Allows(BrowserCommand.ZoomOut), place.Allows(BrowserCommand.ActualSize), place.Allows(BrowserCommand.ZoomIn));
         var downloads = DownloadsFor(app, page, space);
         var host = target.Origin is { } origin ? SiteControlDisplayText.FromHost(origin.Host) : null;
         var rootPages = new List<SiteControlPageLink>();
@@ -84,16 +84,16 @@ public sealed record SiteControlNavigation(SiteControlSpace? Space, SiteControlP
             BlockingFor(app, page, target, blocking, offered),
             zoom, rootPages, downloads, actions);
         SiteControlActionReading[] topActions = page.SiteControlShowsError ? [] : top
-            .Select(action => ReadAction(action, run, shortcuts)).ToArray();
+            .Select(action => ReadAction(action, place, shortcuts)).ToArray();
         return (topActions, navigation);
     }
 
-    private static SiteControlActionReading ReadAction(SiteControlAction action, CommandExecution run,
+    private static SiteControlActionReading ReadAction(SiteControlAction action, CommandPlace place,
         IReadOnlyList<ShortcutBinding> shortcuts) {
-        bool on = action.OnWhileTabIs is { } placement && run.ShownTab?.Placement == placement;
+        bool on = action.OnWhileTabIs is { } placement && place.ShownTab?.Placement == placement;
         return new(action, (on ? action.OnTitle : null) ?? action.Title,
             (on ? action.OnShortTitle : null) ?? action.ShortTitle, (on ? action.OnSymbol : null) ?? action.Symbol,
-            run.Allows(action), on, shortcuts.FirstOrDefault(binding => binding.Command == action.Command)?.Keys);
+            place.Allows(action), on, shortcuts.FirstOrDefault(binding => binding.Command == action.Command)?.Keys);
     }
 
     private static IReadOnlyList<SiteControlActionSection> Sections(IEnumerable<SiteControlActionReading> rows) =>
@@ -101,13 +101,19 @@ public sealed record SiteControlNavigation(SiteControlSpace? Space, SiteControlP
             .Select(group => new SiteControlActionSection(group.Key, group.ToArray()))];
 
     private static string PermissionSummary(IReadOnlyList<PanelPermissionReading> permissions) {
-        var decided = permissions.Where(row => row.Selection is SiteControlDecisionTitle).ToArray();
-        var allowed = decided.Where(row => row.Selection is SiteControlDecisionTitle { Decision.Grants: true }).ToArray();
+        var decided = permissions.Where(row => SiteChoice(row) is not null).ToArray();
+        var allowed = decided.Where(row => SiteChoice(row) is { Grants: true }).ToArray();
         var counted = allowed.Length > 0 ? allowed : decided;
         if (counted.Length == 0) return SitePermissionDecision.Ask.Title;
         var label = allowed.Length > 0 ? SiteControlLabel.Allowed : SiteControlLabel.Blocked;
         return Format(label, counted.Length == 1 ? counted[0].Permission.Title : $"{counted.Length}");
     }
+
+    /// The site's own saved choice a permission row shows, ahead of the
+    /// details it names beside it; null while the site asks.
+    private static SitePermissionDecision? SiteChoice(PanelPermissionReading row) =>
+        (row.Selection is SettingsJoinedText { Parts: [var site, ..] } ? site : row.Selection) is SiteControlDecisionTitle title
+            ? title.Decision : null;
 
     /// Blocking on a site whose engine blocks: offered even where the Space
     /// blocks nothing, as the Mac's tile is, so its page still opens.

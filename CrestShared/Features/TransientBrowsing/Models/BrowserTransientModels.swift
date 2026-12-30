@@ -4,13 +4,11 @@ import SwiftUI
 /// The words one transient overlay uses for itself.
 ///
 /// The surface is one thing; what it is called is not. A macOS window calls it
-/// a Peek, an iPhone calls the same card a Quick Window when it was opened
-/// from a lookup, and help text mentioning a keyboard shortcut only belongs
-/// where there is a keyboard. So the strings arrive as input, written at the
-/// shell that knows which name applies, rather than being chosen here.
+/// a Peek, and an iPhone calls the same card a Quick Window when it was opened
+/// from a lookup. So the strings arrive as input, written at the shell that
+/// knows which name applies, rather than being chosen here.
 struct BrowserTransientOverlayVocabulary {
-    let closeAccessibilityLabel: LocalizedStringKey
-    let closeHelp: LocalizedStringKey
+    let closeAccessibilityLabel: LocalizedStringResource
 
     /// Shown while the page behind the card is still being built.
     let loadingTitle: LocalizedStringKey
@@ -27,7 +25,6 @@ struct BrowserTransientOverlayVocabulary {
     static var peek: Self {
         Self(
             closeAccessibilityLabel: "Close Peek",
-            closeHelp: "Close Peek (Esc or ⌘W)",
             loadingTitle: "Opening Peek…",
             releasedTitle: "Peek Released",
             releasedDescription: "Crest released this temporary page to reduce memory use.",
@@ -39,7 +36,6 @@ struct BrowserTransientOverlayVocabulary {
     static var quickWindow: Self {
         Self(
             closeAccessibilityLabel: "Close Quick Window",
-            closeHelp: "Close Quick Window (Esc or ⌘W)",
             loadingTitle: "Opening Quick Window…",
             releasedTitle: "Quick Window Released",
             releasedDescription: "Crest released this temporary page to reduce memory use.",

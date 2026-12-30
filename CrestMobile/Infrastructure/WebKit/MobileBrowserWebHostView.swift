@@ -10,6 +10,15 @@ import WebKit
 /// now shows. The newest claim shows the web view, and when the host showing
 /// it lets go, the web view returns to the newest host still asking for it, so
 /// it always ends up in whichever host survives.
+///
+/// Only a host in a window counts. The cover that shows a page on a folded
+/// iPhone Duo can outlive its dismissal out of sight, and still follow the
+/// browser: it claims every page shown from then on, often as the last.
+///
+/// A host only claims while SwiftUI updates it, and takes the web view in its
+/// own layout, later in the same frame. Taking it from another host ends the
+/// page's focus, and SwiftUI answers a change of focus by reading the window's
+/// layout: in the middle of an update that leaves the whole window blank.
 @MainActor
 final class MobileBrowserWebHostView: UIView {
     // MARK: - Static Variables
@@ -25,17 +34,29 @@ final class MobileBrowserWebHostView: UIView {
     private var viewport = MobileBrowserPageViewport.inline
     /// When this host claimed `hostedWebView`: the newest claim is the largest.
     private var claim = 0
-    /// Whether this host took its web view before SwiftUI gave it a size. The
-    /// web view keeps the size it had until the host has one, rather than
-    /// being laid out at none for a frame as it moves between hosts, which
-    /// shows its page narrower for a moment.
-    private var awaitsSize = false
+    /// Whether this host has yet to take the web view it claimed. It waits for
+    /// its first layout with a size, so the web view goes from one size to the
+    /// next, rather than being laid out at none for a frame, which shows its
+    /// page narrower for a moment.
+    private var awaitsWebView = false
+    /// Whether VoiceOver passes this host and its page by. WebKit's content
+    /// answers VoiceOver through the web view, which moves between hosts, so
+    /// whichever shows it says so for it.
+    var hidesFromAccessibility = false {
+        didSet {
+            accessibilityElementsHidden = hidesFromAccessibility
+            applyAccessibility()
+        }
+    }
+    /// The history swipe that moves the page in this host.
+    weak var historySwipe: MobileHistorySwipe?
 
     // MARK: - Actions - Hosting
 
-    /// Claims `webView` and shows it here. Asking again for the web view this
-    /// host already claimed changes nothing, even when a newer host took it
-    /// meanwhile: that host shows it until it lets go.
+    /// Claims `webView`, to show it here from this host's next layout. Asking
+    /// again for the web view this host already claimed changes nothing, even
+    /// when a newer host took it meanwhile: that host shows it until it lets
+    /// go.
     func attach(_ webView: WKWebView) {
         guard hostedWebView !== webView else { return }
         detach(stopsLoading: false)
@@ -43,12 +64,12 @@ final class MobileBrowserWebHostView: UIView {
         claim = Self.claimCount
         hostedWebView = webView
         Self.claimants.add(self)
-        show(webView)
+        awaitWebView()
     }
 
     /// Lets go of the web view this host claimed. When it was showing it, the
-    /// web view stops loading if `stopsLoading` asks, leaves, and moves to
-    /// the newest other host that still claims it.
+    /// web view stops loading if `stopsLoading` asks, and moves to the newest
+    /// other host that still claims it, or leaves when there is none.
     func detach(stopsLoading: Bool) {
         guard let hostedWebView else { return }
         Self.claimants.remove(self)
@@ -56,7 +77,7 @@ final class MobileBrowserWebHostView: UIView {
         if stopsLoading, showsHostedWebView {
             hostedWebView.stopLoading()
         }
-        if showsHostedWebView {
+        if !handOn(hostedWebView), showsHostedWebView {
             hostedWebView.obscuredContentInsets = .zero
             hostedWebView.setMinimumViewportInset(
                 .zero,
@@ -66,12 +87,42 @@ final class MobileBrowserWebHostView: UIView {
             hostedWebView.scrollView.verticalScrollIndicatorInsets = .zero
             hostedWebView.removeFromSuperview()
         }
+        awaitsWebView = false
         self.hostedWebView = nil
-        guard showsHostedWebView else { return }
-        Self.claimants.allObjects
-            .filter { $0.hostedWebView === hostedWebView }
-            .max { $0.claim < $1.claim }?
-            .show(hostedWebView)
+    }
+
+    /// Has the newest host still asking for `webView` take it, when this one
+    /// showed it or was about to. The heir takes it in its own layout, so this
+    /// host does not take it out while SwiftUI updates. Returns whether there
+    /// is an heir.
+    private func handOn(_ webView: WKWebView) -> Bool {
+        guard let heir = Self.newestClaimant(of: webView) else { return false }
+        if webView.superview === self || awaitsWebView, webView.superview !== heir { heir.awaitWebView() }
+        return true
+    }
+
+    /// The host that claimed `webView` last, of those in a window that have
+    /// not let it go.
+    private static func newestClaimant(of webView: WKWebView) -> MobileBrowserWebHostView? {
+        claimants.allObjects
+            .filter { $0.hostedWebView === webView && $0.window != nil }
+            .max { $0.claim < $1.claim }
+    }
+
+    /// Asks for a layout to take the claimed web view in.
+    private func awaitWebView() {
+        awaitsWebView = true
+        setNeedsLayout()
+    }
+
+    /// Takes the claimed web view once this host is in a window and has a
+    /// size, unless a newer host claimed it meanwhile, which hands it back when
+    /// it lets go.
+    private func takeAwaitedWebView() {
+        guard awaitsWebView, window != nil, !bounds.isEmpty, let hostedWebView else { return }
+        awaitsWebView = false
+        guard Self.newestClaimant(of: hostedWebView) === self else { return }
+        show(hostedWebView)
     }
 
     /// Puts `webView`, which this host claimed, on screen here. The web view
@@ -83,22 +134,33 @@ final class MobileBrowserWebHostView: UIView {
         webView.removeFromSuperview()
         webView.translatesAutoresizingMaskIntoConstraints = true
         webView.transform = .identity
-        if bounds.isEmpty {
-            awaitsSize = true
-            clipsToBounds = true
-        }
         addSubview(webView)
         applyViewportInsets()
+        applyAccessibility()
+    }
+
+    private func applyAccessibility() {
+        guard let hostedWebView, hostedWebView.superview === self else { return }
+        hostedWebView.accessibilityElementsHidden = hidesFromAccessibility
+    }
+
+    /// Asks for the claimed web view as this host comes into a window, and
+    /// hands it on as it leaves one.
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard let hostedWebView else { return }
+        if window == nil {
+            _ = handOn(hostedWebView)
+        } else if hostedWebView.superview !== self {
+            awaitWebView()
+        }
     }
 
     // MARK: - Actions - Layout
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        if awaitsSize, !bounds.isEmpty {
-            awaitsSize = false
-            clipsToBounds = false
-        }
+        takeAwaitedWebView()
         placeHostedWebView()
     }
 
@@ -113,7 +175,7 @@ final class MobileBrowserWebHostView: UIView {
     /// frame insets. It is placed by bounds and centre rather than frame, which
     /// stay true while a history swipe shifts the page aside.
     private func placeHostedWebView() {
-        guard let hostedWebView, hostedWebView.superview === self, !awaitsSize else { return }
+        guard let hostedWebView, hostedWebView.superview === self else { return }
         let frame = pageFrame
         hostedWebView.bounds = CGRect(
             origin: .zero,
@@ -147,6 +209,12 @@ final class MobileBrowserWebHostView: UIView {
 
     // MARK: - Actions - Viewport
 
+    /// Whether `viewport` moves the page under the side toolbar or back beside
+    /// it, the one change to its width a person watches happen.
+    func movesPageAcrossSideToolbar(for viewport: MobileBrowserPageViewport) -> Bool {
+        self.viewport.runsUnderSideToolbar != viewport.runsUnderSideToolbar
+    }
+
     func configureViewport(_ viewport: MobileBrowserPageViewport) {
         guard self.viewport != viewport else { return }
         self.viewport = viewport
@@ -161,10 +229,13 @@ final class MobileBrowserWebHostView: UIView {
         let overlayInsets = viewport.chromeOverlayInsets
         let viewportRange = viewport.viewportRangeInsets
         let scrollView = hostedWebView.scrollView
+        let restsAtTop =
+            !scrollView.isDragging && !scrollView.isDecelerating
+            && scrollView.contentOffset.y <= -scrollView.contentInset.top
 
         // Keep the WebKit surface full-height so ordinary scrolling content
-        // remains visible below Liquid Glass. The bottom-only content inset
-        // extends the terminal scroll range without changing the web view's
+        // remains visible below Liquid Glass. The content inset extends the
+        // scroll range past the bar's edge without changing the web view's
         // frame or the viewport range WebKit reports to fixed, sticky, svh,
         // and lvh layouts.
         placeHostedWebView()
@@ -174,7 +245,10 @@ final class MobileBrowserWebHostView: UIView {
         )
         hostedWebView.obscuredContentInsets = overlayInsets
         scrollView.contentInsetAdjustmentBehavior = .never
+        let topMoves = scrollView.contentInset.top != overlayInsets.top
         scrollView.contentInset = overlayInsets
         scrollView.verticalScrollIndicatorInsets = overlayInsets
+        // A page at its top stays there as the bar over it comes and goes.
+        if topMoves, restsAtTop { scrollView.contentOffset.y = -overlayInsets.top }
     }
 }

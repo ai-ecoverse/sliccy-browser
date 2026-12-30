@@ -94,8 +94,6 @@ enum BrowserSidebarPreviewFixture {
             residencyRevision: { 0 },
             selectPages: {},
             deactivatePagePresentation: {},
-            unloadPages: { _, _ in },
-            pullFavicon: { _, _ in nil },
             downloadCenter: downloadCenter
         )
     }
@@ -111,12 +109,8 @@ enum BrowserSidebarPreviewFixture {
             downloadCenter: downloadCenter,
             spaceAccess: spaceAccess,
             platformActions: BrowserSidebarUtilityPlatformActions(
-                downloadDestinations: [],
                 openHistoryEntry: { _, _ in },
-                selectRestoredTab: { _ in },
-                openFinishedDownload: { _, _ in },
-                cancelDownload: { _ in },
-                clearDownload: { _ in }
+                selectRestoredTab: { _ in }
             )
         )
     }
@@ -125,11 +119,9 @@ enum BrowserSidebarPreviewFixture {
     static func makeChromeActions() -> BrowserSidebarChromeActions {
         BrowserSidebarChromeActions(
             presentSpaceSettings: { _ in },
-            presentHistory: {},
+            presentHistory: { _ in },
             presentPasswords: {},
-            presentArchive: {},
-            presentDownloads: {},
-            createSpace: {}
+            presentNewSpace: { _ in }
         )
     }
 

@@ -24,6 +24,14 @@ enum BrowserSidebarReorderItem: Equatable, Sendable {
 
     var selection: BrowserCapturedSelection? { dragged.selection }
 
+    /// How many tabs a lift of several picked rows carries, or one for a row by
+    /// itself.
+    var carriedCount: Int {
+        let rows = selectionRowIDs.count
+        guard let selection, rows > 1 else { return 1 }
+        return max(rows, selection.ids.count)
+    }
+
     var selectionRowIDs: Set<BrowserSidebarReorderItemID> {
         guard let selection else { return [id] }
         let members = Dictionary(uniqueKeysWithValues: selection.members.map { ($0.id, $0) })
@@ -40,17 +48,6 @@ enum BrowserSidebarReorderItem: Equatable, Sendable {
             })
     }
 
-    var selectionHiddenRowIDs: Set<BrowserSidebarReorderItemID> {
-        guard let selection else { return [id] }
-        return selectionRowIDs.union(selection.folderIDs.map(Self.folderRowID))
-            .union(
-                selection.members.map { member in
-                    member.splitGroupID.map(BrowserSidebarReorderItemID.splitGroup) ?? .tab(member.id)
-                })
-    }
-
-    private static func folderRowID(_ id: UUID) -> BrowserSidebarReorderItemID { .folder(id) }
-
     var spaceAssignment: BrowserSpaceRuntimeAssignment { dragged.spaceAssignment }
 
     /// The tabs and folders lifting the row alone picks: a tab, every member
@@ -61,14 +58,8 @@ enum BrowserSidebarReorderItem: Equatable, Sendable {
     /// the first member of a split, or the folder.
     var firstSelectionID: BrowserSelectionItemID? { dragged.firstSelectionID }
 
-    /// Whether the lift's art takes the shape of where it would land. A tab
-    /// morphs between its row, the pinned tile and the page card; a folder or
-    /// a split keeps its own art.
-    var morphsIntoTarget: Bool { dragged.morphsIntoTarget }
-
-    /// Whether a collapsed folder's header lights up the way a row does when
-    /// this lift would land inside it.
-    var showsFolderDropHighlight: Bool { dragged.showsFolderDropHighlight }
+    /// The row as the core carries it.
+    var carried: CarriedItem { dragged.carried }
 
     /// Whether a folder's header wears an outline around the whole row when
     /// this lift would land inside it.
@@ -100,41 +91,6 @@ enum BrowserSidebarReorderItem: Equatable, Sendable {
     ) -> Bool {
         dragged.stands(in: space, section: section, parentItemID: parentItemID)
     }
-
-    // MARK: - Actions - Targets
-
-    /// Whether a section will take this item at all. Tabs and folders each
-    /// reorder only among their own kind, so a folder dragged over the pinned
-    /// grid resolves to no target rather than a nonsensical one.
-    ///
-    /// A split group is a run of tabs and reorders among tabs, but pinned tabs
-    /// cannot be members, so the pinned grid refuses it the same way it refuses
-    /// a folder.
-    func isAccepted(by section: BrowserSidebarReorderSection) -> Bool {
-        if let selection {
-            return section.isTabs || selection.hasFolders
-        }
-        return dragged.isAcceptedAlone(by: section)
-    }
-
-    /// Whether dropping the item on the open tab `tabID` may make a folder
-    /// around it: the tab is not one the item carries.
-    func foldsAround(_ tabID: UUID) -> Bool {
-        if let selection { return !selection.ids.contains(tabID) }
-        return dragged.foldsAroundAlone(tabID)
-    }
-
-    /// Whether the item may join the cards the content area for `assignment`
-    /// shows. Only a tab becomes a card. A folder has no page to show, and
-    /// dragging a whole group into the content area — which would have to
-    /// mean "present these four instead of those" — is not a gesture this
-    /// release defines. A split joins the cards on show as one block, as a
-    /// selection of it does. Splits never span Spaces, so a lift from
-    /// elsewhere is refused here rather than relocated first.
-    func joinsCards(shownIn assignment: BrowserSpaceRuntimeAssignment) -> Bool {
-        if selection != nil { return spaceAssignment == assignment }
-        return dragged.joinsCardsAlone(shownIn: assignment)
-    }
 }
 
 /// Identity for a reorderable row, so one registry can hold tabs, folders, and
@@ -144,7 +100,23 @@ enum BrowserSidebarReorderItemID: Hashable, Sendable {
     case folder(UUID)
     case splitGroup(UUID)
 
+    // MARK: - Initializers
+
+    /// The row the core names `key`.
+    init(_ key: CarryRowId) {
+        self = key.kind.opensList ? .folder(key.id) : key.kind.groupsTabs ? .splitGroup(key.id) : .tab(key.id)
+    }
+
     // MARK: - Variables
+
+    /// The row as the core names it.
+    var key: CarryRowId {
+        switch self {
+        case .tab(let id): CarryRowId(kind: .tab, id: id)
+        case .folder(let id): CarryRowId(kind: .folder, id: id)
+        case .splitGroup(let id): CarryRowId(kind: .split, id: id)
+        }
+    }
 
     var folderID: UUID? {
         guard case .folder(let id) = self else { return nil }

@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record IdentifyAgent(Guid SessionId, string? Name, BrandColor? Color) : AgentIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         var color = Color is { } given
             ? new BrandColor(Math.Clamp(given.Red, 0, 1), Math.Clamp(given.Green, 0, 1), Math.Clamp(given.Blue, 0, 1))
             : null;

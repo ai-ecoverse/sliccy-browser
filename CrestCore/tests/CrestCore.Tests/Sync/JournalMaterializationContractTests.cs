@@ -5,13 +5,16 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// What a device's session becomes from its journal's records: every synced
 /// value arrives in its own Space, splits and folders keep their order and
 /// shape, a live tab outlasts an archive that is only an audit, and what only
 /// this device keeps stays as it is.
-public sealed partial class BrowserContractsTests {
+public sealed class JournalMaterializationContractTests {
     #region Actions - Tests
 
     [Fact]
@@ -245,9 +248,6 @@ public sealed partial class BrowserContractsTests {
     #endregion
 
     #region Actions - Fixtures
-
-    /// The split a tab or tab record names, or null.
-    private static Guid? SplitOf(JsonNode tab) => StoredSessionCodec.OptionalIdentity(tab["splitGroupID"]);
 
     /// What `local` becomes once the cloud holds its tab and a cleanup archive
     /// of it made `archivedAt` seconds after 1970, written after the tab.

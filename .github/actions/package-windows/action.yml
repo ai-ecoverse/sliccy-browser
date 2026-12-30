@@ -19,13 +19,9 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+    - uses: ./.github/actions/setup-mise
       with:
-        global-json-file: CrestCore/global.json
-
-    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-      with:
-        node-version: 24
+        tools: dotnet node python
 
     - name: Ensure Inno Setup
       shell: pwsh
@@ -50,9 +46,9 @@ runs:
         set -euo pipefail
         engine_root="$(cygpath -u "$RUNNER_TEMP")/crest-windows/engine"
         mkdir -p "$engine_root"
-        python Scripts/control-plane/chromium_artifact.py --require --host win-x64
-        tag="$(python Scripts/control-plane/chromium_engine.py tag --host win-x64)"
-        asset="$(python Scripts/control-plane/chromium_engine.py asset --host win-x64)"
+        python .config/mise/tasks/engine/status.py --require --host win-x64
+        tag="$(python .config/mise/tasks/engine/key.py tag --host win-x64)"
+        asset="$(python .config/mise/tasks/engine/key.py asset --host win-x64)"
         if ! gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
             --pattern "$asset" --pattern "${asset}.sha256" --dir "$engine_root"; then
           echo "No Windows Chromium engine is published for this branch's engine sources ($tag)." >&2
@@ -67,9 +63,12 @@ runs:
     - name: Publish the Native AOT core
       shell: pwsh
       working-directory: CrestCore
+      env:
+        # The content filter's download checks its attestation.
+        GH_TOKEN: ${{ github.token }}
       run: |
         $env:Path += ";${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
-        dotnet publish src/CrestCore.Native -c Release -r win-x64 -o "$env:RUNNER_TEMP/crest-windows/core"
+        dotnet publish src/CrestCore.Native -c Release -r win-x64 -p:CrestPython=python -o "$env:RUNNER_TEMP/crest-windows/core"
 
     - name: Build the interface
       shell: bash
@@ -130,7 +129,7 @@ runs:
         else
           echo "::warning::Setup is unsigned; Windows SmartScreen warns before it runs."
         fi
-        python Scripts/package-windows.py "${arguments[@]}"
+        python .config/mise/tasks/package/windows.py "${arguments[@]}"
         (cd "$root/out" && sha256sum "$name.exe" > "Checksum-${RELEASE_ASSET_BASE}-windows-x64.exe.sha256")
 
     - name: Remove the signing key
@@ -146,4 +145,4 @@ runs:
         $installer = "$env:RUNNER_TEMP/crest-windows/out/Installer-$env:ASSET_BASE-windows-x64.exe"
         $setup = Start-Process $installer -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -PassThru -Wait
         if ($setup.ExitCode -ne 0) { throw "Setup failed with exit code $($setup.ExitCode)" }
-        node Scripts/smoke-windows.mjs
+        node .github/actions/package-windows/smoke.mjs

@@ -2,10 +2,10 @@ namespace CrestCore.Contracts;
 
 /// Whether the surfaces drawn in the device's material, and the text on them,
 /// read light or dark: as their Space reads, always light, always dark, or as
-/// the window does, as the Mac's `CrestSurfaceTone`. Each platform works the
-/// scheme out from its own, through the generated visitor. The device store
-/// spells a tone as its `Name`, so a name never changes, and a tone travels as
-/// its index in `All`, so `All` is append-only.
+/// the window does. Each platform works the scheme out from its own, through
+/// the generated visitor. The device store spells a tone as its `Name`, so a
+/// name never changes, and a tone travels as its index in `All`, so `All` is
+/// append-only.
 [HasVisitor]
 public sealed class SurfaceTone {
     #region Static Variables

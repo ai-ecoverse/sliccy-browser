@@ -9,14 +9,22 @@
     /**
      * BrowserSpaceIdentityIcon: the crest, or the symbol at 56% of the icon in
      * the middle of the Accent, or the emoji at 68%, in the colors the core
-     * draws the look in (`paint`).
+     * draws the look in (`paint`). On the Space's own color the symbol takes the
+     * color of the text beside it instead (`takesTextColor`).
      */
     let {
         symbol,
         branding,
         paint,
         size,
-    }: { symbol: string; branding: SpaceBranding; paint: SpacePaint; size: number } = $props();
+        takesTextColor = false,
+    }: {
+        symbol: string;
+        branding: SpaceBranding;
+        paint: SpacePaint;
+        size: number;
+        takesTextColor?: boolean;
+    } = $props();
 
     const emoji = $derived(EmojiIcon.emojiOf(symbol));
     const accent = $derived(paint.wells[SpaceWell.accent.slot]);
@@ -39,7 +47,7 @@
         class="space-identity-symbol"
         style:width="{size}px"
         style:height="{size}px"
-        style:color={BrandColorStyle.css(accent.middle)}
+        style:color={takesTextColor ? undefined : BrandColorStyle.css(accent.middle)}
     >
         <SymbolIcon name={symbol} size={size * 0.56} strokeWidth={2.25} />
     </span>

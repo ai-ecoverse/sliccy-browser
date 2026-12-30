@@ -13,7 +13,7 @@ interface MaterialSpace {
 
 // #endregion
 
-/** Reads the Mac's CrestSurfaceMaterial and CrestSurfaceTone for the desktop window. */
+/** Reads the core's SurfaceMaterial and SurfaceTone, as the Mac does, for the desktop window. */
 export class WindowMaterial {
     // #region Variables
 

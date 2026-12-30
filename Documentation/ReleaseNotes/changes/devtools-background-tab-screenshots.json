@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "devtools-background-tab-screenshots",
+      "category": "fixed",
+      "message": "On the Mac, tools driving Crest through its DevTools protocol can take screenshots of tabs no window has shown yet, such as ones they opened in the background, and those tabs lay out at the window's size.",
+      "platforms": ["mac"]
+    }
+  ]
+}

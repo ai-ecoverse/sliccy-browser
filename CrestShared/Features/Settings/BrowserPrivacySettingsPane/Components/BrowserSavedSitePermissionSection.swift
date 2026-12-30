@@ -22,6 +22,7 @@ struct BrowserSavedSitePermissionSection: View {
                     Button("Reset All…", role: .destructive, action: resetAll)
                         .accessibilityHint("Restores each site's default permission behavior")
                 }
+                .crestFormRowButtons()
             }
         }
     }

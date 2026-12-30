@@ -103,6 +103,13 @@ export class SoftwareUpdates {
             progress: phase.progress,
             hidden: this.widgetHidden,
             canSkip: phase.offerChannel !== null,
+            canDownload: phase.offerChannel !== null,
+            canCancel: false,
+            canRestart: false,
+            canRetry: false,
+            isInformationOnly: false,
+            informationUrl: null,
+            isTest: false,
         };
     }
     /** The reactive copy of the automatic-check preference. */

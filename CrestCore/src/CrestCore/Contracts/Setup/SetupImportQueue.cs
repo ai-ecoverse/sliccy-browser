@@ -9,9 +9,5 @@ public sealed record SetupImportQueue(IReadOnlyList<ImportSource> Sources, int I
     [Resolved]
     public ImportSource? Current => Index >= 0 && Index < Sources.Count ? Sources[Index] : null;
 
-    /// Whether another browser follows the one setup is on.
-    [Resolved]
-    public bool HasMoreAfterCurrent => Index + 1 < Sources.Count;
-
     #endregion
 }

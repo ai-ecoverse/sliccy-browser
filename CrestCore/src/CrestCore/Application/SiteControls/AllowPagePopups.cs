@@ -14,7 +14,7 @@ public sealed record AllowPagePopups(SiteControlTarget Target) : SiteControlsInt
             Permission: SitePermission.Popups, Detail: null));
         if (current.Decision.Grants) throw new Rejected(new UnknownPage(page.Id));
         app.Device.Handle(new DecideSitePermission(SpaceId: page.SpaceId, Origin: origin, Permission: SitePermission.Popups,
-            Detail: null, Decision: SitePermissionDecision.GrantPersistently), app.DeviceTurn(changes));
+            Detail: null, Decision: SitePermissionDecision.GrantPersistently), new CoreTurn(app, changes));
     }
 
     #endregion

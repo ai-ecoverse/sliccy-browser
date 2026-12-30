@@ -90,7 +90,7 @@
     }
 
     .extension-copy::backdrop {
-        background: rgb(0 0 0 / 0.55);
+        background: rgb(0 0 0 / var(--crest-opacity-sheet-scrim));
     }
 
     .extension-spaces {

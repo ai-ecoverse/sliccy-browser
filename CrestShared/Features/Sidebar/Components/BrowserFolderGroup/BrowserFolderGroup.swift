@@ -20,8 +20,7 @@ import SwiftUI
 ///
 /// A folder far down a folder that has just opened draws its header at once
 /// and what it holds a moment later, once the opening has run, so the rows
-/// that show come first. VoiceOver and Switch Control get everything at once,
-/// as does a folder drawn again after a block stood in for it.
+/// that show come first. VoiceOver and Switch Control get everything at once.
 struct BrowserFolderGroup: View {
     // MARK: - Variables
 
@@ -34,12 +33,19 @@ struct BrowserFolderGroup: View {
     /// The tabs a collapsed folder around this one keeps on screen, which this
     /// folder shows the way to in place of its contents.
     var inheritedKeptTabIDs: Set<UUID>? = nil
+    /// Whether the folder draws only the name and menu that stand over it
+    /// while it is open over its list.
+    private let headsOpenGroup: Bool
 
     @Environment(\.sidebarSpacePresentation) private var spacePresentation
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverEnabled
     @Environment(\.accessibilitySwitchControlEnabled) private var isSwitchControlEnabled
-    @Environment(\.sidebarFolderIsDrawnAgain) private var isDrawnAgain
+    @Environment(\.sidebarListClipsFolders) private var listClipsFolders
+    /// The card the folder draws itself as, where its list stands its tabs as
+    /// cards. What it holds then shows only as the card opens.
+    @Environment(\.browserTabCard) private var card
+    @Environment(\.browserOpenTabsCards) private var openTabsCards
     /// Whether the folder still holds back what it holds, which it does only
     /// from when it is first drawn until its turn comes.
     @State private var holdsContents: Bool
@@ -60,11 +66,11 @@ struct BrowserFolderGroup: View {
 
     /// Whether what the folder holds waits for its turn now.
     private var isHoldingContents: Bool {
-        holdsContents && !isReceivingLanding && !isDrawnAgain && !isVoiceOverEnabled && !isSwitchControlEnabled
+        holdsContents && !isReceivingLanding && !isVoiceOverEnabled && !isSwitchControlEnabled
     }
 
     private var isReceivingLanding: Bool {
-        sidebarInteraction.sidebarReorderState.holdsLandingHeight(
+        sidebarInteraction.sidebarReorderState.landing.holdsHeight(
             for: BrowserFolderRuntimeAssignment(
                 folderID: folder.id, spaceID: context.space.id, profileID: context.space.profileID)
         )
@@ -111,7 +117,7 @@ struct BrowserFolderGroup: View {
             collapsedTabVisibility: Binding(
                 get: { collapsedTabVisibility }, set: { collapsedTabVisibility = $0 }),
             folderColor: folderColorBinding,
-            beginCreatingChild: beginCreatingChild,
+            nameNestedFolder: nameNestedFolder,
             beginRenaming: beginRenaming,
             toggleExpansion: toggleExpansion,
             closeAllTabs: closeAllTabs,
@@ -125,15 +131,17 @@ struct BrowserFolderGroup: View {
     // MARK: - Initializers
 
     /// A folder that `defersContents` holds back what it holds when it is
-    /// first drawn, as one far down a list that has just opened does.
+    /// first drawn, as one far down a list that has just opened does. One that
+    /// `headsOpenGroup` draws only the name and menu over its open panel.
     init(
         folder: FolderStateModel, depth: Int, context: BrowserSidebarListContext,
-        inheritedKeptTabIDs: Set<UUID>? = nil, defersContents: Bool = false
+        inheritedKeptTabIDs: Set<UUID>? = nil, defersContents: Bool = false, headsOpenGroup: Bool = false
     ) {
         self.folder = folder
         self.depth = depth
         self.context = context
         self.inheritedKeptTabIDs = inheritedKeptTabIDs
+        self.headsOpenGroup = headsOpenGroup
         _holdsContents = State(initialValue: defersContents)
     }
 
@@ -142,45 +150,16 @@ struct BrowserFolderGroup: View {
     var body: some View {
         let configuration = self.configuration
         let interaction = self.interaction
-        let showsAllContents = configuration.showsAllContents
-        let keptTabIDs = configuration.keptTabIDs(for: collapsedTabVisibility)
-        VStack(spacing: 0) {
-            BrowserFolderGroupSurface(configuration: configuration, interaction: interaction)
-            if showsAllContents ? !isHoldingContents : !keptTabIDs.isEmpty {
-                // One list for both: closing keeps the rows of the tabs it
-                // keeps, which move up as the rest go, rather than drawing
-                // them again apart from the folder's own.
-                folderContents(configuration: configuration, keptTabIDs: showsAllContents ? nil : keptTabIDs)
-                    .transition(
-                        .modifier(
-                            active: BrowserFolderContentsReveal(progress: 0),
-                            identity: BrowserFolderContentsReveal(progress: 1)))
+        Group {
+            if headsOpenGroup {
+                BrowserOpenGroupHeading(configuration: configuration, interaction: interaction)
+            } else if card != nil {
+                tabCard(configuration: configuration, interaction: interaction)
+            } else {
+                section(configuration: configuration, interaction: interaction)
             }
         }
         .environment(\.browserInteractionCapabilities, context.capabilities)
-        .modifier(
-            BrowserFolderSectionSurface(
-                color: folder.displayColor,
-                kind: folder.kind,
-                intensity: configuration.displayBranding?.folderColorIntensity ?? 0,
-                textColorMode: configuration.displayBranding?.shownTextColorMode ?? .automatic,
-                depth: depth,
-                isSelected: BrowserSidebarSelection.showsSelected(.folder(folder.id), in: context),
-                folderID: folder.id, reorder: sidebarInteraction.sidebarReorderState)
-        )
-        .modifier(BrowserFolderReorderContainer(configuration: configuration))
-        .browserSidebarReorderZone(
-            .section(.tabs(placement: folder.location, folderID: folder.id)),
-            state: sidebarInteraction.sidebarReorderState
-        )
-        .browserSidebarReorderZone(
-            .folder(folder.id),
-            state: sidebarInteraction.sidebarReorderState,
-            isActive: !showsAllContents
-        )
-        .modifier(
-            BrowserFolderReorderReservation(configuration: configuration)
-        )
         .onChange(of: configuration.folderRuntimeAssignment) { _, _ in
             clearUnavailableDeferredActions()
         }
@@ -194,7 +173,6 @@ struct BrowserFolderGroup: View {
                 cancel: clearUnavailableDeferredActions
             )
         )
-        .keepsSidebarFolderDrawn(hasPendingActions || isHoldingContents)
         .task { await releaseContents() }
         // Opened inside a closed folder only lasts while that folder stays
         // closed around it, including when the folder draws itself again
@@ -202,7 +180,76 @@ struct BrowserFolderGroup: View {
         .onChange(of: inheritedKeptTabIDs == nil, initial: true) { _, drawsItself in
             if drawsItself { collapsedTabVisibility.closedFolderAroundOpened() }
         }
-        .padding(.vertical, BrowserSidebarMetrics.containerSpacing)
+        .padding(.vertical, card == nil && !headsOpenGroup ? BrowserSidebarMetrics.containerSpacing : 0)
+    }
+
+    /// The folder as one card among the open tabs' cards. A drop on it goes
+    /// into the folder, as on the title of a closed one.
+    private func tabCard(
+        configuration: BrowserFolderGroupConfiguration, interaction: BrowserFolderGroupInteractionContext
+    ) -> some View {
+        BrowserFolderGroupSurface(configuration: configuration, interaction: interaction)
+            .browserSidebarReorderZone(
+                .folder(folder.id),
+                state: sidebarInteraction.sidebarReorderState,
+                // A grid of cards tells the edges of a card from its middle
+                // itself, and takes a drag into the group by the middle.
+                isActive: openTabsCards?.carry.holdsCards != true
+            )
+            .modifier(BrowserFolderReorderContainer(configuration: configuration))
+    }
+
+    /// The folder as a section of the list: its header, and the rows it holds
+    /// while it is open.
+    private func section(
+        configuration: BrowserFolderGroupConfiguration, interaction: BrowserFolderGroupInteractionContext
+    ) -> some View {
+        let showsAllContents = configuration.showsAllContents
+        let keptTabIDs = configuration.keptTabIDs(for: collapsedTabVisibility)
+        let clips = !listClipsFolders || depth > 0
+        return VStack(spacing: 0) {
+            BrowserFolderGroupSurface(configuration: configuration, interaction: interaction)
+                // Only the title of a closed folder, out to the edges of its
+                // surface, takes a drop inside it: the tabs it keeps below
+                // make room for one between them.
+                .padding(.top, BrowserSidebarMetrics.containerPadding)
+                .padding(.bottom, BrowserSidebarMetrics.containerBottomPadding)
+                .browserSidebarReorderZone(
+                    .folder(folder.id),
+                    state: sidebarInteraction.sidebarReorderState,
+                    isActive: !showsAllContents
+                )
+                .padding(.top, -BrowserSidebarMetrics.containerPadding)
+                .padding(.bottom, -BrowserSidebarMetrics.containerBottomPadding)
+            if showsAllContents ? !isHoldingContents : !keptTabIDs.isEmpty {
+                // One list for both: closing keeps the rows of the tabs it
+                // keeps, which move up as the rest go, rather than drawing
+                // them again apart from the folder's own.
+                folderContents(configuration: configuration, keptTabIDs: showsAllContents ? nil : keptTabIDs)
+                    .transition(
+                        .modifier(
+                            active: BrowserFolderContentsReveal(progress: 0, clips: clips),
+                            identity: BrowserFolderContentsReveal(progress: 1, clips: clips)))
+            }
+        }
+        .modifier(
+            BrowserFolderSectionSurface(
+                color: folder.displayColor,
+                kind: folder.kind,
+                intensity: configuration.displayBranding?.folderColorIntensity ?? 0,
+                textColorMode: configuration.displayBranding?.textColorMode ?? .automatic,
+                depth: depth,
+                isSelected: BrowserSidebarSelection.showsSelected(.folder(folder.id), in: context),
+                folderID: folder.id, reorder: sidebarInteraction.sidebarReorderState)
+        )
+        .modifier(BrowserFolderReorderContainer(configuration: configuration))
+        .browserSidebarReorderZone(
+            .section(.tabs(placement: folder.location, folderID: folder.id)),
+            state: sidebarInteraction.sidebarReorderState
+        )
+        .modifier(
+            BrowserFolderReorderReservation(configuration: configuration)
+        )
     }
 
     /// Whether a rename, an icon or colour choice, or a deletion is under way,
@@ -232,9 +279,6 @@ struct BrowserFolderGroup: View {
         // Rows come and go in place as the folder closes around the tabs it
         // keeps and opens again, rather than sliding up through its title.
         .environment(\.sidebarFolderRowTransition, .opacity)
-        // The folders inside have blocks of their own, which say for each
-        // one whether it is drawn again.
-        .environment(\.sidebarFolderIsDrawnAgain, false)
     }
 
     /// Draws what the folder holds once its turn comes, after the opening it
@@ -256,38 +300,17 @@ struct BrowserFolderGroup: View {
 
     // MARK: - Actions - Organization
 
-    private func beginCreatingChild() {
+    private func nameNestedFolder(_ childID: UUID) {
         guard configuration.isCurrentAndUnlocked else { return }
-        guard
-            let childID = context.browser.addFolder(
-                parentID: folder.id,
-                matching: configuration.assignment
-            )
-        else {
-            return
+        if inheritedKeptTabIDs != nil {
+            context.browser.expandFolders(around: folder.id, matching: configuration.assignment)
         }
-        if inheritedKeptTabIDs != nil { expandFoldersAround() }
         isExpanded.wrappedValue = true
         sidebarInteraction.editingFolderRequest = BrowserFolderRuntimeAssignment(
             folderID: childID,
             spaceID: configuration.spaceID,
             profileID: configuration.profileID
         )
-    }
-
-    /// Opens every collapsed folder that holds this one. A folder drawn on a
-    /// collapsed folder's way to its kept tabs shows only that way, so a child
-    /// made here would stay hidden, and its title could never start editing,
-    /// until the folders around it open.
-    private func expandFoldersAround() {
-        var parentID = folder.parentID
-        var visited: Set<UUID> = []
-        while let id = parentID, visited.insert(id).inserted, let parent = context.space.folders.model(id) {
-            if parent.isCollapsed {
-                context.browser.setFolderCollapsed(id, matching: configuration.assignment, isCollapsed: false)
-            }
-            parentID = parent.parentID
-        }
     }
 
     private func beginRenaming() {
@@ -316,20 +339,22 @@ struct BrowserFolderGroup: View {
         }
     }
 
-    /// Closes what the folder holds to close, then closes the folder: a
-    /// saved folder's loaded tabs unload as their rows' unload control does,
-    /// and stay saved, and a group's or an open folder's tabs close together,
-    /// as a selection of them does.
+    /// Closes what the folder holds to close. A saved folder closes, and its
+    /// loaded tabs unload as their rows' unload control does, and stay saved.
+    /// A group's or an open folder's tabs are archived together, as the
+    /// folder's menu does, and it stays open meanwhile, so that Undo brings it
+    /// back open.
     private func closeAllTabs() {
         guard configuration.isCurrentAndUnlocked, configuration.hasTabsToClose else { return }
-        if configuration.isShownOpen { toggleExpansion() }
         if folder.location.isDurable {
+            if configuration.isShownOpen { toggleExpansion() }
             context.unload(configuration.loadedFolderTabIDs)
-        } else if let request = BrowserSidebarSelection.capture(
-            configuration.folderTabIDs.map { .tab($0) }, in: context.browser)
-        {
-            _ = BrowserTabBatchActions(browser: context.browser, spaceAccess: context.spaceAccess)
-                .perform(context.browser.closing(request), for: request)
+        } else {
+            let row = FolderMenuChoice(
+                workspaceID: context.browser.family.workspaceID, spaceID: context.space.id, folderID: folder.id,
+                action: .archiveTabs)
+            context.browser.choose(
+                .folderMenuChoice(row), matching: BrowserSpaceRuntimeAssignment(space: context.space))
         }
     }
 
@@ -477,7 +502,7 @@ extension BrowserFolderGroup: @MainActor Equatable {
     /// as SwiftUI compares a view's inputs: a list that redraws leaves them be.
     static func == (lhs: BrowserFolderGroup, rhs: BrowserFolderGroup) -> Bool {
         lhs.folder === rhs.folder && lhs.depth == rhs.depth && lhs.context == rhs.context
-            && lhs.inheritedKeptTabIDs == rhs.inheritedKeptTabIDs
+            && lhs.inheritedKeptTabIDs == rhs.inheritedKeptTabIDs && lhs.headsOpenGroup == rhs.headsOpenGroup
     }
 }
 
@@ -556,16 +581,22 @@ private struct BrowserFolderReorderContainer: ViewModifier {
 /// them, and covers them again from the bottom up as they close, so nothing
 /// below slides across contents still appearing. However deep the contents
 /// go, they arrive as one piece, the way a folder of tabs alone does.
+///
+/// In a list that hides a folder's contents itself as the rows below glide,
+/// the reveal shows all of them while it runs, so it keeps them on screen
+/// until they have closed.
 private struct BrowserFolderContentsReveal: ViewModifier {
     /// How much of the contents shows, from the top.
     let progress: CGFloat
+    /// Whether the reveal hides what has not come in yet.
+    let clips: Bool
 
     /// A clip leaves hit testing alone, so contents on their way out stop
     /// taking clicks as they start to close, and a click lands on the row
     /// that is sliding up over them.
     func body(content: Content) -> some View {
         content
-            .clipShape(BrowserFolderRevealShape(progress: progress))
+            .clipShape(BrowserFolderRevealShape(progress: progress, clips: clips))
             .allowsHitTesting(progress >= 1)
     }
 }
@@ -576,6 +607,9 @@ private struct BrowserFolderContentsReveal: ViewModifier {
 /// bottom edge is the top of the row below.
 private struct BrowserFolderRevealShape: Shape {
     var progress: CGFloat
+    /// Whether the shape hides what has not come in yet, or shows it all as
+    /// it runs.
+    let clips: Bool
 
     var animatableData: CGFloat {
         get { progress }
@@ -584,7 +618,8 @@ private struct BrowserFolderRevealShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         let glow = BrowserTabSelectionGlow.outset
-        let bottom = rect.minY + rect.height * progress + (progress >= 1 ? glow : 0)
+        let shown = clips ? progress : 1
+        let bottom = rect.minY + rect.height * shown + (shown >= 1 ? glow : 0)
         return Path(
             CGRect(
                 x: rect.minX - glow, y: rect.minY - glow, width: rect.width + glow * 2,

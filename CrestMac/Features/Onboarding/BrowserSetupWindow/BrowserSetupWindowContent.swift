@@ -80,10 +80,10 @@ struct BrowserSetupWindowContent: View {
             live.show(session.seed, images: session.images, spaceID: shownSpaceID)
         }
         .onChange(of: shownSpaceID) { _, spaceID in live.show(spaceID) }
-        // Crest opens on the guide once setup finishes, so the preview shows
-        // it too as setup fades into Crest.
+        // Crest opens on SLICC once setup finishes, so the preview shows it
+        // too as setup fades into Crest.
         .onChange(of: isTakingOver) { _, isTakingOver in
-            if isTakingOver { live.showGettingStarted() }
+            if isTakingOver { live.showSlicc() }
         }
         .onDisappear {
             flow.cancelOperations()
@@ -110,11 +110,11 @@ struct BrowserSetupWindowContent: View {
                     close: close,
                     startBrowsing: { move in
                         let edits = live.edits
-                        live.showGettingStarted()
+                        live.showSlicc()
                         startBrowsing(move, edits)
                     },
                     openCrest: {
-                        live.showGettingStarted()
+                        live.showSlicc()
                         openCrest()
                     },
                     setUpWithoutCloud: cloudWait.setUpWithoutCloud)

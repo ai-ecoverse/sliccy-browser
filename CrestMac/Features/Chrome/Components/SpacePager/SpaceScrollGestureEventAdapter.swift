@@ -6,10 +6,6 @@ import SwiftUI
 final class SpaceScrollGestureEventAdapter {
     private var recognizer = SpaceScrollGestureRecognizer()
 
-    func reset() {
-        recognizer.reset()
-    }
-
     func cancelCurrentGesture() {
         recognizer.cancelCurrentGesture()
     }

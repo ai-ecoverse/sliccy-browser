@@ -28,6 +28,17 @@ extension BrowserStore {
         return unlockedSpace(matching: assignment, accessController: accessController)
     }
 
+    /// The Space a sidebar action names, while this window lays its sidebar out
+    /// for a person to work in and it is unlocked: the one the window shows,
+    /// or any while the Space manager shows; see `presentsSpace`.
+    func presentedUnlockedSpace(
+        matching assignment: BrowserSpaceRuntimeAssignment,
+        accessController: BrowserSpaceAccessController
+    ) -> SpaceModel? {
+        guard presentsSpace(assignment.spaceID) else { return nil }
+        return unlockedSpace(matching: assignment, accessController: accessController)
+    }
+
     func showsSelectedSpaceActions(accessController: BrowserSpaceAccessController) -> Bool {
         guard let space = shownSpace else { return false }
         return !accessController.isLocked(space)
@@ -37,7 +48,7 @@ extension BrowserStore {
         from sourceAssignment: BrowserSpaceRuntimeAssignment,
         accessController: BrowserSpaceAccessController
     ) -> [SpaceModel] {
-        guard selectedUnlockedSpace(matching: sourceAssignment, accessController: accessController) != nil
+        guard presentedUnlockedSpace(matching: sourceAssignment, accessController: accessController) != nil
         else { return [] }
         return availableSpaces.filter { space in
             space.id != sourceAssignment.spaceID && !accessController.isLocked(space)

@@ -22,12 +22,6 @@ struct BrowserStartPage: View {
     let isPrivateBrowsing: Bool
     let selectedTabID: UUID?
     let isSourceAvailable: (BrowserTabRuntimeAssignment) -> Bool
-    let selectTab:
-        (
-            BrowserTabRuntimeAssignment,
-            BrowserTabRuntimeAssignment
-        ) -> Bool
-    let openURL: (BrowserTabRuntimeAssignment, URL) -> Bool
     let isCommandPaletteObscured: Bool
     let layout: BrowserStartPageLayout
     /// Bumped by a shell whose address field asks the palette to take focus
@@ -38,6 +32,10 @@ struct BrowserStartPage: View {
     /// draws the header over Space branding. `nil` inherits the environment.
     var headerColorScheme: ColorScheme? = nil
     var emptySelectionActions: BrowserEmptySelectionPaletteActions? = nil
+    /// What the palette is: the page's own field, or the read-only preview of
+    /// a Start Page a Space opens on entering it, whose `selectedTabID` is
+    /// the tab it opens in place of.
+    var paletteSurface: PaletteSurface = .embedded
     /// The window's commands, the same the shell's overlay palette offers.
     /// The page's palette offers one only once what is typed matches it.
     var commands: BrowserCommandPaletteCommandRegistry? = nil
@@ -61,12 +59,15 @@ struct BrowserStartPage: View {
         if layout.scrollsContent {
             GeometryReader { viewport in
                 ScrollView {
-                    BrowserStartPageStack(page: self)
+                    BrowserStartPageStack(page: self, width: viewport.size.width)
                         .frame(maxWidth: .infinity)
-                        .frame(minHeight: viewport.size.height, alignment: .top)
+                        .frame(minHeight: viewport.size.height, alignment: layout.alignment)
                         .background { editingDismissal }
                 }
-                .scrollDismissesKeyboard(.interactively)
+                .scrollBounceBehavior(layout.alwaysBounces ? .automatic : .basedOnSize)
+                #if !os(visionOS)
+                    .scrollDismissesKeyboard(.interactively)
+                #endif
             }
         } else {
             ZStack {

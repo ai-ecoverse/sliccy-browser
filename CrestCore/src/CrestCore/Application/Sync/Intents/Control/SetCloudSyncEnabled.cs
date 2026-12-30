@@ -23,15 +23,9 @@ public sealed record SetCloudSyncEnabled(bool IsEnabled) : CloudSyncControlInten
             }
             return control.Start();
         }
-        control.Attempt++;
+        bool wasLive = control.Drop(restarts: false);
         var steps = control.CancelRetry();
-        if (control.IsTransportLive) {
-            control.IsTransportLive = false;
-            steps.Add(control.Step(CloudSyncStepKind.StopTransport));
-        }
-        control.Conflict = null;
-        control.AccountRestartRequested = false;
-        control.Phase = CloudSyncPhase.Disabled;
+        if (wasLive) steps.Add(control.Step(CloudSyncStepKind.StopTransport));
         control.ClearFailure();
         try {
             control.Transport.ResetUnlessAwaitingDecision();

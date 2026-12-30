@@ -5,19 +5,17 @@ namespace CrestCore.Contracts;
 /// A request about the extensions of one of the person's Spaces, or an
 /// install of one, which the core checks against the Space before any engine
 /// hears of it. Never saved or synced.
-public abstract record ExtensionIntent : Intent {
+public abstract record ExtensionIntent : TurnIntent {
     #region Abstract Methods
 
-    /// Runs the intent in the app's extensions, publishing what it changed to
-    /// `changes` and handing the engine commands it causes to `issue`.
-    internal abstract void Apply(Extensions extensions, ChangeFeed changes, Action<Engine, EngineCommand> issue);
+    /// Runs the intent in the app's extensions.
+    internal abstract void Apply(Extensions extensions, CoreTurn turn);
 
     #endregion
 
     #region Actions - Routing
 
-    internal sealed override IReadOnlyList<Change> Route(CrestApp app) =>
-        app.Turn(changes => app.Extensions.Handle(this, changes, app.Issue));
+    internal sealed override void Run(CoreTurn turn) => turn.App.Extensions.Handle(this, turn);
 
     #endregion
 }

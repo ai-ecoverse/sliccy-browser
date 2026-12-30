@@ -33,14 +33,9 @@ export class WindowFindPages extends EnginePresentationResponder {
             void session.coreVersion;
             untrack(() => this.reconcile());
         });
-        $effect(() => {
-            const fixture = session.engine?.findFixture;
-            fixture?.attach(this);
-            return () => {
-                fixture?.detach(this);
-                for (const page of this.pages.values()) page.reset();
-                this.pages.clear();
-            };
+        $effect(() => () => {
+            for (const page of this.pages.values()) page.reset();
+            this.pages.clear();
         });
     }
 
@@ -113,11 +108,6 @@ export class WindowFindPages extends EnginePresentationResponder {
 
     /** Delivers the native completion to the page that issued the search. */
     public override findFinished(report: FindFinished): void {
-        this.finished(report);
-    }
-
-    /** Delivers a completion to the page which issued the search. */
-    public finished(report: FindFinished): void {
         if (this.hosted(report.pageId)) this.pages.get(report.pageId)?.finished(report);
     }
 

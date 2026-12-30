@@ -1,10 +1,9 @@
 import SwiftUI
 
 /// What every card of the Space manager reads: the window's store, its pages,
-/// who may see each Space, the drag in progress, what the cards do and the
-/// Spaces' groups, and what the cards draw their Spaces' sidebar pages with:
-/// the size every card takes, a sidebar context of their own, and their own
-/// namespaces.
+/// who may see each Space, the drag in progress, what the cards do, and what
+/// the cards draw their Spaces' sidebar pages with: the size every card takes,
+/// a sidebar context of their own, and their own namespaces.
 @MainActor
 struct BrowserSpaceBoardContext {
     let browser: BrowserStore
@@ -12,8 +11,6 @@ struct BrowserSpaceBoardContext {
     let spaceAccess: BrowserSpaceAccessController
     let drag: BrowserSpaceBoardDrag
     let actions: BrowserSpaceBoardActions
-    /// The Spaces' groups in order, each its primary then its Sub-Spaces.
-    let groups: [[UUID]]
     /// How large every card is: as wide as the window's sidebar and as tall
     /// as the board leaves room for, so laying the cards out side by side
     /// never measures what they hold, as the window's sidebar pages are laid

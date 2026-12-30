@@ -64,11 +64,12 @@ struct BrowserStrongPasswordPromptContent: View {
                     "The password is saved in this Space, but the form changed before Crest could fill it."
                 )
             }
-            if let openPasswords, !metrics.showsSuggestionHeader {
+            if !metrics.showsSuggestionHeader {
                 BrowserCredentialPopupFooter(
                     title: "Passwords…",
                     metrics: metrics,
-                    open: openPasswords
+                    open: openPasswords,
+                    dismiss: dismiss
                 )
             }
         }

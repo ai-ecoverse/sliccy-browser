@@ -6,8 +6,8 @@ namespace CrestCore.Contracts;
 /// sees, off screen longest first, as many as the device's platform gives
 /// back at that level. A page a window shows, one running media (playing,
 /// capturing, or holding a Picture in Picture window, even paused), one
-/// whose tab keeps its page loaded or an agent uses, and a Quick Window's or
-/// Peek's page all stay.
+/// whose tab keeps its page loaded, an agent uses or an automation works in,
+/// and a Quick Window's or Peek's page all stay.
 public sealed record ReportMemoryPressure(MemoryPressureLevel Level) : PageIntent {
     #region Actions - Pages
 
@@ -18,8 +18,10 @@ public sealed record ReportMemoryPressure(MemoryPressureLevel Level) : PageInten
     /// has shown no document yet stays: nothing of it could come back, and a
     /// popup waiting for its first document would lose the page that opened
     /// it. Each page unloaded closes keeping its state, which its tab keeps.
-    internal override void Apply(Pages pages, PageTurn turn) {
-        pages.Stamp(pages.Clock.Now, turn.Issue);
+    internal override void Apply(Pages pages, CoreTurn turn) {
+        // What a launch has not loaded again yet stays unloaded.
+        pages.Reopening.Stop();
+        pages.Stamp(turn);
         var candidates = pages.All
             .Where(page => page.TabId is not null && page.Phase == PagePhase.Live && page.HiddenSince is not null
                 && page.Live.Url is not null && page.Engine.Supports(EngineCapability.PageResidency) && !page.RunsMedia
@@ -28,9 +30,10 @@ public sealed record ReportMemoryPressure(MemoryPressureLevel Level) : PageInten
             .ToArray();
         foreach (var page in candidates.Take(pages.Device.Platform.ReleaseLimit(Level, candidates.Length))) {
             pages.Remove(page.Id);
+            pages.Device.PageUnloaded(page.WorkspaceId, page.TabId!.Value);
             turn.Changes.Publish(new PageRemoved(page.Id));
             turn.Changes.Publish(new PageUnloaded(page.Id, page.WorkspaceId, page.TabId!.Value));
-            pages.Close(page, keepsState: true, turn.Issue);
+            pages.Close(page, keepsState: true, turn);
         }
     }
 

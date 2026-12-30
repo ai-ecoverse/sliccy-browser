@@ -205,7 +205,7 @@ final class BrowserDialogPresenter {
             action: nil
         )
         savePassword.state = .on
-        savePassword.setAccessibilityLabel(String(localized: "Save this sign-in in the \(spaceName) Space"))
+        savePassword.setAccessibilityLabel(String(localized: "Save this sign-in in the Space “\(spaceName)”"))
 
         let accessoryHeight: CGFloat = prompt.allowsSaving ? 84 : 56
         let fields = NSView(frame: NSRect(x: 0, y: 0, width: 280, height: accessoryHeight))
@@ -248,21 +248,7 @@ final class BrowserDialogPresenter {
         if let realm = descriptor.realm, !realm.isEmpty {
             components.append(PromptLabel.realm.formatted(realm))
         }
-        if prompt.allowsSaving {
-            components.append(
-                String(
-                    localized:
-                        "This sign-in belongs only to the \(spaceName) Space. Crest saves it only after the site accepts it."
-                )
-            )
-        } else {
-            components.append(
-                String(
-                    localized:
-                        "This sign-in belongs only to the \(spaceName) Space and cannot be saved because the connection is not protected by HTTPS."
-                )
-            )
-        }
+        components.append((prompt.allowsSaving ? PromptLabel.signInKept : .signInNotKept).formatted(spaceName))
         if descriptor.previousFailureCount > 0 {
             components.append(String(localized: PromptLabel.credentialsRejected.text))
         }
@@ -348,7 +334,9 @@ final class BrowserDialogPresenter {
     func presentExternalApplicationPermission(
         origin: SiteOrigin,
         destinationURL: URL,
-        spaceName: String
+        spaceName: String,
+        on window: NSWindow? = nil,
+        dismissal: BrowserPromptDismissal? = nil
     ) async -> BrowserExternalSchemePromptResponse {
         let scheme = destinationURL.scheme?.lowercased() ?? "link"
         return await withCheckedContinuation { continuation in
@@ -363,7 +351,7 @@ final class BrowserDialogPresenter {
             alert.addButton(withTitle: String(localized: "Open"))
             alert.addButton(withTitle: String(localized: "Always Allow in \(spaceName)"))
             alert.addButton(withTitle: String(localized: "Cancel"))
-            present(alert) { response in
+            present(alert, on: window, dismissal: dismissal) { response in
                 switch response {
                 case .alertFirstButtonReturn:
                     continuation.resume(returning: .open)
@@ -551,6 +539,26 @@ final class BrowserDialogPresenter {
                 guard response == .alertSecondButtonReturn else { return continuation.resume(returning: .declined) }
                 let lasts = alert?.suppressionButton?.state == .on
                 continuation.resume(returning: lasts ? .whileConnected : .once)
+            }
+        }
+    }
+
+    /// Whether the agent may run a command that asks every time. Not running it
+    /// is the default, and Crest comes forward, since the person is likely in
+    /// the agent's terminal when it asks.
+    func approveCommand(_ use: BrowserAgentCommandUse, dismissal: BrowserPromptDismissal? = nil) async -> Bool {
+        await withCheckedContinuation { continuation in
+            let alert = NSAlert()
+            let (agent, title) = (Self.shown(use.agentName), String(localized: use.command.title))
+            alert.messageText = String(localized: "Let “\(agent)” use “\(title)”?")
+            alert.informativeText = String(
+                localized: "It uses it from “\(Self.shown(use.tabTitle))” in the \(Self.shown(use.spaceName)) Space.")
+            alert.alertStyle = .warning
+            alert.addButton(withTitle: String(localized: "Don’t Allow"))
+            alert.addButton(withTitle: String(localized: "Allow"))
+            if !NSApp.isActive { NSApp.requestUserAttention(.criticalRequest) }
+            present(alert, comesForward: true, dismissal: dismissal) { response in
+                continuation.resume(returning: response == .alertSecondButtonReturn)
             }
         }
     }

@@ -15,8 +15,10 @@ remain the base contract.
 ## Before you start
 
 1. Read `CONTRIBUTING.md` and `AGENTS.md` at the repository root.
-2. Run `Scripts/bootstrap.sh` once per clone. It generates the Xcode project
-   and verifies this skill is linked for Claude Code.
+2. Run `mise install` and `mise run bootstrap` once per clone, and
+   `mise run bootstrap` again after pulling. It generates the untracked
+   contract sources and the Xcode project, and verifies this skill is linked
+   for Claude Code.
 3. Work from the issue or the maintainer's description. Keep the pull request
    to that one outcome.
 4. Someone who isn't a vetted contributor can have only one pull request
@@ -56,19 +58,18 @@ type you touch. The rules that matter most:
 - **Touch-only.** Apply the layout to the files your change touches. A feature
   pull request never carries a repository-wide reformatting pass.
 - **Formatters and builds.** Before finishing, run
-  `Scripts/check-swift-format.sh` for Swift changes,
-  `Scripts/control-plane/lint-dotnet.sh` for CrestCore changes, the desktop
+  `mise run lint:swift` for Swift changes,
+  `mise run lint:dotnet` for CrestCore changes, the desktop
   interface's gates (below) for TypeScript and Svelte changes, and build the
   affected targets.
 
 ## Architecture
 
 - **The core owns shared state.** Spaces, tabs, folders, splits, windows,
-  history and behavior preferences live in CrestCore. Swift renders that state
+  history and preferences live in CrestCore. Swift renders that state
   and sends intents. Never mutate `BrowserStore.session` or any other shared
   state directly from Swift; add or use a core intent and apply the change it
-  returns. Only appearance preferences, window geometry and transient
-  presentation stay in Swift.
+  returns. Only window geometry and transient presentation stay in Swift.
 - **Everything is a named object.** Intents, changes, engine commands and
   events are named record types. There are no operation strings and no code
   tables; the generator owns the wire tags. Rule failures are objects such as
@@ -77,6 +78,14 @@ type you touch. The rules that matter most:
   exists only for an invariant or behavior, such as `SiteOrigin`. Make the
   difference between a core intent and a direct engine call visible at the call
   site.
+- **One command object.** Anything a person can run from a key, a menu, the
+  palette or a button is a `BrowserCommand` in the core, which also performs
+  it. Add the command there and run it with `PerformCommand`; an app answers
+  only the `PlatformAction` the core asks for. Each command says whether an
+  agent may run it (`AgentAccess`), and there is no default to fall back on.
+  Commands that still run an app's own code are listed in
+  `Config/ArchitectureGuardrails.json` under `commandsOutsideCore`. Never add
+  one to that list; remove one when it moves.
 - **Engines stay behind adapters.** Shared code never calls WebKit or Chromium
   APIs; it talks to the engine abstraction. A page opened by another page runs
   in the opener's engine. Per-site and default engine rules apply only to
@@ -171,19 +180,25 @@ Windows Hello, it follows the platform.
 - **The core through the contract only.** The interface encodes intents and
   queries with the generated codec (`@crest/contracts`, which
   `CrestCore.Generator` writes; never edit it by hand) and applies the
-  changes the core publishes to its read model (`core-client/src/core-state.ts`).
-  Its appliers are typed over every change, so a change the core gains does
-  not compile until it says what it does there.
+  changes the core publishes to its read model (`CoreState`, in
+  `core-client`). `CoreStateChanges` has a method for every change, so a
+  change the core gains does not compile until it says what it does there.
 - **Platform services through the shell.** Windows, files, menus of the
   system and page surfaces come from `ShellTransport`; the interface assumes
   no operating system. The shell is C++ in the Chromium overlay and is an
   engine input; the interface bundle is not.
-- **Reuse the interface's design system.** Colours, radii and springs come
-  from `@crest/design`, the tokens `CrestShared/DesignSystem` names; flyouts
-  wear the `--prompt-*` surface tokens; motion goes through `presence` and
-  `animatePose` in `motion.ts`, and something that grows in place starts at
-  `entranceScale`. Icons are SF Symbol names mapped in `symbols.ts`: add a
-  mapping, never import an icon into a view.
+- **Reuse the interface's design system.** Sizes, colours, radii, spacing
+  and opacities are the core's Design sets
+  (`CrestCore/src/CrestCore/Contracts/Design`): script reads the generated
+  ones in `@crest/contracts` (`DesignRadius`, `DesignSpacing`), and styles
+  use the CSS variables `DesignStylesheet` writes from them.
+  `@crest/design` derives the rest from those sets: the springs and timings
+  in `motion`, `glyphs` and `entranceScale`. Flyouts wear the
+  `--prompt-*` surface tokens; motion goes through the classes in
+  `app/src/animation` (`Presence` for what comes and goes, `LayoutMotion`
+  and `SpringAnimation` for what moves), and something that grows in place
+  starts at `entranceScale`. Icons are SF Symbol names mapped in
+  `symbols.ts`: add a mapping, never import an icon into a view.
 - **Menus and popovers.** Every menu is the core's answer to a menu query,
   shown through the window's `CoreMenuPresenter` on its one `MenuLayer`, each
   row with the icon the core gives it (a symbol, a folder's tinted symbol, or
@@ -194,8 +209,7 @@ Windows Hello, it follows the platform.
   `no-drag`, as "The window" in `CrestDesktop/README.md` explains.
 - **Validate** in `CrestDesktop/ui` with `npm run format:check`,
   `npm run lint`, `npm run typecheck` and `npm run build`. The linter's
-  suppressions file lists the files not yet converted to these rules;
-  converting a file removes its entries, and no change adds one.
+  suppressions file is empty, and no change adds to it.
 
 ## Tests
 
@@ -225,14 +239,15 @@ Windows Hello, it follows the platform.
   `["mac", "ios"]`, since no list means every platform). It never touches
   `Config/Version.xcconfig` or `CURRENT_PROJECT_VERSION`: each commit on
   `main` takes its version from git when it merges. After committing, pass
-  `python3 Scripts/release_note_catalog.py --pull-request origin/main`.
+  `mise run notes:check`.
 - **One focused pull request.** No scope widening and no drive-by refactors.
   When a change regenerates `CrestShared/Resources/Localizable.xcstrings`,
   the regenerated catalog is part of that change. Edit `project.yml` and run
-  `xcodegen generate`; never hand-edit the Xcode project.
+  `mise run bootstrap`; the Xcode project is generated and not tracked.
 - **Engine inputs need a maintainer.** Changes under
   `CrestEngines/Chromium` (patches, overlay, the host header, the
-  control-plane prepare, apply, configure and build scripts) require a
+  `engine:prepare`, `engine:apply`, `engine:configure` and `engine:build`
+  tasks) require a
   prebuilt engine that only maintainers can publish. Each host's engine is
   keyed only on what it compiles: desktop shell code belongs in
   `Layers/Desktop` and Windows-only code in `Layers/Windows`, never in the
@@ -301,7 +316,7 @@ Windows Hello, it follows the platform.
 - [ ] Every address handed to another app is a `BrowserCopiedLink`.
 - [ ] No new windows, ad-hoc fills or modal notices; every menu item has an icon.
 - [ ] Tests only for silent-breaking contracts; probes removed.
-- [ ] One new release-note fragment, no version change, and `release_note_catalog.py --pull-request` passes.
+- [ ] One new release-note fragment, no version change, and `mise run notes:check` passes.
 - [ ] Pull request lists what ran, and both AI usage boxes are ticked.
 - [ ] Visual changes are shown in screenshots attached to the pull request.
 - [ ] Test copies of Crest are quit, unregistered and deleted.

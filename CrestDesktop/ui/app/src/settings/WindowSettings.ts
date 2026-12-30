@@ -6,6 +6,7 @@ import {
     SettingsSpaceTab,
     ShowTab,
     type SpaceState,
+    TabOpening,
     TabPlacement,
 } from "@crest/contracts";
 
@@ -189,8 +190,7 @@ export class WindowSettings {
                 placement: TabPlacement.current,
                 afterTabId: space.id === shownSpace?.id ? this.contents.tabId : null,
                 shows: true,
-                placesAsNewTab: false,
-                savesInSavedFolder: false,
+                opening: TabOpening.beside,
             }),
         );
         this.observeOpening(

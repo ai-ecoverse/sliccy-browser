@@ -15,7 +15,7 @@ final class BrowserWindowLayouts {
     /// the core carries into its device store once.
     static let legacyRecordsKey = "crest.windows.v1"
     static let maximumCount = 16
-    private static let key = "crest.windowLayouts.v1"
+    private static let key = ProductContainer.setting("crest.windowLayouts.v1")
 
     private let defaults: UserDefaults?
     /// Oldest use first.
@@ -54,9 +54,10 @@ final class BrowserWindowLayouts {
     /// each window showed into its device store once, and keeps the layouts
     /// they held. A core that adopted them before answers nothing.
     func adoptLegacyRecords(into core: CrestCore) {
+        let older = defaults === UserDefaults.standard ? ProductContainer.olderSettings : defaults
         let changes: [Change]
         do {
-            changes = try core.send(AdoptWindowRecords(records: defaults?.data(forKey: Self.legacyRecordsKey)))
+            changes = try core.send(AdoptWindowRecords(records: older?.data(forKey: Self.legacyRecordsKey)))
         } catch {
             DiagnosticLog.windows.error("The core could not adopt the window records: \(DiagnosticLog.describe(error))")
             return

@@ -72,7 +72,8 @@ private struct BrowserRootSelectionFollower: ViewModifier {
     /// A Space change and a tab change are different work, so the transition is
     /// split here rather than inside the observer: moving Space resets the
     /// address field and leaves the page swap to the content selection policy,
-    /// while a tab change performs it.
+    /// while a tab change performs it. A tab that joins the shown split changes
+    /// neither, and only needs its page.
     private func synchronizeSelection(
         _ previous: BrowserRootSelectionSnapshot,
         _ current: BrowserRootSelectionSnapshot
@@ -81,6 +82,8 @@ private struct BrowserRootSelectionFollower: ViewModifier {
             model.synchronizeAfterSpaceChange()
         } else if previous.tabID != current.tabID {
             model.synchronizeAfterSelectionChange()
+        } else if !current.cardIDs.allSatisfy(previous.cardIDs.contains) {
+            model.synchronizeAfterCardJoined()
         }
     }
 }
@@ -102,36 +105,25 @@ private struct BrowserRootPageMetadataObserver: ViewModifier {
 
 private struct BrowserRootSessionFollower: ViewModifier {
     let model: BrowserRootModel
-    @State private var runtimeSessionProjection: BrowserRuntimeSessionProjection
-
-    init(model: BrowserRootModel) {
-        self.model = model
-        _runtimeSessionProjection = State(initialValue: model.pages.runtimeProjection)
-    }
+    /// Nil until the session is first followed, which is when blocking is first
+    /// reconciled. Following the session already gives every page its tab's
+    /// icon and its Space's password preference.
+    @State private var contentBlockingState: BrowserContentBlockingSessionState?
 
     func body(content: Content) -> some View {
         content
             .onChange(of: model.browser.sessionRevision, initial: true) {
                 model.browser.followSession()
-                runtimeSessionProjection = model.pages.runtimeProjection
+                contentBlockingState = currentContentBlockingState
                 model.reconcilePages()
             }
             // Blocking holds for every Space alike, so the device's level
             // reaches the pages without any change to the session.
             .onChange(of: model.browser.core.state.contentBlockingPolicy) {
-                runtimeSessionProjection = model.pages.runtimeProjection
+                contentBlockingState = currentContentBlockingState
             }
-            .onChange(
-                of: runtimeSessionProjection.tabIconState,
-                initial: true
-            ) {
-                model.reconcileTabIcons()
-            }
-            .onChange(
-                of: runtimeSessionProjection.contentBlockingState,
-                initial: true
-            ) {
-                model.reconcileContentBlocking()
+            .onChange(of: contentBlockingState, initial: true) { _, state in
+                if state != nil { model.reconcileContentBlocking() }
             }
             .onChange(of: model.browser.core.state.contentRuleLists) {
                 model.reloadContentBlocking()
@@ -139,12 +131,11 @@ private struct BrowserRootSessionFollower: ViewModifier {
             .onChange(of: model.browser.core.state.blockingSites) {
                 model.reconcileContentBlocking()
             }
-            .onChange(
-                of: runtimeSessionProjection.credentialAccessState,
-                initial: true
-            ) {
-                model.reconcileCredentialAccess()
-            }
+    }
+
+    private var currentContentBlockingState: BrowserContentBlockingSessionState {
+        BrowserContentBlockingSessionState(
+            workspace: model.browser.workspaceModel, policy: model.browser.core.state.contentBlockingPolicy)
     }
 }
 
@@ -160,6 +151,12 @@ private struct BrowserRootChromeObserver: ViewModifier {
             .onChange(of: storedSidebarWidth) { _, width in
                 model.restoreSidebarWidth(CGFloat(width))
                 persistSidebarWidth(width)
+            }
+            .onChange(of: BrowserLayoutGrid.spacedGap) {
+                model.reportRoom()
+            }
+            .onChange(of: LayoutPinRows.current, initial: true) {
+                model.reportRoom()
             }
             .onChange(of: model.chrome.columnVisibility) {
                 model.columnVisibilityChanged(reduceMotion: reduceMotion)

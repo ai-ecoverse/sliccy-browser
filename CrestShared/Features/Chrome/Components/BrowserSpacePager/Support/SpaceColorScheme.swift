@@ -4,6 +4,10 @@ extension EnvironmentValues {
     /// The scheme the window draws in, under any Space's own: what controls
     /// that read the same on every Space wear.
     @Entry var deviceColorScheme: ColorScheme? = nil
+
+    /// Whether a Space's plain icon lying on the Space's own colors takes the
+    /// color of the text there, since its accent can't be told from them.
+    @Entry var spaceIconTakesTextColor = false
 }
 
 /// Draws content in the scheme a Space's sidebar reads in over the window,
@@ -15,17 +19,17 @@ extension EnvironmentValues {
 /// this modifier: the sidebar under it re-renders only when the scheme itself
 /// changes.
 struct SpaceColorScheme: ViewModifier {
-    /// The look of the Space the content belongs to, or nil for none, which
-    /// draws dark.
-    let branding: SpaceBranding?
+    /// The Space the content belongs to, or nil for none, which draws dark.
+    let space: SpaceModel?
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.deviceColorScheme) private var deviceColorScheme
 
     func body(content: Content) -> some View {
         content
-            .environment(\.colorScheme, branding?.shown.colorScheme(over: colorScheme) ?? .dark)
+            .environment(\.colorScheme, space?.shown.paint.colorScheme(over: colorScheme) ?? .dark)
             .environment(\.deviceColorScheme, deviceColorScheme ?? colorScheme)
+            .environment(\.spaceIconTakesTextColor, space?.shown.paint.iconShows(over: colorScheme) == false)
     }
 }
 
@@ -43,6 +47,6 @@ struct SurfaceToneAppearance: ViewModifier {
             // would take its levels from.
             .foregroundStyle(Color.primary)
             .environment(\.spaceChromeForeground, nil)
-            .environment(\.colorScheme, CrestSurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme))
+            .environment(\.colorScheme, SurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme))
     }
 }

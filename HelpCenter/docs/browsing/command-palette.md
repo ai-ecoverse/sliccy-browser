@@ -5,9 +5,15 @@ slug: /command-palette
 keywords: [command palette, address bar, search, commands, tabs, history, top hit, recent tabs, search providers, site search, AI assistant, Tab, autocomplete, scopes, calculator]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Use the command palette
 
-Click the address display or press **Command-L**. The same palette can resolve a web address, search query, open tab, saved page, history entry, Space, settings page, or Crest command.
+<HelpVideo id="JpABmoLVZCo" title="Walkthrough: Use the command palette" />
+
+Click the address display or press **Command-L**. On a page, the palette opens with the page's address selected, so what you type replaces it. The same palette can resolve a web address, search query, open tab, saved page, history entry, Space, settings page, or Crest command.
+
+On Mac, if your [layout](../spaces/customize-layout.md) has the address field in a bar along the top or bottom of the window, the palette opens right at the field: its results drop below a field at the top, and rise above one at the bottom. New Tab opens the palette in the middle of the window. To have it open at the field too, choose **View → Layout → Customize Layout…**, click the address field, and set **New Tab Palette** to **At the Field**.
 
 In a Quick Window on Mac, the palette opens from the Quick Window's address field: the address stays where it was, ready to edit, and the results drop below it. What you choose opens in the Quick Window, and a tab opens in the browser window. On iPhone, tap the address bar: the palette rises from the bar, with the best match just above it.
 
@@ -17,7 +23,7 @@ The first row is what **Return** does. When one result clearly fits what you typ
 
 Below it, the palette lists tabs, pinned and saved tabs, history, actions, and other Spaces from the current Space under their own headers, then search suggestions last. Pages you visit often and recently, and open tabs you used recently, rank higher. A page that is open shows once, as its tab. Set the order, how many results each section shows, and whether results blend into one list in **Settings → Search**.
 
-Before you type, the palette shows **Recent Tabs**, the tabs you used most recently, and a few actions, in the order you set in **Settings → Search**. With Recent Tabs first, **Return** goes straight back to the tab you were on before.
+While the field is empty, the palette shows **Recent Tabs**, the tabs you used most recently, and a few actions, in the order you set in **Settings → Search**. On a page, delete the address to see them. With Recent Tabs first, **Return** goes straight back to the tab you were on before.
 
 ## Complete addresses
 
@@ -29,7 +35,7 @@ Type a provider's shortcut, such as **g** for Google, **ddg** for DuckDuckGo, **
 
 Press **Return** with the provider selected and the field empty to open its home page. For example, press **g**, **Tab**, then **Return** to open Google.
 
-Crest offers search engines such as Google, DuckDuckGo, Bing, Brave Search and Startpage; AI assistants such as ChatGPT, Claude and Perplexity; and websites such as YouTube, Wikipedia, GitHub, Reddit and Amazon. Turn providers on or off, change their shortcuts, set their options, choose your default search and the one private windows use, and add your own in **Settings → Search**. Search providers stay on this device.
+Crest offers search engines such as Google, DuckDuckGo, Bing, Brave Search, Startpage and Kagi; AI assistants such as ChatGPT, Claude and Perplexity; and websites such as YouTube, Wikipedia, GitHub, Reddit and Amazon. Turn providers on or off, change their shortcuts, set their options, choose your default search and the one private windows use, and add your own in **Settings → Search**. Search providers stay on this device.
 
 ## Narrow to one kind of result
 

@@ -16,19 +16,22 @@ final class DevToolsConnection {
     private let connection: NWConnection
     private let gate: DevToolsGate
     private let makeClient: @MainActor (@escaping @MainActor (String) -> Void) -> DevToolsClient
-    private let answerRoute: @MainActor (DevToolsGate.Route) -> DevToolsValue?
+    private let answerRoute: @MainActor (DevToolsGate.Route) async -> DevToolsValue?
     private let closed: @MainActor (DevToolsConnection) -> Void
     private var head = Data()
     private var socket: DevToolsWebSocket?
     private(set) var client: DevToolsClient?
     private var isClosed = false
+    /// Whether the one request of a plain HTTP client waits for its answer,
+    /// which ends the connection.
+    private var isAnswering = false
 
     // MARK: - Initializers
 
     init(
         connection: NWConnection, gate: DevToolsGate,
         makeClient: @escaping @MainActor (@escaping @MainActor (String) -> Void) -> DevToolsClient,
-        answerRoute: @escaping @MainActor (DevToolsGate.Route) -> DevToolsValue?,
+        answerRoute: @escaping @MainActor (DevToolsGate.Route) async -> DevToolsValue?,
         closed: @escaping @MainActor (DevToolsConnection) -> Void
     ) {
         self.connection = connection
@@ -66,9 +69,9 @@ final class DevToolsConnection {
             Task { @MainActor in
                 guard let self else { return }
                 if let data, !data.isEmpty { self.take(data) }
-                if isComplete || error != nil {
+                if error != nil || (isComplete && !self.isAnswering) {
                     self.close()
-                } else if !self.isClosed {
+                } else if !self.isClosed, !isComplete {
                     self.read()
                 }
             }
@@ -78,6 +81,7 @@ final class DevToolsConnection {
     // MARK: - Actions - Input
 
     private func take(_ data: Data) {
+        guard !isAnswering else { return }
         guard socket == nil else {
             takeFrames(data)
             return
@@ -142,13 +146,18 @@ final class DevToolsConnection {
                     "Access-Control-Allow-Methods: GET", "Access-Control-Max-Age: 600",
                 ])
         case .version, .list:
-            guard let value = answerRoute(route), let body = try? value.text() else {
-                refuse()
-                return
+            isAnswering = true
+            Task { @MainActor [weak self, answerRoute] in
+                let body = try? await answerRoute(route)?.text()
+                guard let self, !isClosed else { return }
+                guard let body else {
+                    refuse()
+                    return
+                }
+                respond(
+                    status: "200 OK", body: body,
+                    headers: gate.crossOriginHeaders(for: origin) + ["Content-Type: application/json; charset=UTF-8"])
             }
-            respond(
-                status: "200 OK", body: body,
-                headers: gate.crossOriginHeaders(for: origin) + ["Content-Type: application/json; charset=UTF-8"])
         }
     }
 

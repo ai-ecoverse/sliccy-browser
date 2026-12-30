@@ -1,23 +1,28 @@
-import { RejectionResponder } from "@crest/contracts";
-
 /**
- * Recognizes the core's refusals to open its session, as the Mac's
- * `BrowserSessionStartupFailure` reads them, answering whether a newer Crest
- * wrote the file.
+ * What the core's refusal to open its session says of it, as the Mac's
+ * `BrowserSessionStartupFailure` reads one: whether a newer Crest wrote it,
+ * and the free disk space, in bytes, opening it here waits for, or null.
  */
-export class StorageRefusal extends RejectionResponder<void, boolean> {
-    // #region Actions - Recognizing
+export class StorageRefusal {
+    // #region Static Variables
 
-    public override storageUnreadable(): false {
-        return false;
-    }
+    public static readonly unreadable = new StorageRefusal(false, null);
+    public static readonly newerApp = new StorageRefusal(true, null);
 
-    public override storageRestoreInterrupted(): false {
-        return false;
-    }
+    // #endregion
 
-    public override storageFromNewerApp(): true {
-        return true;
+    // #region Variables
+
+    public readonly requiresNewerApp: boolean;
+    public readonly neededSpace: bigint | null;
+
+    // #endregion
+
+    // #region Constructors
+
+    public constructor(requiresNewerApp: boolean, neededSpace: bigint | null) {
+        this.requiresNewerApp = requiresNewerApp;
+        this.neededSpace = neededSpace;
     }
 
     // #endregion

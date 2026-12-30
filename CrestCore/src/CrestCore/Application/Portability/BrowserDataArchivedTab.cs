@@ -2,6 +2,8 @@ using System.Text.Json.Nodes;
 
 using CrestCore.Contracts;
 
+using Key = CrestCore.Application.BrowserDataFile.Key;
+
 namespace CrestCore.Application;
 
 /// A tab in a Space's archive as a Crest browser-data file keeps it, with the
@@ -9,8 +11,8 @@ namespace CrestCore.Application;
 internal sealed record BrowserDataArchivedTab(BrowserDataTab Tab, DateTimeOffset ArchivedAt, ArchiveReason Reason) {
     #region Actions - Reading
 
-    public static BrowserDataArchivedTab Read(BrowserDataValue value) => new(BrowserDataTab.Read(value.Nested("tab")),
-        value.Date("archivedAt"), ArchiveReason.Named(value.Text("reason")) ?? throw BrowserDataValue.Invalid());
+    public static BrowserDataArchivedTab Read(BrowserDataValue value) => new(BrowserDataTab.Read(value.Nested(Key.Tab)),
+        value.Date(Key.ArchivedAt), ArchiveReason.Named(value.Text(Key.Reason)) ?? throw BrowserDataValue.Invalid());
 
     /// The archived tab a Space keeps, with a new identity. Throws
     /// `ArchiveInvalid` for a tab a Space would not keep, or one saved or
@@ -31,9 +33,9 @@ internal sealed record BrowserDataArchivedTab(BrowserDataTab Tab, DateTimeOffset
     }
 
     public JsonObject Write() => new() {
-        ["tab"] = Tab.Write(),
-        ["archivedAt"] = ImportDate.UnixMilliseconds(ArchivedAt),
-        ["reason"] = Reason.Name
+        [Key.Tab] = Tab.Write(),
+        [Key.ArchivedAt] = ImportDate.UnixMilliseconds(ArchivedAt),
+        [Key.Reason] = Reason.Name
     };
 
     #endregion

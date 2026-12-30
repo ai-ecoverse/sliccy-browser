@@ -20,10 +20,9 @@ final class BrowserGeolocationBridgeTests: XCTestCase {
                     for: .location, origin: origin, in: fixture.page.spaceID
                 )
             case .originReset:
-                fixture.page.permissionCenter.reset(
-                    recordID: try XCTUnwrap(
-                        fixture.page.permissionCenter.records(in: fixture.page.spaceID).first?.id
-                    ))
+                let record = try XCTUnwrap(
+                    fixture.page.permissionCenter.records(in: fixture.page.spaceID).first)
+                _ = try fixture.browser.core.send(ResetSitePermission(recordID: record.id))
             case .spaceReset:
                 fixture.page.permissionCenter.reset(spaceID: fixture.page.spaceID)
             }

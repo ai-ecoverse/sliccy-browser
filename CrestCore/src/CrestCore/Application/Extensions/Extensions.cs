@@ -32,18 +32,15 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
 
     #region Actions - Intents
 
-    /// Runs one extension intent, publishing what it changed to `changes` and
-    /// handing the engine commands it causes to `issue`.
-    public void Handle(ExtensionIntent intent, ChangeFeed changes, Action<Engine, EngineCommand> issue) =>
-        intent.Apply(this, changes, issue);
+    /// Runs one extension intent.
+    public void Handle(ExtensionIntent intent, CoreTurn turn) => intent.Apply(this, turn);
 
     #endregion
 
     #region Actions - Reports
 
     /// Applies what an engine reported about extensions.
-    public void Report(ExtensionEvent report, Engine engine, ChangeFeed changes, Action<Engine, EngineCommand> issue) =>
-        report.Apply(this, engine, changes, issue);
+    public void Report(ExtensionEvent report, Engine engine, CoreTurn turn) => report.Apply(this, engine, turn);
 
     #endregion
 
@@ -93,9 +90,9 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
 
     /// Publishes what `engine` holds for `profileId` as far as the core
     /// knows it, and asks the engine to list it again and follow it.
-    internal void List(Engine engine, Guid profileId, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
-        if (Listed(engine, profileId) is { } known) Publish(engine, profileId, known, changes);
-        issue(engine, new ListEngineExtensions(profileId));
+    internal void List(Engine engine, Guid profileId, CoreTurn turn) {
+        if (Listed(engine, profileId) is { } known) Publish(engine, profileId, known, turn.Changes);
+        turn.Issue(engine, new ListEngineExtensions(profileId));
     }
 
     /// Keeps what `engine` listed for `profileId`, and publishes it.
@@ -151,12 +148,12 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     /// copies can tell which already have the extension, and downloads the
     /// package through the first Space's profile. A repeated install changes
     /// nothing.
-    internal void Start(ExtensionInstall install, SpaceState source, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal void Start(ExtensionInstall install, SpaceState source, CoreTurn turn) {
         if (endedReviews.ContainsKey(install.Id) || !installs.TryAdd(install.Id, install)) return;
         foreach (var profileId in CopyTargets(source).Select(space => space.ProfileId).Prepend(source.ProfileId))
-            issue(install.Engine, new ListEngineExtensions(profileId));
-        issue(install.Engine, new DownloadExtension(install.Id, source.ProfileId, install.ExtensionId));
-        changes.Publish(new ExtensionInstallChanged(install.State));
+            turn.Issue(install.Engine, new ListEngineExtensions(profileId));
+        turn.Issue(install.Engine, new DownloadExtension(install.Id, source.ProfileId, install.ExtensionId));
+        turn.Changes.Publish(new ExtensionInstallChanged(install.State));
     }
 
     /// Installs the package in the next Space `install` goes to, or ends it
@@ -164,21 +161,21 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     /// leaves out a Space out of reach now, a profile the install already
     /// put the extension in, and one that already has it, as a pre-approved
     /// install does for its first Space too.
-    internal void Advance(ExtensionInstall install, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal void Advance(ExtensionInstall install, CoreTurn turn) {
         while (install.TryNext(out var spaceId, out var first)) {
             if (Reach(spaceId, install.Engine.Kind, out _)?.Space is not { } space) {
                 if (!first) continue;
-                End(install, ExtensionInstallFailure.SpaceUnavailable, changes, issue);
+                End(install, ExtensionInstallFailure.SpaceUnavailable, turn);
                 return;
             }
             if (install.Holds(space.ProfileId)
                 || (!first || install.PreApproved) && Has(install.Engine, space.ProfileId, install.ExtensionId)
                 || !first && !StillOffers(install, space)) continue;
             install.Begin(space.Id, space.ProfileId, first);
-            issue(install.Engine, new InstallExtensionPackage(install.Id, space.ProfileId));
+            turn.Issue(install.Engine, new InstallExtensionPackage(install.Id, space.ProfileId));
             return;
         }
-        End(install, failure: null, changes, issue);
+        End(install, failure: null, turn);
     }
 
     /// The copies `chosen` names that `install` may make: for a review a
@@ -233,25 +230,24 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     /// A copy whose question asks for the consent already given is answered
     /// with it, and any other declined; a pre-approved install takes its
     /// first question as its consent; otherwise the person is asked.
-    internal void Ask(ExtensionInstall install, Guid promptId, ExtensionInstallQuestion question, ChangeFeed changes,
-        Action<Engine, EngineCommand> issue) {
+    internal void Ask(ExtensionInstall install, Guid promptId, ExtensionInstallQuestion question, CoreTurn turn) {
         if (install.Consent is { } consent) {
-            issue(install.Engine,
+            turn.Issue(install.Engine,
                 new SettleExtensionInstall(promptId, question.IsCoveredBy(consent.Question), consent.WithholdsSiteAccess));
             return;
         }
         if (install.PreApproved) {
             install.Approve(question, question.WithholdsSiteAccess);
-            issue(install.Engine, new SettleExtensionInstall(promptId, Accepted: true, question.WithholdsSiteAccess));
-            changes.Publish(new ExtensionInstallChanged(install.State));
+            turn.Issue(install.Engine, new SettleExtensionInstall(promptId, Accepted: true, question.WithholdsSiteAccess));
+            turn.Changes.Publish(new ExtensionInstallChanged(install.State));
             return;
         }
         var declining = new SettleExtensionInstall(promptId, Accepted: false, WithholdsSiteAccess: false);
-        if (!prompts.Raised(install.Engine, promptId, pageId: null, question, declining, issue,
+        if (!prompts.Raised(install.Engine, promptId, pageId: null, question, declining, turn,
                 context => ConsentSurface(install, question, context), owner: install.Owner)) return;
         install.Ask(promptId, question, Copies(install).SpaceIds);
-        changes.Publish(new ExtensionInstallAsked(promptId, install.Id, question));
-        changes.Publish(new ExtensionInstallChanged(install.State));
+        turn.Changes.Publish(new ExtensionInstallAsked(promptId, install.Id, question));
+        turn.Changes.Publish(new ExtensionInstallChanged(install.State));
     }
 
     /// The person's answer to the question an install waits on. Refused with
@@ -259,37 +255,36 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     /// `PromptAnswerMismatch` for one that asks something else. When they
     /// accept, the copies go to `CopySpaceIds`, each checked when its turn
     /// comes.
-    internal void Answer(AnswerExtensionInstall answer, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal void Answer(AnswerExtensionInstall answer, CoreTurn turn) {
         prompts.Answer<ExtensionInstallQuestion>(answer.PromptId,
-            new SettleExtensionInstall(answer.PromptId, answer.Accepted, answer.WithholdsSiteAccess), changes, issue);
+            new SettleExtensionInstall(answer.PromptId, answer.Accepted, answer.WithholdsSiteAccess), turn);
         if (installs.Values.FirstOrDefault(install => install.AskingPromptId == answer.PromptId) is not { } asking) return;
         asking.Answer(answer.Accepted, answer.WithholdsSiteAccess, Chosen(asking, answer.CopySpaceIds));
-        changes.Publish(new ExtensionInstallChanged(asking.State));
+        turn.Changes.Publish(new ExtensionInstallChanged(asking.State));
     }
 
     /// Ends `install`, done when `failure` is null: a question it still waits
     /// on is declined, the engine discards its package, and the core
     /// publishes how it ended.
-    internal void End(ExtensionInstall install, ExtensionInstallFailure? failure, ChangeFeed changes,
-        Action<Engine, EngineCommand> issue, bool reviewDismissed = false) {
+    internal void End(ExtensionInstall install, ExtensionInstallFailure? failure, CoreTurn turn, bool reviewDismissed = false) {
         if (!installs.Remove(install.Id)) return;
         if (install.AskingPromptId is { } promptId) {
-            prompts.Settle(promptId, changes);
-            issue(install.Engine, new SettleExtensionInstall(promptId, Accepted: false, WithholdsSiteAccess: false));
+            prompts.Settle(promptId, turn.Changes);
+            turn.Issue(install.Engine, new SettleExtensionInstall(promptId, Accepted: false, WithholdsSiteAccess: false));
         }
         install.End(failure);
         if (!reviewDismissed && device.Platform.ExtensionReviews.KeepsEnded && install.Owner is { } owner
             && device.OpenWindow(owner.WindowId)?.WorkspaceId == owner.WorkspaceId)
             endedReviews.Add(install.Id, install);
-        issue(install.Engine, new EndExtensionInstall(install.Id));
-        changes.Publish(new ExtensionInstallChanged(install.State));
+        turn.Issue(install.Engine, new EndExtensionInstall(install.Id));
+        turn.Changes.Publish(new ExtensionInstallChanged(install.State));
     }
 
     /// Stops the install `installId` names, as the person canceling it. One
     /// that already ended changes nothing.
-    internal void Cancel(Guid installId, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal void Cancel(Guid installId, CoreTurn turn) {
         if (installs.GetValueOrDefault(installId) is { } install)
-            End(install, ExtensionInstallFailure.Canceled, changes, issue, reviewDismissed: true);
+            End(install, ExtensionInstallFailure.Canceled, turn, reviewDismissed: true);
     }
 
     /// Ends each install whose first Space went out of reach before it was
@@ -297,18 +292,18 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     /// went out of reach is skipped and the install moves on, as a copy that
     /// failed is. The engine finishes an install it already began, and the
     /// core ignores it. Then each review ends as `PruneReviews` ends it.
-    public void Prune(ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    public void Prune(CoreTurn turn) {
         foreach (var install in installs.Values.ToArray()) {
             var sourceGone = install.InstalledCount == 0 && Reach(install.SpaceId, install.Engine.Kind, out _) is null;
             var targetGone = install.InstallingSpaceId is { } target && Reach(target, install.Engine.Kind, out _) is null;
             if (sourceGone || targetGone && install.InstallingFirst) {
-                End(install, ExtensionInstallFailure.SpaceUnavailable, changes, issue);
+                End(install, ExtensionInstallFailure.SpaceUnavailable, turn);
             } else if (targetGone) {
                 install.Skipped();
-                Advance(install, changes, issue);
+                Advance(install, turn);
             }
         }
-        PruneReviews(changes, issue);
+        PruneReviews(turn);
     }
 
     /// Cancels each review the person has not consented to yet whose window
@@ -317,10 +312,10 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     /// the person chose. Only an install `BeginExtensionReview` began has a
     /// review: one `InstallExtension` begins has no owner, and nothing here
     /// touches it.
-    public void PruneReviews(ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    public void PruneReviews(CoreTurn turn) {
         foreach (var install in installs.Values.ToArray())
             if (install.Consent is null && install.Owner is { } owner && !Reviewable(owner, install.Engine))
-                End(install, ExtensionInstallFailure.Canceled, changes, issue, reviewDismissed: true);
+                End(install, ExtensionInstallFailure.Canceled, turn, reviewDismissed: true);
         foreach (var (id, install) in endedReviews.ToArray())
             if (install.Owner is { } owner && (device.OpenWindow(owner.WindowId)?.WorkspaceId != owner.WorkspaceId
                 || device.Platform.ExtensionReviews.ProtectsEndedReviewSpaces && ReviewSpaceIsGone(owner)))
@@ -349,12 +344,12 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     /// listing, that listing's page, which must live on the install's engine
     /// in that window and Space. Refused with `WindowNotOpen`, and with
     /// `ExtensionReviewPageMismatch` for a page that does not.
-    internal void Review(ExtensionInstall install, SpaceState source, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal void Review(ExtensionInstall install, SpaceState source, CoreTurn turn) {
         var owner = install.Owner!;
         if (device.OpenWindow(owner.WindowId) is not { } window || window.WorkspaceId != owner.WorkspaceId)
             throw new Rejected(new WindowNotOpen(owner.WindowId));
         if (owner.PageId is { } pageId && !Reviewable(owner, install.Engine)) throw new Rejected(new ExtensionReviewPageMismatch(pageId));
-        Start(install, source, changes, issue);
+        Start(install, source, turn);
     }
 
     /// The reviews `window` lists. Windows puts a waiting consent first,

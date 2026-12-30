@@ -104,6 +104,9 @@ public sealed class ArchiveReason {
 
     public static ArchiveReason? Named(string? name) => All.FirstOrDefault(reason => reason.Name == name);
 
+    /// The reason `name` spells; one this build does not know counts as a close.
+    internal static ArchiveReason Known(string? name) => Named(name) ?? Closed;
+
     /// The reason a stored archive record names: its deletion origin decides a
     /// deletion, and otherwise its reason does. Null for a spelling this build
     /// does not know.

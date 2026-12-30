@@ -374,7 +374,10 @@ final class BrowserPageTranslation {
         isAutomaticOperation = false
         isOffered = true
         isDismissed = false
-        #if targetEnvironment(simulator)
+        #if os(visionOS)
+            status = String(localized: "Apple Translation isn’t available on Apple Vision Pro.")
+            showsInformation = true
+        #elseif targetEnvironment(simulator)
             status = String(
                 localized: "Apple Translation requires a physical device. It is not available in Simulator.")
             showsInformation = true

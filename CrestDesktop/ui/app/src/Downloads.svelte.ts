@@ -1,4 +1,4 @@
-import type { DownloadState } from "@crest/contracts";
+import { type DownloadState, WindowChromeLabel } from "@crest/contracts";
 import type { ShellDownloadPicture, ShellFileDrop, ShellFileLift, ShellPictureSize } from "@crest/core-client";
 
 import { DownloadedFile } from "./DownloadedFile";
@@ -6,6 +6,8 @@ import { DownloadFolderPath } from "./DownloadFolderPath";
 import type { Session } from "./Session";
 import type { DestinationQuestion } from "./shell/prompts/PromptPlaces";
 import type { WindowPrompts } from "./shell/prompts/WindowPrompts.svelte";
+import { SpaceAccess } from "./spaces/SpaceAccess";
+import { WindowNotices } from "./WindowNotices";
 
 /**
  * What a person does with downloads and how destination prompts are answered,
@@ -76,6 +78,40 @@ export class Downloads {
 
     // #region Actions - Intents
 
+    /**
+     * Says the download `downloadId` finished, by its name, with Open when
+     * `offersOpen`. A Space locked since the notice showed keeps its file.
+     * The notice is keyed by the download's profile, for the window to put
+     * away once it may no longer name that profile's files.
+     */
+    public announceFinished(downloadId: string, offersOpen: boolean): void {
+        const download = this.session.core.state.downloads.find((candidate) => candidate.id === downloadId);
+        if (!download) return;
+        WindowNotices.shared.post({
+            key: download.profileId,
+            message: WindowChromeLabel.downloadFinished.text.replace("{0}", () => download.filename),
+            symbol: "checkmark.circle.fill",
+            action: offersOpen
+                ? {
+                      title: WindowChromeLabel.openFinishedDownload.text,
+                      perform: () => {
+                          if (!this.isLocked(download.profileId)) this.openFile(downloadId);
+                      },
+                  }
+                : undefined,
+        });
+    }
+
+    /** Whether any Space browsing with the profile `profileId` is locked, which keeps its files from being named or opened. */
+    public isLocked(profileId: string): boolean {
+        void this.session.coreVersion;
+        const { core } = this.session;
+        return [...core.state.workspaces.values()]
+            .filter((workspace) => !workspace.kind.isPrivate)
+            .flatMap((workspace) => [...workspace.spaces.values()])
+            .some((space) => space.profileId === profileId && SpaceAccess.shared.isLocked(core, space));
+    }
+
     /** Opens the finished file of the download `downloadId`. */
     public openFile(downloadId: string): void {
         this.file(downloadId)?.open();
@@ -111,30 +147,35 @@ export class Downloads {
      * the question asks where to save, or names a free file in that folder,
      * the Downloads folder unless the Space chose another. Its reply
      * goes back to the window's `prompts` for the core to check, even if the
-     * window has changed Spaces. Without a shell the question keeps waiting.
+     * window has changed Spaces. Answers whether the question was this
+     * window's to ask: false while another window's chooser has it. Without a
+     * shell the question keeps waiting.
      */
-    public chooseDestination(prompts: WindowPrompts, question: DestinationQuestion): void {
+    public async chooseDestination(prompts: WindowPrompts, question: DestinationQuestion): Promise<boolean> {
         const shell = this.session.shell;
-        if (!shell) return;
-        const { promptId, surface } = question;
-        const folder = this.folderFor(promptId)?.path ?? null;
-        void shell
-            .downloadDestination(promptId, surface.suggestedFilename, surface.asksWhereToSave, folder)
-            .then((answer) => {
-                if ("taken" in answer) return;
-                prompts.destinationChosen(promptId, answer.path);
-            });
+        if (!shell) return true;
+        const { promptId, spaceId, surface } = question;
+        const folder = this.folderFor(spaceId)?.path ?? null;
+        const answer = await shell.downloadDestination(
+            promptId,
+            surface.suggestedFilename,
+            surface.asksWhereToSave,
+            folder,
+        );
+        if ("taken" in answer) return false;
+        await prompts.destinationChosen(promptId, answer.path);
+        return true;
     }
 
     /**
-     * The folder the Space whose download the prompt `promptId` asks about
-     * chose, as the Mac's `BrowserPlatformDownloadDirectory` resolves it, or
-     * null for the Downloads folder.
+     * The folder the Space `spaceId` names chose, as the Mac's
+     * `BrowserPlatformDownloadDirectory` resolves it, or null for the
+     * Downloads folder.
      */
-    private folderFor(promptId: string): DownloadFolderPath | null {
-        const { state } = this.session.core;
-        const spaceId = state.downloadDestinationPrompts.get(promptId)?.spaceId;
-        const preferences = state.downloadPreferences.find((candidate) => candidate.spaceId === spaceId);
+    private folderFor(spaceId: string): DownloadFolderPath | null {
+        const preferences = this.session.core.state.downloadPreferences.find(
+            (candidate) => candidate.spaceId === spaceId,
+        );
         return DownloadFolderPath.of(preferences?.folder);
     }
 

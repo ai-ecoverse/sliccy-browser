@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-browser-branding",
+      "category": "internal",
+      "message": "Give the fork's Sliccy Browser build SLICC's look: its cone as the mark, the SLICC website's colors and Space Grotesk, and its own name throughout the app",
+      "platforms": ["ios"]
+    }
+  ]
+}

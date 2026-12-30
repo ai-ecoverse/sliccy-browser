@@ -104,6 +104,10 @@ final class BrowserCloudSyncController {
     @ObservationIgnored private var accountObservation: (any NSObjectProtocol)?
     /// Whether the core opened the transport's state in this process.
     @ObservationIgnored private var isTransportStateOpen = false
+    /// How many runs of steps are under way, and the requests waiting for
+    /// them all to end.
+    @ObservationIgnored private var runningSteps = 0
+    @ObservationIgnored private var waitingForSteps: [CheckedContinuation<Void, Never>] = []
 
     // MARK: - Initializers
 
@@ -137,8 +141,18 @@ final class BrowserCloudSyncController {
         await run(StartCloudSync())
     }
 
+    /// Syncs now, and returns once the sync ends. While a start, sync, pull
+    /// or choice is under way, the core syncs again once it ends if records
+    /// still wait to upload then, and this returns once that sync ends too:
+    /// a window going to the background waits for it inside its background
+    /// task.
     func syncNow() async {
-        await run(RequestCloudSync())
+        let steps = advance(RequestCloudSync())
+        if steps.isEmpty {
+            await stepsEnd()
+        } else {
+            await take(steps)
+        }
     }
 
     func localChangesDidStage() async {
@@ -191,11 +205,27 @@ final class BrowserCloudSyncController {
     /// Takes `steps` in order; the steps a step's report leads to come
     /// before the ones after it.
     private func take(_ steps: [CloudSyncStep]) async {
+        guard !steps.isEmpty else { return }
+        runningSteps += 1
+        defer {
+            runningSteps -= 1
+            if runningSteps == 0 {
+                let waiting = waitingForSteps
+                waitingForSteps = []
+                for request in waiting { request.resume() }
+            }
+        }
         var pending = steps
         while !pending.isEmpty {
             let step = pending.removeFirst()
             pending.insert(contentsOf: await step.kind.take(step, on: self), at: 0)
         }
+    }
+
+    /// Returns once no steps are under way.
+    private func stepsEnd() async {
+        guard runningSteps > 0 else { return }
+        await withCheckedContinuation { waitingForSteps.append($0) }
     }
 
     /// Runs a step's work and reports what it came to, or the failure with
@@ -218,32 +248,11 @@ final class BrowserCloudSyncController {
             CloudStepFailed(attempt: step.attempt, step: step.kind, message: message, observedCloudRecords: observed))
     }
 
-    private func report(_ status: BrowserCloudSyncStatus, attempt: Int64) async {
-        let (report, message): (CloudTransportReport, String?) =
-            switch status {
-            case .stopped: (.stopped, nil)
-            case .syncing: (.syncing, nil)
-            case .idle: (.idle, nil)
-            case .pausedForAccountConfirmation: (.pausedForAccountConfirmation, nil)
-            case .failed(let message): (.failed, message)
-            }
+    private func report(_ news: BrowserCloudTransportNews, attempt: Int64) async {
         await run(
             CloudTransportReported(
-                attempt: attempt, report: report, message: message, recordCount: 0, requiresAppUpdate: false))
-    }
-
-    private func report(_ activity: BrowserCloudSyncActivity, attempt: Int64) async {
-        let (report, count, needsUpdate): (CloudTransportReport, Int, Bool) =
-            switch activity {
-            case .fetched(let count): (.fetched, count, false)
-            case .uploaded(let count): (.uploaded, count, false)
-            case .accountChanged: (.accountChanged, 0, false)
-            case .skippedRecords(let count, let needsUpdate): (.skippedRecords, count, needsUpdate)
-            case .cloudDataRemoved: (.cloudDataRemoved, 0, false)
-            }
-        await run(
-            CloudTransportReported(
-                attempt: attempt, report: report, message: nil, recordCount: count, requiresAppUpdate: needsUpdate))
+                attempt: attempt, report: news.report, message: news.message, recordCount: news.recordCount,
+                requiresAppUpdate: news.requiresAppUpdate))
     }
 
     // MARK: - Actions - Core
@@ -362,9 +371,9 @@ extension BrowserCloudSyncController: CloudSyncStepPerformer {
         let created: any BrowserCloudSyncTransport
         do {
             guard let transportFactory else { throw BrowserCloudSyncError.remoteChangeNotApplied("No transport.") }
-            created = try transportFactory.makeTransport(
-                statusHandler: { [weak self] status in await self?.report(status, attempt: attempt) },
-                activityHandler: { [weak self] activity in await self?.report(activity, attempt: attempt) })
+            created = try transportFactory.makeTransport { [weak self] news in
+                await self?.report(news, attempt: attempt)
+            }
         } catch {
             return failed(step, error, observed: nil)
         }

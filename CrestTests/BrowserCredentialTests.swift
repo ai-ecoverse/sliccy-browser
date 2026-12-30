@@ -90,7 +90,7 @@ final class BrowserCredentialTests: XCTestCase {
         )
         try await vault.save(stored, in: space.id)
 
-        let suggestions = try await store.credentialSuggestions(
+        let suggestions = try await store.passwords.credentialSuggestions(
             for: try XCTUnwrap(URL(string: origin.description)),
             in: space.id
         )
@@ -101,7 +101,7 @@ final class BrowserCredentialTests: XCTestCase {
             credentialScope: .httpBasic(realm: "Members")
         )
         let reusedHTTPAuthentication =
-            try await store
+            try await store.passwords
             .httpAuthenticationCredential(
                 for: protectionSpace,
                 in: space.id
@@ -121,7 +121,7 @@ final class BrowserCredentialTests: XCTestCase {
             submittedAt: .now
         )
         do {
-            _ = try await store.credentialSavePlan(
+            _ = try await store.passwords.credentialSavePlan(
                 for: candidate,
                 in: space.id
             )
@@ -129,9 +129,35 @@ final class BrowserCredentialTests: XCTestCase {
         } catch {
             XCTAssertEqual(
                 error as? CredentialVaultError,
-                .credentialManagerDisabled
+                .refused(.managerOff)
             )
         }
+    }
+
+    func testASignInPromptLoginChangesOnlyWithItsPassword() async throws {
+        let seed = SessionState.Seed.preview
+        let space = try XCTUnwrap(seed.spaces.first)
+        let store = BrowserStore(seed: seed, credentialVault: InMemoryCredentialVault())
+        let protectionSpace = BrowserHTTPAuthenticationProtectionSpace(
+            origin: try XCTUnwrap(CredentialOrigin(url: try XCTUnwrap(URL(string: "https://accounts.crest.test")))),
+            credentialScope: .httpBasic(realm: "Members"))
+        let dates = [1_000, 2_000, 3_000].map { Date(timeIntervalSince1970: $0) }
+        let saved = try await store.passwords.saveHTTPAuthenticationCredential(
+            username: "member", password: "secret", protectionSpace: protectionSpace, in: space.id, now: dates[0])
+
+        let reused = try await store.passwords.saveHTTPAuthenticationCredential(
+            username: "member", password: "secret", protectionSpace: protectionSpace, in: space.id,
+            replacing: saved, now: dates[1])
+        XCTAssertEqual(reused.updatedAt, dates[0])
+        XCTAssertNil(reused.passwordChangedAt)
+        XCTAssertEqual(reused.lastUsedAt, dates[1])
+
+        let changed = try await store.passwords.saveHTTPAuthenticationCredential(
+            username: "member", password: "new-secret", protectionSpace: protectionSpace, in: space.id,
+            replacing: reused, now: dates[2])
+        XCTAssertEqual(changed.id, saved.id)
+        XCTAssertEqual(changed.updatedAt, dates[2])
+        XCTAssertEqual(changed.passwordChangedAt, dates[2])
     }
 
     func testKeychainVaultUsesAnExactServiceNamespaceBeforeLookup() async throws {
@@ -266,7 +292,7 @@ final class BrowserCredentialTests: XCTestCase {
         }
     }
 
-    func testBrowserStoreScopesSuggestionsAndSecretLookupToTheSelectedSpace() async throws {
+    func testPasswordsScopeSuggestionsAndSecretLookupToTheirSpace() async throws {
         let vault = InMemoryCredentialVault()
         let store = BrowserStore(
             seed: .preview,
@@ -277,57 +303,58 @@ final class BrowserCredentialTests: XCTestCase {
         let personal = try XCTUnwrap(spaces.dropFirst().first)
         let url = try XCTUnwrap(URL(string: "https://accounts.example.com/sign-in"))
 
-        store.selectSpace(work.id)
-        let workDescriptor = try await store.saveCredential(
+        let workDescriptor = try await store.passwords.saveCredential(
             username: "same-user",
             password: "work-secret",
-            for: url
+            for: url,
+            in: work.id
         )
 
-        store.selectSpace(personal.id)
-        let personalDescriptor = try await store.saveCredential(
+        let personalDescriptor = try await store.passwords.saveCredential(
             username: "same-user",
             password: "personal-secret",
-            for: url
+            for: url,
+            in: personal.id
         )
-        let personalSuggestions = try await store.credentialSuggestions(for: url)
-        let personalInventory = try await store.savedCredentialDescriptors(in: personal.id)
-        let personalSecret = try await store.credential(id: personalDescriptor.id)
-        let workSecretFromPersonal = try await store.credential(id: workDescriptor.id)
+        let personalSuggestions = try await store.passwords.credentialSuggestions(for: url, in: personal.id)
+        let personalInventory = try await store.passwords.savedCredentialDescriptors(in: personal.id)
+        let personalSecret = try await store.passwords.credential(id: personalDescriptor.id, in: personal.id)
+        let workSecretFromPersonal = try await store.passwords.credential(id: workDescriptor.id, in: personal.id)
         XCTAssertEqual(personalSuggestions, [personalDescriptor])
         XCTAssertEqual(personalInventory, [personalDescriptor])
         XCTAssertEqual(personalSecret?.password, "personal-secret")
         XCTAssertNil(workSecretFromPersonal)
 
-        store.selectSpace(work.id)
-        let workSuggestions = try await store.credentialSuggestions(for: url)
-        let workInventory = try await store.savedCredentialDescriptors(in: work.id)
-        let workSecret = try await store.credential(id: workDescriptor.id)
-        let personalSecretFromWork = try await store.credential(id: personalDescriptor.id)
+        let workSuggestions = try await store.passwords.credentialSuggestions(for: url, in: work.id)
+        let workInventory = try await store.passwords.savedCredentialDescriptors(in: work.id)
+        let workSecret = try await store.passwords.credential(id: workDescriptor.id, in: work.id)
+        let personalSecretFromWork = try await store.passwords.credential(id: personalDescriptor.id, in: work.id)
         XCTAssertEqual(workSuggestions, [workDescriptor])
         XCTAssertEqual(workInventory, [workDescriptor])
         XCTAssertEqual(workSecret?.password, "work-secret")
         XCTAssertNil(personalSecretFromWork)
     }
 
-    func testBrowserStoreDoesNotSuggestOrSavePasswordsOnHTTP() async throws {
+    func testPasswordsAreNotSuggestedOrSavedOnHTTP() async throws {
         let store = BrowserStore(
             seed: .preview,
             credentialVault: InMemoryCredentialVault()
         )
         let insecureURL = try XCTUnwrap(URL(string: "http://example.com/login"))
 
-        let insecureSuggestions = try await store.credentialSuggestions(for: insecureURL)
+        let spaceID = store.selectedSpaceID
+        let insecureSuggestions = try await store.passwords.credentialSuggestions(for: insecureURL, in: spaceID)
         XCTAssertEqual(insecureSuggestions, [])
         do {
-            _ = try await store.saveCredential(
+            _ = try await store.passwords.saveCredential(
                 username: "person",
                 password: "secret",
-                for: insecureURL
+                for: insecureURL,
+                in: spaceID
             )
             XCTFail("Expected insecure password storage to be rejected")
         } catch {
-            XCTAssertEqual(error as? CredentialVaultError, .insecureOrigin)
+            XCTAssertEqual(error as? CredentialVaultError, .refused(.insecureOrigin))
         }
     }
 
@@ -339,7 +366,7 @@ final class BrowserCredentialTests: XCTestCase {
         )
         let work = try XCTUnwrap(store.spaceModels.first)
         let personal = try XCTUnwrap(store.spaceModels.dropFirst().first)
-        let descriptor = try await store.saveCredential(
+        let descriptor = try await store.passwords.saveCredential(
             username: "person@example.com",
             password: "work-secret",
             for: try XCTUnwrap(URL(string: "https://accounts.crest.test/login")),
@@ -395,14 +422,14 @@ final class BrowserCredentialTests: XCTestCase {
         )
         let work = try XCTUnwrap(store.spaceModels.first)
         let personal = try XCTUnwrap(store.spaceModels.dropFirst().first)
-        _ = try await store.saveCredential(
+        _ = try await store.passwords.saveCredential(
             username: "work,person@example.com",
             password: "line one\n\"line two\"",
             for: try XCTUnwrap(URL(string: "https://accounts.crest.test/login")),
             in: work.id,
             displayName: "Crest, Account"
         )
-        _ = try await store.saveCredential(
+        _ = try await store.passwords.saveCredential(
             username: "personal@example.com",
             password: "personal-secret-must-not-export",
             for: try XCTUnwrap(URL(string: "https://accounts.crest.test/login")),
@@ -446,12 +473,12 @@ final class BrowserCredentialTests: XCTestCase {
             let store = BrowserStore(seed: seed, credentialVault: vault)
             let url = try XCTUnwrap(URL(string: "https://accounts.crest.test/login"))
 
-            let saved = try await store.saveCredential(
+            let saved = try await store.passwords.saveCredential(
                 username: "member", password: "secret", for: url, in: subSpace.id)
             XCTAssertEqual(saved.spaceID, primary.id, kind)
-            let suggested = try await store.credentialSuggestions(for: url, in: subSpace.id)
+            let suggested = try await store.passwords.credentialSuggestions(for: url, in: subSpace.id)
             XCTAssertEqual(suggested.map(\.id), [saved.id], kind)
-            let earlier = try await store.saveCredential(
+            let earlier = try await store.passwords.saveCredential(
                 username: "earlier", password: "secret", for: url, in: primary.id)
             let extras = BrowserCredentialExtras(
                 notes: "In the safe.", codeLink: "otpauth://totp/Example?secret=JBSWY3DPEHPK3PXP")
@@ -498,7 +525,8 @@ final class BrowserCredentialTests: XCTestCase {
         let store = BrowserStore(seed: seed, credentialVault: InMemoryCredentialVault())
         let url = try XCTUnwrap(URL(string: "https://accounts.crest.test/login"))
         let origin = try XCTUnwrap(CredentialOrigin(url: url))
-        let saved = try await store.saveCredential(username: "member", password: "secret", for: url, in: clientA.id)
+        let saved = try await store.passwords.saveCredential(
+            username: "member", password: "secret", for: url, in: clientA.id)
         XCTAssertEqual(saved.spaceID, work.id)
 
         let page = BrowserCredentialPageState<Int>(spaceID: clientA.id, core: store.core)
@@ -521,7 +549,7 @@ final class BrowserCredentialTests: XCTestCase {
             isMainFrame: true, fillTarget: 1)
         let request = try XCTUnwrap(page.fillRequest)
 
-        let member = try await store.credentialToFill(id: saved.id, in: clientA.id)
+        let member = try await store.passwords.credentialToFill(id: saved.id, in: clientA.id)
         XCTAssertNoThrow(try page.fillContext(for: request.id, credential: member))
         let other = try XCTUnwrap(CredentialOrigin(url: try XCTUnwrap(URL(string: "https://sso.crest.test"))))
         let added = makeCredential(

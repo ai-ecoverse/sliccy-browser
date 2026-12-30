@@ -32,14 +32,14 @@ enum BrowserSetupFinish {
         }
     }
 
-    /// Opens the guide where the core's finish names it.
+    /// Shows SLICC where the core's finish names the guide's Space.
     private static func completed(_ changes: [Change], in browser: BrowserStore) -> any BrowserSetupFinishResult {
         let finished = changes.compactMap(\.setupFinished).first
         guard let spaceID = finished?.guideSpaceID, let space = browser.spaceModel(spaceID) else {
             return BrowserSetupCompleted(guide: nil)
         }
         return BrowserSetupCompleted(
-            guide: browser.openGettingStartedAfterSetup(
+            guide: browser.openSliccAfterSetup(
                 matching: BrowserSpaceRuntimeAssignment(spaceID: space.id, profileID: space.profileID)))
     }
 }

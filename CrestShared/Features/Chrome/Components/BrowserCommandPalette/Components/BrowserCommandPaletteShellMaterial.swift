@@ -13,6 +13,6 @@ struct BrowserCommandPaletteShellMaterial: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background { CrestSurfaceLayer(shape: shape) }
-            .environment(\.colorScheme, CrestSurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme))
+            .environment(\.colorScheme, SurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme))
     }
 }

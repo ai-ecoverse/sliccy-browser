@@ -15,9 +15,6 @@ extension PalettePreferences {
     /// The kinds the person places among the sections, in their order.
     var sections: [PaletteSourceChoice] { sources.filter { $0.source.isArranged } }
 
-    /// The kinds that join a section or lead the list, in catalog order.
-    var extras: [PaletteSourceChoice] { sources.filter { !$0.source.isSection } }
-
     // MARK: - Actions - Reading
 
     /// The most rows `source` shows: the person's number, else the kind's own.
@@ -54,12 +51,6 @@ extension PalettePreferences {
     func moving(_ source: PaletteSource, to target: PaletteSource) -> PalettePreferences {
         guard let to = sections.firstIndex(where: { $0.source == target }) else { return self }
         return edited(PaletteSectionMove(preferences: self, source: source, index: to))
-    }
-
-    /// These preferences with the sections in their default order, each kept
-    /// on or off as the person set it.
-    func restoringSectionOrder() -> PalettePreferences {
-        edited(PaletteSectionOrder(preferences: self))
     }
 
     /// The preferences the core answers for `edit`, or these unchanged when it

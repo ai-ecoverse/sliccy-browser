@@ -6,6 +6,10 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.DownloadFixtures;
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// The questions waiting on the person, as each window reads them: a question
@@ -13,7 +17,7 @@ namespace CrestCore.Tests;
 /// only that window lists and answers it, one whose page goes or moves is
 /// refused once, each kind offers the Mac's buttons and what each commits,
 /// and nothing the person types reaches a change, an answer or a refusal.
-public sealed partial class BrowserContractsTests {
+public sealed class WindowPromptTests {
     #region Types
 
     /// Two Spaces of one workspace on a WebKit binding, with a window showing
@@ -66,6 +70,9 @@ public sealed partial class BrowserContractsTests {
 
     private static AuthenticationQuestion SignInQuestion(string url = "https://intranet.example/", int failures = 0) =>
         new(url, "intranet.example", 443, "Staff", AuthenticationScheme.Basic, IsProxy: false, failures);
+
+    private static PermissionQuestion CameraQuestion() =>
+        new(SitePermission.Camera, new SiteOrigin("https", "example.com", 443), new SiteOrigin("https", "example.com", 443));
 
     /// The display a surface carries, for the cases that show one.
     private static PromptDisplay DisplayOf(PromptSurface surface) => surface switch {
@@ -187,6 +194,53 @@ public sealed partial class BrowserContractsTests {
         desk.App.Report(desk.Engine, new BeforeUnloadAnswered(desk.Hidden, Proceeds: false));
         Assert.Contains(new CloseReady(request, Allowed: false), desk.App.Drain());
         Assert.Empty(desk.Waiting(desk.Window));
+    }
+
+    /// The person may be closing another window, with the one that asks behind
+    /// it or minimized. A question that comes on its own, a tab's own close and
+    /// a Mac, whose sheets show themselves, bring nothing forward.
+    [Theory]
+    [InlineData("windows", true)]
+    [InlineData("desktop", false)]
+    public void AWindowWhosePageAsksBeforeAWindowOrTheAppClosesComesToTheFront(string platform, bool comes) {
+        using var desk = Desk(DevicePlatform.Named(platform));
+        var frame = Guid.NewGuid();
+        desk.App.Send(new OpenQuickWindowPage(frame, desk.Workspace, desk.First, desk.Window));
+        desk.App.Report(desk.Engine, new PageCreated(frame));
+        desk.App.Drain();
+        IReadOnlyList<Change> Asks(Guid page) {
+            desk.App.Report(desk.Engine, new ScriptDialogOpened(Guid.NewGuid(), page, Dialog(JavaScriptDialogKind.BeforeUnload)));
+            return desk.App.Drain();
+        }
+        static IEnumerable<Guid> Forward(IReadOnlyList<Change> changes) =>
+            changes.OfType<WindowBroughtForward>().Select(change => change.WindowId);
+
+        // A page the person only leaves asks where it is.
+        Assert.Empty(Forward(Asks(desk.Shown)));
+
+        // One that must answer before windows close comes forward in its own window or frame, as it asks.
+        Assert.Empty(Forward(desk.App.Send(new PrepareToClosePages(Guid.NewGuid(), [desk.Quick, frame]))));
+        Assert.Equal(comes ? [desk.Other] : [], Forward(Asks(desk.Quick)));
+        desk.App.Report(desk.Engine, new BeforeUnloadAnswered(desk.Quick, Proceeds: true));
+        desk.App.Drain();
+        Assert.Equal(comes ? [frame] : [], Forward(Asks(frame)));
+        desk.App.Report(desk.Engine, new BeforeUnloadAnswered(frame, Proceeds: false));
+        desk.App.Drain();
+
+        // So does one that already asked when the close came to it.
+        Assert.Equal(comes ? [desk.Window] : [], Forward(desk.App.Send(new PrepareToClosePages(Guid.NewGuid(), [desk.Shown]))));
+        desk.App.Report(desk.Engine, new BeforeUnloadAnswered(desk.Shown, Proceeds: false));
+        desk.App.Drain();
+
+        // A tab's own close asks in the window that shows it.
+        var (tab, page) = (Guid.NewGuid(), Guid.NewGuid());
+        desk.App.Send(new OpenTab(desk.Workspace, desk.Window, desk.First, tab, new TabContent("https://example.test/", null, null),
+            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
+        desk.App.Send(new OpenPage(page, desk.Workspace, desk.First, tab, desk.Window));
+        desk.App.Report(desk.Engine, new PageCreated(page));
+        desk.App.Drain();
+        Assert.Empty(Forward(desk.App.Send(new CloseTab(desk.Workspace, desk.Window, desk.First, tab))));
+        Assert.Empty(Forward(Asks(page)));
     }
 
     [Fact]
@@ -777,11 +831,12 @@ public sealed partial class BrowserContractsTests {
         using var disposal = app;
         var names = typeof(WindowPromptQueue).GetCustomAttribute<RefreshedByAttribute>()!.Changes.ToHashSet();
         var before = Printed(app.Query(new WindowPromptQueue(window)));
-        void Step(Type proving, IReadOnlyList<Change> changes) {
+        void Step(Type proving, IReadOnlyList<Change> changes, Type? alongside = null) {
             var after = Printed(app.Query(new WindowPromptQueue(window)));
             Assert.Contains(changes, change => change.GetType() == proving);
             Assert.NotEqual(before, after);
-            Assert.All(changes.Where(change => change.GetType() != proving), change => Assert.DoesNotContain(change.GetType(), names));
+            Assert.All(changes.Where(change => change.GetType() != proving && change.GetType() != alongside),
+                change => Assert.DoesNotContain(change.GetType(), names));
             before = after;
         }
         IReadOnlyList<Change> Reported(EngineEvent report) {
@@ -801,9 +856,13 @@ public sealed partial class BrowserContractsTests {
         Assert.NotEqual(before, Printed(app.Query(new WindowPromptQueue(window))));
         before = Printed(app.Query(new WindowPromptQueue(window)));
         Step(typeof(InstalledExtensionsChanged), Reported(new ExtensionsListed(secondProfile, [Installed("reader")])));
+        // A new Space also gives every window the cards it shows on entering
+        // it, so the window's own change comes with it.
         var added = Guid.NewGuid();
-        Step(typeof(SpacesChanged), app.Send(new CreateSpace(workspace, Guid.NewGuid(), added)));
-        Step(typeof(WorkspaceChanged), app.Send(new BeginDeletingSpace(workspace, Guid.NewGuid(), added, Guid.NewGuid())));
+        Step(typeof(SpacesChanged), app.Send(new CreateSpace(workspace, Guid.NewGuid(), added)), alongside: typeof(WindowChanged));
+        // With one Space left, the window can no longer go to another.
+        Step(typeof(WorkspaceChanged), app.Send(new BeginDeletingSpace(workspace, Guid.NewGuid(), added, Guid.NewGuid())),
+            alongside: typeof(WindowChanged));
     }
 
     #endregion
@@ -911,6 +970,134 @@ public sealed partial class BrowserContractsTests {
             Assert.Equal(refuses, desk.App.Drain().Contains(new PromptSettled(prompt)));
             Assert.Equal(!refuses, desk.App.Prompts.WaitingPrompts.ContainsKey(prompt));
         }
+    }
+
+    /// What a Quick Window's page asks shows in its own frame, beside a browser
+    /// window or with none open, and nowhere else. Closing the browser window
+    /// it opened beside leaves the question there.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AQuickWindowsFrameListsAndAnswersWhatItsPageAsks(bool standalone) {
+        using var desk = Desk(DevicePlatform.Windows);
+        var (frame, prompt) = (Guid.NewGuid(), Guid.NewGuid());
+        Assert.Equal(new WindowNotOpen(frame),
+            Refusal(desk.App, new AnswerWindowPrompt(frame, new AnswerPermission(prompt, Grants: true, Remembers: false))));
+        desk.App.Send(new OpenQuickWindowPage(frame, desk.Workspace, desk.First, standalone ? null : desk.Window));
+        desk.App.Report(desk.Engine, new PageCreated(frame));
+        desk.App.Report(desk.Engine, new PermissionRequested(prompt, frame, CameraQuestion()));
+        desk.App.Drain();
+
+        Assert.Equal([prompt], desk.Waiting(frame));
+        Assert.Empty(desk.Waiting(desk.Window));
+        Assert.Equal(frame, Assert.Single(desk.Queue(frame).Waiting).WindowId);
+        Assert.Equal(new PromptNotInWindow(prompt, desk.Window),
+            Refusal(desk.App, new AnswerWindowPrompt(desk.Window, new AnswerPermission(prompt, Grants: true, Remembers: false))));
+
+        desk.App.Send(new CloseWindow(desk.Window));
+        Assert.Equal([prompt], desk.Waiting(frame));
+        desk.App.Send(new AnswerWindowPrompt(frame, new AnswerPermission(prompt, Grants: true, Remembers: false)));
+        Assert.Equal(new SettlePermission(prompt, Grants: true, Remembers: false), desk.Binding.Commands[^1]);
+        Assert.Empty(desk.Waiting(frame));
+    }
+
+    /// Where a Quick Window's download goes is asked in its own frame, with or
+    /// without a browser window, and goes to a browser window once it closes.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AQuickWindowsFrameAsksWhereItsDownloadGoes(bool standalone) {
+        using var desk = Desk(DevicePlatform.Windows);
+        var profile = ProfileOf(desk.App, desk.Workspace, desk.First);
+        var (frame, first, second) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        if (standalone) {
+            desk.App.Send(new CloseWindow(desk.Window));
+            desk.App.Send(new CloseWindow(desk.Other));
+        }
+        desk.App.Send(new OpenQuickWindowPage(frame, desk.Workspace, desk.First, standalone ? null : desk.Window));
+        desk.App.Report(desk.Engine, new PageCreated(frame));
+        desk.App.Report(desk.Engine, Destination(first, Transfer(profile, frame), "notes.txt"));
+        desk.App.Drain();
+        Assert.Equal([first], desk.Waiting(frame));
+        if (!standalone) Assert.Empty(desk.Waiting(desk.Window));
+        var path = HostFile("notes.txt");
+        desk.App.Send(new AnswerWindowPrompt(frame, new AnswerDownloadDestination(first, path)));
+        Assert.Equal(new SettleDownloadDestination(first, path), desk.Binding.Commands[^1]);
+
+        desk.App.Report(desk.Engine, Destination(second, Transfer(profile, frame) with { DownloadId = "8" }, "more.txt"));
+        desk.App.Drain();
+        Assert.Equal([second], desk.Waiting(frame));
+        desk.App.Send(new ReleaseQuickWindowPage(frame, frame, Archives: false));
+        var browser = desk.Window;
+        if (standalone) {
+            browser = Guid.NewGuid();
+            desk.App.Send(new OpenWindow(browser, desk.Workspace, Saved: false, null, null, [], RestoresTabs: true));
+        }
+        Assert.Equal([second], desk.Waiting(browser));
+    }
+
+    /// A page can close itself while its Quick Window's Save dialog is open.
+    /// The question goes to a browser window, but the dialog still answers it,
+    /// unless its Space locked meanwhile. No other closed window answers it.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASaveDialogAnswersAfterItsPageClosedItself(bool standalone) {
+        using var desk = Desk(DevicePlatform.Windows);
+        var (frame, prompt) = (Guid.NewGuid(), Guid.NewGuid());
+        if (standalone) {
+            desk.App.Send(new CloseWindow(desk.Window));
+            desk.App.Send(new CloseWindow(desk.Other));
+        }
+        desk.App.Send(new OpenQuickWindowPage(frame, desk.Workspace, desk.First, standalone ? null : desk.Window));
+        desk.App.Report(desk.Engine, new PageCreated(frame));
+        desk.App.Report(desk.Engine,
+            Destination(prompt, Transfer(ProfileOf(desk.App, desk.Workspace, desk.First), frame), "notes.txt"));
+        desk.App.Drain();
+        desk.App.Send(new ReleaseQuickWindowPage(frame, frame, Archives: false));
+        if (!standalone) Assert.Equal([prompt], desk.Waiting(desk.Window));
+
+        var path = HostFile("notes.txt");
+        var stranger = Guid.NewGuid();
+        Assert.Equal(new WindowNotOpen(stranger),
+            Refusal(desk.App, new AnswerWindowPrompt(stranger, new AnswerDownloadDestination(prompt, path))));
+        desk.App.Send(new SetSpaceAccess(desk.Workspace, desk.First, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        Assert.Equal(new WindowNotOpen(frame),
+            Refusal(desk.App, new AnswerWindowPrompt(frame, new AnswerDownloadDestination(prompt, path))));
+        var unlocking = Guid.NewGuid();
+        desk.App.Send(new BeginUnlockingSpace(desk.Workspace, desk.First, unlocking));
+        desk.App.Send(new FinishUnlockingSpace(desk.First, unlocking, Authenticated: true));
+        desk.App.Send(new AnswerWindowPrompt(frame, new AnswerDownloadDestination(prompt, path)));
+        Assert.Equal(new SettleDownloadDestination(prompt, path), desk.Binding.Commands[^1]);
+    }
+
+    /// A question a popup asks before its Quick Window has taken it moves to
+    /// that window, and goes with the page once it is kept as a tab.
+    [Fact]
+    public void AQuestionFollowsAPopupIntoItsQuickWindowAndThenIntoItsTab() {
+        using var desk = Desk(DevicePlatform.Windows);
+        var profile = desk.App.Pages.Hosted(desk.Shown)!.ProfileId;
+        desk.App.Report(desk.Engine, new PageOffered(Guid.NewGuid(), profile, desk.Shown, WindowId: null, SpaceId: desk.First,
+            "https://popup.example/", Foreground: true));
+        var popup = Assert.Single(desk.App.Drain().OfType<OfferedWindowAdopted>()).PageId;
+        desk.App.Report(desk.Engine, new PageCreated(popup));
+        var (frame, prompt) = (Guid.NewGuid(), Guid.NewGuid());
+        desk.App.Report(desk.Engine, new PermissionRequested(prompt, popup, CameraQuestion()));
+        desk.App.Drain();
+        Assert.Equal([prompt], desk.Waiting(desk.Window));
+
+        desk.App.Send(new AssignOfferedWindow(popup, frame));
+        var completed = desk.App.Send(new CompleteOfferedWindow(popup, frame));
+        Assert.Contains(completed, change => change is PageChanged);
+        Assert.Equal([prompt], desk.Waiting(frame));
+        Assert.Empty(desk.Waiting(desk.Window));
+
+        var tab = Guid.NewGuid();
+        desk.App.Send(new OpenTab(desk.Workspace, desk.Window, desk.First, tab, new TabContent("https://popup.example/", View: null, Title: null),
+            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
+        desk.App.Send(new MovePage(popup, desk.Workspace, desk.First, tab, desk.Window));
+        Assert.Equal([prompt], desk.Waiting(desk.Window));
+        Assert.Equal(new WindowNotOpen(frame), Assert.Throws<Rejected>(() => desk.Queue(frame)).Rejection);
     }
 
     /// A review's Cancel stops it only from the window that shows it; its
@@ -1081,7 +1268,7 @@ public sealed partial class BrowserContractsTests {
         var changes = desk.App.Send(answer);
         Assert.Contains(new PromptSettled(prompt), changes);
         Assert.Equal(new SettleDownloadDestination(prompt, path), desk.Binding.Commands[^1]);
-        Assert.Equal(new Uri(path).AbsoluteUri, changes.OfType<DownloadUpdated>().Last().Download.Destination);
+        Assert.Equal(new Uri(path).AbsoluteUri, changes.OfType<DownloadUpdated>().Last().Row.Download.Destination);
     }
 
     /// A Windows chooser must name a file or explicitly cancel. A refused
@@ -1164,7 +1351,7 @@ public sealed partial class BrowserContractsTests {
 
         var changes = desk.App.Send(cancel);
         Assert.Contains(new PromptSettled(prompt), changes);
-        Assert.Equal(DownloadPhase.Canceled, changes.OfType<DownloadUpdated>().Single().Download.Phase);
+        Assert.Equal(DownloadPhase.Canceled, changes.OfType<DownloadUpdated>().Single().Row.Download.Phase);
         Assert.Equal(new CancelEngineDownload(profile, "7"), desk.Binding.Commands[^1]);
         Assert.Equal(new UnknownPrompt(prompt), Refusal(desk.App,
             new AnswerWindowPrompt(desk.Window, new AnswerDownloadDestination(prompt, Path: null))));
@@ -1342,9 +1529,11 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(SitePermissionDecision.DenyPersistently, desk.App.Query(new SiteDecision(desk.First, origin, SitePermission.Camera, null)).Decision);
     }
 
-    [Fact]
-    public void ExternalApplicationConsentBelongsToItsWindowSpaceOriginAndScheme() {
-        using var desk = Desk(DevicePlatform.Windows);
+    [Theory]
+    [InlineData("desktop")]
+    [InlineData("windows")]
+    public void ExternalApplicationConsentBelongsToItsWindowSpaceOriginAndScheme(string platform) {
+        using var desk = Desk(DevicePlatform.Named(platform), EngineKind.Chromium);
         var origin = new SiteOrigin("https", "example.com", 443);
         var request = new ExternalApplicationHandoff(desk.Window, desk.Shown, desk.First, origin, "mailto:test@example.com?subject=Sample",
             Choice: null);
@@ -1363,18 +1552,79 @@ public sealed partial class BrowserContractsTests {
 
         var remembered = desk.App.Query(request with { Choice = ExternalApplicationChoice.AlwaysAllow });
         Assert.True(remembered.Opens);
-        desk.App.Send(Assert.IsType<DecideSitePermission>(remembered.Remember));
+        // Always Allow keeps the choice for the app the link opens.
+        Assert.Equal("mailto", Assert.IsType<DecideSitePermission>(remembered.Remember).Detail);
+        desk.App.Send(remembered.Remember!);
         Assert.True(desk.App.Query(request).Opens);
-        Assert.NotNull(desk.App.Query(request with { Destination = "maps:somewhere" }).Prompt);
+        // An extension updating the tab asks as itself. Neither the tab's
+        // site nor another extension shares its grant.
+        var clipper = request with { Origin = new SiteOrigin("chrome-extension", new string('a', 32), 0) };
+        Assert.NotNull(desk.App.Query(clipper).Prompt);
+        var grant = desk.App.Query(clipper with { Choice = ExternalApplicationChoice.AlwaysAllow });
+        desk.App.Send(Assert.IsType<DecideSitePermission>(grant.Remember));
+        Assert.True(desk.App.Query(clipper).Opens);
+        Assert.NotNull(desk.App.Query(clipper with { Origin = new SiteOrigin("chrome-extension", new string('b', 32), 0) }).Prompt);
+        var meeting = request with { Destination = "zoommtg://zoom.us/join?confno=1" };
+        Assert.NotNull(desk.App.Query(meeting).Prompt);
+        // An app's link may carry a whole encoded web address where its host would be.
+        var model = request with { Destination = "bambustudioopen://https%3A%2F%2Fexample.com%2Fmodel.3mf%3Fname%3Da" };
+        Assert.NotNull(desk.App.Query(model).Prompt);
+        Assert.True(desk.App.Query(model with { Choice = ExternalApplicationChoice.Open }).Opens);
+        Assert.False(desk.App.Query(request with { Destination = @"C:\Windows\notepad.exe", Choice = ExternalApplicationChoice.Open }).Opens);
+        desk.App.Send(new DecideSitePermission(desk.First, origin, SitePermission.ExternalApplications, null,
+            SitePermissionDecision.DenyPersistently));
+        Assert.Null(desk.App.Query(meeting).Prompt);
+        Assert.False(desk.App.Query(meeting).Opens);
+        // The site's Block covers every app, the one allowed above included.
+        Assert.False(desk.App.Query(request).Opens);
         Assert.NotNull(desk.App.Query(request with { Origin = new SiteOrigin("https", "other.example", 443) }).Prompt);
         desk.App.Send(new ShowSpace(desk.Window, desk.Second));
+        Assert.False(desk.App.Query(request with { Choice = ExternalApplicationChoice.Open }).Opens);
         Assert.NotNull(desk.App.Query(request with { PageId = desk.Hidden, SpaceId = desk.Second }).Prompt);
 
         desk.App.Send(new DecideSitePermission(desk.Second, origin, SitePermission.ExternalApplications, "mailto",
             SitePermissionDecision.DenyPersistently));
-        var blocked = desk.App.Query(request with { PageId = desk.Hidden, SpaceId = desk.Second, Choice = ExternalApplicationChoice.AlwaysAllow });
+        var denied = request with { PageId = desk.Hidden, SpaceId = desk.Second };
+        Assert.Null(desk.App.Query(denied).Prompt);
+        Assert.False(desk.App.Query(denied).Opens);
+        var blocked = desk.App.Query(denied with { Choice = ExternalApplicationChoice.AlwaysAllow });
         Assert.False(blocked.Opens);
         Assert.Null(blocked.Remember);
+    }
+
+    /// A script's new window for an app link, which the engine leaves as a
+    /// tab that loads nothing, asks in its opener's place, then closes back
+    /// to the opener. A tab heading to a page is never one.
+    [Theory]
+    [InlineData("desktop")]
+    [InlineData("windows")]
+    public void AnAppLinksBlankTabAsksForItsOpenerThenClosesBackToIt(string platform) {
+        using var desk = Desk(DevicePlatform.Named(platform), EngineKind.Chromium);
+        var opener = desk.App.Pages.Known(desk.Shown);
+        var request = new ExternalApplicationHandoff(desk.Window, desk.Shown, desk.First, new SiteOrigin("https", "example.com", 443),
+            "zoommtg://zoom.us/join?confno=1", Choice: null);
+        desk.App.Report(desk.Engine, new PageOffered(Guid.NewGuid(), opener.ProfileId, desk.Shown, desk.Window, SpaceId: null,
+            "https://link.example/", Foreground: true));
+        var linked = Assert.Single(desk.App.Drain().OfType<OfferedPageAdopted>());
+        Assert.Null(desk.App.Query(new ExternalApplicationStandIn(desk.Shown)).PageId);
+        desk.App.Send(new CloseExternalApplicationStandIn(linked.PageId));
+        Assert.NotNull(desk.App.Pages.Hosted(linked.PageId));
+
+        desk.App.Report(desk.Engine, new PageOffered(Guid.NewGuid(), opener.ProfileId, desk.Shown, desk.Window, SpaceId: null,
+            "about:blank", Foreground: true));
+        var blank = Assert.Single(desk.App.Drain().OfType<OfferedPageAdopted>());
+        desk.App.Report(desk.Engine, new PageCreated(blank.PageId));
+        // The engine may still report the link as the tab's pending address.
+        desk.App.Report(desk.Engine, new PageStateChanged(blank.PageId, PageSnapshot.Blank with { PendingUrl = request.Destination, IsLoading = true }));
+        Assert.Null(desk.App.Query(request).Prompt);
+        Assert.Equal(blank.PageId, desk.App.Query(new ExternalApplicationStandIn(desk.Shown)).PageId);
+        Assert.NotNull(desk.App.Query(request with { PageId = blank.PageId }).Prompt);
+
+        desk.App.Send(new CloseExternalApplicationStandIn(blank.PageId));
+        Assert.DoesNotContain(desk.App.Workspace(desk.Workspace).Current.Spaces.Single(space => space.Id == desk.First).Tabs,
+            tab => tab.Id == blank.TabId);
+        Assert.Equal(opener.TabId, desk.App.Device.Snapshot(desk.Workspace, desk.Window)?.Tab(desk.First));
+        Assert.NotNull(desk.App.Query(request).Prompt);
     }
 
     /// A Settings review belongs to its Windows window through consent and acknowledgement across Spaces.

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-testflight-from-main",
+      "category": "internal",
+      "message": "Every push to main builds Sliccy Browser on GitHub Actions, uploads it to TestFlight and sends it to the Public group through Beta App Review.",
+      "platforms": ["ios"]
+    }
+  ]
+}

@@ -69,16 +69,9 @@ export class PunctuationKey {
         return PunctuationKey.all.find((candidate) => candidate.character === character);
     }
 
-    /**
-     * The key `event` presses: by its physical key, or by its key code for a
-     * press some keyboards and remote sessions send without one.
-     */
-    public static pressedBy(event: KeyboardEvent): PunctuationKey | undefined {
-        return PunctuationKey.all.find((candidate) =>
-            event.code
-                ? candidate.physicalKey === event.code
-                : candidate.physicalKey !== null && candidate.code === event.keyCode,
-        );
+    /** The key the US layout has in `place`, a `KeyboardEvent.code`. */
+    public static inPlace(place: string): PunctuationKey | undefined {
+        return PunctuationKey.all.find((candidate) => candidate.physicalKey === place);
     }
 
     // #endregion

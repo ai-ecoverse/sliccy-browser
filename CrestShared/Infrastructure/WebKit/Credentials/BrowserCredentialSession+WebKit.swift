@@ -23,26 +23,6 @@ extension BrowserCredentialSession {
         )
     }
 
-    func fill(_ credential: BrowserCredential, for requestID: UUID, in webView: WKWebView) async throws {
-        try await fill(credential, for: requestID, evaluate: Self.evaluator(in: webView))
-    }
-
-    func fillGeneratedPassword(_ password: String, for requestID: UUID, in webView: WKWebView) async throws {
-        try await fillGeneratedPassword(password, for: requestID, evaluate: Self.evaluator(in: webView))
-    }
-
-    func fillValues(_ values: [BrowserAutofillValue], for requestID: UUID, in webView: WKWebView) async throws {
-        try await fillValues(values, for: requestID, evaluate: Self.evaluator(in: webView))
-    }
-
-    func currentUsername(for requestID: UUID, in webView: WKWebView) async -> String? {
-        await currentUsername(for: requestID, evaluate: Self.evaluator(in: webView))
-    }
-
-    func holdKeys(_ hold: Bool, for requestID: UUID, in webView: WKWebView) async {
-        await holdKeys(hold, for: requestID, evaluate: Self.evaluator(in: webView))
-    }
-
     func focusAdjacentField(_ step: Int, in webView: WKWebView) async -> Bool? {
         await focusAdjacentField(step, evaluate: Self.evaluator(in: webView))
     }
@@ -57,14 +37,19 @@ extension BrowserCredentialSession {
         }
     }
 
+    /// Evaluates in the credential bridge's world of the frame a message came
+    /// from. WebKit runs the script in the document the frame shows by then,
+    /// so one from another site than the message's answers nothing, as a
+    /// document that is gone does.
     static func evaluator(in webView: WKWebView) -> Evaluate {
         { [weak webView] body, arguments, frame in
-            guard let webView, let frameInfo = frame.handle as? WKFrameInfo else {
-                throw BrowserCredentialFillError.pageGone
-            }
+            guard let webView, let frameInfo = frame.handle as? WKFrameInfo,
+                let origin = CredentialOrigin(
+                    securityProtocol: frame.securityProtocol, host: frame.host, port: frame.port)
+            else { throw BrowserCredentialFillError.pageGone }
             return try await webView.callAsyncJavaScript(
-                body,
-                arguments: arguments,
+                "if (globalThis.origin !== documentOrigin) return null;\n\(body)",
+                arguments: arguments.merging(["documentOrigin": origin.description]) { $1 },
                 in: frameInfo,
                 contentWorld: BrowserCredentialContentBridge.contentWorld
             )

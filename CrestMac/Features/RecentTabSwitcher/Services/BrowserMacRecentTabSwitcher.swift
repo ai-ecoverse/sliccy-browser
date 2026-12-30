@@ -11,7 +11,7 @@ final class BrowserMacRecentTabSwitcher {
     // MARK: - Static Variables
 
     /// How long the modifier is held before the panel shows.
-    private static let showDelay: Duration = .milliseconds(100)
+    private static let showDelay: Duration = .milliseconds(250)
     /// How often the open panel reads the window's list again.
     private static let refreshInterval: Duration = .milliseconds(250)
 
@@ -103,7 +103,7 @@ final class BrowserMacRecentTabSwitcher {
     /// jumps at once.
     func begin(direction: RecentTabSwitchDirection) -> Bool {
         guard hold == nil, BrowserAppPreferenceStore.shared.showsRecentTabs, let shell, let windows = shell.windows,
-            let context = windows.activeContext, let actions = windows.activeActions,
+            let context = windows.activeContext,
             let window = NSApp.keyWindow, let shortcuts = shell.application?.shortcuts
         else { return false }
         let forward = shortcuts.shortcut(for: .mostRecentTab)
@@ -123,7 +123,7 @@ final class BrowserMacRecentTabSwitcher {
         model.commit = { [weak self] index in self?.commit(index: index) }
         model.announce = { [weak self] text in self?.announce(text) }
         hold = Hold(
-            model: model, window: window, chrome: context.chrome, actions: actions,
+            model: model, window: window, chrome: context.chrome, actions: windows.keyActions,
             space: BrowserSpaceRuntimeAssignment(space: space))
         hold?.tasks = [
             Task { [weak self] in
@@ -161,14 +161,11 @@ final class BrowserMacRecentTabSwitcher {
     // MARK: - Actions - Closing
 
     private func close(_ item: RecentTabItem, in current: Hold) {
-        let action = RecentTabSwitcherCloseAction(
-            browser: current.model.browser, spaceAccess: current.actions.spaceAccess)
-        action.perform(item, in: current.space, clearsSelection: current.model.session.items.count == 1) {
-            [weak self] closed in
-            if closed {
-                current.actions.pages.reconcile()
-                current.actions.pages.select()
-            }
+        let request = CloseRecentTab(
+            requestID: UUID(), windowID: current.model.browser.windowID, heldSpaceID: current.space.spaceID,
+            spaceID: item.spaceID, tabID: item.focusedTabID, isLastHeld: current.model.session.items.count == 1)
+        current.model.browser.core.prepareToClose(request) { [weak self] closed in
+            if closed { current.actions.pages.select() }
             guard let self, self.hold?.model === current.model else { return }
             if let outcome = current.model.session.closeCompleted(
                 item, succeeded: closed, currentItems: current.model.browser.recentTabItems())

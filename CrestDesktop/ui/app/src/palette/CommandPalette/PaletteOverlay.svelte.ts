@@ -131,7 +131,8 @@ export class PaletteOverlay {
         this.leave = (): (() => TransitionConfig) => () => this.depart();
         $effect(() => {
             const element = this.area;
-            if (element) return untrack(() => props.morph.measure(element));
+            const { surface } = props.model.origin;
+            if (element) return untrack(() => props.morph.measure(element, surface));
         });
         $effect(() => {
             const found = this.parts();

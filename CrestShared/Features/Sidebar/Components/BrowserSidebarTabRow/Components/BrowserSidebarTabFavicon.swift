@@ -10,7 +10,7 @@ struct BrowserSidebarTabFavicon: View {
     /// that earns full-strength ink.
     var isProminent = false
     var isLoaded = true
-    private var iconScale: Double { BrowserDeviceAppearanceStore.shared.tabScale }
+    private var iconScale: Double { BrowserDeviceAppearanceStore.shared.tabSize }
 
     var body: some View {
         BrowserSidebarTabFaviconContent(

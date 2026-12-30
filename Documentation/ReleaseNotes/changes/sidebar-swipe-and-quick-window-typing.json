@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-swipe-any-trackpad",
+      "category": "fixed",
+      "message": "Swiping sideways with two fingers over the sidebar's tabs switches Spaces again on a Magic Trackpad or Magic Mouse.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "quick-window-shortcut-typing",
+      "category": "fixed",
+      "message": "What you type right after opening a Quick Window with its shortcut from another app goes into its address field again.",
+      "platforms": ["mac"]
+    }
+  ]
+}

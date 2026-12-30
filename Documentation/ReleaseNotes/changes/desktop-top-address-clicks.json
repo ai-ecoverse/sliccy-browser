@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-top-address-clicks",
+      "category": "fixed",
+      "message": "The address field and Site Controls respond to clicks when the address bar is at the top of the window.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

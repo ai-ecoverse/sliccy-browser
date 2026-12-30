@@ -35,6 +35,48 @@ public sealed record AgentSpace(Guid SpaceId, string Name, bool IsLocked, IReadO
 /// one of Crest's own views is never one.
 public sealed record AgentTab(Guid TabId, string Title, string? Url, TabPlacement Placement, bool Claimed);
 
+/// A command an agent may run on a tab: whether the person agrees each time
+/// before it does, and why it would do nothing there now, or null while it can
+/// run.
+public sealed record AgentCommand(BrowserCommand Command, bool AsksPerson, Rejection? Obstacle);
+
+/// The tabs automations, such as shortcuts, may use now, in the session's
+/// order of Spaces and each Space's sidebar order.
+public sealed record AutomationTabList(IReadOnlyList<AutomationTab> Tabs) {
+    #region Actions - Equality
+
+    public bool Equals(AutomationTabList? other) => other is not null && Tabs.SequenceEqual(other.Tabs);
+
+    public override int GetHashCode() => Tabs.Count;
+
+    #endregion
+}
+
+/// The Spaces of the person's own session automations may show, in the
+/// session's order.
+public sealed record AutomationSpaceList(IReadOnlyList<AutomationSpace> Spaces) {
+    #region Actions - Equality
+
+    public bool Equals(AutomationSpaceList? other) => other is not null && Spaces.SequenceEqual(other.Spaces);
+
+    public override int GetHashCode() => Spaces.Count;
+
+    #endregion
+}
+
+/// A Space automations may show: its name, and whether it is locked, which
+/// keeps its tabs from them until the person unlocks it.
+public sealed record AutomationSpace(Guid SpaceId, string Name, bool IsLocked);
+
+/// A tab automations may use: the Space that shows it, the name and address
+/// it shows, and which section it sits in.
+public sealed record AutomationTab(Guid TabId, Guid SpaceId, string SpaceName, string Title, string? Url, TabPlacement Placement);
+
+/// Whether an automation must ask the person before it runs `Tool`, the page
+/// tool it named on the site its tab shows. An automation the person allows
+/// keeps `Tool` with `AllowAutomationTool`, so it is not asked again.
+public sealed record AutomationToolAccess(AutomationTool Tool, bool AsksFirst);
+
 #endregion
 
 #region Sessions
@@ -162,6 +204,28 @@ public sealed record AgentTabStopped(Guid TabId) : Rejection {
     #endregion
 }
 
+/// `Command` is not one an agent may run on this device.
+public sealed record AgentCommandUnavailable(BrowserCommand Command) : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "Agents can’t use that command.";
+
+    #endregion
+}
+
+/// `Command` runs for an agent only once the person agrees to it.
+public sealed record AgentCommandNeedsPerson(BrowserCommand Command) : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "The person hasn’t agreed to this command.";
+
+    #endregion
+}
+
 /// An agent's identity names no program, or its name has nothing to show
 /// within `MaximumName` characters.
 public sealed record InvalidAgent(int MaximumName) : Rejection {
@@ -181,6 +245,41 @@ public sealed record AgentsFull(int Maximum) : Rejection {
     /// What the person is told.
     [Localized]
     public string Message => "Too many agents are allowed. Forget one in Settings first.";
+
+    #endregion
+}
+
+/// This device offers no automations: only the Mac, iPhone and iPad do.
+public sealed record AutomationsUnavailable : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "Shortcuts can’t use Crest on this device.";
+
+    #endregion
+}
+
+/// The tab is not one automations may use: it is in no Space of the person's
+/// own session, sits in a locked Space, or shows one of Crest's own views.
+public sealed record AutomationTabUnavailable(Guid TabId) : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "That tab isn’t one shortcuts can use.";
+
+    #endregion
+}
+
+/// A page tool no web page could offer: its site isn't secure, or WebMCP
+/// wouldn't take its name.
+public sealed record InvalidAutomationTool : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "That page tool isn’t one shortcuts can use.";
 
     #endregion
 }

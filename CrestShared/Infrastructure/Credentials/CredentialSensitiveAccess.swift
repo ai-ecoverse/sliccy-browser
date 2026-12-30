@@ -1,4 +1,5 @@
 import Foundation
+import LocalAuthentication
 
 @MainActor
 final class BrowserCredentialSensitiveAccess {
@@ -19,10 +20,10 @@ final class BrowserCredentialSensitiveAccess {
         in spaceID: UUID,
         reason: String = String(localized: "Authenticate to view this Crest password.")
     ) async throws -> BrowserCredential {
-        guard try await authenticator.authenticate(reason: reason) else {
+        guard try await authenticate(reason: reason) else {
             throw BrowserCredentialSensitiveAccessError.authenticationDenied
         }
-        guard let credential = try await browser.credential(id: id, in: spaceID),
+        guard let credential = try await browser.passwords.credential(id: id, in: spaceID),
             credential.descriptor.id == id,
             credential.descriptor.spaceID == spaceID
         else {
@@ -39,14 +40,14 @@ final class BrowserCredentialSensitiveAccess {
         guard browser.spaceModel(matching: assignment) != nil else {
             throw BrowserCredentialSensitiveAccessError.missingCredential
         }
-        guard try await authenticator.authenticate(reason: reason) else {
+        guard try await authenticate(reason: reason) else {
             throw BrowserCredentialSensitiveAccessError.authenticationDenied
         }
         guard browser.spaceModel(matching: assignment) != nil else {
             throw BrowserCredentialSensitiveAccessError.missingCredential
         }
         guard
-            let credential = try await browser.credential(
+            let credential = try await browser.passwords.credential(
                 id: id,
                 in: assignment.spaceID
             ), browser.spaceModel(matching: assignment) != nil,
@@ -58,9 +59,15 @@ final class BrowserCredentialSensitiveAccess {
         return credential
     }
 
-    /// Asks the device owner to authenticate for `reason`.
+    /// Asks the device owner to authenticate for `reason`, and answers whether
+    /// they did. Putting the system's question away, by the person or the
+    /// system, declines it; an authentication that fails throws.
     func authenticate(reason: String) async throws -> Bool {
-        try await authenticator.authenticate(reason: reason)
+        do {
+            return try await authenticator.authenticate(reason: reason)
+        } catch let error as LAError where [.userCancel, .appCancel, .systemCancel].contains(error.code) {
+            return false
+        }
     }
 
     /// Authenticates, reads every password the Space keeps, or only `ids`
@@ -72,17 +79,17 @@ final class BrowserCredentialSensitiveAccess {
         }
         let spaceName = space.settings.name
         let reason = String(localized: "Authenticate to export passwords from \(spaceName).")
-        guard try await authenticator.authenticate(reason: reason) else {
+        guard try await authenticate(reason: reason) else {
             throw BrowserCredentialSensitiveAccessError.authenticationDenied
         }
 
-        let descriptors = try await browser.savedCredentialDescriptors(in: spaceID)
+        let descriptors = try await browser.passwords.savedCredentialDescriptors(in: spaceID)
             .filter { ids?.contains($0.id) ?? true }
         var credentials: [ExportedCredential] = []
         credentials.reserveCapacity(descriptors.count)
         for descriptor in descriptors {
             guard
-                let credential = try await browser.credential(
+                let credential = try await browser.passwords.credential(
                     id: descriptor.id,
                     in: spaceID
                 ), credential.descriptor.id == descriptor.id,
@@ -92,7 +99,7 @@ final class BrowserCredentialSensitiveAccess {
             }
             credentials.append(
                 ExportedCredential(
-                    credential, extras: try await browser.credentialExtras(id: descriptor.id, in: spaceID)))
+                    credential, extras: try await browser.passwords.credentialExtras(id: descriptor.id, in: spaceID)))
         }
         return try browser.core.query(
             CredentialExport(credentials: credentials, spaceName: spaceName, fallbackName: String(localized: "Space")))
@@ -105,13 +112,13 @@ final class BrowserCredentialSensitiveAccess {
         guard browser.spaceModel(matching: assignment) != nil else {
             throw BrowserCredentialSensitiveAccessError.missingCredential
         }
-        guard try await authenticator.authenticate(reason: reason) else {
+        guard try await authenticate(reason: reason) else {
             throw BrowserCredentialSensitiveAccessError.authenticationDenied
         }
         guard browser.spaceModel(matching: assignment) != nil else {
             throw BrowserCredentialSensitiveAccessError.missingCredential
         }
-        let credentials = try await browser.credentialInventory(
+        let credentials = try await browser.passwords.credentialInventory(
             in: assignment.spaceID
         )
         guard

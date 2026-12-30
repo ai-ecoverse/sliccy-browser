@@ -13,7 +13,6 @@ struct BrowserPageNavigationStarted: BrowserPageEngineEvent {
         page.beginBlockedPopupNavigation()
         // A prompt the engine withdrew with its document has no one to answer.
         page.sitePermissionRequests.cancelAll()
-        page.mediaSessionCoordinator?.prepareForNavigation()
         page.removeWebNotifications()
         page.elementPicker.cancel()
     }

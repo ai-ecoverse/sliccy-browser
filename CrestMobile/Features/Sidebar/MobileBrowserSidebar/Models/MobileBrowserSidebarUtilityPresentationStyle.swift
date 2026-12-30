@@ -10,7 +10,12 @@ struct MobileBrowserSidebarUtilityPresentationStyle: Equatable, Sendable {
 
     static let inline = MobileBrowserSidebarUtilityPresentationStyle(
         name: "inline",
-        presents: { surface, view in surface.utilityPresentation.present(view) },
+        presents: { surface, view in
+            // A toolbar keeps controls that open the Library in reach while
+            // the sidebar it opens in is hidden.
+            surface.revealSidebar()
+            surface.utilityPresentation.present(view)
+        },
         shows: { $0.utilityPresentation.surface != nil },
         closes: { $0.utilityPresentation.dismiss() }
     )

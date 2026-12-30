@@ -36,6 +36,7 @@ final class MobileBrowserInteropTests: XCTestCase {
             origin: sourceOrigin,
             in: privateSpace.id
         )
+        try browser.showFirstTab()
         pages.select()
         let page = try XCTUnwrap(pages.activePage)
         defer {
@@ -51,7 +52,7 @@ final class MobileBrowserInteropTests: XCTestCase {
             page.webKitPage.startDownload(download, isUserInitiated: true)
         }
 
-        try await waitUntil(timeout: 5) {
+        try await waitUntil(timeout: .seconds(5)) {
             pages.downloadRiskConfirmation.request != nil
         }
         let request = try XCTUnwrap(pages.downloadRiskConfirmation.request)
@@ -67,7 +68,7 @@ final class MobileBrowserInteropTests: XCTestCase {
 
         pages.downloadRiskConfirmation.cancel()
 
-        try await waitUntil(timeout: 5) {
+        try await waitUntil(timeout: .seconds(5)) {
             pages.downloadCenter.items.contains {
                 if case .canceled = $0.phase { return true }
                 return false
@@ -84,16 +85,31 @@ final class MobileBrowserInteropTests: XCTestCase {
 
     func testADownloadFromAnotherSiteFollowsThePagesAutomaticDownloadChoice() async throws {
         let filename = "crest-cdn-\(UUID().uuidString).payload"
-        let server = try MobileDownloadHTTPServer(
+        // An HTML attachment downloads like any other file. For most other
+        // types WebKit asks Quick Look what the file is, which takes seconds
+        // in the Simulator, before the navigation becomes a download.
+        let fileServer = try MobileDownloadHTTPServer(
             payload: Data("download served by another site".utf8),
             filename: filename,
+            mimeType: "text/html"
+        )
+        let pageServer = try MobileDownloadHTTPServer(
+            payload: Data(),
+            filename: "",
             pageHTML: "<!doctype html><title>Release</title>"
         )
-        let port = try await server.start()
-        let pageURL = try XCTUnwrap(URL(string: "http://localhost:\(port)/page"))
+        defer {
+            pageServer.stop()
+            fileServer.stop()
+        }
+        let pagePort = try await pageServer.start()
+        let filePort = try await fileServer.start()
+        let pageURL = try XCTUnwrap(URL(string: "http://localhost:\(pagePort)/page"))
         // The file comes from another site, as a release page's files come
-        // from its CDN.
-        let fileURL = try XCTUnwrap(URL(string: "http://127.0.0.1:\(port)/\(filename)"))
+        // from its CDN. Only the port differs, which is another site to Crest
+        // but not to WebKit: a navigation that changes process can lose its
+        // download.
+        let fileURL = try XCTUnwrap(URL(string: "http://localhost:\(filePort)/\(filename)"))
         let profileID = UUID()
         let tab = TabState.Seed(title: "Release", url: nil, placement: .current)
         let space = SpaceState.Seed(
@@ -125,37 +141,31 @@ final class MobileBrowserInteropTests: XCTestCase {
             origin: try XCTUnwrap(SiteOrigin(url: pageURL)),
             in: space.id
         )
-        defer { server.stop() }
+        // Only this test's page goes without Safe Browsing; the app keeps it
+        // on. WebKit holds a download until Safe Browsing has answered for its
+        // address, which can take minutes on a newly created simulator.
+        page.webView.configuration.preferences.isFraudulentWebsiteWarningEnabled = false
 
         page.webView.load(URLRequest(url: pageURL))
-        try await waitUntil(timeout: 5) {
+        try await waitUntil(timeout: .seconds(15)) {
             page.webView.backForwardList.currentItem?.url == pageURL && !page.webView.isLoading
         }
         // While this navigation becomes a download, the web view's URL is
         // already the file's; the page's site still owns the choice.
-        page.webView.load(URLRequest(url: fileURL))
-
-        // In the Simulator WebKit takes four to five seconds to hand a
-        // navigation to another site over as a download.
+        // In the Simulator WebKit at times ends the navigation and never hands
+        // the download over, in a plain web view too, so the test asks again.
         let center = downloads.center
-        try await waitUntil(timeout: 15) {
-            center.items.contains { $0.phase != .preparing }
+        let clock = ContinuousClock()
+        var nextLoad = clock.now
+        try await waitUntil(timeout: .seconds(45)) {
+            if center.items.isEmpty, clock.now >= nextLoad {
+                page.webView.load(URLRequest(url: fileURL))
+                nextLoad = clock.now.advanced(by: .seconds(10))
+            }
+            return center.items.contains { $0.phase != .preparing }
         }
         XCTAssertEqual(center.items.first?.phase, .blockedAutomaticDownload)
         await Self.removeDataStore(profileID)
-    }
-
-    private func waitUntil(
-        timeout: TimeInterval,
-        condition: @escaping @MainActor () async throws -> Bool
-    ) async throws {
-        let deadline = Date().addingTimeInterval(timeout)
-        while try await !condition() {
-            if Date() >= deadline {
-                throw MobileBrowserInteropTestError.timedOutWaitingForDownload
-            }
-            try await Task.sleep(for: .milliseconds(25))
-        }
     }
 
     private static func removeDataStore(_ identifier: UUID) async {
@@ -163,16 +173,9 @@ final class MobileBrowserInteropTests: XCTestCase {
             WKWebsiteDataStore.remove(forIdentifier: identifier) { _ in continuation.resume() }
         }
     }
-
-    // MARK: - Archived tab state
-
-    // MARK: - Idle unloading
-
-    // MARK: - Relocking a protected Space
 }
 
 private enum MobileBrowserInteropTestError: Error {
-    case timedOutWaitingForDownload
     case listenerFailed
 }
 

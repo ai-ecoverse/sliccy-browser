@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "private-pool-test-expects-webmcp",
+      "category": "internal",
+      "message": "The Mac's private page pool test expects WebMCP's page script alongside the other browsing bridges.",
+      "platforms": ["mac"]
+    }
+  ]
+}

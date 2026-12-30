@@ -8,9 +8,11 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class SyncRecordFittingTests {
     #region Static Variables
 
     /// Text of `bytes` UTF-8 bytes in three-byte characters, which a byte limit
@@ -94,7 +96,7 @@ public sealed partial class BrowserContractsTests {
         violate(tab, space);
         var stored = session.ToJsonString();
 
-        var staged = NativeSyncJournal.Fresh(Guid.NewGuid()).Stage(session.DeepClone().AsObject(), SyncDeletionReason.Superseded, 800000100.0);
+        var staged = NativeSyncJournal.Fresh(Guid.NewGuid()).Stage(StoredSessionCodec.DecodeSession(session.AsObject()), SyncDeletionReason.Superseded, 800000100.0);
 
         var records = JsonNode.Parse(staged.Read())!["records"]!.AsArray();
         foreach (var record in records) Assert.Empty(ClientRefusals(record!["payload"]!));

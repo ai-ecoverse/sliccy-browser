@@ -12,12 +12,12 @@ public sealed record PageStateChanged(Guid PageId, PageSnapshot Snapshot) : Page
     /// tab, and its visit while the page settles. A page whose Space this
     /// process may not show, which reports a video floating in Picture in
     /// Picture, is asked at once to end it.
-    internal override void Apply(Pages pages, Page page, PageTurn turn) {
+    internal override void Apply(Pages pages, Page page, CoreTurn turn) {
         pages.Update(page, turn.Changes, () => page.Show(Snapshot));
         var now = pages.Clock.Now;
         if (page.Retitle(now) is var (url, title, visit) && (page.TabId is not null || visit))
             pages.Edit(page, new TitleRecord(page.Id, page.SpaceId, now, page.TabId, url, title, visit), turn.Changes);
-        pages.EndPictureInPicture(page, shownAgain: false, turn.Issue);
+        pages.EndPictureInPicture(page, shownAgain: false, turn);
     }
 
     #endregion

@@ -11,6 +11,15 @@ public sealed record MenuAnswer(IReadOnlyList<MenuRow> Rows);
 /// opens the link in a new tab leads the menu, ahead of `Leading`.
 public sealed record PageContentMenuAnswer(IReadOnlyList<MenuRow> Leading, IReadOnlyList<MenuRow> Trailing, bool LeadsWithNewTab);
 
+/// What a window that picks by tapping shows of its picks: `Title` in the
+/// Space's header, or `Count` alone where its words have no room, and `Rows`
+/// across the bar in order, each an action or a submenu, off while it cannot
+/// act.
+public sealed record SelectionBarAnswer(MenuTitle Title, int Count, IReadOnlyList<MenuRow> Rows);
+
+/// What the menu bar's row `Action` does now, and whether it can be chosen.
+public sealed record AppMenuReading(AppMenuAction Action, bool CanChoose);
+
 #region Rows
 
 /// One row of a `MenuAnswer`: an action, toggle, submenu, informational note,
@@ -18,7 +27,8 @@ public sealed record PageContentMenuAnswer(IReadOnlyList<MenuRow> Leading, IRead
 [ContractUnion(HasVisitor = true)]
 public abstract record MenuRow;
 
-/// An actionable menu row that performs `Choice` when selected.
+/// An actionable menu row that performs `Choice` when selected. `Hint` says
+/// more where the pointer rests on the row, such as a page's whole address.
 public sealed record MenuActionRow(
     MenuTitle Title,
     MenuIcon Icon,
@@ -26,7 +36,8 @@ public sealed record MenuActionRow(
     bool IsEnabled = true,
     bool IsDestructive = false,
     KeyCombination? Keys = null,
-    bool IsOptionAlternate = false) : MenuRow;
+    bool IsOptionAlternate = false,
+    string? Hint = null) : MenuRow;
 
 /// A checkable menu row whose state is `IsChecked` and that performs `Choice`
 /// when toggled.
@@ -67,8 +78,12 @@ public abstract record MenuIcon;
 /// A monochrome SF Symbol icon.
 public sealed record SymbolMenuIcon(string Symbol) : MenuIcon;
 
-/// An SF Symbol icon tinted with a brand color, such as a folder icon.
+/// An SF Symbol icon tinted with a brand color, such as a group's.
 public sealed record TintedSymbolMenuIcon(string Symbol, BrandColor Tint) : MenuIcon;
+
+/// A folder as the sidebar draws it: its artwork in `Tint`, wearing the symbol
+/// the person chose for it.
+public sealed record FolderMenuIcon(string Symbol, BrandColor Tint) : MenuIcon;
 
 /// A Space's crest rendered with its symbol and branding.
 public sealed record SpaceCrestMenuIcon(string Symbol, SpaceBranding Branding) : MenuIcon {
@@ -93,10 +108,10 @@ public abstract record MenuTitle;
 /// A plain title taken from a `MenuLabel`.
 public sealed record MenuLabelTitle(MenuLabel Label) : MenuTitle;
 
-/// A title taken from a `ShortcutCommand`, preferring its `MenuTitle` over its
+/// A title taken from a `BrowserCommand`, preferring its `MenuTitle` over its
 /// `Title`.
-[LocalizedSource(nameof(ShortcutCommand.MenuTitle), Fallback = nameof(ShortcutCommand.Title))]
-public sealed record MenuCommandTitle(ShortcutCommand Command) : MenuTitle;
+[LocalizedSource(nameof(BrowserCommand.MenuTitle), Fallback = nameof(BrowserCommand.Title))]
+public sealed record MenuCommandTitle(BrowserCommand Command) : MenuTitle;
 
 /// A counted title formatting a `MenuLabel` with `Count`.
 public sealed record MenuCountTitle(MenuLabel Label, int Count) : MenuTitle;
@@ -130,6 +145,29 @@ public sealed record MenuShortcutPreferenceTitle(ShortcutPreference Preference) 
 [LocalizedSource(nameof(SitePermission.AskChoiceTitle))]
 public sealed record MenuSitePermissionAskTitle(SitePermission Permission) : MenuTitle;
 
+/// A title taken from a `SiteControlLabel`.
+public sealed record MenuSiteControlLabelTitle(SiteControlLabel Label) : MenuTitle;
+
+/// A title naming a Site Controls action, `SiteControlAction.Title`.
+[LocalizedSource(nameof(SiteControlAction.Title))]
+public sealed record MenuSiteControlActionTitle(SiteControlAction Action) : MenuTitle;
+
+/// A title naming a Site Controls action where there is little room,
+/// `SiteControlAction.ShortTitle`.
+[LocalizedSource(nameof(SiteControlAction.ShortTitle))]
+public sealed record MenuSiteControlActionShortTitle(SiteControlAction Action) : MenuTitle;
+
+/// A title naming a group of Site Controls actions.
+public sealed record MenuSiteControlGroupTitle(SiteControlActionGroup Group) : MenuTitle;
+
+/// A title naming a full-page developer capture, `DeveloperCaptureAction.Title`.
+[LocalizedSource(nameof(DeveloperCaptureAction.Title))]
+public sealed record MenuDeveloperCaptureTitle(DeveloperCaptureAction Action) : MenuTitle;
+
+/// A title naming a viewport preview, `DeveloperViewportPreset.Title`.
+[LocalizedSource(nameof(DeveloperViewportPreset.Title))]
+public sealed record MenuDeveloperViewportTitle(DeveloperViewportPreset Preset) : MenuTitle;
+
 /// A title naming what a download's row does, `DownloadRowAction.Title`.
 [LocalizedSource(nameof(DownloadRowAction.Title))]
 public sealed record MenuDownloadActionTitle(DownloadRowAction Action) : MenuTitle;
@@ -139,18 +177,13 @@ public sealed record MenuDownloadActionTitle(DownloadRowAction Action) : MenuTit
 [LocalizedSource(nameof(DownloadDestination.Title))]
 public sealed record MenuDownloadDestinationTitle(DownloadDestination Destination) : MenuTitle;
 
-/// A title naming a utility list's filter, `UtilityFilter.Title`.
-[LocalizedSource(nameof(UtilityFilter.Title))]
-public sealed record MenuUtilityFilterTitle(UtilityFilter Filter) : MenuTitle;
-
 /// A title naming a utility list, `UtilitySurface.Title`.
 [LocalizedSource(nameof(UtilitySurface.Title))]
 public sealed record MenuUtilitySurfaceTitle(UtilitySurface Surface) : MenuTitle;
 
-/// A title naming the destructive row a utility list's filter menu appends,
-/// `UtilitySurface.ClearActionTitle`, such as "Clear History".
-[LocalizedSource(nameof(UtilitySurface.ClearActionTitle))]
-public sealed record MenuUtilityClearTitle(UtilitySurface Surface) : MenuTitle;
+/// A title naming a view of the Library, `UtilitySurface.LibraryViewTitle`.
+[LocalizedSource(nameof(UtilitySurface.LibraryViewTitle))]
+public sealed record MenuLibraryViewTitle(UtilitySurface Surface) : MenuTitle;
 
 #endregion
 
@@ -165,7 +198,7 @@ public abstract record MenuChoice {
 
     /// Runs what choosing the row asks, in `turn`, or nothing when the row
     /// would no longer be offered or enabled.
-    internal abstract void Perform(MenuTurn turn);
+    internal abstract void Perform(CommandTurn turn);
 
     #endregion
 }

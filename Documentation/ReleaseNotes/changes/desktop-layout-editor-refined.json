@@ -1,0 +1,28 @@
+{
+  "entries": [
+    {
+      "id": "desktop-layout-editor-refined",
+      "category": "improved",
+      "message": "Customize Layout now looks and works as it does on the Mac: each piece shows what it holds, components show as pictures you drag into place, and pieces and their buttons have right-click menus.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "desktop-settings-layout-link",
+      "category": "new",
+      "message": "Open Customize Layout from Layout in the Settings sidebar, or by searching Settings for it.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "desktop-title-bar-in-layout",
+      "category": "new",
+      "message": "The top bar is always in Customize Layout, so you can hide it until you point at it, or hide it with the sidebar.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "desktop-corners-follow-setting",
+      "category": "fixed",
+      "message": "The Corners setting now also rounds the address field, the Space Selector and the Space Switcher, and Customize Layout shows it on every piece it changes.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

@@ -5,7 +5,8 @@ import SwiftUI
 /// that view's Space ink or forced scheme on a surface that follows the
 /// window, or the page behind it. These draw the content on Crest's flyout
 /// surface instead, and on the Mac keep the popover open while the person
-/// works in the Colors panel a color well inside it opened.
+/// works in the Colors panel a color well inside it opened and close it as the
+/// window's command palette opens.
 extension View {
     /// Presents `content` in a popover on Crest's flyout surface while
     /// `isPresented` is true.

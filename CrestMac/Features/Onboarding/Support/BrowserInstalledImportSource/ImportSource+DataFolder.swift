@@ -4,13 +4,15 @@ extension ImportSource {
     // MARK: - Static Variables
 
     /// The person's home folder, where other browsers keep their data, even
-    /// when this process runs in a sandbox container of its own.
+    /// when this process runs in a sandbox container of its own. There
+    /// Foundation answers with the container for every way of asking, so the
+    /// account's own record is read.
     static var hostHomeDirectory: URL {
-        let fileManager = FileManager.default
-        let userName = ProcessInfo.processInfo.environment["USER"] ?? NSUserName()
-        return resolvedHomeDirectory(
-            currentHome: fileManager.homeDirectoryForCurrentUser,
-            accountHome: fileManager.homeDirectory(forUser: userName)
+        resolvedHomeDirectory(
+            currentHome: FileManager.default.homeDirectoryForCurrentUser,
+            accountHome: getpwuid(getuid()).map {
+                URL(fileURLWithFileSystemRepresentation: $0.pointee.pw_dir, isDirectory: true, relativeTo: nil)
+            }
         )
     }
 

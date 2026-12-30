@@ -15,14 +15,18 @@ struct BrowserSidebarTabFaviconContent: View {
     @Environment(\.tabFaviconIsReplaced) private var isReplaced
     @Environment(\.tabFaviconNeedsBounds) private var needsBounds
 
+    /// The size the favicon is drawn at, at the person's density.
+    private var size: CGFloat { TabFaviconMetrics.defaultSize * BrowserSidebarDensity(iconScale).contentScale }
+
     var body: some View {
         TabFaviconView(
             subject: BrowserTabFaviconSubject(tab: tab, image: favicons.icon(of: tab.id)),
             profileID: profileID,
-            size: TabFaviconMetrics.defaultSize * BrowserSidebarDensity(iconScale).contentScale
+            size: size
         )
         .opacity(isReplaced ? 0 : 1)
         .browserTabResidency(isLoaded: isLoaded)
+        .modifier(BrowserTabPeekIcon(size: size))
         .overlay(alignment: .bottomTrailing) {
             if isLoaded {
                 TabEngineBadge(tabID: tab.id, scale: BrowserSidebarDensity(iconScale).contentScale)
@@ -58,6 +62,7 @@ private struct BrowserSidebarTabFaviconColumn: ViewModifier {
             content
                 .font(.system(size: slot.glyphSize, weight: slot.glyphWeight))
                 .frame(width: slot.width)
+                .opacity(slot == .hidden ? 0 : 1)
         } else {
             content
         }

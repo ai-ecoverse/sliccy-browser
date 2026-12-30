@@ -1,44 +1,33 @@
 import Foundation
 
-/// Moves a Space one place up or down the workspace's order. A group moves as
-/// one: moving its primary moves past a whole neighbouring group, and a
-/// Sub-Space moves only among the Sub-Spaces of its group.
+/// Moves a Space one place up or down the workspace's order, as the core
+/// moves it: a primary with its whole group, and a Sub-Space among the
+/// Sub-Spaces of its group.
 @MainActor
 struct BrowserSpaceOrderActions {
     let browser: BrowserStore
     let spaceID: UUID?
 
-    var canMoveUp: Bool { moved(by: -1) != nil }
+    var canMoveUp: Bool { canMove(.previous) }
 
-    var canMoveDown: Bool { moved(by: 1) != nil }
+    var canMoveDown: Bool { canMove(.next) }
 
-    func moveUp() {
-        guard let order = moved(by: -1) else { return }
-        browser.orderSpaces(order)
+    func moveUp() { move(.previous) }
+
+    func moveDown() { move(.next) }
+
+    /// Asked of the core again whenever the groups or their order change.
+    private func canMove(_ direction: AdjacentDirection) -> Bool {
+        guard let spaceID, browser.spaceModel(spaceID)?.group != nil else { return false }
+        return browser.family.canSend(intent(spaceID, direction), from: browser)
     }
 
-    func moveDown() {
-        guard let order = moved(by: 1) else { return }
-        browser.orderSpaces(order)
+    private func move(_ direction: AdjacentDirection) {
+        guard let spaceID else { return }
+        browser.family.send(intent(spaceID, direction), from: browser)
     }
 
-    /// The order with the Space moved one place by `step`, or nil when it
-    /// cannot move that way: past the end, or a Sub-Space past its primary.
-    private func moved(by step: Int) -> [UUID]? {
-        guard let spaceID, !browser.isDeleting(spaceID) else { return nil }
-        var groups = browser.spaceGroups.map { $0.map(\.id) }
-        guard let group = groups.firstIndex(where: { $0.contains(spaceID) }),
-            let member = groups[group].firstIndex(of: spaceID)
-        else { return nil }
-        if member > 0 {
-            let target = member + step
-            guard groups[group].indices.contains(target), target > 0 else { return nil }
-            groups[group].swapAt(member, target)
-        } else {
-            let target = group + step
-            guard groups.indices.contains(target) else { return nil }
-            groups.swapAt(group, target)
-        }
-        return groups.flatMap { $0 } + browser.spaceModels.map(\.id).filter(browser.isDeleting)
+    private func intent(_ spaceID: UUID, _ direction: AdjacentDirection) -> MoveSpace {
+        MoveSpace(workspaceID: browser.family.workspaceID, spaceID: spaceID, direction: direction)
     }
 }

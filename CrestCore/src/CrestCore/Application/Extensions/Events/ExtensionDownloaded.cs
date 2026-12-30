@@ -8,10 +8,10 @@ public sealed record ExtensionDownloaded(Guid InstallId) : ExtensionEvent {
     #region Actions - Extensions
 
     /// The package goes into the install's first Space.
-    internal override void Apply(Extensions extensions, Engine engine, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Apply(Extensions extensions, Engine engine, CoreTurn turn) {
         if (extensions.Running(InstallId, engine) is not { HasPackage: false } install) return;
         install.Downloaded();
-        extensions.Advance(install, changes, issue);
+        extensions.Advance(install, turn);
     }
 
     #endregion

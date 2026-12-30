@@ -20,15 +20,17 @@ history, personal messages, and other sensitive information before posting.
 ## Reproducible bugs and planned work
 
 Use [GitHub Issues](https://github.com/crest-browser/Crest/issues/new/choose) when a
-report has a Crest version, Apple platform, repeatable steps, expected result,
+report has a Crest version, platform, repeatable steps, expected result,
 and actual result. Search existing issues first and add sanitized evidence only
 when it changes what another person can reproduce.
 
 The [Crest Roadmap project](https://github.com/orgs/crest-browser/projects/1) and
 the [release milestones](https://github.com/crest-browser/Crest/milestones) are the
-public view of currently planned outcomes. Only the maintainer adds items to
-them, so opening an issue doesn't put it on the roadmap. Scope may evolve as
-engine and physical-device validation clarify the correct behavior.
+public view of currently planned outcomes. Every open issue appears on the
+project, and new ones start under **Not reviewed**, which is not a promise to
+build them. Only the maintainer moves an issue into a planned section or a
+release. Scope may evolve as engine and physical-device validation clarify the
+correct behavior.
 
 ## Security vulnerabilities
 

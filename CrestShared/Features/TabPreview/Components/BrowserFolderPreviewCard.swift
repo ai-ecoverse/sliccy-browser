@@ -30,7 +30,7 @@ struct BrowserFolderPreviewCard: View {
     let preview: BrowserTabPreviewState
     /// The folder's own menu, offered behind "…", or nil where the card
     /// offers none.
-    let menu: BrowserFolderOrganizationMenu?
+    let menu: BrowserSidebarMenu?
 
     #if os(macOS)
         @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction:
@@ -76,7 +76,7 @@ struct BrowserFolderPreviewCard: View {
         // keeps. The rows keep that inset and half their separation inside
         // their own frames.
         let separation = BrowserSidebarDensity.current.rowSeparation(
-            hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders == .all)
+            hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders.bordersEveryTab)
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: BrowserSidebarMetrics.layerInset) {
                 BrowserFolderPreviewSearchField(text: $query, isFocused: $isSearchFocused) { open(matches.first) }
@@ -111,11 +111,11 @@ struct BrowserFolderPreviewCard: View {
     }
 
     /// "…", which opens the folder's menu beside the search.
-    private func moreMenu(_ menu: BrowserFolderOrganizationMenu) -> some View {
+    private func moreMenu(_ menu: BrowserSidebarMenu) -> some View {
         let side = capabilities.tabRowHeight(
-            tabScale: BrowserDeviceAppearanceStore.shared.tabScale, dynamicTypeSize: dynamicTypeSize)
+            tabScale: BrowserDeviceAppearanceStore.shared.tabSize, dynamicTypeSize: dynamicTypeSize)
         return Menu {
-            menu.tint(.primary)
+            menu
         } label: {
             Label("More", systemImage: "ellipsis")
                 .labelStyle(.iconOnly)
@@ -164,7 +164,7 @@ struct BrowserFolderPreviewCard: View {
     /// in for it in the sidebar's reorder layout: the folder is collapsed, and
     /// the tab is neither the one shown nor kept visible by the collapsed folder.
     private func isHiddenInSidebar(_ tab: TabStateModel) -> Bool {
-        guard folder.isCollapsed, !context.window.shownTabIDs.contains(tab.id) else { return false }
+        guard folder.isCollapsed, !context.window.showsTab(tab.id, in: context.space.id) else { return false }
         #if os(macOS)
             guard let sidebarInteraction else { return true }
             let keptTabIDs = sidebarInteraction.collapsedFolderVisibility(

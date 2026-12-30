@@ -1,9 +1,11 @@
 import SwiftUI
 
 /// Closes a Peek: an X on a disc of glass, as tall as the controls beside it.
+/// Close Tab's keys close it too, through the menu that holds them: the core
+/// closes what stands in front of the tab first. The button doesn't bind them
+/// itself, which on an iPhone or iPad takes them from that menu.
 struct BrowserPeekCloseButton: View {
-    let accessibilityLabel: LocalizedStringKey
-    let help: LocalizedStringKey
+    let accessibilityLabel: LocalizedStringResource
     var style = BrowserPeekControlStyle.actionBar
     let dismiss: () -> Void
 
@@ -17,15 +19,14 @@ struct BrowserPeekCloseButton: View {
         }
         .buttonStyle(.plain)
         .crestGlass(in: .circle)
-        .keyboardShortcut("w", modifiers: .command)
         .accessibilityLabel(Text(accessibilityLabel))
         .accessibilityIdentifier("peek-close-control")
-        .help(Text(help))
+        .commandHelp(.closeTabOrWindow, titled: String(localized: accessibilityLabel))
     }
 }
 
 #if DEBUG
     #Preview("Component") {
-        BrowserPeekCloseButton(accessibilityLabel: "Close Peek", help: "Close Peek", dismiss: {}).padding()
+        BrowserPeekCloseButton(accessibilityLabel: "Close Peek", dismiss: {}).padding()
     }
 #endif

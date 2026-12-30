@@ -9,11 +9,13 @@ struct BrowserCommandPaletteContent: View {
     var fieldFrame: CGRect? = nil
 
     @FocusState private var queryIsFocused: Bool
-    @Environment(\.spaceContentIsInteractive) private var spaceContentIsInteractive
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.commandPaletteFocusesOnShow) private var focusesOnShow
+    #if !os(macOS)
+        @Environment(\.spaceContentIsInteractive) private var spaceContentIsInteractive
+        @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.commandPaletteFocusesOnShow) private var focusesOnShow
 
-    private var canFocus: Bool { isEnabled && spaceContentIsInteractive }
+        private var canFocus: Bool { isEnabled && spaceContentIsInteractive }
+    #endif
 
     var body: some View {
         BrowserCommandPalettePresentationView(
@@ -25,16 +27,20 @@ struct BrowserCommandPaletteContent: View {
             fieldFrame: fieldFrame,
             queryIsFocused: $queryIsFocused
         )
-        .task(id: canFocus) {
-            guard canFocus else {
-                queryIsFocused = false
-                return
+        // The Mac field takes focus on attachment. Asking again here would
+        // select the keys its editor has already received.
+        #if !os(macOS)
+            .task(id: canFocus) {
+                guard canFocus else {
+                    queryIsFocused = false
+                    return
+                }
+                guard focusesOnShow else { return }
+                await Task.yield()
+                guard !Task.isCancelled, canFocus else { return }
+                queryIsFocused = true
             }
-            guard focusesOnShow else { return }
-            await Task.yield()
-            guard !Task.isCancelled, canFocus else { return }
-            queryIsFocused = true
-        }
+        #endif
         .onKeyPress(.downArrow) {
             guard !model.completionEditing.isComposing else { return .ignored }
             model.moveSelection(by: presentation.listsUpward ? -1 : 1)

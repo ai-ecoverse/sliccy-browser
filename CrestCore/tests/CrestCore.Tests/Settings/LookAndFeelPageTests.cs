@@ -3,146 +3,17 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SettingsFixtures;
+
 namespace CrestCore.Tests;
 
 /// The Appearance page and its More Customization page the core describes:
-/// which groups and rows each platform offers in order, that every row's
-/// commit changes its own choice and its reset puts it back, that a group's
-/// Reset puts back only the rows its page shows, and that Reset All asks
-/// first and puts every Appearance choice back.
-public sealed partial class BrowserContractsTests {
-    #region Actions - Appearance Rows Each Platform Offers
-
-    [Fact]
-    public void MacAppearancePagesOfferTheMacsRowsInOrder() {
-        using var device = SettingsDevice(DevicePlatform.Desktop);
-
-        AssertLayout([
-            (SettingsSection.LookAndFeelPreview, [SettingsItem.LookAndFeelPreview]),
-            (SettingsSection.AddressBar, [SettingsItem.AddressBarPlacement]),
-            (SettingsSection.SpaceIcons, [SettingsItem.SpaceIconDisplay]),
-            (SettingsSection.Window, [
-                SettingsItem.SidebarOnRight, SettingsItem.FollowsSpaceAccent, SettingsItem.AppearanceMode, SettingsItem.AnimatesSpacePages,
-                SettingsItem.SidebarRevealDelay, SettingsItem.SidebarSlideLength, SettingsItem.RevealsSidebarInFullScreen,
-                SettingsItem.RevealsSidebarOnSpaceShortcut
-            ]),
-            (SettingsSection.TabsAndPins, [
-                SettingsItem.CornerRadius, SettingsItem.TabSize, SettingsItem.SidebarSpacing, SettingsItem.PinLayout,
-                SettingsItem.UsesWebsitePinColor, SettingsItem.DimsUnloadedTabs
-            ]),
-            (SettingsSection.TabStatus, [SettingsItem.TabStatusStyle]),
-            (SettingsSection.AddressField, [
-                SettingsItem.AddressDisplay, SettingsItem.TintsPaletteWithSpaceAccent, SettingsItem.ShowsCopyUrlButton,
-                SettingsItem.CleansCopiedLinks
-            ]),
-            (SettingsSection.Folders, [SettingsItem.FoldersIconOnly, SettingsItem.FoldersShowTabCounts]),
-            (SettingsSection.Groups, [SettingsItem.GroupsShowTabCounts]),
-            (SettingsSection.HoverPreviews, [SettingsItem.PreviewsTabsOnHover, SettingsItem.PreviewsFoldersOnHover]),
-            (SettingsSection.Page, [SettingsItem.DefaultPageZoom]),
-            (SettingsSection.AppIcon, [SettingsItem.AppIcon]),
-            (SettingsSection.MoreCustomization, [SettingsItem.MoreCustomization]),
-            (SettingsSection.LookAndFeelReset, [SettingsItem.ResetLookAndFeel])
-        ], SettingsPage(device, SettingsDestination.LookAndFeel));
-        AssertLayout([
-            (SettingsSection.SpaceIcons, [SettingsItem.FitsSpaceIcons, SettingsItem.SpaceIconScale]),
-            (SettingsSection.Window, [
-                SettingsItem.WindowBorderWidth, SettingsItem.SurfaceMaterial, SettingsItem.SurfaceTone, SettingsItem.DarkSpaceDimming,
-                SettingsItem.SidebarRevealWidth
-            ]),
-            (SettingsSection.TabsAndPins, [
-                SettingsItem.PinsFillRow, SettingsItem.TabBorders, SettingsItem.OutlinesSelectedTabs, SettingsItem.SelectedTabStyle,
-                SettingsItem.SelectedTabOpacity, SettingsItem.TintsSelectedPins, SettingsItem.PinFill, SettingsItem.PinGlow,
-                SettingsItem.HoverFill
-            ]),
-            (SettingsSection.TabStatus, [SettingsItem.ShowsAudioVisualizer]),
-            (SettingsSection.AddressField, [
-                SettingsItem.AddressFill, SettingsItem.AddressBorder, SettingsItem.UsesAccentWhenEditing,
-                SettingsItem.AnimatesIntoCommandPalette
-            ]),
-            (SettingsSection.Folders, [SettingsItem.FoldersTintTitle, SettingsItem.FoldersAlwaysVisible, SettingsItem.FoldersShowBorders]),
-            (SettingsSection.Groups, [SettingsItem.GroupsTintTitle, SettingsItem.GroupsAlwaysVisible, SettingsItem.GroupsShowBorders])
-        ], SettingsPage(device, SettingsDestination.MoreCustomization));
-    }
-
-    [Fact]
-    public void IPhoneAndIPadAppearancePagesOfferTheirRowsInOrder() {
-        using var device = SettingsDevice(DevicePlatform.Mobile);
-
-        AssertLayout([
-            (SettingsSection.LookAndFeelPreview, [SettingsItem.LookAndFeelPreview]),
-            (SettingsSection.AddressBar, [SettingsItem.AddressBarPlacement]),
-            (SettingsSection.SpaceIcons, [SettingsItem.SpaceIconDisplay]),
-            (SettingsSection.Window, [SettingsItem.SidebarOnRight, SettingsItem.FollowsSpaceAccent, SettingsItem.AnimatesSpacePages]),
-            (SettingsSection.TabsAndPins, [
-                SettingsItem.CornerRadius, SettingsItem.TabSize, SettingsItem.SidebarSpacing, SettingsItem.PinLayout,
-                SettingsItem.UsesWebsitePinColor, SettingsItem.DimsUnloadedTabs
-            ]),
-            (SettingsSection.TabStatus, [SettingsItem.TabStatusStyle]),
-            (SettingsSection.AddressField, [
-                SettingsItem.AddressDisplay, SettingsItem.TintsPaletteWithSpaceAccent, SettingsItem.CleansCopiedLinks
-            ]),
-            (SettingsSection.Folders, [SettingsItem.FoldersIconOnly, SettingsItem.FoldersShowTabCounts]),
-            (SettingsSection.Groups, [SettingsItem.GroupsShowTabCounts]),
-            (SettingsSection.HoldPreviews, [SettingsItem.PreviewsTabsOnHover, SettingsItem.PreviewsFoldersOnHover]),
-            (SettingsSection.Page, [SettingsItem.DefaultPageZoom]),
-            (SettingsSection.AppIcon, [SettingsItem.AppIcon]),
-            (SettingsSection.MoreCustomization, [SettingsItem.MoreCustomization]),
-            (SettingsSection.LookAndFeelReset, [SettingsItem.ResetLookAndFeel])
-        ], SettingsPage(device, SettingsDestination.LookAndFeel));
-        var more = SettingsPage(device, SettingsDestination.MoreCustomization);
-        Assert.Equal([SettingsItem.WindowBorderWidth, SettingsItem.SurfaceMaterial, SettingsItem.SurfaceTone],
-            Section(more, SettingsSection.Window).Rows.Select(row => row.Item));
-    }
-
-    [Fact]
-    public void WindowsAppearancePagesOfferOnlyTheRowsItsWindowsRead() {
-        using var device = SettingsDevice(DevicePlatform.Windows);
-
-        AssertLayout([
-            (SettingsSection.LookAndFeelPreview, [SettingsItem.LookAndFeelPreview]),
-            (SettingsSection.AddressBar, [SettingsItem.AddressBarPlacement]),
-            (SettingsSection.SpaceIcons, [SettingsItem.SpaceIconDisplay]),
-            (SettingsSection.Window, [
-                SettingsItem.SidebarOnRight, SettingsItem.FollowsSpaceAccent, SettingsItem.AppearanceMode, SettingsItem.AnimatesSpacePages,
-                SettingsItem.SidebarRevealDelay, SettingsItem.SidebarSlideLength, SettingsItem.RevealsSidebarInFullScreen,
-                SettingsItem.RevealsSidebarOnSpaceShortcut
-            ]),
-            (SettingsSection.TabsAndPins, [
-                SettingsItem.TabSize, SettingsItem.SidebarSpacing, SettingsItem.PinLayout, SettingsItem.UsesWebsitePinColor,
-                SettingsItem.DimsUnloadedTabs
-            ]),
-            (SettingsSection.TabStatus, [SettingsItem.TabStatusStyle]),
-            (SettingsSection.AddressField, [
-                SettingsItem.AddressDisplay, SettingsItem.TintsPaletteWithSpaceAccent, SettingsItem.ShowsCopyUrlButton,
-                SettingsItem.CleansCopiedLinks
-            ]),
-            (SettingsSection.Folders, [SettingsItem.FoldersIconOnly, SettingsItem.FoldersShowTabCounts]),
-            (SettingsSection.Groups, [SettingsItem.GroupsShowTabCounts]),
-            (SettingsSection.HoverPreviews, [SettingsItem.PreviewsTabsOnHover, SettingsItem.PreviewsFoldersOnHover]),
-            (SettingsSection.Page, [SettingsItem.DefaultPageZoom]),
-            (SettingsSection.MoreCustomization, [SettingsItem.MoreCustomization]),
-            (SettingsSection.LookAndFeelReset, [SettingsItem.ResetLookAndFeel])
-        ], SettingsPage(device, SettingsDestination.LookAndFeel));
-        AssertLayout([
-            (SettingsSection.SpaceIcons, [SettingsItem.FitsSpaceIcons, SettingsItem.SpaceIconScale]),
-            (SettingsSection.Window, [
-                SettingsItem.WindowBorderWidth, SettingsItem.SurfaceMaterial, SettingsItem.SurfaceTone, SettingsItem.DarkSpaceDimming,
-                SettingsItem.SidebarRevealWidth
-            ]),
-            (SettingsSection.TabsAndPins, [
-                SettingsItem.PinsFillRow, SettingsItem.TabBorders, SettingsItem.OutlinesSelectedTabs, SettingsItem.SelectedTabStyle,
-                SettingsItem.SelectedTabOpacity, SettingsItem.TintsSelectedPins, SettingsItem.PinFill, SettingsItem.PinGlow,
-                SettingsItem.HoverFill
-            ]),
-            (SettingsSection.TabStatus, [SettingsItem.ShowsAudioVisualizer]),
-            (SettingsSection.AddressField, [
-                SettingsItem.AddressFill, SettingsItem.AddressBorder, SettingsItem.UsesAccentWhenEditing,
-                SettingsItem.AnimatesIntoCommandPalette
-            ]),
-            (SettingsSection.Folders, [SettingsItem.FoldersTintTitle, SettingsItem.FoldersAlwaysVisible, SettingsItem.FoldersShowBorders]),
-            (SettingsSection.Groups, [SettingsItem.GroupsTintTitle, SettingsItem.GroupsAlwaysVisible, SettingsItem.GroupsShowBorders])
-        ], SettingsPage(device, SettingsDestination.MoreCustomization));
-    }
+/// which rows wait on another choice, that every row's commit changes its own
+/// choice and its reset puts it back, that a group's Reset puts back only the
+/// rows its page shows, and that Reset All asks first and puts every
+/// Appearance choice back.
+public sealed class LookAndFeelPageTests {
+    #region Actions - Rows That Wait
 
     /// Space icon sizing shows only while Space icons are icons, and the
     /// size waits while the switcher fits its icons to the sidebar; the
@@ -171,7 +42,7 @@ public sealed partial class BrowserContractsTests {
     /// Every row of both pages with a control the core describes changes its
     /// own choice, after which it answers a reset that puts it back.
     [Theory]
-    [MemberData(nameof(SettingsPlatforms))]
+    [MemberData(nameof(SettingsPlatforms), MemberType = typeof(SettingsFixtures))]
     public void EveryAppearanceRowChangesItsOwnChoiceAndItsResetPutsItBack(string platformName) {
         using var device = SettingsDevice(DevicePlatform.Named(platformName)!);
         foreach (var destination in new[] { SettingsDestination.LookAndFeel, SettingsDestination.MoreCustomization }) {
@@ -214,11 +85,11 @@ public sealed partial class BrowserContractsTests {
     /// "Custom" while none is, and resets to the standard radius.
     [Fact]
     public void TheCornerRadiusNotesCustomBetweenPresetsAndResetsToTheStandard() {
-        using var device = SettingsDevice(DevicePlatform.Desktop);
+        using var device = SettingsDevice(DevicePlatform.Mobile);
         device.Send(new SetAppearanceNumber(AppearanceNumber.CornerRadius, 20));
 
         var custom = Row(SettingsPage(device, SettingsDestination.LookAndFeel), SettingsItem.CornerRadius);
-        Assert.Equal(new SettingsLabelText(SettingsLabel.CustomValue), custom.Note);
+        Assert.Equal(new SettingsRowNote(new SettingsLabelText(SettingsLabel.CustomValue), Applies: true, KeepsRoom: false), custom.Note);
         Assert.DoesNotContain(Assert.IsType<SettingsSegmentedControl>(custom.Control).Options, option => option.IsSelected);
         device.Send(Assert.IsType<SettingsImmediateCommit>(custom.Reset).Intent);
 
@@ -229,24 +100,22 @@ public sealed partial class BrowserContractsTests {
     }
 
     /// The accent row's reset lets tabs and the address field follow each
-    /// Space's accent again, and the cards' resets put back the address bar
-    /// and leave how Space icons show unchosen.
+    /// Space's accent again, and the layout cards' puts back the layout a
+    /// device starts with.
     [Fact]
     public void TheRowsDrawnByHandAnswerResetsThatPutTheirChoicesBack() {
         using var device = SettingsDevice(DevicePlatform.Windows);
         device.Send(new SetAppearanceAccent(new BrandColor(0.2, 0.4, 0.6)));
-        device.Send(new ChooseAddressBarPlacement(AddressBarPlacement.Top));
-        device.Send(new ChooseSpaceIconDisplay(SpaceIconDisplay.Icons));
+        device.Send(new ApplyLayoutPreset(LayoutPreset.TabStrip, ExpectedRevision: 0));
 
         var page = SettingsPage(device, SettingsDestination.LookAndFeel);
-        foreach (var item in new[] { SettingsItem.FollowsSpaceAccent, SettingsItem.AddressBarPlacement, SettingsItem.SpaceIconDisplay })
+        foreach (var item in new[] { SettingsItem.FollowsSpaceAccent, SettingsItem.WindowLayout })
             device.Send(Assert.IsType<SettingsImmediateCommit>(Row(page, item).Reset).Intent);
 
         var appearance = device.Query(new DeviceAppearanceOf());
         Assert.Null(appearance.Tabs.Color);
         Assert.Null(appearance.Address.Color);
-        Assert.Equal(AddressBarPlacement.Sidebar, appearance.AddressBarPlacement);
-        Assert.Null(appearance.SpaceIcons);
+        Assert.Equal(LayoutPreset.Sidebar, Assert.Single(device.Query(new OfferLayoutPresets()).Presets, offer => offer.IsCurrent).Preset);
         Assert.All(SettingsPage(device, SettingsDestination.LookAndFeel).Sections, section => Assert.Null(section.Reset));
     }
 
@@ -262,15 +131,14 @@ public sealed partial class BrowserContractsTests {
 
         var tabs = Section(SettingsPage(device, SettingsDestination.LookAndFeel), SettingsSection.TabsAndPins);
         var reset = Assert.IsType<SettingsSequenceCommit>(tabs.Reset);
-        Assert.Equal(2, reset.Commits.Count);
-        foreach (var commit in reset.Commits) device.Send(Assert.IsType<SettingsImmediateCommit>(commit).Intent);
+        device.Send(Assert.IsType<SettingsImmediateCommit>(Assert.Single(reset.Commits)).Intent);
         Assert.Null(Section(SettingsPage(device, SettingsDestination.LookAndFeel), SettingsSection.TabsAndPins).Reset);
 
-        var moreTabs = Section(SettingsPage(device, SettingsDestination.MoreCustomization), SettingsSection.TabsAndPins);
-        var moreReset = Assert.IsType<SettingsSequenceCommit>(moreTabs.Reset);
-        foreach (var commit in moreReset.Commits) device.Send(Assert.IsType<SettingsImmediateCommit>(commit).Intent);
+        // The Mac's layout editor holds how pins fill their rows, so neither
+        // page shows those rows or puts them back.
+        Assert.Null(Section(SettingsPage(device, SettingsDestination.MoreCustomization), SettingsSection.TabsAndPins).Reset);
         var appearance = device.Query(new DeviceAppearanceOf());
-        Assert.Equal((1.0, PinLayout.Balanced, false), (appearance.TabSize, appearance.PinLayout, appearance.PinsFillRow));
+        Assert.Equal((1.0, PinLayout.OnePerRow, true), (appearance.TabSize, appearance.PinLayout, appearance.PinsFillRow));
     }
 
     /// Reset All asks first, in the core's words, and its intent puts every

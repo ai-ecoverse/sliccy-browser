@@ -4,7 +4,7 @@ import SwiftUI
 struct BrowserSettingsAppearanceGroups: View {
     // MARK: - Variables
 
-    let browser: BrowserStore
+    private let core: CrestCore
     let space: BrowserSpaceAppearance?
     let showsInlinePreviews: Bool
     @Binding var showsMore: Bool
@@ -17,7 +17,7 @@ struct BrowserSettingsAppearanceGroups: View {
     // MARK: - Initializers
 
     init(browser: BrowserStore, space: BrowserSpaceAppearance?, showsInlinePreviews: Bool, showsMore: Binding<Bool>) {
-        self.browser = browser
+        core = browser.core
         self.space = space
         self.showsInlinePreviews = showsInlinePreviews
         _showsMore = showsMore
@@ -42,6 +42,7 @@ struct BrowserSettingsAppearanceGroups: View {
     // MARK: - Actions - Drawing
 
     var body: some View {
+        BrowserPlatformLayoutSettingsSection(core: core)
         ForEach(primarySections, id: \.section) { section in
             primaryGroup(section)
         }
@@ -80,9 +81,11 @@ struct BrowserSettingsAppearanceGroups: View {
         switch section.section {
         case .addressBar:
             BrowserPlatformAddressBarSettingsSection()
+        case .tabsAndPins:
+            BrowserPlatformOpenTabsSettingsSection(paint: space?.look.paint)
+            group(section, presenter: primary)
         case .spaceIcons:
             BrowserSpaceIconsAppearanceGroup()
-                .environment(\.browserAppearanceSettingFilter, .page)
         case .appIcon:
             BrowserPlatformAppIconSettingsSection()
         case .moreCustomization:
@@ -111,7 +114,7 @@ struct BrowserSettingsAppearanceGroups: View {
                 BrowserSettingsControlView(
                     row: row, presenter: presenter,
                     surfaces: BrowserSettingsSurfaceViews(appearanceAccentView: accent),
-                    openDestination: { _ in }, openSpace: nil, isAppearanceRow: true
+                    openDestination: { _ in }, openSpace: nil
                 )
             }
         }
@@ -132,7 +135,7 @@ struct BrowserSettingsAppearanceGroups: View {
         )
         return BrowserAppearanceAccentRow(
             color: CrestSettingValue(color),
-            fallback: space?.branding.primaryColor ?? SpaceBranding.fallbackColor,
+            fallback: space?.look.paint.primary ?? SpaceBranding.fallbackColor,
             identifier: "follows-space-accent"
         )
     }

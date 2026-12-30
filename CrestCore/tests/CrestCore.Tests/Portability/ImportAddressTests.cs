@@ -6,7 +6,7 @@ namespace CrestCore.Tests;
 
 /// The addresses an import keeps, read as the Apple platforms read them, so a
 /// browser-data file either side writes reads back the same on both.
-public sealed partial class BrowserContractsTests {
+public sealed class ImportAddressTests {
     [Theory]
     // Only http and https addresses with a host are kept.
     [InlineData("ftp://example.com/", null)]

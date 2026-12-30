@@ -101,6 +101,7 @@ private struct ChromiumExtensionsPageRow: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .opacity(action.isEnabled ? 1 : CrestOpacity.disabledGlyph)
                 .frame(minHeight: metrics.rowHeight - metrics.rowInset * 2)
                 .padding(.vertical, metrics.rowInset)
                 .contentShape(.rect)

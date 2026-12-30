@@ -8,7 +8,7 @@ public sealed record ExtensionMenuChoice(Guid SpaceId, EngineKind Engine, string
     : MenuChoice {
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (ExtensionMenuSubject.Of(turn.App, turn.WindowId, SpaceId, Engine, ExtensionId) is { } subject)
             Action.Run(subject, turn);
     }

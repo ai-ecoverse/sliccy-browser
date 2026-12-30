@@ -37,9 +37,14 @@ final class MobileBrowserPageStore:
     var presentedTabIDsAcrossWindows: Set<UUID> { Set(presentedTabIDs) }
     /// Pictures of the tabs this scene's pages showed, which a held tab's
     /// menu and the tab cards draw.
-    @ObservationIgnored private(set) lazy var tabPictures = BrowserTabPictures(pages: self) {
-        BrowserDeviceAppearanceStore.shared.previewsTabsOnHover
+    @ObservationIgnored private(set) lazy var tabPictures = BrowserTabPictures(
+        pages: self, shape: .card, archive: tabPictureArchive
+    ) {
+        MobileTabCardPictures.areShown || BrowserDeviceAppearanceStore.shared.previewsTabsOnHover
     }
+    /// What keeps this scene's pictures from one launch to the next. Private
+    /// browsing has none.
+    @ObservationIgnored private let tabPictureArchive: (any BrowserTabPictureArchiving)?
     var residencyRevision: Int { host.revision }
     /// The notice this window shows at its top, such as a zoom change or a
     /// copied link.
@@ -56,10 +61,9 @@ final class MobileBrowserPageStore:
     @ObservationIgnored let mediaSessionStore: BrowserMediaSessionStore?
     @ObservationIgnored let linkDestinationHost: BrowserLinkDestinationHost
     @ObservationIgnored private let openModifiedLink: ModifiedLinkOpener
-    @ObservationIgnored private let openPeek: (BrowserPeekRequest) -> Void
-    @ObservationIgnored private let stagePeek: ((BrowserPeekRequest) -> Void)?
-    @ObservationIgnored private let commitPeek: ((BrowserPeekRequest) -> Void)?
-    @ObservationIgnored private let cancelStagedPeek: ((UUID) -> Void)?
+    /// Shows the Peeks this scene's pages open, or nil where they open none.
+    @ObservationIgnored private let transientBrowsing: BrowserTransientBrowsingCoordinator?
+    @ObservationIgnored private let windowAnchor: MobileWindowAnchor?
     @ObservationIgnored private let workspaceKind: WorkspaceKind
     @ObservationIgnored let usesEphemeralWebsiteDataStores: Bool
     @ObservationIgnored private let pageZoomPreferences: BrowserDefaultPageZoomStore
@@ -86,12 +90,11 @@ final class MobileBrowserPageStore:
         saveHTTPAuthenticationCredential:
             @escaping HTTPAuthenticationCredentialSaver = { _, _ in },
         tabStateArchive: (any BrowserTabStateArchiving)? = nil,
+        tabPictureArchive: (any BrowserTabPictureArchiving)? = nil,
         linkDestinationHost: BrowserLinkDestinationHost = .unavailable,
         openModifiedLink: @escaping ModifiedLinkOpener = { _, _, _ in nil },
-        openPeek: @escaping (BrowserPeekRequest) -> Void = { _ in },
-        stagePeek: ((BrowserPeekRequest) -> Void)? = nil,
-        commitPeek: ((BrowserPeekRequest) -> Void)? = nil,
-        cancelStagedPeek: ((UUID) -> Void)? = nil
+        transientBrowsing: BrowserTransientBrowsingCoordinator? = nil,
+        windowAnchor: MobileWindowAnchor? = nil
     ) {
         self.browser = browser
         self.workspaceKind = workspaceKind
@@ -101,6 +104,7 @@ final class MobileBrowserPageStore:
         // A private store's tabs leave no state on disk, even if an archive is
         // handed in.
         host = BrowserPageHost(archive: self.usesEphemeralWebsiteDataStores ? nil : tabStateArchive)
+        self.tabPictureArchive = workspaceKind.isPrivate ? nil : tabPictureArchive
         host.showsTab = { [weak browser] spaceID, tabID in browser?.spaceModel(spaceID)?.shownTab(tabID) != nil }
         self.mediaSessionStore = workspaceKind.isPrivate ? nil : mediaSessionStore
         self.permissionCenter = permissionCenter
@@ -108,10 +112,8 @@ final class MobileBrowserPageStore:
         self.saveHTTPAuthenticationCredential = saveHTTPAuthenticationCredential
         self.linkDestinationHost = linkDestinationHost
         self.openModifiedLink = openModifiedLink
-        self.openPeek = openPeek
-        self.stagePeek = stagePeek
-        self.commitPeek = commitPeek
-        self.cancelStagedPeek = cancelStagedPeek
+        self.transientBrowsing = transientBrowsing
+        self.windowAnchor = windowAnchor
         // Windows share their browsing mode's downloads; a store made on its
         // own, such as a preview's, keeps them over its window's core.
         let downloads =
@@ -127,9 +129,12 @@ final class MobileBrowserPageStore:
         contentBlocking = BrowserContentBlockingController(rules: browser.core.engines.webKit?.contentRules)
         pageZoomPreferences.register(self)
         host.dropPresentation = { [weak self] in self?.dropPresentation(of: $0) }
-        browser.core.engines.observeRecords(self) { [weak self] in self?.restyleVisitedLinks(after: $0) }
-        browser.core.followUnloadedPages(self) { [weak self] in self?.host.pageUnloaded($0) }
+        browser.core.follow(Engines.PageRecords.self, owner: self) { [weak self] in
+            self?.restyleVisitedLinks(after: $0)
+        }
+        browser.core.follow(PageUnloaded.self, owner: self) { [weak self] in self?.host.pageUnloaded($0) }
         followAdoptedPages()
+        followOpenedTabs()
         followPutAwayPages()
     }
 
@@ -140,28 +145,31 @@ final class MobileBrowserPageStore:
         window browser: BrowserStore, usesEphemeralWebsiteDataStores: Bool,
         permissionCenter: BrowserSitePermissionCenter, mediaSessionStore: BrowserMediaSessionStore?,
         downloads: MobileBrowserDownloads?, tabStateArchive: (any BrowserTabStateArchiving)?,
-        spaceAccess: BrowserSpaceAccessController, transientBrowsing: BrowserTransientBrowsingCoordinator
+        tabPictureArchive: (any BrowserTabPictureArchiving)?,
+        spaceAccess: BrowserSpaceAccessController, transientBrowsing: BrowserTransientBrowsingCoordinator,
+        windowAnchor: MobileWindowAnchor? = nil
     ) {
         self.init(
             browser: browser, usesEphemeralWebsiteDataStores: usesEphemeralWebsiteDataStores,
             permissionCenter: permissionCenter, mediaSessionStore: mediaSessionStore, downloads: downloads,
             loadHTTPAuthenticationCredential: { protectionSpace, spaceID in
-                try await browser.httpAuthenticationCredential(for: protectionSpace, in: spaceID)
+                try await browser.passwords.httpAuthenticationCredential(for: protectionSpace, in: spaceID)
             },
             saveHTTPAuthenticationCredential: { request, spaceID in
-                try await browser.saveHTTPAuthenticationCredential(
+                try await browser.passwords.saveHTTPAuthenticationCredential(
                     username: request.username, password: request.password,
                     protectionSpace: request.protectionSpace, in: spaceID, replacing: request.replacing)
             },
-            tabStateArchive: tabStateArchive,
+            tabStateArchive: tabStateArchive, tabPictureArchive: tabPictureArchive,
             linkDestinationHost: BrowserLinkDestinationHost(browser: browser, spaceAccess: spaceAccess),
             openModifiedLink: { url, spaceID, selecting in
                 browser.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
-            openPeek: { request in transientBrowsing.presentPeek(request) },
-            stagePeek: { request in transientBrowsing.stagePeek(request) },
-            commitPeek: { request in transientBrowsing.commitPeek(request) },
-            cancelStagedPeek: { id in transientBrowsing.cancelStagedPeek(id: id) })
+            transientBrowsing: transientBrowsing, windowAnchor: windowAnchor)
+    }
+
+    func tabPeek(matching assignment: BrowserTabRuntimeAssignment) -> BrowserTabPeek? {
+        transientBrowsing?.tabPeek(for: assignment)
     }
 
     // MARK: - Actions - Ready page
@@ -181,20 +189,18 @@ final class MobileBrowserPageStore:
         browser.core.engines.webKit?.dropReadyPage()
     }
 
-    /// Memory running low takes back the page WebKit built ahead first.
+    /// Memory running low takes back the page WebKit built ahead first, and
+    /// what the tab cards draw.
     func relievePlatformMemoryPressure(_ level: MemoryPressureLevel) {
         dropReadyPage()
+        tabPictures.relieveMemoryPressure(level)
     }
 
     // MARK: - Actions - Selection and presentation
 
-    var activeURL: URL? { activePage?.live.displayURL }
-    var preferredContentModeActionTitle: LocalizedStringResource {
-        activePage?.isRequestingDesktopSite == true
-            ? "Request Mobile Website"
-            : "Request Desktop Website"
-    }
     var residentPageCount: Int { host.runtimes.count }
+    /// The pages this scene's tabs have now.
+    var residentPages: [MobileBrowserPage] { host.runtimes.values.map(\.page) }
     /// Whether this store holds a private window's pages, which no DevTools
     /// client ever sees.
     var isPrivateBrowsing: Bool { workspaceKind.isPrivate }
@@ -211,6 +217,9 @@ final class MobileBrowserPageStore:
                 }
             })
     }
+
+    /// Shows what the scene asks over its own window.
+    var dialogPresenter: MobileBrowserDialogPresenter { MobileBrowserDialogPresenter(in: windowAnchor) }
 
     /// Presents what the scene shows.
     func select(at time: Date = .now) {
@@ -302,9 +311,16 @@ final class MobileBrowserPageStore:
     /// the tab is not a live member of the selected Space right now.
     @discardableResult
     func prepareResidentPage(for tabID: UUID, at time: Date = .now) -> MobileBrowserPage? {
-        guard let space = browser.shownSpace,
-            let tab = space.shownTab(tabID)
-        else { return nil }
+        guard let space = browser.shownSpace else { return nil }
+        return prepareResidentPage(for: tabID, in: space, at: time)
+    }
+
+    /// The resident page of tab `tabID` of `space`, a Space of this window's
+    /// workspace whether or not the window shows it, built when the tab has
+    /// none, as a shortcut asks for it.
+    @discardableResult
+    func prepareResidentPage(for tabID: UUID, in space: SpaceModel, at time: Date = .now) -> MobileBrowserPage? {
+        guard let tab = space.shownTab(tabID) else { return nil }
 
         if tab.nativeContent != nil {
             nativeTabs.load(tab: tab, space: space, at: time)
@@ -390,18 +406,6 @@ final class MobileBrowserPageStore:
         if presentedTabIDs.contains(tabID) { presentedTabIDs.removeAll { $0 == tabID } }
     }
 
-    func reconcile(validTabIDs: Set<UUID>) {
-        host.reconcile(validTabIDs: validTabIDs)
-        if let activePage, !validTabIDs.contains(activePage.tabID) {
-            self.activePage = nil
-        }
-        // A card whose tab is gone must stop being a card in the same pass, or
-        // a column would stay for a member the session no longer has.
-        if presentedTabIDs.contains(where: { !validTabIDs.contains($0) }) {
-            presentedTabIDs = presentedTabIDs.filter { validTabIDs.contains($0) }
-        }
-    }
-
     /// Lets go of everything the private workspace kept, in each of the
     /// Spaces `spaces` names, as its scene closes.
     func closePrivateBrowsingSession(_ spaces: [BrowserSpaceRuntimeAssignment]) {
@@ -439,7 +443,7 @@ final class MobileBrowserPageStore:
     ) -> MobileBrowserTransientPageLease? {
         let transientTab = BrowserPageTab.transient(showing: url)
         return host.makeTransientPageLease(
-            url: url, in: space, presentation: presentation, engineNavigation: engineNavigation,
+            url: url, engineNavigation: engineNavigation,
             contentBlockingPolicy: browser.core.state.contentBlockingPolicy,
             balancedContentRuleLists: contentBlocking.balancedRuleLists ?? [], onUserActivity: onUserActivity,
             onDownloadOnlyNavigation: onDownloadOnlyNavigation
@@ -461,32 +465,7 @@ final class MobileBrowserPageStore:
         guard let opening = browser.openPage(in: space.id, for: nil, presenting: presentation, opener: opener) else {
             return nil
         }
-        return host(
-            MobileBrowserPage(
-                corePage: opening.page,
-                webKitPage: webKitPage(opening),
-                tab: tab,
-                space: space,
-                downloadCenter: downloadCenter,
-                permissionCenter: permissionCenter,
-                serverTrustOverrides: serverTrustOverrides,
-                allowsCredentialAccess: !workspaceKind.isPrivate,
-                isCredentialAccessEnabled: space.settings.credentialPreferences.isEnabled,
-                defaultPageZoom: pageZoomPreferences.defaultZoom,
-                loadsInitialURL: false,
-                loadHTTPAuthenticationCredential: { [loadHTTPAuthenticationCredential] protectionSpace in
-                    try await loadHTTPAuthenticationCredential(protectionSpace, space.id)
-                },
-                saveHTTPAuthenticationCredential: { [saveHTTPAuthenticationCredential] request in
-                    try await saveHTTPAuthenticationCredential(request, space.id)
-                },
-                linkDestinationHost: linkDestinationHost,
-                openModifiedLink: openModifiedLink,
-                openPeek: openPeek,
-                stagePeek: stagePeek,
-                commitPeek: commitPeek,
-                cancelStagedPeek: cancelStagedPeek
-            ))
+        return makePage(hosting: opening, for: tab, in: space, mediaSessions: nil)
     }
 
     /// What WebKit's binding built for a page the core opened.
@@ -497,8 +476,35 @@ final class MobileBrowserPageStore:
         return page
     }
 
-    /// A page the core opened, now hosted by this store.
-    private func host(_ page: MobileBrowserPage) -> MobileBrowserPage {
+    /// Hosts `opening`, a page the core opened to show `tab` in `space`,
+    /// which loads nothing until the core asks it to.
+    private func makePage(
+        hosting opening: Engines.OpenedPage, for tab: BrowserPageTab, in space: SpaceModel,
+        mediaSessions: BrowserMediaSessionStore?
+    ) -> MobileBrowserPage {
+        let page = MobileBrowserPage(
+            corePage: opening.page,
+            webKitPage: webKitPage(opening),
+            tab: tab,
+            space: space,
+            downloadCenter: downloadCenter,
+            permissionCenter: permissionCenter,
+            serverTrustOverrides: serverTrustOverrides,
+            mediaSessionStore: mediaSessions,
+            allowsCredentialAccess: !workspaceKind.isPrivate,
+            isCredentialAccessEnabled: space.settings.credentialPreferences.isEnabled,
+            defaultPageZoom: pageZoomPreferences.defaultZoom,
+            loadHTTPAuthenticationCredential: { [loadHTTPAuthenticationCredential] protectionSpace in
+                try await loadHTTPAuthenticationCredential(protectionSpace, space.id)
+            },
+            saveHTTPAuthenticationCredential: { [saveHTTPAuthenticationCredential] request in
+                try await saveHTTPAuthenticationCredential(request, space.id)
+            },
+            linkDestinationHost: linkDestinationHost,
+            openModifiedLink: openModifiedLink,
+            transientBrowsing: transientBrowsing,
+            windowAnchor: windowAnchor
+        )
         page.host = self
         return page
     }
@@ -518,72 +524,9 @@ final class MobileBrowserPageStore:
         return true
     }
 
-    func reloadOrStop() {
-        activePage?.reloadOrStop()
-    }
-
-    func reload() {
-        activePage?.reload()
-    }
-
-    func reloadFromOrigin() {
-        activePage?.performReload(.fromOrigin)
-    }
-
-    func togglePreferredContentMode() {
-        activePage?.togglePreferredContentMode()
-    }
-
-    func zoomIn() {
-        guard activePage?.zoomIn() == true else { return }
-        notices.show(.pageZoom(pageZoomLabel))
-    }
-
-    func zoomOut() {
-        guard activePage?.zoomOut() == true else { return }
-        notices.show(.pageZoom(pageZoomLabel))
-    }
-
-    func resetZoom() {
-        guard activePage?.resetZoom() == true else { return }
-        notices.show(.pageZoom(pageZoomLabel))
-    }
-
-    @discardableResult
-    func copyPageLink() -> Bool {
-        guard activePage?.copyPageLink() == true else { return false }
-        notices.show(.urlCopied)
-        return true
-    }
-
-    /// Copies the active page's title, saying so.
-    @discardableResult
-    func copyPageTitle() -> Bool {
-        guard let title = activePage?.live.title, !title.isEmpty else { return false }
-        UIPasteboard.general.string = title
-        notices.show(.copied)
-        return true
-    }
-
-    func exportPDF(to destination: MobileBrowserFileExportDestination) {
-        activePage?.exportPDF(to: destination)
-    }
-
-    func exportWebArchive(to destination: MobileBrowserFileExportDestination) {
-        activePage?.exportWebArchive(to: destination)
-    }
-
-    func cancelDownload(_ itemID: UUID) {
-        downloadCenter.cancel(itemID)
-    }
-
-    func clearDownload(_ itemID: UUID) {
-        downloadCenter.clear(itemID)
-    }
-
     /// Hands the finished download `itemID` to `destination`: Quick Look,
     /// the share sheet or the Files picker.
-    func openDownload(_ itemID: UUID, in destination: BrowserUtilityDownloadDestination) {
+    func openDownload(_ itemID: UUID, in destination: DownloadDestination) {
         guard let item = downloadCenter.item(itemID),
             item.phase.isComplete,
             let destinationURL = item.destinationURL
@@ -592,7 +535,7 @@ final class MobileBrowserPageStore:
         // folder's access is open.
         BrowserPlatformDownloadPreferences.shared.openDirectories(
             for: browser.spaceModels.lazy.filter { $0.profileID == item.profileID }.map(\.id))
-        MobileBrowserDialogPresenter.openDownloadedFile(at: destinationURL, in: destination)
+        dialogPresenter.openDownloadedFile(at: destinationURL, in: destination)
     }
 
     /// Opens a page for `tab` in `space` through the core and hosts what WebKit
@@ -625,7 +568,7 @@ final class MobileBrowserPageStore:
                     expecting: $0)
             }
             : nil
-        let page = residentPage(hosting: opening, for: tab, in: space)
+        let page = makePage(hosting: opening, for: tab, in: space, mediaSessions: mediaSessionStore)
         // Anything WebKit will not take falls through to the plain load the page
         // would otherwise start, which the core asks its engine for.
         if loadsInitialURL, let url = tab.url,
@@ -636,46 +579,18 @@ final class MobileBrowserPageStore:
         return page
     }
 
-    /// Hosts `opening`, a page the core opened for `tab` in `space`, as the
-    /// page of a tab, which loads nothing until the core asks it to.
-    private func residentPage(
-        hosting opening: Engines.OpenedPage, for tab: BrowserPageTab, in space: SpaceModel
-    ) -> MobileBrowserPage {
-        host(
-            MobileBrowserPage(
-                corePage: opening.page,
-                webKitPage: webKitPage(opening),
-                tab: tab,
-                space: space,
-                downloadCenter: downloadCenter,
-                permissionCenter: permissionCenter,
-                serverTrustOverrides: serverTrustOverrides,
-                mediaSessionStore: mediaSessionStore,
-                allowsCredentialAccess: !workspaceKind.isPrivate,
-                isCredentialAccessEnabled: space.settings.credentialPreferences.isEnabled,
-                defaultPageZoom: pageZoomPreferences.defaultZoom,
-                // The core loads the tab's address once the page is open.
-                loadsInitialURL: false,
-                loadHTTPAuthenticationCredential: { [loadHTTPAuthenticationCredential] protectionSpace in
-                    try await loadHTTPAuthenticationCredential(protectionSpace, space.id)
-                },
-                saveHTTPAuthenticationCredential: { [saveHTTPAuthenticationCredential] request in
-                    try await saveHTTPAuthenticationCredential(request, space.id)
-                },
-                linkDestinationHost: linkDestinationHost,
-                openModifiedLink: openModifiedLink,
-                openPeek: openPeek,
-                stagePeek: stagePeek,
-                commitPeek: commitPeek,
-                cancelStagedPeek: cancelStagedPeek
-            ))
+    func loadPage(for tab: TabStateModel, in space: SpaceModel) {
+        guard let page = makeResidentPage(for: BrowserPageTab(tab, images: browser.core.state.favicons), in: space)
+        else { return }
+        host.retain(page, for: tab.id)
+        reconcileCredentialAccess()
     }
 
     /// Hosts `opened`, a page an engine opened by itself that the core
     /// adopted for `tab` in this scene, as the tab's resident page, and
     /// brings the tab forward when `shows`.
     func hostAdoptedPage(_ opened: Engines.OpenedPage, as tab: BrowserPageTab, in space: SpaceModel, shows: Bool) {
-        let page = residentPage(hosting: opened, for: tab, in: space)
+        let page = makePage(hosting: opened, for: tab, in: space, mediaSessions: mediaSessionStore)
         page.markOpenedAsPopup()
         host.retain(page, for: tab.id)
         if shows { activate(page) }

@@ -1,6 +1,7 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import { ChromeButtonPress } from "../../shell/ChromeButtonPress";
 
     /** A bordered push button in a row or beneath a group. */
@@ -28,9 +29,9 @@
     class={[classes, destructive && "destructive"]}
     {disabled}
     aria-label={label}
-    {title}
     onclick={onClick}
     {@attach ChromeButtonPress.filled}
+    {@attach CommandTooltip.of(() => ({ title }))}
 >
     {@render children?.()}
 </button>

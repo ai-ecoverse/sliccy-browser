@@ -6,14 +6,16 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
 /// The cloud transport's state on this device: what the device store keeps of
 /// it, how the file an installed release kept is carried over once, and the
 /// rules for a full pull, an account change, and this device's overwrite.
-public sealed partial class BrowserContractsTests {
-    private const int TransportSchema = 3;
-
+public sealed class CloudTransportTests {
     /// The state file an installed release wrote, with its stable keys and
     /// spellings.
     private static byte[] LegacyTransportFile(int schema = TransportSchema, string? reason = "accountChange",
@@ -164,9 +166,9 @@ public sealed partial class BrowserContractsTests {
     [Fact]
     public void ARestoredSessionPullsEverythingAgainAndKeepsAnAccountDecisionThatWaits() {
         using var directory = new StorageDirectory();
-        string marker = directory.File + ".cloud-recovery";
-        // Before the adoption, the marker is honoured as the state is adopted.
-        File.WriteAllBytes(marker, []);
+        string marker = directory.CloudRecovery;
+        // Before the adoption, the marker an earlier version left is honoured as the state is adopted.
+        File.WriteAllBytes(directory.File + ".cloud-recovery", []);
         using (var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop))) {
             var adopted = Transport(app, new OpenCloudTransport(TransportSchema, LegacyTransportFile()));
             Assert.Equal((true, true, false, (byte[]?)null), (adopted.RequiresFullPull, adopted.AwaitsAccountDecision,

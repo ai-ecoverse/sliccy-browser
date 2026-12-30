@@ -16,14 +16,33 @@ extension BrowserStore {
         openNativeTab(.gettingStarted)
     }
 
-    /// Opens the guide in the Space the core's finish of setup names.
+    /// SLICC, which every new Space keeps pinned and setup lands on.
+    static let sliccURL = URL(string: "https://www.sliccy.ai/7/")!
+
+    /// Shows SLICC in the Space this window shows: the tab of SLICC's site
+    /// the Space keeps, or a new tab of SLICC when it keeps none.
     @discardableResult
-    func openGettingStartedAfterSetup(matching assignment: BrowserSpaceRuntimeAssignment)
+    func showSlicc() -> UUID? {
+        guard let space = shownSpace else { return nil }
+        let host = Self.sliccURL.host()
+        if let existing = space.tabs.models.first(where: {
+            ($0.url ?? $0.savedURL).flatMap(URL.init(string:))?.host() == host
+        }) {
+            selectTab(existing.id)
+            return existing.id
+        }
+        return openNewTab(url: Self.sliccURL)
+    }
+
+    /// Shows SLICC in the Space the core's finish of setup names, where
+    /// Crest opens its Getting Started guide.
+    @discardableResult
+    func openSliccAfterSetup(matching assignment: BrowserSpaceRuntimeAssignment)
         -> BrowserTabRuntimeAssignment?
     {
         guard spaceModel(matching: assignment) != nil else { return nil }
         selectSpace(assignment.spaceID)
-        guard let tabID = openGettingStarted() else { return nil }
+        guard let tabID = showSlicc() else { return nil }
         return BrowserTabRuntimeAssignment(tabID: tabID, spaceID: assignment.spaceID, profileID: assignment.profileID)
     }
 

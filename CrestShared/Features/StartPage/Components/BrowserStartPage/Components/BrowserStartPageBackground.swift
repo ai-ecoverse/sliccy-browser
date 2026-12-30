@@ -23,7 +23,7 @@ struct BrowserStartPageBackground: View {
     @ViewBuilder
     private var backdrop: some View {
         if page.layout.showsSpaceBanner, let space = page.space {
-            BrowserSpaceBannerBackground(branding: space.settings.look.shown)
+            BrowserSpaceBannerBackground(look: space.shown)
         } else {
             Color.clear
         }

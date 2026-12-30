@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record ResetSearchProviders() : SearchCatalogIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) => device.ReviseSearchCatalog(turn.Changes, catalog => catalog.Reset());
+    internal override void Apply(Device device, CoreTurn turn) => device.ReviseSearchCatalog(turn.Changes, catalog => catalog.Reset());
 
     #endregion
 }

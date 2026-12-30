@@ -3,7 +3,8 @@ import XCTest
 @testable import Crest
 
 /// Fetching from any site through Crest is for the main frame of an allowed
-/// origin's page only, and for none while the person has it off.
+/// origin's page only, and for none while the person has it off. Crest blocks
+/// nothing on those pages, and only on those.
 final class BrowserNetworkAccessTests: XCTestCase {
     private let seven = "https://www.sliccy.ai"
     private var suiteName = ""
@@ -45,5 +46,19 @@ final class BrowserNetworkAccessTests: XCTestCase {
 
         BrowserNetworkAccess.remember(true, in: defaults)
         XCTAssertTrue(BrowserNetworkAccess(defaults: defaults).allows(frame: seven, isMainFrame: true, inPage: page))
+    }
+
+    func testOnlyAllowedOriginsGoUnblocked() {
+        let pages = DevToolsAllowedPages(defaults: defaults)
+        XCTAssertTrue(pages.exemptsFromBlocking(URL(string: "\(seven)/os/")))
+        XCTAssertFalse(pages.exemptsFromBlocking(URL(string: "https://sliccy.ai/")))
+        XCTAssertFalse(pages.exemptsFromBlocking(URL(string: "http://www.sliccy.ai/")))
+        XCTAssertFalse(pages.exemptsFromBlocking(URL(string: "https://www.sliccy.ai:8443/")))
+        XCTAssertFalse(pages.exemptsFromBlocking(nil))
+
+        defaults.set(["http://localhost:5710"], forKey: ProductContainer.setting("devTools.allowedOrigins"))
+        let changed = DevToolsAllowedPages(defaults: defaults)
+        XCTAssertTrue(changed.exemptsFromBlocking(URL(string: "http://localhost:5710/7/")))
+        XCTAssertFalse(changed.exemptsFromBlocking(URL(string: "\(seven)/7/")))
     }
 }

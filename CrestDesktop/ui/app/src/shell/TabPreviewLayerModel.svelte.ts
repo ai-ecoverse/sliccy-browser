@@ -15,6 +15,7 @@ import { SpecialKey } from "../core/SpecialKey";
 import { Portal } from "../Portal";
 import type { Session } from "../Session";
 import type { TabPictures } from "../switcher/TabPictures";
+import type { PreviewPlace } from "./PreviewPlace";
 import { PreviewState, type ShownPreview } from "./PreviewState.svelte";
 
 // #region Types
@@ -133,22 +134,13 @@ export class TabPreviewLayerModel extends ChangeResponder<CanPreviewSpace, boole
             this.sidebar.session.coreVersion;
             return document.querySelector(".space-content")?.getBoundingClientRect();
         });
-        this.edge = $derived(
-            this.shown ? this.near(document.querySelector(".sidebar")?.getBoundingClientRect() ?? this.shown.row) : 0,
-        );
+        this.edge = $derived(this.shown?.place.edge ?? 0);
+        const beside = $derived(this.shown?.place.isInBar ? null : this.shown?.place);
         this.coverLeft = $derived(
-            this.area
-                ? this.sidebar.session.appearance.current.sidebarOnRight
-                    ? this.area.left
-                    : Math.max(this.area.left, this.edge)
-                : 0,
+            this.area ? Math.max(this.area.left, beside?.opensTrailing ? beside.edge : this.area.left) : 0,
         );
         this.coverRight = $derived(
-            this.area
-                ? this.sidebar.session.appearance.current.sidebarOnRight
-                    ? Math.min(this.area.right, this.edge)
-                    : this.area.right
-                : 0,
+            this.area ? Math.min(this.area.right, beside?.opensTrailing === false ? beside.edge : this.area.right) : 0,
         );
         $effect.pre(() => this.update());
         $effect(() => {
@@ -208,16 +200,10 @@ export class TabPreviewLayerModel extends ChangeResponder<CanPreviewSpace, boole
     }
 
     /** Uses the outer card's near edge to place a preview inside the folder. */
-    public nestedEdge(row: DOMRect): number {
-        const card = this.outer.card;
-        if (!card) return this.near(row);
-        return this.sidebar.session.appearance.current.sidebarOnRight
-            ? card.offsetLeft
-            : card.offsetLeft + card.offsetWidth;
-    }
-
-    private near(rect: DOMRect): number {
-        return this.sidebar.session.appearance.current.sidebarOnRight ? rect.left : rect.right;
+    public nestedEdge(place: PreviewPlace): number {
+        const { card } = this.outer;
+        if (!card) return place.edge;
+        return place.opensTrailing ? card.offsetLeft + card.offsetWidth : card.offsetLeft;
     }
 
     private update(): void {

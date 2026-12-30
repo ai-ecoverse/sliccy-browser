@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "core-dotnet-11",
+      "category": "internal",
+      "message": "The shared core builds with .NET 11."
+    }
+  ]
+}

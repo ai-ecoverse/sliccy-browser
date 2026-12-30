@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "windows-return-after-early-end",
+      "category": "fixed",
+      "message": "If Crest ends while it is still opening your tabs, it returns to the tab you were on next time, instead of the Start Page. If that happens twice in a row, it opens the Start Page, and your tabs stay in the sidebar.",
+      "platforms": ["ios", "windows", "linux"]
+    },
+    {
+      "id": "desktop-keyboard-follows-front-window",
+      "category": "fixed",
+      "message": "When Crest reopens several windows, the one in front keeps the keyboard.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

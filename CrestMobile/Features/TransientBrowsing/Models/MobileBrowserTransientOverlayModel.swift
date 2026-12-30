@@ -13,12 +13,15 @@ final class MobileBrowserTransientOverlayModel {
     /// kept so the core still knows what it showed until the snapshot goes.
     @ObservationIgnored private var unloadedPage: CorePage?
     @ObservationIgnored let browser: BrowserStore
-    @ObservationIgnored private let pages: MobileBrowserPageStore?
+    @ObservationIgnored let pages: MobileBrowserPageStore
     @ObservationIgnored let coordinator: BrowserTransientBrowsingCoordinator
     @ObservationIgnored let spaceAccess: BrowserSpaceAccessController
     @ObservationIgnored private let preferences: BrowserTransientBrowsingPreferences
     @ObservationIgnored private let activityClock: BrowserTransientActivityClock
     @ObservationIgnored private let didPromote: () -> Void
+    /// Finds the icon the tab a Peek opened from shows for it, or nil for a
+    /// Quick Window, which has no such tab.
+    @ObservationIgnored private(set) lazy var iconFollower = request.makeIconFollower(for: self)
 
     init(
         request: any MobileBrowserTransientRequest,
@@ -37,37 +40,13 @@ final class MobileBrowserTransientOverlayModel {
         self.preferences = preferences
         self.didPromote = didPromote
         activityClock = BrowserTransientActivityClock()
-        browser.core.engines.observeRecords(self) { [weak self] in self?.recordActivity(after: $0) }
-        browser.core.followClosedTransientPages(self) { [weak self] in self?.pageClosed($0) }
-    }
-
-    init(
-        previewing request: any MobileBrowserTransientRequest,
-        browser: BrowserStore,
-        coordinator: BrowserTransientBrowsingCoordinator,
-        spaceAccess: BrowserSpaceAccessController
-    ) {
-        self.request = request
-        self.browser = browser
-        pages = nil
-        self.coordinator = coordinator
-        self.spaceAccess = spaceAccess
-        preferences = .isolated
-        didPromote = {}
-        activityClock = BrowserTransientActivityClock(
-            now: Date(timeIntervalSince1970: 0)
-        )
+        browser.core.follow(Engines.PageRecords.self, owner: self) { [weak self] in self?.recordActivity(after: $0) }
+        browser.core.follow(TransientPageClosed.self, owner: self) { [weak self] in self?.pageClosed($0) }
     }
 
     /// The Space the overlay browses, as the read model holds it.
     var spaceModel: SpaceModel? {
         browser.spaceModel(matching: request.spaceAssignment)
-    }
-
-    /// The Spaces the overlay may move to or unlock: none being deleted, and
-    /// none locked but its own.
-    var availableSpaceModels: [SpaceModel] {
-        browser.transientSpaces(forRequestIn: request.spaceID, isLocked: spaceAccess.isLocked)
     }
 
     var page: MobileBrowserPage? {
@@ -100,7 +79,6 @@ final class MobileBrowserTransientOverlayModel {
             return true
         }
         pageLease?.release()
-        guard let pages else { return true }
         pageLease = request.makePageLease(for: self, from: pages, in: space)
         guard let pageLease else {
             dismissUnavailableRequest()
@@ -164,8 +142,7 @@ final class MobileBrowserTransientOverlayModel {
     @discardableResult
     func promote(to destinationAssignment: BrowserSpaceRuntimeAssignment) -> Bool {
         activityClock.recordActivity(restartsTimerImmediately: true)
-        guard let pages,
-            isCurrentRequest,
+        guard isCurrentRequest,
             !wasPromoted,
             let pageLease,
             let page = pageLease.page,
@@ -200,6 +177,11 @@ final class MobileBrowserTransientOverlayModel {
 
     func dismiss() {
         dismissCoordinatorRequest()
+    }
+
+    /// The card is on its way out, and `dismiss` follows once it has gone.
+    func beginDismissal() {
+        request.turnBackIcon(in: coordinator)
     }
 
     func dismissUnavailableRequest() {

@@ -5,13 +5,16 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// How the journal resolves two versions of one record: whole records by
 /// version, fields that carry their own clocks by the later clock, an explicit
 /// deletion over any edit, and the more durable placement when neither moved
 /// the tab. Two devices that merge each other's records hold the same ones.
-public sealed partial class BrowserContractsTests {
+public sealed class JournalMergeContractTests {
     #region Actions - Tests
 
     [Fact]
@@ -113,6 +116,46 @@ public sealed partial class BrowserContractsTests {
         Assert.Null(later["splitGroups"]![0]!["isCollapsed"]);
     }
 
+    /// Showing a split compact in the sidebar and collapsing it to icons in a bar
+    /// are choices of their own, each with its own clock beside the sidebar
+    /// collapse's: a device that syncs one shows the split that way, and
+    /// another device's undoing merges against it by that clock.
+    [Fact]
+    public void ASplitsCompactnessMergesByItsOwnClock() => AssertSplitChoiceMergesByItsOwnClock(
+        (workspace, group) => new CompactSplit(workspace, Fixed(1_100), group, IsCompact: true), split => split.IsCompact == true,
+        "isCompact", "compactModifiedAt");
+
+    [Fact]
+    public void ASplitsIconCollapseMergesByItsOwnClock() => AssertSplitChoiceMergesByItsOwnClock(
+        (workspace, group) => new CollapseSplitToIcons(workspace, Fixed(1_100), group, IsCollapsed: true),
+        split => split.IsCollapsedToIcons, "isCollapsedToIcons", "iconCollapseModifiedAt");
+
+    private static void AssertSplitChoiceMergesByItsOwnClock(Func<Guid, Guid, SessionIntent> choose,
+        Func<SplitGroupState, bool> isChosen, string flag, string clock) {
+        var group = Fixed(1_220);
+        using var device = new TestDevice(SplitSession([group, group]));
+        device.Send(choose(device.Workspace, group));
+        var split = Assert.Single(device.Authority.Current.Spaces[0].SplitGroups);
+        Assert.True(isChosen(split));
+        Assert.False(split.IsCollapsed);
+        var journal = new JournalUnderTest(Fixed(1_221));
+        journal.Stage(StoredSessionCodec.Encode(device.Authority.Current), at: 500);
+        var chosen = journal.Record(SyncRecordKind.Space, Fixed(1_100))!;
+        double chosenAt = chosen["payload"]!["value"]!["splitGroups"]![0]![clock]!.GetValue<double>();
+        JsonObject Undone(double at) => Edited(chosen, 100, Fixed(1_222), value => {
+            var copy = value["splitGroups"]![0]!.AsObject();
+            copy.Remove(flag);
+            copy[clock] = at;
+        });
+
+        var shown = journal.Materialize(SplitSession([group, group]));
+        Assert.True(FirstSpace(shown)["splitGroups"]![0]![flag]!.GetValue<bool>());
+        var earlier = ConvergedValue(SyncRecordKind.Space, Fixed(1_100), chosen, Undone(chosenAt - 100));
+        Assert.True(earlier["splitGroups"]![0]![flag]!.GetValue<bool>());
+        var later = ConvergedValue(SyncRecordKind.Space, Fixed(1_100), chosen, Undone(chosenAt + 100));
+        Assert.Null(later["splitGroups"]![0]![flag]);
+    }
+
     /// A build before split view re-saves a tab it only activated: a higher
     /// clock and a later activation, but no split membership and no move.
     /// Membership rides the move's clock, so the aware copy keeps it.
@@ -146,6 +189,23 @@ public sealed partial class BrowserContractsTests {
         journal.Merge(SavedRecord(SyncRecordKind.Tab, TabValue(tab, Fixed(100)), 10, Fixed(140)));
 
         Assert.Equal(300, Unix(journal.Value(SyncRecordKind.Tab, Fixed(102))!["lastActivatedAt"]), precision: 6);
+    }
+
+    /// A visit another device sends after its Space's retention let it go is
+    /// deleted for every device instead of coming back.
+    [Fact]
+    public void AVisitPastItsRetentionCannotReturnFromTheCloud() {
+        var (space, visit) = (Fixed(1_751), Fixed(1_752));
+        var session = SessionKeepingRecords(space, visit, Fixed(1_753), DataRetention.ThirtyDays);
+        var remote = new JournalUnderTest(Fixed(1_754));
+        remote.Stage(session);
+        FirstSpace(session)["history"] = new JsonArray();
+        using var device = new SyncingDevice(session, Fixed(1_755));
+
+        device.Merge(remote.Records);
+
+        Assert.Empty(Ids(SpaceIn(device.Session, space)!["history"]));
+        Assert.Equal(SyncDeletionReason.Retention.Name, DeletionReason(device, SyncRecordKind.History, visit));
     }
 
     [Fact]
@@ -219,35 +279,17 @@ public sealed partial class BrowserContractsTests {
         JsonArray Built() => new IncomingSyncRecords(cloud).Batch();
         JsonArray Parsed() => JsonNode.Parse(Built().ToJsonString())!.AsArray();
         UploadedRecord[] uploaded = [.. cloud.Select(record => new UploadedRecord(new(record.Kind, record.Id), record.Version))];
-        var canonical = Canonical(session);
+        var canonical = StoredSessionCodec.DecodeSession(session);
 
         foreach (var update in new Func<JsonArray, NativeSyncJournal>[] {
-            records => local.Journal.Merge(records),
+            records => local.Journal.Merge(records, At(1_000)),
             records => local.Journal.Replace(records),
-            records => local.Journal.Overwrite(canonical.DeepClone().AsObject(), records, At(1_000)),
-            records => local.Journal.Merge(records).Acknowledge(uploaded),
-            records => local.Journal.Replace(records).Stage(canonical.DeepClone().AsObject(), SyncDeletionReason.Superseded, At(1_000))
+            records => local.Journal.Overwrite(canonical, records, At(1_000)),
+            records => local.Journal.Merge(records, At(1_000)).Acknowledge(uploaded),
+            records => local.Journal.Replace(records).Stage(canonical, SyncDeletionReason.Superseded, At(1_000))
         }) {
             Assert.Equal(update(Parsed()).Read(), update(Built()).Read());
         }
-    }
-
-    #endregion
-
-    #region Actions - Fixtures
-
-    /// Merges `first` then `second` into one journal and `second` then `first`
-    /// into another, asserts both hold the same records, and answers the value
-    /// they resolved for the record of `kind` with identity `id`.
-    private static JsonObject ConvergedValue(SyncRecordKind kind, Guid id, JsonObject first, JsonObject second) {
-        var forward = new JournalUnderTest(Fixed(9_001));
-        var backward = new JournalUnderTest(Fixed(9_002));
-        forward.Merge(first);
-        forward.Merge(second);
-        backward.Merge(second);
-        backward.Merge(first);
-        AssertSameRecords(forward, backward);
-        return forward.Value(kind, id)!;
     }
 
     #endregion

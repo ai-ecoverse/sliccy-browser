@@ -32,8 +32,10 @@ public sealed record PaletteRankedGroup(PaletteSection Section, IReadOnlyList<Pa
 /// `Forget`: The action to forget this result when allowed.
 /// `IsProminent`: Whether the row is a primary action or top hit.
 /// `ShowsCategory`: Whether to show the kind alongside the result.
+/// `EditableAddress`: The full URL to fill into the palette field for editing, if the row has one.
 public sealed record PaletteRankedRow(string Id, PaletteRow Row, PaletteKeyChoice Primary,
-    IReadOnlyList<PaletteKeyChoice> Alternates, ForgetPalettePick? Forget, bool IsProminent, bool ShowsCategory);
+    IReadOnlyList<PaletteKeyChoice> Alternates, ForgetPalettePick? Forget, bool IsProminent, bool ShowsCategory,
+    string? EditableAddress = null);
 
 /// A move and its opening hint for one exact key mask.
 /// `Modifiers`: The exact modifiers for this choice.
@@ -73,14 +75,5 @@ public sealed record PaletteSourceChanged(Guid WindowId) : Rejection;
 /// The source cannot use this opening.
 /// `Opening`: The opening the pick asked for.
 public sealed record PaletteOpeningUnavailable(PaletteOpening Opening) : Rejection;
-
-/// Localized text for catalog entries. It cannot add destinations or change availability.
-public sealed record PaletteTextAliases(IReadOnlyList<PaletteCommandAlias> Commands, IReadOnlyList<PaletteSettingsAlias> Settings);
-
-/// The localized title and section of a catalog command.
-public sealed record PaletteCommandAlias(ShortcutCommand Command, string Title, string SectionTitle);
-
-/// The localized title and searchable text of a catalog Settings destination.
-public sealed record PaletteSettingsAlias(SettingsDestination Destination, string Title, string Terms);
 
 #endregion

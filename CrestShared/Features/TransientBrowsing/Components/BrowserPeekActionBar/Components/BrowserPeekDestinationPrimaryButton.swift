@@ -25,12 +25,26 @@ struct BrowserPeekDestinationPrimaryButton: View {
 
     private static let contentSpacing = CrestSpacing.small
     private static let title = "Open In…"
+    private static let keys = BrowserShortcut(key: .character("o"), modifiers: .command)
 
     // MARK: - Variables
 
     let selectedSpace: BrowserSpaceIdentity?
     var style = BrowserPeekControlStyle.actionBar
     let openInSelectedSpace: () -> Void
+
+    @Environment(\.browserShortcuts) private var shortcuts
+
+    /// The keys, unless the person gave them to a command, which then has
+    /// them here too.
+    private var keys: BrowserShortcut? {
+        shortcuts?.commands(assignedTo: Self.keys).isEmpty == false ? nil : Self.keys
+    }
+
+    private var help: LocalizedStringKey {
+        let space = selectedSpace?.name ?? "Space"
+        return keys == nil ? "Open in \(space)" : "Open in \(space) (⌘O)"
+    }
 
     /// "Open in" and the Space's name where the style has room for it, cut
     /// short when the name is long, or else "Open In…".
@@ -53,7 +67,8 @@ struct BrowserPeekDestinationPrimaryButton: View {
                 if let selectedSpace {
                     BrowserSpaceIdentityIcon(
                         identity: selectedSpace,
-                        size: style.iconSize
+                        size: style.iconSize,
+                        takesTextColor: true
                     )
                 } else {
                     Image(systemName: "square.grid.2x2")
@@ -66,11 +81,11 @@ struct BrowserPeekDestinationPrimaryButton: View {
             .frame(height: style.height)
             .contentShape(.rect)
         }
-        .keyboardShortcut("o", modifiers: .command)
+        .keyboardShortcut(keys?.keyboardShortcut)
         .accessibilityLabel(Text(Self.title))
         .accessibilityValue(Text(selectedSpace?.name ?? "Space"))
         .accessibilityIdentifier("peek-open-selected-space")
-        .help("Open in \(selectedSpace?.name ?? "Space") (⌘O)")
+        .help(help)
     }
 }
 

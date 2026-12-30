@@ -3,9 +3,34 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class BorrowedWindowTests {
+    [Fact]
+    public void GuidePracticeDoesNotCountAsAFullBrowsingWindowForQuit() {
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        var workspaceId = TestWorkspaces.Open(app, SavedSession().Document["session"]!);
+        var browser = Guid.NewGuid();
+        app.Send(new OpenWindow(browser, workspaceId, Saved: false, null, null, [], RestoresTabs: true));
+        var practiceWorkspaceId = TestWorkspaces.Opened(app.Send(new OpenWorkspace(WorkspaceKind.Practice, Seed: null)));
+        var practice = Guid.NewGuid();
+        app.Send(new OpenWindow(practice, practiceWorkspaceId, Saved: false, null, null, [], RestoresTabs: true));
+
+        Assert.True(app.Query(new WindowCloseQuits(browser)));
+        Assert.False(app.Query(new WindowCloseQuits(practice)));
+
+        var otherBrowser = Guid.NewGuid();
+        app.Send(new OpenWindow(otherBrowser, workspaceId, Saved: false, null, null, [], RestoresTabs: true));
+        Assert.False(app.Query(new WindowCloseQuits(browser)));
+        Assert.False(app.Query(new WindowCloseQuits(otherBrowser)));
+        app.Send(new CloseWindow(otherBrowser));
+        Assert.True(app.Query(new WindowCloseQuits(browser)));
+        app.Send(new CloseWindow(browser));
+        Assert.False(app.Query(new WindowCloseQuits(practice)));
+    }
+
     [Fact]
     public void BlankWindowReloadsItsWorkspaceAndCountsAlongsidePrivateBrowsing() {
         using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
@@ -17,7 +42,7 @@ public sealed partial class BrowserContractsTests {
         Assert.True(app.Query(new WindowCloseQuits(frame)));
         var tab = Guid.NewGuid();
         app.Send(new OpenTab(workspaceId, frame, space.Id, tab, new TabContent("https://example.org/", null, "Borrowed"),
-            TabPlacement.Current, null, true));
+            TabPlacement.Current, null, true, TabOpening.Beside));
 
         var reloaded = app.Send(open);
         var reopened = Assert.Single(reloaded.OfType<WorkspaceOpened>());
@@ -53,7 +78,7 @@ public sealed partial class BrowserContractsTests {
         var page = Guid.NewGuid();
         app.Send(new OpenWindow(source, owner, Saved: false, null, space.Id, [], RestoresTabs: false));
         app.Send(new OpenTab(owner, source, space.Id, tab, new TabContent("https://example.org/", null, "Tab"),
-            TabPlacement.Current, null, true));
+            TabPlacement.Current, null, true, TabOpening.Beside));
         app.Send(new OpenPage(page, owner, space.Id, tab, source));
         app.Report(engine, new PageCreated(page));
         var borrowed = TestWorkspaces.Opened(app.Send(new OpenBorrowedWindow(destination, owner, space.Id, space.ProfileId)));

@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-tab-title-width",
+      "category": "improved",
+      "message": "The sidebar shows more of each tab title until you hover over the tab to reveal its controls.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "peek-size-and-open-in",
+      "category": "fixed",
+      "message": "Peek now uses the size you choose, and the entire Open In button works at smaller sizes.",
+      "platforms": ["mac"]
+    }
+  ]
+}

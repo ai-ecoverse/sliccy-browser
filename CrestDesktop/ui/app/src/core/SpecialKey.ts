@@ -2,40 +2,40 @@ import { ShortcutSpecialKey } from "@crest/contracts";
 
 /**
  * How Windows and the DOM name each of the core's special keys: its Windows
- * virtual-key code, which Chromium's accelerators match, how Windows writes
- * it in a shortcut, and the `KeyboardEvent.key` that presses it. The core's
+ * virtual-key code, which Chromium's accelerators match, and the
+ * `KeyboardEvent.key` that presses it. The core's
  * `ShortcutSpecialKey` is the key itself; this is the one place the interface
  * pairs it with what only Windows knows.
  */
 export class SpecialKey {
     // #region Static Variables
 
-    public static readonly tab = new SpecialKey(ShortcutSpecialKey.tab, 0x09, "Tab", "Tab");
-    public static readonly leftArrow = new SpecialKey(ShortcutSpecialKey.leftArrow, 0x25, "Left Arrow", "ArrowLeft");
-    public static readonly rightArrow = new SpecialKey(
-        ShortcutSpecialKey.rightArrow,
-        0x27,
-        "Right Arrow",
-        "ArrowRight",
-    );
-    public static readonly upArrow = new SpecialKey(ShortcutSpecialKey.upArrow, 0x26, "Up Arrow", "ArrowUp");
-    public static readonly downArrow = new SpecialKey(ShortcutSpecialKey.downArrow, 0x28, "Down Arrow", "ArrowDown");
-    public static readonly escape = new SpecialKey(ShortcutSpecialKey.escape, 0x1b, "Esc", "Escape");
-    public static readonly returnKey = new SpecialKey(ShortcutSpecialKey.returnKey, 0x0d, "Enter", "Enter");
-    public static readonly delete = new SpecialKey(ShortcutSpecialKey.delete, 0x08, "Backspace", "Backspace");
-    public static readonly forwardDelete = new SpecialKey(ShortcutSpecialKey.forwardDelete, 0x2e, "Delete", "Delete");
-    public static readonly home = new SpecialKey(ShortcutSpecialKey.home, 0x24, "Home", "Home");
-    public static readonly end = new SpecialKey(ShortcutSpecialKey.end, 0x23, "End", "End");
-    public static readonly pageUp = new SpecialKey(ShortcutSpecialKey.pageUp, 0x21, "Page Up", "PageUp");
-    public static readonly pageDown = new SpecialKey(ShortcutSpecialKey.pageDown, 0x22, "Page Down", "PageDown");
-    public static readonly space = new SpecialKey(ShortcutSpecialKey.space, 0x20, "Space", " ");
+    public static readonly tab = new SpecialKey(ShortcutSpecialKey.tab, 0x09, "Tab");
+    public static readonly leftArrow = new SpecialKey(ShortcutSpecialKey.leftArrow, 0x25, "ArrowLeft");
+    public static readonly rightArrow = new SpecialKey(ShortcutSpecialKey.rightArrow, 0x27, "ArrowRight");
+    public static readonly upArrow = new SpecialKey(ShortcutSpecialKey.upArrow, 0x26, "ArrowUp");
+    public static readonly downArrow = new SpecialKey(ShortcutSpecialKey.downArrow, 0x28, "ArrowDown");
+    public static readonly escape = new SpecialKey(ShortcutSpecialKey.escape, 0x1b, "Escape");
+    public static readonly returnKey = new SpecialKey(ShortcutSpecialKey.returnKey, 0x0d, "Enter");
+    public static readonly delete = new SpecialKey(ShortcutSpecialKey.delete, 0x08, "Backspace");
+    public static readonly forwardDelete = new SpecialKey(ShortcutSpecialKey.forwardDelete, 0x2e, "Delete");
+    public static readonly home = new SpecialKey(ShortcutSpecialKey.home, 0x24, "Home");
+    public static readonly end = new SpecialKey(ShortcutSpecialKey.end, 0x23, "End");
+    public static readonly pageUp = new SpecialKey(ShortcutSpecialKey.pageUp, 0x21, "PageUp");
+    public static readonly pageDown = new SpecialKey(ShortcutSpecialKey.pageDown, 0x22, "PageDown");
+    public static readonly space = new SpecialKey(ShortcutSpecialKey.space, 0x20, " ");
 
-    /** F1 to F20, whose codes follow one another from F1's, each named and written by its number. */
+    /** The keypad's keys, which have codes of their own but report what the keys that type the same do. */
+    public static readonly keypadPlus = new SpecialKey(ShortcutSpecialKey.keypadPlus, 0x6b, null);
+    public static readonly keypadMinus = new SpecialKey(ShortcutSpecialKey.keypadMinus, 0x6d, null);
+    public static readonly keypadZero = new SpecialKey(ShortcutSpecialKey.keypadZero, 0x60, null);
+
+    /** F1 to F20, whose codes follow one another from F1's, each named by its number. */
     private static readonly functionKeys: readonly SpecialKey[] = ShortcutSpecialKey.all
         .filter((key) => key.functionKeyNumber !== null)
         .map((key) => {
-            const label = `F${key.functionKeyNumber}`;
-            return new SpecialKey(key, 0x6f + (key.functionKeyNumber ?? 0), label, label);
+            const number = key.functionKeyNumber ?? 0;
+            return new SpecialKey(key, 0x6f + number, `F${number}`);
         });
 
     public static readonly all: readonly SpecialKey[] = [
@@ -53,6 +53,9 @@ export class SpecialKey {
         SpecialKey.pageUp,
         SpecialKey.pageDown,
         SpecialKey.space,
+        SpecialKey.keypadPlus,
+        SpecialKey.keypadMinus,
+        SpecialKey.keypadZero,
         ...SpecialKey.functionKeys,
     ];
 
@@ -69,17 +72,17 @@ export class SpecialKey {
     /** How Windows writes the key in a shortcut, such as Page Up. */
     public readonly title: string;
 
-    /** The `KeyboardEvent.key` a press of the key reports. */
-    public readonly domKey: string;
+    /** The `KeyboardEvent.key` only a press of the key reports, or null for a keypad key. */
+    public readonly domKey: string | null;
 
     // #endregion
 
     // #region Constructors
 
-    private constructor(key: ShortcutSpecialKey, code: number, title: string, domKey: string) {
+    private constructor(key: ShortcutSpecialKey, code: number, domKey: string | null) {
         this.key = key;
         this.code = code;
-        this.title = title;
+        this.title = key.windowsName?.title ?? key.glyph ?? key.name;
         this.domKey = domKey;
     }
 

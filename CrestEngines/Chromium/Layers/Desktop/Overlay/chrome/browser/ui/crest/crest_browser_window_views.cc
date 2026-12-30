@@ -188,6 +188,12 @@ std::u16string_view CrestFindBar::GetFindText() const {
 gfx::Range CrestFindBar::GetSelectedRange() const {
   return {};
 }
+bool CrestFindBar::IsMatchCase() const {
+  return match_case_;
+}
+void CrestFindBar::SetMatchCase(bool match_case) {
+  match_case_ = match_case;
+}
 void CrestFindBar::UpdateUIForFindResult(const find_in_page::FindNotificationDetails& result,
                                          const std::u16string& find_text) {}
 void CrestFindBar::AudibleAlert() {}
@@ -491,6 +497,10 @@ gfx::Size CrestModalDialogHost::GetMaximumDialogSize() {
   views::Widget* widget = WidgetFor(browser_);
   return widget ? widget->GetClientAreaBoundsInScreen().size() : gfx::Size(1200, 760);
 }
+
+// Crest's window is a views::Widget here, so Views places the dialog and
+// attaches it.
+void CrestModalDialogHost::DidShowDialog(gfx::NativeWindow dialog) {}
 
 void CrestModalDialogHost::AddObserver(web_modal::ModalDialogHostObserver* observer) {
   observers_.AddObserver(observer);

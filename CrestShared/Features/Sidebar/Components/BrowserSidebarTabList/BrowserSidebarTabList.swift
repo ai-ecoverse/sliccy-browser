@@ -4,8 +4,10 @@ import SwiftUI
 /// The sidebar's tab list, on every shell: the saved run, the seam below it, and
 /// the current run.
 ///
-/// The list owns the order those three appear in and nothing else. It reads
-/// only whether the saved section is open; each section reads its own list, so
+/// The list owns the order those three appear in and nothing else. Over one
+/// line of cards the seam goes with the saved run, so the cards fill the list
+/// while that is collapsed. The list reads only whether the saved section is
+/// open; each section reads its own list, so
 /// a move, a collapse or another shown tab never redraws it. Each shell wraps
 /// it in its own scrolling chrome and drops this composition inside it.
 struct BrowserSidebarTabList: View {
@@ -16,19 +18,37 @@ struct BrowserSidebarTabList: View {
     /// Whether the shell is in the state that reveals the seam's clear control —
     /// a pointer resting somewhere over the list.
     var showsClearAction = false
+    /// The room between the sections.
+    var sectionSpacing = CrestSpacing.small
     let openNewTab: () -> Void
+
+    @Environment(\.browserOpenTabsCards) private var cards
 
     var body: some View {
         let isSavedTabsExpanded = alwaysShowsSavedTabs || context.space.settings.isSavedTabsExpanded
-        if isSavedTabsExpanded {
-            BrowserSavedTabsDropSection(context: context)
-                .transition(.opacity.combined(with: .move(edge: .top)))
+        let showsSeam = isSavedTabsExpanded || cards?.movesSideways != true
+        // Stacked here, not by what holds the list: compared as a whole, the
+        // list can reach that as one view, whose sections would then lie on
+        // top of each other.
+        VStack(spacing: sectionSpacing) {
+            if isSavedTabsExpanded {
+                BrowserSavedTabsDropSection(context: context)
+                    // Only the open tabs stand as cards.
+                    .environment(\.browserOpenTabsCards, nil)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+
+            if showsSeam {
+                BrowserCurrentTabsSeam(
+                    context: context, isSavedTabsExpanded: isSavedTabsExpanded, showsClearAction: showsClearAction)
+            }
+
+            BrowserCurrentTabsDropSection(context: context, openNewTab: openNewTab)
+                .background {
+                    // What the seam keeps going goes on without it.
+                    if !showsSeam { BrowserTidyBackgroundWork(context: context) }
+                }
         }
-
-        BrowserCurrentTabsSeam(
-            context: context, isSavedTabsExpanded: isSavedTabsExpanded, showsClearAction: showsClearAction)
-
-        BrowserCurrentTabsDropSection(context: context, openNewTab: openNewTab)
     }
 }
 
@@ -36,7 +56,7 @@ struct BrowserSidebarTabList: View {
 /// current run holds anything to clear, with and without the shown tab, and
 /// whether the saved run keeps a band of its own, each observed apart from the
 /// rows.
-private struct BrowserCurrentTabsSeam: View {
+struct BrowserCurrentTabsSeam: View {
     let context: BrowserSidebarListContext
     let isSavedTabsExpanded: Bool
     let showsClearAction: Bool
@@ -58,7 +78,9 @@ private struct BrowserCurrentTabsSeam: View {
             isTidying: TabTidying.shared.isTidying(in: context.space.id),
             tidyFailed: TabTidying.shared.hasFailed(in: context.space.id),
             tidy: { context.tabActions.startTidying() },
-            prepareTidy: { TabTidying.shared.prewarm() }
+            prepareTidy: { TabTidying.shared.prewarm() },
+            titleMenuActions: context.offersTitleMenu ? context.tabActions : nil,
+            isPicking: context.isPicking
         )
         .background { BrowserTidyBackgroundWork(context: context) }
     }
@@ -93,7 +115,7 @@ extension BrowserSidebarTabList: @MainActor Equatable {
     /// anything else leaves the list alone.
     static func == (lhs: BrowserSidebarTabList, rhs: BrowserSidebarTabList) -> Bool {
         lhs.context == rhs.context && lhs.alwaysShowsSavedTabs == rhs.alwaysShowsSavedTabs
-            && lhs.showsClearAction == rhs.showsClearAction
+            && lhs.showsClearAction == rhs.showsClearAction && lhs.sectionSpacing == rhs.sectionSpacing
     }
 }
 

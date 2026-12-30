@@ -52,7 +52,7 @@ Rules every engine keeps:
 
 The core owns the session, the device and the pages on every shipping target.
 On macOS the Chromium composition (`CrestChromiumUIProduct`, packaged by
-`package-chromium-host.py --product`) is the only desktop product, with
+`package:chromium-host --product`) is the only desktop product, with
 WebKit registered beside it. The WebKit-only `Crest` target is not published;
 its entitlements, resolved against the Developer ID profile, sign the product.
 `CrestMobile` runs WebKit on iPhone and iPad.
@@ -222,7 +222,7 @@ downloads. Launch cleanup and retention run as the core's
 | Downloads | The download intents and changes, and the `DownloadProgress` and `DownloadRisk` queries; the engine download events and commands |
 | Credentials and passkeys | The capture, fill, save-check, recency, save-match, save, strong-password, passkey and system-password queries, which carry no password; `CredentialImportPreview`, `PasswordImportPreview` and `CredentialExport`, which carry passwords the core never keeps |
 | Site permissions | The permission intents and the `SiteDecision` and `CaptureDecision` queries |
-| Search, completion and the palette | `SearchProvider`, the search engine intents, `PaletteSuggestions` |
+| Search, completion and the palette | `SearchProvider`, the search catalog intents, `PaletteMatches` |
 | Windows, sidebar and setup | The window intents, the sidebar outline and drop targets, `SelectionPreview`, the setup draft and flow intents and `FinishSetup` |
 | Shortcuts, menus, launch and media | The shortcut intents, `NumberedSelections` and the `ShortcutMenu` layout; `LaunchIsolation`, the launch plan, `LaunchWindows`, `WindowToReopen`, `EngineWindowPlacement` and `PrepareToQuit`; media session arbitration |
 | Behavior preferences | The session's `appPreferences` record behind `SetAppPreferences`, `SetTranslationRule` and `ImportAppPreferences` |
@@ -238,18 +238,17 @@ unavailable preference is retained but falls back to the product's default.
 Chromium is the dual-engine product's recommended default. WebKit preference
 keeps Chromium unloaded until a Chromium website or extension is opened.
 
-These stay in Swift by design: heraldry vocabulary and composition, favicon
-palette extraction, sidebar widgets, Peek motion and presentation phases,
-tear-off placement geometry, drag geometry and default-browser prompt cadence.
+[What stays in Swift](ControlPlane.md#what-stays-in-swift) lists what the core
+leaves to the platform by design.
 
 ## Builds and packaging
 
 - The builds are `Crest`, `CrestChromiumUI`, `CrestChromiumUIProduct` and
-  `CrestMobile`, with `dotnet test`, `lint-dotnet.sh` and the C and C++ ABI
+  `CrestMobile`, with `dotnet test`, `mise run lint:dotnet` and the C and C++ ABI
   checks.
 - Review packaging for runtime checks runs
-  `Scripts/control-plane/apply-chromium-host.py`, then
-  `build-chromium-baseline.py`, then `package-chromium-host.py` in review mode
+  `engine:apply`, then
+  `engine:build`, then `package:chromium-host` in review mode
   with a throwaway user-data directory. Never launch the unbranded Chromium
   build directly, because its keychain item prompts.
 - Product packaging: `.github/workflows/release-publish.yml` and

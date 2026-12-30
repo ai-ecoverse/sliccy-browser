@@ -1,6 +1,5 @@
 name: Publish Windows release
 
-# Setup has its own prerelease and signed Development feed.
 on:
   workflow_call:
     inputs:
@@ -37,6 +36,7 @@ jobs:
     environment: production
     env:
       PYTHONUTF8: "1"
+      CREST_CONTENT_FILTER_ATTESTATION: require
       RELEASE_ASSET_BASE: ${{ inputs.asset_base }}
       RELEASE_BUILD_NUMBER: ${{ inputs.build_number }}
       RELEASE_TAG: ${{ inputs.release_tag }}
@@ -54,7 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           git fetch origin updates
-          current="$(python Scripts/resolve-published-release.py --updates-ref FETCH_HEAD \
+          current="$(python .config/mise/tasks/release/resolve-published.py --updates-ref FETCH_HEAD \
             --channel development --platform windows --require-newer "$RELEASE_VERSION" \
             --source-sha "$SOURCE_SHA" --build-number "$RELEASE_BUILD_NUMBER")"
           echo "publish=$current" >> "$GITHUB_OUTPUT"
@@ -88,7 +88,7 @@ jobs:
             notes="$out/notes.md"
             args=()
             if [[ -n "$PREVIOUS_COMMIT" ]]; then args+=(--previous-ref "$PREVIOUS_COMMIT"); fi
-            python Scripts/generate-release-notes.py --repository "$GITHUB_REPOSITORY" \
+            python .config/mise/tasks/release/notes.py --repository "$GITHUB_REPOSITORY" \
               --server-url "$GITHUB_SERVER_URL" --platform windows --channel development \
               --release-tag "$RELEASE_TAG" --current-ref "$SOURCE_SHA" --asset-name "$installer" \
               --version "$RELEASE_VERSION" "${args[@]}" > "$notes"
@@ -114,7 +114,7 @@ jobs:
           fi
           (cd "$out" && sha256sum "$installer" | cmp - "$checksum")
           if [[ "$draft" != true ]]; then
-            python Scripts/release_attestation.py "$out/$installer" --repository "$GITHUB_REPOSITORY" \
+            python .config/mise/tasks/release/attestation.py "$out/$installer" --repository "$GITHUB_REPOSITORY" \
               --source-digest "$SOURCE_SHA" --workflow windows-release.yml
           fi
           echo "draft=$draft" >> "$GITHUB_OUTPUT"
@@ -173,12 +173,12 @@ jobs:
             git -C "$updates" checkout -B updates FETCH_HEAD || return 1
             if [[ -f "$updates/$feed" ]]; then
               local current
-              current="$(python Scripts/resolve-published-release.py --appcast "$updates/$feed" \
+              current="$(python .config/mise/tasks/release/resolve-published.py --appcast "$updates/$feed" \
                 --channel "$RELEASE_CHANNEL" --platform windows --require-newer "$RELEASE_VERSION" \
                 --source-sha "$SOURCE_SHA" --build-number "$RELEASE_BUILD_NUMBER")" || return 1
               if [[ "$current" != true ]]; then return 0; fi
             fi
-            printf '%s' "$SPARKLE_EDDSA_PRIVATE_KEY" | python Scripts/windows_update_feed.py publish "$installer" \
+            printf '%s' "$SPARKLE_EDDSA_PRIVATE_KEY" | python .config/mise/tasks/release/windows-feed.py publish "$installer" \
               --key-file - \
               --feed "$updates/$feed" \
               --output "$updates/$feed" \

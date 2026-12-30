@@ -4,8 +4,9 @@ namespace CrestCore.Application;
 
 /// General settings, as the Mac's `BrowserGeneralSettingsPane` shows them:
 /// whether Crest is the default browser, how a launch starts and the Space it
-/// opens, a phone's floating sidebar, page translation, spelling, picture in
-/// picture, the developer toolbar and quitting.
+/// opens, a phone's floating sidebar, a folding phone's outer display and
+/// what it does half folded, page translation, spelling, picture in picture,
+/// the developer toolbar and quitting.
 internal sealed class GeneralSettingsPage() : SettingsPageDescription(Sections) {
     #region Static Variables
 
@@ -21,15 +22,20 @@ internal sealed class GeneralSettingsPage() : SettingsPageDescription(Sections) 
     private static readonly Func<SettingsPageContext, bool> CustomPictureInPicture = context =>
         context.Platform.Pages.UsesCustomPictureInPictureWindow;
 
+    private static readonly Func<SettingsPageContext, bool> Folds = context =>
+        context.Platform.Sidebar.SupportsCompactFloating && context.Offers(OperatingSystemFeature.FoldingDisplay);
+
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [
         new(SettingsSection.DefaultBrowser, [new SurfaceRowDescription(SettingsItem.DefaultBrowser, SettingsSurface.DefaultBrowser)]),
         new(SettingsSection.Startup, [
+            new SwitchRowDescription(SettingsItem.ReopensLoadedTabs, AppPreferenceSwitch.ReopensLoadedTabs),
+            // A launch that reopens the tabs returns to the one the person was on.
             new MenuChoiceRowDescription<StartupBehavior>(SettingsItem.StartupBehavior,
                 options: _ => [StartupBehavior.LastActiveTab, StartupBehavior.ShowStartPage],
                 isSelected: (context, behavior) => context.Preferences.Startup == behavior,
                 title: behavior => new SettingsStartupBehaviorText(behavior),
                 choosing: (context, behavior) => new ChooseStartupBehavior(context.PreferencesWorkspaceId, behavior),
-                offered: context => !context.Platform.SupportsStartingOnNewTab),
+                offered: context => !context.Platform.SupportsStartingOnNewTab && !context.Preferences.ReopensLoadedTabs),
             new SwitchRowDescription(SettingsItem.StartsOnNewTab,
                 isOn: context => context.Preferences.Startup.OpensNewTab,
                 setting: (context, on) => new ChooseStartupBehavior(context.PreferencesWorkspaceId,
@@ -44,6 +50,13 @@ internal sealed class GeneralSettingsPage() : SettingsPageDescription(Sections) 
         ]),
         new(SettingsSection.Sidebar, [new SwitchRowDescription(SettingsItem.AllowsFloatingSidebar, AppearanceSwitch.AllowsFloatingSidebar)],
             offered: context => context.Platform.Sidebar.SupportsCompactFloating),
+        new(SettingsSection.ClosedDisplay, [
+            new SwitchRowDescription(SettingsItem.FillsClosedDisplay, AppearanceSwitch.FillsClosedDisplay),
+            new SwitchRowDescription(SettingsItem.ShowsClockOnClosedDisplay, AppearanceSwitch.ShowsClockOnClosedDisplay,
+                enabled: context => context.Appearance.FillsClosedDisplay)
+        ], offered: Folds),
+        new(SettingsSection.HalfFolded, [new SwitchRowDescription(SettingsItem.CardsTakeFoldedHalf, AppearanceSwitch.CardsTakeFoldedHalf)],
+            offered: Folds),
         new(SettingsSection.Translation, [
             new SwitchRowDescription(SettingsItem.OffersTranslation, AppPreferenceSwitch.OffersTranslation),
             new SwitchRowDescription(SettingsItem.AutomaticallyTranslates, AppPreferenceSwitch.AutomaticallyTranslates,
@@ -68,7 +81,9 @@ internal sealed class GeneralSettingsPage() : SettingsPageDescription(Sections) 
             new SwitchRowDescription(SettingsItem.FloatsVideoOnDesktopSwitch, AppPreferenceSwitch.FloatsVideoOnDesktopSwitch,
                 offered: CustomPictureInPicture),
             new SwitchRowDescription(SettingsItem.FloatsMutedVideo, AppPreferenceSwitch.FloatsMutedVideo),
-            new SwitchRowDescription(SettingsItem.RedocksVideoOnFocus, AppPreferenceSwitch.RedocksVideoOnFocus)
+            new SwitchRowDescription(SettingsItem.RedocksVideoOnFocus, AppPreferenceSwitch.RedocksVideoOnFocus),
+            new SwitchRowDescription(SettingsItem.PausesVideoOnPictureInPictureClose,
+                AppPreferenceSwitch.PausesVideoOnPictureInPictureClose, offered: CustomPictureInPicture)
         ], offered: context => context.Platform.Pages.SupportsAutomaticPictureInPicture),
         new(SettingsSection.Developer, [
             new SwitchRowDescription(SettingsItem.AutomaticallyShowsDeveloperToolbar, AppPreferenceSwitch.AutomaticallyShowsDeveloperToolbar)

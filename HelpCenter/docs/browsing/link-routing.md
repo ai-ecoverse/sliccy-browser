@@ -5,7 +5,11 @@ slug: /link-routing
 keywords: [link routing, URL rules, external links, Space]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Route links to the right Space
+
+<HelpVideo id="yJtLZ0Fpbgs" title="Walkthrough: Route links to the right Space" />
 
 Link Routing sends matching links opened from other apps to a specific Space before the normal external-link destination is considered.
 
@@ -31,5 +35,5 @@ Start with the smallest meaningful domain or URL fragment, test a link from anot
 
 Routing runs before the default **Links from other apps** choice. If no rule matches, Crest uses Quick Window, Most Recent Space, or the Chosen Space according to that default.
 
-A route targeting a protected Private Space is hidden until that Space is unlocked. This prevents its URL patterns and destination identity from leaking through Settings.
+A route targeting a locked Space is hidden until that Space is unlocked. This prevents its URL patterns and destination identity from leaking through Settings.
 

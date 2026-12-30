@@ -10,8 +10,7 @@ struct BrowserMacSiteControlAction {
     /// The one-time move to the engine the page is not on, named for it.
     static let openInOtherEngine = BrowserMacSiteControlAction(.openInOtherEngine) { controls in
         guard let engine = controls.otherEngine else { return .notOffered }
-        return SiteControlActionState(
-            title: "Open Page in \(String(localized: engine.title))", shortTitle: "\(String(localized: engine.title))")
+        return SiteControlActionState(title: "Open Page in \(String(localized: engine.title))")
     } run: { controls in
         guard let engine = controls.otherEngine else { return }
         controls.configuration.page.corePage.move(to: engine)

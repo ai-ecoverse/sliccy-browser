@@ -10,7 +10,7 @@ public sealed record RecordCloudFields(IReadOnlyList<CloudRecordFields> Updated,
     #region Actions - Sync
 
     internal override IReadOnlyList<Change> Apply(CloudTransportStore transport, Func<bool> journalHoldsUploads) =>
-        transport.Changing(() => transport.Save(next: null, new CloudFieldWrite(Clearing: false, Updated, Removed)));
+        transport.Changing(() => transport.KeepFields(Updated, Removed));
 
     #endregion
 }

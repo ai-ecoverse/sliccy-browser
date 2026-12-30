@@ -7,6 +7,9 @@ using CrestCore.Tests.Session;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// What a device that keeps its session in its file makes of the records the
@@ -14,7 +17,7 @@ namespace CrestCore.Tests;
 /// of being deleted, only web pages sync while what only this device shows
 /// stays, and the person's choice between this device and the cloud replaces
 /// or rebases as they chose.
-public sealed partial class BrowserContractsTests {
+public sealed class CloudDeviceContractTests {
     #region Actions - Tests
 
     /// Only web pages enter sync. Native views, extension pages, files, data and
@@ -51,7 +54,7 @@ public sealed partial class BrowserContractsTests {
             ["placement"] = "current",
             ["lastActivatedAt"] = At(100)
         });
-        local = StoredSessionMaintenance.Repair(Canonical(local), At(100), ids: new TestIds())["session"]!.AsObject();
+        local = StoredSessionMaintenance.Repair(Canonical(local), At(100), ids: new TestIds());
         using var device = new SyncingDevice(local, Fixed(1_710));
         var journal = device.Journal;
         Assert.Equal(6, journal.Values(SyncRecordKind.Tab).Count);

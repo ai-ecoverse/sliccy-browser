@@ -70,8 +70,8 @@
                 <label>
                     Sort By
                     <select bind:value={model.sort}>
-                        {#each model.sorts as sort (sort.id)}
-                            <option value={sort.id}>{sort.title}</option>
+                        {#each model.sorts as sort (sort.name)}
+                            <option value={sort.name}>{sort.title}</option>
                         {/each}
                     </select>
                 </label>

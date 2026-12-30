@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "agent-tools-standard-headers-only",
+      "category": "fixed",
+      "message": "An agent tool that reads a page\u2019s network requests now shows only standard request and response headers, and a redirect\u2019s address without its # part, so a sign-in header or token stays hidden whatever the site names it.",
+      "platforms": ["mac"]
+    }
+  ]
+}

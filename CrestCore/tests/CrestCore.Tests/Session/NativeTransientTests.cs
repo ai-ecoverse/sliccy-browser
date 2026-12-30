@@ -3,12 +3,14 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// A Quick Window's or Peek's page becomes a tab or an archived tab once, at
 /// the address and title the page shows, and a tab takes the live page only
 /// where the page already lives.
-public sealed partial class BrowserContractsTests {
+public sealed class NativeTransientTests {
     /// A Quick Window's page in `space`, hosted by `window`, showing `address`
     /// titled `title`.
     private static Guid TransientPage(TestDevice device, Guid space, Guid window, string address, string title = "") =>
@@ -44,6 +46,25 @@ public sealed partial class BrowserContractsTests {
         var unknown = Guid.NewGuid();
         Assert.Equal(unknown, Assert.IsType<UnknownPage>(Assert.Throws<Rejected>(() => device.Send(
             promoting with { PageId = unknown })).Rejection).PageId);
+    }
+
+    [Fact]
+    public void AKeptPagesTabWearsTheIconItsPageAlreadyFound() {
+        var session = TwoSpaceSession();
+        using var device = new TestDevice(session);
+        device.Register(EngineCapability.WorkspaceTransfer);
+        var space = SpaceId(session["spaces"]![0]!);
+        var window = device.Open(space, (space, TabId(session["spaces"]![0]!, 0)));
+        const string address = "https://peek.example/read";
+        var page = TransientPage(device, space, window, address);
+
+        var found = Assert.Single(device.Report(new PageIconChanged(page, address, Accent: null)).OfType<TransientPageIconFound>());
+        Assert.Equal((page, device.Workspace), (found.PageId, found.WorkspaceId));
+
+        var promoted = Assert.Single(device.Send(new PromoteTransientPage(device.Workspace, window, page, space,
+            TabPlacement.Current)).OfType<TransientPagePromoted>());
+        var tab = device.Authority.Current.Spaces[0].Tabs.Single(candidate => candidate.Id == promoted.TabId);
+        Assert.Equal(address, tab.FaviconUrl);
     }
 
     [Fact]

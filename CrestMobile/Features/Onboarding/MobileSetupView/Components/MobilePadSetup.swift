@@ -85,10 +85,10 @@ struct MobilePadSetup: View {
             live.show(session.seed, images: session.images, spaceID: shownSpaceID)
         }
         .onChange(of: shownSpaceID) { _, spaceID in live.show(spaceID) }
-        // Crest opens on the guide once setup finishes, so the copy shows it
-        // too, ready before the copy grows into Crest.
+        // The browser opens on SLICC once setup finishes, so the copy shows
+        // it too, ready before the copy grows into the browser.
         .onChange(of: isFinishing) { _, isFinishing in
-            if isFinishing { live.showGettingStarted() }
+            if isFinishing { live.showSlicc() }
         }
     }
 

@@ -24,16 +24,17 @@ final class CoreReadModelTests: XCTestCase {
                     spaceID: UUID(), tabIDs: [UUID(), UUID()], splitGroupID: UUID(), canClearOthers: false,
                     focusedDeck: [], columnShares: [], heldUnloadedTabIDs: [])
             ],
-            unavailableCommands: [.duplicateTab, .archiveTab], showsSpaceManager: true)
+            unavailableCommands: [.duplicateTab, .archiveTab], showsSpaceManager: true, cameForTab: true,
+            pinnedRoom: 3)
         let model = WindowStateModel(value)
         XCTAssertEqual(model.value, value)
         let next = WindowState(
             id: value.id, workspaceID: UUID(), shownSpaceID: UUID(),
             shownTabs: [ShownTab(spaceID: UUID(), tabID: nil)], splitColumnShares: [], cards: [],
-            unavailableCommands: [.reloadPage], showsSpaceManager: false)
+            unavailableCommands: [.reloadPage], showsSpaceManager: false, cameForTab: false, pinnedRoom: 0)
         model.update(next)
         XCTAssertEqual(model.value, next)
-        XCTAssertFalse(model.shownTabIDs.contains(value.shownTabs[0].tabID ?? UUID()))
+        XCTAssertFalse(model.showsTab(value.shownTabs[0].tabID ?? UUID(), in: value.shownTabs[0].spaceID))
     }
 
     /// SwiftUI can render while a change is being announced, and a view it
@@ -50,6 +51,7 @@ final class CoreReadModelTests: XCTestCase {
         let workspace = try XCTUnwrap(state.workspaces[store.window.workspaceID])
         let space = try XCTUnwrap(workspace.spaces.model(session.spaces[0].id))
         let other = try XCTUnwrap(workspace.spaces.model(session.spaces[1].id))
+        let assignment = BrowserSpaceRuntimeAssignment(space: space)
         let tabs = space.tabs.models
         let (pinned, nextPinned, current) = (tabs[0], tabs[1], tabs[7])
         let folder = try XCTUnwrap(space.folders.models.first)
@@ -60,12 +62,12 @@ final class CoreReadModelTests: XCTestCase {
         assertStoredFirst(
             "TabStateModel", reading: { pinned.customTitle },
             after: {
-                store.setTabCustomTitle("Stored", for: pinned.id, in: space.id)
+                store.setTabCustomTitle("Stored", for: pinned.id, matching: assignment)
             })
         assertStoredFirst(
             "FolderStateModel", reading: { folder.isCollapsed },
             after: {
-                store.setFolderCollapsed(folder.id, in: space.id, isCollapsed: !folder.isCollapsed)
+                store.setFolderCollapsed(folder.id, matching: assignment, isCollapsed: !folder.isCollapsed)
             })
         assertStoredFirst(
             "SpaceSettingsModel", reading: { space.settings.name },
@@ -78,7 +80,7 @@ final class CoreReadModelTests: XCTestCase {
                 store.activateSessionTab(nextPinned.id, in: space.id)
             })
         assertStoredFirst(
-            "ObservedSet", reading: { window.shownTabIDs.contains(pinned.id) },
+            "ObservedSet", reading: { window.showsTab(pinned.id, in: space.id) },
             after: {
                 store.activateSessionTab(pinned.id, in: space.id)
             })
@@ -100,12 +102,15 @@ final class CoreReadModelTests: XCTestCase {
         assertStoredFirst(
             "FaviconAssets", reading: { state.favicons.image(of: current.id) },
             after: {
-                store.setTabFavicon(Data([2]), iconAccent: nil, for: current.id, in: space.id)
+                store.setTabFavicon(Data([2]), iconAccent: nil, for: current.id, matching: assignment)
             })
         assertStoredFirst(
             "WorkspaceModel", reading: { workspace.defaultSpaceID },
             after: {
-                store.setDefaultSpace(workspace.defaultSpaceID == other.id ? space.id : other.id)
+                store.sendSpaceSettings(
+                    SetDefaultSpace(
+                        workspaceID: workspace.id,
+                        spaceID: workspace.defaultSpaceID == other.id ? space.id : other.id))
             })
         assertStoredFirst(
             "HistoryModel", reading: { space.history.entries.count },
@@ -131,7 +136,8 @@ final class CoreReadModelTests: XCTestCase {
             })
         let split = SplitGroupState(
             id: UUID(), customTitle: "Stored", titleModifiedAt: nil, customIconSymbol: nil, iconModifiedAt: nil,
-            tint: nil, tintModifiedAt: nil, isCollapsed: false, collapseModifiedAt: nil, displayTitle: "Stored",
+            tint: nil, tintModifiedAt: nil, isCollapsed: false, collapseModifiedAt: nil, isCompact: false,
+            compactModifiedAt: nil, isCollapsedToIcons: false, iconCollapseModifiedAt: nil, displayTitle: "Stored",
             displayEmojiIcon: nil)
         assertStoredFirst(
             "SpaceModel", reading: { detachedSpace.splitGroups },
@@ -146,7 +152,7 @@ final class CoreReadModelTests: XCTestCase {
                     workspaceID: workspaceID, kind: .private,
                     session: SessionState(
                         spaces: [], defaultSpaceID: nil, disposableSeedMarker: nil, spaceDeletions: [],
-                        appPreferences: nil)
+                        appPreferences: nil, spaceGroups: [])
                 ).apply(to: detached)
             })
         let windowID = UUID()
@@ -156,7 +162,8 @@ final class CoreReadModelTests: XCTestCase {
                 WindowChanged(
                     window: WindowState(
                         id: windowID, workspaceID: workspaceID, shownSpaceID: UUID(), shownTabs: [],
-                        splitColumnShares: [], cards: [], unavailableCommands: [], showsSpaceManager: false)
+                        splitColumnShares: [], cards: [], unavailableCommands: [], showsSpaceManager: false,
+                        cameForTab: false, pinnedRoom: 0)
                 ).apply(to: detached)
             })
         let pageID = UUID()
@@ -166,7 +173,8 @@ final class CoreReadModelTests: XCTestCase {
                 PageOpened(
                     page: PageState(
                         id: pageID, workspaceID: workspaceID, spaceID: UUID(), tabID: nil, engine: .webKit,
-                        phase: .opening, live: .blank, siteControlDocument: nil, windowID: windowID)
+                        phase: .opening, live: .blank, siteControlDocument: nil, windowID: windowID,
+                        mediaDocument: nil)
                 ).apply(to: detached)
             })
         assertStoredFirst(
@@ -174,6 +182,81 @@ final class CoreReadModelTests: XCTestCase {
             after: {
                 StorageFailed(reason: .diskFull).apply(to: detached)
             })
+    }
+
+    /// The sidebar draws each row from its own tab and each list from its own
+    /// rows, so a new title or icon redraws one row, a move redraws the moved
+    /// row and the one list it moves within, and showing another tab redraws
+    /// the two rows it concerns. Every other row, folder and list hears nothing.
+    func testATitleAMoveAndAShownTabTellOnlyTheRowsAndListsTheyConcern() throws {
+        let session = SessionState.Seed.preview
+        let store = BrowserStore(seed: session, core: .hostingPages())
+        let state = store.core.state
+        let space = try XCTUnwrap(store.spaceModel(session.spaces[0].id))
+        let window = try XCTUnwrap(state.windows[store.windowID])
+        let folder = try XCTUnwrap(space.folders.models.first)
+        let tabs = space.tabs.models
+        let (first, unrelated, moved, filed, titled) = (tabs[0].id, tabs[1].id, tabs[2].id, tabs[4].id, tabs[7].id)
+        store.activateSessionTab(titled, in: space.id)
+        let page = try XCTUnwrap(store.openReportingPage(for: titled, in: space.id))
+
+        var readers: [String: @MainActor () -> Void] = [
+            "folder": { _ = space.folders.model(folder.id)?.value },
+            "folder list": { _ = space.sidebar.inside(folder.id).rows },
+            "pinned list": { _ = space.sidebar.section(.pinned).rows },
+            "saved list": { _ = space.sidebar.section(.saved).rows },
+            "current list": { _ = space.sidebar.section(.current).rows },
+        ]
+        for (name, id) in ["unrelated": unrelated, "moved": moved, "filed": filed, "titled": titled] {
+            readers[name] = {
+                _ = space.tabs.model(id)?.value
+                _ = state.favicons.icon(of: id)
+                _ = window.showsTab(id, in: space.id)
+            }
+        }
+
+        assertTold(["titled"], of: readers) {
+            store.setTabCustomTitle("Named", for: titled, matching: BrowserSpaceRuntimeAssignment(space: space))
+        }
+        assertTold(["titled"], of: readers) {
+            store.finishNavigation(
+                of: page, to: URL(string: "https://titled.example/")!, titled: "Titled", icon: Data([1]))
+        }
+        assertTold(["moved", "pinned list"], of: readers) {
+            _ = store.moveSessionTab(moved, in: space.id, to: .pinned, before: first)
+        }
+        assertTold(["titled", "moved"], of: readers) {
+            store.activateSessionTab(moved, in: space.id)
+        }
+    }
+
+    /// A Space sent again whole beside a new one goes after the Spaces that
+    /// stay, unless the core names the order, and keeps its object. Applying
+    /// the batch again changes neither.
+    func testASpaceSentAgainBesideANewOneKeepsItsPlaceWhenTheBatchRepeats() throws {
+        var seeds = ["A", "B", "C", "D"].map { SpaceState.Seed(name: $0, tabs: []) }
+        let opened = try CrestCore.answer(DetachedSession(seed: SessionState.Seed(spaces: Array(seeds.prefix(3)))))
+        seeds[1].settings.name = "B again"
+        let sent = try CrestCore.answer(DetachedSession(seed: SessionState.Seed(spaces: seeds))).spaces
+        let ids = seeds.map(\.id)
+        let named = [ids[3], ids[1], ids[0], ids[2]]
+        let cases: [(order: [UUID]?, expected: [UUID])] = [(nil, [ids[0], ids[2], ids[1], ids[3]]), (named, named)]
+        for (order, expected) in cases {
+            let state = CoreState()
+            let workspaceID = UUID()
+            let opening = WorkspaceOpened(workspaceID: workspaceID, kind: .private, session: opened)
+            apply([.workspaceOpened(opening)], to: state)
+            let spaces = try XCTUnwrap(state.workspaces[workspaceID]).spaces
+            let held = try XCTUnwrap(spaces.model(ids[1]))
+            let change = SpacesChanged(
+                workspaceID: workspaceID, added: [sent[1], sent[3]], removed: [ids[1]], order: order)
+            for delivery in ["first delivery", "repeat"] {
+                apply([.spacesChanged(change)], to: state)
+                XCTAssertEqual(spaces.models.map(\.id), expected, delivery)
+                XCTAssertIdentical(spaces.model(ids[1]), held, delivery)
+                XCTAssertEqual(held.settings.name, "B again", delivery)
+            }
+        }
     }
 
     // MARK: - Helpers
@@ -194,49 +277,21 @@ final class CoreReadModelTests: XCTestCase {
             line: line)
     }
 
+    /// Changes something with `change` and asserts that exactly the readers
+    /// `expected` names are told of it.
+    private func assertTold(
+        _ expected: Set<String>, of readers: [String: @MainActor () -> Void], after change: () -> Void,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let announcements = readers.mapValues { Announcement(reading: $0) }
+        change()
+        let told = Set(announcements.filter { $0.value.seen != nil }.keys)
+        XCTAssertEqual(told, expected, file: file, line: line)
+    }
+
     private func apply(_ batch: [Change], to state: CoreState) {
         for change in batch { change.apply(to: state) }
         state.finishBatch()
-    }
-
-    /// The workspace's records and members, and every window's, as values.
-    private static func values(of state: CoreState, _ workspaceID: UUID) -> [String] {
-        guard let workspace = state.workspaces[workspaceID] else { return [] }
-        return [
-            String(describing: workspace.spaces.values), String(describing: workspace.defaultSpaceID),
-            String(describing: workspace.isDisposableSeed), String(describing: workspace.spaceDeletions),
-            String(describing: workspace.appPreferences),
-            String(describing: state.windows.values.map(\.value).sorted { $0.id.uuidString < $1.id.uuidString }),
-        ]
-    }
-
-    /// Whether `body` notifies any reader of everything `state` holds.
-    private func notifies(_ state: CoreState, _ body: () -> Void) -> Bool {
-        notifies(
-            {
-                for workspace in state.workspaces.values {
-                    _ = workspace.spaces.values
-                    _ = (workspace.defaultSpaceID, workspace.isDisposableSeed, workspace.spaceDeletions)
-                    _ = workspace.appPreferences
-                    for space in workspace.spaces.models {
-                        _ = (space.splitGroups, space.history.entries, space.archive.entries)
-                        for tab in space.tabs.models { _ = state.favicons.image(of: tab.id) }
-                    }
-                }
-                _ = state.windows.values.map(\.value)
-            }, body)
-    }
-
-    private func notifies(_ read: () -> Void, _ body: () -> Void) -> Bool {
-        let wire = tripwire(read)
-        body()
-        return wire.isTripped
-    }
-
-    private func tripwire(_ read: () -> Void) -> Tripwire {
-        let wire = Tripwire()
-        withObservationTracking(read) { wire.trip() }
-        return wire
     }
 }
 
@@ -252,15 +307,5 @@ private final class Announcement<Value> {
         } onChange: { [self] in
             MainActor.assumeIsolated { seen = read() }
         }
-    }
-}
-
-/// Records that an observation fired. Observation calls it synchronously on
-/// the main actor, before the change it reports.
-private final class Tripwire: @unchecked Sendable {
-    private(set) var isTripped = false
-
-    func trip() {
-        isTripped = true
     }
 }

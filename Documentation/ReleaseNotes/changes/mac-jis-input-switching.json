@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mac-jis-input-switching",
+      "category": "fixed",
+      "platforms": ["mac"],
+      "message": "JIS Eisu and Kana keys switch input sources in the command palette and other Mac text fields without inserting stray characters. Thanks to Hyunwoo Han (@westegg7)."
+    }
+  ]
+}

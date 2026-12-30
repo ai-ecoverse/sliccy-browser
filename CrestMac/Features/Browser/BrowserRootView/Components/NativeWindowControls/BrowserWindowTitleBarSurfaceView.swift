@@ -11,8 +11,16 @@ import AppKit
 /// the surface moving the window where AppKit does not: below the title bar,
 /// and under it while a page holds the window still
 /// (`BrowserWindowTitleBarGuard`).
+///
+/// Its menu opens the layout editor, where the chrome is a layout's.
 @MainActor
 final class BrowserWindowTitleBarSurfaceView: NSView {
+    // MARK: - Variables
+
+    /// The window's commands, which customize its layout; nil where the
+    /// chrome is no layout's, and has no menu.
+    var layoutCommands: BrowserWindowCommands?
+
     // MARK: - Actions - Mouse
 
     /// A press on an inactive window moves it at once, as its title bar does.
@@ -21,6 +29,10 @@ final class BrowserWindowTitleBarSurfaceView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control), let menu = menu(for: event) {
+            NSMenu.popUpContextMenu(menu, with: event, for: self)
+            return
+        }
         // A window in fullscreen has no title bar to stand in for; its own
         // appears in the menu bar's place and moves it.
         guard let window, !window.styleMask.contains(.fullScreen) else { return }
@@ -29,5 +41,27 @@ final class BrowserWindowTitleBarSurfaceView: NSView {
         } else {
             window.performDrag(with: event)
         }
+    }
+
+    // MARK: - Actions - Menu
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        guard let layoutCommands else { return nil }
+        let command = BrowserCommand.customizeLayout
+        let item = NSMenuItem(
+            title: String(localized: command.menuTitle ?? command.title), action: #selector(customizeLayout),
+            keyEquivalent: "")
+        item.show(symbol: command.symbol)
+        item.target = self
+        item.isEnabled = layoutCommands.actions.canPerform(command)
+        item.setKeys(layoutCommands.menuKeys(of: command))
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        menu.addItem(item)
+        return menu
+    }
+
+    @objc private func customizeLayout() {
+        layoutCommands?.actions.perform(.customizeLayout)
     }
 }

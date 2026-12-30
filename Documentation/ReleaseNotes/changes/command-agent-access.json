@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "command-agent-access",
+      "category": "internal",
+      "message": "Every command says whether an agent may run it, and the commands that don't run through the core yet are listed and checked"
+    },
+    {
+      "id": "mobile-tab-commands-in-core",
+      "category": "internal",
+      "message": "Tab, split, folder, Space, Back and Forward commands on iPhone and iPad run through the core, as Back, Forward and Show Spaces now do on the Mac",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    }
+  ]
+}

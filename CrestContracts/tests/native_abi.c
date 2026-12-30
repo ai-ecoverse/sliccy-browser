@@ -30,8 +30,9 @@ static void app_boundary(void) {
     memcpy(stale, fingerprint, sizeof(stale)); stale[0] ^= 1;
     /* AppConfiguration(StorageDirectory: null, Platform: Desktop): the optional
      * string is absent, then the platform's index in DevicePlatform.All, then
-     * the optional import names, Languages and FilterResourcesUrl are absent. */
-    const uint8_t memory_only[] = { 0, 0, 0, 0, 0 };
+     * the optional import names, Languages and FilterResourcesUrl are absent,
+     * then OpensSeveralWindows is true. */
+    const uint8_t memory_only[] = { 0, 0, 0, 0, 0, 1 };
     uint64_t app = 0;
     crest_buffer_t buffer = { (uint8_t*)1, 1 };
     assert(crest_app_create(stale, sizeof(stale), memory_only, sizeof(memory_only), &app, &buffer) == CREST_VERSION_MISMATCH
@@ -187,7 +188,7 @@ static void open_seeded(uint64_t app, uint8_t kind, const uint8_t* seed, size_t 
  * its borrowers first. */
 static void session_boundary(void) {
     const uint8_t fingerprint[CREST_CONTRACTS_FINGERPRINT_LENGTH] = CREST_CONTRACTS_FINGERPRINT;
-    const uint8_t memory_only[] = { 0, 0, 0, 0, 0 };
+    const uint8_t memory_only[] = { 0, 0, 0, 0, 0, 1 };
     uint64_t app = 0;
     crest_buffer_t buffer = { NULL, 0 };
     assert(crest_app_create(fingerprint, sizeof(fingerprint), memory_only, sizeof(memory_only), &app, &buffer) == CREST_OK);
@@ -261,7 +262,7 @@ static void CREST_CALL run_engine(void* context, const uint8_t* command, size_t 
 static void engine_boundary(void) {
     const uint8_t fingerprint[CREST_CONTRACTS_FINGERPRINT_LENGTH] = CREST_CONTRACTS_FINGERPRINT;
     const uint8_t engine_fingerprint[CREST_ENGINE_CONTRACT_FINGERPRINT_LENGTH] = CREST_ENGINE_CONTRACT_FINGERPRINT;
-    const uint8_t memory_only[] = { 0, 0, 0, 0, 0 };
+    const uint8_t memory_only[] = { 0, 0, 0, 0, 0, 1 };
     uint64_t app = 0, engine = 0;
     crest_buffer_t buffer = { NULL, 0 };
     assert(crest_app_create(fingerprint, sizeof(fingerprint), memory_only, sizeof(memory_only), &app, &buffer) == CREST_OK);
@@ -316,7 +317,7 @@ static void count_wake(void* context) {
 /* AppConfiguration with a storage directory: presence, varint length, UTF-8. */
 static size_t storage_configuration(const char* directory, uint8_t* output, size_t capacity) {
     size_t length = strlen(directory);
-    assert(length < 128 && length + 6 <= capacity);
+    assert(length < 128 && length + 7 <= capacity);
     output[0] = 1;
     output[1] = (uint8_t)length;
     memcpy(output + 2, directory, length);
@@ -326,7 +327,9 @@ static size_t storage_configuration(const char* directory, uint8_t* output, size
     output[length + 3] = 0;
     output[length + 4] = 0;
     output[length + 5] = 0;
-    return length + 6;
+    /* The device shows several windows. */
+    output[length + 6] = 1;
+    return length + 7;
 }
 /* Saved(Revision: 1): its tag, then the file revision as a little-endian
  * int64. An adoption hands the file its first revision. The storage worker
@@ -344,10 +347,10 @@ static int first_saves(const crest_buffer_t* buffer) {
     for (size_t index = 0; index < count; index++) assert(is_first_save(buffer, 1 + index * sizeof(first_save)));
     return (int)count;
 }
-/* The core opens and owns session.sqlite: an empty file holds no session to
- * open, the first session is adopted once, the save it starts wakes the host,
- * and the workspace that keeps the file opens once per launch. A directory
- * without a recovery checkpoint cannot be restored. */
+/* The core opens and owns the library's files: an empty library holds no
+ * session to open, the first session is adopted once, the save it starts wakes
+ * the host, and the workspace that keeps the files opens once per launch. A
+ * directory without a recovery checkpoint cannot be restored. */
 static void storage_boundary(void) {
     const uint8_t fingerprint[CREST_CONTRACTS_FINGERPRINT_LENGTH] = CREST_CONTRACTS_FINGERPRINT;
     /* The core creates the directory it is given. */
@@ -365,7 +368,9 @@ static void storage_boundary(void) {
     uint8_t stored[4];
     size_t opening_stored = open_workspace(stored, sizeof(stored), persistent_kind, NULL, 0);
     assert(crest_app_dispatch(app, stored, opening_stored, &buffer) == CREST_REJECTED);
-    assert(buffer.length == 1 && buffer.bytes[0] == CREST_REJECTION_NO_STORED_SESSION);
+    uint8_t refusal[2];
+    size_t refused = put_tag(refusal, CREST_REJECTION_NO_STORED_SESSION);
+    assert(buffer.length == refused && memcmp(buffer.bytes, refusal, refused) == 0);
     crest_buffer_free(&buffer);
     assert(crest_app_set_wake(app, count_wake, (void*)&storage_wakes) == CREST_OK);
     char json[512];
@@ -472,9 +477,9 @@ static void storage_boundary(void) {
     assert(crest_app_settle_sync(app) == CREST_OK);
     assert(crest_app_destroy(app) == CREST_OK);
 
-    /* A file that is not a session is refused with a rejection, untouched. */
+    /* A Spaces file that is not one is refused with a rejection, untouched. */
     char path[256];
-    snprintf(path, sizeof(path), "%s/session.sqlite", directory);
+    snprintf(path, sizeof(path), "%s/Library/spaces.sqlite", directory);
     FILE* file = fopen(path, "wb");
     assert(file != NULL && fputs("not a session", file) >= 0 && fclose(file) == 0);
     assert(crest_app_create(fingerprint, sizeof(fingerprint), configuration, configured, &app, &buffer) == CREST_REJECTED

@@ -5,11 +5,9 @@ namespace CrestCore.Contracts;
 public sealed class ExtensionActionLabel {
     #region Static Variables
 
-    /// `ChromiumExtensionStore.swift:268`. Absent from the String Catalog.
     public static readonly ExtensionActionLabel NeedsPage = new(name: "needsPage",
         text: "This extension action needs an open page.");
 
-    /// `BrowserSiteExtensionsSection.swift:49`. String Catalog key.
     public static readonly ExtensionActionLabel AllExtensions = new(name: "allExtensions",
         text: "All Extensions");
 

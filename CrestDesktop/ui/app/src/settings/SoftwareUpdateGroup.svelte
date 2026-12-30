@@ -70,3 +70,28 @@
         {/each}
     </Row>
 {/if}
+
+<style>
+    .settings-update-progress {
+        inline-size: 120px;
+    }
+
+    /* Chromium's own fill disappears in dark at this height. */
+    @media (forced-colors: none) {
+        .settings-update-progress {
+            block-size: 4px;
+            appearance: none;
+        }
+
+        .settings-update-progress::-webkit-progress-bar {
+            border-radius: 100vmax;
+            overflow: hidden;
+            background: var(--settings-hairline);
+        }
+
+        .settings-update-progress::-webkit-progress-value {
+            border-radius: inherit;
+            background: var(--settings-accent);
+        }
+    }
+</style>

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "layout-editor-sidebar-toggle",
+      "category": "new",
+      "message": "Customize Layout on iPad and an open iPhone Duo can hide the sidebar while you arrange, so you see and edit the bars at the full width they have without it.",
+      "platforms": ["ios"]
+    }
+  ]
+}

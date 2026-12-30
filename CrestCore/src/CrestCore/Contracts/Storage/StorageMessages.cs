@@ -24,10 +24,6 @@ public sealed record PendingSaveRevision(long? Revision);
 
 #region Changes
 
-/// Everything the core handed its session file up to file revision `Revision`
-/// is on disk: the stored session's edits and this device's saved windows.
-public sealed record Saved(long Revision) : Change;
-
 /// The session file holds its first session. `Favicons` are the images the
 /// adopted session carried inside its tabs, for the host's image store; the
 /// core keeps none of them.
@@ -70,6 +66,11 @@ public sealed record StorageFromNewerApp : Rejection;
 /// directory until the restore completes, so a partial restore can never
 /// become a fresh session.
 public sealed record StorageRestoreInterrupted : Rejection;
+
+/// The disk has no room to move the stored session into the files this version
+/// keeps it in, which takes `Bytes` for good. Nothing was written, and the
+/// next launch tries again.
+public sealed record StorageNeedsSpace(long Bytes) : Rejection;
 
 /// The stored session could not be opened. Nothing was written to it.
 public sealed record StorageUnreadable(StorageFailure Reason) : Rejection;

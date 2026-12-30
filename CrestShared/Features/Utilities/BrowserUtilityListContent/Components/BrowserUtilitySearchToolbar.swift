@@ -7,29 +7,26 @@ struct BrowserUtilitySearchToolbar: View {
     private static let crestLockSize: CGFloat = 4
     /// A Space's search is the address field it stands in for, to the point.
     private static let fieldMetrics = BrowserSidebarAddressFieldMetrics.pointer
-    private static let controlSize = BrowserTabTrailingControlMetrics.pointer.controlSize
 
     // MARK: - Variables
 
     let surface: BrowserUtilitySurface
     @Binding var searchText: String
-    @Binding var filter: UtilityFilter
     let morphNamespace: Namespace.ID
     /// The identity the toolbar shares with the address field it stands in
     /// for.
     let morph: BrowserCommandSurfaceMorph
-    var clearHistory: (() -> Void)?
     /// The Space the search names and leads with the crest of, or nil for a
     /// search that leads with the magnifier.
     var space: BrowserSpaceIdentity? = nil
-    /// The layout the list is in, for a search that ends with the switch
-    /// between them, or nil for a list that has only rows.
-    var layout: Binding<LibraryLayout>? = nil
     var focusRequest = 0
     var consumeFocusRequest: @MainActor (Int, BrowserUtilitySurface) -> Bool = { _, _ in false }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction: BrowserSidebarInteractionState?
     @FocusState private var isSearchFocused: Bool
+    /// What the sidebar knows this search by.
+    @State private var id = UUID()
     @State private var isMounted = false
     @State private var hasGrownCrest = false
 
@@ -43,7 +40,17 @@ struct BrowserUtilitySearchToolbar: View {
                     isMounted = true
                     focusSearchIfRequested()
                 }
-                .onDisappear { isMounted = false }
+                .onChange(of: isSearchFocused) { _, isFocused in
+                    if isFocused {
+                        sidebarInteraction?.beginSearching(in: id)
+                    } else {
+                        sidebarInteraction?.endSearching(in: id)
+                    }
+                }
+                .onDisappear {
+                    isMounted = false
+                    sidebarInteraction?.endSearching(in: id)
+                }
 
             #if os(macOS)
                 field
@@ -58,20 +65,6 @@ struct BrowserUtilitySearchToolbar: View {
                     )
             #endif
 
-            // A Space's search holds its layout switch and filter menu, as
-            // the address field holds its site's controls; any other search
-            // has them beside it.
-            if space == nil {
-                if let layout {
-                    BrowserUtilityListLayoutSwitch(layout: layout)
-                        .foregroundStyle(.secondary)
-                }
-                BrowserUtilityFilterMenu(
-                    surface: surface,
-                    filter: $filter,
-                    clearHistory: clearHistory
-                )
-            }
         }
         .accessibilityElement(children: .contain)
     }
@@ -97,33 +90,26 @@ struct BrowserUtilitySearchToolbar: View {
                         }
                     }
                     .accessibilityHidden(true)
-                TextField(prompt, text: $searchText)
+                TextField(prompt, text: $searchText, prompt: Text(verbatim: ""))
                     .textFieldStyle(.plain)
                     .font(.callout)
                     // Centred as the address is, on the field rather than
                     // between its controls.
                     .multilineTextAlignment(.center)
-                    .padding(.leading, trailingWidth - (metrics.leadingGlyphSlot ?? 0))
+                    .overlay { promptLabel }
+                    .animation(CrestMotion.addressSwap.unlessReducingMotion(reduceMotion), value: surface)
                     .labelsHidden()
+                    .accessibilityLabel(prompt)
                     .focused($isSearchFocused)
                 if !searchText.isEmpty {
                     BrowserSidebarAddressClearButton(text: $searchText, font: metrics.clearControlFont)
-                }
-                HStack(spacing: metrics.accessorySpacing) {
-                    if let layout {
-                        BrowserUtilityListLayoutSwitch(layout: layout, controlSize: Self.controlSize)
-                    }
-                    BrowserUtilityFilterMenu(
-                        surface: surface,
-                        filter: $filter,
-                        clearHistory: clearHistory,
-                        controlSize: Self.controlSize
-                    )
+                } else {
+                    Color.clear.frame(width: metrics.leadingGlyphSlot, height: metrics.leadingGlyphSlot)
                 }
             }
             .browserAddressFieldSurface(
                 metrics: metrics, progress: 0, isLoading: false, isEditing: isSearchFocused,
-                branding: space.branding)
+                ownAccent: space.paint.primary)
         } else {
             CrestSearchField(
                 text: $searchText, isFocused: $isSearchFocused, height: BrowserChromeLayout.addressHeight
@@ -133,16 +119,27 @@ struct BrowserUtilitySearchToolbar: View {
         }
     }
 
-    /// The width of the controls that end a Space's search, which the text
-    /// gives back on its leading side to stand centred in the field.
-    private var trailingWidth: CGFloat {
-        let count: CGFloat = layout == nil ? 1 : 2
-        return count * Self.controlSize.width + (count - 1) * Self.fieldMetrics.accessorySpacing
-    }
-
     private var prompt: String {
         guard let space else { return String(localized: surface.searchPrompt) }
         return surface.searchPrompt(in: space.name)
+    }
+
+    /// The prompt over an empty search, which pops out as the Library shows
+    /// another view and that view's pops in, as the address field's does
+    /// when the window shows another Space. It ends with an ellipsis when the
+    /// Space's name makes it too long for the field.
+    @ViewBuilder
+    private var promptLabel: some View {
+        if searchText.isEmpty {
+            BrowserAddressSwap(swapID: surface) {
+                Text(verbatim: prompt)
+                    .font(.callout)
+                    .lineLimit(1)
+                    .foregroundStyle(.secondary)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 
     /// Only a mounted field may consume pending input; acknowledgement prevents replay on a later mount.
@@ -153,14 +150,12 @@ struct BrowserUtilitySearchToolbar: View {
 }
 
 #if DEBUG
-    #Preview("Search and filter") {
+    #Preview("Search") {
         @Previewable @State var query = ""
-        @Previewable @State var filter = UtilityFilter.everything
         @Previewable @Namespace var namespace
         BrowserUtilitySearchToolbar(
-            surface: .history, searchText: $query, filter: $filter, morphNamespace: namespace,
-            morph: .utilitySearch(spaceID: SessionState.Seed.preview.spaces[0].id),
-            clearHistory: {}
+            surface: .history, searchText: $query, morphNamespace: namespace,
+            morph: .utilitySearch(spaceID: SessionState.Seed.preview.spaces[0].id)
         )
         .padding().frame(width: 360)
     }

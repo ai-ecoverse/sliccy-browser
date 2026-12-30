@@ -10,7 +10,7 @@ import SwiftUI
 struct BrowserTransientOverlayContent<UnlockedContent: View>: View {
     let requestID: UUID
     let space: SpaceModel?
-    let spaces: [SpaceModel]
+    let browser: BrowserStore
     let spaceAccess: BrowserSpaceAccessController
     let unavailableSpacePresentation: BrowserTransientUnavailableSpacePresentation
     let selectSpace: (BrowserSpaceRuntimeAssignment) -> Void
@@ -20,7 +20,7 @@ struct BrowserTransientOverlayContent<UnlockedContent: View>: View {
     init(
         requestID: UUID,
         space: SpaceModel?,
-        spaces: [SpaceModel],
+        browser: BrowserStore,
         spaceAccess: BrowserSpaceAccessController,
         unavailableSpacePresentation: BrowserTransientUnavailableSpacePresentation,
         selectSpace: @escaping (BrowserSpaceRuntimeAssignment) -> Void,
@@ -29,7 +29,7 @@ struct BrowserTransientOverlayContent<UnlockedContent: View>: View {
     ) {
         self.requestID = requestID
         self.space = space
-        self.spaces = spaces
+        self.browser = browser
         self.spaceAccess = spaceAccess
         self.unavailableSpacePresentation = unavailableSpacePresentation
         self.selectSpace = selectSpace
@@ -42,9 +42,8 @@ struct BrowserTransientOverlayContent<UnlockedContent: View>: View {
             if spaceAccess.isLocked(space) {
                 BrowserSpaceAccessView(
                     space: space,
-                    spaces: spaces,
                     accessController: spaceAccess,
-                    selectSpace: selectSpace
+                    otherSpaces: BrowserTransientSpaceMenuRows(browser: browser, select: selectSpace)
                 )
             } else {
                 unlockedContent

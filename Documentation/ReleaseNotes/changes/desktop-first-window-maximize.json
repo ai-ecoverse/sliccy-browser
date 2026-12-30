@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-first-window-maximize",
+      "category": "fixed",
+      "message": "The Maximize button works on the first press in the window that opens after setup.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

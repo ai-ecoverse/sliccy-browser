@@ -11,8 +11,7 @@ public sealed record ClearPageSiteData(SiteControlTarget Target, BrowsingDataCat
         if (Target.Origin is not { IsValid: true } origin) throw new Rejected(new UnknownPage(page.Id));
         var intent = new DeleteSiteData(RequestId: RequestId, ProfileId: page.ProfileId, Ephemeral: app.Device.IsPrivate(page.SpaceId),
             Hosts: [origin.Host], Categories: [Category]);
-        intent.Guard(app.Device);
-        app.DataDeletions.Handle(intent, changes, app.Issue);
+        new CoreTurn(app, changes).Commit(intent);
     }
 
     #endregion

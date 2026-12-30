@@ -4,7 +4,7 @@ extension BrowserQuickWindowRequest: MobileBrowserTransientRequest {
     // MARK: - Variables
 
     var isQuickWindow: Bool { true }
-    var accessibilityLabel: String { "Quick Window" }
+    var accessibilityLabel: LocalizedStringResource { "Quick Window" }
     var accessibilityIdentifier: String { BrowserMobileAccessibilityID.quickWindowOverlay }
     var previewSystemImage: String { "sparkle.magnifyingglass" }
 
@@ -27,6 +27,10 @@ extension BrowserQuickWindowRequest: MobileBrowserTransientRequest {
     func isPresented(by coordinator: BrowserTransientBrowsingCoordinator) -> Bool {
         coordinator.isPresentingQuickWindow(self)
     }
+
+    func makeIconFollower(for overlay: MobileBrowserTransientOverlayModel) -> BrowserPeekIconFollower? { nil }
+
+    func turnBackIcon(in coordinator: BrowserTransientBrowsingCoordinator) {}
 
     func dismiss(from coordinator: BrowserTransientBrowsingCoordinator) {
         coordinator.dismissQuickWindow(self)

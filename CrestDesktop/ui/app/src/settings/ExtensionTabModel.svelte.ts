@@ -44,15 +44,13 @@ export class ExtensionTabModel {
         return workspace ? workspace.order.flatMap((id) => workspace.spaces.get(id) ?? []) : [];
     }
 
-    /** The profile sharing note, while another Space shares this Space's profile. */
+    /** The note naming the primary whose Sub-Spaces share these extensions, while the Space's group has any. */
     public get sharing(): string | null {
-        const spaces = this.spaces;
-        if (!spaces.some((other) => other.id !== this.space.id && other.profileId === this.space.profileId))
-            return null;
-        const primaryId = this.space.membership?.primaryId ?? this.space.id;
-        const primary = spaces.find((candidate) => candidate.id === primaryId);
+        const { state, workspaceId } = this.session;
+        const group = state.spaceGroup(workspaceId, this.space.id);
+        if (!group || group.members.length < 2) return null;
         return this.text.format(ExtensionSettingsLabel.shared.text, [
-            primary?.settings.name ?? this.space.settings.name,
+            state.space(workspaceId, group.primaryId)?.settings.name ?? this.space.settings.name,
         ]);
     }
 

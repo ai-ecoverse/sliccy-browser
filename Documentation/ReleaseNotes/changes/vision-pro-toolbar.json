@@ -1,0 +1,28 @@
+{
+  "entries": [
+    {
+      "id": "vision-pro-window-toolbar",
+      "category": "new",
+      "message": "On Apple Vision Pro, a toolbar under the window keeps the page’s controls, the sidebar, new tabs, private browsing, the Library, and Settings in reach.",
+      "platforms": ["ios"]
+    },
+    {
+      "id": "vision-pro-hidden-sidebar",
+      "category": "fixed",
+      "message": "On Apple Vision Pro, a hidden sidebar comes back from the toolbar and stays, instead of asking for a swipe from the window’s edge.",
+      "platforms": ["ios"]
+    },
+    {
+      "id": "vision-pro-gaze-highlight",
+      "category": "improved",
+      "message": "On Apple Vision Pro, buttons, tabs, and cards light up when you look at them.",
+      "platforms": ["ios"]
+    },
+    {
+      "id": "vision-pro-layered-icon",
+      "category": "improved",
+      "message": "On Apple Vision Pro, the app’s icon has depth when you look at it.",
+      "platforms": ["ios"]
+    }
+  ]
+}

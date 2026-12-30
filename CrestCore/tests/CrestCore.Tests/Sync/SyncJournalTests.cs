@@ -6,22 +6,17 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
-    private static JsonObject JournalDocument(JsonObject record, ulong? clock = null) => new() {
-        ["schemaVersion"] = 1,
-        ["deviceID"] = Guid.NewGuid().ToString().ToUpperInvariant(),
-        ["logicalClock"] = clock ?? 1UL,
-        ["preferences"] = new JsonObject { ["savedStructure"] = true, ["currentTabs"] = true, ["historyAndArchive"] = true, ["extensionSettings"] = false },
-        ["records"] = new JsonArray(record.DeepClone()),
-        ["pendingRecordIDs"] = new JsonArray(record["id"]!.DeepClone())
-    };
+public sealed class SyncJournalTests {
     /// `journal` after staging `payloads`, everything a session holds that
     /// syncs, with no tab archived and no Space being deleted.
     private static NativeSyncJournal Staging(NativeSyncJournal journal, SyncDeletionReason reason, double now, params JsonNode[] payloads) =>
         journal.Stage(new JsonArray([.. payloads.Select(payload => (JsonNode?)payload.DeepClone())]), new Dictionary<Guid, ArchiveReason>(),
-            new HashSet<Guid>(), reason, now);
+            new HashSet<Guid>(), reason, now, removals: null, emptied: null, preservedHistory: null, out _);
 
     [Fact]
     public void UUIDLetterCaseDoesNotCreateEditsButCaseChangesInTitlesStillDo() {
@@ -102,7 +97,9 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
-    public void StagingATypedSessionMatchesFullJsonStagingAcrossHistoryAndTabChanges() {
+    public void ReusingStagedHistoryMatchesStagingItAllAcrossHistoryAndTabChanges() {
+        // The same session decoded again shares no history list, so nothing staged for it is reused.
+        static SessionState Fresh(SessionState session) => StoredSessionCodec.DecodeSession(StoredSessionCodec.Encode(session));
         var f = new OrderSpace();
         var first = StoredSessionCodec.DecodeSession(f.Session);
         var visit1 = new HistoryEntryState(Guid.NewGuid(), "https://order.example/one", "One",
@@ -117,9 +114,9 @@ public sealed partial class BrowserContractsTests {
             ]
         };
         var deviceId = Guid.NewGuid();
-        var typed = NativeSyncJournal.Fresh(deviceId).Stage(s0, SyncDeletionReason.Retention, 100);
-        var full = NativeSyncJournal.Fresh(deviceId).Stage(StoredSessionCodec.Encode(s0), SyncDeletionReason.Retention, 100);
-        Assert.Equal(full.Read(), typed.Read());
+        var reused = NativeSyncJournal.Fresh(deviceId).Stage(s0, SyncDeletionReason.Retention, 100);
+        var full = NativeSyncJournal.Fresh(deviceId).Stage(Fresh(s0), SyncDeletionReason.Retention, 100);
+        Assert.Equal(full.Read(), reused.Read());
 
         // Tab edit with unchanged per-Space history lists reuses cached history records identically.
         var renamedTab = s0.Spaces[0].Tabs[0] with { Title = "Moved" };
@@ -129,9 +126,9 @@ public sealed partial class BrowserContractsTests {
                 .. s0.Spaces.Skip(1)
             ]
         };
-        typed = typed.Stage(s1, SyncDeletionReason.Superseded, 200);
-        full = full.Stage(StoredSessionCodec.Encode(s1), SyncDeletionReason.Superseded, 200);
-        Assert.Equal(full.Read(), typed.Read());
+        reused = reused.Stage(s1, SyncDeletionReason.Superseded, 200);
+        full = full.Stage(Fresh(s1), SyncDeletionReason.Superseded, 200);
+        Assert.Equal(full.Read(), reused.Read());
 
         // History edit in Space 0 while Space 1's history list stays shared.
         var visit3 = new HistoryEntryState(Guid.NewGuid(), "https://order.example/three", "Three",
@@ -142,9 +139,9 @@ public sealed partial class BrowserContractsTests {
                 .. s1.Spaces.Skip(1)
             ]
         };
-        typed = typed.Stage(s2, SyncDeletionReason.Superseded, 300);
-        full = full.Stage(StoredSessionCodec.Encode(s2), SyncDeletionReason.Superseded, 300);
-        Assert.Equal(full.Read(), typed.Read());
+        reused = reused.Stage(s2, SyncDeletionReason.Superseded, 300);
+        full = full.Stage(Fresh(s2), SyncDeletionReason.Superseded, 300);
+        Assert.Equal(full.Read(), reused.Read());
 
         // Clearing Space 1's history tombstones its history record identically.
         var s3 = s2 with {
@@ -154,9 +151,9 @@ public sealed partial class BrowserContractsTests {
                 .. s2.Spaces.Skip(2)
             ]
         };
-        typed = typed.Stage(s3, SyncDeletionReason.ExplicitDelete, 400);
-        full = full.Stage(StoredSessionCodec.Encode(s3), SyncDeletionReason.ExplicitDelete, 400);
-        Assert.Equal(full.Read(), typed.Read());
+        reused = reused.Stage(s3, SyncDeletionReason.ExplicitDelete, 400);
+        full = full.Stage(Fresh(s3), SyncDeletionReason.ExplicitDelete, 400);
+        Assert.Equal(full.Read(), reused.Read());
     }
 
 }

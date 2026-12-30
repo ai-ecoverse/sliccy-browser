@@ -1,15 +1,12 @@
 import SwiftUI
 
-/// A glyph button of the phone's floating toolbar, on Liquid Glass.
+/// A glyph button that floats over a page on glass of its own.
 struct MobileCompactIconButton: View {
     // MARK: - Variables
 
     let title: String
     let systemImage: String
     var enabled = true
-    /// Whether the button stands on glass of its own, rather than on the
-    /// glass of the group it sits in.
-    var wearsGlass = true
     let action: () -> Void
 
     // MARK: - Actions - Drawing
@@ -18,7 +15,7 @@ struct MobileCompactIconButton: View {
         Button(action: action) {
             Image(systemName: systemImage)
         }
-        .buttonStyle(CrestGlassButtonStyle(wearsGlass: wearsGlass))
+        .buttonStyle(CrestGlassButtonStyle())
         .disabled(!enabled)
         .accessibilityLabel(title)
     }

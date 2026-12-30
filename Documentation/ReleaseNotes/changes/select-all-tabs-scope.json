@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "select-all-tabs-scope",
+      "category": "fixed",
+      "message": "Select All Tabs stays within the sidebar sections you started from, so you can archive or move open tabs together."
+    }
+  ]
+}

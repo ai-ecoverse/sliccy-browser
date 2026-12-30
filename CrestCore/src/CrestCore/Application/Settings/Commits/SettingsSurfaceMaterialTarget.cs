@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record SettingsSurfaceMaterialTarget : SettingsNumberTarget {
     #region Actions - Setting
 
-    internal override Intent Setting(double value) => new ChooseSurfaceMaterial(SurfaceMaterial.AtPosition(value));
+    internal override TurnIntent Setting(double value) => new ChooseSurfaceMaterial(SurfaceMaterial.AtPosition(value));
 
     #endregion
 }

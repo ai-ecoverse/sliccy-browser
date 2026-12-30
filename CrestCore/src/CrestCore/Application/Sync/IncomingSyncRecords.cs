@@ -21,8 +21,9 @@ internal sealed class IncomingSyncRecords {
     /// that never move between Spaces.
     private readonly IReadOnlyDictionary<string, Guid> spaces;
 
-    /// The first record left out, which a refusal of the whole batch names.
-    private readonly Guid? firstSkipped;
+    /// The records left out, in the order they arrived; a refusal of the whole
+    /// batch names the first.
+    private readonly List<SyncRecordReference> skipped = [];
 
     /// How many records no client of this build's schema reads.
     public int Unreadable { get; }
@@ -32,7 +33,7 @@ internal sealed class IncomingSyncRecords {
 
     /// What the transport hears about the records left out: nothing when every
     /// record was read.
-    public IReadOnlyList<Change> Receipt => Unreadable + FromNewerBuild == 0 ? [] : [new SyncRecordsSkipped(Unreadable, FromNewerBuild)];
+    public IReadOnlyList<Change> Receipt => Unreadable + FromNewerBuild == 0 ? [] : [new SyncRecordsSkipped(Unreadable, FromNewerBuild, skipped)];
 
     /// Whether no record was read.
     public bool IsEmpty => nodes.Count == 0;
@@ -52,12 +53,12 @@ internal sealed class IncomingSyncRecords {
         foreach (var record in records) {
             if (record.Schema > SyncRecordBody.NewestSchema) {
                 FromNewerBuild++;
-                firstSkipped ??= record.Id;
+                skipped.Add(new(record.Kind, record.Id));
                 continue;
             }
             if (Node(record) is not { } node) {
                 Unreadable++;
-                firstSkipped ??= record.Id;
+                skipped.Add(new(record.Kind, record.Id));
                 continue;
             }
             string name = record.Kind.RecordName(record.Id);
@@ -79,7 +80,7 @@ internal sealed class IncomingSyncRecords {
     /// Throws `Rejected` with `InvalidSyncRecords` naming `UnreadablePayload`
     /// unless every record was read.
     public void RequireWhole() {
-        if (firstSkipped is { } skipped) throw Refused(SyncRecordFlaw.UnreadablePayload, skipped);
+        if (skipped is [var first, ..]) throw Refused(SyncRecordFlaw.UnreadablePayload, first.Id);
     }
 
     /// Throws `Rejected` with `InvalidSyncRecords` naming `ChangedSpace` for a

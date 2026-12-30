@@ -3,14 +3,81 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.DownloadFixtures;
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// Closing asks each page it would close whether it may go, one at a time: the
 /// first that asks to stay ends it not allowed, a page that goes has nothing to
 /// ask, a page that shows another document after agreeing voids the answer, a
 /// window asks only the pages that go with it, and quitting with downloads in
-/// progress asks the person.
-public sealed partial class BrowserContractsTests {
+/// progress asks the person. Closing tabs asks again instead: it goes once
+/// every page it would take agreed as it stands then.
+public sealed class ClosePreparationTests {
+    #region Fixtures
+
+    /// A window of `platform` over a saved session whose engine asks its pages
+    /// before they close, and what the tests do there.
+    private sealed class ClosingHost : IDisposable {
+        internal CrestApp App { get; }
+        internal Engine Engine { get; }
+        internal RecordingEngine Binding { get; } = new();
+        internal Guid Workspace { get; }
+        internal Guid Space { get; }
+        internal Guid Window { get; }
+        internal IReadOnlyList<Guid> TabIds => [.. App.Workspace(Workspace).Current.KnownSpace(Space).Tabs.Select(tab => tab.Id)];
+
+        /// The pages asked so far, in order.
+        internal IReadOnlyList<Guid> Asked => [.. Binding.Commands.OfType<CheckBeforeUnload>().Select(check => check.PageId)];
+
+        internal ClosingHost(DevicePlatform? platform = null) {
+            var fixture = SavedSession();
+            App = new CrestApp(new AppConfiguration(null, platform ?? DevicePlatform.Windows));
+            Engine = App.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.All, IsDefault: true), Binding.Run);
+            Workspace = TestWorkspaces.Open(App, fixture.Document["session"]!);
+            Space = fixture.Space;
+            Window = OpenWindow();
+        }
+
+        internal Guid OpenWindow(Guid? shown = null) {
+            var window = Guid.NewGuid();
+            App.Send(new OpenWindow(window, Workspace, Saved: false, null, Space,
+                shown is { } tab ? [new ShownTab(Space, tab)] : [], RestoresTabs: true));
+            return window;
+        }
+
+        internal Guid OpenTab(TabPlacement? placement = null) {
+            var tab = Guid.NewGuid();
+            App.Send(new OpenTab(Workspace, Window, Space, tab, new TabContent("https://example.test/", null, null),
+                placement ?? TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
+            return tab;
+        }
+
+        internal Guid OpenPage(Guid? tab, Guid? window = null, Guid? peeksFrom = null) {
+            var page = Guid.NewGuid();
+            App.Send(new OpenPage(page, Workspace, Space, tab, window ?? Window,
+                peeksFrom is null ? null : TransientPresentation.Peek, peeksFrom));
+            App.Report(Engine, new PageCreated(page));
+            App.Drain();
+            return page;
+        }
+
+        /// Closes `tabs` together, as the sidebar's selection does.
+        internal IReadOnlyList<Change> Close(params Guid[] tabs) =>
+            App.Send(new CloseTabs(Workspace, Window, Space, new TabSelection([.. tabs], [], [.. tabs])));
+
+        internal IReadOnlyList<Change> Answer(Guid page, bool leaves) {
+            App.Report(Engine, new BeforeUnloadAnswered(page, Proceeds: leaves));
+            return App.Drain();
+        }
+
+        public void Dispose() => App.Dispose();
+    }
+
+    #endregion
+
     [Fact]
     public void ClosingAsksEachPageInTurnAndTheFirstThatStaysEndsItNotAllowed() {
         var (app, engine, binding, page, workspace, window, space, _) = LivePage();
@@ -68,7 +135,7 @@ public sealed partial class BrowserContractsTests {
         using var disposal = app;
         var (second, tab, page) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         app.Send(new OpenTab(workspace, first, fixture.Space, tab, new TabContent("https://saved.example/", null, null),
-            TabPlacement.Saved, AfterTabId: null, Shows: true, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            TabPlacement.Saved, AfterTabId: null, Shows: true, TabOpening.Beside));
         app.Send(new OpenWindow(second, workspace, Saved: false, null, fixture.Space, [new ShownTab(fixture.Space, tab)],
             RestoresTabs: true));
         app.Send(new OpenPage(page, workspace, fixture.Space, tab, first));
@@ -212,7 +279,7 @@ public sealed partial class BrowserContractsTests {
         var tab = Guid.NewGuid();
         var page = Guid.NewGuid();
         app.Send(new OpenTab(workspace, window, fixture.Space, tab, new TabContent("https://example.test/", null, null),
-            TabPlacement.Current, AfterTabId: null, Shows: true, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
         app.Send(new OpenPage(page, workspace, fixture.Space, tab, window));
         app.Report(engine, new PageCreated(page));
         foreach (var url in new[] { "https://example.test/", "https://example.test/next" }) {
@@ -247,7 +314,7 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(new CheckBeforeUnload(page), binding.Commands[^1]);
         app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
         var cleared = app.Drain();
-        Assert.Contains(new OfferClearUndo(fixture.Space, clear), PlatformActionsIn(cleared));
+        Assert.Contains(new OfferClearUndo(fixture.Space, clear, MenuLabel.TabsCleared.Plain(), ArchivedBy: null, KeepsShownTab: false), PlatformActionsIn(cleared));
         Assert.Contains(new PageRemoved(page), cleared);
         Assert.Equal(new ClosePage(page, KeepsState: true), binding.Commands[^1]);
         Assert.DoesNotContain(app.Workspace(workspace).Current.KnownSpace(fixture.Space).Tabs, item => item.Id == tab);
@@ -270,6 +337,193 @@ public sealed partial class BrowserContractsTests {
         Assert.Contains(new ClearSidebarSelection(fixture.Space, 7), PlatformActionsIn(app.Drain()));
     }
 
+    /// A tab that closes takes its page in every window, so each is asked.
+    [Fact]
+    public void ClosingATabAsksItsPageInEveryWindow() {
+        using var host = new ClosingHost();
+        var tab = host.OpenTab();
+        var here = host.OpenPage(tab);
+        var there = host.OpenPage(tab, host.OpenWindow(tab));
+
+        host.Close(tab);
+        host.Answer(here, leaves: true);
+        Assert.Equal([here, there], host.Asked);
+        Assert.Contains(tab, host.TabIds);
+        var closed = host.Answer(there, leaves: true);
+        Assert.Equal([here, there], closed.OfType<PageRemoved>().Select(removed => removed.PageId));
+        Assert.DoesNotContain(tab, host.TabIds);
+    }
+
+    /// Deleting a pinned tab takes the Peek over it, which may hold unsaved
+    /// work of its own.
+    [Fact]
+    public void DeletingAPinnedTabAsksThePeekOverIt() {
+        using var host = new ClosingHost();
+        var tab = host.OpenTab(TabPlacement.Pinned);
+        var page = host.OpenPage(tab);
+        var peek = host.OpenPage(tab: null, peeksFrom: page);
+        var delete = new DeleteTab(host.Workspace, host.Window, host.Space, tab);
+
+        host.App.Send(delete);
+        host.Answer(page, leaves: true);
+        Assert.Equal([page, peek], host.Asked);
+        host.Answer(peek, leaves: false);
+        Assert.Contains(tab, host.TabIds);
+
+        host.App.Send(delete);
+        host.Answer(page, leaves: true);
+        Assert.Equal([page, peek], host.Answer(peek, leaves: true).OfType<PageRemoved>().Select(removed => removed.PageId));
+        Assert.DoesNotContain(tab, host.TabIds);
+    }
+
+    /// One page that stays keeps every tab, and asking again starts over.
+    [Fact]
+    public void OnePageThatStaysKeepsEveryTabUntilAllAgree() {
+        using var host = new ClosingHost();
+        // The sidebar lists the newest tab first.
+        var (second, first) = (host.OpenTab(), host.OpenTab());
+        var (firstPage, secondPage) = (host.OpenPage(first), host.OpenPage(second));
+
+        host.Close(first, second);
+        host.Answer(firstPage, leaves: true);
+        Assert.Empty(host.Answer(secondPage, leaves: false));
+        Assert.Superset(new HashSet<Guid> { first, second }, host.TabIds.ToHashSet());
+
+        host.Close(first, second);
+        host.Answer(firstPage, leaves: true);
+        host.Answer(secondPage, leaves: true);
+        Assert.Equal([firstPage, secondPage, firstPage, secondPage], host.Asked);
+        Assert.Empty(host.TabIds.Intersect([first, second]));
+    }
+
+    /// A page that opens, or shows another document, while the others answer
+    /// is asked before any of them goes.
+    [Fact]
+    public void PagesThatChangeWhileOthersAnswerAreAskedAgain() {
+        using var host = new ClosingHost();
+        var (first, second) = (host.OpenTab(), host.OpenTab());
+        var firstPage = host.OpenPage(first);
+
+        host.Close(first, second);
+        var opened = host.OpenPage(second);
+        host.Answer(firstPage, leaves: true);
+        Assert.Equal([firstPage, opened], host.Asked);
+        host.App.Report(host.Engine, new NavigationStarted(firstPage, "https://example.test/next", SameDocument: false));
+        host.App.Report(host.Engine, new NavigationCommitted(firstPage, "https://example.test/next", SameDocument: false));
+        host.Answer(opened, leaves: true);
+        Assert.Equal([firstPage, opened, firstPage], host.Asked);
+        Assert.Contains(first, host.TabIds);
+        host.Answer(firstPage, leaves: true);
+        Assert.Empty(host.TabIds.Intersect([first, second]));
+    }
+
+    /// While a page asks about one close, another says nothing and leaves the
+    /// question alone, but a tab with no page to ask still closes.
+    [Fact]
+    public void AnotherCloseWhileAPageAsksIsQuietAndLeavesTheQuestionAlone() {
+        using var host = new ClosingHost();
+        var (asking, other, unloaded) = (host.OpenTab(), host.OpenTab(), host.OpenTab());
+        var (askingPage, _) = (host.OpenPage(asking), host.OpenPage(other));
+        host.Close(asking);
+
+        Assert.Empty(host.Close(other));
+        Assert.Empty(host.Close(asking));
+        host.Close(unloaded);
+        Assert.Equal([askingPage], host.Asked);
+        Assert.DoesNotContain(unloaded, host.TabIds);
+
+        host.Answer(askingPage, leaves: true);
+        Assert.DoesNotContain(asking, host.TabIds);
+        Assert.Contains(other, host.TabIds);
+    }
+
+    /// A platform that keeps its tabs' pages itself hears that they may go
+    /// with the session that closed the tabs, and never before.
+    [Fact]
+    public void APlatformThatKeepsItsPagesHearsWhichTabsClosedWithTheSession() {
+        using var host = new ClosingHost(DevicePlatform.Desktop);
+        var tab = host.OpenTab();
+        var page = host.OpenPage(tab);
+
+        Assert.Empty(host.Close(tab));
+        Assert.Empty(host.Answer(page, leaves: false));
+        host.Close(tab);
+        var closed = host.Answer(page, leaves: true);
+        var dismissed = Assert.Single(closed.OfType<TabPagesDismissed>());
+        Assert.Equal((host.Workspace, tab), (dismissed.WorkspaceId, Assert.Single(dismissed.TabIds)));
+        Assert.True(closed.ToList().FindIndex(change => change is TabsChanged) < closed.ToList().IndexOf(dismissed));
+        Assert.Contains(closed, change => change is TabsChanged);
+        Assert.NotNull(host.App.Pages.Hosted(page));
+    }
+
+    /// The recent tabs a window holds learn whether the highlighted tab
+    /// closed: not when its page stays, another close asks, or the window left
+    /// the Space they are held for before the page answered.
+    [Fact]
+    public void ClosingARecentTabAnswersWhetherItClosed() {
+        using var host = new ClosingHost(DevicePlatform.Desktop);
+        var (first, second) = (host.OpenTab(), host.OpenTab());
+        var (firstPage, secondPage) = (host.OpenPage(first), host.OpenPage(second));
+        CloseRecentTab Closing(Guid tab, Guid? held = null) =>
+            new(Guid.NewGuid(), host.Window, held ?? host.Space, host.Space, tab, IsLastHeld: false);
+        static bool Closed(IReadOnlyList<Change> changes) => Assert.Single(changes.OfType<CloseReady>()).Allowed;
+
+        Assert.False(Closed(host.App.Send(Closing(second, held: Guid.NewGuid()))));
+        Assert.Empty(host.App.Send(Closing(second)));
+        Assert.False(Closed(host.App.Send(Closing(first))));
+        Assert.False(Closed(host.Answer(secondPage, leaves: false)));
+        Assert.Contains(second, host.TabIds);
+
+        host.App.Send(Closing(second));
+        Assert.True(Closed(host.Answer(secondPage, leaves: true)));
+        Assert.DoesNotContain(second, host.TabIds);
+
+        host.App.Send(Closing(first));
+        var elsewhere = Guid.NewGuid();
+        host.App.Send(new CreateSpace(host.Workspace, host.Window, elsewhere));
+        host.App.Send(new ShowSpace(host.Window, elsewhere));
+        Assert.False(Closed(host.Answer(firstPage, leaves: true)));
+        Assert.Contains(first, host.TabIds);
+    }
+
+    /// A clear keeps the tab it was asked to keep, whatever the window shows
+    /// once its pages have answered, and a tab that went keeps nothing rather
+    /// than clearing the rest.
+    [Fact]
+    public void AClearKeepsTheTabItNamesAndRefusesOneThatWent() {
+        using var host = new ClosingHost();
+        var (other, kept) = (host.OpenTab(), host.OpenTab());
+        var page = host.OpenPage(other);
+        ClearCurrentTabs Clear() => new(host.Workspace, host.Window, host.Space, Guid.NewGuid(), kept);
+
+        host.App.Send(Clear());
+        host.App.Send(new ShowTab(host.Window, host.Space, other));
+        host.Answer(page, leaves: true);
+        Assert.Contains(kept, host.TabIds);
+        Assert.DoesNotContain(other, host.TabIds);
+
+        var last = host.OpenTab();
+        host.Close(kept);
+        Assert.Equal(new UnknownTab(kept), Refusal(host.App, Clear()));
+        Assert.Contains(last, host.TabIds);
+    }
+
+    /// An operation no open window asked for goes on once its pages agree,
+    /// and a window that shows the tabs hears what follows.
+    [Fact]
+    public void ACloseNoWindowAskedForGoesOnOnceItsPagesAgree() {
+        using var host = new ClosingHost();
+        var tab = host.OpenTab();
+        var page = host.OpenPage(tab);
+        var clear = Guid.NewGuid();
+
+        host.App.Send(new ClearCurrentTabs(host.Workspace, Guid.NewGuid(), host.Space, clear));
+        var cleared = host.Answer(page, leaves: true);
+        Assert.Equal(new PlatformActionRequested(host.Window, new OfferClearUndo(host.Space, clear, MenuLabel.TabsCleared.Plain(), ArchivedBy: null, KeepsShownTab: false)),
+            Assert.Single(cleared.OfType<PlatformActionRequested>()));
+        Assert.DoesNotContain(tab, host.TabIds);
+    }
+
     [Fact]
     public void UnloadingTheShownTabHoldsItsCardUntilReselected() {
         var fixture = SavedSession();
@@ -282,7 +536,7 @@ public sealed partial class BrowserContractsTests {
         var tab = Guid.NewGuid();
         var page = Guid.NewGuid();
         app.Send(new OpenTab(workspace, window, fixture.Space, tab, new TabContent("https://example.test/", null, null),
-            TabPlacement.Current, AfterTabId: null, Shows: true, PlacesAsNewTab: false, SavesInSavedFolder: false));
+            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
         app.Send(new OpenPage(page, workspace, fixture.Space, tab, window));
         app.Report(engine, new PageCreated(page));
         app.Drain();

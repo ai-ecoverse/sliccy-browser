@@ -5,9 +5,6 @@ import SwiftUI
 /// How one of Site Controls' actions stands for the page now, as the platform
 /// that runs it says.
 struct SiteControlActionState: Equatable {
-    /// An action the page cannot run now, which a tile and More Actions show
-    /// dimmed.
-    static let unavailable = SiteControlActionState(isAvailable: false)
     /// An action the platform does not offer for the page at all, such as a
     /// move to another engine while only one is registered.
     static let notOffered = SiteControlActionState(isOffered: false, isAvailable: false)
@@ -22,8 +19,6 @@ struct SiteControlActionState: Equatable {
     /// What the platform calls the action now in place of its own title, such
     /// as the engine a page would move to; nil for its own.
     var title: LocalizedStringResource?
-    /// What a tile calls the action now in place of its short title.
-    var shortTitle: LocalizedStringResource?
 }
 
 /// Developer Mode while it is on for the page, which waits under the actions
@@ -67,23 +62,18 @@ protocol SiteControlsPlatform: AnyObject {
     /// The page's tab, whose icon leads the header; nil for a page no tab
     /// holds, such as a Quick Window's.
     var tab: TabStateModel? { get }
-    /// The window's other Spaces the page can open in, in the groups the menu
-    /// separates.
-    var otherSpaceGroups: [[SpaceModel]] { get }
+    /// The Space `id` names, whose crest a menu that leads there draws.
+    func space(_ id: UUID) -> SpaceModel?
 
     /// How `action` stands for the page now.
     func state(of action: SiteControlAction) -> SiteControlActionState
     /// Runs `action` on the page.
     func run(_ action: SiteControlAction)
     /// Whether `command` can run on the page now.
-    func canRun(_ command: ShortcutCommand) -> Bool
+    func canRun(_ command: BrowserCommand) -> Bool
     /// Runs `command` on the page, as its menu item or keys do.
-    func run(_ command: ShortcutCommand)
-    /// The keys `command` runs by on this device, as the person set them.
-    func shortcut(for command: ShortcutCommand) -> BrowserShortcut?
+    func run(_ command: BrowserCommand)
 
-    /// Opens the page's address in `space`, as a Quick Window there.
-    func openPage(in space: SpaceModel)
     /// Whether the platform shows a secure page's certificate, so a secure
     /// page without one to show is not called secure.
     var offersCertificates: Bool { get }
@@ -107,6 +97,8 @@ protocol SiteControlsPlatform: AnyObject {
     func openSettings(_ destination: BrowserSettingsDestination)
     /// Puts Site Controls away.
     func dismiss()
+    /// Puts Site Controls away and then runs `work`, which leads elsewhere.
+    func dismiss(then work: @escaping @MainActor () -> Void)
     /// Shows the device's own downloads list in place of the Downloads page,
     /// where the platform has one that also marks new downloads seen; nil for
     /// the page.

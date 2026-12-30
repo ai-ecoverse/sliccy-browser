@@ -1,7 +1,6 @@
 namespace CrestCore.Contracts;
 
-/// Captions the Crest Studio uses for a plain-symbol icon's figure and disabled crest layers, as
-/// the Mac's `BrowserCrestForgeLayer` supplies them.
+/// Captions the Crest Studio uses for a plain-symbol icon's figure and disabled crest layers.
 public sealed class StudioLabel {
     #region Static Variables
 

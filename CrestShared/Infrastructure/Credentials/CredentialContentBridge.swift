@@ -9,7 +9,7 @@ enum BrowserCredentialContentBridge {
 
     static let messageHandlerName = ContentBridge.credentials.handlerName
 
-    #if DEBUG
+    #if DEBUG || CREST_TEST_FIXTURES
         static let source: String = ContentBridge.credentials.script(includeTestingHooks: true).source
     #else
         static let source: String = ContentBridge.credentials.script(includeTestingHooks: false).source

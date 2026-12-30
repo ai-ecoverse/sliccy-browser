@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "filter-list-update-crash",
+      "category": "fixed",
+      "message": "Crest no longer closes shortly after opening while Ad Blocking updates its filter lists or loads its rules. A list that can’t be saved keeps the copy you had and updates later."
+    }
+  ]
+}

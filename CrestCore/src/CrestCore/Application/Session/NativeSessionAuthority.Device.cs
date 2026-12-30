@@ -47,6 +47,7 @@ public sealed partial class NativeSessionAuthority {
                 throw new InvalidOperationException("A session is shown by one device.");
             device = value;
             workspaceId = workspace;
+            publishedLocks = LockedSpaces(session);
         }
     }
 
@@ -113,37 +114,15 @@ public sealed partial class NativeSessionAuthority {
                 || session.ViewedSpace(spaceId) is not { } space
                 || space.Tabs.All(tab => tab.Id != tabId)) return null;
             if (IsLockedUnderGate(space)) throw new Rejected(new SpaceLocked(spaceId));
-            // The stored spelling of the time, so the next load reads the same value.
-            var at = StoredSessionCodec.Date(StoredSessionCodec.Seconds(now));
+            var at = StoredSessionCodec.Stamp(now);
             next = session.Replacing(space with {
                 Tabs = [.. space.Tabs.Select(tab => tab.Id == tabId ? tab with { LastActivatedAt = at } : tab)]
             });
-            previous = Accept(next);
+            previous = Accept(next, Durability.WriteBehind);
         }
         QueueStage(previous, next, SyncStaging.TabUse);
         return (previous, next);
     }
-
-    /// Whether this process holds no grant to show `space`.
-    internal bool IsLocked(SpaceState space) {
-        RequireDeviceLockNotHeldHere();
-        lock (Gate) return IsLockedUnderGate(space);
-    }
-
-    /// A Space is locked while this process holds no grant for it, or for
-    /// another Space that stays and browses with its profile: the gate guards
-    /// the session, which a group shares.
-    private bool IsLockedUnderGate(SpaceState space) {
-        if (access is null) return false;
-        lock (access)
-            return Locked(space) || session.Spaces.Any(other => other.Id != space.Id && other.ProfileId == space.ProfileId
-                && session.PendingDeletion(other.Id) is null && Locked(other));
-    }
-
-    /// Whether this process holds no grant for `space` itself. The caller
-    /// holds the grants' lock.
-    private bool Locked(SpaceState space) =>
-        access!.IsLocked(new SpaceAccessAssignment(space.Id, space.OwnProfileId), space.Settings.RequiresAuthentication);
 
     #endregion
 }

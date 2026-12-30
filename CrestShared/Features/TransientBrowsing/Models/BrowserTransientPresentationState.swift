@@ -27,6 +27,9 @@ struct BrowserTransientPresentationState {
     /// The part of the overlay the scrim covers. Zero wherever the overlay
     /// owns the whole of its container.
     var scrimInsets = EdgeInsets()
+    /// How far down the overlay chrome that hides may come out over it, which
+    /// the card and its controls stand clear of whether or not it shows.
+    var reservedTopHeight: CGFloat = 0
     /// The share the card takes of the room its controls and insets leave
     /// it, where the shell lets the person choose it.
     var cardShare: CGFloat = 1
@@ -78,7 +81,7 @@ struct BrowserTransientPresentationState {
         // committed keeps its motion state until it closes, so the state alone
         // does not mean the card is still being pulled.
         if let motionState, presentationPhase == .staged || motionState.returnsToSource { return 0 }
-        let restingOpacity = presentationPhase == .staged ? 0.08 : 0.34
+        let restingOpacity = presentationPhase == .staged ? 0.08 : CrestOpacity.peekScrim
         return (restingOpacity * (isCardVisible ? 1 : 0)).scrimOpacity(reduceTransparency: reduceTransparency)
     }
 

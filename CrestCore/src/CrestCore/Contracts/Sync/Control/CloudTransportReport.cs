@@ -8,8 +8,7 @@ namespace CrestCore.Contracts;
 public sealed class CloudTransportReport {
     #region Static Variables
 
-    public static readonly CloudTransportReport Stopped = new(name: "stopped", settle: Status((control, _) =>
-        control.Phase = control.IsEnabled ? CloudSyncPhase.Checking : CloudSyncPhase.Disabled));
+    public static readonly CloudTransportReport Stopped = new(name: "stopped", settle: Status((control, _) => control.Rest()));
     public static readonly CloudTransportReport Syncing = new(name: "syncing", settle: Status((control, _) =>
         control.Phase = CloudSyncPhase.Syncing));
     public static readonly CloudTransportReport Idle = new(name: "idle", settle: Status((control, _) => {
@@ -24,12 +23,12 @@ public sealed class CloudTransportReport {
     /// A batch of records arrived; the report counts the ones applied.
     public static readonly CloudTransportReport Fetched = new(name: "fetched", settle: (control, reported) => {
         control.LastFetched = reported.RecordCount;
-        return Succeeded(control);
+        return control.RecordBatch();
     });
     /// A batch of records uploaded; the report counts them.
     public static readonly CloudTransportReport Uploaded = new(name: "uploaded", settle: (control, reported) => {
         control.LastUploaded = reported.RecordCount;
-        return Succeeded(control);
+        return control.RecordBatch();
     });
     /// The account changed under the running transport.
     public static readonly CloudTransportReport AccountChanged = new(name: "accountChanged", settle: (control, _) => RestartForAccount(control));
@@ -86,21 +85,10 @@ public sealed class CloudTransportReport {
             return [];
         });
 
-    private static List<CloudSyncStep> Succeeded(CloudSyncControl control) {
-        control.LastSuccessAt = control.Clock.Now;
-        return control.ClearRecoveredFailure();
-    }
-
+    /// The transport restarts against the account signed in now.
     private static List<CloudSyncStep> RestartForAccount(CloudSyncControl control) {
-        // The transport restarts against the account signed in now.
-        control.IsTransportLive = false;
-        control.Attempt++;
-        control.Conflict = null;
-        control.AccountRestartRequested = true;
-        control.Phase = CloudSyncPhase.Checking;
-        var steps = new List<CloudSyncStep> { control.Step(CloudSyncStepKind.StopTransport) };
-        steps.AddRange(control.AccountRestartIfDue());
-        return steps;
+        control.Drop(restarts: true);
+        return [control.Step(CloudSyncStepKind.StopTransport), .. control.AccountRestartIfDue()];
     }
 
     #endregion

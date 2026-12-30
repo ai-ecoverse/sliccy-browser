@@ -16,15 +16,21 @@
 }
 
 :root {
-    --keyboard-focus: light-dark(rgb(var(--crest-accent-text-light)), rgb(var(--crest-accent-text-dark)));
+    --keyboard-focus: var(--crest-accent-text);
     --keyboard-focus-width: var(--crest-layout-focus-ring);
 }
 
-:is(.title-bar, .sidebar, .address-area, .space-page, .space-strip-utilities).reads-light {
+/* A ring over a Space's colors takes the tone of its ink: that of the window's Space on the chrome around the
+   page, and its own on a surface that wears another Space's. */
+:where(.browser-window, .quick-window).reads-light
+    :where(.title-bar, .sidebar, .address-area, .space-strip, .sidebar-resize-handle, .split-divider),
+:is(.sidebar, .space-page).reads-light {
     --keyboard-focus: rgb(var(--crest-accent-text-dark));
 }
 
-:is(.title-bar, .sidebar, .address-area, .space-page, .space-strip-utilities).reads-dark {
+:where(.browser-window, .quick-window).reads-dark
+    :where(.title-bar, .sidebar, .address-area, .space-strip, .sidebar-resize-handle, .split-divider),
+:is(.sidebar, .space-page).reads-dark {
     --keyboard-focus: rgb(var(--crest-accent-text-light));
 }
 
@@ -61,12 +67,91 @@
 }
 
 @media (forced-colors: none) {
-    :where(.settings-segmented button.chosen, .settings-switch.on) {
+    /* These hold the keyboard for what is in them, or draw a ring of their own. */
+    :is(
+        .capture-region,
+        .context-menu,
+        .crest-popover,
+        .peek-stack,
+        .recent-tabs-keys,
+        .settings-appearance-slider,
+        .setup-window,
+        .sheet,
+        .site-control-panel,
+        .space-board,
+        .split-card-dragging,
+        .angle-knob,
+        .color-slider,
+        .color-wheel-dot,
+        .split-divider-handle
+    ):focus-visible {
+        outline: none !important;
+    }
+
+    :where(.settings-switch.on) {
         --keyboard-focus: light-dark(var(--crest-paper), var(--crest-ink));
     }
 
-    :where(.sheet-button.primary:not(.destructive), .permission-button.primary) {
+    /* A flyout wears its own surface, whatever it opened from, and the color popover's is always dark. */
+    :where(
+        .crest-popover,
+        .tab-preview,
+        .site-control-panel,
+        .notice,
+        .context-menu,
+        .share-source-picker,
+        .login-prompt,
+        .engine-info-bar
+    ) {
+        --keyboard-focus: var(--crest-accent-text);
+    }
+
+    :where(.color-popover) {
+        --keyboard-focus: rgb(var(--crest-accent-text-dark));
+    }
+
+    /* The command palette takes the scheme of its Space. */
+    :where(.palette-card) {
+        --keyboard-focus: var(--pal-accent-text);
+    }
+
+    /* Getting Started's practice window lies on the guide's paper, not in its Space's colors. */
+    .practice-window :is(.sidebar, .space-page) {
+        --keyboard-focus: var(--crest-accent-text);
+    }
+
+    /* A strong fill, or a Space's picture under words, carries the ring in the ink of what it holds. */
+    :where(
+        .sheet-button.primary:not(.destructive),
+        .crest-capsule-button.primary,
+        .setup-button.primary,
+        .recovery-button.prominent,
+        .settings-button.chosen,
+        .settings-nav-row.selected,
+        .settings-segmented button.chosen,
+        .settings-unlock,
+        .library-calendar .end,
+        .library-flyout-header .apply,
+        .forge-stage,
+        .color-link.on
+    ) {
         --keyboard-focus: currentColor;
+    }
+
+    /* The selected tab lies on paper, whatever the Space's colors. */
+    .paper-selection
+        :where(
+            .tab-row.selected,
+            .library-view-segment.selected,
+            .pinned-tile.selected:not([data-selection-arriving])
+        ) {
+        --keyboard-focus: rgb(var(--crest-accent-text-light));
+    }
+
+    /* Its surface lies over the edge of its row or tile, so the surface carries the ring. */
+    .selected:focus-visible > :is(.row-selection, .pin-ring) {
+        outline: var(--keyboard-focus-width) solid var(--keyboard-focus);
+        outline-offset: calc(-1 * var(--keyboard-focus-width));
     }
 
     :root {
@@ -78,13 +163,9 @@
     }
 
     /* CrestFieldSurface draws its ring around the field, including its glyph. */
-    :is(
-        .folder-preview-search,
-        .settings-search,
-        .settings-search-field,
-        .utility-search,
-        .crest-emblem .settings-text-field
-    ):has(> input:focus) {
+    :is(.folder-preview-search, .settings-search, .settings-search-field, .crest-emblem .settings-text-field):has(
+        > input:focus
+    ) {
         outline: var(--field-surface-focus);
         outline-offset: -1.5px;
     }
@@ -95,17 +176,16 @@
     }
 }
 
-.sidebar-row:focus-within .row-close,
-.row-close:focus-visible,
-.split-header:focus-within .split-header-actions {
+/* A row the keyboard reached, which a press leaves out, so its buttons go with the pointer. */
+.sidebar-row:is(:focus-visible, :has(:focus-visible)) .row-close,
+.split-header:is(:focus-visible, :has(:focus-visible)) .split-header-actions {
     opacity: 1;
     pointer-events: auto;
 }
 
 @media (prefers-contrast: more) {
     :is(
-        .tab-row.selected,
-        .pinned-tile.selected,
+        :is(.tab-row, .pinned-tile).selected:not([data-selection-arriving]),
         .palette-row.selected,
         .context-menu-item.highlighted,
         .space-segment[aria-selected="true"]
@@ -130,14 +210,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    :is(.pinned-tile.shaken, .space-access-spinner, .extension-spinner, .setup-spinner, .settings-spinner) {
+    :is(.pinned-tile.shaken, .space-access-spinner) {
         animation: none;
     }
 }
 
 @media (forced-colors: active) {
     :root,
-    :is(.title-bar, .sidebar, .address-area, .space-page, .space-strip-utilities):is(.reads-light, .reads-dark) {
+    :is(.browser-window, .quick-window):is(.reads-light, .reads-dark)
+        :where(.title-bar, .sidebar, .address-area, .space-strip, .sidebar-resize-handle, .split-divider),
+    :is(.sidebar, .space-page):is(.reads-light, .reads-dark) {
         --keyboard-focus: Highlight;
     }
 
@@ -195,7 +277,6 @@
 
     :is(
         .address-field,
-        .utility-search,
         .settings-search,
         .folder-preview-search,
         .settings-search-field,
@@ -223,12 +304,10 @@
         .sheet-button,
         .setup-button,
         .crest-capsule-button,
-        .permission-button,
         .site-control-action,
         .site-permission-answer,
         .peek-close,
         .peek-destination,
-        .utility-fan-button,
         .notice-action,
         .bar-button,
         .settings-button,
@@ -267,7 +346,6 @@
         .settings-nav-row.selected,
         .guide-chapter.selected,
         .settings-segmented [aria-checked="true"],
-        .utility-fan-button.selected,
         .recent-tabs-card[aria-current="true"],
         .page-column.focused .page-card,
         .sheet-button.primary,
@@ -285,8 +363,7 @@
         .settings-search,
         .settings-search-field,
         .settings-text-field,
-        .sidebar-row,
-        .utility-search
+        .sidebar-row
     ):has(> input:focus),
     .palette-card:has(.palette-input > input:focus),
     .address-field:has(> .address-summary:focus-visible) {

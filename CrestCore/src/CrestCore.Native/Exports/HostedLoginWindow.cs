@@ -115,25 +115,26 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
         ForgetOffers();
         if (report.FieldRect is not { } rect) return hadFill;
         if (session.OfferFill(context, target, facts, out var accounts) != LoginVaultStatus.Success || accounts is null) {
-            if (Cards?.OfferFill(context, target, facts) is { Count: > 0 } cards) {
-                fill = new(context.PageId, context.Frame.Id, facts, target);
-                Offer = new("Crest payment cards", facts.TopLevelOrigin.Spelling, rect,
-                    cards.Select(card => new HostedLoginChoice(card.Handle, card.Label, card.Detail)).ToArray(), null, IsCard: true);
-                OfferRevision++;
-                return true;
-            }
-            if (Addresses?.OfferFill(context, target, facts) is not { Count: > 0 } choices) return hadFill;
-            fill = new(context.PageId, context.Frame.Id, facts, target);
-            Offer = new("Addresses", facts.TopLevelOrigin.Spelling, rect,
-                choices.Select(choice => new HostedLoginChoice(choice.Handle, choice.Label, null)).ToArray(), null, IsAddress: true);
-            OfferRevision++;
-            return true;
+            return PresentAutofillFill(Cards?.OfferFill(context, target, facts), "Crest payment cards", context, facts, target, rect, isCard: true)
+                || PresentAutofillFill(Addresses?.OfferFill(context, target, facts), "Addresses", context, facts, target, rect, isCard: false)
+                || hadFill;
         }
         fill = new(context.PageId, context.Frame.Id, facts, target);
         string title = accounts.FillsCode ? "Crest one-time codes"
             : accounts.GeneratesPassword ? $"Strong Password for {accounts.Origin}" : $"Passwords in {accounts.SpaceLabel}";
         Offer = new(title, accounts.Origin, rect, accounts.Suggestions.Select(account =>
-            new HostedLoginChoice(account.Handle, account.Label, accounts.GeneratesPassword ? null : account.AccountHint)).ToArray(), null);
+            new HostedLoginChoice(account.Handle, account.Label, accounts.GeneratesPassword ? null : account.AccountHint)).ToArray(), DismissLabel: "Close");
+        OfferRevision++;
+        return true;
+    }
+
+    private bool PresentAutofillFill(IReadOnlyList<AutofillChoice>? records, string title, LoginPageContext context,
+        CredentialFormFacts facts, LoginFormTarget target, LoginFieldRect rect, bool isCard) {
+        if (records is not { Count: > 0 }) return false;
+        fill = new(context.PageId, context.Frame.Id, facts, target);
+        Offer = new(title, facts.TopLevelOrigin.Spelling, rect,
+            [.. records.Select(record => new HostedLoginChoice(record.Handle, record.Label, record.Detail))],
+            DismissLabel: "Close", IsAddress: !isCard, IsCard: isCard);
         OfferRevision++;
         return true;
     }
@@ -163,24 +164,16 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
             || Offer.IsAddress && Addresses?.HasSaveOffer(context, primary.Handle) == true);
 
     private bool OfferAutofillSave(LoginPageContext context, CredentialFormFacts facts) =>
-        OfferCardSave(context, facts) || OfferAddressSave(context, facts);
+        PresentAutofillSave(Cards?.SaveOffer(context), "Save card?", context, facts, isCard: true)
+        || PresentAutofillSave(Addresses?.SaveOffer(context), "Save address?", context, facts, isCard: false);
 
-    private bool OfferCardSave(LoginPageContext context, CredentialFormFacts facts) {
-        if (Cards?.SaveOffer(context) is not { } card || Offer?.Choices.FirstOrDefault()?.Handle == card.Handle) return false;
+    private bool PresentAutofillSave(AutofillChoice? record, string title, LoginPageContext context, CredentialFormFacts facts, bool isCard) {
+        if (record is null || Offer?.Choices.FirstOrDefault()?.Handle == record.Handle) return false;
         fill = null;
         save = new(context.PageId, context.Frame.Id, facts, null);
-        Offer = new("Save card?", facts.TopLevelOrigin.Spelling, null, [new(card.Handle, card.Label, card.Detail)],
-            DismissLabel: null, NotNow: new(Guid.NewGuid(), "Not Now", null), IsCard: true, Footnote: "Shared with all Spaces");
-        OfferRevision++;
-        return true;
-    }
-
-    private bool OfferAddressSave(LoginPageContext context, CredentialFormFacts facts) {
-        if (Addresses?.SaveOffer(context) is not { } handle || Offer?.Choices.FirstOrDefault()?.Handle == handle) return false;
-        fill = null;
-        save = new(context.PageId, context.Frame.Id, facts, null);
-        Offer = new("Save address?", facts.TopLevelOrigin.Spelling, null, [new(handle, "Save", null)],
-            DismissLabel: null, NotNow: new(Guid.NewGuid(), "Not Now", null), IsAddress: true, Footnote: "Shared with all Spaces");
+        Offer = new(title, facts.TopLevelOrigin.Spelling, null, [new(record.Handle, record.Label, record.Detail)],
+            DismissLabel: null, NotNow: new(Guid.NewGuid(), "Not Now", null), IsAddress: !isCard, IsCard: isCard,
+            Footnote: "Shared with all Spaces");
         OfferRevision++;
         return true;
     }
@@ -205,32 +198,17 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
 
     #region Actions - Answering
 
-    internal LoginVaultStatus Choose(LoginPageContext context, Guid handle, LoginFillSink sink, AddressFillSink? addressSink,
+    internal LoginVaultStatus Choose(LoginPageContext context, Guid handle, LoginFillSink sink, AutofillSink? autofillSink,
         bool cardVerified) {
         if (Offer is not { } shown || !context.HasTrustedInput) return LoginVaultStatus.StaleRevision;
         answerChangedOffer = true;
         var currentFill = fill;
         var currentSave = save;
         ForgetOffers();
-        if (shown.IsCard && Cards is { } cards) {
-            if (currentFill?.Matches(context) == true && addressSink is not null)
-                return cards.Fill(context, handle, cardVerified, addressSink);
-            if (currentSave?.Matches(context) != true || shown.Choices.FirstOrDefault() is not { } card)
-                return LoginVaultStatus.StaleRevision;
-            var status = shown.NotNow?.Handle == handle ? cards.Save(context, card.Handle, dismiss: true)
-                : cards.Save(context, handle, dismiss: false);
-            if (status == LoginVaultStatus.Success) OfferAutofillSave(context, currentSave.Facts);
-            return status;
-        }
-        if (shown.IsAddress && Addresses is { } addresses) {
-            if (currentFill?.Matches(context) == true && addressSink is not null) return addresses.Fill(context, handle, addressSink);
-            if (currentSave?.Matches(context) != true || shown.Choices.FirstOrDefault() is not { } address)
-                return LoginVaultStatus.StaleRevision;
-            var status = shown.NotNow?.Handle == handle ? addresses.Save(context, address.Handle, dismiss: true)
-                : addresses.Save(context, handle, dismiss: false);
-            if (status == LoginVaultStatus.Success) OfferAutofillSave(context, currentSave.Facts);
-            return status;
-        }
+        if (shown.IsCard && Cards is { } cards)
+            return ChooseAutofill(cards, shown, currentFill, currentSave, context, handle, autofillSink, cardVerified);
+        if (shown.IsAddress && Addresses is { } addresses)
+            return ChooseAutofill(addresses, shown, currentFill, currentSave, context, handle, autofillSink, verified: false);
         if (currentFill is { Target: { } target } && currentFill.Matches(context))
             return session.Fill(context, target, currentFill.Facts, handle, sink);
         if (currentSave is null || !currentSave.Matches(context)) return LoginVaultStatus.StaleRevision;
@@ -246,6 +224,18 @@ internal sealed class HostedLoginWindow(Guid windowId, LoginPageSession session,
             return status;
         }
         return shown.Never?.Handle == handle ? session.NeverSave(context, primary.Handle) : session.Save(context, currentSave.Facts, handle);
+    }
+
+    private LoginVaultStatus ChooseAutofill<TRecord>(HostedAutofillSession<TRecord> records, HostedLoginOffer shown,
+        Observation? currentFill, Observation? currentSave, LoginPageContext context, Guid handle, AutofillSink? sink, bool verified)
+        where TRecord : class {
+        if (currentFill?.Matches(context) == true && sink is not null) return records.Fill(context, handle, verified, sink);
+        if (currentSave?.Matches(context) != true || shown.Choices.FirstOrDefault() is not { } primary)
+            return LoginVaultStatus.StaleRevision;
+        bool dismisses = shown.NotNow?.Handle == handle;
+        var status = records.Save(context, dismisses ? primary.Handle : handle, dismisses);
+        if (status == LoginVaultStatus.Success) OfferAutofillSave(context, currentSave.Facts);
+        return status;
     }
 
     internal LoginVaultStatus ConfirmFill(LoginPageContext context, LoginVaultRevision version) =>

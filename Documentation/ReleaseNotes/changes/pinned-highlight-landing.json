@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "pinned-highlight-landing",
+      "category": "fixed",
+      "platforms": ["mac"],
+      "message": "The sidebar highlight stays above pinned tabs as it moves and blends into each pin’s color when it lands."
+    }
+  ]
+}

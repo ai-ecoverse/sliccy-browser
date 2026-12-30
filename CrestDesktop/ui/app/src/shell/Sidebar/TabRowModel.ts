@@ -34,6 +34,10 @@ export class TabRowModel {
     private static readonly iconSelector = ".tab-icon";
     private static readonly trailingSlotSelector = ".row-close";
 
+    /** What the mark on a tab away from its saved address says, as the Mac's BrowserTabSavedLocationIndicator. */
+    public static readonly savedLocationTitle = "Away from saved location";
+    public static readonly savedLocationHint = "Double-click to return to the saved URL";
+
     // #endregion
 
     // #region Variables
@@ -41,12 +45,14 @@ export class TabRowModel {
     private readonly session: Session;
     private readonly source: TabRowSource;
 
-    /** The Mac's BrowserTabSavedLocationIndicator explains the double-click on hover. */
-    public readonly savedLocationHint = "Away from saved location — double-click to return";
-
     public get showsSavedLocation(): boolean {
         const { tab } = this.source;
         return !!this.source.sidebar && tab.placement === TabPlacement.saved && tab.isAwayFromSavedAddress;
+    }
+
+    /** Whether Close's keys, pressed now, close the row's tab while the window shows it. */
+    public get closesByKeys(): boolean {
+        return this.source.sidebar?.owner.closesShownTab ?? false;
     }
 
     public get faviconReturns(): boolean {
@@ -120,9 +126,8 @@ export class TabRowModel {
      */
     public click(event: MouseEvent): void {
         if (this.ignoresTrailingClick(event)) return;
-        const onIcon = event.target instanceof Element && event.target.closest(TabRowModel.iconSelector) !== null;
         if (
-            onIcon &&
+            TabRowModel.isOver(TabRowModel.iconSelector, event) &&
             this.faviconReturns &&
             this.source.activates(event) &&
             this.source.sidebar?.returnToSavedLocation(this.source.tab.id, event)
@@ -137,11 +142,14 @@ export class TabRowModel {
             this.source.sidebar?.returnToSavedLocation(this.source.tab.id, event);
     }
 
+    /** Whether `event` lies over what `selector` finds. The row holds the pointer from its press, so it is every click's target. */
+    private static isOver(selector: string, { clientX, clientY }: MouseEvent): boolean {
+        return !!document.elementFromPoint(clientX, clientY)?.closest(selector);
+    }
+
     private ignoresTrailingClick(event: MouseEvent): boolean {
-        const inSlot =
-            event.target instanceof Element && event.target.closest(TabRowModel.trailingSlotSelector) !== null;
         const followsUnload = event.detail > 1 && this.source.sidebar?.tabControls.holdsDelete(this.source.tab.id);
-        return inSlot || !!followsUnload;
+        return TabRowModel.isOver(TabRowModel.trailingSlotSelector, event) || !!followsUnload;
     }
 
     /** Triggers middle-click handling when the auxiliary middle button is clicked. */

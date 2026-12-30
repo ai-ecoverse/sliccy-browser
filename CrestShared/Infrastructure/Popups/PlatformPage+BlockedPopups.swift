@@ -1,12 +1,16 @@
 import Foundation
 
 extension BrowserPlatformPage {
-    /// Applies Crest's popup decision for the page's site to its engine.
+    /// Applies Crest's popup decision for the page's site to its engine. A
+    /// page of an origin allowed to reach the DevTools port may always open
+    /// windows: the agent it runs opens a provider's sign-in once a request
+    /// answers, long after the click that asked for it.
     func synchronizePopupPermission(for url: URL? = nil) {
-        let origin = (url ?? live.displayURL ?? pageEngine.currentURL)
-            .flatMap(SiteOrigin.init(url:))
+        let pageURL = url ?? live.displayURL ?? pageEngine.currentURL
+        let origin = pageURL.flatMap(SiteOrigin.init(url:))
         let allowsAutomaticPopups =
-            origin.map { permissionCenter.decision(for: .popups, origin: $0, in: spaceID).grants } ?? false
+            DevToolsAllowedPages.current.exemptsFromBlocking(pageURL)
+            || origin.map { permissionCenter.decision(for: .popups, origin: $0, in: spaceID).grants } ?? false
         // An engine's own popup blocker takes the site's own allowance, and
         // otherwise its default of blocking.
         enginePage.setSitePermission(.popups, allowed: allowsAutomaticPopups ? true : nil)
@@ -45,6 +49,10 @@ extension BrowserPlatformPage {
         guard nextState.clearAfterAllowedPopup() else { return }
         blockedPopupState = nextState
     }
+
+    /// The person closed the card over the page that offered to allow the
+    /// blocked site's pop-ups.
+    func closeBlockedPopupCard() { blockedPopupState.closeCard() }
 
     /// Allows the blocked site's pop-ups from now on, in the page's Space.
     /// Given the origin a control showed, it allows them only while the

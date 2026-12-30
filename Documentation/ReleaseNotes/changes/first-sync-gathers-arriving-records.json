@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "first-sync-gathers-arriving-records",
+      "category": "improved",
+      "message": "The first iCloud sync of a large library finishes much sooner and keeps Crest responsive, because what arrives is added together instead of a few items at a time.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    }
+  ]
+}

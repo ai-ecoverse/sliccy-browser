@@ -175,8 +175,52 @@ final class BrowserContentBlockingTests: XCTestCase {
         }
     }
 
+    func testAFilterListUpdateKeepsTheRulesInForceUntilNewOnesCompile() async throws {
+        let store = try isolatedRuleListStore()
+        defer { store.remove() }
+        let inForce = try await BrowserContentRuleListCompiler.compile(
+            identifier: "com.pauldavis.crest.tests.in-force.\(UUID().uuidString)",
+            source: blockingRuleSource(matching: "tracker\\.js$"),
+            store: store.store
+        )
+        let rules = WebKitContentRules(provider: StubContentRuleListProvider(generations: [[inForce], nil]))
+        await rules.prepare()
+
+        rules.invalidate()
+        // A page built while the update compiles.
+        XCTAssertEqual(rules.ruleLists(for: .balanced), [inForce])
+        await rules.prepare()
+
+        // The update did not compile.
+        XCTAssertNotNil(rules.errorDescription)
+        XCTAssertEqual(rules.ruleLists(for: .balanced), [inForce])
+    }
+
     private func isolatedRuleListStore() throws -> IsolatedRuleListStore {
         try IsolatedRuleListStore()
+    }
+
+    /// A page goes to a site with blocking turned off without its rules, and
+    /// gets them back on the next site, before its Space has applied a policy
+    /// as much as after.
+    func testASiteWithoutBlockingLoadsWithoutTheRulesThePageWasBuiltWith() async throws {
+        let ruleList = try await BrowserContentRuleListCompiler.compile(
+            identifier: "com.pauldavis.crest.tests.site-rules.\(UUID().uuidString)",
+            source: blockingRuleSource(matching: "fingerprint\\.js$")
+        )
+        let webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        webView.configuration.userContentController.add(ruleList)
+        let session = BrowserPageContentRuleSession(ruleLists: [ruleList], additionalRuleList: nil) { url in
+            url?.host != "www.sliccy.ai"
+        }
+
+        session.navigating(to: try XCTUnwrap(URL(string: "https://www.sliccy.ai/os/")), in: webView)
+        XCTAssertFalse(session.isActive)
+        XCTAssertTrue(session.ruleLists.isEmpty)
+
+        session.navigating(to: try XCTUnwrap(URL(string: "https://example.com/")), in: webView)
+        XCTAssertTrue(session.isActive)
+        XCTAssertTrue(session.ruleLists.elementsEqual([ruleList], by: ===))
     }
 
     private func blockingRuleSource(matching urlFilter: String) -> String {
@@ -335,20 +379,23 @@ private struct TrackerDocuments {
 }
 
 /// Hands out one rule-list generation per request, standing in for the provider
-/// recompiling after a filter-list update.
+/// recompiling after a filter-list update. A nil generation does not compile.
 @MainActor
 private final class StubContentRuleListProvider: BrowserContentRuleListProviding {
-    private let generations: [[WKContentRuleList]]
+    private let generations: [[WKContentRuleList]?]
     private var requestCount = 0
 
-    init(generations: [[WKContentRuleList]]) {
+    init(generations: [[WKContentRuleList]?]) {
         precondition(!generations.isEmpty)
         self.generations = generations
     }
 
     func balancedRuleLists() async throws -> [WKContentRuleList] {
         defer { requestCount += 1 }
-        return generations[min(requestCount, generations.count - 1)]
+        guard let generation = generations[min(requestCount, generations.count - 1)] else {
+            throw BrowserContentBlockingError.compilationFailed
+        }
+        return generation
     }
 }
 
@@ -360,7 +407,8 @@ extension BrowserStore {
     fileprivate func openWebKitPopup(
         from opener: WebKitEnginePage, configuration: WKWebViewConfiguration, loading request: URLRequest
     ) -> (core: CorePage, webKit: WebKitEnginePage)? {
-        guard let popup = opener.offer(WebKitPopup(configuration: configuration), for: request, foreground: false),
+        guard let view = opener.offer(WebKitPopup(configuration: configuration), for: request, foreground: false),
+            let popup = opener.binding?.page(showing: view),
             let opened = core.engines.host(popup.id)
         else { return nil }
         return (opened.page, popup)

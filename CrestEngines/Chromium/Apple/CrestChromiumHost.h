@@ -119,6 +119,12 @@ NS_SWIFT_UI_ACTOR
 // Answers whether Crest's own drag took it; otherwise the engine's goes on.
 - (BOOL)beginLinkDrag:(NSURL *)url title:(NSString *)title page:(NSUUID *)pageID
     NS_SWIFT_NAME(beginLinkDrag(_:title:page:));
+// A page wants to open another app. Recheck the document after asking.
+- (void)requestExternalApplication:(NSURL *)destination
+                            origin:(NSURL *)origin
+                              page:(NSUUID *)pageID
+                         isCurrent:(BOOL (^)(void))isCurrent
+    NS_SWIFT_NAME(requestExternalApplication(_:origin:page:isCurrent:));
 // A native back swipe reached the first history entry. Ask Crest whether
 // Back is available there, then return to Crest when the swipe completes.
 - (BOOL)canUseBackSwipeFallbackForPage:(NSUUID *)pageID NS_SWIFT_NAME(canUseBackSwipeFallback(page:));

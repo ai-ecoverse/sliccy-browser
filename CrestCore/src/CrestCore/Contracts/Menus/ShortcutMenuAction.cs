@@ -2,23 +2,19 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// A row of the menu of a command's row in the shortcut settings, as the
-/// Mac's `BrowserShortcutList.presentActionsMenu` offers it: clearing the
-/// command's keys and giving it back its default. Who answers the keys while
-/// a page uses them too is chosen from rows of its own. `All` is append-only,
-/// since a row travels as its index.
+/// What the menu of a row in the shortcut settings does to the row's keys, as
+/// the Mac's `BrowserShortcutRowMenu` offers it: clearing them and giving back
+/// the default ones. `All` is append-only, since a row travels as its index.
 public sealed class ShortcutMenuAction {
     #region Static Variables
 
-    /// Leaves the command without keys, while it has some.
+    /// Leaves the row without keys, while it has some.
     public static readonly ShortcutMenuAction ClearShortcut = new(name: "clearShortcut", MenuLabel.ClearShortcut,
-        symbol: "delete.left", allows: binding => binding.Keys is not null,
-        perform: (binding, turn) => turn.Commit(new UnassignShortcut(binding.Command)));
+        symbol: "delete.left", allows: subject => subject.HasKeys, change: subject => subject.Clearing);
 
-    /// Gives the command back its default keys, once a person chose others.
+    /// Gives the row back its defaults, once a person chose otherwise.
     public static readonly ShortcutMenuAction ResetToDefault = new(name: "resetToDefault", MenuLabel.ResetToDefault,
-        symbol: "arrow.counterclockwise", allows: binding => binding.IsCustomized,
-        perform: (binding, turn) => turn.Commit(new ResetShortcut(binding.Command)));
+        symbol: "arrow.counterclockwise", allows: subject => subject.IsCustomized, change: subject => subject.Resetting);
 
     public static IReadOnlyList<ShortcutMenuAction> All { get; } = [ClearShortcut, ResetToDefault];
 
@@ -35,23 +31,23 @@ public sealed class ShortcutMenuAction {
     /// The SF Symbol beside the row.
     public string Symbol { get; }
 
-    /// Whether the row can run for the command's binding now.
-    private readonly Func<ShortcutBinding, bool> allows;
+    /// Whether the row can run for the shortcut row as it stands now.
+    private readonly Func<ShortcutMenuSubject, bool> allows;
 
-    /// What choosing the row does, in the turn it was chosen in.
-    private readonly Action<ShortcutBinding, MenuTurn> perform;
+    /// What choosing the row commits.
+    private readonly Func<ShortcutMenuSubject, ShortcutIntent> change;
 
     #endregion
 
     #region Constructors
 
-    private ShortcutMenuAction(string name, MenuLabel label, string symbol, Func<ShortcutBinding, bool> allows,
-        Action<ShortcutBinding, MenuTurn> perform) {
+    private ShortcutMenuAction(string name, MenuLabel label, string symbol, Func<ShortcutMenuSubject, bool> allows,
+        Func<ShortcutMenuSubject, ShortcutIntent> change) {
         Name = name;
         Label = label;
         Symbol = symbol;
         this.allows = allows;
-        this.perform = perform;
+        this.change = change;
     }
 
     #endregion
@@ -60,22 +56,17 @@ public sealed class ShortcutMenuAction {
 
     public static ShortcutMenuAction? Named(string? name) => All.FirstOrDefault(action => action.Name == name);
 
-    /// The keys and preference `command` answers to on this device, which
-    /// its row's menu reads, or null when the device does not offer it.
-    internal static ShortcutBinding? Binding(CrestApp app, ShortcutCommand command) =>
-        app.Device.ShortcutBinding(command, Engines.OfferedCommands(app.RegisteredEngines(), app.Device.Platform));
-
     #endregion
 
     #region Actions - Menus
 
-    /// The row for `binding`'s command.
-    internal MenuRow Row(ShortcutBinding binding) => new MenuActionRow(Label.Plain(), new SymbolMenuIcon(Symbol),
-        new ShortcutMenuChoice(binding.Command, this), allows(binding));
+    /// The row for `subject`.
+    internal MenuRow Row(ShortcutMenuSubject subject) => new MenuActionRow(Label.Plain(), new SymbolMenuIcon(Symbol),
+        new ShortcutMenuChoice(subject.Command, this), allows(subject));
 
-    /// Does what choosing the row asks, while it can run for `binding`.
-    internal void Run(ShortcutBinding binding, MenuTurn turn) {
-        if (allows(binding)) perform(binding, turn);
+    /// Commits what choosing the row asks, while it can run for `subject`.
+    internal void Run(ShortcutMenuSubject subject, CommandTurn turn) {
+        if (allows(subject)) turn.Commit(change(subject));
     }
 
     #endregion

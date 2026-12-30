@@ -451,8 +451,13 @@ enum WebKitDevToolsRuntime {
           const next = (focusable.indexOf(document.activeElement) + step + focusable.length) % focusable.length;
           focusable[next].focus();
         };
+        // A Mac's shortcuts come as editing commands. Those that need the
+        // clipboard would ask the person first, so they stay undone.
+        const editingCommands = ["selectAll", "undo", "redo"];
         const keyDefault = (request) => {
           const element = activeField();
+          const commands = (request.commands ?? []).filter((command) => editingCommands.includes(command));
+          if (commands.length) { for (const command of commands) document.execCommand(command); return; }
           if (request.key === "Tab") { moveFocus(!!(request.modifiers & 8)); return; }
           if (request.key === "Backspace") { document.execCommand("delete"); return; }
           if (request.key === "Delete") { document.execCommand("forwardDelete"); return; }

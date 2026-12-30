@@ -6,13 +6,11 @@ struct BrowserSettingsSurfaceViews: SettingsSurfaceDrawing {
     // MARK: - Variables
 
     var previewSpace: SpaceModel?
-    var widgetRuntime: BrowserSidebarWidgetRuntime?
     var browser: BrowserStore?
     var space: SpaceModel?
     var dismissKeyboard: (@MainActor () -> Void)?
     var contentBlockingErrorDescription: String?
     var searchProvidersView: BrowserSearchProvidersSettingsSection?
-    var searchProviderLabel: ((Int) -> BrowserSearchProviderIdentityLabel?)?
     var linkLabel: ((SettingsItem, String) -> BrowserAboutSettingsPane.SupportLinkRow?)?
     var actionLabel: ((SettingsItem, String) -> BrowserAdvancedSetupActionButton?)?
     var testPeek: (() -> Void)?
@@ -39,7 +37,6 @@ struct BrowserSettingsSurfaceViews: SettingsSurfaceDrawing {
             .defaultBrowser: .defaultBrowser,
             .translationLanguages: .translationLanguages,
             .tidy: .tabTidying,
-            .sidebarWidgets: .sidebarWidgets,
             .searchProviders: .searchProviders,
             .systemPermissions: .systemPermissions,
             .importAndExport: .dataPortability,
@@ -79,10 +76,6 @@ struct BrowserSettingsSurfaceViews: SettingsSurfaceDrawing {
     }
 
     func tabTidying() -> some View { BrowserTidySettingsSection() }
-
-    func sidebarWidgets() -> some View {
-        widgetRuntime.map { BrowserSidebarWidgetSettingsSection(runtime: $0) }
-    }
 
     func linkRoutes() -> some View { linkRoutesView }
 
@@ -152,6 +145,9 @@ struct BrowserSettingsSurfaceViews: SettingsSurfaceDrawing {
 
     func addressBarPlacement() -> EmptyView { EmptyView() }
 
+    /// Only the desktop app picks its layout in Settings; the Mac has the editor.
+    func windowLayout() -> EmptyView { EmptyView() }
+
     func spaceIconDisplay() -> EmptyView { EmptyView() }
 
     func appearanceAccent() -> some View { appearanceAccentView }
@@ -203,7 +199,6 @@ protocol SettingsSurfaceDrawing {
     associatedtype TranslationLanguagesView: View
     associatedtype PictureInPicturePreviewView: View
     associatedtype TabTidyingView: View
-    associatedtype SidebarWidgetsView: View
     associatedtype LinkRoutesView: View
     associatedtype AppIdentityView: View
     associatedtype SoftwareUpdatesView: View
@@ -233,12 +228,12 @@ protocol SettingsSurfaceDrawing {
     associatedtype SavedSitePermissionsView: View
     associatedtype WebsiteDataView: View
     associatedtype ClearBrowsingDataView: View
+    associatedtype WindowLayoutView: View
 
     func defaultBrowser() -> DefaultBrowserView
     func translationLanguages() -> TranslationLanguagesView
     func pictureInPicturePreview() -> PictureInPicturePreviewView
     func tabTidying() -> TabTidyingView
-    func sidebarWidgets() -> SidebarWidgetsView
     func linkRoutes() -> LinkRoutesView
     func appIdentity() -> AppIdentityView
     func softwareUpdates() -> SoftwareUpdatesView
@@ -268,6 +263,7 @@ protocol SettingsSurfaceDrawing {
     func savedSitePermissions() -> SavedSitePermissionsView
     func websiteData() -> WebsiteDataView
     func clearBrowsingData() -> ClearBrowsingDataView
+    func windowLayout() -> WindowLayoutView
 }
 
 extension SettingsSurface {
@@ -277,7 +273,6 @@ extension SettingsSurface {
         case .translationLanguages: drawer.translationLanguages()
         case .pictureInPicturePreview: drawer.pictureInPicturePreview()
         case .tabTidying: drawer.tabTidying()
-        case .sidebarWidgets: drawer.sidebarWidgets()
         case .linkRoutes: drawer.linkRoutes()
         case .appIdentity: drawer.appIdentity()
         case .softwareUpdates: drawer.softwareUpdates()
@@ -307,6 +302,7 @@ extension SettingsSurface {
         case .savedSitePermissions: drawer.savedSitePermissions()
         case .websiteData: drawer.websiteData()
         case .clearBrowsingData: drawer.clearBrowsingData()
+        case .windowLayout: drawer.windowLayout()
         }
     }
 }
@@ -317,7 +313,6 @@ private enum SettingsSurfaceDrawingMember {
     case translationLanguages
     case pictureInPicturePreview
     case tabTidying
-    case sidebarWidgets
     case linkRoutes
     case appIdentity
     case softwareUpdates
@@ -347,6 +342,7 @@ private enum SettingsSurfaceDrawingMember {
     case savedSitePermissions
     case websiteData
     case clearBrowsingData
+    case windowLayout
 }
 
 private struct SettingsSurfaceDrawingMemberVisitor: SettingsSurfaceVisitor {
@@ -354,7 +350,6 @@ private struct SettingsSurfaceDrawingMemberVisitor: SettingsSurfaceVisitor {
     func translationLanguages() -> SettingsSurfaceDrawingMember { .translationLanguages }
     func pictureInPicturePreview() -> SettingsSurfaceDrawingMember { .pictureInPicturePreview }
     func tabTidying() -> SettingsSurfaceDrawingMember { .tabTidying }
-    func sidebarWidgets() -> SettingsSurfaceDrawingMember { .sidebarWidgets }
     func linkRoutes() -> SettingsSurfaceDrawingMember { .linkRoutes }
     func appIdentity() -> SettingsSurfaceDrawingMember { .appIdentity }
     func softwareUpdates() -> SettingsSurfaceDrawingMember { .softwareUpdates }
@@ -384,4 +379,5 @@ private struct SettingsSurfaceDrawingMemberVisitor: SettingsSurfaceVisitor {
     func savedSitePermissions() -> SettingsSurfaceDrawingMember { .savedSitePermissions }
     func websiteData() -> SettingsSurfaceDrawingMember { .websiteData }
     func clearBrowsingData() -> SettingsSurfaceDrawingMember { .clearBrowsingData }
+    func windowLayout() -> SettingsSurfaceDrawingMember { .windowLayout }
 }

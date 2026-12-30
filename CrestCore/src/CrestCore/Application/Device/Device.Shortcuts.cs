@@ -3,14 +3,6 @@ using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
-#region Types
-
-/// What one shortcut intent needs: where it publishes the bindings, and the
-/// commands this device offers, which the bindings are read over.
-internal sealed record ShortcutTurn(ChangeFeed Changes, IReadOnlyList<ShortcutCommand> Offered);
-
-#endregion
-
 /// This device's shortcut choices, which the device store keeps. What a
 /// choice binds is read on the device's platform, over the commands its
 /// default engine offers.
@@ -19,31 +11,53 @@ internal sealed partial class Device {
 
     private ShortcutOverrides shortcuts = ShortcutOverrides.None;
     internal ShortcutOverrides ShortcutOverrides { get => shortcuts; set => shortcuts = value; }
+    /// Which way the platform says its interface reads.
+    private InterfaceLayoutDirection layoutDirection = InterfaceLayoutDirection.LeftToRight;
 
     #endregion
 
     #region Actions - Shortcut intents
 
     /// Runs one shortcut intent over the commands this device offers.
-    public void Handle(ShortcutIntent intent, ShortcutTurn turn) => intent.Apply(this, turn);
+    public void Handle(ShortcutIntent intent, CoreTurn turn) => intent.Apply(this, turn);
 
     /// Keeps the overrides `revise` makes of the device's own, and publishes
     /// the bindings over the offered commands when any of them changed.
-    internal void ReviseShortcuts(ShortcutTurn turn, Func<ShortcutOverrides, ShortcutOverrides> revise) {
+    internal void ReviseShortcuts(CoreTurn turn, Func<ShortcutOverrides, ShortcutCatalog, ShortcutOverrides> revise) {
         lock (gate) {
-            var revised = revise(shortcuts);
+            var revised = revise(shortcuts, ShortcutCatalog(turn.Offered));
             if (revised.SameAs(shortcuts)) return;
             var before = Shortcuts(turn.Offered);
             shortcuts = revised;
             storage?.EnqueueDevice(Records());
-            var after = Shortcuts(turn.Offered);
-            if (after.IsCustomized != before.IsCustomized || !after.Bindings.SequenceEqual(before.Bindings)) turn.Changes.Publish(after);
+            PublishShortcuts(turn, before);
         }
     }
 
+    /// Reads the default keys for an interface that reads `direction`, and
+    /// publishes the bindings when that changed any of them.
+    internal void ReadShortcuts(CoreTurn turn, InterfaceLayoutDirection direction) {
+        lock (gate) {
+            var before = Shortcuts(turn.Offered);
+            layoutDirection = direction;
+            PublishShortcuts(turn, before);
+        }
+    }
+
+    /// Publishes the bindings when any differs from `before`. The caller holds
+    /// the device lock.
+    private void PublishShortcuts(CoreTurn turn, ShortcutsChanged before) {
+        var after = Shortcuts(turn.Offered);
+        if (after.IsCustomized != before.IsCustomized || !after.Bindings.SequenceEqual(before.Bindings)) turn.Changes.Publish(after);
+    }
+
+    /// What the choices are read over while this device offers `offered`. The
+    /// caller holds the device lock.
+    internal ShortcutCatalog ShortcutCatalog(IReadOnlyList<BrowserCommand> offered) => new(offered, platform, layoutDirection);
+
     /// The bindings over `offered` when the commands this device offers
     /// changed from `before`, or null when no binding differs.
-    public ShortcutsChanged? ShortcutsAfter(IReadOnlyList<ShortcutCommand> before, IReadOnlyList<ShortcutCommand> offered) {
+    public ShortcutsChanged? ShortcutsAfter(IReadOnlyList<BrowserCommand> before, IReadOnlyList<BrowserCommand> offered) {
         lock (gate) {
             var previous = Shortcuts(before);
             var next = Shortcuts(offered);
@@ -51,49 +65,36 @@ internal sealed partial class Device {
         }
     }
 
-    /// Every offered command's binding. The caller holds the device lock.
-    internal ShortcutsChanged Shortcuts(IReadOnlyList<ShortcutCommand> offered) =>
-        new(shortcuts.Bindings(offered, platform), shortcuts.IsCustomized);
-
-    /// The binding for one `command` over `offered`, or null when `command` is
-    /// not offered. Takes the device lock.
-    internal ShortcutBinding? ShortcutBinding(ShortcutCommand command, IReadOnlyList<ShortcutCommand> offered) {
-        lock (gate) return Shortcuts(offered).Bindings.FirstOrDefault(binding => binding.Command == command);
+    /// Every offered command's binding, in `offered` order: the first of two
+    /// that hold the same keys runs, as when an earlier release stored one
+    /// chord for both. The caller holds the device lock.
+    internal ShortcutsChanged Shortcuts(IReadOnlyList<BrowserCommand> offered) {
+        var catalog = ShortcutCatalog(offered);
+        return new(shortcuts.Bindings(ShortcutCatalog([.. offered.Where(command => command.OffersInShortcuts)])), shortcuts.Numbered(catalog),
+            shortcuts.Fixed(catalog), shortcuts.IsCustomized);
     }
 
-    /// What pressing `keys` (shown to the person as `keysTitle`) for `command`
-    /// does: an immediate assign commit, a confirmation commit when another
-    /// offered command holds them, or a validation warning when the keys cannot
-    /// be bound on this platform.
-    internal ShortcutAssignment CheckShortcutAssignment(ShortcutCommand command, KeyCombination keys, string keysTitle,
-        IReadOnlyList<ShortcutCommand> offered) {
-        ArgumentNullException.ThrowIfNull(command);
-        ArgumentNullException.ThrowIfNull(keys);
-        ArgumentNullException.ThrowIfNull(keysTitle);
-        ArgumentNullException.ThrowIfNull(offered);
-        var invalidMessage = new SettingsLabelText(platform.HasCommandKey
-            ? SettingsLabel.InvalidShortcutWithCommand
-            : SettingsLabel.InvalidShortcutWithCtrl);
-        if (!platform.HasCommandKey && (keys.Modifiers & ShortcutModifiers.Control) != 0)
-            return new ShortcutAssignmentRejected(invalidMessage);
-        if (ShortcutChord.Usable(keys) is not { } chord) return new ShortcutAssignmentRejected(invalidMessage);
-        IReadOnlyList<ShortcutCommand> holders;
-        lock (gate) holders = shortcuts.Holders(chord, command, offered, platform);
-        if (holders.Count == 0)
-            return new ShortcutAssignmentAccepted(new SettingsImmediateCommit(new AssignShortcut(command, keys)));
-        var label = holders.Count == 1 ? SettingsLabel.ShortcutAssignedSingle : SettingsLabel.ShortcutAssignedMultiple;
-        string holderTitles = string.Join(", ", holders.Select(holder => holder.Title));
-        return new ShortcutAssignmentAccepted(new SettingsConfirmedCommit(
-            new SettingsLabelText(SettingsLabel.ShortcutAlreadyInUse),
-            new SettingsLabelPairText(label, keysTitle, holderTitles),
-            new SettingsLabelText(SettingsLabel.ReplaceExistingShortcut),
-            IsDestructive: false,
-            new ReassignShortcut(command, keys)));
+    /// Who answers to `keys` over `offered`. Takes the device lock.
+    internal ShortcutHolders ShortcutHolders(KeyCombination keys, IReadOnlyList<BrowserCommand> offered) {
+        var caps = KeyCap.Of(keys, platform);
+        if (ShortcutChord.Usable(keys, platform) is not { } chord) return new(caps, [], Fixed: null);
+        IReadOnlyList<ShortcutBinding> bindings;
+        lock (gate) bindings = Shortcuts(offered).Bindings;
+        IReadOnlyList<BrowserCommand> Answering(Func<ShortcutBinding, bool> answers) =>
+            [.. bindings.Where(answers).Select(binding => binding.Command)];
+        bool IsChord(KeyCombination? held) => held is not null && ShortcutChord.Of(held) == chord;
+        var holders = Answering(binding => IsChord(binding.Keys));
+        if (holders.Count == 0) holders = Answering(binding => binding.Alternates.Any(alternate => IsChord(alternate.Keys)));
+        var kept = FixedShortcut.Holding(chord, platform);
+        return new(caps, holders, kept is { GivesWay: true } && holders.Count > 0 ? null : kept);
     }
 
-    /// The chord `keys` spell, or `InvalidShortcut` for keys that can never be one.
-    internal static ShortcutChord Chord(KeyCombination keys) =>
-        ShortcutChord.Usable(keys) ?? throw new Rejected(new InvalidShortcut(keys));
+    /// The chord `keys` spell, `InvalidShortcut` for keys that can never be
+    /// one, or `ShortcutIsFixed` for keys the platform keeps.
+    internal ShortcutChord Chord(KeyCombination keys) {
+        var chord = ShortcutChord.Usable(keys, platform) ?? throw new Rejected(new InvalidShortcut(keys));
+        return FixedShortcut.Holding(chord, platform) is { GivesWay: false } kept ? throw new Rejected(new ShortcutIsFixed(kept)) : chord;
+    }
 
     #endregion
 }

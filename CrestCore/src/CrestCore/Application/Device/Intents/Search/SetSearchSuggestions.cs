@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record SetSearchSuggestions(bool Enabled) : SearchCatalogIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseSearchCatalog(turn.Changes, catalog => catalog.Suggesting(Enabled));
 
     #endregion

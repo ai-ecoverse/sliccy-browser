@@ -2,6 +2,7 @@ import {
     type BrandColor,
     DownloadBadge,
     type DownloadBadgeState,
+    type LibraryChip,
     LibraryMenu,
     type SpaceState,
     SpaceTextTone,
@@ -21,8 +22,8 @@ import { UtilityListModel } from "./UtilityListModel.svelte";
 /**
  * The Library's state a window's sidebar shares among its parts, as the
  * Mac's `BrowserUtilityPresentationState`: which of its views is open in
- * place of the shown Space's tabs, the search and the filter the window's
- * Spaces share while it is and that start over with each view, the shown
+ * place of the shown Space's tabs, the search and filter chips saved for each
+ * view while the Library stays open, the shown
  * Space's downloads badge, and the Library button, which a finished download
  * flies to. A view is asked of the core before it opens or takes another's
  * place, so it appears whole, its rows ready as it slides in; the badge shows
@@ -44,6 +45,8 @@ export class UtilityPresentation {
     private readonly session: Session;
     private readonly downloadBadge: CoreAnswer<DownloadBadge>;
     private shown = $state.raw<UtilitySurface | null>(null);
+    private readonly drafts = new Map<UtilitySurface, { text: string; chips: readonly LibraryChip[] }>();
+    public chips = $state.raw<readonly LibraryChip[]>([]);
     private searched = $state("");
     private filtered = $state.raw<UtilityFilter>(UtilityFilter.everything);
     private trigger = $state.raw<HTMLButtonElement | null>(null);
@@ -130,8 +133,8 @@ export class UtilityPresentation {
     // #region Actions - Lists
 
     /**
-     * Opens `surface`, showing only what `filter` keeps and searching for
-     * nothing, once the core has answered for it; the list open meanwhile
+     * Opens `surface` with its own search and chips once the core has
+     * answered for it; the list open meanwhile
      * stays whole until then.
      */
     public present(surface: UtilitySurface, filter: UtilityFilter = UtilityFilter.everything): void {
@@ -149,13 +152,18 @@ export class UtilityPresentation {
     private async open(surface: UtilitySurface, filter: UtilityFilter): Promise<void> {
         const ticket = ++this.opening;
         const space = this.space;
-        const question = space && UtilityListModel.question(this.session, space.id, surface, filter, "");
+        const draft = this.drafts.get(surface);
+        const text = draft?.text ?? "";
+        const chips = draft?.chips ?? [];
+        const question = space && UtilityListModel.question(this.session, space.id, surface, filter, text, chips);
         const prepared = question ? await PreparedAnswer.ask(this.session.core, question).catch(() => null) : null;
         // A list asked for later, or closing the lists meanwhile, wins.
         if (ticket !== this.opening) return;
         this.prepared = prepared;
+        if (this.shown) this.drafts.set(this.shown, { text: this.searched, chips: this.chips });
         this.shown = surface;
-        this.searched = "";
+        this.chips = chips;
+        this.searched = text;
         this.filtered = filter;
     }
 
@@ -184,6 +192,8 @@ export class UtilityPresentation {
         // The keyboard goes back to the button that opened it, rather than to nothing.
         if (document.activeElement?.closest(UtilityPresentation.libraryParts))
             this.trigger?.focus({ preventScroll: true });
+        this.drafts.clear();
+        this.chips = [];
         this.shown = null;
         this.prepared = null;
         this.startOver();
@@ -220,6 +230,15 @@ export class UtilityPresentation {
     public chooseFilter(surface: UtilitySurface, filter: UtilityFilter): void {
         if (this.shown === surface) this.filterBy(filter);
         else this.present(surface, filter);
+    }
+
+    /** Applies a website choice only to the view and Space that presented it. */
+    public filterWebsite(surface: UtilitySurface, spaceId: string | null, chip: LibraryChip): void {
+        if (this.shown !== surface || this.space?.id !== spaceId) return;
+        this.chips = [
+            ...this.chips.filter((old) => !old.field.suggestsHosts || (chip.excluded && old.value !== chip.value)),
+            chip,
+        ];
     }
 
     /** Searches the open list for `text`. */

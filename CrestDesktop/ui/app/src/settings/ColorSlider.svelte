@@ -1,6 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
+    import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import { Grain } from "../shell/SpaceBanner";
     import { ColorSliderModel } from "./ColorSliderModel.svelte";
     import type { ColorSliderValue } from "./ColorSliderValue";
@@ -16,7 +17,6 @@
     role="slider"
     tabindex={0}
     aria-label={input.title}
-    title={input.title}
     aria-valuemin={0}
     aria-valuemax={100}
     aria-valuenow={slider.percent}
@@ -26,6 +26,7 @@
     onpointermove={(event) => slider.drag(event)}
     onpointerup={(event) => slider.release(event)}
     onpointercancel={() => slider.cancel()}
+    {@attach CommandTooltip.of(() => ({ title: input.title }))}
 >
     <span class="color-slider-track color-inset slim" style:background={slider.gradient}>
         {#if input.showsGrain}

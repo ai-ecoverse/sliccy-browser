@@ -3,7 +3,7 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// The menu of a finished download's own button in the Downloads list of the
-/// Space `SpaceId`, as the Mac's `BrowserDownloadFinishedAction` lists it:
+/// Space `SpaceId`:
 /// where the file can go on this platform, in the platform's order. A locked
 /// Space, a download that is gone or another profile's, or one whose file is
 /// not saved yet, answers no rows.

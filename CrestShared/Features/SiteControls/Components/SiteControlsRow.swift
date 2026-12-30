@@ -12,8 +12,6 @@ struct SiteControlsRow<Trailing: View>: View {
     let action: () -> Void
     @ViewBuilder var trailing: () -> Trailing
 
-    @Environment(\.siteControlsMetrics) private var metrics
-
     var body: some View {
         Button(action: action) {
             SiteControlsRowLabel(
@@ -55,7 +53,9 @@ extension SiteControlsRow where Trailing == SiteControlsRowValue {
 }
 
 /// A row's content, laid out the same whether it is pressed or only read,
-/// with room above and below it inside the row for a hover surface.
+/// with room above and below it inside the row for a hover surface. Its
+/// symbol and words dim while the row cannot be used; what its trailing side
+/// holds, such as its keys or its switch, dims itself.
 struct SiteControlsRowLabel<Trailing: View>: View {
     let title: Text
     var symbol: String?
@@ -65,14 +65,17 @@ struct SiteControlsRowLabel<Trailing: View>: View {
     @ViewBuilder var trailing: () -> Trailing
 
     @Environment(\.siteControlsMetrics) private var metrics
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
+        let opacity = isEnabled ? 1 : CrestOpacity.disabledGlyph
         HStack(spacing: CrestSpacing.small + 1) {
             if let symbol {
                 Image(systemName: symbol)
                     .font(.system(size: metrics.glyphSize * 0.9, weight: .regular))
                     .foregroundStyle(symbolTint ?? .secondary)
                     .frame(width: metrics.glyphSize + 4)
+                    .opacity(opacity)
             }
             VStack(alignment: .leading, spacing: 1) {
                 title
@@ -88,6 +91,7 @@ struct SiteControlsRowLabel<Trailing: View>: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .opacity(opacity)
             trailing()
         }
         .frame(minHeight: metrics.rowHeight - metrics.rowInset * 2)

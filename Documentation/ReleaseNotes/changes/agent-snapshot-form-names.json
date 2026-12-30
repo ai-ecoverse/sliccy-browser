@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "agent-snapshot-form-names",
+      "category": "fixed",
+      "message": "Agents can read pages whose forms have a field named title, hidden or alt, such as Wikipedia articles.",
+      "platforms": ["mac"]
+    }
+  ]
+}

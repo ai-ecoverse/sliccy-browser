@@ -8,28 +8,25 @@ using CrestCore.Tests.Session;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
-    /// The journal and session merging `records`, records in the journal's
-    /// form, into `session`, or replacing it with them, make at `now`.
-    private static NativeSyncSessionTransition Transition(NativeSyncJournal journal, JsonNode session, JsonNode records, bool replacing,
-        double now) => NativeSyncSessionTransition.Prepare(journal, session.AsObject(), records.AsArray(), replacing, now, emptySpace: null,
-        access: null, ids: null);
-
+public sealed class SessionMaintenanceTests {
     [Fact]
     public void SessionRepairIsAtomicAndReidentifiesRuntimeCollisions() {
         var source = SavedSession().Document["session"]!.AsObject();
         source["spaces"]!.AsArray().Add(source["spaces"]![0]!.DeepClone());
         var before = Bytes(source);
-        var output = StoredSessionMaintenance.Repair(source, 800000000);
-        var result = output["session"]!;
+        var result = StoredSessionMaintenance.Repair(source, 800000000, new SystemIdSource(), out var origins);
         Assert.Equal(before, Bytes(source));
         Assert.NotEqual(result["spaces"]![0]!["id"]!.ToJsonString(), result["spaces"]![1]!["id"]!.ToJsonString());
         Assert.NotEqual(result["spaces"]![0]!["profile"]!["id"]!.ToJsonString(), result["spaces"]![1]!["profile"]!["id"]!.ToJsonString());
         Assert.NotEqual(result["spaces"]![0]!["tabs"]![0]!["id"]!.ToJsonString(), result["spaces"]![1]!["tabs"]![0]!["id"]!.ToJsonString());
-        Assert.Equal(1, output["assets"]!.AsArray().Last()!["spaceIndex"]!.GetValue<int>());
-        Assert.True(JsonNode.DeepEquals(result, StoredSessionMaintenance.Repair(result.AsObject(), 800000001)["session"]));
+        Assert.Equal(1, origins[^1].SpaceIndex);
+        Assert.True(JsonNode.DeepEquals(result, StoredSessionMaintenance.Repair(result, 800000001)));
     }
 
     [Fact]
@@ -54,7 +51,7 @@ public sealed partial class BrowserContractsTests {
 
     [Fact]
     public void CloudReplacementCannotDiscardLocallyAuthorizedCleanup() {
-        var fixture = SavedSession(); var session = fixture.Document["session"]!.AsObject();
+        var fixture = SavedSession(); var session = Canonical(fixture.Document["session"]!.AsObject());
         session["spaceDeletions"] = new JsonArray(new JsonObject {
             ["spaceID"] = session["spaces"]![0]!["id"]!.DeepClone(),
             ["profileID"] = session["spaces"]![0]!["profile"]!["id"]!.DeepClone(),
@@ -63,13 +60,13 @@ public sealed partial class BrowserContractsTests {
         var initial = JournalDocument(SyncTabRecord(fixture.Tab, fixture.Space, 1, Guid.NewGuid()));
         var journal = new NativeSyncJournal(Bytes(initial));
         var transition = Transition(journal, session.DeepClone(), new JsonArray(), replacing: true, now: 800000000.0);
-        var result = transition.Materialization["session"]!;
+        var result = StoredSessionCodec.Encode(transition.Session);
         Assert.True(JsonNode.DeepEquals(session["spaceDeletions"], result["spaceDeletions"]));
         Assert.Equal(2, result["spaces"]!.AsArray().Count);
         var kept = result["spaces"]!.AsArray().Single(s => JsonNode.DeepEquals(s!["id"], session["spaces"]![0]!["id"]));
         Assert.True(JsonNode.DeepEquals(session["spaces"]![0], kept));
         Assert.False(JsonNode.DeepEquals(result["selectedSpaceID"], kept!["id"]));
-        var repaired = StoredSessionMaintenance.Repair(result.AsObject(), 800000000.0)["session"]!;
+        var repaired = StoredSessionMaintenance.Repair(result, 800000000.0);
         Assert.True(JsonNode.DeepEquals(result["spaceDeletions"], repaired["spaceDeletions"]));
         var tombstone = new JsonObject {
             ["id"] = new JsonObject { ["kind"] = "space", ["value"] = fixture.Space.ToString("D") },
@@ -81,7 +78,7 @@ public sealed partial class BrowserContractsTests {
         var record = JsonNode.Parse(merged.Journal.Read())!["records"]!.AsArray().Single(r =>
             r!["id"]!["kind"]!.GetValue<string>() == "space" && Guid.Parse(r["id"]!["value"]!.GetValue<string>()) == fixture.Space)!;
         Assert.Equal("explicitDelete", record["tombstone"]!["reason"]!.GetValue<string>());
-        Assert.Single(merged.Materialization["session"]!["spaceDeletions"]!.AsArray());
+        Assert.Single(StoredSessionCodec.Encode(merged.Session)["spaceDeletions"]!.AsArray());
     }
     [Theory]
     [InlineData("merge", "space", "explicitDelete", true)]
@@ -91,7 +88,7 @@ public sealed partial class BrowserContractsTests {
     [InlineData("merge", "tab", "explicitDelete", false)]
     [InlineData("replace", "absent", "explicitDelete", false)]
     public void OnlyAcceptedExplicitSpaceDeletionAuthorizesLocalCleanup(string operation, string kind, string reason, bool expected) {
-        var fixture = SavedSession(); var session = fixture.Document["session"]!.AsObject();
+        var fixture = SavedSession(); var session = Canonical(fixture.Document["session"]!.AsObject());
         var before = Bytes(session);
         var journal = new NativeSyncJournal(Bytes(JournalDocument(SyncTabRecord(fixture.Tab, fixture.Space, 1, Guid.NewGuid()))));
         var incoming = new JsonArray();
@@ -103,7 +100,7 @@ public sealed partial class BrowserContractsTests {
         });
         var transition = Transition(journal, session.DeepClone(), incoming, replacing: operation == "replace", now: 800000000.0);
         Assert.Equal(before, Bytes(session));
-        var result = transition.Materialization["session"]!;
+        var result = StoredSessionCodec.Encode(transition.Session);
         Assert.Equal(expected, result["spaceDeletions"] is JsonArray { Count: 1 });
         if (!expected) return;
         var intent = result["spaceDeletions"]![0]!;

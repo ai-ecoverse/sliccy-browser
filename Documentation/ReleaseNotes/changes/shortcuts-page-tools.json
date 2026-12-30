@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "shortcuts-page-tools",
+      "category": "new",
+      "message": "Shortcuts can list and run the tools a website offers through WebMCP in any tab. Read-only tools, and every tool of a pinned tab’s own site, run right away; Crest asks once before a shortcut uses any other tool on a site, and Settings › Agents lists the tools you allowed.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    }
+  ]
+}

@@ -6,9 +6,11 @@ using CrestCore.Native;
 
 using Xunit;
 
+using static CrestCore.Tests.LoginFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class HostedAddressesTests {
     #region Actions - Hosted addresses
 
     [Fact]
@@ -39,9 +41,9 @@ public sealed partial class BrowserContractsTests {
         var facts = Assert.IsType<CredentialFormFacts>(report.Facts(submitted.Frame));
         Assert.False(addresses.Capture(submitted with { HasTrustedInput = false }, facts, report));
         Assert.True(addresses.Capture(submitted, facts, report));
-        var previous = Assert.IsType<Guid>(addresses.SaveOffer(submitted));
+        var previous = Assert.IsType<AutofillChoice>(addresses.SaveOffer(submitted)).Handle;
         var newDocument = host.Navigate(submitted, VaultLoginOrigin, "after-address-submit");
-        var save = Assert.IsType<Guid>(addresses.SaveOffer(newDocument));
+        var save = Assert.IsType<AutofillChoice>(addresses.SaveOffer(newDocument)).Handle;
         Assert.NotEqual(previous, save);
         Assert.Equal(LoginVaultStatus.StaleRevision, addresses.Save(newDocument, previous, dismiss: false));
         Assert.Equal(LoginVaultStatus.Success, addresses.Save(newDocument, save, dismiss: false));
@@ -52,10 +54,10 @@ public sealed partial class BrowserContractsTests {
         var target = Assert.IsType<LoginFormTarget>(report.Target);
         Assert.Empty(addresses.OfferFill(other with { HasPrivateCredentialChannel = false }, target, focus));
         var offered = Assert.Single(addresses.OfferFill(other, target, focus));
-        Assert.Equal(LoginVaultStatus.StaleRevision, addresses.Fill(other with { HasTrustedInput = false }, offered.Handle,
+        Assert.Equal(LoginVaultStatus.StaleRevision, addresses.Fill(other with { HasTrustedInput = false }, offered.Handle, verified: false,
             (_, _, _) => throw new InvalidOperationException("Untrusted choice reached the address sink.")));
         offered = Assert.Single(addresses.OfferFill(other, target, focus));
-        Assert.Equal(LoginVaultStatus.Success, addresses.Fill(other, offered.Handle, (form, focused, values) => {
+        Assert.Equal(LoginVaultStatus.Success, addresses.Fill(other, offered.Handle, verified: false, (form, focused, values) => {
             Assert.Equal(target, form);
             Assert.Equal(3, focused);
             Assert.Equal(new[] { 0, 1, 2, 3 }, values.Select(value => value.Field));
@@ -122,7 +124,7 @@ public sealed partial class BrowserContractsTests {
             host.Clock.Now += TimeSpan.FromSeconds(31);
         } else {
             Assert.Equal(LoginVaultStatus.Success,
-                window.Choose(page, first.NotNow!.Handle, MustNotDeliver, addressSink: null, cardVerified: false));
+                window.Choose(page, first.NotNow!.Handle, MustNotDeliver, autofillSink: null, cardVerified: false));
         }
         Assert.True(window.Recheck(page));
         var second = Assert.IsType<HostedLoginOffer>(window.Offer);
@@ -133,7 +135,7 @@ public sealed partial class BrowserContractsTests {
         Assert.True(window.Recheck(page));
         Assert.Null(window.Offer);
         Assert.Equal(LoginVaultStatus.StaleRevision,
-            window.Choose(page, Assert.Single(second.Choices).Handle, MustNotDeliver, addressSink: null, cardVerified: false));
+            window.Choose(page, Assert.Single(second.Choices).Handle, MustNotDeliver, autofillSink: null, cardVerified: false));
 
         bool Observe(string report) {
             byte[] bytes = System.Text.Encoding.UTF8.GetBytes(report);
@@ -147,29 +149,29 @@ public sealed partial class BrowserContractsTests {
         using var profile = new LoginVaultProfile();
         var address = new AddressRecord(Guid.NewGuid(), "Fixture", "", "", "", "", ["41 Invented Walk"], "Example City",
             "", "00000", "US", "", "");
-        Assert.Equal(LoginVaultStatus.Success, profile.Vault.SaveAddress(address, 0));
+        Assert.Equal(LoginVaultStatus.Success, profile.Vault.Save(VaultAutofillKind.Address, address, 0));
         var reopened = profile.Reopen();
         Assert.Equal(LoginVaultStatus.Success, reopened.ReadAddresses(out var list));
         var original = Assert.Single(list);
         Assert.Equal(address.Id, original.Record.Id);
-        Assert.Equal(LoginVaultStatus.NoOffer, reopened.SaveAddress(address with { Id = Guid.NewGuid() }, 0, submitted: true));
-        Assert.Equal(LoginVaultStatus.Success, reopened.SaveAddress(address with { Label = "Edited fixture" }, original.Revision));
-        Assert.Equal(LoginVaultStatus.StaleRevision, profile.Vault.RemoveAddress(address.Id, original.Revision));
+        Assert.Equal(LoginVaultStatus.NoOffer, reopened.Save(VaultAutofillKind.Address, address with { Id = Guid.NewGuid() }, 0, submitted: true));
+        Assert.Equal(LoginVaultStatus.Success, reopened.Save(VaultAutofillKind.Address, address with { Label = "Edited fixture" }, original.Revision));
+        Assert.Equal(LoginVaultStatus.StaleRevision, profile.Vault.Remove(VaultAutofillKind.Address, address.Id, original.Revision));
         Assert.Equal(LoginVaultStatus.Success, profile.Vault.ReadAddresses(out list));
-        Assert.Equal(LoginVaultStatus.Success, profile.Vault.RemoveAddress(address.Id, Assert.Single(list).Revision));
+        Assert.Equal(LoginVaultStatus.Success, profile.Vault.Remove(VaultAutofillKind.Address, address.Id, Assert.Single(list).Revision));
         Assert.Equal(LoginVaultStatus.Success, reopened.ReadAddresses(out list));
         Assert.Empty(list);
 
-        Assert.Equal(LoginVaultStatus.Success, reopened.SaveAddress(address, 0, submitted: true));
-        Assert.Equal(LoginVaultStatus.Success, reopened.SaveAddress(address with {
+        Assert.Equal(LoginVaultStatus.Success, reopened.Save(VaultAutofillKind.Address, address, 0, submitted: true));
+        Assert.Equal(LoginVaultStatus.Success, reopened.Save(VaultAutofillKind.Address, address with {
             Id = Guid.NewGuid(),
             City = "Other City",
         }, 0, submitted: true));
-        Assert.Equal(LoginVaultStatus.Success, reopened.SaveAddress(address with {
+        Assert.Equal(LoginVaultStatus.Success, reopened.Save(VaultAutofillKind.Address, address with {
             Id = Guid.NewGuid(),
             Region = "Other Region",
         }, 0, submitted: true));
-        Assert.Equal(LoginVaultStatus.Success, reopened.SaveAddress(address with {
+        Assert.Equal(LoginVaultStatus.Success, reopened.Save(VaultAutofillKind.Address, address with {
             Id = Guid.NewGuid(),
             Country = "CA",
         }, 0, submitted: true));

@@ -89,7 +89,7 @@ final class WebKitEngineBinding: EngineBinding {
     /// The content rules every page this binding builds applies, compiled once.
     let contentRules: WebKitContentRules
     /// The files this binding's pages download, which the core records.
-    private(set) lazy var downloads = WebKitDownloads(binding: self)
+    private(set) lazy var downloads = WebKitDownloads(binding: self, clock: clock)
     /// The pages' direct path to the views this binding built.
     private(set) lazy var enginePages = WebKitEnginePages(binding: self)
     /// The pages this binding built, while their owners keep them.
@@ -112,18 +112,30 @@ final class WebKitEngineBinding: EngineBinding {
     /// The page built ahead for the next page the core opens in its profile,
     /// until one takes it or the binding lets it go.
     private var readyPage: WebKitReadyPage?
+    /// Hears that the core had this binding clear what sites kept in a
+    /// profile: those of the hosts named, or any of them where none are. An
+    /// iPhone or iPad forgets the pictures of those tabs' pages then; the Mac
+    /// keeps none and sets nothing here.
+    var siteDataCleared: (@MainActor (_ profileID: UUID, _ hosts: [String]?) -> Void)?
+    /// Brings back the session cookies of profiles on disk, in an app that
+    /// keeps them.
+    var sessionCookies: (any WebKitSessionCookieKeeping)?
+    /// What the binding's downloads time their waits by.
+    private let clock: any Clock<Duration>
 
     // MARK: - Initializers
 
     /// A binding whose profiles' stores `profileStores` removes, which keeps
     /// every profile in memory when `keepsProfilesInMemory`, and whose pages'
     /// content rules `contentRuleLists` compiles; nil compiles the core's
-    /// rules as the launch allows.
+    /// rules as the launch allows. `clock` times what its downloads wait for.
     init(
         profileStores: any BrowserEngineProfileRemoving = WebKitBrowserWebsiteDataStoreRemover(),
         keepsProfilesInMemory: Bool = BrowserLaunchEnvironment.current.usesEphemeralProfileStorage,
-        contentRuleLists: (any BrowserContentRuleListProviding)? = nil
+        contentRuleLists: (any BrowserContentRuleListProviding)? = nil,
+        clock: any Clock<Duration> = ContinuousClock()
     ) {
+        self.clock = clock
         self.profileStores = profileStores
         self.keepsProfilesInMemory = keepsProfilesInMemory
         contentRules = WebKitContentRules(provider: contentRuleLists)
@@ -223,8 +235,11 @@ final class WebKitEngineBinding: EngineBinding {
     // MARK: - Actions - Offered pages
 
     /// Offers the core `popup`, the page WebKit made for `opener`'s document
-    /// to load `request`, as `PageOffered` from its opener, and answers the
-    /// page the core adopted it as, or nil when the core refused it. The core
+    /// to load `request`, as `PageOffered` from its opener, and answers the web
+    /// view WebKit loads it in: the page's the core adopted it as, or nil when
+    /// the core refused it. A window with no address from a Quick Window or
+    /// Peek, which gets no page, may still be about to download a file, so it
+    /// waits for that out of sight (see `WebKitDownloadWindow`). The core
     /// decides where the page shows, and it runs on WebKit, its opener's
     /// engine; one the core keeps in the opener instead, as a Quick Window or
     /// Peek keeps what it opens, loads `request` there. A window asked for
@@ -237,7 +252,7 @@ final class WebKitEngineBinding: EngineBinding {
     /// navigations, before WebKit starts the first one.
     func offer(
         _ popup: WebKitPopup, from opener: WebKitEnginePage, for request: URLRequest, foreground: Bool
-    ) -> WebKitEnginePage? {
+    ) -> WKWebView? {
         guard let engines else { return nil }
         let offerID = UUID()
         let source = engines.core.state.pages[opener.id]
@@ -257,13 +272,38 @@ final class WebKitEngineBinding: EngineBinding {
                 offerID: offerID, profileID: opener.profileID, sourcePageID: opener.id, windowID: nil, spaceID: window,
                 url: url, foreground: foreground, placesAsNewTab: false))
         guard let page = adoptedOffers.removeValue(forKey: offerID) else {
+            if url == "about:blank", window == nil, let source, source.tabID == nil, let space, !space.isLocked {
+                return downloads.openWindow(
+                    popup, from: opener,
+                    showsPage: { [weak self, weak opener] request in
+                        guard let self, let opener else { return }
+                        offerAddress(of: popup, from: opener, for: request)
+                    })
+            }
             DiagnosticLog.popups.notice(
                 "The core gave the window page \(opener.id) asked for no page of its own "
                     + "(window: \(popup.wantsWindow))")
             return nil
         }
         engines.core.drain()
-        return page
+        return page.webView
+    }
+
+    /// Offers the core the address `popup`, a window it gave `opener` no page
+    /// for, went on to, which the core has `opener` load itself, as it does for
+    /// a window that opens on its address. One the person kept as a tab since
+    /// keeps the page it shows.
+    private func offerAddress(of popup: WebKitPopup, from opener: WebKitEnginePage, for request: URLRequest) {
+        guard let source = engines?.core.state.pages[opener.id], source.tabID == nil, let url = request.url else {
+            return
+        }
+        let offerID = UUID()
+        offers[offerID] = Offer(popup: popup, space: nil, sourcePageID: opener.id, request: request)
+        defer { offers[offerID] = nil }
+        report(
+            PageOffered(
+                offerID: offerID, profileID: opener.profileID, sourcePageID: opener.id, windowID: nil, spaceID: nil,
+                url: url.absoluteString, foreground: true, placesAsNewTab: false))
     }
 
     // MARK: - Actions - Pages
@@ -299,6 +339,7 @@ final class WebKitEngineBinding: EngineBinding {
             webView: ready?.webView ?? BrowserPlatformWebKit.makeWebView(configuration: configuration),
             contentRuleLists: contentRuleLists,
             blocksSite: { [weak self] url in
+                if DevToolsAllowedPages.current.exemptsFromBlocking(url) { return false }
                 guard let spaceID, let core = self?.core else { return true }
                 let origin = url.flatMap(SiteOrigin.init(url:))
                 return (try? core.query(ContentBlockingApplies(spaceID: spaceID, origin: origin))) ?? true
@@ -321,7 +362,7 @@ final class WebKitEngineBinding: EngineBinding {
             contentRuleLists: contentRuleLists,
             preferredContentMode: BrowserPlatformWebKit.preferredContentMode,
             decorate: BrowserPlatformWebKit.decorate)
-        _ = WebKitMediaActivityBridge.install(in: configuration.userContentController) { [weak self] message in
+        WebKitMediaActivityBridge.install(in: configuration.userContentController) { [weak self] message in
             self?.mediaActivityMayHaveChanged(in: message.webView)
         }
         return configuration
@@ -356,6 +397,7 @@ final class WebKitEngineBinding: EngineBinding {
         if let store = liveStores[profileID]?.value { return store }
         let store = BrowserWebsiteDataStore.persistent(forProfile: profileID)
         liveStores[profileID] = WeakStore(value: store)
+        sessionCookies?.storeOpened(store, forProfile: profileID)
         return store
     }
 
@@ -400,13 +442,29 @@ final class WebKitEngineBinding: EngineBinding {
     /// The store the profile's pages use now, or for one that keeps nothing
     /// in memory only, its store on disk once looked up, when it has one.
     /// Never creates a store the profile does not have.
-    func existingStore(for profileID: UUID, ephemeral: Bool) -> () async -> WKWebsiteDataStore? {
-        let live = memoryStores[profileID] ?? liveStores[profileID]?.value
+    func existingStore(for profileID: UUID, ephemeral: Bool) -> @MainActor () async -> WKWebsiteDataStore? {
+        var live = memoryStores[profileID] ?? liveStores[profileID]?.value
+        // Cookies kept for the profile belong to its data, so its store opens
+        // and takes them back first.
+        if live == nil, !ephemeral, !keepsProfilesInMemory,
+            sessionCookies?.keepsCookies(forProfile: profileID) == true
+        {
+            live = store(forProfile: profileID, isPrivate: false)
+        }
         let looksOnDisk = live == nil && !ephemeral && !keepsProfilesInMemory
-        return {
+        return { [live] in
             if let live { return live }
             return looksOnDisk ? await Self.storeOnDisk(for: profileID) : nil
         }
+    }
+
+    /// Runs `erase`, which clears `categories` from the profile's store, so
+    /// that session cookies kept for it go with its site data.
+    func erasing<Answer>(
+        _ categories: [BrowsingDataCategory], of profileID: UUID, _ erase: @MainActor () async -> Answer
+    ) async -> Answer {
+        guard categories.contains(.siteData), let sessionCookies else { return await erase() }
+        return await sessionCookies.clearing(profile: profileID, erase)
     }
 
     /// The profile's store on disk, when it has one.

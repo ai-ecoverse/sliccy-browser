@@ -64,12 +64,6 @@ enum BrowserUtilityListPreviewFixture {
         )
     }
 
-    static let preparingDownload = download(
-        id: identifier(0x51),
-        filename: "Crest.dmg",
-        phase: .preparing
-    )
-
     static let activeDownload = download(
         id: identifier(0x52),
         filename: "Crest.dmg",
@@ -111,7 +105,7 @@ enum BrowserUtilityListPreviewFixture {
             failure: nil,
             message: message,
             risk: nil,
-            isAcknowledged: false, canPause: false, canResume: false
+            isAcknowledged: false, canPause: false, canResume: false, sourceHost: nil
         )
     }
 

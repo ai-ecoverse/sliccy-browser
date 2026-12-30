@@ -7,6 +7,9 @@ namespace CrestCore.Contracts;
 public sealed record SiteControlTopActions(IReadOnlyList<SiteControlAction> Actions) {
     #region Static Variables
 
+    /// The fewest actions that sit on top.
+    internal const int MinimumCount = 1;
+
     /// The most actions that sit on top.
     public const int MaximumCount = 4;
 
@@ -61,7 +64,7 @@ public sealed record SiteControlTopActions(IReadOnlyList<SiteControlAction> Acti
 
     /// These actions without `action`, unless it is the last one left.
     internal SiteControlTopActions Removing(SiteControlAction action) =>
-        Actions.Count > 1 && Actions.Contains(action) ? new([.. Actions.Where(kept => kept != action)]) : this;
+        Actions.Count > MinimumCount && Actions.Contains(action) ? new([.. Actions.Where(kept => kept != action)]) : this;
 
     #endregion
 

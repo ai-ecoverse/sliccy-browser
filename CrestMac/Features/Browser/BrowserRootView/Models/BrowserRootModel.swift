@@ -5,10 +5,6 @@ import SwiftUI
 @Observable
 @MainActor
 final class BrowserRootModel {
-    // MARK: - Types
-
-    typealias SidebarMorphWait = @MainActor (Duration) async throws -> Void
-
     // MARK: - Variables
 
     let browser: BrowserStore
@@ -28,8 +24,25 @@ final class BrowserRootModel {
     var spaceBoardDrag: BrowserSpaceBoardDrag?
     /// Whose settings the Space manager over the window shows beside a card.
     let spaceManager = BrowserSpaceManagerState()
+    /// Where a Space swipe stands, for the layout's pieces that slide with
+    /// it across a bar or down a rail.
+    let layoutSwipe = BrowserLayoutSpaceSwipe()
+    /// The plans the window last drew its layout from.
+    let plans = BrowserLayoutPlans()
+    /// The selection the layout glides between its pinned tiles and open
+    /// tabs' chips, over the window.
+    let layoutSelection = BrowserLayoutSelection()
 
-    var address = ""
+    var address = "" {
+        didSet {
+            let spaceID = browser.shownSpace?.id
+            if addressSpaceID != spaceID { addressSpaceID = spaceID }
+        }
+    }
+    /// The Space the window showed when its field last took an address. The
+    /// window brings the field to a Space's address a moment after it shows
+    /// the Space.
+    private(set) var addressSpaceID: UUID?
     var isAddressEditing = false
     /// Keep binding construction outside view evaluation: constructing a
     /// closure-backed binding reads its initial value. Reuse it so containers
@@ -51,36 +64,20 @@ final class BrowserRootModel {
     var isPrepared = false
     var isBrowserPrepared: Bool { isPrepared }
     @ObservationIgnored private var isPreparingBrowser = false
+    /// What the core last said of the window's commands, which its views draw.
+    @ObservationIgnored private let commandReadings = BrowserCommandReadingsCache()
     /// The window's chrome keeps it, so a command that presents a sidebar list
     /// knows whether the sidebar is already on screen.
     var isFloatingSidebarPresented: Bool {
         get { chrome.isFloatingSidebarPresented }
         set { chrome.isFloatingSidebarPresented = newValue }
     }
-    private(set) var isSidebarMorphing: Bool {
-        get { observed(\.isSidebarMorphingStorage, as: \.isSidebarMorphing) }
-        set { publish(newValue, into: \.isSidebarMorphingStorage, as: \.isSidebarMorphing) }
-    }
-    @ObservationIgnored private var isSidebarMorphingStorage = false
-    /// True while the page row is making the sidebar's dock available, before
-    /// the persistent floating card adopts its docked appearance.
-    private(set) var isSidebarApproachingDock: Bool {
-        get { observed(\.isSidebarApproachingDockStorage, as: \.isSidebarApproachingDock) }
-        set { publish(newValue, into: \.isSidebarApproachingDockStorage, as: \.isSidebarApproachingDock) }
-    }
-    @ObservationIgnored private var isSidebarApproachingDockStorage = false
     private(set) var isSidebarSurfaceHovered = false
     /// The chrome this window draws over its Split View cards.
     let splitCoveringChrome = BrowserSplitCoveringChrome()
     /// Whether the floating sidebar came out because the pointer reached the
     /// window edge, rather than from a click, command or page request.
     private(set) var isFloatingSidebarRevealedByPointer = false
-    private var sidebarMorphRevision = 0
-    /// Cancels or awaits the current sidebar transition.
-    @ObservationIgnored private(set) var sidebarMorphTask: Task<Void, Never>?
-    /// Injectable phase timing for sidebar transitions.
-    @ObservationIgnored
-    var sidebarMorphWait: SidebarMorphWait = { try await Task.sleep(for: $0) }
     /// Puts away the sidebar a Space shortcut brought out, once it has shown
     /// long enough; nil when no shortcut is showing it.
     @ObservationIgnored private var spaceShortcutSidebarTask: Task<Void, Never>?
@@ -105,7 +102,20 @@ final class BrowserRootModel {
     var chromeOwnsFocus: Bool {
         !isWindowFocused || isAddressEditing || chrome.isCommandPalettePresented
     }
-    var sidebarWidthTransaction: BrowserSidebarWidthTransaction
+    /// Stored before it is announced, so what shows the width never draws the
+    /// one before.
+    var sidebarWidthTransaction: BrowserSidebarWidthTransaction {
+        get { observed(\.sidebarWidthTransactionStorage, as: \.sidebarWidthTransaction) }
+        set {
+            let before = sidebarWidthTransactionStorage.persistedWidth
+            publish(newValue, into: \.sidebarWidthTransactionStorage, as: \.sidebarWidthTransaction)
+            if before != newValue.persistedWidth { reportRoom() }
+        }
+    }
+    @ObservationIgnored private var sidebarWidthTransactionStorage: BrowserSidebarWidthTransaction
+    /// How many times a drag met the sidebar's floor; each shakes the
+    /// sidebar once.
+    var sidebarFloorHits = 0
     /// Live widths stay local until the divider drag commits.
     var splitWidthTransaction = BrowserSplitWidthTransaction(
         persistedFractions: [1]
@@ -113,13 +123,10 @@ final class BrowserRootModel {
     /// The window owns the lift so its preview can outlive the source surface.
     let splitCardLift = BrowserSplitCardLiftState()
     /// The window owns a carried extension tile for the same reason.
-    let extensionTileLift = BrowserExtensionTileLiftState()
+    let extensionTileLift: BrowserExtensionTileLiftState
     /// This window's extension side panel, if one is open. Transient by
     /// construction: nothing about it reaches the session, disk or sync.
     let extensionSidePanel = BrowserExtensionSidePanelHost()
-    /// Where each page card's address field lies, while the address bar is
-    /// on top, for the palette to drop out of.
-    let pageBarFieldFrames = BrowserPageBarFieldFrames()
 
     // MARK: - Initializers
 
@@ -133,6 +140,7 @@ final class BrowserRootModel {
         persistedSidebarWidth: CGFloat
     ) {
         self.browser = browser
+        extensionTileLift = BrowserExtensionTileLiftState(core: browser.core)
         sidebarInteraction = BrowserSidebarInteractionState.connected(to: browser)
         self.pages = pages
         self.chrome = chrome
@@ -140,14 +148,18 @@ final class BrowserRootModel {
         self.windowState = windowState
         layoutPersistence = BrowserWindowLayoutPersistence(windowState: windowState)
         self.startupBehavior = startupBehavior
-        sidebarWidthTransaction = BrowserSidebarWidthTransaction(
-            persistedWidth: persistedSidebarWidth
-        )
+        sidebarWidthTransactionStorage = BrowserSidebarWidthTransaction(persistedWidth: persistedSidebarWidth)
         _ = addressBinding
         _ = isAddressEditingBinding
         _ = isWindowFocusedBinding
+        // A sidebar narrower than its layout lets a person drag it, as one
+        // kept before the layout changed, widens to that.
+        if let floor = sidebarFloor, floor > persistedSidebarWidth {
+            sidebarWidthTransactionStorage.restore(persistedWidth: floor)
+        }
         registerForNotices()
-        browser.clearUndo = self
+        browser.followClears(owner: self) { [weak self] offer in self?.offerUndo(offer) }
+        layoutSwipe.connect(chrome.spacePagerPresentation) { [weak browser] in browser?.shownSpace?.id }
     }
 
     private func registerForNotices() {
@@ -166,6 +178,7 @@ extension BrowserRootModel {
             isPresented: chrome.columnVisibility != .detailOnly
         )
         guard !isPrepared, !isPreparingBrowser else { return }
+        BrowserNoticeCenter.shared.windowDidShow()
         isPreparingBrowser = true
         defer { isPreparingBrowser = false }
 
@@ -189,6 +202,7 @@ extension BrowserRootModel {
         // Pages opened while the rules compiled were built without them.
         await pages.reconcileContentBlocking()
         synchronizeSelection()
+        browser.reopenTabs()
     }
 
     func reconcilePages() {
@@ -241,11 +255,13 @@ extension BrowserRootModel {
 // MARK: - Navigation
 
 extension BrowserRootModel {
-    /// Distinguishes Space changes from tab changes.
+    /// Distinguishes Space changes from tab changes, and both from a tab that
+    /// joined the split the window shows.
     var selectionSnapshot: BrowserRootSelectionSnapshot {
         BrowserRootSelectionSnapshot(
             tabID: browser.shownTab?.id,
-            spaceID: browser.selectedSpaceID
+            spaceID: browser.selectedSpaceID,
+            cardIDs: browser.shownCards.map(\.id)
         )
     }
 
@@ -268,7 +284,7 @@ extension BrowserRootModel {
         }
         address = (selectedPage?.live.displayURL ?? browser.shownTab?.address)?.absoluteString ?? input
         isAddressEditing = false
-        AddressFocusAction.resign()
+        AddressFocusAction.resign(in: pages.presentationWindow)
     }
 
     func synchronizeAfterSelectionChange() {
@@ -279,6 +295,7 @@ extension BrowserRootModel {
         // them, such as in the name of a Space it just added.
         if !browser.showsSpaceManager {
             AddressFocusAction.resign(
+                in: pages.presentationWindow,
                 keepingFocusIn: browser.shownTabAssignment.flatMap(pages.presentedPage(matching:))?.nativeView)
         }
         synchronizeSelection()
@@ -287,7 +304,13 @@ extension BrowserRootModel {
     func synchronizeAfterSpaceChange() {
         guard isPrepared else { return }
         isAddressEditing = false
-        if !browser.showsSpaceManager { AddressFocusAction.resign() }
+        // The Start Page the window arrived at may already hold the keys, as
+        // its field takes them when it shows.
+        if !browser.showsSpaceManager,
+            !BrowserPlatformCommandPaletteField.Field.holdsKeyboard(in: pages.presentationWindow)
+        {
+            AddressFocusAction.resign(in: pages.presentationWindow)
+        }
         if selectedSpaceIsLocked || !pages.isPresentingSelection() {
             if selectedSpaceIsLocked {
                 pages.deactivatePagePresentation()
@@ -300,13 +323,19 @@ extension BrowserRootModel {
         showAddressAtOnce(browser.shownTab?.url ?? "")
     }
 
+    /// Loads a tab that joined the split the window shows while the window
+    /// kept its own tab, as one joined in the Space manager does.
+    func synchronizeAfterCardJoined() {
+        guard isPrepared, !selectedSpaceIsLocked, !pages.isPresentingSelection() else { return }
+        pages.select()
+    }
+
     func synchronizeAfterLockChange() {
         guard isPrepared else { return }
         synchronizeSelection()
     }
 
     func synchronizeSelection() {
-        browser.consumeMovedTabActivation()
         guard !selectedSpaceIsLocked else {
             pages.deactivatePagePresentation()
             showAddressAtOnce("")
@@ -351,104 +380,8 @@ extension BrowserRootModel {
         )
     }
 
-    func hideSidebar(reduceMotion: Bool) {
-        chrome.utilityPresentation.dismiss()
-        isFloatingSidebarRevealedByPointer = false
-        let slide = BrowserSidebarSlide.chosen
-        guard !reduceMotion, !slide.snaps else {
-            cancelSidebarMorph()
-            isFloatingSidebarPresented = isSidebarSurfaceHovered
-            chrome.hideSidebar()
-            return
-        }
-
-        let revision = beginSidebarMorph()
-        sidebarMorphTask = Task { @MainActor [weak self] in
-            await Task.yield()
-            guard let self,
-                !Task.isCancelled,
-                self.sidebarMorphRevision == revision
-            else { return }
-            withAnimation(slide.animation(CrestMotion.sidebarMorph)) {
-                self.isFloatingSidebarPresented = true
-                self.chrome.hideSidebar()
-            }
-            try? await self.sidebarMorphWait(
-                slide.delay(CrestMotion.sidebarMorphCompletionDelay)
-            )
-            guard !Task.isCancelled,
-                self.finishSidebarMorph(revision),
-                self.sidebarPresentation == .floating
-            else { return }
-            self.dismissFloatingSidebarIfInteractionAllows(
-                reduceMotion: reduceMotion
-            )
-        }
-    }
-
-    func toggleSidebar(reduceMotion: Bool) {
-        sidebarPresentation.sidebarToggleAction.perform(on: self, reduceMotion: reduceMotion)
-    }
-
-    func dockSidebar(reduceMotion: Bool) {
-        isFloatingSidebarRevealedByPointer = false
-        endSpaceShortcutSidebarHold()
-        let slide = BrowserSidebarSlide.chosen
-        guard !reduceMotion, !slide.snaps else {
-            cancelSidebarMorph()
-            isFloatingSidebarPresented = false
-            chrome.showSidebar()
-            return
-        }
-        let revision = beginSidebarMorph()
-        let startsCollapsed = sidebarPresentation == .collapsed
-        sidebarMorphTask = Task { @MainActor [weak self] in
-            await Task.yield()
-            guard let self,
-                !Task.isCancelled,
-                self.sidebarMorphRevision == revision
-            else { return }
-            if startsCollapsed {
-                // Slide the floating sidebar into view on the GPU first, then
-                // attach it to its docked seat so the page only reflows once
-                // underneath the opaque card.
-                withAnimation(slide.animation(CrestMotion.floatingPane)) {
-                    self.isFloatingSidebarPresented = true
-                }
-                try? await self.sidebarMorphWait(
-                    slide.delay(CrestMotion.sidebarDockApproachCompletionDelay)
-                )
-            } else {
-                withAnimation(slide.animation(CrestMotion.sidebarDockApproach)) {
-                    self.isSidebarApproachingDock = true
-                }
-                try? await self.sidebarMorphWait(
-                    slide.delay(CrestMotion.sidebarDockApproachCompletionDelay)
-                )
-            }
-            guard !Task.isCancelled,
-                self.sidebarMorphRevision == revision
-            else { return }
-            withAnimation(slide.animation(CrestMotion.sidebarDockAttachment)) {
-                self.isFloatingSidebarPresented = false
-                self.chrome.showSidebar()
-            }
-            try? await self.sidebarMorphWait(
-                slide.delay(CrestMotion.sidebarDockAttachmentCompletionDelay)
-            )
-            guard !Task.isCancelled,
-                self.sidebarMorphRevision == revision
-            else { return }
-            withTransaction(Transaction(animation: nil)) {
-                self.isSidebarApproachingDock = false
-            }
-            _ = self.finishSidebarMorph(revision)
-        }
-    }
-
     func presentFloatingSidebar(reduceMotion: Bool) {
         guard sidebarPresentation != .docked else { return }
-        cancelSidebarMorph()
         withAnimation(sidebarAnimation(CrestMotion.floatingPane, reduceMotion: reduceMotion)) {
             isFloatingSidebarPresented = true
         }
@@ -466,9 +399,9 @@ extension BrowserRootModel {
     /// Floats a hidden sidebar over the page for a moment after a shortcut
     /// moved the window to another Space, when the person asked for that.
     /// Another shortcut while it shows keeps it out longer; a sidebar that is
-    /// docked or docking, or that something else brought out, is left as it
-    /// is. The pointer passing over it during the hold does not put it away
-    /// early, and one resting on it keeps it out afterwards, as usual.
+    /// docked, or that something else brought out, is left as it is. The
+    /// pointer passing over it during the hold does not put it away early, and
+    /// one resting on it keeps it out afterwards, as usual.
     func revealSidebarForSpaceShortcut(reduceMotion: Bool) {
         guard SidebarSpaceShortcutRevealPreference.isEnabled,
             sidebarPresentation == .collapsed || spaceShortcutSidebarTask != nil
@@ -477,7 +410,7 @@ extension BrowserRootModel {
         spaceShortcutSidebarTask?.cancel()
         spaceShortcutSidebarTask = Task { @MainActor [weak self] in
             guard let self else { return }
-            try? await self.sidebarMorphWait(CrestMotion.spaceShortcutSidebarHold)
+            try? await Task.sleep(for: CrestMotion.spaceShortcutSidebarHold)
             guard !Task.isCancelled else { return }
             self.spaceShortcutSidebarTask = nil
             guard self.sidebarPresentation == .floating else { return }
@@ -486,7 +419,6 @@ extension BrowserRootModel {
     }
 
     func dismissFloatingSidebar(reduceMotion: Bool) {
-        cancelSidebarMorph()
         isFloatingSidebarRevealedByPointer = false
         if sidebarPresentation == .floating {
             chrome.utilityPresentation.dismiss()
@@ -519,7 +451,6 @@ extension BrowserRootModel {
     /// back as the person left it.
     func fullscreenSidebarRevealChanged(_ reveals: Bool) {
         guard chrome.revealsSidebarOverFullscreenPage != reveals else { return }
-        cancelSidebarMorph()
         chrome.utilityPresentation.dismiss()
         withTransaction(Transaction(animation: nil)) {
             isFloatingSidebarPresented = false
@@ -541,18 +472,7 @@ extension BrowserRootModel {
             chrome.utilityPresentation.dismiss()
             return
         }
-        guard !isSidebarMorphing else { return }
         dismissFloatingSidebar(reduceMotion: reduceMotion)
-    }
-
-    private func beginSidebarMorph() -> Int {
-        sidebarMorphTask?.cancel()
-        sidebarMorphTask = nil
-        sidebarMorphRevision += 1
-        withTransaction(Transaction(animation: nil)) {
-            isSidebarMorphing = true
-        }
-        return sidebarMorphRevision
     }
 
     private func dismissFloatingSidebarIfInteractionAllows(
@@ -561,8 +481,7 @@ extension BrowserRootModel {
         // A pointer that jumped from a row into the row's preview card leaves
         // the sidebar before the card reports it, and the card keeps the
         // sidebar out as it would once it does.
-        guard !isSidebarMorphing,
-            spaceShortcutSidebarTask == nil,
+        guard spaceShortcutSidebarTask == nil,
             !isSidebarSurfaceHovered,
             !chrome.utilityPresentation.isSidebarInteractionActive,
             !sidebarInteraction.tabPreview.isPointerOnShownCard
@@ -573,26 +492,6 @@ extension BrowserRootModel {
     private func endSpaceShortcutSidebarHold() {
         spaceShortcutSidebarTask?.cancel()
         spaceShortcutSidebarTask = nil
-    }
-
-    @discardableResult
-    private func finishSidebarMorph(_ revision: Int) -> Bool {
-        guard revision == sidebarMorphRevision else { return false }
-        sidebarMorphTask = nil
-        withTransaction(Transaction(animation: nil)) {
-            isSidebarMorphing = false
-        }
-        return true
-    }
-
-    private func cancelSidebarMorph() {
-        sidebarMorphTask?.cancel()
-        sidebarMorphTask = nil
-        sidebarMorphRevision += 1
-        withTransaction(Transaction(animation: nil)) {
-            isSidebarMorphing = false
-            isSidebarApproachingDock = false
-        }
     }
 }
 
@@ -636,13 +535,13 @@ extension BrowserRootModel {
         )
     }
 
-    /// Which side of the field-to-palette morph holds the shared identity. The
-    /// sidebar's field is on screen whenever the sidebar is, docked or
-    /// floating, unless the address bar is on top and the sidebar has none.
+    /// Which side of the field-to-palette morph holds the shared identity:
+    /// the address field, while the layout shows it, in the sidebar while
+    /// the sidebar shows, docked or floating.
     func commandPaletteHandoff(reduceMotion: Bool) -> BrowserCommandPaletteHandoff {
         .resolve(
             isPaletteShown: isCommandPaletteShown,
-            isFieldOnScreen: showsPageCardBars ? showsWindowTopBar : sidebarPresentation.showsSidebar,
+            isFieldOnScreen: windowPlan.showsAddressField(sidebarShown: sidebarPresentation.showsSidebar),
             animates: BrowserCommandSurfaceMorph.animatesCommandPalette(reduceMotion: reduceMotion)
         )
     }
@@ -663,9 +562,10 @@ extension BrowserRootModel {
 
     /// The commands this window runs, by the same routes as the menu bar.
     func commandActions(windows: BrowserMacWindows?, layoutDirection: LayoutDirection) -> BrowserCommandActions {
-        BrowserCommandActions(
-            browser: browser, pages: pages, chrome: chrome, windows: windows, spaceAccess: spaceAccess,
-            targetWindowID: windowID, layoutDirection: layoutDirection)
+        commandReadings.reading(
+            for: BrowserCommandActions(
+                browser: browser, pages: pages, chrome: chrome, windows: windows, spaceAccess: spaceAccess,
+                targetWindowID: windowID, layoutDirection: layoutDirection))
     }
 
     /// Opens Settings at `destination`, which `settings` presents.
@@ -711,5 +611,3 @@ extension BrowserRootModel {
 extension BrowserRootModel: BrowserWindowRootModel {}
 
 extension BrowserRootModel: BrowserStoreFirstObservable {}
-
-extension BrowserRootModel: BrowserSidebarToggleTarget {}

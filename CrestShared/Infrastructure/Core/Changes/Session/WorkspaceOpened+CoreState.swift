@@ -16,5 +16,6 @@ extension WorkspaceOpened {
     @MainActor func apply(to core: CrestCore, in batch: inout CoreChangeBatch) {
         batch.notificationAccessChanged = true
         apply(to: core.state)
+        core.state.workspaces[workspaceID]?.paints.connect(to: core)
     }
 }

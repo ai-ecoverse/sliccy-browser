@@ -6,8 +6,14 @@ import UIKit
 /// dragging with the row's existing buttons, scrolling, and context menu.
 struct BrowserMobileDragSource<Preview: View>: UIViewRepresentable {
     var previewShape: BrowserTabDragPreviewShape?
-    let begin: () -> BrowserMobileDragSession
+    /// Where what the row lifts stands in the window, for a handle that lifts
+    /// more than itself, or nil for one that lifts just itself.
+    var liftedFrame: (() -> CGRect?)?
+    /// Begins the drag, or answers nil when the row may not leave its place.
+    let begin: () -> BrowserMobileDragSession?
     @ViewBuilder let preview: (CGFloat) -> Preview
+
+    @Environment(\.browserDragSourcesAreCovered) private var isCovered
 
     func makeUIView(context: Context) -> BrowserMobileDragAnchor {
         let view = BrowserMobileDragAnchor()
@@ -17,26 +23,58 @@ struct BrowserMobileDragSource<Preview: View>: UIViewRepresentable {
 
     func updateUIView(_ view: BrowserMobileDragAnchor, context: Context) {
         view.begin = begin
+        view.isCovered = isCovered
+        view.liftedFrame = liftedFrame
         let environment = context.environment
-        view.makePreview = { width, scale in
-            let renderer = ImageRenderer(
-                content: preview(width)
-                    .frame(width: previewShape == nil ? width : nil)
-                    .environment(\.self, environment))
-            renderer.proposedSize = ProposedViewSize(width: width, height: nil)
-            renderer.scale = scale
-            return UIImageView(image: renderer.uiImage)
+        // A card travels as itself, and turns into what any tab does over a
+        // list that takes it in another shape.
+        let card = previewShape == nil || previewShape == .row ? environment.browserDragCard : nil
+        view.makePreview = { width, scale, count in
+            if let image = card?.image(in: environment, scale: scale) {
+                return Self.picture(
+                    of: Image(decorative: image, scale: scale), carrying: count, in: environment, scale: scale)
+            }
+            return Self.picture(
+                of: preview(width).frame(width: previewShape == nil ? width : nil), carrying: count,
+                in: environment, scale: scale, proposing: ProposedViewSize(width: width, height: nil))
         }
         view.previewShape = previewShape
         view.connect()
         view.refreshPreview()
     }
+
+    // MARK: - Actions - Drawing
+
+    /// A picture of `content`, over the edges of the rest when the drag carries
+    /// more than one tab.
+    private static func picture(
+        of content: some View, carrying count: Int, in environment: EnvironmentValues, scale: CGFloat,
+        proposing size: ProposedViewSize = .unspecified
+    ) -> UIImageView {
+        let renderer = ImageRenderer(
+            content: Group {
+                if count > 1 {
+                    BrowserSelectionDragStack(count: count) { content }
+                } else {
+                    content
+                }
+            }
+            .environment(\.self, environment))
+        renderer.proposedSize = size
+        renderer.scale = scale
+        return UIImageView(image: renderer.uiImage)
+    }
 }
 
 final class BrowserMobileDragAnchor: UIView {
-    var begin: (() -> BrowserMobileDragSession)?
-    var makePreview: ((CGFloat, CGFloat) -> UIView)?
+    var begin: (() -> BrowserMobileDragSession?)?
+    var liftedFrame: (() -> CGRect?)?
+    /// Draws what a drag shows for a row's width, the screen's scale and how
+    /// many tabs it carries.
+    var makePreview: ((_ width: CGFloat, _ scale: CGFloat, _ count: Int) -> UIView)?
     var previewShape: BrowserTabDragPreviewShape?
+    /// Whether something stands over the row, which then lifts nothing.
+    var isCovered = false
     private weak var router: BrowserMobileDragRouter?
 
     init() {
@@ -74,6 +112,12 @@ final class BrowserMobileDragAnchor: UIView {
         router = next
     }
 
+    /// Where what a drag from here lifts stands in `window`: the handle, unless
+    /// it lifts more than itself.
+    func sourceFrame(in window: UIWindow) -> CGRect {
+        liftedFrame?() ?? convert(bounds, to: window)
+    }
+
     /// Clipping and hidden ancestors matter for offscreen rows and Space pages.
     func visibleFrame(in window: UIWindow) -> CGRect {
         var frame = convert(bounds, to: window)
@@ -89,12 +133,27 @@ final class BrowserMobileDragAnchor: UIView {
     }
 }
 
+extension EnvironmentValues {
+    /// Whether something stands over the rows around, as an open tab group
+    /// does over its list, so that no drag lifts them from under it.
+    @Entry var browserDragSourcesAreCovered = false
+}
+
 extension View {
+    /// Lets a drag lift the view while `isEnabled`. The view stays the same one
+    /// as that changes.
     func browserMobileDraggable<Preview: View>(
         previewShape: BrowserTabDragPreviewShape? = nil,
-        begin: @escaping () -> BrowserMobileDragSession,
+        isEnabled: Bool = true,
+        liftedFrame: (() -> CGRect?)? = nil,
+        begin: @escaping () -> BrowserMobileDragSession?,
         @ViewBuilder preview: @escaping (CGFloat) -> Preview
     ) -> some View {
-        background(BrowserMobileDragSource(previewShape: previewShape, begin: begin, preview: preview))
+        background {
+            if isEnabled {
+                BrowserMobileDragSource(
+                    previewShape: previewShape, liftedFrame: liftedFrame, begin: begin, preview: preview)
+            }
+        }
     }
 }

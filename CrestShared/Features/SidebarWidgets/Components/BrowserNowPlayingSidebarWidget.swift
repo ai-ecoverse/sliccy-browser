@@ -1,11 +1,9 @@
 import SwiftUI
 
 struct BrowserNowPlayingSidebarWidget: View {
-    let instance: BrowserSidebarWidgetInstance
-    let session: BrowserMediaSessionSnapshot
-    let faviconData: Data?
-    let perform: (BrowserSidebarWidgetAction, BrowserSidebarWidgetID) -> Void
-    let activate: (BrowserTabRuntimeAssignment) -> Void
+    let card: SidebarWidgetCard
+    let media: NowPlayingWidgetCard
+    let source: BrowserSidebarWidgetSource
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var artworkSize =
@@ -29,10 +27,14 @@ struct BrowserNowPlayingSidebarWidget: View {
         }
         .overlay(alignment: .topTrailing) {
             // Reserve the touch target without increasing the title row height.
-            dismissButton
+            HStack(spacing: 0) {
+                BrowserSidebarWidgetLookChevron()
+                dismissButton
+            }
         }
         .padding(.top, -CrestSpacing.extraSmall)
-        .accessibilityLabel("Now Playing")
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(card.kind.cardLabel))
     }
 
     /// Keeps tab activation and dismissal in separate hit targets.
@@ -40,7 +42,7 @@ struct BrowserNowPlayingSidebarWidget: View {
         Button {
             showOwner()
         } label: {
-            Text(verbatim: session.ownerDisplayTitle)
+            Text(verbatim: media.ownerTitle)
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -53,11 +55,12 @@ struct BrowserNowPlayingSidebarWidget: View {
                     BrowserSidebarWidgetDeckStyle.quietControlDiameter
                         + CrestSpacing.extraSmall
                 )
+                .modifier(BrowserSidebarWidgetLookChevronClearance(hasHide: card.corner != nil))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Show tab \(session.ownerDisplayTitle)")
-        .help("Show Tab")
+        .accessibilityLabel(Text(verbatim: media.ownerLabel))
+        .help(Text(SidebarWidgetAction.showTab.help))
     }
 
     private var mediaIdentityButton: some View {
@@ -68,11 +71,11 @@ struct BrowserNowPlayingSidebarWidget: View {
                 artwork
 
                 VStack(alignment: .leading, spacing: CrestSpacing.extraExtraSmall) {
-                    Text(verbatim: session.mediaDisplayTitle)
+                    Text(verbatim: media.title)
                         .font(CrestTypography.metadata.weight(.semibold))
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
-                    if let detail = session.secondaryMetadata {
+                    if let detail = media.detail {
                         Text(verbatim: detail)
                             .font(CrestTypography.compactMetadata)
                             .foregroundStyle(.secondary)
@@ -86,31 +89,29 @@ struct BrowserNowPlayingSidebarWidget: View {
         }
         .buttonStyle(.plain)
         .crestHoverSurface(cornerRadius: CrestRadius.compact)
-        .accessibilityLabel("Show tab playing \(session.displayTitle)")
-        .help("Show Tab")
+        .accessibilityLabel(Text(verbatim: media.mediaLabel))
+        .help(Text(SidebarWidgetAction.showTab.help))
     }
 
     @ViewBuilder
     private var dismissButton: some View {
-        if instance.availableActions.contains(.dismissMediaSession) {
+        if let corner = card.corner {
             Button {
-                perform(.dismissMediaSession, instance.id)
+                source.perform(corner, on: card)
             } label: {
-                Image(systemName: "xmark")
+                Image(systemName: corner.symbol)
             }
             .buttonStyle(
                 BrowserSidebarWidgetQuietControlStyle(alignment: .topTrailing)
             )
-            .accessibilityLabel("Hide Now Playing")
-            .help("Hide until this tab plays again")
+            .accessibilityLabel(Text(corner.accessibilityLabel))
+            .help(Text(corner.help))
         }
     }
 
     @ViewBuilder
     private var artwork: some View {
-        if let artworkData = session.artworkData,
-            let image = BrowserSidebarWidgetArtwork.image(from: artworkData)
-        {
+        if let image = source.artwork(of: card) {
             image
                 .resizable()
                 .interpolation(.high)
@@ -120,13 +121,7 @@ struct BrowserNowPlayingSidebarWidget: View {
                 .frame(width: artworkSize, height: artworkSize)
                 .accessibilityHidden(true)
         } else {
-            Image(systemName: "music.note")
-                .font(.headline.weight(.medium))
-                .foregroundStyle(.secondary)
-                .frame(width: artworkSize, height: artworkSize)
-                .background(.quaternary, in: artworkShape)
-                .overlay { hairline(artworkShape) }
-                .accessibilityHidden(true)
+            BrowserSidebarWidgetArtworkPlaceholder(size: artworkSize)
         }
     }
 
@@ -137,34 +132,24 @@ struct BrowserNowPlayingSidebarWidget: View {
         )
     }
 
-    private func hairline(_ shape: RoundedRectangle) -> some View {
-        shape.stroke(
-            Color.primary.opacity(
-                BrowserSidebarWidgetDeckStyle.hairlineStrokeOpacity
-            ),
-            lineWidth: BrowserSidebarWidgetDeckStyle.cardStrokeWidth
-        )
-    }
-
-    /// Centers transport controls between the tab and volume actions.
+    /// Centers transport controls between the tab and volume actions. They run
+    /// from left to right whichever way the interface reads, as time does on
+    /// any player.
     private var transportRow: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 0) {
                 cornerSlot { ownerFaviconButton }
                 Spacer(minLength: 0)
                 HStack(spacing: CrestSpacing.small) {
-                    transportButton(
-                        .previousTrack,
-                        symbol: "backward.fill",
-                        label: "Previous Track"
-                    )
-                    playbackButton
-                    transportButton(
-                        .nextTrack,
-                        symbol: "forward.fill",
-                        label: "Next Track"
-                    )
+                    ForEach(media.transport, id: \.transportPlace) { action in
+                        if action.isProminent {
+                            playbackButton
+                        } else {
+                            transportButton(action)
+                        }
+                    }
                 }
+                .environment(\.layoutDirection, .leftToRight)
                 Spacer(minLength: 0)
                 cornerSlot { volumeButton }
             }
@@ -202,25 +187,23 @@ struct BrowserNowPlayingSidebarWidget: View {
                 .frame(width: faviconSize, height: faviconSize)
         }
         .buttonStyle(BrowserSidebarWidgetQuietControlStyle())
-        .accessibilityLabel("Show tab playing \(session.displayTitle)")
-        .help("Show Tab")
+        .accessibilityLabel(Text(verbatim: media.mediaLabel))
+        .help(Text(SidebarWidgetAction.showTab.help))
     }
 
     private func showOwner() {
-        activate(session.owner)
+        source.perform(.showTab, on: card)
     }
 
     @ViewBuilder
     private var faviconContent: some View {
-        if let faviconData,
-            let image = BrowserSidebarWidgetArtwork.image(from: faviconData)
-        {
+        if let image = source.favicon(of: card) {
             image
                 .resizable()
                 .interpolation(.high)
                 .scaledToFit()
         } else {
-            Image(systemName: "globe")
+            Image(systemName: SidebarWidgetAction.showTab.symbol)
                 .font(CrestTypography.metadata)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -229,36 +212,28 @@ struct BrowserNowPlayingSidebarWidget: View {
 
     @ViewBuilder
     private var volumeButton: some View {
-        if instance.availableActions.contains(.toggleMute) {
+        if let mute = media.mute {
             Button {
-                perform(.toggleMute, instance.id)
+                source.perform(mute, on: card)
             } label: {
-                Image(
-                    systemName: session.isMuted
-                        ? "speaker.slash.fill"
-                        : "speaker.wave.2.fill"
-                )
-                .contentTransition(.symbolEffect(.replace))
-                .animation(pressAnimation, value: session.isMuted)
+                Image(systemName: mute.symbol)
+                    .contentTransition(.symbolEffect(.replace))
+                    .animation(pressAnimation, value: mute)
             }
             .buttonStyle(BrowserSidebarWidgetQuietControlStyle())
-            .accessibilityLabel(session.isMuted ? "Unmute" : "Mute")
-            .accessibilityValue(session.isMuted ? Text("Muted") : Text("Unmuted"))
-            .help(session.isMuted ? "Unmute" : "Mute")
+            .accessibilityLabel(Text(mute.accessibilityLabel))
+            .accessibilityValue(mute == .unmute ? Text("Muted") : Text("Unmuted"))
+            .help(Text(mute.help))
         }
     }
 
     @ViewBuilder
     private var playbackButton: some View {
-        let isPlaying =
-            session.playbackState == .playing
-            && instance.availableActions.contains(.pause)
-        let action: BrowserSidebarWidgetAction = isPlaying ? .pause : .play
-        if instance.availableActions.contains(action) {
+        if let action = media.playback {
             Button {
-                perform(action, instance.id)
+                source.perform(action, on: card)
             } label: {
-                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                Image(systemName: action.symbol)
                     .font(.headline)
                     .foregroundStyle(.primary)
                     .contentTransition(.symbolEffect(.replace))
@@ -267,7 +242,7 @@ struct BrowserNowPlayingSidebarWidget: View {
                         height: BrowserSidebarWidgetDeckStyle.focalControlDiameter
                     )
                     .contentShape(.circle)
-                    .animation(pressAnimation, value: isPlaying)
+                    .animation(pressAnimation, value: action)
             }
             // A fill rather than material, which disappears on the card's
             // own material.
@@ -281,27 +256,20 @@ struct BrowserNowPlayingSidebarWidget: View {
                 height: BrowserSidebarWidgetDeckStyle.quietControlHitTarget
             )
             .contentShape(.circle)
-            .accessibilityLabel(isPlaying ? "Pause" : "Play")
-            .help(isPlaying ? "Pause" : "Play")
+            .accessibilityLabel(Text(action.accessibilityLabel))
+            .help(Text(action.help))
         }
     }
 
-    @ViewBuilder
-    private func transportButton(
-        _ action: BrowserSidebarWidgetAction,
-        symbol: String,
-        label: LocalizedStringKey
-    ) -> some View {
-        if instance.availableActions.contains(action) {
-            Button {
-                perform(action, instance.id)
-            } label: {
-                Image(systemName: symbol)
-            }
-            .buttonStyle(BrowserSidebarWidgetQuietControlStyle())
-            .accessibilityLabel(label)
-            .help(label)
+    private func transportButton(_ action: SidebarWidgetAction) -> some View {
+        Button {
+            source.perform(action, on: card)
+        } label: {
+            Image(systemName: action.symbol)
         }
+        .buttonStyle(BrowserSidebarWidgetQuietControlStyle())
+        .accessibilityLabel(Text(action.accessibilityLabel))
+        .help(Text(action.help))
     }
 
     private var pressAnimation: Animation? {

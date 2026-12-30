@@ -7,8 +7,7 @@ extension PageExported {
             continuation.resume(returning: document)
         } else {
             let failure = self.failure ?? PageExportFailure.failed
-            continuation.resume(
-                throwing: BrowserPageExportError.renderingFailed(String(localized: failure.message)))
+            continuation.resume(throwing: BrowserPageExportError(message: failure.message))
         }
     }
 }

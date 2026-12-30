@@ -2,8 +2,11 @@ using System.Text.Json.Nodes;
 
 using CrestCore.Application;
 using CrestCore.Contracts;
+using CrestCore.Domain;
 
 using Xunit;
+
+using static CrestCore.Tests.SessionFixtures;
 
 namespace CrestCore.Tests;
 
@@ -11,7 +14,7 @@ namespace CrestCore.Tests;
 /// changes that take it from the state before, derived by comparing the two,
 /// so a reader that applies them by the rules each change documents holds the
 /// core's state, and applying a batch twice changes nothing.
-public sealed partial class BrowserContractsTests {
+public sealed class SessionChangesTests {
     /// Applies the session changes of one workspace the way a platform's read
     /// model does, by the rules each change record documents.
     private sealed class SessionReader(Guid workspace, SessionState opened) {
@@ -40,9 +43,9 @@ public sealed partial class BrowserContractsTests {
                     foreach (var space in opened.Session.Spaces) sidebars[space.Id] = Keyed(space.Sidebar.Lists);
                     break;
                 case SpacesChanged spaces when spaces.WorkspaceId == workspace:
-                    var kept = State.Spaces.Where(space => !spaces.Removed.Contains(space.Id)).ToList();
-                    foreach (var added in spaces.Added) Upsert(kept, added, space => space.Id);
-                    State = State with { Spaces = Ordered(kept, spaces.Order, space => space.Id) };
+                    var leaving = spaces.Removed.Concat(spaces.Added.Select(space => space.Id)).ToHashSet();
+                    List<SpaceState> placed = [.. State.Spaces.Where(space => !leaving.Contains(space.Id)), .. spaces.Added];
+                    State = State with { Spaces = Ordered(placed, spaces.Order, space => space.Id) };
                     foreach (var id in spaces.Removed) sidebars.Remove(id);
                     foreach (var added in spaces.Added) sidebars[added.Id] = Keyed(added.Sidebar.Lists);
                     break;
@@ -138,10 +141,6 @@ public sealed partial class BrowserContractsTests {
         }
     }
 
-    /// The maximal stored-session fixture.
-    private static JsonNode MaximalDocument() => JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Session",
-        "Fixtures", "maximal-session.json")))!;
-
     /// Every command the recorded script runs, from the windows it names,
     /// reaches a reader that started from the opened workspace as changes
     /// that reproduce the core's state after each commit; applying each batch
@@ -206,6 +205,32 @@ public sealed partial class BrowserContractsTests {
         }, published);
     }
 
+    /// A Space sent again whole beside a new one goes after the Spaces that
+    /// stay, before the new one, when the batch is applied again too.
+    [Fact]
+    public void ASpaceSentAgainBesideANewOneKeepsItsPlaceWhenTheBatchRepeats() {
+        SpaceState Space(int number) => SpaceTemplate.For(privateBrowsing: false)
+            .Make(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid, number, DateTimeOffset.UnixEpoch);
+        var (first, second, third) = (Space(1), Space(2), Space(3));
+        var session = new SessionState([first, second, third], DefaultSpaceId: null, DisposableSeedMarker: null, SpaceDeletions: [],
+            AppPreferences: null);
+        var workspace = Guid.NewGuid();
+        var resent = second with { Membership = new(PrimaryId: null, SharedProfileId: null, DateTimeOffset.UnixEpoch) };
+        var next = session with { Spaces = [first, third, resent, Space(4)] };
+
+        var changes = SessionChanges.Publish(workspace, session, next);
+
+        Assert.Equal([typeof(SpacesChanged), typeof(SpaceGroupsChanged)], changes.Select(published => published.GetType()));
+        var change = (SpacesChanged)changes[0];
+        Assert.Equal([second.Id], change.Removed);
+        Assert.Null(change.Order);
+        var reader = new SessionReader(workspace, session);
+        reader.Apply(changes);
+        Assert.Equal(next, reader.State);
+        reader.Apply(changes);
+        Assert.Equal(next, reader.State);
+    }
+
     /// A tab a window opens outside an intent the app runs, as a session's own
     /// work does: its changes wait in the pending batch, and the next intent
     /// answers them before its own, so a reader shows the new tab before the
@@ -224,7 +249,7 @@ public sealed partial class BrowserContractsTests {
             RestoresTabs: true));
         var opened = Guid.NewGuid();
         authority.Handle(new OpenTab(workspace, window, space.Id, opened, new TabContent("https://opened.example/", null, "Opened"),
-            TabPlacement.Current, AfterTabId: null, Shows: true), DateTimeOffset.UtcNow, new TestIds());
+            TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside), DateTimeOffset.UtcNow, new TestIds());
 
         var answered = app.Send(new ShowTab(window, space.Id, space.Tabs[0].Id));
 

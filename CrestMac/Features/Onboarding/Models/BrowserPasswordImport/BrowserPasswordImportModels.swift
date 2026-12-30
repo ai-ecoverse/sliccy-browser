@@ -11,7 +11,6 @@ struct BrowserImportedPassword:
     CustomStringConvertible,
     CustomDebugStringConvertible
 {
-    let sourceApplication: ImportSource
     let sourceProfileID: String
     let sourceProfileName: String
     let origin: CredentialOrigin
@@ -26,8 +25,6 @@ struct BrowserImportedPassword:
 }
 
 struct BrowserPasswordImportCandidate: Sendable {
-    let sourceApplication: ImportSource
-    let sourceProfileID: String
     let sourceProfileName: String
     let origin: CredentialOrigin
 }

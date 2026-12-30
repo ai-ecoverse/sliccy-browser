@@ -5,7 +5,7 @@ namespace CrestCore.Contracts;
 /// The tabs a swipe reaches either way from the tab a window shows, without
 /// leaving the Space it shows: card by card through a split, then on to the
 /// nearest card of the next stop of its sidebar, and nothing past either end
-/// (see `SidebarOutline.Swipe`). Both are null when the window shows no tab.
+/// (see `SidebarStops.Swipe`). Both are null when the window shows no tab.
 public sealed record SwipeNeighbors(Guid WindowId) : Query<SwipeNeighborTabs> {
     #region Actions - Answering
 
@@ -20,7 +20,8 @@ public sealed record SwipeNeighbors(Guid WindowId) : Query<SwipeNeighborTabs> {
             shown = window.Tab(spaceId);
         }
         if (Device.Available(session, spaceId) is not { } space || shown is not { } tabId) return new(PreviousTabId: null, NextTabId: null);
-        return new(space.Swipe(tabId, AdjacentDirection.Previous), space.Swipe(tabId, AdjacentDirection.Next));
+        var stops = app.Device.Drawn(space).Stops();
+        return new(stops.Swipe(tabId, AdjacentDirection.Previous), stops.Swipe(tabId, AdjacentDirection.Next));
     }
 
     #endregion

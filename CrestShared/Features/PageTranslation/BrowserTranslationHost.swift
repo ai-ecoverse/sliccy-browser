@@ -65,9 +65,7 @@ struct BrowserTranslationHost: ViewModifier {
                 guard isActive, translation.isOffered, scenePhase == .active else { return }
                 await translation.refreshInstalledLanguages(force: true)
             }
-            .translationTask(configuration) { session in
-                await translation.run(using: session, configuration: configuration)
-            }
+            .translationHost(translation, configuration: configuration)
             .onChange(of: offersTranslation) {
                 translation.updatePreferences(
                     automaticallyTranslates: automaticallyTranslates, offersTranslation: offersTranslation,
@@ -101,7 +99,7 @@ private struct BrowserTranslationInformation: View {
                     Text(
                         "Automatically Translate is off by default. Choose which languages to translate and their destination languages in Settings → General → Page Translation. Only enabled language mappings with downloaded languages translate automatically. Automatic translation never opens a translation bar or asks to download languages. Open the translation controls to check status or download missing languages. Turn off Offer to Translate to stop automatic offers. Show Original keeps that page in its original language until you navigate or reload."
                     )
-                    #if os(iOS)
+                    #if os(iOS) || os(visionOS)
                         Text(
                             "Tap the address bar’s translation button for options, or touch and hold it to translate immediately."
                         )
@@ -134,5 +132,20 @@ private struct BrowserTranslationInformation: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .crestSheetSize(minWidth: 460, idealWidth: 460, minHeight: 440, idealHeight: 440)
+    }
+}
+
+extension View {
+    /// Runs the page's translation in Apple's session; visionOS has none.
+    fileprivate func translationHost(
+        _ translation: BrowserPageTranslation, configuration: TranslationSession.Configuration?
+    ) -> some View {
+        #if os(visionOS)
+            self
+        #else
+            translationTask(configuration) { session in
+                await translation.run(using: session, configuration: configuration)
+            }
+        #endif
     }
 }

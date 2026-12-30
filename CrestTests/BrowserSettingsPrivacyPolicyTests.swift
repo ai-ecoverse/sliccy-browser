@@ -13,7 +13,7 @@ final class BrowserSettingsPrivacyPolicyTests: XCTestCase {
             credentialVault: InMemoryCredentialVault()
         )
         let url = try XCTUnwrap(URL(string: "https://accounts.example.com/sign-in"))
-        _ = try await browser.saveCredential(
+        _ = try await browser.passwords.saveCredential(
             username: "private-user",
             password: "private-secret",
             for: url,

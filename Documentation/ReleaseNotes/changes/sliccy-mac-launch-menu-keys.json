@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-mac-launch-menu-keys",
+      "category": "fixed",
+      "message": "The iPad app opens on a Mac with Apple silicon, and a keyboard shortcut that matches one of the system's no longer stops it from opening or empties a menu",
+      "platforms": ["ios"]
+    }
+  ]
+}

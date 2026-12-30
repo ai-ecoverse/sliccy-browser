@@ -7,14 +7,10 @@ namespace CrestCore.Contracts;
 /// turned themselves, whatever level came before; choosing the level in force
 /// again restores its lists. Off blocks nothing and leaves the lists as they
 /// are.
-public sealed record SetContentBlockingLevel(ContentBlockingLevel Level) : Intent {
+public sealed record SetContentBlockingLevel(ContentBlockingLevel Level) : FilterSubscriptionIntent {
     #region Actions - Content blocking
 
-    internal override IReadOnlyList<Change> Route(CrestApp app) => app.ChangeFilters(() => {
-        if (!app.Device.SetContentBlockingLevel(Level)) return false;
-        app.Filters.SubscriptionsChanged();
-        return true;
-    });
+    internal override bool Apply(Device device) => device.SetContentBlockingLevel(Level);
 
     #endregion
 }

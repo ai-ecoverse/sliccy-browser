@@ -1,0 +1,28 @@
+{
+  "release": {
+    "summary": "Crest 0.13.8 fixes Open in app buttons on Chromium pages, which did nothing in Quick Windows and on some sites, keeps a site set to Block from opening other apps, and brings back sideways swipes over the sidebar's tabs and typing into a Quick Window opened from another app.",
+    "fixed": [
+      {
+        "text": "Links on Chromium pages that open another app work in Quick Windows again, asking first unless you allowed the site, instead of doing nothing.",
+        "platforms": ["mac"]
+      },
+      {
+        "text": "Chromium pages can open apps whose links carry a whole web address, as some sites' Open in app buttons do, instead of doing nothing.",
+        "platforms": ["mac"]
+      },
+      {
+        "text": "On Chromium, an Open in app button in a tab that opens its link in a new window asks to open the app, or opens it as you chose for the site, instead of leaving a blank tab.",
+        "platforms": ["mac"]
+      },
+      "A site set to Block for External Apps in Site Controls stays blocked, even for apps you allowed it to open before, and Site Controls names the apps a site may open without asking or may never open.",
+      {
+        "text": "Swiping sideways with two fingers over the sidebar's tabs switches Spaces again on a Magic Trackpad or Magic Mouse.",
+        "platforms": ["mac"]
+      },
+      {
+        "text": "What you type right after opening a Quick Window with its shortcut from another app goes into its address field again.",
+        "platforms": ["mac"]
+      }
+    ]
+  }
+}

@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record ResetSiteControlTopActions : DevicePreferenceIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) => device.ResetSiteControlTopActions(turn.Changes);
+    internal override void Apply(Device device, CoreTurn turn) => device.ResetSiteControlTopActions(turn.Changes);
 
     #endregion
 }

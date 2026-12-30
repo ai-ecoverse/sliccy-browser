@@ -1,0 +1,60 @@
+{
+  "entries": [
+    {
+      "id": "layout-chips-match-the-sidebar",
+      "category": "fixed",
+      "message": "Folders and tabs look and work the same wherever they stand: a tab strip or an icon rail keeps folder emoji and colors, the names you gave tabs, dimmed tabs and the tab count setting, and its menus rename and restyle folders, tabs and splits.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-pieces-share-rows",
+      "category": "fixed",
+      "message": "In Customize Layout, a piece narrower than its sidebar keeps the width you gave it and goes where you drop it: left, center, right, or beside another piece, buttons included. Making a piece narrower leaves the freed space empty until you fill it.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-top-bar-hides",
+      "category": "fixed",
+      "message": "Hide Until Pointed At works for a top bar that holds the window’s buttons, as the tab strip’s does. A sidebar that slides out keeps the window’s buttons clear of a top bar that is out with it.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "customize-layout-without-a-window",
+      "category": "fixed",
+      "message": "View › Layout › Customize Layout is available even when another Crest window is in front.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "address-field-start-buttons-on-hover",
+      "category": "fixed",
+      "message": "Buttons that show on hover at the start of the address field move the address over instead of covering it.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "layout-hides-the-space-title",
+      "category": "new",
+      "message": "With a Space Selector in your layout, Open Tabs can hide the Space’s title: pick Open Tabs in Customize Layout and turn on Hide Space Title. Saved tabs stay open while it’s hidden.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "customize-layout-from-empty-chrome",
+      "category": "new",
+      "message": "Right-click an empty part of the sidebar, a bar or the window’s frame to open Customize Layout.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

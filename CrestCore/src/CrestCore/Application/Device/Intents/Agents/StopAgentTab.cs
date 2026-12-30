@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record StopAgentTab(Guid TabId) : AgentIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseAgentSessions(turn.Changes, sessions => sessions.Stop(TabId));
 
     #endregion

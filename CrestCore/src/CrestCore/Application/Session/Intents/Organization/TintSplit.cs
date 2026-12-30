@@ -7,8 +7,8 @@ public sealed record TintSplit(Guid WorkspaceId, Guid SpaceId, Guid GroupId, Bra
     #region Actions - Session
 
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) =>
-        workspace.Identifying(turn.Basis, SpaceId, GroupId, turn.Now, group => group with { Tint = Tint },
-            (group, changedAt) => group with { TintModifiedAt = changedAt });
+        workspace.Identifying(turn.Basis, SpaceId, GroupId, turn.Now, SplitChoice.Tint,
+            group => group with { Tint = Tint });
 
     #endregion
 }

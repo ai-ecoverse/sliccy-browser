@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-about-name",
+      "category": "fixed",
+      "message": "Sliccy Browser's About page, print jobs and sign-in prompts name the app Sliccy Browser instead of Crest",
+      "platforms": ["ios"]
+    }
+  ]
+}

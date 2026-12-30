@@ -10,6 +10,7 @@ struct BrowserAgentFailure: Error, Sendable {
     static let declined = Self("The person didn’t allow this agent to use Crest.")
     static let historyKept = Self("The person kept this history.")
     static let windowDeclined = Self("The person didn’t let this agent open a window.")
+    static let commandDeclined = Self("The person didn’t let this agent use that command.")
     static let busy = Self("Crest is already asking the person about agents. Try again shortly.")
     static let noWindow = Self(
         "Crest could not open a browser window.")
@@ -43,6 +44,10 @@ struct BrowserAgentFailure: Error, Sendable {
 
     static func unknownTool(_ name: String) -> Self {
         Self("Crest has no tool named \(name).")
+    }
+
+    static func unknownCommand(_ name: String) -> Self {
+        Self("Crest has no command \(name) an agent may run. Use a name from list_commands.")
     }
 
     static func invalidArguments(_ detail: String) -> Self {

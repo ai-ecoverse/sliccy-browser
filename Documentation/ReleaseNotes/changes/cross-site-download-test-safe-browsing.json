@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "cross-site-download-test-safe-browsing",
+      "category": "internal",
+      "message": "The test of a download from another site no longer waits for WebKit's Safe Browsing check, and runs in this fork's CI again.",
+      "platforms": ["ios"]
+    }
+  ]
+}

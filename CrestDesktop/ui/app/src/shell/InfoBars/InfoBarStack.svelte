@@ -1,6 +1,7 @@
 <script lang="ts">
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { InfoBarStackModel } from "./InfoBarStackModel.svelte";
     import type { WindowInfoBars } from "./WindowInfoBars.svelte";
@@ -38,9 +39,9 @@
                     <button
                         type="button"
                         class="glyph-button"
-                        title={model.minimizeHint}
                         aria-label={model.minimizeLabel}
                         onclick={() => model.minimize(bar)}
+                        {@attach CommandTooltip.of(() => ({ title: model.minimizeHint }))}
                     >
                         <SymbolIcon name="chevron.up" size={glyphs.compactControl.size} strokeWidth={2} />
                     </button>
@@ -86,7 +87,7 @@
         box-sizing: border-box;
         padding: var(--crest-layout-info-bar-block-padding) var(--crest-layout-feedback-inline-padding);
         border-radius: var(--crest-radius-card);
-        border: 0.5px solid var(--flyout-edge);
+        border: 0.5px solid var(--prompt-border);
         background: var(--prompt-surface);
         box-shadow: var(--crest-elevation-panel);
         color: var(--prompt-ink);

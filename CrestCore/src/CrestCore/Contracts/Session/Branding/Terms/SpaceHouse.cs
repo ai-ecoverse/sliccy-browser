@@ -133,6 +133,18 @@ public sealed class SpaceHouse {
         Arms(CrestBackplate.Seal, CrestSymbol.Raven, CrestTrim.DoubleRing, edgeWidth: 0.45, trimWeight: 0.9, depth: CrestDepth.None),
         texture: 0.3));
 
+    /// Sliccy Browser's own look, the Ice Cream Parlor, which a first Space
+    /// wears: a soft-serve cone on a round strawberry scoop, over SLICC's ink
+    /// running down into a deep berry, with mint for the Space's controls.
+    /// It is no house: the houses and their tinctures are closed sets the
+    /// Mac's colour goldens are worked out for, so it is built from its
+    /// colors alone, and a Space keeps it until another look is chosen.
+    public static readonly SpaceBranding Parlor = HouseLook(
+        background: [new BrandColor(0.102, 0.102, 0.102), new BrandColor(0.478, 0.169, 0.302)],
+        accent: [new BrandColor(0.200, 0.902, 0.627)], pattern: new BrandColor(0.949, 0.541, 0.667),
+        Simple(CrestBackplate.Circle, CrestSymbol.BrightStar) with { Charge = new(CrestChargeKind.Emoji, Text: "🍦") },
+        backgroundAngle: CrestWashAngle);
+
     public static IReadOnlyList<SpaceHouse> All { get; } =
         [Crest, Moon, Summit, Lens, Spark, Grove, Winter, Lion, Storm, Dragon, Meadow, Iron, River, Sun, Vigil];
 
@@ -178,7 +190,7 @@ public sealed class SpaceHouse {
 
     #region Actions - Starting
 
-    /// Whether `branding` still wears this house's look unchanged, as the Mac's `SpaceHouse.isWorn(by:)`.
+    /// Whether `branding` still wears this house's look unchanged.
     internal bool IsWorn(SpaceBranding branding) {
         ArgumentNullException.ThrowIfNull(branding);
         var crest = branding.Crest with { StartingPresetId = null };
@@ -189,6 +201,16 @@ public sealed class SpaceHouse {
             && branding.ThemeMode == Look.ThemeMode
             && (Look.ThemeMode == SpaceThemeMode.Gradient || branding.BannerPattern == Look.BannerPattern)
             && crest == Look.Crest;
+    }
+
+    /// The house's arms as `branding` would wear them for its icon, and whether it draws those arms now,
+    /// wherever they started.
+    internal StarterCrestTile StarterCrest(SpaceBranding branding) {
+        var edit = new HouseCrestEdit(this);
+        var wearing = edit.Apply(branding);
+        bool isWorn = branding.IconStyle == SpaceIconStyle.LayeredCrest
+            && branding.Crest with { StartingPresetId = null } == wearing.Crest with { StartingPresetId = null };
+        return new(this, edit, wearing.Painted(), isWorn);
     }
 
     /// `branding` starting over from the house as a template, a full
@@ -249,8 +271,14 @@ public sealed class SpaceHouse {
     /// first color running on into the rest along a line toward its angle,
     /// or that one color alone.
     private static SpaceBranding HouseLook(Tincture[] background, Tincture[] accent, Tincture pattern, SpaceCrest arms,
+        double backgroundAngle = DownAngle, double accentAngle = DownAngle, double texture = 0) =>
+        HouseLook([.. background.Select(tincture => tincture.Color)], [.. accent.Select(tincture => tincture.Color)], pattern.Color,
+            arms, backgroundAngle, accentAngle, texture);
+
+    /// The same look from the colors themselves.
+    private static SpaceBranding HouseLook(BrandColor[] background, BrandColor[] accent, BrandColor pattern, SpaceCrest arms,
         double backgroundAngle = DownAngle, double accentAngle = DownAngle, double texture = 0) {
-        SpaceBranding look = new(new([background[0].Color, accent[0].Color, pattern.Color]), SpaceBannerPattern.Solid, BannerStrength: 1,
+        SpaceBranding look = new(new([background[0], accent[0], pattern]), SpaceBannerPattern.Solid, BannerStrength: 1,
             ReadabilityFade: 0.45, KeepsControlsReadable: true, SpaceThemeMode.Banner, GradientAngle: 0, TextureStrength: texture,
             SpaceIconStyle.LayeredCrest, SymbolColor: null, arms, CrestVocabulary.Studio.Version, FolderColorIntensity: 0,
             SpaceTextColorMode.Automatic, HasCustomAppearance: false,
@@ -263,8 +291,8 @@ public sealed class SpaceHouse {
 
     /// The gradient a well of `colors` runs on into after its first, along a
     /// line toward `angle`, or plain for a well of one color.
-    private static BrandGradient Run(Tincture[] colors, double angle) => colors.Length < 2 ? BrandGradient.Plain
-        : new(new([.. colors.Skip(1).Select(tincture => tincture.Color)]), Kind: null, angle);
+    private static BrandGradient Run(BrandColor[] colors, double angle) => colors.Length < 2 ? BrandGradient.Plain
+        : new(new([.. colors.Skip(1)]), Kind: null, angle);
 
     /// The gradients the wells run on into, by slot, with none after the last
     /// that runs on, or null when every well is one color.

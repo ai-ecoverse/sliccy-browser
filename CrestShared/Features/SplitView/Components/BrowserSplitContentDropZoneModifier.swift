@@ -34,16 +34,16 @@ struct BrowserSplitContentDropZoneModifier: ViewModifier {
                 register()
             }
             .onDisappear {
-                state.removeZone(for: identity)
+                state.geometry.removeZone(for: identity)
             }
     }
 
     private func register() {
         guard let assignment, !frame.isEmpty else {
-            state.removeZone(for: identity)
+            state.geometry.removeZone(for: identity)
             return
         }
-        state.register(
+        state.geometry.register(
             zone: BrowserSidebarReorderZone(
                 target: .splitContent(assignment),
                 frame: frame

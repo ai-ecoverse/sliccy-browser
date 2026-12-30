@@ -5,6 +5,9 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// Agent preferences are device state: off until the person turns them on,
@@ -12,8 +15,8 @@ namespace CrestCore.Tests;
 /// memory only. An agent reaches only the Spaces the person allowed of their
 /// own session, never a private window's, one being deleted, a locked Space's
 /// tabs or Crest's own views, and lets go of any tab it may no longer use.
-public sealed partial class BrowserContractsTests {
-    private static readonly AgentIdentity Claude = new("Q6L2SF6YDW", "com.anthropic.claude-code", null, null);
+public sealed class AgentTests {
+    internal static readonly AgentIdentity Claude = new("Q6L2SF6YDW", "com.anthropic.claude-code", null, null);
 
     private static AgentPreferences AgentPreferencesIn(IReadOnlyList<Change> changes) =>
         Assert.Single(changes.OfType<AgentPreferencesChanged>()).Preferences;
@@ -47,7 +50,7 @@ public sealed partial class BrowserContractsTests {
                 app.Send(new BeginAgentSession(Guid.NewGuid(), Claude, "claude"))).Rejection);
             session = ConnectClaude(app, space);
             chosen = AgentPreferencesIn(app.Send(new SetAgentScripts(true)));
-            Assert.Equal(new AgentPreferences(true, true, [space], [new ApprovedAgent(Claude, "claude")]), chosen);
+            Assert.Equal(new AgentPreferences(true, true, [space], [new ApprovedAgent(Claude, "claude")], []), chosen);
             Assert.Equal([space], app.Query(new AgentReach(session)).Spaces.Select(reached => reached.SpaceId));
 
             // An identity must name a program, by its signature or its path.
@@ -78,6 +81,84 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(chosen with { IsOn = false, Agents = [] }, third.Query(new GetAgentPreferences()));
     }
 
+    /// Automations, such as shortcuts, reach the person's own Spaces whatever
+    /// agents reach, on the Mac, iPhone and iPad. A tool its page says only reads, and any tool of a pinned
+    /// tab while it shows its own site, runs unasked; any other tool asks once
+    /// for its site, which the device keeps until the person forgets it.
+    [Fact]
+    public void AnAutomationRunsReadOnlyAndPinnedSiteToolsUnaskedAndAsksOnceForAnyOther() {
+        using var directory = new StorageDirectory();
+        var allowed = new AutomationTool(new SiteOrigin("https", "shop.example", 443), "add_to_cart");
+        {
+            var (app, workspace, spaces) = DeviceApp(directory);
+            using var disposal = app;
+            var space = SpaceId(spaces[0]!);
+            var window = Guid.NewGuid();
+            app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
+            var (pinned, open, settings) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+            app.Send(new OpenTab(workspace, window, space, pinned, new TabContent("https://mail.example/inbox", null, "Mail"),
+                TabPlacement.Pinned, null, Shows: false, TabOpening.Beside));
+            app.Send(new OpenTab(workspace, window, space, open, new TabContent("https://shop.example/", null, "Shop"),
+                TabPlacement.Current, null, Shows: false, TabOpening.Beside));
+            app.Send(new OpenTab(workspace, window, space, settings, new TabContent(null, NativeView.Settings, null),
+                TabPlacement.Current, null, Shows: false, TabOpening.Beside));
+
+            // Automations show the person's own Spaces, never a private window's.
+            var privateWorkspace = TestWorkspaces.Opened(app.Send(new OpenWorkspace(WorkspaceKind.Private, null)));
+            var privateSpace = app.Workspace(privateWorkspace).Current.Spaces[0].Id;
+            var shown = app.Query(new AutomationSpaces()).Spaces;
+            Assert.Contains(new AutomationSpace(space, app.Workspace(workspace).Current.Spaces[0].Settings.Name, IsLocked: false), shown);
+            Assert.DoesNotContain(shown, candidate => candidate.SpaceId == privateSpace);
+
+            // Agents stay off, yet automations reach the tabs, never Crest's own views.
+            var tabs = app.Query(new AutomationTabs()).Tabs;
+            Assert.Contains(tabs, tab => tab.TabId == pinned && tab.Placement == TabPlacement.Pinned && tab.SpaceId == space);
+            Assert.Contains(tabs, tab => tab.TabId == open);
+            Assert.DoesNotContain(tabs, tab => tab.TabId == settings);
+            foreach (var unavailable in new[] { settings, Guid.NewGuid() })
+                Assert.Equal(new AutomationTabUnavailable(unavailable), Assert.Throws<Rejected>(() =>
+                    app.Query(new AutomationToolConsent(unavailable, "https://shop.example/", "add_to_cart", IsReadOnly: true))).Rejection);
+
+            bool AsksFirst(Guid tab, string address, string tool, bool isReadOnly) =>
+                app.Query(new AutomationToolConsent(tab, address, tool, isReadOnly)).AsksFirst;
+            Assert.False(AsksFirst(pinned, "https://mail.example/thread/7", "send_mail", isReadOnly: false));
+            // A pinned tab that wandered to another site is trusted no more than any other tab there.
+            Assert.True(AsksFirst(pinned, "https://elsewhere.example/", "send_mail", isReadOnly: false));
+            Assert.False(AsksFirst(open, "https://shop.example/", "search", isReadOnly: true));
+            var access = app.Query(new AutomationToolConsent(open, "https://shop.example/cart", "add_to_cart", IsReadOnly: false));
+            Assert.Equal(new AutomationToolAccess(allowed, AsksFirst: true), access);
+            Assert.Equal([allowed], AgentPreferencesIn(app.Send(new AllowAutomationTool(access.Tool))).AutomationTools);
+            Assert.False(AsksFirst(open, "https://shop.example/", "add_to_cart", isReadOnly: false));
+            // The answer holds for its site and tool alone.
+            Assert.True(AsksFirst(open, "https://shop.example/", "checkout", isReadOnly: false));
+            Assert.True(AsksFirst(open, "https://shop.example:8443/", "add_to_cart", isReadOnly: false));
+
+            // Only a tool a secure page could offer is kept.
+            foreach (var invalid in new[] { allowed with { Origin = new("http", "shop.example", 80) }, allowed with { Name = "add to cart" },
+                allowed with { Name = new string('a', AutomationTool.MaximumName + 1) } })
+                Assert.IsType<InvalidAutomationTool>(Assert.Throws<Rejected>(() => app.Send(new AllowAutomationTool(invalid))).Rejection);
+            Assert.IsType<InvalidAutomationTool>(Assert.Throws<Rejected>(() =>
+                app.Query(new AutomationToolConsent(open, "about:blank", "add_to_cart", IsReadOnly: false))).Rejection);
+        }
+
+        var (relaunched, _, _) = DeviceApp(directory);
+        using var relaunchedDisposal = relaunched;
+        Assert.Equal([allowed], relaunched.Query(new GetAgentPreferences()).AutomationTools);
+        Assert.Empty(AgentPreferencesIn(relaunched.Send(new ForgetAutomationTool(allowed))).AutomationTools);
+
+        // iPhone and iPad offer automations though no agent uses them; Windows offers neither.
+        using var phoneDirectory = new StorageDirectory();
+        var (phone, _, _) = DeviceApp(phoneDirectory, platform: DevicePlatform.Mobile);
+        using (phone) Assert.Equal([allowed], AgentPreferencesIn(phone.Send(new AllowAutomationTool(allowed))).AutomationTools);
+        using var computerDirectory = new StorageDirectory();
+        var (computer, _, _) = DeviceApp(computerDirectory, platform: DevicePlatform.Windows);
+        using (computer) {
+            Assert.IsType<AutomationsUnavailable>(Assert.Throws<Rejected>(() => computer.Query(new AutomationTabs())).Rejection);
+            Assert.IsType<AutomationsUnavailable>(Assert.Throws<Rejected>(() => computer.Query(new AutomationSpaces())).Rejection);
+            Assert.IsType<AutomationsUnavailable>(Assert.Throws<Rejected>(() => computer.Send(new AllowAutomationTool(allowed))).Rejection);
+        }
+    }
+
     [Fact]
     public void AnAgentReachesOnlyAllowedSpacesOfThePersonsOwnSessionAndNeverCrestsOwnViews() {
         using var app = new CrestApp();
@@ -99,16 +180,16 @@ public sealed partial class BrowserContractsTests {
         app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
         var (page, blank, settings) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         app.Send(new OpenTab(workspace, window, first, page, new TabContent("https://example.com/", null, "Example"),
-            TabPlacement.Current, null, Shows: false));
+            TabPlacement.Current, null, Shows: false, TabOpening.Beside));
         app.Send(new OpenTab(workspace, window, first, blank, new TabContent("about:blank", null, null),
-            TabPlacement.Current, null, Shows: false));
+            TabPlacement.Current, null, Shows: false, TabOpening.Beside));
         app.Send(new OpenTab(workspace, window, first, settings, new TabContent(null, NativeView.Settings, null),
-            TabPlacement.Current, null, Shows: false));
+            TabPlacement.Current, null, Shows: false, TabOpening.Beside));
         var internals = new[] { "chrome://settings/", "chrome-extension://abcdefghijklmnop/options.html", "file:///etc/hosts" }
             .Select(address => {
                 var tab = Guid.NewGuid();
                 app.Send(new OpenTab(workspace, window, first, tab, new TabContent(address, null, null), TabPlacement.Current,
-                    null, Shows: false));
+                    null, Shows: false, TabOpening.Beside));
                 return tab;
             }).ToArray();
         var reached = Assert.Single(app.Query(new AgentReach(agent)).Spaces);
@@ -241,5 +322,60 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(new BrandColor(0.85, 0.47, 0.34), named.Color);
         Assert.Equal(new BrandColor(1, 0, 0), Assert.Single(AgentSessionsIn(app.Send(new IdentifyAgent(agent, null,
             new BrandColor(4, -1, 0))))).Color);
+    }
+
+    /// An agent runs a command only on a tab it uses, only when the command
+    /// is offered to agents, and only once the person agreed where it asks;
+    /// it hears why one would do nothing, and what a window shows stays.
+    [Fact]
+    public void AnAgentRunsOnlyOfferedCommandsOnATabItUsesAndNeverMovesWhatThePersonSees() {
+        using var app = new CrestApp();
+        var session = TwoSpaceSession();
+        var (first, second) = (SpaceId(session["spaces"]![0]!), SpaceId(session["spaces"]![1]!));
+        var workspace = TestWorkspaces.Open(app, session);
+        app.RegisterEngine(new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: true), _ => { });
+        var agent = ConnectClaude(app, first);
+        var window = Guid.NewGuid();
+        app.Send(new OpenWindow(window, workspace, Saved: false, null, second, [], RestoresTabs: true));
+        var tab = Guid.NewGuid();
+        app.Send(new OpenTab(workspace, window, first, tab, new TabContent("https://example.com/", null, "Example"),
+            TabPlacement.Current, null, Shows: false, TabOpening.Beside));
+        var context = new CommandContext(window, PageId: null, InterfaceLayoutDirection.LeftToRight);
+        SpaceState Held() => app.Workspace(workspace).Current.Spaces.Single(space => space.Id == first);
+        IReadOnlyList<Change> Run(BrowserCommand command, bool agreed = false) =>
+            app.Send(new PerformAgentCommand(agent, tab, command, context, agreed));
+        Rejection Refused(BrowserCommand command, bool agreed = false) => Assert.Throws<Rejected>(() => Run(command, agreed)).Rejection;
+
+        // A tab the agent hasn't claimed, though it reaches it, shows the
+        // person nothing of the agent yet.
+        Assert.Equal(new AgentTabUnavailable(tab), Refused(BrowserCommand.ToggleSelectedTabPinned));
+        app.Send(new ClaimAgentTab(agent, tab));
+
+        Assert.Equal(new AgentCommandUnavailable(BrowserCommand.OpenSettings), Refused(BrowserCommand.OpenSettings, agreed: true));
+        Assert.Equal(new AgentCommandNeedsPerson(BrowserCommand.ClearAllTabs), Refused(BrowserCommand.ClearAllTabs));
+        Assert.IsType<NothingToGoBackTo>(Refused(BrowserCommand.Back));
+
+        var listed = app.Query(new AgentCommands(agent, tab, context));
+        Assert.Equal(BrowserCommand.All.Where(command => command.Agents.IsOffered), listed.Select(entry => entry.Command));
+        Assert.Null(listed.Single(entry => entry.Command == BrowserCommand.ToggleSelectedTabPinned).Obstacle);
+        Assert.IsType<NothingToGoBackTo>(listed.Single(entry => entry.Command == BrowserCommand.Back).Obstacle);
+
+        // The window shows the other Space, so its own tab is never the one
+        // an agent's command acts on, and a copy opens behind.
+        Run(BrowserCommand.ToggleSelectedTabPinned);
+        Assert.True(Held().Tabs.Single(candidate => candidate.Id == tab).IsPinned);
+        int count = Held().Tabs.Count;
+        var changes = Run(BrowserCommand.DuplicateTab);
+        Assert.Equal(count + 1, Held().Tabs.Count);
+        Assert.DoesNotContain(changes.OfType<WindowChanged>(), change => change.Window.ShownSpaceId != second);
+
+        // With every window closed the agent's command still runs.
+        app.Send(new CloseWindow(window));
+        Run(BrowserCommand.ToggleSelectedTabPinned);
+        Assert.False(Held().Tabs.Single(candidate => candidate.Id == tab).IsPinned);
+        Assert.Contains(Run(BrowserCommand.NewWindow, agreed: true).OfType<PlatformActionRequested>(),
+            asked => asked is { WindowId: null, Action: OpenNormalWindow });
+        Run(BrowserCommand.ClearAllTabs, agreed: true);
+        Assert.Equal(new AgentTabUnavailable(tab), Refused(BrowserCommand.DuplicateTab));
     }
 }

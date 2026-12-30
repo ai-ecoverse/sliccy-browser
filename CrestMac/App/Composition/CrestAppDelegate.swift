@@ -15,7 +15,7 @@ final class CrestAppDelegate: NSObject, NSApplicationDelegate {
     /// Starts the launch before AppKit hands over the links and documents a
     /// launch was asked to open, so they land in the windows it restores.
     func applicationWillFinishLaunching(_ notification: Notification) {
-        shell.start { try BrowserMacApplication() }
+        shell.start(over: BrowserMacApplication.library()) { try BrowserMacApplication(opened: $0) }
     }
 
     /// AppKit restores no Crest window, so what it would keep is never read.

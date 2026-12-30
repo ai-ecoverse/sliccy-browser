@@ -15,7 +15,7 @@ public sealed record AdoptOpenWindows(IReadOnlyList<Guid> WindowIds) : WindowInt
     /// Seeds the windows to reopen from `WindowIds` once, saving them with the
     /// adoption's marker before returning. A device without a file, or one
     /// that adopted them before, changes nothing.
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         if (device.Storage is not { } target) return;
         DeviceRecords carried;
         lock (device.Gate) {

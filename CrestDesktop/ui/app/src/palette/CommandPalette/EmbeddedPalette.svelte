@@ -31,7 +31,7 @@
 </script>
 
 <div
-    class={["palette-card embedded", morph?.overlayPresent && "overlaid"]}
+    class={["palette-card embedded", { overlaid: morph?.overlayPresent, obscured }]}
     {@attach (element) => morph?.rememberStartPage(model.origin.tabId, element)}
     aria-hidden={obscured || undefined}
     inert={obscured}

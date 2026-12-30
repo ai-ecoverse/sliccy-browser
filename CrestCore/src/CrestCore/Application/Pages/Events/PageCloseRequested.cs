@@ -13,7 +13,7 @@ public sealed record PageCloseRequested(Guid PageId) : PageEvent(PageId) {
 
     /// A live page another page opened closes its owner; any other request
     /// changes nothing.
-    internal override void Apply(Pages pages, Page page, PageTurn turn) {
+    internal override void Apply(Pages pages, Page page, CoreTurn turn) {
         if (page.Phase == PagePhase.Live && page.OpenedByPage) pages.CloseOwner(page, turn);
     }
 

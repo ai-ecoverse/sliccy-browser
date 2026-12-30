@@ -108,9 +108,13 @@ export class PageAddressLoads extends EnginePresentationResponder {
         this.setLoading(report.pageId, report.isLoading);
     }
 
+    /**
+     * A commit can end a load but never starts one. A move within the document, by a # link or a script, reports its
+     * commit while the engine still counts as loading, and the load is over before the engine reports a change.
+     */
     public override pageNavigationCommitted(report: PageNavigationCommitted): void {
         const { pageId, isLoading } = report;
-        this.setLoading(pageId, isLoading);
+        if (!isLoading) this.setLoading(pageId, false);
         if (this.committed.has(pageId)) return;
         this.committed.add(pageId);
         // A committed empty page may never report contentful paint, as in BrowserPage.awaitFirstPaint.

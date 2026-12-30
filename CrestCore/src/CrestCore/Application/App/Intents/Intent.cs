@@ -7,9 +7,9 @@ namespace CrestCore.Contracts;
 public abstract record Intent {
     #region Abstract Methods
 
-    /// Runs the intent in `app` and answers the changes it published: most
-    /// in one of the app's turns, under its lock, and the cloud transport's on
-    /// their own.
+    /// Runs the intent in `app` and answers the changes it published. Most
+    /// run in one of the app's turns, as a `TurnIntent` does; the filter lists'
+    /// and the cloud transport's do their work before or without one.
     internal abstract IReadOnlyList<Change> Route(CrestApp app);
 
     #endregion

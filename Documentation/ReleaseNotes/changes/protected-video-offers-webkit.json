@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "protected-video-offers-webkit",
+      "category": "fixed",
+      "platforms": ["mac"],
+      "message": "Websites that ask about protected video no longer jump to WebKit and lose your sign-in. The page stays in Chromium, and Crest offers to open it in WebKit. If a website still opens in WebKit from before, remove its rule in Settings, under Engines."
+    }
+  ]
+}

@@ -6,15 +6,6 @@ using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
-#region Types
-
-/// What one device intent needs: where it publishes what it changed, the
-/// core's time and identity source, and the pages the windows host, which
-/// finishing setup hands the session it applies.
-internal sealed record DeviceTurn(ChangeFeed Changes, DateTimeOffset Now, IIdSource Ids, Pages Pages);
-
-#endregion
-
 /// This device's windows and what each shows. It is saved in the device store
 /// beside the session and never synced.
 ///
@@ -67,6 +58,10 @@ internal sealed partial class Device {
 
     /// The platform this device runs, whose rules memory pressure follows.
     internal DevicePlatform Platform => platform;
+
+    /// Whether this very device can show more than one window.
+    internal bool OpensSeveralWindows { get; init; } = true;
+
     /// The tabs an older release kept in the session, which a window without a
     /// record adopts during the launch that loaded them.
     private IReadOnlyDictionary<Guid, Guid> legacyTabs = new Dictionary<Guid, Guid>();
@@ -118,8 +113,10 @@ internal sealed partial class Device {
         agents = records.Agents;
         keptSetupDraft = platform.KeepsSetupDraft ? records.SetupDraft : null;
         setupCompleted = records.SetupCompleted;
-        reopeningPages = quitWhileReopening = records.ReopeningPages;
+        earlyEnds = previousEarlyEnds = records.EarlyEnds;
+        loadedTabs = records.LoadedTabs;
         launchedRelease = records.LaunchedRelease;
+        saidNotices.UnionWith(records.SaidNotices);
         adopted.UnionWith(records.Adopted);
         keptTabGroups.AddRange(records.TabGroups);
         paletteMemories = records.PaletteMemories.ToImmutableDictionary();
@@ -127,6 +124,9 @@ internal sealed partial class Device {
         RestoreContentBlocking(records);
         pages = records.Pages;
         appearance = records.Appearance;
+        keptLayout = records.Layout;
+        keptLayoutItems = records.LayoutItems;
+        keptBar = records.Bar;
         downloads.AddRange(records.Downloads);
         syncsWithICloud = records.SyncsWithICloud;
         chosenSiteControlTopActions = RestoredSiteControlTopActions(records.SiteControlTopActions, platform);
@@ -148,7 +148,7 @@ internal sealed partial class Device {
         }
         authority.AttachAccess(access);
         authority.AttachDevice(this, workspaceId);
-        announce(new WorkspaceOpened(workspaceId, authority.Kind, authority.Current));
+        announce(authority.Opened());
     }
 
     /// Attaches the persistent session the core loaded, which every saved
@@ -257,13 +257,15 @@ internal sealed partial class Device {
         ArgumentNullException.ThrowIfNull(previous);
         ArgumentNullException.ThrowIfNull(next);
         ArgumentNullException.ThrowIfNull(events);
-        var changes = new List<Change>(SessionChanges.Publish(workspaceId, previous, next));
+        var owner = Attached(workspaceId);
+        var changes = new List<Change>(owner?.Changes(previous, next) ?? SessionChanges.Publish(workspaceId, previous, next));
         changes.AddRange(events.Changes(workspaceId));
-        NativeSessionAuthority? owner;
         lock (gate) {
+            var drawn = Drawn(next);
             changes.AddRange(Changing(open.Values.Where(window => window.WorkspaceId == workspaceId), window => {
                 if (followUp is not null && window.Id == followUp.Window?.Id) window.Apply(followUp);
-                window.Repair(previous, next, platform.Tabs.KeepsSplitProportions);
+                window.Repair(previous, drawn);
+                foreach (var away in events.PutAways ?? []) window.PutAway(away.TabId);
                 if (followUp is not null)
                     foreach (var (_, spaceId, tabId) in followUp.Departed.Where(gone => gone.WindowId == window.Id))
                         window.Depart(spaceId, tabId);
@@ -274,7 +276,6 @@ internal sealed partial class Device {
                 FollowWalk(follow);
                 changes.AddRange(follow.Published);
             }
-            owner = workspaces.GetValueOrDefault(workspaceId);
         }
         foreach (var change in changes) announce(change);
         RememberPublished(workspaceId, previous, next);
@@ -293,6 +294,17 @@ internal sealed partial class Device {
             if (borrower.LostSource()) closeBorrower(borrowerId);
             else if (borrower.FollowOwner() is { } followed)
                 SessionPublished(borrowerId, followed.Previous, followed.Next, followUp: null, SessionTabEvents.None);
+        }
+    }
+
+    /// The grants changed: each workspace publishes which of its Spaces this
+    /// process may show now. Called with no lock held.
+    internal void AccessChanged() {
+        NativeSessionAuthority[] sessions;
+        lock (gate) sessions = [.. workspaces.Values];
+        foreach (var session in sessions) {
+            var current = session.Current;
+            foreach (var change in session.Changes(current, current)) announce(change);
         }
     }
 
@@ -332,7 +344,8 @@ internal sealed partial class Device {
     /// device last published for it, keeping a saved window's record current
     /// with what it chose to show. The caller holds the device lock.
     internal WindowChanged? Publishing(Window window, SessionState session) {
-        var state = window.State(session, workspaces.GetValueOrDefault(window.WorkspaceId)?.Kind.IsPrivate == true);
+        var state = window.State(Drawn(session), workspaces.GetValueOrDefault(window.WorkspaceId)?.Kind.IsPrivate == true,
+            held => new(held, PinCapacity(window, held)), fallsBack: !Platform.Tabs.OpensSpacesWithoutLoading);
         published.TryGetValue(window.Id, out var before);
         if (state == before) return null;
         published[window.Id] = state;
@@ -381,8 +394,10 @@ internal sealed partial class Device {
         PaletteMemories = paletteMemories,
         SearchCatalog = searchCatalog,
         Agents = agents,
-        ReopeningPages = reopeningPages,
+        EarlyEnds = earlyEnds,
+        LoadedTabs = loadedTabs,
         LaunchedRelease = launchedRelease,
+        SaidNotices = new HashSet<ToastNotice>(saidNotices),
         ContentBlockingLevel = contentBlocking.Level,
         FilterListChoices = contentBlocking.FilterListChoices,
         BlockingSites = contentBlocking.PersistentBlockingSites,
@@ -394,7 +409,11 @@ internal sealed partial class Device {
         SiteControlTopActions = chosenSiteControlTopActions?.Actions ?? [],
         SiteControlExtensionOrder = siteControlExtensionOrder.ExtensionIds,
         SiteZoom = [.. keptSiteZoom.Choices],
-        Appearance = appearance
+        Appearance = appearance,
+        Layout = keptLayout,
+        LayoutItems = keptLayoutItems,
+        Bar = keptBar,
+        WindowButtons = Platform.WindowButtons
     };
 
     #endregion

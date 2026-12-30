@@ -33,7 +33,7 @@ export class ChromeLook {
     // #region Static Variables
 
     private static readonly chrome =
-        ".title-bar, .sidebar-slot .address-area, .sidebar-slot .space-strip-utilities, .sidebar-slot .space-picker-overflow, .sidebar-slot .sidebar-toolbar";
+        ".title-bar, .bottom-bar, .sidebar-slot .layout-row, .sidebar-slot .address-area, .sidebar-slot .space-picker-overflow";
 
     /** The accent the window's chrome draws in, which the window sets for the Space its chrome wears. */
     private static readonly accentProperty = "--chrome-accent";

@@ -4,8 +4,8 @@ import Foundation
 
 /// What an installed release before the core's session file left behind, for
 /// the upgrade tests and the stored-session harness to carry. Such a release
-/// kept the session in the form the core's file still keeps it, so a staging
-/// file of the core's writes it.
+/// kept the session in one document, which the rows of a staging library of the
+/// core's still make.
 enum BrowserInstalledRelease {
     // MARK: - Types
 
@@ -29,16 +29,8 @@ enum BrowserInstalledRelease {
             let staging = try CrestCore(configuration: AppConfiguration(storageDirectory: directory.path))
             try staging.send(AdoptLegacySession(installed: .nothing, seed: seed))
         }
-        let parts = try BrowserStoredSessionHarness.parts(in: directory)
-        guard let core = parts["core"] else { throw BrowserStoredSessionHarness.HarnessError.missingPart("core") }
-        let prefix = "history."
-        return Parts(
-            core: core,
-            history: parts.compactMap { part, entries in
-                guard part.hasPrefix(prefix), let spaceID = UUID(uuidString: String(part.dropFirst(prefix.count)))
-                else { return nil }
-                return LegacyHistory(spaceID: spaceID, entries: entries)
-            })
+        let session = try BrowserStoredLibrary(directory: directory).session()
+        return Parts(core: session.core, history: session.history)
     }
 
     /// Writes the session a core opens from `seed` the way such a release

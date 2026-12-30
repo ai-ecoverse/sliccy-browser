@@ -12,7 +12,7 @@ public sealed record RememberPalettePick(PaletteOrigin Origin, string Text, Pale
     #region Actions - Remembering
 
     /// Checks the frozen window and Space, even when the host removed the tab or page.
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         device.PaletteSpace(Origin, allowsLocked: false);
         if (Destination.Kind == PaletteDestinationKind.Address && Destination != PaletteDestination.Address(Address))
             throw new Rejected(new PaletteSourceChanged(Origin.WindowId));

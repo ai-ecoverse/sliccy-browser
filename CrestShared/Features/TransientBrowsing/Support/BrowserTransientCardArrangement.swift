@@ -32,10 +32,11 @@ struct BrowserTransientCardArrangement: Hashable, Identifiable, Sendable {
     /// The room a pointer card keeps from the page it floats over.
     static let pointerMargin = CrestSpacing.extraExtraLarge
 
-    /// The shares of the room its controls and margins leave a pointer card
-    /// that a person can give it: from the share a Quick Window takes of its
-    /// own room up to all of it, which is where a card starts.
-    static let pointerCardShares: ClosedRange<Double> = Double(windowContentFraction)...1
+    /// The room a card keeps from chrome that may come out over it.
+    static let reservedMargin = CrestSpacing.medium
+
+    /// The room a card on a large touch screen keeps from the overlay's edges.
+    static let canvasMargin: CGFloat = 28
 
     /// A card beside a window's reserved leading chrome, filling the room
     /// there less a margin that keeps it floating, or the share of that room
@@ -64,8 +65,8 @@ struct BrowserTransientCardArrangement: Hashable, Identifiable, Sendable {
                 top: page.top + pointerMargin, leading: page.leading + pointerMargin,
                 bottom: page.bottom + pointerMargin, trailing: page.trailing + pointerMargin)
         },
-        cardCornerRadius: 15, cardBorderOpacity: 0.16, cardElevation: .floatingPage,
-        fadesScrim: true)
+        cardCornerRadius: CGFloat(DesignLayout.peekCardRadius.points), cardBorderOpacity: CrestOpacity.peekBorder,
+        cardElevation: .floatingPage, fadesScrim: true)
 
     /// A card filling a handheld screen's safe area, closed with the control
     /// bar beneath it or by tapping the ground its insets leave showing. The
@@ -100,17 +101,14 @@ struct BrowserTransientCardArrangement: Hashable, Identifiable, Sendable {
             )
         },
         insetsContent: { safeAreaInsets, _ in
-            BrowserTransientCardLayout.cardInsets(
-                safeAreaInsets: safeAreaInsets,
-                minimumHorizontal: 28,
-                minimumVertical: 28
-            )
+            // The open iPhone Duo's buttons stand in its side inset, so the
+            // card keeps its margin from them as well as from the sidebar.
+            EdgeInsets(
+                top: max(safeAreaInsets.top, canvasMargin), leading: safeAreaInsets.leading + canvasMargin,
+                bottom: max(safeAreaInsets.bottom, canvasMargin), trailing: safeAreaInsets.trailing + canvasMargin)
         },
-        cardCornerRadius: 15, cardBorderOpacity: 0.18, cardElevation: .floatingPage,
-        fadesScrim: false)
-
-    /// Every arrangement.
-    static let all: [BrowserTransientCardArrangement] = [pointer, sheet, canvas]
+        cardCornerRadius: CGFloat(DesignLayout.peekCardRadius.points), cardBorderOpacity: 0.18,
+        cardElevation: .floatingPage, fadesScrim: false)
 
     // MARK: - Variables
 
@@ -204,9 +202,14 @@ struct BrowserTransientCardArrangement: Hashable, Identifiable, Sendable {
     }
 
     /// The stack's insets in a container with `safeAreaInsets`, over a page
-    /// framed `pageInsets` in from it.
-    func contentInsets(safeAreaInsets: EdgeInsets, pageInsets: EdgeInsets) -> EdgeInsets {
-        insetsContent(safeAreaInsets, pageInsets)
+    /// framed `pageInsets` in from it, and clear of chrome that may come out
+    /// `reservedTopHeight` down it.
+    func contentInsets(
+        safeAreaInsets: EdgeInsets, pageInsets: EdgeInsets, reservedTopHeight: CGFloat
+    ) -> EdgeInsets {
+        var insets = insetsContent(safeAreaInsets, pageInsets)
+        if reservedTopHeight > 0 { insets.top = max(insets.top, reservedTopHeight + Self.reservedMargin) }
+        return insets
     }
 
     /// The size a pointer card or Quick Window takes of `containerSize`.

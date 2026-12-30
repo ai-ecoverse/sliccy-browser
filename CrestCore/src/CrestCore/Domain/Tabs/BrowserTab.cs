@@ -41,11 +41,13 @@ public sealed class BrowserTab {
 
     #region Actions - Persistence
 
-    /// A stored tab, with a blank rename read as no rename. A web page needs an
+    /// A stored tab, with a blank rename read as no rename. One whose rename
+    /// needs no repair keeps the `state` it was given. A web page needs an
     /// address and nothing else may have one, and a native view names its
     /// kind. Refused with `InvalidTabContent` otherwise.
     public static BrowserTab Restore(TabState state) {
-        var restored = state with { CustomTitle = string.IsNullOrWhiteSpace(state.CustomTitle) ? null : state.CustomTitle.Trim() };
+        var custom = string.IsNullOrWhiteSpace(state.CustomTitle) ? null : state.CustomTitle.Trim();
+        var restored = custom == state.CustomTitle ? state : state with { CustomTitle = custom };
         if (restored.NativeContent is { } native && (string.IsNullOrWhiteSpace(native.Kind) || restored.Url is not null))
             throw new Rejected(new InvalidTabContent(restored.Id));
         return new(restored);
@@ -76,13 +78,9 @@ public sealed class BrowserTab {
         if (leaves) State = State.KeepingSavedAppearance();
         if (url is not null) State = State with { NativeContent = null, Url = url };
         if (!string.IsNullOrEmpty(title)) State = State with { Title = title };
-        else if (arrives) State = State with { Title = State.SavedTitle ?? HostTitle(url!) };
+        else if (arrives) State = State with { Title = State.SavedTitle ?? new WebAddress(url!).HostTitle };
         return leaves;
     }
-
-    /// The name of a page that names itself nothing: its host.
-    private static string HostTitle(string url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var address) && address.Host.Length > 0 ? address.Host : url;
 
     /// A closed saved tab reopens at the address it was saved with, showing
     /// that page's title and favicon meanwhile where it knows them.
@@ -164,7 +162,11 @@ public sealed class BrowserTab {
 
     public void SetResidency(bool keepLoaded) => State = State with { KeepsPageLoaded = keepLoaded };
 
-    internal void SetSplit(Guid? id) => State = State with { SplitGroupId = id };
+    /// Puts the tab in the split `id`, or in none. The split it already has
+    /// changes nothing.
+    internal void SetSplit(Guid? id) {
+        if (id != SplitGroupId) State = State with { SplitGroupId = id };
+    }
 
     internal void MarkPosition(DateTimeOffset now) => State = State with { PositionModifiedAt = BrowserEditTimestamp.Normalize(now) };
 

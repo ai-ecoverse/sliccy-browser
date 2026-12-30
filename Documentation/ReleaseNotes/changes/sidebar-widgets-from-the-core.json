@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-widgets-from-the-core",
+      "category": "internal",
+      "message": "The sidebar's Now Playing and software update cards come from the shared core on the Mac, iPhone and iPad too, and the Now Playing choice in Settings moves there with them.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

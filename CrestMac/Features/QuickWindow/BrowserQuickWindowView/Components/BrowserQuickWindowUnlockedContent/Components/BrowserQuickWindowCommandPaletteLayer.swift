@@ -25,40 +25,43 @@ struct BrowserQuickWindowCommandPaletteLayer: View {
     /// The namespace in which the palette grows out of the address field.
     let morphNamespace: Namespace.ID
     let openBrowserWindow: () -> Void
+    let closeWindow: () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let isShown = chrome.commandPaletteMode != nil && model.spaceModel != nil && fieldFrame != nil
-        ZStack {
-            if let mode = chrome.commandPaletteMode, let space = model.spaceModel, fieldFrame != nil {
-                BrowserCommandPalette(
-                    browser: model.browser,
-                    space: space,
-                    selectedTabID: nil,
-                    initialQuery: mode.initialQuery(over: model.address),
-                    commands: commands,
-                    surface: .detached,
-                    pageID: model.page?.corePage.id,
-                    isSourceAvailable: { _ in false },
-                    dismiss: chrome.dismissCommandPalette,
-                    presentation: .dropping,
-                    morphNamespace: morphNamespace,
-                    fieldFrame: fieldFrame,
-                    destination: BrowserQuickWindowPaletteDestination(
-                        model: model, isActive: scenePhase == .active, showTab: showTab),
-                    readPasteboard: BrowserPasteboardStringCache.currentString
-                )
-                .id(BrowserCommandPalettePresentationIdentity(mode: mode, space: space, source: nil))
-                .id(model.page?.corePage.id)
-                .transition(.browserCommandPaletteOverlay)
-            }
-        }
-        .animation(
-            BrowserCommandSurfaceMorph.commandPaletteAnimation(reduceMotion: reduceMotion),
-            value: isShown
+        // On the window's stage, which plays the palette's arrival and
+        // departure in Core Animation.
+        BrowserCommandPaletteStageLayer(
+            mode: model.spaceModel != nil && fieldFrame != nil ? chrome.commandPaletteMode : nil,
+            dimsWindow: false,
+            dismiss: chrome.dismissCommandPalette,
+            palette: palette(for:dismiss:)
         )
+    }
+
+    /// The palette `mode` opens over the Quick Window's Space, which
+    /// `dismiss` closes.
+    private func palette(for mode: BrowserCommandPaletteMode, dismiss: @escaping () -> Void) -> some View {
+        BrowserCommandPalette(
+            browser: model.browser,
+            space: model.spaceModel,
+            selectedTabID: nil,
+            initialQuery: mode.initialQuery(over: model.address),
+            commands: commands,
+            surface: .detached,
+            pageID: model.page?.corePage.id,
+            isSourceAvailable: { _ in false },
+            dismiss: dismiss,
+            presentation: .dropping,
+            morphNamespace: morphNamespace,
+            fieldFrame: fieldFrame,
+            destination: BrowserQuickWindowPaletteDestination(
+                model: model, isActive: scenePhase == .active, showTab: showTab),
+            readPasteboard: BrowserPasteboardStringCache.currentString
+        )
+        .id(BrowserCommandPalettePresentationIdentity(mode: mode, space: model.spaceModel, source: nil))
+        .id(model.page?.corePage.id)
     }
 
     /// What the palette's other rows do from a Quick Window: a Space moves
@@ -81,7 +84,7 @@ struct BrowserQuickWindowCommandPaletteLayer: View {
     private func showTab(_ target: BrowserTabRuntimeAssignment) -> Bool {
         model.browser.selectSpace(target.spaceID)
         guard model.browser.activateSessionTab(target.tabID, in: target.spaceID) else { return false }
-        openBrowserWindow()
+        goToBrowserWindow()
         return true
     }
 
@@ -93,8 +96,15 @@ struct BrowserQuickWindowCommandPaletteLayer: View {
 
     private func reopenArchivedTab(_ id: UUID) -> Bool {
         model.browser.restoreArchivedTab(id)
-        openBrowserWindow()
+        goToBrowserWindow()
         return true
+    }
+
+    /// Takes the person to the browser window, closing a Quick Window that
+    /// never opened a page, as nothing is left in it.
+    private func goToBrowserWindow() {
+        openBrowserWindow()
+        if model.page == nil, model.address.isEmpty { closeWindow() }
     }
 
     private func copy(_ text: String) {

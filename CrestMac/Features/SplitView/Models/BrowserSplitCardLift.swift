@@ -14,9 +14,6 @@ struct BrowserSplitCardLift: Equatable {
     /// not request can ever be shown on it.
     let token: BrowserSplitCardLiftToken
     let tabID: UUID
-    /// The slot the card came from, so a cancelled carry has somewhere to be put
-    /// back.
-    let originIndex: Int
     /// The card's size at pickup. The preview keeps it for the whole carry: it
     /// is the card somebody picked up, not a card resized to whichever column
     /// the gap is currently standing in.

@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Net;
 
 namespace CrestCore.Domain;
 
@@ -65,6 +66,19 @@ internal sealed class SiteDomain {
     public static int NextLabel(string host, int start) {
         int dot = host.IndexOf('.', start);
         return dot < 0 ? -1 : dot + 1;
+    }
+
+    /// The registrable domain `host`, in lowercase, is under: the label before
+    /// its public suffix and that suffix, so `example.co.uk` for
+    /// `www.example.co.uk`. An IP address and a host with no more labels than
+    /// that are their own.
+    public static string RegistrableOf(string host) {
+        ArgumentNullException.ThrowIfNull(host);
+        string name = host.TrimEnd('.');
+        if (IPAddress.TryParse(name, out _)) return name;
+        string[] labels = name.Split('.');
+        int kept = labels.Length > 2 && IsPublicSuffix($"{labels[^2]}.{labels[^1]}") ? 3 : 2;
+        return labels.Length <= kept ? name : string.Join('.', labels[^kept..]);
     }
 
     /// Whether `labels` reads as a public suffix: one top-level label of

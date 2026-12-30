@@ -3,6 +3,7 @@
 
     import { DesignLayout, type SettingsDestination, SettingsItem } from "@crest/contracts";
 
+    import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import AppIcon from "../shell/AppIcon.svelte";
     import { RovingFocus } from "../shell/RovingFocus";
     import SymbolIcon from "../SymbolIcon.svelte";
@@ -28,6 +29,7 @@
             class={["settings-nav-row", selected && "selected"]}
             aria-current={selected || undefined}
             onclick={() => model.navigation.showPage(destination)}
+            {@attach model.revealing(destination)}
         >
             <span class="settings-nav-symbol" style:--nav-tint={model.tint(destination)}>
                 <SymbolIcon name={destination.symbol} size={18} strokeWidth={2.4} />
@@ -67,35 +69,42 @@
                     <SymbolIcon name="xmark.circle.fill" size={13} />
                 </button>
             </div>
-            <nav class="settings-nav" aria-label={model.settingsTitle} {@attach RovingFocus.settings.attach()}>
+            <nav
+                class="settings-nav"
+                aria-label={model.settingsTitle}
+                {@attach RovingFocus.settings.attach()}
+                {@attach model.followingSearch()}
+            >
                 <div class="settings-nav-list" role="list">
                     {#each model.leading as destination (destination.tag)}{@render pageRow(destination)}{/each}
                 </div>
-                <!-- BrowserSettingsSidebar's Spaces row: it opens the Space manager over the window, where
-                   the Spaces are arranged and each one's settings open beside its card, as its mark says. -->
-                {#if model.showsSpacesRow}
+                <!-- BrowserSettingsSidebar's rows that open something over the window: the Space manager, where
+                   the Spaces are arranged and each one's settings open beside its card, and the layout editor. -->
+                {#if model.overWindow.length > 0}
                     <div class="settings-nav-gap"></div>
                     <div class="settings-nav-list" role="list">
-                        <div role="listitem" class="settings-nav-item">
-                            <button
-                                type="button"
-                                class="settings-nav-row"
-                                title={model.spacesHelp}
-                                data-testid="settings-spaces"
-                                onclick={() => model.openSpaceBoard()}
-                            >
-                                <span class="settings-nav-symbol settings-spaces-symbol">
-                                    <SymbolIcon name="rectangle.split.3x1.fill" size={18} strokeWidth={2.4} />
-                                </span>
-                                <span class="settings-nav-title">{model.spacesTitle}</span>
-                                <SymbolIcon
-                                    name="arrow.up.right"
-                                    size={10}
-                                    strokeWidth={2.6}
-                                    class="settings-nav-opens"
-                                />
-                            </button>
-                        </div>
+                        {#each model.overWindow as row (row.id)}
+                            <div role="listitem" class="settings-nav-item">
+                                <button
+                                    type="button"
+                                    class="settings-nav-row"
+                                    data-testid={row.id}
+                                    onclick={() => row.open()}
+                                    {@attach CommandTooltip.of(() => ({ command: row.command, title: row.help }))}
+                                >
+                                    <span class="settings-nav-symbol settings-over-window-symbol">
+                                        <SymbolIcon name={row.symbol} size={18} strokeWidth={2.4} />
+                                    </span>
+                                    <span class="settings-nav-title">{row.title}</span>
+                                    <SymbolIcon
+                                        name="arrow.up.right"
+                                        size={10}
+                                        strokeWidth={2.6}
+                                        class="settings-nav-opens"
+                                    />
+                                </button>
+                            </div>
+                        {/each}
                     </div>
                 {/if}
                 {#if model.trailing.length > 0}<div class="settings-nav-gap"></div>{/if}

@@ -69,6 +69,42 @@ final class DevToolsPin {
     }
 }
 
+/// The origins the person allowed to reach the DevTools port, as Settings
+/// keeps them, `https://www.sliccy.ai` until they change the list. Crest
+/// blocks no ads or trackers on their pages, hides none of their elements and
+/// runs no scriptlets in them, whether or not the port is open: the agent such
+/// a page runs loads its own code, which a tracker rule can mistake for a
+/// tracker by its file name alone, and one blocked module stops it starting.
+/// Site Controls still shows the Space's blocking for them.
+struct DevToolsAllowedPages: Equatable, Sendable {
+    // MARK: - Static Variables
+
+    private static let key = ProductContainer.setting("devTools.allowedOrigins")
+    private static let defaultOrigins = ["https://www.sliccy.ai"]
+
+    /// What the person allowed, which stays on this device.
+    static var current: Self { Self(defaults: .standard) }
+
+    // MARK: - Variables
+
+    /// Each `scheme://host[:port]`.
+    let origins: Set<String>
+
+    // MARK: - Initializers
+
+    init(defaults: UserDefaults) {
+        origins = Set(defaults.stringArray(forKey: Self.key) ?? Self.defaultOrigins)
+    }
+
+    // MARK: - Actions - Blocking
+
+    /// Whether Crest leaves a page at `url` unblocked whatever its Space
+    /// blocks.
+    func exemptsFromBlocking(_ url: URL?) -> Bool {
+        url?.devToolsOrigin.map(origins.contains) ?? false
+    }
+}
+
 extension URL {
     /// This address's origin as a page's `Origin` header spells it.
     var devToolsOrigin: String? {

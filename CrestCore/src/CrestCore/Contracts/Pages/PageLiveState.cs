@@ -18,15 +18,22 @@ public sealed record PageLiveState(string? Url, string? PendingUrl, string Title
 
     #region Variables
 
-    /// The address the page shows the person: the one that failed, the one a
-    /// navigation is heading to, or its document's own.
+    /// The address the page shows the person: the one that failed, the one
+    /// the person or Crest asked for while the page heads there, or its
+    /// document's own. A navigation the page started itself shows its address
+    /// once it commits, because until then its own document stays on screen.
+    /// A page another one opened shows the address it was opened for.
     [Resolved]
-    public string? Address => Failure?.Url ?? PendingUrl ?? Url;
+    public string? Address => Failure?.Url ?? RequestedUrl ?? Url;
 
     /// What an address field shows for `Address`, as `WebAddress.Display`
     /// reads it, or null while the page shows none.
     [Resolved]
     public AddressLines? DisplayAddress => DisplayedAddress.Lines(Address);
+
+    /// The address the page was asked for or opened for, while it heads there
+    /// and shows no document of it yet, or null.
+    internal string? RequestedUrl { get; init; }
 
     /// Remembers what `DisplayAddress` read, so a page that publishes again
     /// with the same address reads it without parsing. The page that owns

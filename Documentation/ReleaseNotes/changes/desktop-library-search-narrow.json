@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-library-search-narrow",
+      "category": "fixed",
+      "platforms": ["windows", "linux"],
+      "message": "The Library search field stays visible and usable in a narrow sidebar."
+    }
+  ]
+}

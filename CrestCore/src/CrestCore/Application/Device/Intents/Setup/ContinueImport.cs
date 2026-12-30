@@ -8,7 +8,7 @@ public sealed record ContinueImport() : SetupFlowIntent {
     #region Actions - Device
 
     /// Prepares the next read when a chosen browser is available.
-    internal override void Apply(Device device, DeviceTurn turn) => device.ReviseFlow(turn.Changes, (chosen, _) => {
+    internal override void Apply(Device device, CoreTurn turn) => device.ReviseFlow(turn.Changes, (chosen, _) => {
         var flow = Device.Idle(chosen);
         if (flow.Selected.Count == 0)
             return flow with { Phase = SetupPhase.Idle, Source = null, Failure = null };

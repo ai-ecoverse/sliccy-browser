@@ -3,31 +3,22 @@ import SwiftUI
 struct BrowserPeekDestinationMenu: View {
     // MARK: - Variables
 
-    let spaces: [BrowserSpaceIdentity]
+    let browser: BrowserStore
     let selectedSpace: BrowserSpaceIdentity?
     var style = BrowserPeekControlStyle.actionBar
     let openInSpace: (BrowserSpaceRuntimeAssignment) -> Void
 
     var body: some View {
         Menu {
-            ForEach(spaces) { candidate in
-                Button {
-                    openInSpace(candidate.assignment)
-                } label: {
-                    BrowserSpaceIdentityLabel(
-                        identity: candidate,
-                        title: candidate.name
-                    )
-                }
-            }
-            .crestMenuActionLabelStyle()
+            BrowserTransientSpaceMenuRows(browser: browser, select: openInSpace)
         } label: {
             Image(systemName: "chevron.down")
                 .font(.caption2.weight(.semibold))
                 .frame(width: style.menuWidth, height: style.height)
                 .contentShape(.rect)
         }
-        .crestMenuActionLabelStyle()
+        .labelStyle(.titleAndIcon)
+        .menuOrder(.fixed)
         .menuIndicator(.hidden)
         .accessibilityLabel("Choose Destination Space")
         .accessibilityValue(Text(selectedSpace?.name ?? "Space"))
@@ -38,7 +29,8 @@ struct BrowserPeekDestinationMenu: View {
 
 #if DEBUG
     #Preview("Component") {
-        let spaces = SpaceModel.previewSpaces.map(\.identity)
-        BrowserPeekDestinationMenu(spaces: spaces, selectedSpace: spaces[0], openInSpace: { _ in }).padding()
+        let browser = BrowserStore.preview()
+        BrowserPeekDestinationMenu(browser: browser, selectedSpace: browser.shownSpace?.identity, openInSpace: { _ in })
+            .padding()
     }
 #endif

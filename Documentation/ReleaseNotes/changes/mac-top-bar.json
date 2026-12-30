@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "mac-top-bar-button-clicks",
+      "category": "fixed",
+      "message": "Buttons along the top of a Mac window, such as Back, Forward, Reload and the sidebar toggle, take clicks instead of moving the window.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "floating-sidebar-top-pin-spacing",
+      "category": "fixed",
+      "message": "Pinned tabs sit closer to the top of the floating sidebar when the address bar is set to Top.",
+      "platforms": ["mac"]
+    }
+  ]
+}

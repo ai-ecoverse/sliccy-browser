@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Shared icon buttons, selection, and reordering for desktop and touch Space
-/// pickers, over Spaces of the read model's identities or draft values.
+/// Shared icon buttons and selection for desktop and touch Space pickers, over
+/// Spaces of the read model's identities or draft values.
 struct CrestSpaceIconPicker<Space: BrowserSpaceIdentifying, SegmentContent: View>: View {
     // MARK: - Variables
 
@@ -10,8 +10,6 @@ struct CrestSpaceIconPicker<Space: BrowserSpaceIdentifying, SegmentContent: View
     let selectSpace: (UUID) -> Void
     var style: CrestSpaceIconPickerStyle = .compact
     var accessibilityIdentifier: String?
-    var moveSpace: ((UUID, UUID) -> Void)? = nil
-    var reorderViewport = CGRect.zero
     var selectionPresentation: SpacePagerPresentation? = nil
     var segmentSize = CGSize(
         width: CrestSpaceIconPickerMetrics.segmentWidth,
@@ -21,8 +19,6 @@ struct CrestSpaceIconPicker<Space: BrowserSpaceIdentifying, SegmentContent: View
     var drawsSurfaces = true
     @ViewBuilder let segmentContent: (Space) -> SegmentContent
 
-    @State private var reorder = CrestSpacePickerReordering()
-    @State private var frames: [UUID: CGRect] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
@@ -31,10 +27,16 @@ struct CrestSpaceIconPicker<Space: BrowserSpaceIdentifying, SegmentContent: View
     // MARK: - Actions - Drawing
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(spaces) { space in
-                reorderableButton(space)
-                    .zIndex(reorder.sourceID == space.id ? 1 : 0)
+        // In rows, each but the last full, a padding apart; the selection
+        // goes across and down at once.
+        let perRow = style.perRow(of: spaces.count)
+        VStack(alignment: .leading, spacing: style.trackPadding) {
+            ForEach(Array(stride(from: 0, to: spaces.count, by: perRow)), id: \.self) { start in
+                HStack(spacing: 0) {
+                    ForEach(spaces[start..<min(start + perRow, spaces.count)]) { space in
+                        spaceButton(space)
+                    }
+                }
             }
         }
         .padding(style.trackPadding)
@@ -57,76 +59,10 @@ struct CrestSpaceIconPicker<Space: BrowserSpaceIdentifying, SegmentContent: View
                 .fill(drawsSurfaces ? tone.wellColor : .clear)
         }
         .fixedSize(horizontal: true, vertical: false)
-        .background {
-            #if os(macOS)
-                if moveSpace != nil {
-                    BrowserSpacePickerAutoscroll(
-                        viewport: reorderViewport,
-                        pointer: reorder.sourceID == nil ? nil : reorder.pointer
-                    ) { offset in
-                        guard reorder.sourceID != nil else { return }
-                        frames = frames.mapValues { $0.offsetBy(dx: offset, dy: 0) }
-                        reorder.contentMoved(by: offset, ids: spaces.map(\.id), frames: frames)
-                    }
-                }
-            #endif
-        }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: spaces.map(\.id))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Space")
         .crestAccessibilityIdentifier(accessibilityIdentifier)
-    }
-
-    @ViewBuilder private func reorderableButton(_ space: Space) -> some View {
-        if let moveSpace {
-            let lifted = reorder.sourceID == space.id
-            spaceButton(space)
-                .onGeometryChange(for: CGRect.self) {
-                    $0.frame(in: .global)
-                } action: {
-                    guard reorder.sourceID == nil else { return }
-                    frames[space.id] = $0
-                }
-                .offset(reorder.offset(for: space.id, ids: spaces.map(\.id), frames: frames))
-                .scaleEffect(lifted ? 1.08 : 1)
-                .crestElevation(.lifted, scale: lifted ? 1 : 0)
-                .animation(
-                    reduceMotion || lifted ? nil : CrestMotion.dragSource,
-                    value: reorder.targetID
-                )
-                .modifier(
-                    BrowserPlatformSidebarReorderLiftGesture { start, pointer in
-                        reorder.update(
-                            source: space.id, ids: spaces.map(\.id), frames: frames, start: start, pointer: pointer,
-                            viewport: reorderViewport)
-                    } released: {
-                        guard reorder.sourceID == space.id else { return }
-                        if let move = reorder.end() { moveSpace(move.source, move.target) }
-                    }
-                )
-                #if os(macOS)
-                    .accessibilityHint("Select this Space, or drag to reorder")
-                #else
-                    .accessibilityHint("Touch and hold for options to reorder Spaces")
-                #endif
-                .contextMenu {
-                    if let index = spaces.firstIndex(where: { $0.id == space.id }) {
-                        Group {
-                            Button("Move Left", systemImage: "arrow.left") {
-                                moveSpace(space.id, spaces[index - 1].id)
-                            }
-                            .disabled(index == 0)
-                            Button("Move Right", systemImage: "arrow.right") {
-                                moveSpace(space.id, spaces[index + 1].id)
-                            }
-                            .disabled(index == spaces.count - 1)
-                        }
-                        .crestMenuActionLabelStyle()
-                    }
-                }
-        } else {
-            spaceButton(space)
-        }
     }
 
     private func spaceButton(_ space: Space) -> some View {
@@ -157,11 +93,17 @@ struct CrestSpaceIconPicker<Space: BrowserSpaceIdentifying, SegmentContent: View
         .accessibilityLabel(Text(verbatim: identity.name))
         .accessibilityValue(Text(accessibilityValue))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .help(identity.name)
+        .commandHelp(numberedSelection(of: space), titled: identity.name)
         .id(space.id)
         .anchorPreference(key: CrestSpaceIconFramePreference.self, value: .bounds) { anchor in
             selectionPresentation == nil ? [:] : [space.id: anchor]
         }
+    }
+
+    /// The command that shows `space` by its number, as the core counts the
+    /// window's Spaces in their order; nil past the last number.
+    private func numberedSelection(of space: Space) -> BrowserCommand? {
+        spaces.firstIndex { $0.id == space.id }.flatMap { .selecting(.space, number: $0 + 1) }
     }
 
     private func accessibilityValue(

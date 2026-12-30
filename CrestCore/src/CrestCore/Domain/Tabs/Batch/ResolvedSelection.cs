@@ -35,8 +35,8 @@ public sealed class ResolvedSelection {
     /// The members' identities, in the same order.
     public IReadOnlyList<Guid> MemberIds { get; }
 
-    /// Whether the selection holds folders, which only filing and keeping
-    /// pages loaded act on.
+    /// Whether the selection holds folders, which an action on tabs alone
+    /// refuses.
     public bool HoldsFolders => Folders.Count > 0;
 
     #endregion

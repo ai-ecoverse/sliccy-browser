@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "smooth-layout-editor",
+      "category": "fixed",
+      "message": "Customize Layout scrolls smoothly through presets, components and actions, also while the Mac is busy.",
+      "platforms": ["mac"]
+    }
+  ]
+}

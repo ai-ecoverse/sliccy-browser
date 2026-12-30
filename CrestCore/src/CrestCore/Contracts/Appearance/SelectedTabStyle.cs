@@ -2,10 +2,9 @@ namespace CrestCore.Contracts;
 
 /// What the selected tab and the selected pin are drawn on: a sheet of
 /// Crest's white paper, as translucent as the person chooses, or a layer of
-/// the device's material in its material color, as the Mac's
-/// `BrowserSelectedTabStyle`. The device store spells a style as its `Name`,
-/// so a name never changes, and a style travels as its index in `All`, so
-/// `All` is append-only.
+/// the device's material in its material color. The device store spells a
+/// style as its `Name`, so a name never changes, and a style travels as its
+/// index in `All`, so `All` is append-only.
 public sealed class SelectedTabStyle {
     #region Static Variables
 

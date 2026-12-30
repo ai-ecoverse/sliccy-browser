@@ -52,8 +52,9 @@ struct BrowserLegacySessionDefaults {
     /// before the journal moved, beside the session.
     static var installed: Self {
         Self(
-            defaults: .standard,
-            journalDefaults: [UserDefaults(suiteName: journalSuiteName), .standard].compactMap(\.self))
+            defaults: ProductContainer.olderSettings,
+            journalDefaults: [ProductContainer.olderSettings(in: journalSuiteName), ProductContainer.olderSettings]
+                .compactMap(\.self))
     }
 
     /// `defaults` holds the session and its history; `journalDefaults` are

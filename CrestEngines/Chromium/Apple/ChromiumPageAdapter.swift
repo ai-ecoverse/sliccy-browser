@@ -68,8 +68,8 @@
             store: BrowserMediaSessionStore
         ) -> BrowserMediaSessionPageCoordinator? {
             BrowserMediaSessionPageCoordinator(
-                transport: native, endpoint: page, store: store,
-                owner: page.mediaSessionOwner, fallbackTitle: page.mediaSessionFallbackTitle)
+                transport: native, page: page.corePage, store: store,
+                owner: page.mediaSessionOwner, ownerTitle: page.mediaSessionOwnerTitle)
         }
 
         func attach(to page: BrowserPage, allowsCredentialAccess: Bool) {
@@ -77,7 +77,7 @@
             native.profileID = page.profileID
             native.observer = { [weak page] event in page?.receive(event) }
             native.promptPresenter = page
-            native.menuHost = page
+            native.pageHost = page
             native.linkDrag = linkDrag
             linkDrag?.observeNativeMouseDown()
         }

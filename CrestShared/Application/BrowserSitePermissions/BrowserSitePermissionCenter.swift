@@ -43,7 +43,7 @@ final class BrowserSitePermissionCenter {
 
     // MARK: - Variables
 
-    private let core: CrestCore
+    let core: CrestCore
     private var observers: [Observer] = []
 
     // MARK: - Initializers
@@ -51,7 +51,7 @@ final class BrowserSitePermissionCenter {
     /// A center over `core`, whose changes it passes to its observers.
     init(core: CrestCore) {
         self.core = core
-        core.followSitePermissions(self) { [weak self] change in self?.changed(change) }
+        core.follow(SitePermissionsChanged.self, owner: self) { [weak self] change in self?.changed(change) }
     }
 
     /// A center over a memory-only core of its own, as previews, practice
@@ -147,10 +147,6 @@ final class BrowserSitePermissionCenter {
             DecideSitePermission(
                 spaceID: spaceID, origin: origin, permission: permission, detail: detail,
                 decision: decision))
-    }
-
-    func reset(recordID: UUID) {
-        send(ResetSitePermission(recordID: recordID))
     }
 
     func reset(spaceID: UUID) {

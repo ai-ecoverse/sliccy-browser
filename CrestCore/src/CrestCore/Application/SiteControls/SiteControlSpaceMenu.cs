@@ -10,7 +10,7 @@ public sealed record SiteControlSpaceMenu(SiteControlTarget Target) : Query<Menu
         var groups = Destinations(app);
         var menu = new MenuBuilder();
         if (groups.Count == 0) return menu.Build();
-        menu.Add(new MenuSectionHeaderRow(new MenuLiteralTitle(SiteControlLabel.OpenThisPageIn.Text)));
+        menu.Add(new MenuSectionHeaderRow(new MenuSiteControlLabelTitle(SiteControlLabel.OpenThisPageIn)));
         foreach (var group in groups) {
             foreach (var space in group) {
                 menu.Add(new MenuActionRow(new MenuLiteralTitle(space.Settings.Name), space.MenuIcon,

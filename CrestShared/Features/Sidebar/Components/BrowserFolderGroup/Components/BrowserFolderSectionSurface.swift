@@ -23,12 +23,13 @@ struct BrowserFolderSectionSurface: ViewModifier {
     /// Whether the surface steps itself in from the sidebar's edges, as a
     /// folder's does; a Split View's row already stands in place.
     var insetsSurface = true
-    private var isTargeted: Bool { folderID.map(reorder.isTargetedFolder) ?? false }
+    /// How far in front of its leading edge the container still takes a press
+    /// for what it holds, such as a split's chevron on a touch screen.
+    var leadingReach: CGFloat = 0
+    private var isTargeted: Bool { folderID.map(reorder.picture.isTargetedFolder) ?? false }
 
     @Environment(\.folderPreviewShowsHighlight) private var previewShowsHighlight
-    @Environment(\.browserSidebarVisibleBand) private var visibleBand
     @State private var isHovered = false
-    @State private var hoverOwner = UUID()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var appearance: BrowserDeviceAppearanceStore { BrowserDeviceAppearanceStore.shared }
     private var alwaysVisible: Bool { appearance[keyPath: kind.showsHighlights] }
@@ -44,7 +45,9 @@ struct BrowserFolderSectionSurface: ViewModifier {
         content
             .padding(.top, BrowserSidebarMetrics.containerPadding)
             .padding(.bottom, BrowserSidebarMetrics.containerBottomPadding)
+            .padding(.leading, leadingReach)
             .contentShape(.rect)
+            .padding(.leading, -leadingReach)
             .modifier(
                 BrowserFolderHighlightSurface(
                     color: color, intensity: intensity,
@@ -55,16 +58,7 @@ struct BrowserFolderSectionSurface: ViewModifier {
                     emphasisOpacity: emphasisOpacity)
             )
             .onHover { hovering in
-                if let visibleBand {
-                    visibleBand.handleHover(hovering, owner: hoverOwner) {
-                        if isHovered != hovering { isHovered = hovering }
-                    }
-                } else if isHovered != hovering {
-                    isHovered = hovering
-                }
-            }
-            .onDisappear {
-                visibleBand?.cancelDeferredHover(owner: hoverOwner)
+                if isHovered != hovering { isHovered = hovering }
             }
             .animation(
                 CrestMotion.surface.unlessReducingMotion(reduceMotion),

@@ -37,8 +37,9 @@ public readonly record struct WebAddress(string Spelling) {
     private const string HostCharacters = "-._~!$&'()*+,;=";
     private const string LiteralCharacters = HostCharacters + ":";
 
-    /// The prefix an address field leaves off the host it shows, in any case.
-    private const string WorldWideWeb = "www.";
+    /// The prefix that makes no other site of a host, which an address field
+    /// leaves off the host it shows.
+    internal const string WorldWideWeb = "www.";
 
     /// The prefix of a host label spelled in IDNA's ASCII form, first and
     /// after another label.
@@ -61,6 +62,18 @@ public readonly record struct WebAddress(string Spelling) {
     /// without its fragment, or null for one history does not keep.
     public string? Normalized => Uri.TryCreate(Spelling, UriKind.Absolute, out var value)
         && WebScheme.Named(value.Scheme) is not null ? Spelling.Split('#', 2)[0] : null;
+
+    /// The host the address names, as `Uri` reads it: in lower case, but with an
+    /// international name as spelled, in Unicode or in ASCII. Null when it
+    /// names none.
+    public string? Host => Uri.TryCreate(Spelling, UriKind.Absolute, out var value) && value.Host.Length > 0 ? value.Host : null;
+
+    /// What names the page while it gives itself no title: its host, or the
+    /// whole address when it names none; see `HostTitleOf`.
+    public string HostTitle => Uri.TryCreate(Spelling, UriKind.Absolute, out var value) ? HostTitleOf(value) : Spelling;
+
+    /// The site the address is on, or null when it names no host; see `SiteOf`.
+    public string? Site => Uri.TryCreate(Spelling, UriKind.Absolute, out var value) && value.Host.Length > 0 ? SiteOf(value) : null;
 
     /// The web origin a page at this address belongs to, with its host in
     /// ASCII, or null for an address that is not http or https.
@@ -112,6 +125,14 @@ public readonly record struct WebAddress(string Spelling) {
     /// like two.
     public bool IsSamePage(WebAddress other) => Page == other.Page;
 
+    /// Whether both addresses are under one registrable domain, such as
+    /// `app.example.com` and `www.example.com`; see
+    /// `SiteDomain.RegistrableOf`. Two that name no host are on one site only
+    /// when they name one page.
+    public bool IsSameSite(WebAddress other) => Host is { } host && other.Host is { } otherHost
+        ? SiteDomain.RegistrableOf(host.ToLowerInvariant()) == SiteDomain.RegistrableOf(otherHost.ToLowerInvariant())
+        : IsSamePage(other);
+
     /// Whether this http or https address is the one `schemeless`, an
     /// address spelled without its scheme, names when read with this
     /// address's own scheme, ignoring case. A port it spells must be this
@@ -119,6 +140,22 @@ public readonly record struct WebAddress(string Spelling) {
     public bool IsAt(string schemeless) => Uri.TryCreate(Spelling, UriKind.Absolute, out var value)
         && WebScheme.Named(value.Scheme) is not null
         && string.Equals(Location, new WebAddress($"{value.Scheme}://{schemeless}").Location, StringComparison.OrdinalIgnoreCase);
+
+    #endregion
+
+    #region Actions - Sites
+
+    /// Crest's site identity for the host `address` names: the host in lower
+    /// case without a leading `www.`, which names the same site as the bare
+    /// host, while every other subdomain stays distinct.
+    internal static string SiteOf(Uri address) => WithoutWww(address.Host.ToLowerInvariant());
+
+    /// The title of a page at `address` that gives itself none: its host, or
+    /// the whole address as spelled when it names none.
+    internal static string HostTitleOf(Uri address) => address.Host.Length > 0 ? address.Host : address.OriginalString;
+
+    /// `host`, in lower case, without one leading `www.`.
+    internal static string WithoutWww(string host) => host.StartsWith(WorldWideWeb, StringComparison.Ordinal) ? host[WorldWideWeb.Length..] : host;
 
     #endregion
 

@@ -10,6 +10,7 @@ import {
     type PaletteMovePerformer,
     type PaletteNativeOpenMove,
     type PaletteNextMove,
+    type PaletteOpenExternalMove,
     type PaletteProviderMove,
     type PaletteScopeMove,
     type PaletteSettingsMove,
@@ -101,6 +102,9 @@ export class PaletteOfferViews implements PaletteMovePerformer {
 
     /** Stepping through rows has no field offer. */
     public paletteNextMove(_move: PaletteNextMove): void {}
+
+    /** External-application openings are represented in the rows. */
+    public paletteOpenExternalMove(_move: PaletteOpenExternalMove): void {}
 
     /** Settings pages are represented in the rows. */
     public paletteSettingsMove(_move: PaletteSettingsMove): void {}

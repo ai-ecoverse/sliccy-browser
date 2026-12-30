@@ -38,6 +38,17 @@ public sealed class UtilityFilter {
     public static readonly UtilityFilter DownloadsNeedsAttention = ForDownloadPhase(name: "downloads.needsAttention",
         title: "Needs Attention", symbol: "exclamationmark.triangle.fill", matches: phase => phase.NeedsAttention);
 
+    public static readonly UtilityFilter Yesterday = new("yesterday", "Yesterday", "calendar",
+        (entry, calendar) => calendar.DaysAgo(entry.Date) == 1);
+    public static readonly UtilityFilter Visits = new("visits", "History", "clock.arrow.circlepath", (entry, _) => entry.History is not null);
+    public static readonly UtilityFilter Archived = new("archived", "Archive", "archivebox", (entry, _) => entry.ArchiveFilterGroup is not null);
+    public static readonly UtilityFilter Files = new("files", "Downloads", "arrow.down.circle", (entry, _) => entry.DownloadPhase is not null);
+    public static readonly UtilityFilter Once = new("once", "Visited Once", "clock", (entry, _) => entry.History?.VisitCount == 1);
+    public static readonly UtilityFilter Repeated = new("repeated", "Repeated Visits", "clock", (entry, _) => entry.History?.VisitCount > 1);
+    public static readonly UtilityFilter Frequent = new("frequent", "5+ Visits", "clock", (entry, _) => entry.History?.VisitCount >= 5);
+    public static readonly UtilityFilter Failed = new("failed", "Failed", "exclamationmark.circle", (entry, _) => entry.DownloadPhase == DownloadPhase.Failed);
+    public static readonly UtilityFilter Canceled = new("canceled", "Canceled", "xmark.circle", (entry, _) => entry.DownloadPhase == DownloadPhase.Canceled);
+
     internal static IReadOnlyList<UtilityFilter> Archive { get; } =
         [ArchiveClosed, ArchiveAutomatic, ArchiveSynced, ArchiveQuickWindow];
 
@@ -50,7 +61,8 @@ public sealed class UtilityFilter {
         Everything,
         ArchiveClosed, ArchiveAutomatic, ArchiveSynced, ArchiveQuickWindow,
         RecentToday, RecentPastWeek, RecentPastMonth,
-        DownloadsInProgress, DownloadsFinished, DownloadsNeedsAttention
+        DownloadsInProgress, DownloadsFinished, DownloadsNeedsAttention,
+        Yesterday, Visits, Archived, Files, Once, Repeated, Frequent, Failed, Canceled
     ];
 
     #endregion
@@ -109,23 +121,6 @@ public sealed class UtilityFilter {
         title: title,
         symbol: symbol,
         passes: (entry, _) => entry.DownloadPhase is { } phase && matches(phase));
-
-    #endregion
-
-    #region Actions - Menus
-
-    /// The row of `surface`'s filter menu in `scope`'s Space that shows only
-    /// what this filter keeps, checked while it is `current`, the filter the
-    /// list shows.
-    internal MenuRow Row(MenuSpace scope, UtilitySurface surface, UtilityFilter current) => new MenuToggleRow(
-        new MenuUtilityFilterTitle(this), new SymbolMenuIcon(Symbol),
-        new UtilityFilterMenuChoice(scope.WorkspaceId, scope.Space.Id, surface, this), IsChecked: this == current);
-
-    /// Asks the platform to show only what this filter keeps in `surface`'s
-    /// list, while the surface offers it.
-    internal void Run(UtilitySurface surface, MenuTurn turn) {
-        if (surface.Filters.Contains(this)) turn.Request(new ChooseUtilityFilter(surface, this));
-    }
 
     #endregion
 }

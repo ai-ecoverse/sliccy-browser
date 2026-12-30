@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "library-button-outer-edge",
+      "category": "fixed",
+      "message": "With the sidebar on the right, the Library button is back at the window's edge and Show Spaces beside the page.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

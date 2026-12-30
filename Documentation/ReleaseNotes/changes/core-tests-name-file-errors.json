@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "core-tests-name-file-errors",
+      "category": "internal",
+      "message": "Two of the shared core’s tests now name the file error that made them fail."
+    }
+  ]
+}

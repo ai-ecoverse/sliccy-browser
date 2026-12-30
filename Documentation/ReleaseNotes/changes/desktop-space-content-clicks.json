@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "desktop-space-content-clicks",
+      "category": "fixed",
+      "message": "Click, select text, and scroll in Settings and on webpages after switching Spaces.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "desktop-dormant-tabs-on-space-return",
+      "category": "fixed",
+      "message": "Switching Spaces keeps unloaded pinned and saved tabs from opening behind the Start Page.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

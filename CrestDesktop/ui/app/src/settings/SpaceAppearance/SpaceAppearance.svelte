@@ -16,6 +16,7 @@
     import { ChoiceTile, CrestStudio } from "../CrestStudio";
     import ColorWell from "./ColorWell.svelte";
     import IconPicker from "./IconPicker.svelte";
+    import { LookSlider } from "./LookSlider";
     import PalettePicker from "./PalettePicker.svelte";
     import SliderRow from "./SliderRow.svelte";
     import { SpaceAppearanceModel } from "./SpaceAppearanceModel.svelte";
@@ -44,8 +45,6 @@
         untrack(() => prepared),
     );
     const surface = $derived(Timed.reducesMotion() ? { duration: 0 } : motion.surface);
-    const look = $derived(editor.look);
-    const defaults = $derived(editor.defaults);
     const textModes = SpaceTextColorMode.all.map((mode) => ({ value: mode, label: mode.title }));
 </script>
 
@@ -121,48 +120,18 @@
                         />
                     </Row>
                 </div>
-                <SliderRow
-                    title="Intensity"
-                    value={look.bannerStrength}
-                    defaultValue={defaults.bannerStrength}
-                    onDrag={(bannerStrength) => editor.drag({ bannerStrength })}
-                    onEnd={() => editor.endDrag()}
-                    onReset={(bannerStrength) => editor.revise({ bannerStrength })}
-                />
-                <SliderRow
-                    title="Readability fade"
-                    value={look.readabilityFade}
-                    defaultValue={defaults.readabilityFade}
-                    onDrag={(readabilityFade) => editor.drag({ readabilityFade })}
-                    onEnd={() => editor.endDrag()}
-                    onReset={(readabilityFade) => editor.revise({ readabilityFade })}
-                />
-                <SliderRow
-                    title="Folder colors"
-                    value={look.folderColorIntensity}
-                    defaultValue={defaults.folderColorIntensity}
-                    onDrag={(folderColorIntensity) => editor.drag({ folderColorIntensity })}
-                    onEnd={() => editor.endDrag()}
-                    onReset={(folderColorIntensity) => editor.revise({ folderColorIntensity })}
-                />
-                <SliderRow
-                    title="Texture"
-                    value={look.textureStrength}
-                    defaultValue={defaults.textureStrength}
-                    readout={(value) => editor.textureReadout(value)}
-                    onDrag={(textureStrength) => editor.drag({ textureStrength })}
-                    onEnd={() => editor.endDrag()}
-                    onReset={(textureStrength) => editor.revise({ textureStrength })}
-                />
+                {#each LookSlider.all as slider (slider)}
+                    <SliderRow {editor} {slider} />
+                {/each}
                 <Row
                     title="Text"
-                    onReset={editor.resetsText ? () => editor.revise({ textColorMode: defaults.textColorMode }) : null}
+                    onReset={editor.resetsText ? () => editor.chooseText(editor.defaults.textColorMode) : null}
                 >
                     <Segmented
                         label="Text"
-                        value={look.textColorMode}
+                        value={editor.look.textColorMode}
                         choices={textModes}
-                        onChange={(textColorMode) => editor.revise({ textColorMode })}
+                        onChange={(mode) => editor.chooseText(mode)}
                     />
                 </Row>
             </Group>

@@ -1,0 +1,115 @@
+{
+  "entries": [
+    {
+      "id": "desktop-developer-toolbar-address",
+      "category": "fixed",
+      "message": "With the address bar set to Top, a page shows one address field when its developer toolbar is open.",
+      "platforms": [
+        "windows",
+        "linux"
+      ]
+    },
+    {
+      "id": "mac-palette-app-links",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "The address bar now asks before opening a typed app link in its registered app. Thanks to HC Bille (@hcbille)."
+    },
+    {
+      "id": "mac-developer-mode-top-address-field",
+      "category": "fixed",
+      "message": "With the address bar on Top, Developer Mode uses one editable address field per page.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "mac-extension-app-links",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Extensions can once again ask to open app links from the current tab, with separate permissions for each Space."
+    },
+    {
+      "id": "mac-page-pixel-alignment",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Resizing the sidebar no longer leaves pages and the bar above them blurry. Thanks to Luke Sweigart (@lsweigart12)."
+    },
+    {
+      "id": "mac-sidebar-tab-steps",
+      "category": "fixed",
+      "message": "The sidebar keeps the selected tab in view when you use Next Tab or Previous Tab.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "palette-archive-icons",
+      "category": "improved",
+      "message": "Typing in the command palette is faster in Spaces with many archived tabs."
+    },
+    {
+      "id": "reader-short-formatted-posts",
+      "category": "fixed",
+      "message": "Long feeds of short posts with links, formatting or accented text are less likely to freeze as they load."
+    },
+    {
+      "id": "restore-synced-tabs",
+      "category": "new",
+      "message": "Right-click or press and hold a tab in Archive to restore all the tabs that the same sync closed in that Space.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    },
+    {
+      "id": "sidebar-follows-keyboard-tab-switching",
+      "category": "fixed",
+      "message": "The sidebar scrolls to keep the selected tab in view when you use Next Tab or Previous Tab.",
+      "platforms": [
+        "windows",
+        "linux"
+      ]
+    },
+    {
+      "id": "sign-in-link-engine",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Sign-in links opened in a new tab or Peek keep the original page’s session even when the destination site uses a different engine by default."
+    },
+    {
+      "id": "space-swipe-axis",
+      "category": "fixed",
+      "message": "A slight vertical movement at the start of a trackpad swipe no longer blocks switching Spaces in the sidebar.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "stationary-sidebar-tab-content",
+      "category": "fixed",
+      "message": "Tab titles, icons and controls stay in place as the sidebar highlight moves between tabs.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "steady-history-writes",
+      "category": "improved",
+      "message": "Crest writes less data to disk when updating recent page titles in a large browsing history."
+    },
+    {
+      "id": "typed-www-address",
+      "category": "fixed",
+      "message": "The address bar keeps www. in addresses you type or paste."
+    }
+  ]
+}

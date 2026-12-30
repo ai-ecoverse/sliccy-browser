@@ -31,6 +31,7 @@ struct MobileSpacePageStage<Shown: View>: View {
 
     @Environment(\.spacePagerPresentation) private var presentation
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
     private var animatesSpacePages: Bool { BrowserDeviceAppearanceStore.shared.animatesSpacePages }
     let model: MobileBrowserRootModel
     let adjoinsSidebar: Bool
@@ -66,6 +67,11 @@ struct MobileSpacePageStage<Shown: View>: View {
                 slides: slides)
         }
         .onDisappear { motion.stopFollowing() }
+        // Beside the system's column no page reaches all of the display's
+        // edges, so one with no frame keeps its round corners.
+        .environment(
+            \.browserBorderlessPageCornerRadius,
+            controlPlacement.runsDownSide ? BrowserChromeLayout.pageCornerRadius : 0)
     }
 
     /// The Spaces whose cards the page area draws now besides the shown

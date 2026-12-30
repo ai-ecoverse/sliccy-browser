@@ -3,13 +3,15 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+
 namespace CrestCore.Tests;
 
 /// Tidy files loose open tabs into groups it marks as its own, fills those
 /// groups again on any device rather than making a second of the same name,
 /// never fills a group a person made, and refuses any other tab without
 /// changing anything.
-public sealed partial class BrowserContractsTests {
+public sealed class TidyIntentTests {
     #region Actions - Tests
 
     /// Each topic becomes a group Tidy made, where its first tab was. A later
@@ -119,7 +121,7 @@ public sealed partial class BrowserContractsTests {
         var tabs = Enumerable.Range(0, count).Select(_ => Guid.NewGuid()).ToArray();
         foreach (var (tab, index) in tabs.Select((tab, index) => (tab, index)))
             device.Send(new OpenTab(device.Workspace, window, space, tab,
-                new TabContent($"https://example.org/{index}", null, $"Page {index}"), TabPlacement.Current, null, Shows: false));
+                new TabContent($"https://example.org/{index}", null, $"Page {index}"), TabPlacement.Current, null, Shows: false, TabOpening.Beside));
         return tabs;
     }
 

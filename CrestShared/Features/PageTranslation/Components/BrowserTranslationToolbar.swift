@@ -60,7 +60,7 @@ struct BrowserTranslationToolbar: View {
             } else {
                 HStack(spacing: CrestSpacing.extraSmall) {
                     languageMenu(isSource: true)
-                    Image(systemName: "arrow.right")
+                    Image(systemName: "arrow.forward")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.tertiary)
                         .accessibilityHidden(true)
@@ -93,7 +93,7 @@ struct BrowserTranslationToolbar: View {
                     .contentShape(.rect)
             }
             .buttonStyle(BrowserTranslationToolbarControlStyle())
-            .help("Dismiss Translation Bar")
+            .commandHelp(.toggleTranslationToolbar, titled: String(localized: "Dismiss Translation Bar"))
             .accessibilityLabel("Dismiss Translation Bar")
             .accessibilityIdentifier("dismiss-translation-bar")
         }
@@ -106,13 +106,15 @@ struct BrowserTranslationToolbar: View {
     private func languageMenu(isSource: Bool) -> some View {
         let name = isSource ? translation.languageName(translation.sourceID) : translation.targetName
         return Menu {
-            if isSource {
-                BrowserTranslationLanguagePickers(translation: translation).sourcePicker
-                    .pickerStyle(.inline)
-            } else {
-                BrowserTranslationLanguagePickers(translation: translation).targetPicker
-                    .pickerStyle(.inline)
+            Group {
+                if isSource {
+                    BrowserTranslationLanguagePickers(translation: translation).sourcePicker
+                } else {
+                    BrowserTranslationLanguagePickers(translation: translation).targetPicker
+                }
             }
+            .pickerStyle(.inline)
+            .crestMenuActionLabelStyle()
         } label: {
             HStack(spacing: 6) {
                 BrowserTranslationLanguageIcon(identifier: isSource ? translation.sourceID : translation.targetID)

@@ -1,15 +1,14 @@
 namespace CrestCore.Contracts;
 
 /// A favicon's artwork as the platform decoded it, in straight-alpha RGBA bytes row by row,
-/// and the colors it is seen in, as the Mac's `BrowserFaviconPaletteExtractor` finds them: the
-/// pixels that show are binned, the bins clustered in OKLab, and of the clusters the background is
-/// the one covering most of the icon and its edge, the primary color the most vivid one standing
-/// apart from it, and the prominent colors those covering at least a tenth of the icon.
+/// and the colors it is seen in: the pixels that show are binned, the bins clustered in OKLab, and
+/// of the clusters the background is the one covering most of the icon and its edge, the primary
+/// color the most vivid one standing apart from it, and the prominent colors those covering at
+/// least a tenth of the icon.
 internal sealed class FaviconArtwork {
     #region Types
 
-    /// A color of the artwork in OKLab, as the Mac's `BrowserFaviconColor.perceptualComponents`
-    /// keeps it: its lightness and its two opponent axes.
+    /// A color of the artwork in OKLab: its lightness and its two opponent axes.
     private readonly record struct ArtworkColor(double Lightness, double A, double B) {
         /// How far the color stands from gray.
         internal double Chroma => double.Hypot(A, B);
@@ -116,8 +115,8 @@ internal sealed class FaviconArtwork {
 
     /// The colors the icon is seen in, with the ring a pinned tab draws round it: the
     /// <paramref name="siteTheme"/> its page declares when that is distinctive, and otherwise the
-    /// icon's primary color, as the Mac's `PinnedTabInteractionSurface` takes it. Artwork of the wrong
-    /// size, or with nothing drawn, has no colors, and rings only in a distinctive site theme.
+    /// icon's primary color. Artwork of the wrong size, or with nothing drawn, has no colors, and rings
+    /// only in a distinctive site theme.
     internal FaviconPalette Palette(TabIconAccent? siteTheme) {
         var clusters = Clustered(Samples());
         if (clusters.Count == 0) return new(siteTheme?.Preferring(extracted: null), []);
@@ -245,7 +244,7 @@ internal sealed class FaviconArtwork {
         return nearest;
     }
 
-    /// The first of `indices` whose `score` is largest, as Swift's `max(by:)` finds it, or null for none.
+    /// The first of `indices` whose `score` is largest, or null for none.
     private static int? FirstLargest(IEnumerable<int> indices, Func<int, double> score) {
         int? largest = null;
         double best = 0;

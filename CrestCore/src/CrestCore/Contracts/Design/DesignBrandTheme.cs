@@ -12,13 +12,15 @@ public sealed class DesignBrandTheme {
         light: DesignBrandPalette.CrestBlue.Color,
         dark: new(Red: 79, Green: 142, Blue: 224));
 
-    /// The accent when it is text, clearing 4.5:1 on canvas, surface and a selected row's wash.
+    /// The accent when it is text, clearing 4.5:1 on canvas, surface and a selected row's wash. In light that takes
+    /// Crest blue a shade deeper, and in dark it is lifted further than the tint.
     public static readonly DesignBrandTheme AccentText = new(
         name: "accentText",
         light: new(Red: 34, Green: 92, Blue: 172),
         dark: new(Red: 122, Green: 170, Blue: 235));
 
-    /// The fill of the primary action that leads on, under white text.
+    /// The fill of the primary action that leads on, under white text: Crest blue in both schemes, since the lifted
+    /// accent would leave white text short of 4.5:1.
     public static readonly DesignBrandTheme Action = new(
         name: "action",
         light: DesignBrandPalette.CrestBlue.Color,
@@ -53,7 +55,7 @@ public sealed class DesignBrandTheme {
     public static readonly DesignBrandTheme TextSecondary = new(
         "textSecondary", new(Red: 94, Green: 92, Blue: 88), new(Red: 186, Green: 181, Blue: 175));
 
-    /// The warm hairline on light paper and the lifted divider over dark grounds.
+    /// The warm hairline on light paper, and paper at a fifth over dark grounds, where it loses definition sooner.
     public static readonly DesignBrandTheme Line = new(
         "line", DesignBrandPalette.Hairline.Color, DesignBrandPalette.Paper.Color, darkAlpha: 0.22);
 

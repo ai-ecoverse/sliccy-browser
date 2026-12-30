@@ -4,7 +4,7 @@ import SwiftUI
 /// beside its colors, its icon, and More Customization.
 struct BrowserSpaceEditorView: View {
     @Environment(\.browserSettingsTabState) private var tabState
-    @State private var standaloneStep = BrowserCrestStudioStep.shape
+    @State private var standaloneStep = CrestStudioStep.shape
 
     let browser: BrowserStore
     let space: SpaceModel
@@ -15,7 +15,7 @@ struct BrowserSpaceEditorView: View {
             .accessibilityIdentifier("space-customization-controls")
     }
 
-    private var forgeStep: Binding<BrowserCrestStudioStep> {
+    private var forgeStep: Binding<CrestStudioStep> {
         Binding(
             get: { tabState?.forgeStep ?? standaloneStep },
             set: { if let tabState { tabState.forgeStep = $0 } else { standaloneStep = $0 } })

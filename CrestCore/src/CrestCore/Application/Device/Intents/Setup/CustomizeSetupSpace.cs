@@ -9,7 +9,7 @@ namespace CrestCore.Contracts;
 public sealed record CustomizeSetupSpace(Guid SpaceId, SpaceCustomization Customization) : SetupDraftIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseSetup(turn.Changes, draft => draft.Customizing(SpaceId, Customization));
 
     #endregion

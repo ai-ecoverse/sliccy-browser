@@ -72,12 +72,19 @@ struct BrowserDefaultBrowserSection<Header: View>: View {
             .accessibilityIdentifier("default-browser-status")
         } else {
             Label(
-                defaultBrowser.reading.title,
+                statusTitle,
                 systemImage: defaultBrowser.reading.symbol
             )
             .foregroundStyle(CrestStatusTone(defaultBrowser.reading.tone)?.color ?? .secondary)
             .accessibilityIdentifier("default-browser-status")
         }
+    }
+
+    /// The reading as the row says it: the app's own name where it opens
+    /// links, which a build under another name names itself by, else the
+    /// reading's title.
+    private var statusTitle: String {
+        defaultBrowser.reading == .isDefault ? ProductIdentity.name : String(localized: defaultBrowser.reading.title)
     }
 
     private var checkAgainButton: some View {

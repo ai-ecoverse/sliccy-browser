@@ -13,7 +13,7 @@ namespace CrestCore.Contracts;
 public sealed record AdoptShortcuts(byte[]? Overrides) : ShortcutIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, ShortcutTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         lock (device.Gate) {
             Adopt(device);
             turn.Changes.Publish(device.Shortcuts(turn.Offered));
@@ -26,7 +26,7 @@ public sealed record AdoptShortcuts(byte[]? Overrides) : ShortcutIntent {
     private void Adopt(Device device) {
         if (device.Storage is not { } target || device.Adopted.Contains(DeviceAdoption.Shortcuts)) return;
         var merged = ShortcutOverrides.Restore([.. device.ShortcutOverrides.Chords, .. LegacyShortcutDocument.Read(Overrides)],
-            device.ShortcutOverrides.Preferences);
+            device.ShortcutOverrides.Preferences, device.ShortcutOverrides.Repeats);
         var carried = device.Records().Adopting(DeviceAdoption.Shortcuts) with { Shortcuts = merged };
         try {
             target.SaveDevice(carried);

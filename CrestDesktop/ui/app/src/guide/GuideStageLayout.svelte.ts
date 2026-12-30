@@ -79,6 +79,11 @@ export class GuideStageLayout {
             : this.stageWidth;
     }
 
+    /** Whether the practice window is wider than the stage for `chapter`. */
+    public isOverhung(chapter: GuideChapter): boolean {
+        return this.windowX(chapter) + this.windowWidth(chapter) > this.stageWidth;
+    }
+
     /** Width of the instructions column for the current container size. */
     public instructionsBoxWidth(): number {
         return this.wide ? this.instructionsWidth : this.stageWidth;

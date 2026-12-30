@@ -1,11 +1,11 @@
 import {
+    type BrowserCommand,
     ClearPageSiteData,
     type CopiedLink,
     PerformCommand,
     PerformSiteControlAction,
     ReloadPage,
     SettingsDestination,
-    type ShortcutCommand,
     type SiteBlockingReading,
     type SiteControlActionReading,
     type SiteControlDataAction,
@@ -53,7 +53,7 @@ export class SiteControlPanelActions {
     }
 
     /** Runs a command belonging to the current page's controls. */
-    public command(command: ShortcutCommand, target: SiteControlTarget, closes = false): void {
+    public command(command: BrowserCommand, target: SiteControlTarget, closes = false): void {
         const core = this.session.core;
         const context = this.popover.context(target.pageId);
         if (!context || !new AcceptedSiteAction(core, target).isCurrent) return;
@@ -86,10 +86,7 @@ export class SiteControlPanelActions {
         const cleared = await new SiteDataAnswers(core).deletion(requestId);
         const action = new AcceptedSiteAction(core, target);
         await action.request(ReloadPage({ pageId: target.pageId, bypassesCache: true }));
-        WindowNotices.shared.post({
-            message: (cleared ? category.clearedTitle : category.failedTitle) ?? category.title,
-            symbol: cleared ? "checkmark.circle.fill" : "exclamationmark.triangle.fill",
-        });
+        WindowNotices.shared.postSiteData(category, cleared);
     }
 
     /** Saves the permission for this notice before the blocked-popup handler asks the engine to open it. */

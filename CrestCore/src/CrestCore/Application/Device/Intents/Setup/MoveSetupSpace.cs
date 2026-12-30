@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record MoveSetupSpace(Guid SpaceId, Guid TargetSpaceId) : SetupDraftIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) =>
+    internal override void Apply(Device device, CoreTurn turn) =>
         device.ReviseSetup(turn.Changes, draft => draft.Moving(SpaceId, TargetSpaceId));
 
     #endregion

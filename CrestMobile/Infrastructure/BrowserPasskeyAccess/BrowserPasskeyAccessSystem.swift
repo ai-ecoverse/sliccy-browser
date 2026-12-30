@@ -8,8 +8,10 @@ enum BrowserPasskeyAccessSystem {
     static func hasManagedCapability() -> Bool {
         // iOS does not expose SecTask in its public SDK. This source-controlled
         // manifest remains false until the corresponding managed entitlement is
-        // provisioned and added to CrestMobile.entitlements.
-        Bundle.main.object(forInfoDictionaryKey: buildManifestKey) as? Bool == true
+        // provisioned and added to CrestMobile.entitlements. A system without
+        // the web browser passkey manager, as visionOS, has no capability to use.
+        BrowserPasskeyAuthorizationSystem.isAvailable
+            && Bundle.main.object(forInfoDictionaryKey: buildManifestKey) as? Bool == true
     }
 
     static func deviceConfiguration() -> PasskeyDeviceConfiguration {

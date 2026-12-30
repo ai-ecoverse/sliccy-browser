@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "saved-logins-in-web-components",
+      "category": "fixed",
+      "message": "Choosing a saved login fills both fields when the username and password are in separate web components within the same form."
+    }
+  ]
+}

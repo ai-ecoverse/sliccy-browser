@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "private-quick-window-one-window",
+      "category": "fixed",
+      "platforms": ["mac"],
+      "message": "Open in Private from a private Quick Window no longer opens an extra ordinary window."
+    }
+  ]
+}

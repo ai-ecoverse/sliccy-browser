@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "webmcp-cross-frame-abort-signals",
+      "category": "fixed",
+      "message": "A website's WebMCP tools in a frame now accept an abort signal from the page around them, so the page can cancel those tools and their runs",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    }
+  ]
+}

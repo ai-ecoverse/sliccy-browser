@@ -1,9 +1,8 @@
 namespace CrestCore.Contracts;
 
-/// A part of a crest that wears a color of its own, as the Mac's `BrowserCrestForgeLayer`. Each
-/// layer knows its entry in a layered crest palette, its role when the crest follows the Space's colors,
-/// how to read and write its index on a crest, whether the crest draws it, and the step and hint that
-/// enable it.
+/// A part of a crest that wears a color of its own. Each layer knows its entry in a layered crest
+/// palette, its role when the crest follows the Space's colors, how to read and write its index on a
+/// crest, whether the crest draws it, and the step and hint that enable it, where a step does.
 public sealed class CrestLayer {
     #region Static Variables
 
@@ -34,7 +33,7 @@ public sealed class CrestLayer {
         draws: crest => crest.Trim != CrestTrim.None);
 
     public static readonly CrestLayer Edge = new(slot: 5, name: "edge", title: "Edge", role: SpaceWell.Background,
-        enablingStep: CrestStudioStep.Shape, enablingHint: "Give the shape an edge to color it", isIconFigure: false,
+        enablingStep: null, enablingHint: null, isIconFigure: false,
         index: crest => crest.EdgeColorIndex, indexing: (crest, value) => crest with { EdgeColorIndex = value },
         draws: crest => crest.Backplate != CrestBackplate.None && (crest.EdgeWidth > 0 || crest.ShowsOutline));
 
@@ -57,12 +56,12 @@ public sealed class CrestLayer {
     /// The Space color the layer wears while the crest follows the Space.
     public SpaceWell Role { get; }
 
-    /// The step that gives a crest this layer.
-    public CrestStudioStep EnablingStep { get; }
+    /// The step that gives a crest this layer, or null for one only a template gives it.
+    public CrestStudioStep? EnablingStep { get; }
 
-    /// What to do to draw this layer on a crest.
+    /// What to do to draw this layer on a crest, or null where no step gives it.
     [Localized]
-    public string EnablingHint { get; }
+    public string? EnablingHint { get; }
 
     /// Whether the layer is the figure a plain icon draws in place of a crest.
     public bool IsIconFigure { get; }
@@ -75,7 +74,7 @@ public sealed class CrestLayer {
 
     #region Constructors
 
-    private CrestLayer(int slot, string name, string title, SpaceWell role, CrestStudioStep enablingStep, string enablingHint,
+    private CrestLayer(int slot, string name, string title, SpaceWell role, CrestStudioStep? enablingStep, string? enablingHint,
         bool isIconFigure, Func<SpaceCrest, int> index, Func<SpaceCrest, int, SpaceCrest> indexing, Func<SpaceCrest, bool> draws) {
         Slot = slot;
         Name = name;
@@ -111,8 +110,15 @@ public sealed class CrestLayer {
         return look.IconStyle == SpaceIconStyle.LayeredCrest ? draws(look.Crest) : IsIconFigure;
     }
 
-    /// The step that gives `look` this layer: a plain icon becomes a crest under Emblem first.
-    internal CrestStudioStep StepFor(SpaceBranding look) {
+    /// Whether `look`'s stage shows this layer: a crest's where it is drawn or a step gives it, a plain icon's
+    /// only as its figure.
+    internal bool IsShown(SpaceBranding look) {
+        ArgumentNullException.ThrowIfNull(look);
+        return IsDrawn(look) || look.IconStyle == SpaceIconStyle.LayeredCrest && EnablingStep is not null;
+    }
+
+    /// The step that gives `look` this layer, if one does: a plain icon becomes a crest under Emblem first.
+    internal CrestStudioStep? StepFor(SpaceBranding look) {
         ArgumentNullException.ThrowIfNull(look);
         return look.IconStyle == SpaceIconStyle.LayeredCrest ? EnablingStep : CrestStudioStep.Emblem;
     }
@@ -125,16 +131,14 @@ public sealed class CrestLayer {
             : new StudioLabelText(StudioLabel.IconColor);
     }
 
-    /// What to do to draw this layer in `look`.
-    internal StudioText EnablingHintFor(SpaceBranding look) {
+    /// What to do to draw this layer in `look`, if a step does.
+    internal StudioText? EnablingHintFor(SpaceBranding look) {
         ArgumentNullException.ThrowIfNull(look);
-        return look.IconStyle == SpaceIconStyle.LayeredCrest
-            ? new CrestLayerHintText(this)
-            : new StudioLabelText(StudioLabel.ChooseCrest);
+        if (look.IconStyle != SpaceIconStyle.LayeredCrest) return new StudioLabelText(StudioLabel.ChooseCrest);
+        return EnablingHint is null ? null : new CrestLayerHintText(this);
     }
 
-    /// The fill this layer wears in `look`: a plain icon's figure wears the Accent, as the Mac's
-    /// `SpaceBranding.forgeFill(of:)`.
+    /// The fill this layer wears in `look`: a plain icon's figure wears the Accent.
     internal ColorFill Fill(SpaceBranding look) {
         ArgumentNullException.ThrowIfNull(look);
         return look.IconStyle == SpaceIconStyle.SimpleSymbol && IsIconFigure
@@ -142,18 +146,18 @@ public sealed class CrestLayer {
             : look.CrestEntryFill(index(look.Crest));
     }
 
-    /// `look` with this layer painted `fill`, as the Mac's `SpaceBranding.setForgeFill(_:of:)`.
+    /// `look` with this layer painted `fill`.
     internal SpaceBranding Setting(SpaceBranding look, ColorFill fill) {
         ArgumentNullException.ThrowIfNull(look);
         ArgumentNullException.ThrowIfNull(fill);
         return look.WithCrestLayerFill(this, fill);
     }
 
-    /// This layer as the Studio shows it for `look`: its drawn fill, whether it is drawn, its enabling
+    /// This layer as the Studio shows it for `look`: its drawn fill, whether it is drawn and shown, its enabling
     /// step and its captions.
     internal CrestLayerPaint Paint(SpaceBranding look) {
         ArgumentNullException.ThrowIfNull(look);
-        return new(this, Fill(look).Drawn(), IsDrawn(look), StepFor(look), TitleIn(look), EnablingHintFor(look));
+        return new(this, Fill(look).Drawn(), IsDrawn(look), IsShown(look), StepFor(look), TitleIn(look), EnablingHintFor(look));
     }
 
     #endregion

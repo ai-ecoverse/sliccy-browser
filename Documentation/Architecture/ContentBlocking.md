@@ -42,7 +42,7 @@ not ask at once; a failed download is retried later each time.
 
 The resources that scriptlets and redirect filters name are downloaded the same
 way, from uBlock Origin's own release, which
-`Scripts/control-plane/ublock-resources` converts into the engine's format and
+`mise run catalog:ublock-resources` converts into the engine's format and
 publishes as a release asset. They are data the engine loads, not part of
 Crest's binary.
 
@@ -91,6 +91,11 @@ content rules on a worker, never under its lock, and announces the result as a
 exception in one list never reaches a rule in another: the core converts every
 list that is on together and splits the rules into lists of at most 70,000,
 well under WebKit's 150,000, with every exception repeated at the end of each.
+A phone has little room for this: a set of lists takes several times its size
+once parsed whole, and an allocation that fails inside the filter ends the app.
+So the filter writes each rule out as it converts it, the core writes the
+compiled lists to their files in UTF-8 without decoding them, and the workers
+that read every list, this one and the engine filter's, run one at a time.
 Each list's identifier changes with its rules, so a rule-list store compiles
 it once and keeps it across launches; the core answers the source of one the
 store lacks (`ContentRuleListSource`), and the lists Crest compiled earlier are
@@ -103,7 +108,9 @@ set it has never seen still costs that parse once.
 Each page owns its user content controller. A main-frame navigation installs
 or removes Crest's lists for the site it goes to before the page loads it, so a
 site's switch costs no compilation. A list update takes effect on each page's
-next navigation; the page whose site the person switched reloads. The lists
+next navigation; the page whose site the person switched reloads. The lists in
+force stay until the new ones have compiled, and stay when those fail to
+compile; every window shares one compile (`WebKitContentRules`). The lists
 carry the rules that block loads, and the person's own hiding rules, which
 Block Element writes. The filter lists' hiding, the sites' own included, is
 left to the cosmetic bridge below: in a list, a site's hiding rule matches every
@@ -133,10 +140,12 @@ The host's `content-filter.patch` puts a filtering URL loader factory in front o
 each Crest page's document and frame-navigation factories. A request the filter
 blocks fails with `ERR_BLOCKED_BY_CLIENT`; a top-level document is never
 blocked. Each redirect a request it allowed is about to follow is checked the
-same way, as the request it becomes. The filter judges every request as part
-of the top-level page, as Brave does: a filter's `$domain` and `$third-party`
-options and the site's own rules are about the page the tab shows, not the
-frame that asks. Whether a page blocks at all is the core's answer at each main-frame
+same way, as the request it becomes. The filter judges every request as its
+own document's, as uBlock Origin and Adblock Plus do, which the lists are
+written for: a filter's `$domain` and `$third-party` options are about the
+frame that asks, and for a frame's own address, about the document around it.
+A list that blocks every third-party script of a site therefore leaves alone a
+video player the site embeds from another. Whether a page blocks at all is the core's answer at each main-frame
 commit (`PageBlocksContent`), the same as `ContentBlockingApplies`, so a site's
 switch takes effect when the page reloads, and a list update at once.
 
@@ -175,13 +184,27 @@ the document lives:
 - **When it starts:** it watches what appears only once the first answer
   says the page blocks. The first ask goes again if no answer comes, a couple
   of times at most.
-- **The observer only queues:** the elements it queues are looked at while
-  the page is idle, a few milliseconds at a time. Each subtree's elements are
-  listed once and looked at a slice at a time, and an element the page removed
-  meanwhile is passed over.
+- **While the page loads,** and for a second after, the observer only says that
+  something changed, then goes quiet until the next look. Each look takes in the
+  whole document, a slice at a time, so ads the page adds meanwhile are hidden
+  without a record of every change.
+  - **Cost:** the next look waits at least 50 times as long as the last one
+    took, so looking stays a small share of a busy page's load. The empty-slot
+    sweep is spaced the same way for as long as the document lives.
+  - **A collapsed slot** keeps the observer watching, so content that fills it
+    shows at once.
+- **When the page settles, and when it moves within itself,** the bridge looks
+  at the whole document once more. The observer has no record of an image given
+  its source by a source set, or of a hidden element whose own style the page
+  reset.
+- **Once the page has settled, the observer only queues:** the elements it
+  queues are looked at while the page is idle, a few milliseconds at a time.
+  Each subtree's elements are listed once and looked at a slice at a time, and
+  an element the page removed meanwhile is passed over.
 - **What can't wait:** two things are done in the observer callback itself:
   - a collapsed slot that content fills shows again;
-  - on WebKit, the bridge's sheet goes back if the page took it away.
+  - on WebKit, the bridge's sheet goes back if the page took it away. While the
+    observer is quiet, the next look does this.
 - **No idle callbacks:** where an engine has none, the work runs just after
   the next frame, never in a frame callback. A frame's document runs its frame
   callbacks after the top document's, in the middle of that frame. A hidden
@@ -263,5 +286,8 @@ another history entry, or when the page navigates.
 
 Show Blocked Elements, offered where the page's host has such rules
 (`PageBlocksElements`), removes them (`UnblockElements`) and reloads the page
-once the core's rules without them are in force (`BrowserBlockedElements`), as
-Safari's Show Hidden Items does.
+once the filters its engine uses are without them, as Safari's Show Hidden
+Items does. The core says when: on the compiled filter alone for Chromium, and
+on the converted content rules too for WebKit, whose lists the page then
+compiles. The Apple apps hear `ElementsUnblocked` (`BrowserBlockedElements`),
+and the desktop interface its request to reload the page.

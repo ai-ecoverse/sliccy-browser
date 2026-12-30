@@ -89,10 +89,13 @@
 #include "extensions/browser/extension_host_observer.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_util.h"
+#include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/manifest.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/weak_document_ptr.h"
+#include "url/origin.h"
 #include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -321,6 +324,8 @@ class ExtensionPopup final : public extensions::ExtensionView,
   static constexpr CGFloat kCornerRadius = 12;
   static constexpr CGFloat kAnchorGap = 6;
   static constexpr CGFloat kScreenMargin = 8;
+  // How far in from its window's edges a popup keeps, where it fits.
+  static constexpr CGFloat kWindowMargin = 8;
   static constexpr unsigned short kEscapeKeyCode = 53;
 
   // Whether a popup an extension opened itself may still show: while it
@@ -340,7 +345,9 @@ class ExtensionPopup final : public extensions::ExtensionView,
   }
 
   // Places the popup under the control it was opened from, flipping above it
-  // and sliding along the screen when there is not room below or beside it.
+  // when there is not room below. It slides along to stay inside its window
+  // where it fits, so one opened near the window's edge opens toward the
+  // window's room, then along the screen.
   void Position() {
     NSWindow* parent = anchor_view_.window;
     if (!window_ || !parent) return;
@@ -354,6 +361,10 @@ class ExtensionPopup final : public extensions::ExtensionView,
       if (above + content_size_.height <= NSMaxY(visible) - kScreenMargin) frame.origin.y = above;
       else frame.origin.y = NSMinY(visible) + kScreenMargin;
     }
+    const NSRect inside = parent.frame;
+    frame.origin.x = std::clamp(frame.origin.x, NSMinX(inside) + kWindowMargin,
+                                std::max(NSMinX(inside) + kWindowMargin,
+                                         NSMaxX(inside) - kWindowMargin - content_size_.width));
     frame.origin.x = std::clamp(frame.origin.x, NSMinX(visible) + kScreenMargin,
                                 std::max(NSMinX(visible) + kScreenMargin,
                                          NSMaxX(visible) - kScreenMargin - content_size_.width));
@@ -775,16 +786,14 @@ ui::Accelerator ShortcutAccelerator(NSEvent* event) {
   if (key == ui::VKEY_UNKNOWN) return ui::Accelerator();
   return ui::Accelerator(key, ui::EventFlagsFromModifiers(event.modifierFlags));
 }
-// Delivers a named command to its extension, granting the active-tab
-// permission first so the extension can act on the page it was invoked over.
-void DeliverExtensionCommand(Profile* profile, const extensions::Extension& extension,
-                             const std::string& command, content::WebContents* contents) {
+// Sends `commands.onCommand` to the extension, naming the tab it was invoked
+// over.
+void DispatchExtensionCommand(Profile* profile, const extensions::Extension& extension,
+                              const std::string& command, content::WebContents* contents) {
   auto args = base::MakeRefCounted<extensions::EventArgs>();
   args->data.Append(command);
   base::Value tab;
   if (contents) {
-    if (auto* granter = extensions::ActiveTabPermissionGranter::FromWebContents(contents))
-      granter->GrantIfRequested(&extension);
     // The action APIs are privileged extension contexts by construction.
     const auto scrub = extensions::ExtensionTabUtil::GetScrubTabBehavior(
         &extension, extensions::mojom::ContextType::kPrivilegedExtension, contents);
@@ -795,6 +804,27 @@ void DeliverExtensionCommand(Profile* profile, const extensions::Extension& exte
       extensions::events::COMMANDS_ON_COMMAND, "commands.onCommand", std::move(args), profile);
   event->user_gesture = extensions::EventRouter::UserGestureState::kEnabled;
   extensions::EventRouter::Get(profile)->DispatchEventToExtension(extension.id(), std::move(event));
+}
+// Delivers a named command to its extension. The active-tab grant comes first
+// and the event follows once the grant has taken effect, so the extension can
+// act on the page it was invoked over as soon as it hears the command.
+void DeliverExtensionCommand(Profile* profile, const extensions::Extension& extension,
+                             const std::string& command, content::WebContents* contents) {
+  auto* granter = contents ? extensions::ActiveTabPermissionGranter::FromWebContents(contents) : nullptr;
+  if (!granter) {
+    DispatchExtensionCommand(profile, extension, command, contents);
+    return;
+  }
+  granter->GrantIfRequested(&extension, base::BindOnce(
+      [](base::WeakPtr<content::WebContents> contents, const extensions::ExtensionId& id,
+         const std::string& command) {
+        if (!contents) return;
+        Profile* profile = Profile::FromBrowserContext(contents->GetBrowserContext());
+        const extensions::Extension* extension =
+            extensions::ExtensionRegistry::Get(profile)->enabled_extensions().GetByID(id);
+        if (extension) DispatchExtensionCommand(profile, *extension, command, contents.get());
+      },
+      contents->GetWeakPtr(), extension.id(), command));
 }
 
 }  // namespace
@@ -1070,6 +1100,36 @@ void CompleteBackSwipeFromFirstPage(content::WebContents* contents) {
   dispatch_async(dispatch_get_main_queue(), ^{
     if (!State().disposing) [UI() completeBackSwipeFallbackForPage:page_id];
   });
+}
+
+void RequestExternalApplication(const GURL& destination, const url::Origin& origin,
+                                content::WeakDocumentPtr initiator) {
+  if (!State().started || State().disposing || State().quitting || origin.opaque() || origin.host().empty()) return;
+  auto* frame = initiator.AsRenderFrameHostIfValid();
+  if (!frame || !frame->IsActive()) return;
+  auto* page = EngineBinding::Get().PageFor(content::WebContents::FromRenderFrameHost(frame));
+  NSURL* link = net::NSURLWithGURL(destination);
+  NSURL* source = net::NSURLWithGURL(origin.GetURL());
+  if (!page || !link || !source) return;
+
+  // A sheet may outlive its frame, or the page may have returned from the
+  // back-forward cache. Neither can spend the old document's approval.
+  const std::string key = page->key();
+  const uint64_t revision = page->navigation_revision();
+  const std::string extension_id = origin.scheme() == extensions::kExtensionScheme ? origin.host() : "";
+  [UI() requestExternalApplication:link origin:source page:UUIDFor(key) isCurrent:^BOOL {
+    if (State().disposing || State().quitting) return NO;
+    auto* document = initiator.AsRenderFrameHostIfValid();
+    if (!document || !document->IsActive()) return NO;
+    auto* contents = content::WebContents::FromRenderFrameHost(document);
+    if (!contents) return NO;
+    if (!extension_id.empty()) {
+      auto* registry = extensions::ExtensionRegistry::Get(contents->GetBrowserContext());
+      if (!registry || !registry->enabled_extensions().Contains(extension_id)) return NO;
+    }
+    auto* current = EngineBinding::Get().PageFor(contents);
+    return current && current->key() == key && current->navigation_revision() == revision;
+  }];
 }
 
 bool BeginLinkDrag(content::WebContents* contents, const content::DropData& data) {

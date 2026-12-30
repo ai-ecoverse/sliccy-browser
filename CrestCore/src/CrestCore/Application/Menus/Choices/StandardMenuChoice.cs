@@ -10,7 +10,7 @@ public sealed record StandardMenuChoice(StandardMenuAction Action) : MenuChoice 
 
     /// Asks the window that chose the row to do what it asks, on a platform
     /// whose application menu offers it.
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (!turn.App.Device.Platform.SupportsMenuBar) turn.Request(new PerformStandardMenuAction(Action));
     }
 

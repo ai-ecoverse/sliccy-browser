@@ -32,6 +32,7 @@
         focusedTabId,
         accent,
         interactive,
+        aimedSlot,
         onFocus,
         renderCard,
         reorder,
@@ -44,6 +45,8 @@
         accent: BrandColor;
         /** Whether the row is the window's own, which focuses and resizes, rather than another Space's in passing. */
         interactive: boolean;
+        /** The slot among the cards the sidebar's lift would join, or null while it aims elsewhere. */
+        aimedSlot: number | null;
         /** Makes a card the focused one; `byPointer` when the pointer only moved onto it. */
         onFocus: (tabId: string, byPointer: boolean) => void;
         reorder?: SplitCardDragContext;
@@ -62,6 +65,9 @@
             get interactive() {
                 return interactive;
             },
+            get aimedSlot() {
+                return aimedSlot;
+            },
             get extensionPanels() {
                 return extensionPanels;
             },
@@ -75,6 +81,8 @@
     );
 </script>
 
+<svelte:window onresize={() => model.reorder.strip.cancel()} />
+
 {#snippet member(slot: ColumnMemberSlot)}
     {@const focused = slot.tabId === focusedTabId}
     <!-- A press in a card, or its page taking the keys, focuses it, and the event goes on to the page. -->
@@ -84,6 +92,7 @@
         data-tab-id={slot.tabId}
         data-column-entry={slot.key}
         {@attach (element) => model.placement.attach(element)}
+        style:anchor-name="--page-{slot.index}"
         style:flex-basis={model.basis(slot.index)}
         style:flex-grow={slot.fraction}
         style:translate={model.reorder.translation(slot.index)}
@@ -132,6 +141,23 @@
     />
 {/snippet}
 
+<!-- Each card's ring and shadow, under the row, for while a top bar's room cuts the card (layout.css). -->
+{#each model.entries as { key, member: slot } (key)}
+    {#if slot}
+        <div
+            class={[
+                "page-edge",
+                model.several && "several",
+                model.several && reorder && "under-grip",
+                slot.tabId === focusedTabId && "focused",
+            ]}
+            style:--split-accent={BrandColorStyle.css(accent, 0.9)}
+            style:position-anchor="--page-{slot.index}"
+            aria-hidden="true"
+        ></div>
+    {/if}
+{/each}
+
 <!-- The focused card's ring, in the Space's colour, is its outline (styles.css). -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div
@@ -144,7 +170,7 @@
     role={model.several ? "group" : undefined}
     aria-label={model.columnsLabel}
     tabindex={reorder && model.several ? -1 : undefined}
-    onpointerdowncapture={(event) => model.reorder.begin(event, event.currentTarget)}
+    onpointerdowncapture={(event) => model.reorder.begin(event)}
 >
     <!-- Each entry's block stays in its own mount point. Its attachment places
          the element in the row, where an atomic move can keep the guest live. -->
@@ -181,10 +207,6 @@
         grid-template-rows: auto minmax(0, 1fr);
     }
 
-    .split-card-reorderable > :global(.page-column:has(> .split-address-toolbar)) {
-        grid-template-rows: auto auto minmax(0, 1fr);
-    }
-
     .split-card-grip {
         display: grid;
         place-items: center;
@@ -209,7 +231,6 @@
 
     .split-card-dragging {
         cursor: grabbing;
-        outline: none;
     }
 
     .split-card-dragging > :global(.split-divider) {

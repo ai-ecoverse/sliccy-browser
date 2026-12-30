@@ -84,7 +84,7 @@ export class SidebarTreatments {
 
     // #region Actions - Reading
 
-    /** `value` held to the unit range, or none where it is not a number, as the Mac's `BrowserTabAppearance.intensity`. */
+    /** `value` held to the unit range, or none where it is not a number. */
     private static intensity(value: number): number {
         return Number.isFinite(value) ? Math.min(Math.max(value, 0), 1) : 0;
     }

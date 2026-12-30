@@ -66,6 +66,7 @@ final class MobileHistorySwipe: NSObject, UIGestureRecognizerDelegate {
     func install(on host: MobileBrowserWebHostView) {
         guard recognizer.view == nil else { return }
         self.host = host
+        host.historySwipe = self
         host.addGestureRecognizer(recognizer)
     }
 

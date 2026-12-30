@@ -180,7 +180,7 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
     func invalidate() {
         acceptsEvents = false
         coordinator.cancel(self)
-        if isPictureInPictureActive { webView?.closeAllMediaPresentations(completionHandler: {}) }
+        if isPictureInPictureActive { webView?.closeMediaPresentations() }
         candidates.removeAll()
         activeDocuments.removeAll()
         nativeIsActive = false

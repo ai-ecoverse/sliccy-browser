@@ -149,13 +149,15 @@ public sealed class TabPlacement {
 
     #region Actions - Sync
 
-    /// Whether an open tab in this section, shown at `activated` and edited at
-    /// `tabVersion`, wins over its archived copy, archived for
-    /// `archiveReason` at `archived` and edited at `archiveVersion`.
-    internal bool KeepsTabOverArchive(double activated, SyncVersion tabVersion, ArchiveReason archiveReason, double archived,
+    /// Whether an open tab in this section, which its Space's cleanup keeps
+    /// until `keptUntil` and which was edited at `tabVersion`, wins over its
+    /// archived copy, archived for `archiveReason` at `archived` and edited at
+    /// `archiveVersion`. A cleanup wins only when the Space would have made it,
+    /// since the device that did may have been away.
+    internal bool KeepsTabOverArchive(double keptUntil, SyncVersion tabVersion, ArchiveReason archiveReason, double archived,
         SyncVersion archiveVersion)
         => IsDurable || archiveReason.IsExplicitDeletion
-            || (archiveReason.IsCleanup ? activated > archived : tabVersion.CompareTo(archiveVersion) > 0);
+            || (archiveReason.IsCleanup ? keptUntil >= archived : tabVersion.CompareTo(archiveVersion) > 0);
 
     #endregion
 }

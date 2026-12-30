@@ -28,7 +28,7 @@ private struct BrowserSpaceManagerOptions: View {
 
     // MARK: - Variables
 
-    @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
+    private let appearance = BrowserDeviceAppearanceStore.shared
 
     var body: some View {
         let number = AppearanceNumber.spaceManagerOpenLength
@@ -36,8 +36,10 @@ private struct BrowserSpaceManagerOptions: View {
             Text("Animation")
                 .font(.headline)
             Slider(
-                value: $appearance.spaceManagerOpenLength, in: number.minimum...number.maximum,
-                step: number.step ?? 0.05
+                value: appearance.binding(appearance.spaceManagerOpenLength) {
+                    SetAppearanceNumber(number: number, value: $0)
+                },
+                in: number.minimum...number.maximum, step: number.step ?? 0.05
             ) {
                 Text("Animation")
             } minimumValueLabel: {

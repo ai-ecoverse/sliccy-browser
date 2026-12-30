@@ -63,10 +63,7 @@ struct BrowserSettingsDestinationRouter: View {
                     BrowserSettingsCoreDestination(
                         destination: .shortcuts, browser: browser,
                         surfaces: BrowserSettingsSurfaceViews(
-                            shortcutsView: BrowserShortcutSettingsView(
-                                shortcuts: shortcuts, requestedSpaceID: requestedSpaceID,
-                                requestRevision: requestRevision
-                            )
+                            shortcutsView: BrowserShortcutSettingsView(shortcuts: shortcuts)
                         ),
                         wrapsForm: false
                     )
@@ -127,7 +124,7 @@ struct BrowserSettingsDestinationRouter: View {
             #if os(macOS)
                 BrowserAgentsSettingsPane(core: browser.core)
             #else
-                MobileDevToolsSettingsPane()
+                MobileDevToolsSettingsPane(core: browser.core)
             #endif
         default:
             EmptyView()

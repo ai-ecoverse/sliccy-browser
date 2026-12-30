@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-space-manager-window-buttons",
+      "category": "fixed",
+      "message": "Minimize and Close work while the Space manager is open.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

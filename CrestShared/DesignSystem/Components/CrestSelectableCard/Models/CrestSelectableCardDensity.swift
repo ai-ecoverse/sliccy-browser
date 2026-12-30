@@ -1,7 +1,8 @@
 import CoreGraphics
 
 /// How much room a selectable card takes: a card of its own with a checkmark,
-/// a tile in a grid or a chip in a row, or the ring around a color swatch.
+/// a tile in a grid or a chip in a row, or the ring around a color swatch or a
+/// small drawing.
 /// Every density draws the same selection, hover, press and focus.
 struct CrestSelectableCardDensity: Hashable, Sendable {
     // MARK: - Static Variables
@@ -36,6 +37,16 @@ struct CrestSelectableCardDensity: Hashable, Sendable {
         showsCheckmark: false,
         showsRestingFill: false,
         restingBorderWidth: 0
+    )
+    /// A ring at the edge of a small drawing of a choice, which fills the card.
+    static let miniature = CrestSelectableCardDensity(
+        name: "miniature",
+        cornerRadius: 13,
+        padding: 0,
+        fillsWidth: false,
+        showsCheckmark: false,
+        showsRestingFill: false,
+        restingBorderWidth: CrestLayout.hairline
     )
 
     // MARK: - Variables

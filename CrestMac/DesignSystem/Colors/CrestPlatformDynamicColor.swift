@@ -4,10 +4,10 @@ import SwiftUI
 /// AppKit construction for shared semantic color pairs.
 enum CrestPlatformDynamicColor {
     static func make(
-        light: CrestColorComponents,
-        lightOpacity: Double,
-        dark: CrestColorComponents,
-        darkOpacity: Double
+        light: DesignRgb,
+        lightOpacity: Double = 1,
+        dark: DesignRgb,
+        darkOpacity: Double = 1
     ) -> Color {
         let lightColor = platformColor(light, opacity: lightOpacity)
         let darkColor = platformColor(dark, opacity: darkOpacity)
@@ -21,7 +21,7 @@ enum CrestPlatformDynamicColor {
     }
 
     private static func platformColor(
-        _ components: CrestColorComponents,
+        _ components: DesignRgb,
         opacity: Double
     ) -> NSColor {
         NSColor(

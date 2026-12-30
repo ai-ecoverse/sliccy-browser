@@ -25,16 +25,18 @@ public sealed partial class BrowserTabCollection {
         return tab;
     }
 
-    /// Opens again `returning`, open tabs a clear archived from this Space as
-    /// it stood `before`: each after the latest tab that came before it there
-    /// and is here now, or first among the open tabs, in the folder and split
-    /// it sat in while they can hold it. A folder or split the clear took goes
-    /// back as it stood, after the folder it followed there. Each tab keeps
+    /// Opens again `returning`, tabs a clear archived from this Space as it
+    /// stood `before`: each after the latest tab that came before it there and
+    /// is here now, or first in its section, in the folder and split it sat in
+    /// while they can hold it. A folder or split the clear took goes back as it
+    /// stood, after the folder it followed there, and so do the saved ones of
+    /// `cleared`, the folders it took, though they held no tab. Each tab keeps
     /// its record, its place marked as moved `now`.
-    public void RestoreCleared(SpaceState before, IReadOnlyList<TabState> returning, DateTimeOffset now) {
+    public void RestoreCleared(SpaceState before, IReadOnlyList<TabState> returning, IReadOnlySet<Guid> cleared, DateTimeOffset now) {
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(returning);
-        RestoreFolders(before.Folders, returning);
+        ArgumentNullException.ThrowIfNull(cleared);
+        RestoreFolders(before.Folders, returning, cleared);
         var states = returning.ToDictionary(tab => tab.Id);
         for (int index = 0; index < before.Tabs.Count; index++) {
             if (!states.TryGetValue(before.Tabs[index].Id, out var state)) continue;
@@ -79,15 +81,16 @@ public sealed partial class BrowserTabCollection {
     }
 
     /// Puts back the folders of `before` that the tabs `returning` sat in,
-    /// and the folders above them, that this Space no longer holds: each as it
-    /// stood, after the folder it followed there, at the top level once the
-    /// folder it sat in is gone, lies in another section or became a group,
-    /// which holds only tabs.
-    private void RestoreFolders(IReadOnlyList<FolderState> before, IReadOnlyList<TabState> returning) {
+    /// the folders above them, and the saved ones of `cleared`, that this
+    /// Space no longer holds: each as it stood, after the folder it followed
+    /// there, at the top level once the folder it sat in is gone, lies in
+    /// another section or became a group, which holds only tabs.
+    private void RestoreFolders(IReadOnlyList<FolderState> before, IReadOnlyList<TabState> returning, IReadOnlySet<Guid> cleared) {
         var parents = before.ToDictionary(folder => folder.Id, folder => folder.ParentId);
         HashSet<Guid> wanted = [];
-        foreach (var tab in returning)
-            for (var id = tab.FolderId; id is { } folder && parents.ContainsKey(folder) && wanted.Add(folder); id = parents[folder]) { }
+        foreach (var held in returning.Select(tab => tab.FolderId).Concat(before
+                     .Where(folder => cleared.Contains(folder.Id) && !folder.GoesWhenEmptied).Select(folder => (Guid?)folder.Id)))
+            for (var id = held; id is { } folder && parents.ContainsKey(folder) && wanted.Add(folder); id = parents[folder]) { }
         for (int index = 0; index < before.Count; index++) {
             var folder = before[index];
             if (!wanted.Contains(folder.Id) || folders.Any(kept => kept.Id == folder.Id)) continue;

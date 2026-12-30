@@ -26,7 +26,7 @@
     .tab-equalizer.tab-equalizer {
         position: absolute;
         inset: 0;
-        z-index: 0;
+        z-index: 1;
         display: flex;
         align-items: flex-end;
         overflow: hidden;

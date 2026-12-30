@@ -1,4 +1,5 @@
-import { brand } from "@crest/design";
+import { DesignBrandPalette } from "@crest/contracts";
+import { DesignColor } from "@crest/design";
 
 /** One paper layer of the Crest mark, back to front. */
 export interface CrestMarkLayer {
@@ -28,7 +29,7 @@ export class CrestMarkDrawing {
         /** The keyline's width; drawn under the fill, only its outer half shows. */
         keylineWidth: 2.6,
         /** The near-black the paper layers' shadows fall in. */
-        shadow: "rgb(6 10 20)",
+        shadow: DesignColor.css(DesignBrandPalette.markShadow.color),
     } as const;
 
     /** `CrestMarkBannerShape`: a rounded rectangle cut at its foot into a soft swallowtail. */
@@ -40,13 +41,13 @@ export class CrestMarkDrawing {
     public static readonly viewBox = `0 0 ${CrestMarkDrawing.metrics.grid} ${CrestMarkDrawing.metrics.grid}`;
 
     /** The ink tile background and keyline stroke color. */
-    public static readonly inkFill = CrestMarkDrawing.rgb(brand.ink);
+    public static readonly inkFill = DesignColor.css(DesignBrandPalette.ink.color);
 
     /** The three paper layers back to front: sky, coral, butter. */
     public static readonly layers: readonly CrestMarkLayer[] = [
         {
             id: "sky",
-            fill: CrestMarkDrawing.rgb(brand.sky),
+            fill: DesignColor.css(DesignBrandPalette.sky.color),
             drop: 18,
             shadowOffset: 1.6,
             shadowRadius: 3.2,
@@ -55,7 +56,7 @@ export class CrestMarkDrawing {
         },
         {
             id: "coral",
-            fill: CrestMarkDrawing.rgb(brand.coral),
+            fill: DesignColor.css(DesignBrandPalette.coral.color),
             drop: 9,
             shadowOffset: 2.2,
             shadowRadius: 2.6,
@@ -64,7 +65,7 @@ export class CrestMarkDrawing {
         },
         {
             id: "butter",
-            fill: CrestMarkDrawing.rgb(brand.butter),
+            fill: DesignColor.css(DesignBrandPalette.butter.color),
             drop: 0,
             shadowOffset: 2.2,
             shadowRadius: 2.6,
@@ -122,10 +123,6 @@ export class CrestMarkDrawing {
     /** The SVG filter reference for `layer`, or undefined when drawn flat. */
     public filterUrl(layer: CrestMarkLayer): string | undefined {
         return this.isFlat ? undefined : `url(#${this.filterId(layer)})`;
-    }
-
-    private static rgb(color: readonly number[]): string {
-        return `rgb(${color.join(" ")})`;
     }
 
     // #endregion

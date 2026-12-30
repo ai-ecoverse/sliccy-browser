@@ -1,0 +1,29 @@
+{
+  "entries": [
+    {
+      "id": "show-sidebar-button-clears-bottom-bar",
+      "category": "fixed",
+      "message": "With a bottom bar and the sidebar hidden, the Show Sidebar button no longer covers Back on iPad.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "stay-on-page-stops-loading",
+      "category": "fixed",
+      "message": "Choosing Stay on Page after a reload no longer leaves the address bar loading.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    },
+    {
+      "id": "customize-layout-now-playing-words",
+      "category": "fixed",
+      "message": "Customize Layout no longer says Now Playing can’t be removed on iPad and an open iPhone Duo, where it can.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

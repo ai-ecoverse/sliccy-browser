@@ -32,18 +32,34 @@ public sealed record OpenNewTabPalette() : PlatformAction;
 /// Opens the location palette, optionally prefilled with `InitialAddress`.
 public sealed record OpenLocationPalette(string? InitialAddress) : PlatformAction;
 
+/// Puts the open command palette away, as Escape does.
+public sealed record DismissPalette() : PlatformAction;
+
+/// Closes the Peek shown over the tab, as Escape does.
+public sealed record ClosePeek() : PlatformAction;
+
 /// Toggles visibility of the window's sidebar.
 public sealed record ToggleSidebar() : PlatformAction;
 
+/// Opens the layout editor over the window.
+public sealed record PresentLayoutEditor() : PlatformAction;
+
+/// Hides every side and bar of the window until the pointer reaches its
+/// edge, or brings them back as they were.
+public sealed record TogglePageOnly() : PlatformAction;
+
 /// Opens the `Surface` utility list, or closes it when it is already shown.
 public sealed record ToggleUtility(UtilitySurface Surface) : PlatformAction;
+
+/// Opens the Library, or closes whichever of its lists is open.
+public sealed record ToggleLibrary() : PlatformAction;
 
 /// Opens the `Surface` utility list on its own, and leaves it open when it
 /// already shows, as a row of the Library button's menu does.
 public sealed record PresentUtility(UtilitySurface Surface) : PlatformAction;
 
 /// Applies `Filter` to the `Surface` utility list.
-public sealed record ChooseUtilityFilter(UtilitySurface Surface, UtilityFilter Filter) : PlatformAction;
+public sealed record ChooseUtilityFilter(UtilitySurface Surface, UtilityFilter Filter, LibraryChip? Website = null, Guid? SpaceId = null) : PlatformAction;
 
 /// Opens the application's Settings surface.
 public sealed record OpenSettings() : PlatformAction;
@@ -103,9 +119,17 @@ public sealed record CopyPlainText(string Text) : PlatformAction;
 /// Shows a non-modal notice describing `Rejection`.
 public sealed record ShowRejectionNotice(Rejection Rejection) : PlatformAction;
 
-/// Offers to take back the clear `ClearId` of `SpaceId`'s open tabs from the
-/// window's notice, as the Mac's `BrowserRootModel+ClearUndo` does.
-public sealed record OfferClearUndo(Guid SpaceId, Guid ClearId) : PlatformAction;
+/// Says how clearing `Category` for the site of `PageId` went: `Cleared` when
+/// no engine keeps any of it.
+public sealed record ShowSiteDataNotice(Guid PageId, BrowsingDataCategory Category, bool Cleared) : PlatformAction;
+
+/// Offers to take back `ClearId`, open tabs of `SpaceId` that were just
+/// cleared or archived together, from the window's notice, which says
+/// `Message`, as the Mac's `BrowserRootModel+ClearUndo` does. `ArchivedBy` is
+/// the choice that archives the same tabs again, which names the Undo, or
+/// null for a clear, whose command `KeepsShownTab` tells: the one that
+/// kept the tab the window showed, or the one that cleared every tab.
+public sealed record OfferClearUndo(Guid SpaceId, Guid ClearId, MenuTitle Message, MenuChoice? ArchivedBy, bool KeepsShownTab) : PlatformAction;
 
 #endregion
 
@@ -117,19 +141,24 @@ public sealed record ReloadHostPage(Guid PageId) : PlatformAction;
 /// Reloads the host page identified by `PageId`, bypassing cached resources.
 public sealed record ReloadHostPageFromOrigin(Guid PageId) : PlatformAction;
 
+/// Loads the page of the tab `TabId` in `SpaceId` again, which the window
+/// shows without one since it was unloaded. Only a platform that keeps its
+/// tabs' pages itself hears it.
+public sealed record ReloadHostTab(Guid SpaceId, Guid TabId) : PlatformAction;
+
 /// Stops loading the host page identified by `PageId`.
 public sealed record StopHostPage(Guid PageId) : PlatformAction;
 
-/// Focuses utility search when available, or presents Find in Page for
-/// `PageId`, matching `BrowserCommandActions.presentFind()` on macOS.
+/// Focuses the Library's search while it is in front, or presents Find in
+/// Page for `PageId`.
 public sealed record PresentFindInPage(Guid? PageId) : PlatformAction;
 
-/// Advances to the next Find match on `PageId`, matching
-/// `BrowserMacCommand.findNext`.
+/// Advances to the next Find match on `PageId`, keeping
+/// what the person searched for.
 public sealed record FindNextInPage(Guid? PageId) : PlatformAction;
 
-/// Steps to the previous Find match on `PageId`, matching
-/// `BrowserMacCommand.findPrevious`.
+/// Steps to the previous Find match on `PageId`, keeping
+/// what the person searched for.
 public sealed record FindPreviousInPage(Guid? PageId) : PlatformAction;
 
 /// Applies zoom `Factor` to `PageId` and displays `Percent` in the zoom
@@ -145,7 +174,7 @@ public sealed record ToggleReaderMode(Guid PageId) : PlatformAction;
 public sealed record StartElementBlocking(Guid PageId, bool FromContextMenu) : PlatformAction;
 
 /// Shows the web inspector for `PageId` on whichever panel was open last,
-/// matching `BrowserMacCommand.showWebInspector` and `OpenInspector(pageId, null)`.
+/// matching `OpenInspector(pageId, null)`.
 public sealed record ShowWebInspector(Guid PageId) : PlatformAction;
 
 /// Shows the web inspector for `PageId` opened directly to `Panel`, matching
@@ -188,6 +217,12 @@ public sealed record TogglePageCapture(Guid PageId) : PlatformAction;
 /// Shows the QR code for `PageId` encoding its Super Copy `Link`.
 public sealed record ShowPageQrCode(Guid PageId, CopiedLink Link) : PlatformAction;
 
+/// Opens the Site Controls of `PageId`.
+public sealed record PresentSiteControls(Guid PageId) : PlatformAction;
+
+/// Lists the extensions of the Space `PageId` is in.
+public sealed record PresentExtensions(Guid PageId) : PlatformAction;
+
 /// Presents Add to Home Screen for `PageId` on platforms that support it.
 public sealed record AddPageToHomeScreen(Guid PageId) : PlatformAction;
 
@@ -203,8 +238,18 @@ public sealed record RefreshHostPageIcon(Guid PageId) : PlatformAction;
 /// Stops active tab sharing for `TabId`.
 public sealed record StopHostTabSharing(Guid TabId) : PlatformAction;
 
-/// Unloads the live host pages for `TabIds`.
-public sealed record UnloadHostTabs(IReadOnlyList<Guid> TabIds) : PlatformAction;
+/// Unloads the live host pages for the open tabs `TabIds` of `SpaceId`,
+/// keeping their tabs, once the Peeks over them agreed to go with them.
+public sealed record UnloadHostTabs(Guid SpaceId, IReadOnlyList<Guid> TabIds) : PlatformAction;
+
+/// Loads the page of the unloaded tab `TabId` of `SpaceId` without showing
+/// it, on a platform that hosts its pages itself, as a launch loads again the
+/// tabs that were loaded when Crest ended.
+public sealed record LoadHostTab(Guid SpaceId, Guid TabId) : PlatformAction;
+
+/// Returns `TabId` in `SpaceId` to its saved address and shows it, on a
+/// platform that hosts its pages itself.
+public sealed record ReturnHostTabToSavedAddress(Guid SpaceId, Guid TabId) : PlatformAction;
 
 #endregion
 
@@ -245,18 +290,12 @@ public sealed record PickSplitGroupIcon(Guid SpaceId, Guid GroupId) : PlatformAc
 /// Opens the color picker for split `GroupId` in `SpaceId`.
 public sealed record PickSplitGroupColor(Guid SpaceId, Guid GroupId) : PlatformAction;
 
-/// Opens the crest editor for `SpaceId`.
-public sealed record EditSpaceCrest(Guid SpaceId) : PlatformAction;
-
 #endregion
 
 #region Confirmations
 
 /// Prompts the person to confirm deleting `FolderId` in `SpaceId`.
 public sealed record ConfirmDeleteFolder(Guid SpaceId, Guid FolderId) : PlatformAction;
-
-/// Prompts the person to confirm clearing browsing history for `SpaceId`.
-public sealed record ConfirmClearHistory(Guid SpaceId) : PlatformAction;
 
 /// A Sub-Space that may take over a deleted primary's group, with the concrete
 /// intent the platform sends unchanged when the person chooses it.
@@ -311,12 +350,33 @@ public sealed record BeginSpaceLockRemoval(
 
 #region Sidebar Selection
 
-/// Selects every selectable sidebar item in `SpaceId`.
-public sealed record SelectAllSidebarItems(Guid SpaceId) : PlatformAction;
+/// Selects the visible tabs in the named sections of `SpaceId`, or all
+/// visible sidebar items, including folders, when `Sections` is null.
+public sealed record SelectAllSidebarItems(Guid SpaceId, IReadOnlyList<TabPlacement>? Sections) : PlatformAction;
 
 /// Clears the sidebar selection in `SpaceId` when the selection revision
 /// matches `ExpectedRevision`, or unconditionally when null.
 public sealed record ClearSidebarSelection(Guid SpaceId, int? ExpectedRevision) : PlatformAction;
+
+/// Closes what is selected in the sidebar together, as the selection's own
+/// Archive does, while the selection still has the keyboard.
+public sealed record CloseSidebarSelection() : PlatformAction;
+
+/// Brings the row of `TabId`, which the window now shows in `SpaceId`, into
+/// view in the sidebar, scrolling no further than that takes. A tab in a
+/// collapsed folder brings the folder's row.
+public sealed record RevealSidebarTab(Guid SpaceId, Guid TabId) : PlatformAction;
+
+/// Brings on screen the tab `TabId` that a menu took out of the archive.
+public sealed record ShowRestoredTab(Guid SpaceId, Guid TabId) : PlatformAction;
+
+/// Shows a hidden sidebar for a moment after a Space shortcut moved the window
+/// to `SpaceId`, where the person's appearance settings ask for it.
+public sealed record ShowSpaceForShortcut(Guid SpaceId) : PlatformAction;
+
+/// Starts picking items of `SpaceId` in the sidebar by tapping, with none
+/// picked yet.
+public sealed record BeginSidebarPicking(Guid SpaceId) : PlatformAction;
 
 /// Adds `TabId` to the sidebar selection in `SpaceId`.
 public sealed record AddTabToSidebarSelection(Guid SpaceId, Guid TabId) : PlatformAction;
@@ -336,6 +396,11 @@ public sealed record ReselectSidebarItems(
 #endregion
 
 #region Downloads, Peek and Extensions
+
+/// Says the download `DownloadId` finished, once, with a control that opens
+/// its file when `OffersOpen`. The control checks the Space's lock again as
+/// it is used.
+public sealed record AnnounceFinishedDownload(Guid DownloadId, bool OffersOpen) : PlatformAction;
 
 /// Opens the downloaded file for `DownloadId`.
 public sealed record OpenDownloadFile(Guid DownloadId) : PlatformAction;

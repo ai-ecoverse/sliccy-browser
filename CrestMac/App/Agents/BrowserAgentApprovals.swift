@@ -73,6 +73,16 @@ final class BrowserAgentApprovals {
         guard answer.allows else { throw .historyKept }
     }
 
+    /// Returns once the person let the connection `waiter` run `use`. Throws
+    /// `commandDeclined` when they did not, and `busy` when too many questions
+    /// already wait.
+    func approve(_ use: BrowserAgentCommandUse, for waiter: ObjectIdentifier) async throws(BrowserAgentFailure) {
+        let answer = try await ask(about: nil, for: waiter) { [dialogs] dismissal in
+            await dialogs.approveCommand(use, dismissal: dismissal) ? .once : .declined
+        }
+        guard answer.allows else { throw .commandDeclined }
+    }
+
     /// Returns how the person let the connection `waiter` make `opening`.
     /// Throws `windowDeclined` when they did not, and `busy` when too many
     /// questions already wait.

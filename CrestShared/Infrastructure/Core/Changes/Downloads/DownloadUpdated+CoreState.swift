@@ -1,16 +1,11 @@
 import Foundation
 
-extension DownloadUpdated {
+extension DownloadUpdated: FollowedChange {
     @MainActor func apply(to state: CoreState) {
-        if let index = state.downloads.firstIndex(where: { $0.id == download.id }) {
-            state.downloads[index] = download
+        if let index = state.downloadRows.firstIndex(where: { $0.download.id == row.download.id }) {
+            state.downloadRows[index] = row
         } else {
-            state.downloads.insert(download, at: min(max(position, 0), state.downloads.count))
+            state.downloadRows.insert(row, at: min(max(position, 0), state.downloadRows.count))
         }
-    }
-
-    @MainActor func apply(to core: CrestCore, in batch: inout CoreChangeBatch) {
-        apply(to: core.state)
-        batch.downloads.append(download)
     }
 }

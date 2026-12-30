@@ -47,7 +47,7 @@ final class BrowserWebKitFeatureFlagStore {
     private let crestDefaultOverrides: [String: BrowserWebKitFeatureFlagOverride]
 
     @ObservationIgnored
-    private let registry: any BrowserWebKitFeatureFlagRegistryProviding
+    private let registry: BrowserWebKitFeatureFlagRegistry
     @ObservationIgnored
     private let persistence: any BrowserWebKitFeatureFlagPersisting
     /// The core whose device store keeps what a page out of sight keeps doing
@@ -56,7 +56,7 @@ final class BrowserWebKitFeatureFlagStore {
     private let core: CrestCore
 
     init(
-        registry: any BrowserWebKitFeatureFlagRegistryProviding,
+        registry: BrowserWebKitFeatureFlagRegistry,
         persistence: any BrowserWebKitFeatureFlagPersisting,
         core: CrestCore
     ) {
@@ -147,12 +147,6 @@ final class BrowserWebKitFeatureFlagStore {
         }
     }
 
-    func override(
-        for flag: BrowserWebKitFeatureFlag
-    ) -> BrowserWebKitFeatureFlagOverride? {
-        overrides[flag.key]
-    }
-
     func setOverride(
         _ override: BrowserWebKitFeatureFlagOverride?,
         for flag: BrowserWebKitFeatureFlag
@@ -180,16 +174,16 @@ final class BrowserWebKitFeatureFlagStore {
     }
 
     func apply(to preferences: WKPreferences) {
-        preferences.inactiveSchedulingPolicy = backgroundActivity.webKitValue
+        applyBackgroundActivity(to: preferences, headingTo: nil)
         registry.apply(overrides, to: preferences)
     }
 
-    /// Keeps `activity` as what a page out of sight keeps doing, from the
-    /// next page WebKit makes.
-    func setBackgroundActivity(_ activity: BackgroundPageActivity) {
-        guard backgroundActivity != activity else { return }
-        _ = try? core.send(SetBackgroundPageActivity(activity: activity))
-        requiresRestart = true
+    /// Sets what a page heading to `url` keeps doing out of sight: what the
+    /// person chose, but for a page of an origin allowed to reach the DevTools
+    /// port, whose agent goes on working in a tab nobody looks at.
+    func applyBackgroundActivity(to preferences: WKPreferences, headingTo url: URL?) {
+        preferences.inactiveSchedulingPolicy =
+            DevToolsAllowedPages.current.exemptsFromBlocking(url) ? .none : backgroundActivity.webKitValue
     }
 
     /// Keeps the live WebKit override and restart notice in step with the core's preferences.

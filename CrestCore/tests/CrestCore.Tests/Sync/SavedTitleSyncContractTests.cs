@@ -5,12 +5,14 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+
 namespace CrestCore.Tests;
 
 /// A saved page's title syncs with the address it was written for, so a build
 /// that changes the saved address without knowing the title can't make the
 /// title name another page.
-public sealed partial class BrowserContractsTests {
+public sealed class SavedTitleSyncContractTests {
     [Fact]
     public void ASyncedSavedTitleCountsOnlyForTheSavedAddressItWasWrittenFor() {
         var (space, profile, tab) = (Fixed(280), Fixed(281), Fixed(282));

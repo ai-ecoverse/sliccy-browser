@@ -23,7 +23,7 @@ struct BrowserSidebarWidgetDeckGestureAxis: Equatable, Sendable {
 
     /// The axis this platform's deck flips along.
     static var current: Self {
-        #if os(iOS)
+        #if os(iOS) || os(visionOS)
             .vertical
         #else
             .horizontal

@@ -2,21 +2,16 @@ import Foundation
 
 /// What the person blocked with Block Element on one page's site, and showing
 /// it again: the core drops the site's rules from the person's filters, and
-/// once the rules without them are in force the page reloads to show what
-/// they hid.
+/// once the filters the page's engine uses are without them the page reloads
+/// to show what they hid.
 @MainActor
 struct BrowserBlockedElements {
-    // MARK: - Static Variables
-
-    /// The longest the page waits for the rules without the site's before it
-    /// reloads anyway.
-    private static let settling: Duration = .seconds(10)
-    private static let poll: Duration = .milliseconds(100)
-
     // MARK: - Variables
 
     let core: CrestCore
     let pageURL: URL?
+    /// The engine the page runs on; nil without a page.
+    let engine: EngineKind?
 
     /// Whether the person blocked anything on the page's site.
     var exist: Bool {
@@ -32,20 +27,13 @@ struct BrowserBlockedElements {
     // MARK: - Actions - Showing
 
     /// Shows what the person blocked on the site again: the core drops the
-    /// site's rules, `refresh` puts the rules without them in force once the
-    /// core has converted them, and `reload` shows the page anew. Answers
-    /// whether anything was blocked there.
-    @discardableResult
-    func show(refresh: () async -> Void, reload: () -> Void) async -> Bool {
-        guard let address = webAddress else { return false }
-        let previous = core.state.contentRuleLists
-        guard (try? core.send(UnblockElements(pageURL: address)))?.isEmpty == false else { return false }
-        let deadline = ContinuousClock.now + Self.settling
-        while core.state.contentRuleLists == previous, ContinuousClock.now < deadline {
-            try? await Task.sleep(for: Self.poll)
-        }
-        await refresh()
+    /// site's rules and says when its filters are without them, `refresh` puts
+    /// the converted rules in force for an engine that applies those, and
+    /// `reload` shows the page anew.
+    func show(refresh: () async -> Void, reload: () -> Void) async {
+        guard exist, let address = webAddress, let engine else { return }
+        await core.unblockElements(UnblockElements(requestID: UUID(), pageURL: address, engine: engine))
+        if engine.appliesContentRules { await refresh() }
         reload()
-        return true
     }
 }

@@ -18,7 +18,7 @@ public sealed record PaletteSpaceMove(Guid SpaceId, CommitPalettePick Commit) : 
 /// Runs a command through the window’s existing command path.
 /// `Command`: The catalog command to run.
 /// `Remember`: The memory to send after acceptance.
-public sealed record PaletteCommandMove(ShortcutCommand Command, RememberPalettePick? Remember) : PaletteMove;
+public sealed record PaletteCommandMove(BrowserCommand Command, RememberPalettePick? Remember) : PaletteMove;
 
 /// Opens a page in the host’s Settings presenter.
 /// `Destination`: The Settings page to show.
@@ -57,5 +57,10 @@ public sealed record PaletteAcceptMove() : PaletteMove;
 
 /// Moves to the next result while keeping focus in the field.
 public sealed record PaletteNextMove() : PaletteMove;
+
+/// Asks the host to confirm an external application handoff.
+/// `Origin`: The source of the pick.
+/// `Address`: The external-scheme URL to open.
+public sealed record PaletteOpenExternalMove(PaletteOrigin Origin, string Address) : PaletteMove;
 
 #endregion

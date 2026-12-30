@@ -2,6 +2,7 @@
     import { PaletteLabel } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { PaletteInteraction } from "../PaletteInteraction.svelte";
     import { PaletteOfferViews } from "./PaletteOfferViews";
@@ -29,11 +30,11 @@
             type="button"
             class="palette-chip interactive"
             style:--chip-tint={PaletteOfferViews.tint(chip.provider.color)}
-            title={chip.title}
             aria-label={chip.title}
             aria-disabled={!model.hasCurrentFrame || undefined}
             onmousedown={(event) => event.preventDefault()}
             onclick={() => model.perform(chip.enter)}
+            {@attach CommandTooltip.of(() => ({ title: chip.title }))}
         >
             <ProviderIcon provider={chip.provider} />
             {#if chip.provider.shortcuts[0]}

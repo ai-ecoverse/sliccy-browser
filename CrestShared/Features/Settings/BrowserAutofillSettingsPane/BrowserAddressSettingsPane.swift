@@ -87,7 +87,7 @@ struct BrowserAddressSettingsPane<Header: View>: View {
 
     private func load() async {
         do {
-            addresses = try await browser.savedAddresses()
+            addresses = try await browser.passwords.savedAddresses()
             errorMessage = nil
         } catch {
             errorMessage = String(localized: "Crest couldn’t read your addresses.")
@@ -97,8 +97,8 @@ struct BrowserAddressSettingsPane<Header: View>: View {
     private func apply(_ result: BrowserAutofillEditResult<AddressRecord>) async {
         do {
             switch result {
-            case .save(let address): try await browser.saveAddress(address)
-            case .delete(let id): try await browser.deleteAddress(id: id)
+            case .save(let address): try await browser.passwords.saveAddress(address)
+            case .delete(let id): try await browser.passwords.deleteAddress(id: id)
             case .cancel: return
             }
             await load()

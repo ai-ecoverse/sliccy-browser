@@ -8,12 +8,14 @@ namespace CrestCore.Contracts;
 /// first and then each folder's inside, followed by the lists of each other
 /// Space the window presents beside it; `SpaceIds` every other Space the window
 /// may show; `Split` the cards the window shows, with the rule that refuses
-/// joining them, or null when it shows no tab; and `FolderAroundTabIds` the
-/// open tabs a new folder may be made around, in sidebar order. Whether a drop
+/// joining them, or null when it shows no tab; `FolderAroundTabIds` the
+/// saved and open tabs a new folder may be made around, in sidebar order; and
+/// `SplitBesideTabIds` those a lift may make a split with or join the
+/// split of, dropped on a side of their row, in sidebar order. Whether a drop
 /// lands in a list or on a Space is asked of that drop, once the lift reaches
 /// it, so a lift pays only for the targets it visits.
 public sealed record DropTargetList(Rejection? Refusal, IReadOnlyList<ListDropTarget> Lists, IReadOnlyList<Guid> SpaceIds,
-    SplitDropTarget? Split, IReadOnlyList<Guid> FolderAroundTabIds);
+    SplitDropTarget? Split, IReadOnlyList<Guid> FolderAroundTabIds, IReadOnlyList<Guid> SplitBesideTabIds);
 
 /// One list of a Space's sidebar a lift may drop into: the inside of
 /// `FolderId`, or the top level of `Section`, in the Space `SpaceId`. Whether

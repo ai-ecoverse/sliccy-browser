@@ -7,12 +7,15 @@ using CrestCore.Tests.Session;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
 /// Groups, and every folder of the open tabs, go with their last tab. Their
 /// records stay, marked emptied, so a device that still holds a tab in one
 /// keeps it, and every other device leaves it out while it holds nothing.
-public sealed partial class BrowserContractsTests {
+public sealed class GroupIntentTests {
     /// The sync record of the folder `folder` names, or null when the journal holds none.
     private static JsonNode? FolderRecord(NativeSyncAuthority sync, Guid folder) => FolderRecord(sync.Snapshot, folder);
 
@@ -125,7 +128,7 @@ public sealed partial class BrowserContractsTests {
             plain.Send(new ShowStartPage(plain.Workspace, fromFiled, f.Space, Guid.NewGuid(), OutsideSplits: false, PlacesAsNewTab: true));
             plain.Send(new OpenTab(plain.Workspace, fromFiled, f.Space, Guid.NewGuid(),
                 new TabContent("https://example.com/link", View: null, Title: null), TabPlacement.Current, AfterTabId: f.Filed,
-                Shows: false, PlacesAsNewTab: true, SavesInSavedFolder: true));
+                Shows: false, TabOpening.NewTab));
             plain.Send(new DuplicateTab(plain.Workspace, fromFiled, f.Space, f.Filed, Placement: null, Shows: false));
             plain.Send(new OpenAddress(plain.Workspace, fromSaved, f.Space, Guid.NewGuid(), "https://example.com/typed", PlacesAsNewTab: true));
             var opened = plain.Authority.Current.Spaces[0].Tabs.Where(tab => !tabs.Contains(tab.Id)).ToArray();
@@ -139,8 +142,15 @@ public sealed partial class BrowserContractsTests {
             var last = Guid.NewGuid();
             plain.Send(new OpenTab(plain.Workspace, fromFiled, f.Space, last,
                 new TabContent("https://example.com/last", View: null, Title: null), TabPlacement.Current, AfterTabId: f.Filed,
-                Shows: false, PlacesAsNewTab: true));
+                Shows: false, TabOpening.Link));
             Assert.Equal(last, OpenTabs()[^1]);
+
+            plain.Send(new SetAppPreferences(plain.Workspace,
+                AppPreferences.Default with { NewTabPosition = NewTabPosition.AfterCurrent }));
+            var beforeCopy = OpenTabs().ToHashSet();
+            plain.Send(new DuplicateTab(plain.Workspace, fromFiled, f.Space, f.Filed, Placement: null, Shows: false));
+            var copied = OpenTabs().Single(tab => !beforeCopy.Contains(tab));
+            Assert.Equal(OpenTabs().IndexOf(f.Filed) + 1, OpenTabs().IndexOf(copied));
         }
 
         using var device = new TestDevice(f.Session);
@@ -162,7 +172,7 @@ public sealed partial class BrowserContractsTests {
         var saved = device.Open(f.Space, (f.Space, f.Saved));
         var (link, savedPage) = (Guid.NewGuid(), Guid.NewGuid());
         device.Send(new OpenTab(device.Workspace, saved, f.Space, link, new TabContent("https://example.com/link", View: null, Title: null),
-            TabPlacement.Current, AfterTabId: f.Saved, Shows: false, PlacesAsNewTab: true));
+            TabPlacement.Current, AfterTabId: f.Saved, Shows: false, TabOpening.Link));
         before = core.Current.Spaces[0].Tabs.Select(tab => tab.Id).ToHashSet();
         device.Send(new DuplicateTab(device.Workspace, saved, f.Space, f.Saved, Placement: null, Shows: false));
         var savedCopy = core.Current.Spaces[0].Tabs.Single(tab => !before.Contains(tab.Id)).Id;
@@ -175,11 +185,30 @@ public sealed partial class BrowserContractsTests {
         var (typed, behind) = (Guid.NewGuid(), Guid.NewGuid());
         device.Send(new OpenAddress(device.Workspace, saved, f.Space, typed, "https://example.com/typed", PlacesAsNewTab: true));
         device.Send(new OpenTab(device.Workspace, saved, f.Space, behind, new TabContent("https://example.com/behind", View: null, Title: null),
-            TabPlacement.Current, AfterTabId: f.Saved, Shows: false, PlacesAsNewTab: true, SavesInSavedFolder: true));
+            TabPlacement.Current, AfterTabId: f.Saved, Shows: false, TabOpening.NewTab));
         Assert.Equal([f.Saved, savedPage, typed, behind], Inside(f.SavedFolder));
         Assert.Equal((TabPlacement.Saved, "https://example.com/behind"), (Held(behind).Placement, Held(behind).SavedUrl));
 
+        // After the current tab, one opened behind joins the folder directly
+        // after its source and those opened behind it before, a copy directly
+        // after its source, and one that names no source joins no folder.
         device.Send(new ShowTab(open, f.Space, f.Filed));
+        device.Send(new SetAppPreferences(device.Workspace,
+            AppPreferences.Default with { NewTabsJoinFolder = true, NewTabPosition = NewTabPosition.AfterCurrent }));
+        Guid Follow(Guid? from) {
+            var id = Guid.NewGuid();
+            device.Send(new OpenTab(device.Workspace, open, f.Space, id, new TabContent("https://example.com/next", View: null, Title: null),
+                TabPlacement.Current, AfterTabId: from, Shows: false, TabOpening.Link));
+            return id;
+        }
+        var (next, second) = (Follow(f.Filed), Follow(f.Filed));
+        Assert.Equal([f.Filed, next, second, page, copy], Inside(f.OpenFolder));
+        before = core.Current.Spaces[0].Tabs.Select(tab => tab.Id).ToHashSet();
+        device.Send(new DuplicateTab(device.Workspace, open, f.Space, f.Filed, Placement: null, Shows: false));
+        var beside = core.Current.Spaces[0].Tabs.Single(tab => !before.Contains(tab.Id)).Id;
+        Assert.Equal([f.Filed, beside, next, second, page, copy], Inside(f.OpenFolder));
+        Assert.Null(Held(Follow(from: null)).FolderId);
+
         var launched = device.Open(f.Space, (f.Space, f.Last));
         device.Send(new ShowStartPage(device.Workspace, launched, f.Space, Guid.NewGuid(), OutsideSplits: false));
         Assert.Equal(page, device.Tab(launched, f.Space));
@@ -193,7 +222,7 @@ public sealed partial class BrowserContractsTests {
     public void AGroupAnotherDeviceEmptiedWaitsOutOfSightWithItsRecordKept() {
         const double now = 811679532;
         var f = new BatchSpace();
-        var grouped = StoredSessionMaintenance.Repair(f.Session.DeepClone().AsObject(), now)["session"]!;
+        var grouped = StoredSessionMaintenance.Repair(f.Session.DeepClone().AsObject(), now);
         grouped["spaces"]![0]!["folders"]!.AsArray().Single(folder => JsonNode.DeepEquals(folder!["id"], SwiftId(f.OpenFolder)))!
             ["isGroup"] = true;
         var emptied = grouped.DeepClone();
@@ -204,7 +233,7 @@ public sealed partial class BrowserContractsTests {
         gone["spaces"]![0]!["folders"]!.AsArray().Remove(gone["spaces"]![0]!["folders"]!.AsArray()
             .Single(folder => JsonNode.DeepEquals(folder!["id"], SwiftId(f.OpenFolder))));
         NativeSyncJournal Staged(NativeSyncJournal journal, JsonNode session, SyncDeletionReason reason, params Guid[] emptying) =>
-            journal.Stage(session.DeepClone().AsObject(), reason, now,
+            journal.Stage(StoredSessionCodec.DecodeSession(session.AsObject()), reason, now,
                 emptied: emptying.Select(SyncRecordKind.Folder.RecordName).ToHashSet(StringComparer.Ordinal));
         JsonNode Records(NativeSyncJournal journal) => JsonNode.Parse(journal.Read())!["records"]!;
         var sender = Staged(NativeSyncJournal.Fresh(Guid.NewGuid()), grouped, SyncDeletionReason.Superseded);

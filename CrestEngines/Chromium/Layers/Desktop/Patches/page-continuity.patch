@@ -122,14 +122,14 @@
 --- a/content/browser/renderer_host/render_widget_host_view_child_frame.cc
 +++ b/content/browser/renderer_host/render_widget_host_view_child_frame.cc
 @@ -10,6 +10,7 @@
-
+ 
  #include "base/check.h"
  #include "base/debug/dump_without_crashing.h"
 +#include "base/i18n/rtl.h"
  #include "base/functional/bind.h"
  #include "base/location.h"
  #include "base/task/single_thread_task_runner.h"
-@@ -27,17 +28,24 @@
+@@ -27,16 +28,23 @@
  #include "content/browser/renderer_host/frame_connector.h"
  #include "content/browser/renderer_host/input/touch_selection_controller_client_child_frame.h"
  #include "content/browser/renderer_host/input/touch_selection_controller_input_observer.h"
@@ -148,15 +148,14 @@
  #include "content/public/browser/render_process_host.h"
 +#include "content/public/common/content_features.h"
  #include "content/public/browser/render_widget_host_view.h"
- #include "third_party/blink/public/common/features.h"
  #include "third_party/blink/public/common/frame/frame_visual_properties.h"
 +#include "third_party/blink/public/common/input/web_mouse_wheel_event.h"
  #include "third_party/blink/public/common/input/web_touch_event.h"
  #include "third_party/blink/public/mojom/frame/intrinsic_sizing_info.mojom.h"
  #include "third_party/blink/public/mojom/frame/viewport_intersection_state.mojom.h"
-@@ -55,6 +63,136 @@
+@@ -54,6 +62,136 @@
  #endif  // BUILDFLAG(IS_WIN)
-
+ 
  namespace content {
 +
 +namespace {
@@ -288,29 +287,29 @@
 +  int entry_id_ = 0;
 +  float remaining_distance_ = 1.f;
 +};
-
+ 
  // static
  RenderWidgetHostViewChildFrame* RenderWidgetHostViewChildFrame::Create(
-@@ -144,6 +282,7 @@
+@@ -143,6 +281,7 @@
        }
      }
    }
 +  history_swipe_.reset();
    frame_connector_ = frame_connector;
    input_helper_->SetDelegate(frame_connector);
-
-@@ -639,6 +778,7 @@
+ 
+@@ -627,6 +766,7 @@
      return;
    }
    disconnected_ = true;
 +  history_swipe_.reset();
-
+ 
    weak_factory_.InvalidateWeakPtrs();
-
-@@ -799,6 +939,46 @@
+ 
+@@ -787,6 +927,46 @@
    input_helper_->StopFlingingIfNecessary(event, ack_result);
  }
-
+ 
 +RenderWidgetHostViewChildFrame::HistorySwipe*
 +RenderWidgetHostViewChildFrame::GetHistorySwipe() {
 +  if (!frame_connector_ || !host() || disconnected_) {
@@ -354,7 +353,7 @@
  void RenderWidgetHostViewChildFrame::GestureEventAck(
      const blink::WebGestureEvent& event,
      blink::mojom::InputEventResultSource ack_source,
-@@ -811,6 +991,10 @@
+@@ -799,6 +979,10 @@
  #if !BUILDFLAG(IS_ANDROID)
    HandleSwipeToMoveCursorGestureAck(event);
  #endif
@@ -364,8 +363,8 @@
 +  }
    input_helper_->GestureEventAckHelper(event, ack_source, ack_result);
  }
-
-@@ -1180,7 +1364,11 @@
+ 
+@@ -1168,6 +1352,10 @@
  blink::mojom::InputEventResultState
  RenderWidgetHostViewChildFrame::FilterInputEvent(
      const blink::WebInputEvent& input_event) {
@@ -375,5 +374,4 @@
 +  }
    return input_helper_->FilterInputEvent(input_event);
  }
-
- void RenderWidgetHostViewChildFrame::EnableAutoResize(
+ 

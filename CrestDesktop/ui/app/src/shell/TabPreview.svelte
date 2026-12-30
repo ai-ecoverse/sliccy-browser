@@ -29,7 +29,7 @@
             onpointerdown={() => model.close()}
         ></div>
         {#if folder || tab}
-            <PreviewSurface appearance={props.session.appearance} state={model.outer} row={shown.row} edge={model.edge}>
+            <PreviewSurface state={model.outer} place={shown.place} edge={model.edge}>
                 {#if folder}
                     {#key folder.id}
                         <FolderPreviewCard layer={model} row={props.folderRow} />
@@ -48,11 +48,10 @@
         {/if}
         {#if nested && innerShown}
             <PreviewSurface
-                appearance={props.session.appearance}
                 state={model.inner}
                 parent={model.outer}
-                row={innerShown.row}
-                edge={model.nestedEdge(innerShown.row)}
+                place={innerShown.place}
+                edge={model.nestedEdge(innerShown.place)}
             >
                 <TabPreviewCard
                     session={props.session}

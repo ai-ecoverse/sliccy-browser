@@ -33,27 +33,24 @@ final class BrowserManualSetupModel {
     /// Adds a new Space and answers it, or nil when the core refused it.
     @discardableResult
     func addSpace() -> UUID? {
-        guard send(AddSetupSpace(fromSpaceID: nil)) else { return nil }
-        return spaces.last?.spaceID
+        let spaceID = UUID()
+        return send(AddSetupSpace(spaceID: spaceID, fromSpaceID: nil)) ? spaceID : nil
     }
 
     /// Adds a Sub-Space of `spaceID`, sharing its group's session, and
-    /// answers it, or nil when the core refused it.
+    /// answers it, or nil when the core refused it or no longer holds
+    /// `spaceID`.
     @discardableResult
     func addSubSpace(to spaceID: UUID) -> UUID? {
-        let before = Set(spaces.map(\.spaceID))
-        guard send(AddSetupSpace(fromSpaceID: spaceID)) else { return nil }
-        return spaces.first { !before.contains($0.spaceID) }?.spaceID
+        let addedID = UUID()
+        guard send(AddSetupSpace(spaceID: addedID, fromSpaceID: spaceID)) else { return nil }
+        return space(addedID)?.spaceID
     }
 
-    /// Takes the new Space `spaceID` out of the setup.
-    func removeSpace(_ spaceID: UUID) {
-        send(RemoveSetupSpace(spaceID: spaceID))
-    }
-
-    /// Moves `spaceID` to where `targetID` is in the setup's order.
-    func moveSpace(_ spaceID: UUID, to targetID: UUID) {
-        send(MoveSetupSpace(spaceID: spaceID, targetSpaceID: targetID))
+    /// The menu that moves the Space `spaceID` among the setup's or takes it
+    /// out, or nil before the setup starts.
+    func menu(of spaceID: UUID) -> SetupSpaceMenu? {
+        draft.map { SetupSpaceMenu(workspaceID: $0.workspaceID, spaceID: spaceID) }
     }
 
     /// The setup's Space `spaceID`, or nil when the setup no longer holds it.

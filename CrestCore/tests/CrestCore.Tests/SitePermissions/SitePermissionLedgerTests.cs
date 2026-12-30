@@ -46,20 +46,48 @@ public sealed class SitePermissionLedgerTests {
     }
 
     [Fact]
-    public void ANarrowChoiceWinsAndTheSiteWideRuleCoversTheRest() {
+    public void ABlockWinsWhereverItIsKeptAndAnAppChoiceAnswersWhileTheSiteAsks() {
         var ledger = new SitePermissionLedger();
         var space = Guid.NewGuid();
-        Set(ledger, space, SitePermission.ExternalApplications, SitePermissionDecision.DenyPersistently);
+        SitePermissionDecision Decision(string detail) => ledger.Decision([space], Meet, SitePermission.ExternalApplications, detail, false);
+        IReadOnlyList<string> Deciding(bool grants) =>
+            ledger.DecidingDetails([space], Meet, SitePermission.ExternalApplications, grants, isLocked: false);
+        SitePermissionRecord Site(SitePermissionDecision decision, double at) => new(Guid.NewGuid(), space, Meet,
+            SitePermission.ExternalApplications, Detail: null, decision, ModifiedAt: at);
+        Set(ledger, space, SitePermission.ExternalApplications, SitePermissionDecision.GrantPersistently, "zoommtg");
         Set(ledger, space, SitePermission.ExternalApplications, SitePermissionDecision.GrantPersistently, "mailto");
-        Set(ledger, space, SitePermission.ExternalApplications, SitePermissionDecision.GrantPersistently, "tel");
+        Set(ledger, space, SitePermission.ExternalApplications, SitePermissionDecision.DenyPersistently, "tel");
+        Assert.Equal(SitePermissionDecision.GrantPersistently, Decision("mailto"));
+        Assert.Equal(SitePermissionDecision.DenyPersistently, Decision("tel"));
+        Assert.Equal(SitePermissionDecision.Ask, Decision("sms"));
+        Assert.Equal(["mailto", "zoommtg"], Deciding(grants: true));
+        Assert.Equal(["tel"], Deciding(grants: false));
+        Assert.Empty(ledger.DecidingDetails([space], Meet, SitePermission.ExternalApplications, grants: false, isLocked: true));
 
-        Assert.Equal(SitePermissionDecision.GrantPersistently, ledger.Decision([space], Meet, SitePermission.ExternalApplications, "mailto", false));
-        Assert.Equal(SitePermissionDecision.DenyPersistently, ledger.Decision([space], Meet, SitePermission.ExternalApplications, "zoommtg", false));
+        // The site's Allow, kept beside its apps' choices from before, opens
+        // every app but the one blocked on its own, and only that Block shows.
+        ledger.Restore([.. ledger.Records([space]), Site(SitePermissionDecision.GrantPersistently, at: 1)]);
+        Assert.Equal(SitePermissionDecision.GrantPersistently, Decision("sms"));
+        Assert.Equal(SitePermissionDecision.DenyPersistently, Decision("tel"));
+        Assert.Empty(Deciding(grants: true));
+        Assert.Equal(["tel"], Deciding(grants: false));
 
-        Set(ledger, space, SitePermission.ExternalApplications, SitePermissionDecision.Ask, "mailto");
-        Assert.Equal(SitePermissionDecision.DenyPersistently, ledger.Decision([space], Meet, SitePermission.ExternalApplications, "mailto", false));
-        Assert.Equal(SitePermissionDecision.GrantPersistently, ledger.Decision([space], Meet, SitePermission.ExternalApplications, "tel", false));
-        Assert.Equal(SitePermissionDecision.Ask, ledger.Decision([space], Meet, SitePermission.ExternalApplications, "", false));
+        // The site's Block outranks its apps' kept Allows, and nothing shows
+        // beside it.
+        ledger.Restore([.. ledger.Records([space]).Where(record => record.Detail is not null),
+            Site(SitePermissionDecision.DenyPersistently, at: 2)]);
+        Assert.Equal(SitePermissionDecision.DenyPersistently, Decision("mailto"));
+        Assert.Empty(Deciding(grants: true));
+        Assert.Empty(Deciding(grants: false));
+
+        // The site's own choice replaces its apps' choices.
+        Set(ledger, space, SitePermission.ExternalApplications, SitePermissionDecision.GrantPersistently);
+        Assert.Equal(SitePermissionDecision.GrantPersistently, Decision("tel"));
+        Assert.Single(ledger.Records([space]));
+        Set(ledger, space, SitePermission.ExternalApplications, SitePermissionDecision.Ask);
+        Assert.Equal(SitePermissionDecision.Ask, Decision("mailto"));
+        Assert.Empty(ledger.Records([space]));
+        Assert.Equal(SitePermissionDecision.Ask, Decision(""));
         Assert.Equal(new InvalidSitePermissionDetail(SitePermissionLedger.MaximumDetailLength), Assert.Throws<Rejected>(() =>
             Set(ledger, space, SitePermission.ExternalApplications, SitePermissionDecision.GrantPersistently, new string('x', 257))).Rejection);
     }

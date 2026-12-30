@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-short-label",
+      "category": "improved",
+      "message": "The Home Screen and share sheet label the app Sliccy, so the name no longer gets cut off",
+      "platforms": ["ios"]
+    }
+  ]
+}

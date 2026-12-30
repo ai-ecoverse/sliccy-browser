@@ -15,9 +15,9 @@ public sealed class NumberedSelectionTarget {
 
     #region Static Variables
 
-    public static readonly NumberedSelectionTarget Tab = new(Kinds.Tab, name: "tab",
+    public static readonly NumberedSelectionTarget Tab = new(Kinds.Tab, name: "tab", title: "Select Tab 1–9",
         choosing: (choices, index) => index < choices.Tabs.Count ? (choices.ShownSpaceId, choices.Tabs[index]) : null);
-    public static readonly NumberedSelectionTarget Space = new(Kinds.Space, name: "space",
+    public static readonly NumberedSelectionTarget Space = new(Kinds.Space, name: "space", title: "Select Space 1–9",
         choosing: (choices, index) => index < choices.Spaces.Count ? (choices.Spaces[index], null) : null);
 
     public static IReadOnlyList<NumberedSelectionTarget> All { get; } = [Tab, Space];
@@ -29,6 +29,10 @@ public sealed class NumberedSelectionTarget {
     public Kinds Kind { get; }
     public string Name { get; }
 
+    /// What the one row for every number of the target is called.
+    [Localized]
+    public string Title { get; }
+
     /// The Space, and the tab in it for a tab, at a zero-based position among
     /// what a window chooses from, or null when there is nothing there.
     private readonly Func<NumberedChoices, int, (Guid SpaceId, Guid? TabId)?> choosing;
@@ -37,9 +41,11 @@ public sealed class NumberedSelectionTarget {
 
     #region Constructors
 
-    private NumberedSelectionTarget(Kinds kind, string name, Func<NumberedChoices, int, (Guid SpaceId, Guid? TabId)?> choosing) {
+    private NumberedSelectionTarget(Kinds kind, string name, string title,
+        Func<NumberedChoices, int, (Guid SpaceId, Guid? TabId)?> choosing) {
         Kind = kind;
         Name = name;
+        Title = title;
         this.choosing = choosing;
     }
 
@@ -56,21 +62,17 @@ public sealed class NumberedSelectionTarget {
         return choosing(choices, index);
     }
 
-    /// Selects the 1-based `number` entry from this target in `run`, doing
+    /// Selects the 1-based `number` entry from this target in `turn`, doing
     /// nothing when `number` is out of range or the target is unavailable.
-    internal void Select(CommandExecution run, int number) {
+    internal void Select(CommandTurn turn, int number) {
         int index = number - 1;
-        if (index < 0 || run.Window is not { } window || run.Workspace is not { } workspace) return;
-        IReadOnlyList<Guid> stops = run.ShownSpace is { } space
-            ? [.. space.Stops().Select(stop => stop.Members[0])]
-            : [];
+        if (index < 0 || turn.Place.Window is not { } window || turn.Place.Workspace is not { } workspace) return;
+        IReadOnlyList<Guid> stops = turn.Place.ShownSpace is { } space ? turn.App.Device.Drawn(space).Stops().Tabs : [];
         IReadOnlyList<Guid> spaces = [.. Window.Showable(workspace.Current).Select(showable => showable.Id)];
-        var choices = new NumberedChoices(run.ShownSpace?.Id ?? Guid.Empty, stops, spaces);
+        var choices = new NumberedChoices(turn.Place.ShownSpace?.Id ?? Guid.Empty, stops, spaces);
         if (Choose(choices, index) is not var (spaceId, tabId)) return;
-        WindowIntent intent = tabId is { } selectedTab
-            ? new ShowTab(window.Id, spaceId, selectedTab)
-            : new ShowSpace(window.Id, spaceId);
-        run.CommitWindow(intent);
+        if (tabId is { } selectedTab) turn.Commit(new RevealTab(window.Id, spaceId, selectedTab));
+        else BrowserCommand.MoveSpace(turn, new ShowSpace(window.Id, spaceId));
     }
 
     #endregion

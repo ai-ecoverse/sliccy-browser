@@ -7,6 +7,7 @@ import WebKit
 
 extension BrowserPage: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation?) {
+        webKitEnginePage?.engine.navigationDidStart(navigation)
         invalidateFindDocument()
         translation.reset()
         linkHover?.beginNavigation()
@@ -15,10 +16,6 @@ extension BrowserPage: WKNavigationDelegate {
         sitePermissionSession.resetMediaGrants()
         sitePermissionRequests.cancelAll()
         activeNavigation = navigation
-        // Reloads and history traversal do not necessarily pass through the
-        // app-level load path. Retire the old document's session as soon as
-        // WebKit starts any replacement navigation.
-        mediaSessionCoordinator?.prepareForNavigation()
         pictureInPicture?.invalidate()
         elementPicker.cancel()
         isAwaitingPopupNavigation = false
@@ -38,6 +35,7 @@ extension BrowserPage: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) {
         WebKitDevToolsDocument.documentCommitted(in: webView)
         webKitAdapter?.networkBridge?.documentCommitted(in: webView)
+        webKitAdapter?.folderBridge?.documentCommitted(in: webView)
         if let script = DevToolsPin.shared.clientScript(for: webView.url) {
             webView.evaluateJavaScript(script, completionHandler: nil)
         }
@@ -47,17 +45,19 @@ extension BrowserPage: WKNavigationDelegate {
             activeNavigation = reload
             return
         }
+        mediaSessionCoordinator?.willCommitDocument()
         if let url = webView.url { webKitAdapter?.reporter?.committed(url) }
         zoomSession.committed(webView.url)
+        externalSchemeCoordinator.pageCommitted(at: webView.url)
         linkHover?.didCommitNavigation()
         linkDrag?.didFinishNavigation()
-        mediaSessionCoordinator?.didCommitNavigation()
         pictureInPicture?.navigationDidCommit()
         committedNavigationCount += 1
         // A new document drops the supplements that described the old one; a
         // return to history keeps the entries the person may go forward to.
-        navigationHistory.documentDidCommit(in: webView.backForwardList)
+        let replacesStoppedHistory = webKitEnginePage?.engine.documentDidCommit(navigation) == true
         refreshNavigationState()
+        if replacesStoppedHistory { navigationReporter?.reportHistory() }
         webKitAdapter?.webKitPage.resetAutomaticDownloads()
         Task { [weak self] in
             guard let self, let passkeyAccess = self.passkeyAccess,
@@ -190,6 +190,7 @@ extension BrowserPage: WKNavigationDelegate {
         if navigationResponse.isForMainFrame {
             webKitAdapter?.webKitPage.engine.noteRestoredResponse(navigationResponse.response)
             webKitAdapter?.networkBridge?.prepare(for: navigationResponse.response.url)
+            webKitAdapter?.folderBridge?.prepare(for: navigationResponse.response.url)
         }
         decideResponsePolicy(for: navigationResponse, in: webView, decisionHandler: decisionHandler)
     }
@@ -224,18 +225,18 @@ extension BrowserPage: WKNavigationDelegate {
             in: webView
         )
         startDownload(
-            download, in: webView,
+            download, in: webView, response: navigationResponse,
             isUserInitiated: feedbackSource != nil,
             feedbackSource: feedbackSource)
         discardDownloadOnlySurfaceIfNeeded()
     }
 
     /// Hands a download the page's web view started to WebKit's binding, which
-    /// runs it as the engine's own. Once the core says it began, the page
-    /// shows it leaving, from the link the person clicked when the pointer
-    /// has left the page.
+    /// runs it as the engine's own, for the `response` it came from. Once the
+    /// core says it began, the page shows it leaving, from the link the person
+    /// clicked when the pointer has left the page.
     func startDownload(
-        _ download: WKDownload, in webView: WKWebView, isUserInitiated: Bool,
+        _ download: WKDownload, in webView: WKWebView, response: WKNavigationResponse? = nil, isUserInitiated: Bool,
         feedbackSource: BrowserDownloadFeedbackSource? = nil
     ) {
         guard let webKitPage = webKitAdapter?.webKitPage else {
@@ -243,10 +244,11 @@ extension BrowserPage: WKNavigationDelegate {
             return
         }
         startedDownloadSource = feedbackSource
-        webKitPage.startDownload(download, isUserInitiated: isUserInitiated)
+        webKitPage.startDownload(download, response: response, isUserInitiated: isUserInitiated)
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        webKitEnginePage?.engine.clearHistoryTraversal()
         webKitAdapter?.webKitPage.engine.cancelPendingRestoreReload()
         faviconSession?.invalidate()
         invalidateFindDocument()
@@ -255,7 +257,6 @@ extension BrowserPage: WKNavigationDelegate {
         linkHover?.beginNavigation()
         linkDrag?.beginNavigation()
         focusRestoration.invalidate()
-        mediaSessionCoordinator?.webContentProcessDidTerminate()
         pictureInPicture?.invalidate()
         credentialState.webContentProcessDidTerminate()
         httpAuthenticationSession.authenticationFailed()
@@ -329,15 +330,20 @@ extension BrowserPage: WKNavigationDelegate {
         withError error: any Error
     ) {
         webKitAdapter?.webKitPage.engine.cancelPendingRestoreReload()
-        if isCurrentNavigation(navigation) {
+        let isCurrent = isCurrentNavigation(navigation)
+        if isCurrent {
             linkHover?.didFailNavigation()
             linkDrag?.didFinishNavigation()
+            // A link that became a download leaves the page where it was.
+            synchronizeBackgroundActivity(headingTo: webView.url)
         }
         httpAuthenticationSession.authenticationFailed()
+        reportDownloadNavigationEnded(navigation, error: error)
         recordNavigationFailure(
             error,
             replacedDocument: false,
             navigation: navigation
         )
+        if isCurrent { webKitEnginePage?.engine.provisionalNavigationFailed(navigation, error: error) }
     }
 }

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using CrestCore.Application;
@@ -23,20 +22,17 @@ public sealed class StoredBrandingTests {
         older["memberFromALaterBuild"] = "kept elsewhere";
         var restored = Restore(older.ToJsonString());
 
-        Assert.NotNull(restored);
         Assert.Equal(look with { FolderColorIntensity = 0 }, restored);
-        Assert.Null(Restore("not a look"));
-        Assert.Null(Restore("""{"keepsControlsReadable":"yes"}"""));
     }
 
     [Fact]
     public void ATextureReadsAlikeInBuildsWithAndWithoutItsStrength() {
         var look = SpaceBranding.Normalized(SpaceHouse.Lion.Look with { TextureStrength = 0.4 });
         var stored = (JsonObject)JsonNode.Parse(Store(look))!;
-        double? Texture(Action<JsonObject> change) {
+        double Texture(Action<JsonObject> change) {
             var copy = (JsonObject)stored.DeepClone();
             change(copy);
-            return Restore(copy.ToJsonString())?.TextureStrength;
+            return Restore(copy.ToJsonString()).TextureStrength;
         }
 
         // A build that keeps only the switch reads it beside the strength.
@@ -52,15 +48,6 @@ public sealed class StoredBrandingTests {
     /// `look` as the stored session keeps branding.
     private static string Store(SpaceBranding look) => StoredSessionCodec.Encode(look).ToJsonString();
 
-    /// The look `text` stored, read as the stored session reads branding, or
-    /// null for text that holds none.
-    private static SpaceBranding? Restore(string text) {
-        try {
-            return JsonNode.Parse(text) is JsonObject stored
-                ? SpaceBranding.Normalized(StoredSessionCodec.DecodeBranding(stored))
-                : null;
-        } catch (Exception error) when (error is JsonException or InvalidOperationException or FormatException) {
-            return null;
-        }
-    }
+    /// The look `text` stored, read as the stored session reads branding.
+    private static SpaceBranding Restore(string text) => StoredSessionCodec.DecodeBranding(JsonNode.Parse(text));
 }

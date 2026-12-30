@@ -37,8 +37,9 @@ public sealed record SyncJournalChanged(Guid WorkspaceId, int PendingRecords, in
 /// no client of this build's schema reads, and `FromNewerBuild` records a
 /// newer build wrote for a schema this build does not know. Nothing else about
 /// the intent changes; the transport tells the person, and that updating Crest
-/// on this device reads the second kind.
-public sealed record SyncRecordsSkipped(int Unreadable, int FromNewerBuild) : Change;
+/// on this device reads the second kind. `Records` names them all, so the
+/// transport stops offering a copy of its own over one.
+public sealed record SyncRecordsSkipped(int Unreadable, int FromNewerBuild, IReadOnlyList<SyncRecordReference> Records) : Change;
 
 /// The core could not stage the session's accepted edits for sync. The journal
 /// is as it was; the next staged edit reports `SyncJournalChanged`.

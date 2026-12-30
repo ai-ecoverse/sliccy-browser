@@ -12,14 +12,12 @@ final class BrowserMacSiteControls: SiteControlsPlatform {
     let configuration: BrowserSiteControlConfiguration
     /// The commands of the window that shows the page.
     let actions: BrowserCommandActions
-    private let shortcuts: BrowserShortcutStore?
     private let close: @MainActor () -> Void
 
     var page: BrowserPlatformPage { configuration.page }
     var core: CrestCore { actions.browser.core }
     var space: SpaceModel? { configuration.space }
     var tab: TabStateModel? { configuration.selectedTabID.flatMap(configuration.space.shownTab) }
-    var otherSpaceGroups: [[SpaceModel]] { configuration.page.otherSpaceGroups }
     var offersCertificates: Bool { true }
     var requestsDesktopSite: Bool? { nil }
 
@@ -53,11 +51,10 @@ final class BrowserMacSiteControls: SiteControlsPlatform {
 
     init(
         configuration: BrowserSiteControlConfiguration, actions: BrowserCommandActions,
-        shortcuts: BrowserShortcutStore?, dismiss: @escaping @MainActor () -> Void
+        dismiss: @escaping @MainActor () -> Void
     ) {
         self.configuration = configuration
         self.actions = actions
-        self.shortcuts = shortcuts
         close = dismiss
     }
 
@@ -66,7 +63,8 @@ final class BrowserMacSiteControls: SiteControlsPlatform {
     func state(of action: SiteControlAction) -> SiteControlActionState {
         if let control = BrowserMacSiteControlAction.of(action) { return control.state(self) }
         guard let command = action.command else { return .notOffered }
-        return SiteControlActionState(isAvailable: actions.canPerform(command), isOn: actions.isOn(command) ?? false)
+        let reading = actions.reading(of: command)
+        return SiteControlActionState(isAvailable: reading?.canPerform == true, isOn: reading?.isMarked == true)
     }
 
     func run(_ action: SiteControlAction) {
@@ -77,13 +75,13 @@ final class BrowserMacSiteControls: SiteControlsPlatform {
         }
     }
 
-    func canRun(_ command: ShortcutCommand) -> Bool {
+    func canRun(_ command: BrowserCommand) -> Bool {
         actions.canPerform(command)
     }
 
     /// Runs `command` once AppKit has let go of the control that asked, so a
     /// command that opens a panel or a sheet opens over the window.
-    func run(_ command: ShortcutCommand) {
+    func run(_ command: BrowserCommand) {
         let actions = actions
         Task { @MainActor in
             await Task.yield()
@@ -91,16 +89,9 @@ final class BrowserMacSiteControls: SiteControlsPlatform {
         }
     }
 
-    func shortcut(for command: ShortcutCommand) -> BrowserShortcut? {
-        shortcuts?.shortcut(for: command) ?? command.defaultShortcut
-    }
-
     // MARK: - Actions - Page
 
-    func openPage(in space: SpaceModel) {
-        guard let url = configuration.page.live.documentURL, ExternalWebLink.accepts(url) else { return }
-        configuration.page.openInQuickWindow(url, in: space)
-    }
+    func space(_ id: UUID) -> SpaceModel? { actions.browser.spaceModel(id) }
 
     func toggleDesktopSite() {}
 
@@ -112,6 +103,11 @@ final class BrowserMacSiteControls: SiteControlsPlatform {
 
     func dismiss() {
         close()
+    }
+
+    func dismiss(then work: @escaping @MainActor () -> Void) {
+        close()
+        work()
     }
 }
 

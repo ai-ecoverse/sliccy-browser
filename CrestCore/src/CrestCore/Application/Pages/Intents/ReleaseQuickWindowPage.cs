@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record ReleaseQuickWindowPage(Guid PageId, Guid ShellWindowId, bool Archives = false) : PageIntent {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, PageTurn turn) {
+    internal override void Apply(Pages pages, CoreTurn turn) {
         if (pages.Hosted(PageId) is not { TabId: null } page) return;
         var owner = page.QuickWindowFrameId ?? page.WindowHandoff?.Notice.ShellWindowId;
         if (owner != ShellWindowId) return;

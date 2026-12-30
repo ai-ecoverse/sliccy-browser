@@ -23,8 +23,6 @@ struct BrowserFolderDragItem: Codable, Equatable, Transferable, Sendable {
     let folderID: UUID
     let spaceID: UUID
     let profileID: UUID
-    /// Snapshot of the whole subtree; detects membership changes during a lift.
-    var memberTabIDs: [UUID]? = nil
     var selection: BrowserCapturedSelection? = nil
 
     var spaceAssignment: BrowserSpaceRuntimeAssignment {
@@ -41,7 +39,7 @@ struct BrowserFolderDragItem: Codable, Equatable, Transferable, Sendable {
     /// The selection a lift captures stays with the lift; the payload names
     /// only the folder.
     private enum CodingKeys: String, CodingKey {
-        case folderID, spaceID, profileID, memberTabIDs
+        case folderID, spaceID, profileID
     }
 }
 

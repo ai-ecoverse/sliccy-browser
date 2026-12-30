@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "app-tests-up-to-date",
+      "category": "internal",
+      "message": "The Mac, iPhone and iPad app tests follow how windows open, tabs close and the library is stored today.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

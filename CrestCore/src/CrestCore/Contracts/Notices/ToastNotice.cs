@@ -66,16 +66,29 @@ public sealed class ToastNotice {
     public static readonly ToastNotice UpdateAvailable = new(name: "updateAvailable",
         text: "Crest %@ is available in Settings › About", symbol: "arrow.down.circle.fill", shellFeature: null);
 
+    /// An extension handles passwords in the page's Space, so Crest leaves
+    /// them to it. Said once on a device.
+    public static readonly ToastNotice PasswordsLeftToExtension = new(name: "passwordsLeftToExtension",
+        text: "Your password manager extension handles passwords here", symbol: "puzzlepiece.extension.fill", shellFeature: null);
+
+    /// A file of the library was damaged, so its last good copy stands in for
+    /// it. Said in the first window that opens.
+    public static readonly ToastNotice LibraryRestored = new(name: "libraryRestored",
+        text: "Some of your library was damaged, so Crest restored an earlier copy of it", symbol: "externaldrive.badge.exclamationmark",
+        shellFeature: null);
+
     public static IReadOnlyList<ToastNotice> All { get; } = [
         CopiedUrl, Copied, Unavailable, UnavailableAutofill, UnavailablePaymentAutofill, UnavailableAddressAutofill,
         UnavailableAutofillAI, UnavailableProfiles, UnavailableEyeDropper, UnavailableCaretBrowsing,
         UnavailablePrivateBrowsing, UnavailableExperiments, UnavailableTranslation, UpdateAvailable,
+        PasswordsLeftToExtension, LibraryRestored,
     ];
 
     #endregion
 
     #region Variables
 
+    /// The name the device store records a notice said once by.
     public string Name { get; }
 
     /// What the notice says, read by the person and by assistive technologies.

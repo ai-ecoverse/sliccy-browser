@@ -4,14 +4,15 @@ namespace CrestCore.Generator;
 
 /// Generates the contract codecs and models from the C# contract records.
 ///
-/// `dotnet run --project CrestCore/tools/CrestCore.Generator [-- --check] [--root PATH] [--catalog PATH]`
+/// `mise run generate [--check]`, or `dotnet run --project CrestCore/tools/CrestCore.Generator -- [--check] [--root PATH] [--catalog PATH]`
 /// writes the C# codec, the two Swift files, the C tag header, the C++
-/// engine codec and the desktop interface's TypeScript models and codec. With `--check` it writes nothing and fails when any output is
-/// stale. Either way it fails when a Swift source other than its own calls a
+/// engine codec and the desktop interface's TypeScript models and codec.
+/// With `--check` it writes nothing and fails when any output is stale.
+/// Either way it fails when a Swift source other than its own calls a
 /// wire initializer, or when a view source reads a read-model object's whole
 /// record.
 internal static class Program {
-    #region Variables
+    #region Static Variables
 
     private const string CheckOption = "--check";
     private const string RootOption = "--root";
@@ -22,10 +23,9 @@ internal static class Program {
     #region Actions - Generation
 
     public static int Main(string[] args) {
-        bool check = args.Contains(CheckOption);
         try {
-            string root = RepositoryRoot(args);
-            var catalog = StringCatalog.Load(CatalogPath(args, root));
+            var (check, root, catalogPath) = ParseArguments(args);
+            var catalog = StringCatalog.Load(catalogPath);
             var schema = ContractSchema.Load(typeof(Intent).Assembly);
             var outputs = new Dictionary<string, string> {
                 ["CrestCore/src/CrestCore.Native/Generated/ContractCodec.g.cs"] = CSharpCodecEmitter.Emit(schema),
@@ -63,7 +63,7 @@ internal static class Program {
             string file = Path.Combine(root, output.Key);
             return !File.Exists(file) || File.ReadAllText(file) != output.Value;
         }).Select(output => output.Key).ToList();
-        foreach (var path in stale) Console.Error.WriteLine($"error: {path} is stale. Run Scripts/control-plane/generate-contracts.sh.");
+        foreach (var path in stale) Console.Error.WriteLine($"error: {path} is stale. Run `mise run generate`.");
         if (stale.Count == 0) Console.WriteLine("Contract sources are current.");
         return stale.Count == 0 ? 0 : 1;
     }
@@ -84,22 +84,42 @@ internal static class Program {
             .Select(path => (path, File.ReadAllText(Path.Combine(root, path))));
     }
 
-    /// The `--root` argument, or the nearest directory above the working
-    /// directory that holds `CrestContracts/include`.
-    private static string RepositoryRoot(string[] args) {
-        int index = Array.IndexOf(args, RootOption);
-        if (index >= 0 && index + 1 < args.Length) return Path.GetFullPath(args[index + 1]);
+    #endregion
+
+    #region Actions - Arguments
+
+    /// Reads every argument before anything is generated, so a mistyped one
+    /// writes nothing. The catalog is the root's `Localizable.xcstrings` by
+    /// default.
+    private static (bool Check, string Root, string CatalogPath) ParseArguments(string[] args) {
+        bool check = false;
+        string? root = null;
+        string? catalogPath = null;
+        for (int index = 0; index < args.Length; index++) {
+            switch (args[index]) {
+                case CheckOption: check = true; break;
+                case RootOption: root = PathAfter(args, index++); break;
+                case CatalogOption: catalogPath = PathAfter(args, index++); break;
+                default: throw new ContractSchemaException($"Unknown argument '{args[index]}'. Use [--check] [--root PATH] [--catalog PATH].");
+            }
+        }
+        root ??= RepositoryRoot();
+        return (check, root, catalogPath ?? Path.Combine(root, "CrestShared", "Resources", "Localizable.xcstrings"));
+    }
+
+    /// The path after the option at an index. Another option is not a path.
+    private static string PathAfter(string[] args, int index) {
+        string? path = args.ElementAtOrDefault(index + 1);
+        if (string.IsNullOrWhiteSpace(path) || path.StartsWith('-')) throw new ContractSchemaException($"Missing path after {args[index]}.");
+        return Path.GetFullPath(path);
+    }
+
+    /// The nearest directory above the working directory that holds
+    /// `CrestContracts/include`.
+    private static string RepositoryRoot() {
         for (var directory = new DirectoryInfo(Environment.CurrentDirectory); directory is not null; directory = directory.Parent)
             if (Directory.Exists(Path.Combine(directory.FullName, "CrestContracts", "include"))) return directory.FullName;
         throw new ContractSchemaException("Cannot find the repository root; pass --root.");
-    }
-
-    /// The `--catalog` argument, or the repository's `Localizable.xcstrings`.
-    private static string CatalogPath(string[] args, string root) {
-        int index = Array.IndexOf(args, CatalogOption);
-        if (index < 0) return Path.Combine(root, "CrestShared", "Resources", "Localizable.xcstrings");
-        if (index + 1 >= args.Length) throw new ContractSchemaException("Missing path after --catalog.");
-        return Path.GetFullPath(args[index + 1]);
     }
 
     #endregion

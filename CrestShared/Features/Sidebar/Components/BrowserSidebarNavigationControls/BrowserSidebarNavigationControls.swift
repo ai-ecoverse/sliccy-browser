@@ -105,9 +105,7 @@ struct BrowserSidebarNavigationControls<LeadingAccessory: View, TrailingAccessor
                 BrowserReloadControl(
                     isLoading: port.isLoading(),
                     isDeveloperMode: fit.showsDeveloperMenu,
-                    reloadOrStop: port.reloadOrStop,
-                    reload: port.reload,
-                    reloadFromOrigin: port.reloadFromOrigin,
+                    perform: port.perform,
                     clearCookiesAndReload: port.clearCookiesAndReload,
                     isEnabled: port.hasActivePage(),
                     reloadControlSize: metrics.controlSize,

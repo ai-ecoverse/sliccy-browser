@@ -19,6 +19,8 @@ internal sealed class NativeSyncTransaction : IDisposable {
     /// commits.
     internal SyncStager.Request? Superseded { get; set; }
     internal bool IsSealed { get; set; }
+    /// When the journal must be on disk once this commits.
+    private Durability durability = Durability.BeforeReturn;
     private bool completed, committed;
     internal bool IsReadyToCommit => IsSealed && !completed;
     internal NativeSyncJournal Journal { get; private set; }
@@ -36,18 +38,18 @@ internal sealed class NativeSyncTransaction : IDisposable {
     #region Actions - Sync
 
     /// Takes the cloud's word that it saved `uploaded`; see
-    /// `NativeSyncJournal.Acknowledge`.
+    /// `NativeSyncJournal.Acknowledge`. A journal that only stops records
+    /// waiting need not be on disk yet: a crash that loses it uploads the same
+    /// versions once more.
     internal void Acknowledge(IReadOnlyList<UploadedRecord> uploaded) {
-        Journal = Journal.Acknowledge(uploaded);
-        Journal.ValidateSize();
+        var acknowledged = Journal.Acknowledge(uploaded).Fitting();
+        if (acknowledged.HoldsRecordsOf(Journal)) durability = Durability.Eventual;
+        Journal = acknowledged;
     }
 
     /// Takes `journal`, computed from this transaction's, as the journal it
     /// commits. Throws when the journal outgrows what sync keeps.
-    internal void Adopt(NativeSyncJournal journal) {
-        Journal = journal;
-        Journal.ValidateSize();
-    }
+    internal void Adopt(NativeSyncJournal journal) => Journal = journal.Fitting();
 
     /// Takes `journal`, computed from this transaction's and already checked
     /// against what sync keeps, as the journal it commits.
@@ -58,10 +60,8 @@ internal sealed class NativeSyncTransaction : IDisposable {
     /// emptied instead, and dating tombstones and marks `now` seconds since
     /// 2001.
     internal void Stage(SessionState session, SyncDeletionReason reason,
-        IReadOnlyDictionary<string, SyncDeletionReason> removals, double now, IReadOnlySet<string>? emptied = null) {
-        Journal = Journal.Stage(session, reason, now, removals, emptied);
-        Journal.ValidateSize();
-    }
+        IReadOnlyDictionary<string, SyncDeletionReason> removals, double now, IReadOnlySet<string>? emptied = null) =>
+        Journal = Journal.Stage(session, reason, now, removals, emptied).Fitting();
 
     internal bool Seal() => Owner.Seal(this);
 
@@ -76,16 +76,18 @@ internal sealed class NativeSyncTransaction : IDisposable {
     }
 
     /// Publishes a sealed journal after saving it, with the newest accepted
-    /// session, when its session keeps a file, then tells the transport what
-    /// it holds. A journal that a session replacement already saved and
-    /// published is left alone. A failed save leaves the transaction pending
-    /// for the caller to release.
+    /// session, when its session keeps a file, or after handing it over to be
+    /// saved when it only takes the cloud's word for uploads, then tells the
+    /// transport what it holds. A journal that a session replacement already
+    /// saved and published is left alone. A failed save leaves the transaction
+    /// pending for the caller to release.
     internal void CommitDurably() {
         lock (NativeSessionAuthority.Gate) {
             if (committed) return;
             if (completed || !IsSealed) throw new InvalidOperationException("A sync transaction is saved once it is sealed, and once.");
         }
-        Owner.Session?.Storage?.SaveJournal(Journal);
+        if (durability.WaitsForDisk) Owner.Session?.Storage?.SaveJournal(Journal);
+        else Owner.Session?.Storage?.EnqueueJournal(Journal);
         Commit();
         Owner.AnnounceStaged();
     }

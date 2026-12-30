@@ -28,7 +28,7 @@ struct CrestColorHexField: View {
             .textFieldStyle(.plain)
             .font(.body.monospaced())
             .autocorrectionDisabled()
-            #if os(iOS)
+            #if os(iOS) || os(visionOS)
                 .textInputAutocapitalization(.characters)
                 .keyboardType(.asciiCapable)
             #endif

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "space-switch-follows-slide",
+      "category": "improved",
+      "message": "On Mac, switching Spaces is smoother: the address field turns to the next Space's page as the slide begins, a Start Page slides in with its recent tabs, and nothing jumps when the slide lands.",
+      "platforms": ["mac"]
+    }
+  ]
+}

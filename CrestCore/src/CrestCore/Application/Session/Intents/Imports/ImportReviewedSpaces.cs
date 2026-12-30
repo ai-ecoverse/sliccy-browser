@@ -23,7 +23,7 @@ public sealed record ImportReviewedSpaces(Guid WorkspaceId, Guid WindowId) : Imp
     /// Imports the review setup holds for this workspace; see
     /// `ImportReviewedSpaces`.
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
-        if (!workspace.Kind.KeepsAppPreferences) throw new Rejected(new PersistentWorkspaceRequired(workspace.WorkspaceId));
+        workspace.RequirePersistent();
         var review = workspace.Device?.ImportReview(workspace.WorkspaceId) ?? throw new Rejected(new NoSetup());
         return workspace.Importing(turn.Basis, this, [.. review.Spaces.Select(space => space.Source)], turn.Previewed, turn.Now, turn.Ids,
             import => import.ImportReviewed(review, turn.Ids, turn.Now));

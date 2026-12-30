@@ -6,18 +6,15 @@ keywords: [Sub-Spaces, groups, shared profile, shared sign-ins, cookies, Separat
 ---
 
 import GuideScreenshot from '@site/src/components/GuideScreenshot';
+import HelpVideo from '@site/src/components/HelpVideo';
 
 # Share sign-ins across Spaces with Sub-Spaces
+
+<HelpVideo id="c-P6pFISIEc" title="Walkthrough: Share sign-ins across Spaces with Sub-Spaces" />
 
 Every Space starts with sign-ins of its own. A Sub-Space shares another Space's instead: it browses with that Space's session while keeping its own tabs, folders and look. Use Sub-Spaces when several Spaces should be signed in to the same accounts, such as a Space for each client on one work account, or a Space for each class on one school account.
 
 A Space and its Sub-Spaces form a group. The Space that leads it is the group's primary.
-
-<GuideScreenshot
-  src="/img/guides/sub-spaces/settings-group.png"
-  alt="Crest Settings with Client A and Client B indented under Work in the sidebar, and Work's page showing the crests of Work, Client A and Client B"
-  caption="Sub-Spaces sit under their primary in Settings, and a group's page shows the crests of its Spaces."
-/>
 
 ## What a group shares
 
@@ -41,55 +38,37 @@ Settings that a group shares say so at the end of their page, for example "Share
 
 ## Pinned tabs
 
-The Spaces of a group show their primary's pinned tabs, and one pinned tab opens the same page in each. To give each Space pinned tabs of its own, turn on **Separate Pinned Tabs** on the Browsing page of any Space in the group. The switch applies to the whole group.
-
-<GuideScreenshot
-  src="/img/guides/sub-spaces/separate-pinned-tabs.png"
-  alt="Work's Browsing page in Settings, with the Separate Pinned Tabs switch off and Keeps the Group set to Client A"
-  caption="Separate Pinned Tabs is on the Browsing page of each Space in a group."
-/>
+The Spaces of a group show their primary's pinned tabs, and one pinned tab opens the same page in each. To give each Space pinned tabs of its own, turn on **Separate Pinned Tabs** on the Browsing tab of any Space in the group. The switch applies to the whole group.
 
 ## Make a Sub-Space
 
-On Mac, open Settings and right-click a Space in the sidebar, or open the **…** menu on its page, then choose **New Sub-Space**. You can also click **+** after the crests on a group's page, or right-click an empty part of the browser sidebar. The new Sub-Space copies the Space's look and settings, starts with SLICC pinned and one Start Page tab, and opens on its own page in Settings.
+On Mac, open the **…** menu on a Space's page, or Control-click the foot of its card in the Space manager, then choose **New Sub-Space**. You can also click **+** after the crests at the top of the Space's page, or right-click an empty part of the browser sidebar. The new Sub-Space copies the Space's look and settings and starts with SLICC pinned and one Start Page tab. Made from the Space's page or card, it opens on its own page with its name ready to type.
 
-On iPhone and iPad, open **Settings → Spaces**, touch and hold a Space, then choose **New Sub-Space**.
+On iPhone and iPad, open **Settings → Spaces**, touch and hold a Space, then choose **New Sub-Space**. On iPad with the sidebar docked, choose it from the **…** menu at the top of the page.
 
 ## Add an existing Space to a group
 
-Right-click the Space in the Settings sidebar, or open the **…** menu on its page, choose **Make Sub-Space of**, then choose the group. On Mac you can also drag the Space in the Settings sidebar onto another Space, or among a group's Sub-Spaces. On iPhone and iPad, touch and hold the Space in **Settings → Spaces**.
-
-<GuideScreenshot
-  src="/img/guides/sub-spaces/make-sub-space-menu.png"
-  alt="The … menu on Personal's page in Settings, with Make Sub-Space of open and Work listed"
-  caption="Make Sub-Space of lists the groups a Space can join."
-/>
+On Mac, open the **…** menu on the Space's page, or Control-click the foot of its card in the Space manager, choose **Make Sub-Space of**, then choose the Space whose group it joins. You can also drag the Space's card by its grabber and drop it among a group's cards, after its primary. On iPhone and iPad, touch and hold the Space in **Settings → Spaces**, or use the **…** menu at the top of the page on iPad with the sidebar docked.
 
 Crest asks first. The Space keeps its tabs and starts using the group's sign-ins, history and extensions. Its own sign-ins and website data stay on this device, unused, and come back if you separate it.
-
-<GuideScreenshot
-  src="/img/guides/sub-spaces/make-sub-space.png"
-  alt="A confirmation asking to make Personal a Sub-Space of Work, with Make Sub-Space and Cancel buttons"
-  caption="Crest says what a Space will use before it joins a group."
-/>
 
 A Space that leads Sub-Spaces can't join another group, and private windows can't have Sub-Spaces.
 
 ## Switch between Sub-Spaces
 
-Sub-Spaces switch like any other Space. A group's Spaces sit together, primary first, and the Space picker outlines each group. **Control-1** through **Control-9** select Spaces by position, counting Sub-Spaces.
+Sub-Spaces switch like any other Space. A group's Spaces sit together, primary first, and while one of them is the current Space, the Space picker outlines the group. **Control-1** through **Control-9** select Spaces by position, counting Sub-Spaces.
 
 <GuideScreenshot
   src="/img/guides/sub-spaces/space-picker.png"
   alt="The Space picker with an outline around Work, Client A and Client B, and Personal on its own"
-  caption="The Space picker outlines each group."
+  caption="The Space picker outlines the current Space's group."
 />
 
-To move a whole group, drag its primary. On Mac, dragging a Sub-Space among its own group's Sub-Spaces reorders it.
+On Mac, drag the primary's card in the Space manager to move the whole group, and drag a Sub-Space's card among its group's cards to change its place in the group. On iPhone and iPad, use **Move Up** and **Move Down** in **Settings → Spaces**.
 
 ## Separate a Sub-Space
 
-Right-click the Sub-Space in the Settings sidebar, or open the **…** menu on its page, and choose **Separate from "Primary"…**, or drag it out of its group in the Settings sidebar on Mac. On iPhone and iPad, touch and hold it in **Settings → Spaces**. The Space keeps its tabs and goes back to its own sign-ins, website data and extensions. History it recorded while in the group stays with the group.
+On Mac, open the **…** menu on the Sub-Space's page, or Control-click the foot of its card in the Space manager, and choose **Separate from "Primary"…**, or drag its card out of its group. On iPhone and iPad, touch and hold it in **Settings → Spaces**, or use the **…** menu at the top of the page on iPad with the sidebar docked. The Space keeps its tabs and goes back to its own sign-ins, website data and extensions. History it recorded while in the group stays with the group.
 
 A primary can't be separated. To end a group, separate or delete each of its Sub-Spaces.
 
@@ -98,12 +77,6 @@ A primary can't be separated. To end a group, separate or delete each of its Sub
 Deleting a Sub-Space deletes its tabs. Its group keeps the sign-ins, history and passwords it shares.
 
 Deleting a primary asks which of its Sub-Spaces keeps the group, with its sign-ins, history, passwords and pinned tabs. To delete everything instead, choose **Delete "Primary" and Its Sub-Spaces…**. Unlock a locked group before you delete its primary.
-
-<GuideScreenshot
-  src="/img/guides/sub-spaces/delete-primary.png"
-  alt="A confirmation for deleting Work, with a menu choosing Client A to keep the group"
-  caption="Deleting a primary hands its group to the Sub-Space you choose."
-/>
 
 ## Open a page under another account
 

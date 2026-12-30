@@ -20,6 +20,7 @@ defaults on each device.
 | `EngineDevToolsPage` | Messages passed through to an engine's own agent, which is Chromium's |
 | `DevToolsCertificate`, `DevToolsPin` | The port's certificate, and which pages trust it |
 | `MobileBrowserDevTools`, `BrowserMacDevTools` | What each platform exposes, through its own stores |
+| `DevToolsLauncherLink`, `DevToolsLauncherSocket` | The Mac's link to Sliccy, the launcher, which serves the browser to programs on the Mac |
 
 Clients use one browser socket and flat sessions: attach with `flatten: true`
 and send a top-level `sessionId`. There is no `/devtools/page/<id>` socket.
@@ -38,6 +39,12 @@ it arrives after the page started.
 const socket = new WebSocket(crestDevTools.webSocketDebuggerUrl);
 ```
 
+On the Mac, a page of an allowed origin also goes on running in a tab out of
+sight, where WebKit otherwise suspends or slows a page, as the person chose in
+Settings. WebKit reads that choice as a page joins the process that loads it. A
+page that reaches an allowed origin through a redirect from another origin
+therefore keeps the person's choice until it is opened in a new tab.
+
 ## TLS
 
 WebKit refuses `http` and `ws` to loopback from an `https` page, even with
@@ -48,7 +55,9 @@ accepts exactly that certificate, and only for a page of an allowed origin, so
 every other page fails at TLS before it can send anything.
 
 Chromium allows plain `ws` to loopback, so the Mac opens a plain port for
-Chromium's pages and tools, and a TLS port for WebKit's pages.
+Chromium's pages and tools, and a TLS port for WebKit's pages. If only the TLS
+port fails to open, the plain one stays, Settings › Agents says so, and the log's
+`DevTools` category names the step that failed and its status.
 
 ## What a client can see
 
@@ -113,7 +122,8 @@ the field:
 - The hold on a client's own session stays in place whatever other sessions do,
   including their interception, bypass and observation. `Network.setBypassServiceWorker`
   changes nothing here, and `Fetch` and `Network` have no browser-level commands.
-- `Input` stays in the main document and never reaches a child frame.
+- `Input` stays in the main document and never reaches a child frame. Of the
+  editing commands a key can carry, it runs `selectAll`, `undo` and `redo`.
 - `Page.getFrameTree` and `DOM.getDocument` list child frames by address, and never
   return a child frame's content.
 - That frame evidence gives every frame its `url` and `securityOrigin`, within the
@@ -159,6 +169,50 @@ Two frames at one address share an id on `Fetch.requestPaused` and `Page.frameNa
 `Page.frameAttached` and `Page.frameNavigated` come when a child frame is let through,
 since no delegate call follows its commit, so one that then fails was still reported.
 
+## The link to Sliccy
+
+On the Mac, Sliccy Browser serves the same browser to Sliccy, its launcher
+(`ai.sliccy.mac`), which serves the DevTools protocol to programs on the Mac,
+such as `playwright-cli`, and decides which of them get in. The browser opens
+no port for it: Sliccy listens on a Unix domain socket in the app group the two
+apps share, `S8LB56P782.ai.sliccy`, at `cdp.sock` in the group's container, and
+`DevToolsLauncherLink` dials it. Only a build entitled to that group offers the
+link, so Crest's own builds never do. It is on until the person turns it off
+under Settings › Agents, which Crest remembers as `devTools.launcherLink`, and
+it is apart from the port: either can be on without the other.
+
+The browser talks only to a launcher macOS vouches for. Before it writes
+anything, `DevToolsLauncherSocket` reads the listening program's audit token
+from the connection and checks that it runs as this user and meets
+`anchor apple generic and certificate leaf[subject.OU] = "S8LB56P782" and identifier "ai.sliccy.mac"`.
+Sliccy checks the browser the same way, against `ai.sliccy.browser`. While
+nothing answers, the browser tries again, waiting from one second up to 30;
+Sliccy posts the distributed notification
+`ai.sliccy.mac.devtools-link.listening` when it starts listening, and the
+browser dials at once. Sliccy hangs up without a word on a browser it won't talk
+to, so a connection counts only once it lasted two seconds or carried a line.
+After one that ended sooner, the browser waits 30 seconds.
+
+Each side sends one JSON object per line, at most twice the port's 64 MiB
+message limit plus 64 KiB long, as Swift encodes an enum with associated
+values:
+
+| From | Line | Means |
+| --- | --- | --- |
+| Browser | `{"hello":{"version":1,"product":"Crest (WebKit)","userAgent":"Mozilla/5.0 (Macintosh; …","protocolVersion":"1.3"}}` | Its first line: the link's revision and what `/json/version` names, which starts with the app's own name, and the user agent WebKit's pages send. A launcher that doesn't speak the revision hangs up |
+| Sliccy | `{"open":{"channel":7}}` | A client connected; Sliccy numbers it |
+| Sliccy | `{"message":{"channel":7,"text":"{\"id\":1,\"method\":\"Target.getTargets\"}"}}` | One DevTools message from the client, as text |
+| Browser | `{"message":{"channel":7,"text":"…"}}` | One reply or event for the client |
+| Sliccy | `{"close":{"channel":7}}` | The client went |
+| Browser | `{"closed":{"channel":7}}` | The browser ended the channel, or refused it: it takes 32 at once |
+
+A channel is a client of the browser socket, as `/devtools/browser/<token>`
+is: it attaches with flat sessions and sees what the port's clients see, the
+tabs of unlocked Spaces without a private window or a page of an allowed
+origin. Sliccy answers `/json/version` and `/json/list` itself, from the hello
+and from `Target.getTargets`. A line that doesn't decode ends the link, and
+its end, or turning the link off, ends every channel's sessions.
+
 ## iOS lifetime
 
 iOS suspends a web view no window holds, so while the port is on,
@@ -176,11 +230,20 @@ the port, and works with the port off.
 
 `BrowserVaultStore` keeps each Space's entries for an origin in a file sealed
 with AES-GCM, excluded from backup, with a key per Space in the device-only
-Keychain. Deleting a Space deletes both. The sealed data is bound to its Space and
-origin, so a file can't be moved to stand in for another.
+Keychain. The sealed data is bound to its Space and origin, so a file can't be
+moved to stand in for another.
+
+`BrowserVaultKey` keeps a second key for each Space and vault origin, the one the
+vault seals its values with: 256 random bits that Crest makes, in a
+generic-password Keychain item readable only while the device is unlocked, never
+synchronized and never exported. No call answers it; a vault learns only its id,
+and asks Crest to seal and open. What Crest seals is bound to its Space and
+origin as well as to the vault's own additional data, so a ciphertext from one
+origin or Space never opens in another. Deleting a Space deletes its files and
+both kinds of key.
 
 A page reaches it through `webkit.messageHandlers.crestVaultStore.postMessage`,
-which answers with a promise:
+which answers with a promise. Bytes cross as base64:
 
 | Call | Answer |
 | --- | --- |
@@ -188,15 +251,29 @@ which answers with a promise:
 | `{op: "put", key, value}` | true |
 | `{op: "delete", key}` | true |
 | `{op: "list"}` | The keys, sorted |
+| `{op: "update", entries}` | true, once every entry with a string is put and every one with null deleted, all in one write |
+| `{op: "keyEnsure"}` | The id of the origin's key, made now if there is none |
+| `{op: "seal", value, ad}` | `value` sealed with AES-GCM and a fresh nonce under the origin's key, bound to `ad`: nonce, ciphertext and tag |
+| `{op: "open", value, ad}` | What `seal` sealed with the same `ad`, in the same Space and origin |
 
 Failures reject with `EACCES`, `EINVAL` or `EIO`. An origin keeps at most 16 MiB
-in a Space, and `EIO` is also what a call over that limit gets.
+in a Space, and `EIO` is also what a call over that limit gets. One seal or open
+takes at most 1 MiB and answers `E2BIG` above it; a ciphertext that doesn't open
+answers `EINVAL`. Calls run off the main actor, a page's calls in the order it
+posts them. Deleting a Space erases the store of each profile the deletion
+erases, never of one its successor keeps: it waits for the calls those profiles
+posted and refuses new ones with `EACCES` until the deletion is done.
 
 Two lists decide who gets through. `devTools.allowedOrigins` names the pages that
 are offered the handler at all, so an ordinary site doesn't see it.
 `devTools.vaultOrigins`, `https://vault.sliccy.ai` by default, names the frames it
 answers, judged by the origin WebKit reports for the sender. SEVEN's own page is
-refused: an agent runs there, and the vault exists to keep values from it.
+refused: an agent runs there, and the vault exists to keep values from it. A
+window a page opens shares that page's handler, and one more caller gets
+through: the main frame of a vault origin's own window, such as the vault's lock
+popup, when a page of an allowed origin in the same Space opened it. Crest
+remembers who opened each window when it creates it. A vault page the person
+opened any other way gets nothing.
 
 Private windows and ephemeral sessions get no handler, since their storage is
 meant to end with them. This is iOS only: SEVEN on a Mac has Chrome.
@@ -238,6 +315,65 @@ document ends the requests the last one left open.
 
 This covers WebKit's pages, on iPhone, iPad and the Mac. On iOS, App Transport
 Security still keeps plain `http` to other hosts out of reach.
+
+## Folder bridge
+
+In Chrome, SEVEN mounts a local folder with `showDirectoryPicker()`. WebKit has
+no folder picker, and it can't hand a folder's handle to the kernel's worker.
+So Crest picks the folder itself and serves it with slicc-kernel's `hostfs`
+protocol, which the kernel reaches over a `MessagePort`. The main frame of a
+page of an allowed origin, in a page of the person's own that isn't private and
+whose Space is unlocked, gets `crestFolders`, and hears `crestfolders` when it
+arrives after the page started:
+
+| Call | Answer |
+| --- | --- |
+| `pick()` | Shows the Files picker on iOS, or an open panel on the Mac, and answers `{source, name}` for the folder picked, or null. `source` always starts with `crest:` |
+| `connect(source, {readonly})` | A `HostfsTransport` over the folder, for `serveHostfsPort` |
+| `forget(source)` | Drops the grant; the folder itself is untouched |
+
+`connect` rejects with `ENOENT` when no grant of the page's names the source,
+and `EACCES` when the page may not use folders at all; both are for good, and
+the page drops the mount. While the page can't use folders for now, as while
+its Space is locked, calls fail with `ENOTCONN`, and a folder that can't be
+opened, as while its volume is away, with `EIO`; the kernel tries those again.
+
+`BrowserFolderGrants` keeps each folder as the platform's bookmark, under a
+`crest:<id>` source, for the Space's profile and the origin it was picked for.
+No other origin or Space reaches it, and deleting a Space drops its grants. A
+source stays valid across reloads and relaunches, so a page mounts its folders
+again without asking.
+
+A transport's calls are the hostfs operations, as slicc-node answers them
+(`stat`, `list`, `mkdir`, `rmdir`, `unlink`, `rename`, `symlink`, `readlink`,
+`setattr`, `statfs`, `open`, `read`, `write` and `release`), and fail with
+the same errno names as `code`. Paths are relative to the folder, and a path
+that climbs out is `EACCES`. Crest opens a path one folder at a time from a
+descriptor of the picked folder and never follows a link, so a link on the way
+is `ELOOP`, and nothing a page swaps in meanwhile leads outside. The kernel
+follows links itself. A mode outside `0o7777`, or a time more than about 285
+years from 1970, is `EINVAL`. Reads and writes move at most 1 MiB, as base64. A
+read-only transport refuses every change with `EROFS`.
+
+Every folder's attr carries a `directoryKey`: the connection's own scope, then
+the folder's device, inode and birth time, so a folder made in place of a
+deleted one gets a new key. The transport grants `checkedMkdir`: a `mkdir` that
+names a `parent` key checks it on the descriptor the walk opened and makes the
+folder on that same descriptor. A parent that moved, was replaced or became a
+link answers `ESTALE`, and nothing is made. It grants `checkedCreate` the same
+way: an exclusive `open` with `create` and a `parent` key is checked on the
+walk's descriptor and made there with `openat`, an existing name is `EEXIST`
+and stays as it was, and a `parent` on any other `open` is `EINVAL`. This is
+what lets the kernel's root create folders and files below a mount another
+user owns.
+
+The watch reports the changes the page makes and those other apps make through
+file coordination. A page can only be answered, not sent something, so it asks
+for the next batch of changes and gets a ping after 15 s without one. A
+connection closes when its watch ends, and a new document closes every
+connection the last one opened, with the files they held open.
+
+This covers WebKit's pages, on iPhone, iPad and the Mac.
 
 ## Chromium
 

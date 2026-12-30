@@ -7,7 +7,7 @@ import Foundation
 final class BrowserWebsiteDataList {
     // MARK: - Variables
 
-    @ObservationIgnored private let core: CrestCore
+    @ObservationIgnored let core: CrestCore
     /// The Space's profile, whose stores the engines list.
     let profileID: UUID
     /// The profile keeps its data only in memory, as a private window's does.
@@ -44,6 +44,11 @@ final class BrowserWebsiteDataList {
         let query = query.trimmingCharacters(in: .whitespaces)
         guard !query.isEmpty else { return sites ?? [] }
         return (sites ?? []).filter { $0.site.localizedStandardContains(query) }
+    }
+
+    /// The menu of `site`'s row.
+    func menu(of site: StoredSite) -> WebsiteDataMenu {
+        WebsiteDataMenu(profileID: profileID, ephemeral: ephemeral, site: site.site)
     }
 
     // MARK: - Actions - Removing

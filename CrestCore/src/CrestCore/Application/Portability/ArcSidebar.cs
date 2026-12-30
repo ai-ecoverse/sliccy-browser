@@ -135,7 +135,7 @@ internal static class ArcSidebar {
                 var space = ReadSpace(value);
                 spaceIndex++;
                 string name = space.Title ?? $"Arc Space {spaceIndex}";
-                if (drafts.Count >= BrowserDataFile.MaximumSpaces) {
+                if (drafts.Count >= SessionState.MaximumSpaces) {
                     drafts.Add(new SessionDraft(drafts.Count + 1, name, [], []));
                     continue;
                 }

@@ -35,6 +35,10 @@ struct BrowserInteractionCapabilities: Equatable, Sendable {
 
     var allowsMultiSelection: Bool { supportsOrganization && supportsMultiSelection }
 
+    /// Whether the sidebar picks in a mode of its own, with a circle on every
+    /// row, rather than with Command and Shift: a finger has neither key.
+    var picksByTapping: Bool { allowsMultiSelection && supportsTouch }
+
     /// The least a control gives the least precise input the shell accepts.
     var minimumHitTarget: CGFloat { supportsTouch ? CrestLayout.touchHitTarget : CrestLayout.pointerHitTarget }
 }

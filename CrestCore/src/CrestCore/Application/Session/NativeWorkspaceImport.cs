@@ -15,13 +15,9 @@ namespace CrestCore.Application;
 internal sealed class NativeWorkspaceImport {
     #region Static Variables
 
-    /// The most folders an import leaves a Space holding.
-    internal const int MaximumFolders = 500;
-
     /// The saved folder that receives imported pinned tabs past the limit.
     internal const string OverflowFolderTitle = "Imported Pinned Tabs";
     internal const string OverflowFolderSymbol = "pin.slash";
-
 
     /// How deep an imported Space may nest, as the stored format reads it.
     private static readonly JsonDocumentOptions SpacesDocument = JsonDepth.Session.Options;
@@ -334,7 +330,7 @@ internal sealed class NativeWorkspaceImport {
             var match = folders.FirstOrDefault(f => f.ParentId == parent && f.Location == original.Location
                 && FolderState.MatchKey(f.Title) == FolderState.MatchKey(original.Title));
             if (match is not null) { mapping[folder.Id] = match.Id; continue; }
-            if (folders.Count >= MaximumFolders) continue;
+            if (folders.Count >= FolderTree.MaximumCount) continue;
             var identity = folder.Id;
             while (folders.Any(f => f.Id == identity)) identity = ids.Next();
             folders.Add(original with {
@@ -354,7 +350,7 @@ internal sealed class NativeWorkspaceImport {
             counts[placement] = counts.GetValueOrDefault(placement) + 1;
             if (placement.Fitting(counts[placement]) is var spill && spill != placement) {
                 placement = spill;
-                if (overflowFolder is null && folders.Count < MaximumFolders) {
+                if (overflowFolder is null && folders.Count < FolderTree.MaximumCount) {
                     overflowFolder = new FolderState(ids.Next(), spill, OverflowFolderTitle,
                         OverflowFolderSymbol, IsCollapsed: true);
                     folders.Add(overflowFolder);
@@ -405,14 +401,10 @@ internal sealed class NativeWorkspaceImport {
             return identities[source] = identity;
         }
         var asked = edited.Select(tab => Mapped(tab.SplitGroupId)).ToArray();
-        var all = existing.Select(tab => new SplitMember(tab.SplitGroupId, tab.Placement, tab.FolderId))
-            .Concat(edited.Select((tab, index) => new SplitMember(asked[index], tab.Placement, tab.FolderId))).ToArray();
-        var repaired = SplitMember.Repair(all).Skip(existing.Count).ToArray();
-        var counts = repaired.OfType<Guid>().GroupBy(id => id).ToDictionary(group => group.Key, group => group.Count());
-        var tabs = edited.Select((tab, index) => {
-            Guid? kept = repaired[index] is { } joined && joined == asked[index] && counts[joined] >= SplitGroupState.MinimumMembers ? joined : null;
-            return tab.SplitGroupId == kept ? tab : Copied(tab, tab with { SplitGroupId = kept });
-        }).ToArray();
+        var kept = SplitMember.Joining([.. existing.Select(tab => new SplitMember(tab.SplitGroupId, tab.Placement, tab.FolderId))],
+            [.. edited.Select((tab, index) => new SplitMember(asked[index], tab.Placement, tab.FolderId))]);
+        var tabs = edited.Select((tab, index) => tab.SplitGroupId == kept[index] ? tab
+            : Copied(tab, tab with { SplitGroupId = kept[index] })).ToArray();
         foreach (var (source, identity) in identities)
             if (tabs.Any(tab => tab.SplitGroupId == identity)) held.Add(sources[source] with { Id = identity });
         return (tabs, held);
@@ -460,7 +452,7 @@ internal sealed class NativeWorkspaceImport {
         if (affectedIndex >= 0) followUp.ShowSpace(repaired.Spaces[places[affectedIndex]].Id);
         foreach (var (si, ti) in shown) {
             var space = repaired.Spaces[places[si]];
-            followUp.ShowTab(space.Id, space.Tabs[ti].Id);
+            followUp.Remember(space.Id, space.Tabs[ti].Id);
         }
         var (importedTabs, copies) = Placed(before, repaired, places);
         return new(repaired, importedTabs, copies);

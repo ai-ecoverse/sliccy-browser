@@ -16,6 +16,9 @@ final class BrowserPageContentRuleSession {
     /// the site it goes to.
     @ObservationIgnored private var policy: ContentBlockingPolicy?
     @ObservationIgnored private var balancedRuleLists: [WKContentRuleList] = []
+    /// The rules the page was built with, which it keeps until its Space
+    /// applies a policy, wherever blocking is on.
+    @ObservationIgnored private let builtRuleLists: [WKContentRuleList]
 
     init(
         ruleLists: [WKContentRuleList],
@@ -27,6 +30,7 @@ final class BrowserPageContentRuleSession {
             installed.append(additionalRuleList)
         }
         self.ruleLists = installed
+        builtRuleLists = installed
         self.blocksSite = blocksSite
         isActive = !installed.isEmpty
     }
@@ -49,15 +53,15 @@ final class BrowserPageContentRuleSession {
     }
 
     /// Gives a main-frame navigation to `url` the rules of its site before the
-    /// page loads it.
+    /// page loads it, the rules it was built with until its Space applies a
+    /// policy.
     func navigating(to url: URL, in webView: WKWebView) {
-        guard policy != nil else { return }
         install(for: url, in: webView, reloadsImmediately: false)
     }
 
     private func install(for url: URL?, in webView: WKWebView, reloadsImmediately: Bool) {
-        let blocks = policy?.blocksContent == true && blocksSite(url)
-        let desired = blocks ? balancedRuleLists : []
+        let rules = policy.map { $0.blocksContent ? balancedRuleLists : [] } ?? builtRuleLists
+        let desired = blocksSite(url) ? rules : []
         guard
             ruleLists.count != desired.count
                 || !zip(ruleLists, desired).allSatisfy({ $0 === $1 })

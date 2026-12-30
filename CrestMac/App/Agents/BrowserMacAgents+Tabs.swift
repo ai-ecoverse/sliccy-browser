@@ -26,9 +26,23 @@ extension BrowserMacAgents {
     }
 
     private struct Navigation: Decodable {
+        /// A move through the tab's history, or its page loaded again, as the
+        /// tool spells it.
+        enum Action: String, Decodable {
+            case back, forward, reload
+
+            var command: BrowserCommand {
+                switch self {
+                case .back: .back
+                case .forward: .forward
+                case .reload: .reloadPage
+                }
+            }
+        }
+
         let tab: UUID
         let url: String?
-        let action: BrowserAgentNavigationAction?
+        let action: Action?
     }
 
     struct TabReference: Decodable {
@@ -68,7 +82,7 @@ extension BrowserMacAgents {
             throw .rejected(error)
         }
         let shown = core.state.agentSessions.first { $0.sessionID == call.sessionID }?.name ?? introduction.name ?? ""
-        let note = introduction.color != nil && color == nil ? " Crest couldn’t read the colour; use #RRGGBB." : ""
+        let note = introduction.color != nil && color == nil ? " Crest couldn’t read the color; use #RRGGBB." : ""
         return .message("Crest shows you to the person as \(shown).\(note)")
     }
 
@@ -158,8 +172,8 @@ extension BrowserMacAgents {
             if let url {
                 page.corePage.load(url)
                 self.note(.loadedPage, url.absoluteString, call)
-            } else {
-                navigation.action?.perform(on: page.corePage, page.enginePage)
+            } else if let action = navigation.action {
+                try self.perform(action.command, on: navigation.tab, page: page, agreed: false, call)
             }
             return .data(["tab": try self.listing(navigation.tab, call)])
         }
@@ -189,10 +203,7 @@ extension BrowserMacAgents {
         guard tab.placement == .current else { throw .pinnedOrSaved }
         let title = (try? listing(tab.id, call))?.title ?? ""
         let browser = frontWindow(over: space)?.browser ?? application.browser
-        if browser.closeTab(tab.id, in: space.id) {
-            note(.closedTab, title, call)
-            return .data(["closed": true])
-        }
+        browser.closeTab(tab.id, in: space.id)
         // A page asked to answer whether it may go answers after this returns.
         let deadline = ContinuousClock.now + .seconds(2)
         while space.tabs.contains(tab.id), ContinuousClock.now < deadline {
@@ -253,23 +264,14 @@ extension BrowserMacAgents {
     }
 
     private func describe(_ tab: AgentTab, in spaceID: UUID, model: SpaceModel?) -> TabListing {
-        let folders = model.flatMap { space in space.tabs.model(tab.tabID).map { folderPath($0, in: space) } } ?? []
+        let folders = model.map { space in
+            space.folderChain(from: space.tabs.model(tab.tabID)?.folderID).reversed().map(\.title)
+        }
         return TabListing(
             id: tab.tabID, space: spaceID, title: tab.title, url: tab.url,
             placement: tab.placement.name, isPinned: tab.placement == .pinned, isSaved: tab.placement == .saved,
-            folders: folders, inUse: tab.claimed,
+            folders: folders ?? [], inUse: tab.claimed,
             shown: isShown(tab.tabID))
-    }
-
-    private func folderPath(_ tab: TabStateModel, in space: SpaceModel) -> [String] {
-        var path: [String] = []
-        var visited = Set<UUID>()
-        var current = tab.folderID
-        while let id = current, visited.insert(id).inserted, let folder = space.folders.model(id) {
-            path.insert(folder.title, at: 0)
-            current = folder.parentID
-        }
-        return path
     }
 
     private func spaceIcon(_ space: SpaceModel) -> String? {
@@ -289,15 +291,7 @@ extension BrowserMacAgents {
 
     /// The front window over `space`'s workspace, or nil with none open.
     func frontWindow(over space: SpaceModel) -> BrowserMacWindowModel? {
-        normalWindows(over: space).first
-    }
-
-    /// Includes open models whose native views have not attached yet, after windows AppKit can already stack.
-    private func normalWindows(over space: SpaceModel) -> [BrowserMacWindowModel] {
-        let stacked = application.stackedWindowIDs
-        let pending = application.windowCoordinator.openWindowPages.map(\.windowID).filter { !stacked.contains($0) }
-        return (stacked + pending).compactMap { application.windowCoordinator.existingModel(for: $0) }
-            .filter { !$0.isTemporary && $0.browser.spaceModel(space.id) != nil }
+        application.frontWindow(over: space)
     }
 
     /// Shows what `window` selected and brings it forward, and Crest with it.

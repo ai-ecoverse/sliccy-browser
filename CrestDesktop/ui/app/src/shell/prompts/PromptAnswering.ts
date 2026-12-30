@@ -46,7 +46,7 @@ export class PromptAnswering implements PromptMovePerformer {
     // #region Actions - Moves
 
     public promptCommitMove(move: PromptCommitMove): void {
-        this.prompts.send(this.promptId, move.intent);
+        void this.prompts.send(this.promptId, move.intent);
     }
 
     /** The question closes and nothing is sent: it stays put away until it leaves the window's queue. */
@@ -56,12 +56,12 @@ export class PromptAnswering implements PromptMovePerformer {
 
     public promptSubmitTextMove(move: PromptSubmitTextMove): void {
         const answer = AnswerScriptDialog({ promptId: move.promptId, accepted: true, text: this.form.takeText() });
-        this.prompts.send(this.promptId, AnswerWindowPrompt({ windowId: move.windowId, answer }));
+        void this.prompts.send(this.promptId, AnswerWindowPrompt({ windowId: move.windowId, answer }));
     }
 
     public promptSubmitSignInMove(move: PromptSubmitSignInMove): void {
         const answer = AnswerAuthentication({ promptId: move.promptId, credential: this.form.takeCredential() });
-        this.prompts.send(this.promptId, AnswerWindowPrompt({ windowId: move.windowId, answer }));
+        void this.prompts.send(this.promptId, AnswerWindowPrompt({ windowId: move.windowId, answer }));
     }
 
     public promptSubmitPermissionMove(move: PromptSubmitPermissionMove): void {
@@ -70,7 +70,7 @@ export class PromptAnswering implements PromptMovePerformer {
             grants: move.grants,
             remembers: this.form.remembers,
         });
-        this.prompts.send(this.promptId, AnswerWindowPrompt({ windowId: move.windowId, answer }));
+        void this.prompts.send(this.promptId, AnswerWindowPrompt({ windowId: move.windowId, answer }));
     }
 
     public promptSubmitConsentMove(move: PromptSubmitConsentMove): void {
@@ -80,7 +80,7 @@ export class PromptAnswering implements PromptMovePerformer {
             withholdsSiteAccess: this.form.withholdsSiteAccess,
             copySpaceIds: this.form.copySpaceIds,
         });
-        this.prompts.send(this.promptId, AnswerWindowPrompt({ windowId: move.windowId, answer }));
+        void this.prompts.send(this.promptId, AnswerWindowPrompt({ windowId: move.windowId, answer }));
     }
 
     // #endregion

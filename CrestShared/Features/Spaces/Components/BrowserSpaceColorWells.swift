@@ -15,28 +15,23 @@ struct BrowserSpaceColorWells: View {
     private var texture: Binding<Double> {
         Binding(
             get: { branding.textureStrength },
-            set: { strength in
-                $branding.editorUpdate {
-                    $0.textureStrength = strength
-                    $0.hasCustomAppearance = true
-                }
-            })
+            set: { branding = branding.edited(by: .lookNumberEdit(LookNumberEdit(number: .texture, value: $0))) })
     }
 
     /// Background and Accent, and Pattern while the sidebar shows one.
-    private var roles: [BrowserSpaceBrandColorRole] {
-        branding.showsPattern ? BrowserSpaceBrandColorRole.all : [.background, .accent]
+    private var roles: [SpaceWell] {
+        branding.choices.showsPattern ? SpaceWell.all : [.background, .accent]
     }
 
     // MARK: - Actions - Drawing
 
     var body: some View {
-        ForEach(roles) { role in
+        ForEach(roles, id: \.self) { role in
             row(role)
         }
     }
 
-    private func row(_ role: BrowserSpaceBrandColorRole) -> some View {
+    private func row(_ role: SpaceWell) -> some View {
         // The title and the well share one center line, as the well is taller
         // than a line of text.
         HStack(spacing: CrestSpacing.small) {
@@ -45,8 +40,9 @@ struct BrowserSpaceColorWells: View {
             CrestColorWell(
                 title: role.title,
                 fill: Binding(
-                    get: { branding.wellFill(role) },
-                    set: { fill in $branding.editorUpdate { $0.setWellFill(fill, of: role) } }),
+                    get: { branding.paint.fill(of: role).picked },
+                    set: { branding = branding.edited(by: .wellFillEdit(WellFillEdit(well: role, fill: $0))) }),
+                drawn: branding.paint.fill(of: role),
                 texture: role == .background ? texture : nil)
         }
         .accessibilityElement(children: .contain)

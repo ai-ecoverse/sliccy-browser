@@ -9,17 +9,19 @@ enum BrowserSpaceGroupUpdateNotice {
 
     static let message = String(localized: "Update Crest on your other devices to share sign-ins there.")
 
-    private static let shownKey = "crest.subSpaces.updateNoticeShown"
+    private static let shownKey = ProductContainer.setting("crest.subSpaces.updateNoticeShown")
 
     private static let defaults = BrowserLaunchEnvironment.current.deviceDefaults
 
     // MARK: - Actions - Showing
 
     /// A Space joined a group: the first group on this device shows the
-    /// notice in the window the person looks at.
+    /// notice in the window the person looks at, once it no longer shows the
+    /// Space manager.
     static func showIfDue() {
         guard takeIfDue() else { return }
-        BrowserNoticeCenter.shared.post(BrowserNotice(message: message, systemImage: "arrow.down.circle"))
+        BrowserNoticeCenter.shared.post(
+            BrowserNotice(message: message, systemImage: "arrow.down.circle", waitsForSpaceManager: true))
     }
 
     /// Answers whether the notice is due, and marks it shown: true only the

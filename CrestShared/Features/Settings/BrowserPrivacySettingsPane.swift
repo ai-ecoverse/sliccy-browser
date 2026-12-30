@@ -63,7 +63,7 @@ struct BrowserPrivacySettingsPane: View {
             Button("Reset All", role: .destructive, action: resetAll)
             Button("Cancel", role: .cancel) {}
         } message: {
-            if selectedSpace.map({ browser.groupMembers(of: $0).count > 1 }) == true {
+            if let selectedSpace, selectedSpace.groupMembers.count > 1 {
                 Text("Makes every site ask again in this Space and the others of its group")
             } else {
                 Text("Makes every site ask again in this Space")
@@ -87,14 +87,13 @@ struct BrowserPrivacySettingsPane: View {
                 websiteDataView: BrowserWebsiteDataSection(
                     list: websiteData?.profileID == space.profileID ? websiteData : nil,
                     spaceName: space.settings.name,
-                    isSharedByGroup: browser.groupMembers(of: space).count > 1
+                    isSharedByGroup: space.groupMembers.count > 1
                 ),
                 clearBrowsingDataView: BrowserClearBrowsingDataSection(browser: browser, space: space) {
                     Task { await websiteData?.read() }
                 }
             ),
-            wrapsForm: false,
-            hidesSpaceLock: fixedSpaceID == nil
+            wrapsForm: false
         )
     }
 

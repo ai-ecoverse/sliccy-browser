@@ -37,6 +37,18 @@ struct BrowserSidebarTabRowMetrics: Equatable, Sendable {
     /// the activation area to an unbounded height would fight that.
     let fillsRowHeight: Bool
 
+    /// How many points the title is larger than the shell's own row text, or
+    /// smaller where it is negative.
+    var titleSizeStep: CGFloat = 0
+
+    /// The title's weight while the window shows the tab, or nil where the
+    /// row's plate alone says so.
+    var shownTitleWeight: Font.Weight? = nil
+
+    /// The title's weight while the window shows another tab, or nil for the
+    /// shell's own.
+    var restingTitleWeight: Font.Weight? = nil
+
     /// A pointer shell: content tight against its surface, no favicon column,
     /// and an activation area that fills the row's fixed height.
     static let pointer = BrowserSidebarTabRowMetrics(
@@ -54,12 +66,21 @@ struct BrowserSidebarTabRowMetrics: Equatable, Sendable {
         contentSpacing: 4,
         contentLeadingInset: 12,
         contentTrailingInset: 4,
-        faviconSlot: BrowserSidebarTabFaviconSlot(
-            width: 20,
-            glyphSize: 17,
-            glyphWeight: .medium
-        ),
+        faviconSlot: .touch,
         fillsRowHeight: false
+    )
+
+    /// A tab that shares one row with the rest of its split on a touch shell:
+    /// tighter insets and a slightly smaller title, so its name keeps most of
+    /// the part's width.
+    static let touchShare = BrowserSidebarTabRowMetrics(
+        contentSpacing: 0,
+        contentLeadingInset: 9,
+        contentTrailingInset: 6,
+        faviconSlot: .touch,
+        fillsRowHeight: false,
+        titleSizeStep: -1,
+        shownTitleWeight: .semibold
     )
 }
 
@@ -73,4 +94,10 @@ struct BrowserSidebarTabFaviconSlot: Equatable, Sendable {
     let width: CGFloat
     let glyphSize: CGFloat
     let glyphWeight: Font.Weight
+
+    /// A touch shell's column, read at arm's length.
+    static let touch = BrowserSidebarTabFaviconSlot(width: 20, glyphSize: 17, glyphWeight: .medium)
+
+    /// No column at all, on a card too narrow for an icon beside its name.
+    static let hidden = BrowserSidebarTabFaviconSlot(width: 0, glyphSize: 17, glyphWeight: .medium)
 }

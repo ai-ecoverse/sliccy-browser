@@ -1,5 +1,6 @@
 <script lang="ts">
     import { FitsLayout } from "../../guide/FitsLayout.svelte";
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import type { Session } from "../../Session";
     import { ChromeButtonPress } from "../../shell/ChromeButtonPress";
     import SymbolIcon from "../../SymbolIcon.svelte";
@@ -25,10 +26,10 @@
             class={["chrome-button library-page-tile", showsTitles && "titled"]}
             data-testid={probe ? undefined : `library-page-${page.name}`}
             aria-label={page.title}
-            title={page.title}
             tabindex={probe ? -1 : undefined}
             onclick={() => page.open(session)}
             {@attach ChromeButtonPress.surface}
+            {@attach CommandTooltip.of(() => ({ title: page.title }))}
         >
             <SymbolIcon name={page.symbol} size={14} />
             {#if showsTitles}

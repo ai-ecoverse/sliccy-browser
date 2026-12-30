@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "ads-hidden-while-page-loads",
+      "category": "fixed",
+      "message": "Ads a page adds while it loads are hidden right away again, instead of staying until the page finishes."
+    },
+    {
+      "id": "quit-during-download-never-strands",
+      "category": "fixed",
+      "message": "On Mac, quitting during a download no longer asks twice or leaves Crest open with blank pages.",
+      "platforms": ["mac"]
+    }
+  ]
+}

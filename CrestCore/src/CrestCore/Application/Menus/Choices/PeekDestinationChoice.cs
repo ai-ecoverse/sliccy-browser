@@ -21,7 +21,7 @@ public sealed record PeekDestinationChoice(Guid WorkspaceId, Guid SpaceId) : Men
 
     /// Asks the window to keep its Peek's page in the Space, which only the
     /// window can, since the Peek and its page are its own.
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (MenuSpace.Unlocked(turn.App, WorkspaceId, turn.WindowId, SpaceId) is not null)
             turn.Request(new PromotePeekToSpace(SpaceId));
     }

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "jis-key-view-lookup",
+      "category": "internal",
+      "message": "Look up Chromium's input views once when routing the JIS Eisu and Kana keys.",
+      "platforms": ["mac"]
+    }
+  ]
+}

@@ -8,7 +8,6 @@ import QuartzCore
 final class BrowserPageLoadingCoverView: NSView {
     // MARK: - Static Variables
 
-    private static let shimmerDuration: TimeInterval = 1.32
     private static let progressHeight: CGFloat = 2
     private static let textureWidth = 256
     private static let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
@@ -203,9 +202,9 @@ final class BrowserPageLoadingCoverView: NSView {
         let pass = CABasicAnimation(keyPath: sweep.translationKeyPath)
         pass.fromValue = -2
         pass.toValue = 1
-        pass.duration = Self.shimmerDuration
+        pass.duration = CrestMotion.loadingShimmerTransition
         pass.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        pass.timeOffset = Self.shimmerDuration * sweep.startingPhase
+        pass.timeOffset = CrestMotion.loadingShimmerTransition * sweep.startingPhase
         if sweep.repeats { pass.repeatCount = .infinity }
         shimmerLayer.add(pass, forKey: "shimmer")
     }

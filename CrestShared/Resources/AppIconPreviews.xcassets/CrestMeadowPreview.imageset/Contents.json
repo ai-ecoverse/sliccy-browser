@@ -15,6 +15,22 @@
       "filename": "icon-dark.png",
       "idiom": "universal",
       "scale": "3x"
+    },
+    {
+      "filename": "icon.png",
+      "idiom": "vision",
+      "scale": "2x"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "icon-dark.png",
+      "idiom": "vision",
+      "scale": "2x"
     }
   ],
   "info": {

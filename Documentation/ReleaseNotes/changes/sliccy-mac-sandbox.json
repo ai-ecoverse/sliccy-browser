@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-mac-sandbox",
+      "category": "internal",
+      "message": "Sliccy Browser for Mac runs in the App Store's sandbox, keeps its data apart from the iPad app's and shows floating video in the system's window.",
+      "platforms": ["mac"]
+    }
+  ]
+}

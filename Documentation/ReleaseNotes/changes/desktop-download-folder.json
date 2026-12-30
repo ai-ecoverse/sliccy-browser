@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "desktop-download-folder",
+      "category": "fixed",
+      "message": "Downloads always go to the folder their Space chose.",
+      "platforms": [
+        "windows",
+        "linux"
+      ]
+    }
+  ]
+}

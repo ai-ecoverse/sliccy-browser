@@ -7,9 +7,6 @@ import Foundation
 protocol BrowserPaletteDestination {
     /// The Space the destination opens into.
     var source: BrowserSpaceRuntimeAssignment { get }
-    /// The Space the core's palette speaks for when the destination is a page
-    /// outside the window's tabs; nil speaks for the Space the window shows.
-    var paletteSpaceID: UUID? { get }
     var isAvailable: Bool { get }
 
     /// Shows the tab `target` names, answering whether it did.

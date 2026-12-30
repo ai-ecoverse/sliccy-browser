@@ -5,7 +5,11 @@ slug: /content-blocking-and-site-permissions
 keywords: [ad blocking, content blocking, ads, trackers, filter lists, strict, block element, permissions, camera, microphone, pop-ups, downloads]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Content blocking and site permissions
+
+<HelpVideo id="27dcdfK8hJs" title="Walkthrough: Content blocking and site permissions" />
 
 Privacy decisions belong to the current Space. A permission granted to a work account does not silently become a permission for the same host in Personal. The Spaces of a [Sub-Space](../spaces/sub-spaces.md) group share their site permissions. Ad blocking is the exception: it applies to every Space alike.
 
@@ -23,9 +27,9 @@ Each level turns the filter lists below it on or off. You can still turn a singl
 
 Under **Your Lists**, subscribe to any other list by its address; it stays up to date like the built-in ones. Under **My Filters**, write your own rules, one per line, in the lists' syntax, then choose **Save**. Ad blocking settings stay on the device and don't sync.
 
-To hide something the lists miss, choose **Block Element** from the page's actions, or on Mac from the **Page** menu or by right-clicking it. Point at the element, or tap it. The bar at the bottom shows what you picked; use its arrows to choose the larger element around it or the smaller one inside, then choose **Block**. Crest adds the rule to My Filters for that site. To bring back what you blocked on a site, choose **Show Blocked Elements** from the same place.
+To hide something the lists miss, open Site Controls beside the address, choose the chevron on the **Ads and trackers** tile, then **Block Element**; it is also under **More Actions**. On Mac, it is in the **Page** menu too, and on a WebKit page in the menu you get by right-clicking the element. Point at the element, or tap it. The bar at the bottom shows what you picked; use its arrows to choose the larger element around it or the smaller one inside, then choose **Block**. Crest adds the rule to My Filters for that site. To bring back what you blocked on a site, choose **Show Blocked Elements** in Site Controls or, on Mac, the **Page** menu.
 
-When a site doesn’t work with blocking, choose **Turn Off Blocking on** the site from the page’s actions, or assign **Toggle Content Blocking** a shortcut. The site stays unblocked in every Space until you turn blocking on again from the same place or from **Sites with Blocking Off** in Settings → Ad Blocking. Turned off from a private window, it stays unblocked only until Crest quits.
+When a site doesn’t work with blocking, open Site Controls and press the **Ads and trackers** tile, which reloads the page without blocking; press it again to turn blocking back on. On Mac, the **Page** menu has **Turn Off Blocking on** the site too, and you can assign **Toggle Content Blocking** a shortcut. The site stays unblocked in every Space until you turn blocking on again from the same place or from **Sites with Blocking Off** in Settings → Ad Blocking. Turned off from a private window, it stays unblocked only until Crest quits.
 
 On Chromium pages, a content-blocking extension you install works alongside the lists. Extensions do not run on WebKit pages.
 
@@ -46,7 +50,7 @@ Crest can remember decisions for:
 - Automatic downloads
 - Opening external apps
 
-Open Site Controls on the affected page to inspect or reset the decision. The Space’s privacy settings list its saved site permissions: on Mac, open Settings, select the Space in the sidebar, then select **Privacy**; on iPhone and iPad, open **Settings → Privacy** and choose the Space.
+Open Site Controls on the affected page to inspect or reset the decision. The Space’s privacy settings list its saved site permissions: on Mac, open **Settings → Privacy** and choose the Space under **Spaces**; on iPhone and iPad, open **Settings → Privacy & Permissions** and choose the Space from the **Space** menu.
 
 Screen sharing asks what to share each time. You can block it for a site, but cannot preapprove a tab, screen or window. On pages that run in Chromium on Mac, Crest first lists the tabs in the same Space, and can share a tab's audio. Choose Window or Screen to use the macOS picker instead, which shares no audio. While a tab is shared, it and the sharing page show a bar with Stop sharing, and the shared tab is outlined in the sidebar. Minimize a bar to hide it until you come back to that tab. To stop from the sidebar, right-click either tab and choose Stop Sharing. Clicking the sharing symbol on a shared tab also offers to go to the tab it is shared to.
 

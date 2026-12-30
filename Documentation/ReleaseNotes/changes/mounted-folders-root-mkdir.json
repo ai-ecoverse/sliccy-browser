@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mounted-folders-root-mkdir",
+      "category": "fixed",
+      "message": "SEVEN's root shell can create folders inside the subfolders of a folder you mounted from Files or Finder.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

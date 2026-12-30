@@ -16,12 +16,13 @@ import SwiftUI
 /// would leave one blank and the other holding a view the first still believes
 /// it owns.
 ///
-/// Page-owned chrome — the find bar, the credential prompt — deliberately stays
-/// with the focused card in `MobileBrowserDetailView`. A card renders content and
-/// nothing else.
+/// The columns take the place of `MobileBrowserDetailView`, so a card also
+/// wears what the page shows over itself, such as the find bar and an offer to
+/// save a password.
 struct MobileSplitCardContent: View {
     let member: TabStateModel
     let space: SpaceModel
+    let browser: BrowserStore
     let pages: MobileBrowserPageStore
     let viewport: MobileBrowserPageViewport
     let failureLayout: BrowserNavigationFailureLayout
@@ -53,6 +54,10 @@ struct MobileSplitCardContent: View {
                     goBack: page.returnFromNavigationFailure,
                     proceed: page.proceedAfterCertificateFailure
                 )
+                // The menu bar's keys act on the focused card alone.
+                .transformEnvironment(\.commandKeysActHere) { [isFocused = requestFocus == nil] actHere in
+                    if !isFocused { actHere = false }
+                }
                 .modifier(MobileSplitCardFocusTapModifier(requestFocus: requestFocus))
             } else {
                 unloadedSurface
@@ -74,6 +79,7 @@ struct MobileSplitCardContent: View {
             handleInteraction: handleInteraction,
             requestFocus: requestFocus
         )
+        .modifier(MobileRegularPageChrome(page: page, browser: browser, isPageActive: pages.activePage === page))
     }
 
     private var unloadedSurface: some View {

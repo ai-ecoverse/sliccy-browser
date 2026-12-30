@@ -5,12 +5,14 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// Selection is window state. Stored documents from earlier releases still carry
 /// a session-level `selectedSpaceID` and per-Space `selectedTabID`; they must
 /// load and never be written. Native storage folds them into windows once.
-public sealed partial class BrowserContractsTests {
+public sealed class SelectionMigrationTests {
     [Fact]
     public void ALegacySelectionLoadsButNeverReachesACheckpointOrSurvivesAnEdit() {
         var fixture = SavedSession(); var session = fixture.Document["session"]!;

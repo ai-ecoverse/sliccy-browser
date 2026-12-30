@@ -10,12 +10,7 @@ extension BrowserTabDragItem: BrowserSidebarDraggedItem {
 
     var firstSelectionID: BrowserSelectionItemID? { .tab(tabID) }
 
-    /// A tab morphs between its row, the pinned tile and the page card.
-    var morphsIntoTarget: Bool { true }
-
-    /// A tab filed into a folder becomes one of the folder's rows, so a row's
-    /// own selection treatment is the honest preview of what release does.
-    var showsFolderDropHighlight: Bool { true }
+    var carried: CarriedItem { .carriedTab(CarriedTab(tabID: tabID)) }
 
     var showsFolderNestOutline: Bool { false }
 
@@ -39,21 +34,5 @@ extension BrowserTabDragItem: BrowserSidebarDraggedItem {
             space.shownSplit(containing: tab.id).map(BrowserSidebarReorderItemID.splitGroup) == parentItemID
         else { return false }
         return section == .tabs(placement: tab.placement, folderID: tab.folderID)
-    }
-
-    // MARK: - Actions - Targets
-
-    /// A tab reorders only among tabs.
-    func isAcceptedAlone(by section: BrowserSidebarReorderSection) -> Bool {
-        section.isTabs
-    }
-
-    func foldsAroundAlone(_ tabID: UUID) -> Bool {
-        self.tabID != tabID
-    }
-
-    /// Only a tab of the same Space becomes a card.
-    func joinsCardsAlone(shownIn assignment: BrowserSpaceRuntimeAssignment) -> Bool {
-        spaceAssignment == assignment
     }
 }

@@ -1,8 +1,7 @@
 namespace CrestCore.Contracts;
 
-/// A color of a Space's sidebar, by what it paints there and its place in the Space's palette,
-/// as the Mac's `BrowserSpaceBrandColorRole`. A well travels as its index in <see cref="All"/>, so
-/// <see cref="All"/> is append-only.
+/// A color of a Space's sidebar, by what it paints there and its place in the Space's palette. A well
+/// travels as its index in <see cref="All"/>, so <see cref="All"/> is append-only.
 public sealed class SpaceWell {
     #region Static Variables
 
@@ -75,13 +74,13 @@ public sealed class SpaceWell {
 
     #region Actions - Looks
 
-    /// The fill this well holds in `look`, as the Mac's `SpaceBranding.wellFill(_:)`.
+    /// The fill this well holds in `look`.
     internal ColorFill Fill(SpaceBranding look) {
         ArgumentNullException.ThrowIfNull(look);
         return reading(look);
     }
 
-    /// `look` with this well holding `fill`, as the Mac's `SpaceBranding.setWellFill(_:of:)` sets it.
+    /// `look` with this well holding `fill`.
     internal SpaceBranding Setting(SpaceBranding look, ColorFill fill) {
         ArgumentNullException.ThrowIfNull(look);
         ArgumentNullException.ThrowIfNull(fill);

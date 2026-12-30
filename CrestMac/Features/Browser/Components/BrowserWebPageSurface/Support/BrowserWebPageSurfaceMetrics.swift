@@ -33,10 +33,14 @@ enum BrowserWebPageSurfaceMetrics {
     /// around the corner stays even.
     static let sharePickerRowHighlightCornerRadius =
         sharePickerCornerRadius - (sharePickerPadding - sharePickerRowHighlightBleed)
-    static let feedbackZIndex: Double = 30
-    static let feedbackHorizontalPadding: CGFloat = 14
-    static let feedbackHeight: CGFloat = 38
-    static let feedbackTopPadding = CrestSpacing.medium
+    /// The card over a page for what waits on its site, beside the credential
+    /// prompt's panel in size and spacing.
+    static let siteCardWidth: CGFloat = 330
+    static let siteCardSpacing: CGFloat = 9
+    static let siteCardIconSize: CGFloat = 28
+    static let siteCardSymbolSize: CGFloat = 13
+    /// How long a card shows before its buttons answer it.
+    static let siteCardAnswerDelay: Duration = .milliseconds(500)
     /// The agent's pointer: its arrow, the tag beside it, the ripple of a
     /// press, how it glides between points and how long it stays once the
     /// agent pauses.

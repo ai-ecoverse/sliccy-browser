@@ -1,15 +1,15 @@
 import Foundation
 
 actor BrowserFaviconPaletteLoader {
-    typealias PaletteProvider = @Sendable (Data) async -> BrowserFaviconPalette?
+    typealias PaletteProvider = @Sendable (Data) async -> FaviconPalette?
 
     static let cacheLimit = 128
 
     private let maximumCacheEntryCount: Int
     private let paletteProvider: PaletteProvider
-    private var cache: [Data: BrowserFaviconPalette] = [:]
+    private var cache: [Data: FaviconPalette] = [:]
     private var cacheOrder: [Data] = []
-    private var inFlight: [Data: Task<BrowserFaviconPalette?, Never>] = [:]
+    private var inFlight: [Data: Task<FaviconPalette?, Never>] = [:]
 
     init(
         cacheLimit: Int = BrowserFaviconPaletteLoader.cacheLimit,
@@ -19,7 +19,7 @@ actor BrowserFaviconPaletteLoader {
         self.paletteProvider = paletteProvider
     }
 
-    func palette(for data: Data) async -> BrowserFaviconPalette? {
+    func palette(for data: Data) async -> FaviconPalette? {
         if let cached = cache[data] {
             return cached
         }

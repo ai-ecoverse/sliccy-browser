@@ -11,8 +11,8 @@ import { EditedFill } from "./EditedFill";
 import type { LookEditor } from "./LookEditor.svelte";
 
 /**
- * One of a crest's color layers, as the Mac's `BrowserCrestForgeColors`
- * swatch edits it: the layer as the core shows it for the look
+ * One of a crest's color layers, as the Mac's `BrowserCrestForgeStage`
+ * edits it: the layer as the core shows it for the look
  * (`LookChoices`' crest layers, with its caption, whether the crest draws it
  * and the step that adds it), and a popover step handed on as a
  * `CrestLayerFillEdit`.
@@ -50,13 +50,18 @@ export class CrestLayerFill extends EditedFill {
         return this.painted?.isDrawn ?? false;
     }
 
-    /** What to do to draw the layer. */
-    public get hint(): string {
+    /** Whether the stage shows the layer: the crest draws it, or a step adds it. */
+    public get isShown(): boolean {
+        return this.painted?.isShown ?? this.layer.enablingStep !== null;
+    }
+
+    /** What to do to draw the layer, or null where no step adds it. */
+    public get hint(): string | null {
         return this.painted?.enablingHint ?? this.layer.enablingHint;
     }
 
-    /** The step that gives the crest the layer. */
-    public get enablingStep(): CrestStudioStep {
+    /** The step that gives the crest the layer, or null where none does. */
+    public get enablingStep(): CrestStudioStep | null {
         return this.painted?.enablingStep ?? this.layer.enablingStep;
     }
 
@@ -75,7 +80,7 @@ export class CrestLayerFill extends EditedFill {
     // #region Actions - Editing
 
     public commit(fill: ColorFill): void {
-        this.editor.editDragging(CrestLayerFillEdit({ layer: this.layer, fill }));
+        this.editor.editDragging(CrestLayerFillEdit({ layer: this.layer, fill }), this.layer);
     }
 
     public changeTexture(): void {

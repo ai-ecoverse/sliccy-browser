@@ -888,6 +888,7 @@ internal static class TypeScriptEmitter {
             (PrimitiveField, double number) => NumberLiteral(number),
             (PrimitiveField, TimeSpan duration) => NumberLiteral(duration.TotalSeconds),
             (PrimitiveField, string text) => StringLiteral(text),
+            (PrimitiveField, Guid id) => StringLiteral(id.ToString()),
             (SetField, SetMemberReference reference) => $"{reference.Set.Name}_{reference.Member}",
             (KindsField kinds, Enum kind) => $"{set!.Name}{kinds.Type.Name}.{kind}",
             (EnumField item, Enum member) => EnumLiteral(item, member),

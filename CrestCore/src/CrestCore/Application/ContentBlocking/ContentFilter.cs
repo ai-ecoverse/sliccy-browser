@@ -48,11 +48,12 @@ internal sealed class ContentFilter : IDisposable {
     /// One network request a page makes, from the document at `SourceUrl`.
     public sealed record Request(string Url, string SourceUrl, RequestKind Kind, RequestMethod Method = RequestMethod.Get);
 
-    /// Filter lists as WebKit content rules, each rule its JSON text: the rules
-    /// that block or hide, and the `ignore-previous-rules` exceptions that must
-    /// follow them in every compiled list they are split into, since an
-    /// exception in one list never reaches another.
-    public sealed record ContentRules(IReadOnlyList<string> Rules, IReadOnlyList<string> Exceptions);
+    /// Filter lists as WebKit content rules, each rule its JSON text in UTF-8,
+    /// a part of the one buffer they all share: the rules that block or hide,
+    /// and the `ignore-previous-rules` exceptions that must follow them in
+    /// every compiled list they are split into, since an exception in one list
+    /// never reaches another.
+    public sealed record ContentRules(IReadOnlyList<ReadOnlyMemory<byte>> Rules, IReadOnlyList<ReadOnlyMemory<byte>> Exceptions);
 
     /// What a page hides by the filter's site rules: selectors to hide, the
     /// generic selectors those rules exempt, whether the site turns generic
@@ -100,7 +101,7 @@ internal sealed class ContentFilter : IDisposable {
         ArgumentNullException.ThrowIfNull(added);
         RequireCompatibleLibrary();
         FilterHandle handle = null!;
-        Lend([.. chosen, .. added], (texts, count) => LendText(resources ?? "", resourceText => {
+        Lend([.. chosen.Concat(added).Select(Encoding.UTF8.GetBytes)], (texts, count) => LendText(resources ?? "", resourceText => {
             Require(crest_content_filter_build_with_resources(texts, count, (nuint)chosen.Count, resourceText, out handle),
                 "compile its lists");
             return 0;
@@ -139,8 +140,9 @@ internal sealed class ContentFilter : IDisposable {
         return Take(ref buffer);
     }
 
-    /// `lists` converted to WebKit content rules.
-    public static unsafe ContentRules ContentRulesFor(IReadOnlyList<string> lists) {
+    /// `lists`, each a filter list's text in UTF-8, converted to WebKit
+    /// content rules.
+    public static unsafe ContentRules ContentRulesFor(IReadOnlyList<byte[]> lists) {
         ArgumentNullException.ThrowIfNull(lists);
         RequireCompatibleLibrary();
         byte[] json = [];
@@ -149,21 +151,28 @@ internal sealed class ContentFilter : IDisposable {
             Require(crest_content_filter_content_rules(texts, count, &buffer), "convert its lists to content rules");
             json = Take(ref buffer);
         });
-        using var converted = JsonDocument.Parse(json);
-        return new ContentRules(Texts(converted.RootElement, "rules"), Texts(converted.RootElement, "exceptions"));
+        List<ReadOnlyMemory<byte>> rules = [], exceptions = [];
+        var reader = new Utf8JsonReader(json);
+        reader.Read();
+        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName) {
+            var elements = reader.ValueTextEquals("exceptions"u8) ? exceptions : rules;
+            reader.Read();
+            while (reader.Read() && reader.TokenType != JsonTokenType.EndArray) {
+                int start = (int)reader.TokenStartIndex;
+                reader.Skip();
+                elements.Add(json.AsMemory(start, (int)reader.BytesConsumed - start));
+            }
+        }
+        return new ContentRules(rules, exceptions);
     }
 
-    private static IReadOnlyList<string> Texts(JsonElement rules, string name) =>
-        [.. rules.GetProperty(name).EnumerateArray().Select(rule => rule.GetRawText())];
-
-    /// Lends `lists` to the library as UTF-8 texts for the call `use` makes.
-    private static unsafe void Lend(IReadOnlyList<string> lists, LentTexts use) {
-        var encoded = lists.Select(Encoding.UTF8.GetBytes).ToArray();
-        var pins = encoded.Select(bytes => GCHandle.Alloc(bytes, GCHandleType.Pinned)).ToArray();
+    /// Lends `lists`, UTF-8 texts, to the library for the call `use` makes.
+    private static unsafe void Lend(IReadOnlyList<byte[]> lists, LentTexts use) {
+        var pins = lists.Select(bytes => GCHandle.Alloc(bytes, GCHandleType.Pinned)).ToArray();
         try {
-            var texts = new Text[encoded.Length];
-            for (int index = 0; index < encoded.Length; index++)
-                texts[index] = new Text { Bytes = (byte*)pins[index].AddrOfPinnedObject(), Length = (nuint)encoded[index].Length };
+            var texts = new Text[lists.Count];
+            for (int index = 0; index < lists.Count; index++)
+                texts[index] = new Text { Bytes = (byte*)pins[index].AddrOfPinnedObject(), Length = (nuint)lists[index].Length };
             fixed (Text* lent = texts) use(lent, (nuint)texts.Length);
         } finally {
             foreach (var pin in pins) pin.Free();

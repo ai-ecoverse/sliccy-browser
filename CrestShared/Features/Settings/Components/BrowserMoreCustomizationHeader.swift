@@ -19,6 +19,7 @@ struct BrowserMoreCustomizationHeader: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .flipsForRightToLeftLayoutDirection(true)
                 }
                 .contentShape(.rect)
             }

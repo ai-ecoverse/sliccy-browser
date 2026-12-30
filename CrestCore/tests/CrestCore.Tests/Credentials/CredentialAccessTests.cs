@@ -2,11 +2,13 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+
 namespace CrestCore.Tests;
 
 /// What a Space's passwords serve, and where they live, as the core answers
 /// every platform that fills or saves them.
-public sealed partial class BrowserContractsTests {
+public sealed class CredentialAccessTests {
     #region Actions - Credential Access
 
     /// A group's passwords are read from its primary's vault, which keeps new

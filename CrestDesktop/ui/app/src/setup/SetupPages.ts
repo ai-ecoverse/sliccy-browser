@@ -1,6 +1,7 @@
 import type { Component } from "svelte";
 
 import {
+    DesignBrandPalette,
     type SetupPlace,
     type SetupPlaceVisitor,
     type SetupSourcePlace,
@@ -12,7 +13,7 @@ import {
     visitSetupPlace,
     visitSetupWalkStep,
 } from "@crest/contracts";
-import { brand } from "@crest/design";
+import { DesignColor } from "@crest/design";
 
 import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
@@ -40,7 +41,7 @@ export interface SetupPage {
 /** The presentation shared by a step's page and chip. */
 interface SetupPageStep {
     readonly page: SetupPage;
-    readonly paper: readonly number[];
+    readonly paper: DesignBrandPalette;
 }
 
 // #endregion
@@ -114,7 +115,7 @@ export class SetupPages implements SetupPlaceVisitor<SetupPage>, SetupWalkStepVi
     public bring(): SetupPageStep {
         return {
             page: this.page(SetupWalkStep.bring.name, BringPage, { model: this.walk.importing }),
-            paper: brand.sky,
+            paper: DesignBrandPalette.sky,
         };
     }
 
@@ -127,7 +128,7 @@ export class SetupPages implements SetupPlaceVisitor<SetupPage>, SetupWalkStepVi
                 spaceId: this.walk.flow?.walk.editedSpaceId ?? this.walk.firstSpaceId,
                 title: step.title,
             }),
-            paper: brand.coral,
+            paper: DesignBrandPalette.coral,
         };
     }
 
@@ -139,18 +140,21 @@ export class SetupPages implements SetupPlaceVisitor<SetupPage>, SetupWalkStepVi
                 menus: this.menus,
                 walk: this.walk,
             }),
-            paper: [141, 191, 154],
+            paper: DesignBrandPalette.sage,
         };
     }
 
     /** Pairs the final choices with their chip's paper. */
     public home(): SetupPageStep {
-        return { page: this.page(SetupWalkStep.home.name, HomePage, { session: this.session }), paper: brand.butter };
+        return {
+            page: this.page(SetupWalkStep.home.name, HomePage, { session: this.session }),
+            paper: DesignBrandPalette.butter,
+        };
     }
 
     /** The color of the paper a step's chip is drawn on. */
     public paper(step: SetupWalkStep): string {
-        return visitSetupWalkStep(step, this).paper.join(" ");
+        return DesignColor.css(visitSetupWalkStep(step, this).paper.color);
     }
 
     private page<Props extends Record<string, unknown>>(

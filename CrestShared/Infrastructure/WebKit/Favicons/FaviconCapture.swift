@@ -385,30 +385,7 @@ enum BrowserFaviconCapture {
         url?.webScheme != nil
     }
 
-    private static let script = #"""
-        const links = Array.from(document.querySelectorAll('link[rel][href]'));
-        const icons = links
-            .map((link) => {
-                const rel = (link.rel || '').toLowerCase().split(/\s+/);
-                if (!rel.some((token) => token === 'icon' || token === 'shortcut' || token === 'apple-touch-icon' || token === 'apple-touch-icon-precomposed')) {
-                    return null;
-                }
-                return {
-                    url: link.href,
-                    rel: link.rel || '',
-                    sizes: link.sizes?.value || ''
-                };
-            })
-            .filter(Boolean);
-        const manifests = Array.from(
-            document.querySelectorAll('link[rel~="manifest"][href]')
-        ).map((link) => link.href);
-        return {
-            icons,
-            manifests: [...new Set(manifests)],
-            userAgent: navigator.userAgent || ''
-        };
-        """#
+    private static let script = BrowserPageScript("favicon-links").source
 
     private static func normalizedUserAgent(_ value: String?) -> String? {
         guard let value,
@@ -420,74 +397,9 @@ enum BrowserFaviconCapture {
         return value
     }
 
-    private static let fetchResourceScript = #"""
-        if (location.href !== pageURL) return null;
-        const target = new URL(resourceURL);
-        // Cross-origin public resources use the credential-free native loader.
-        if (target.origin !== location.origin || target.username || target.password) return null;
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 12000);
-        try {
-            const response = await fetch(target.href, {
-                credentials: 'same-origin',
-                referrer: '',
-                referrerPolicy: 'no-referrer',
-                cache: 'no-store',
-                headers: { Accept: accept },
-                signal: controller.signal
-            });
-            if (!response.ok || !response.body) return null;
-            const length = Number(response.headers.get('content-length'));
-            if (length > maximumByteCount) return null;
-            const reader = response.body.getReader();
-            const chunks = [];
-            let count = 0;
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                count += value.byteLength;
-                if (count > maximumByteCount) return null;
-                chunks.push(value);
-            }
-            if (!count) return null;
-            let binary = '';
-            for (const chunk of chunks) {
-                for (let offset = 0; offset < chunk.length; offset += 8192) {
-                    binary += String.fromCharCode(...chunk.subarray(offset, offset + 8192));
-                }
-            }
-            return {
-                base64: btoa(binary),
-                mimeType: (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase(),
-                url: response.url
-            };
-        } catch {
-            return null;
-        } finally {
-            controller.abort();
-            clearTimeout(timeout);
-        }
-        """#
+    private static let fetchResourceScript = BrowserPageScript("favicon-resource").source
 
-    private static let rasterizeSVGScript = #"""
-        const image = new Image();
-        image.src = `data:image/svg+xml;base64,${svgBase64}`;
-        await image.decode();
-        const sourceWidth = Math.max(1, image.naturalWidth || maximumPixelSize);
-        const sourceHeight = Math.max(1, image.naturalHeight || maximumPixelSize);
-        const scale = maximumPixelSize / Math.max(sourceWidth, sourceHeight);
-        const width = Math.max(1, Math.round(sourceWidth * scale));
-        const height = Math.max(1, Math.round(sourceHeight * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const context = canvas.getContext('2d');
-        if (!context) {
-            throw new Error('Canvas 2D context is unavailable');
-        }
-        context.drawImage(image, 0, 0, width, height);
-        return canvas.toDataURL('image/png');
-        """#
+    private static let rasterizeSVGScript = BrowserPageScript("favicon-svg").source
 
     private static let maximumRasterizedPixelSize = 512
 

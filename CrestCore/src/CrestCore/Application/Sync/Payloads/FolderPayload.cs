@@ -27,6 +27,14 @@ internal sealed record FolderPayload(
     bool MadeByTidy = false) : SyncPayload {
     #region Static Variables
 
+    /// Whether Tidy made the folder, which the stored session keeps from
+    /// synced fields version 1 on. Tidy gives it when it makes a group and
+    /// nothing takes it away.
+    private static readonly AddedField TidyMark = new(StoredSessionCodec.Key.MadeByTidy, Since: 1);
+
+    /// The members a later build added to a folder's value; see `AddedField`.
+    public static IReadOnlyList<AddedField> Added { get; } = [TidyMark];
+
     /// The members a folder's value carries; a record keeps what a newer build
     /// writes beside them.
     public static IReadOnlyList<string> Members { get; } = [
@@ -61,6 +69,23 @@ internal sealed record FolderPayload(
     /// Whether a folder dated emptied at `emptied` and last held at `held`, in
     /// one form's seconds, stands emptied: it emptied after it was last held.
     public static bool StandsEmptied(double? emptied, double? held) => emptied is { } went && (held is not { } kept || went > kept);
+
+    #endregion
+
+    #region Actions - Upgrading
+
+    /// `session` with this folder marked made by Tidy when this record says so
+    /// and a session saved at `version` could not keep the mark. A session
+    /// saved before sessions named their version may come from a build that
+    /// kept it, with a mark its journal has yet to stage, so the record only
+    /// ever gives the mark, never takes one away.
+    public override SessionState Adopted(SessionState session, int version) {
+        if (!MadeByTidy || version >= TidyMark.Since || session.Space(SpaceId) is not { } space
+            || !space.Folders.Any(folder => folder.Id == Id && !folder.MadeByTidy)) return session;
+        return session.Replacing(space with {
+            Folders = [.. space.Folders.Select(folder => folder.Id == Id ? folder with { MadeByTidy = true } : folder)]
+        });
+    }
 
     #endregion
 

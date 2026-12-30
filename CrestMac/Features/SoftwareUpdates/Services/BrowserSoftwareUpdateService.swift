@@ -12,7 +12,6 @@ final class BrowserSoftwareUpdateService {
     // MARK: - Variables
 
     let model: BrowserSoftwareUpdateModel
-    let widgetSource: BrowserSoftwareUpdateWidgetSource
     let offeredChannels: [BrowserSoftwareUpdateChannel]
     private(set) var isEnabled: Bool
     private(set) var startErrorDescription: String?
@@ -57,15 +56,13 @@ final class BrowserSoftwareUpdateService {
                 fallback: nil)
         )
         let channel = selection?.followed.flatMap(BrowserSoftwareUpdateChannel.init) ?? bundledDefaultChannel
-        let widgetSource = BrowserSoftwareUpdateWidgetSource()
-        let model = BrowserSoftwareUpdateModel(widgetSource: widgetSource)
+        let model = BrowserSoftwareUpdateModel()
         let userDriver = BrowserSoftwareUpdateUserDriver(
             model: model,
             channel: channel,
             feedURLOverride: feedURLOverride
         )
         self.model = model
-        self.widgetSource = widgetSource
         offeredChannels = selection?.offered.compactMap(BrowserSoftwareUpdateChannel.init) ?? [bundledDefaultChannel]
         self.isEnabled = isEnabled
         self.preferences = preferences

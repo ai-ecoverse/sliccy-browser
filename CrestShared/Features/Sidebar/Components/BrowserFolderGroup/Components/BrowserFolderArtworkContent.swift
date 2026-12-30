@@ -25,25 +25,23 @@ struct BrowserFolderArtworkContent: View {
             .foregroundStyle(symbolStyle)
             .transaction { $0.animation = nil }
         } else {
-            BrowserFolderFaces(glyph: Self.customGlyph(for: symbol), color: color, isExpanded: isExpanded)
-                .foregroundStyle(faceForeground)
+            let ink = self.ink
+            BrowserFolderFaces(
+                glyph: Self.customGlyph(for: symbol), color: color, highlight: ink.faceHighlight, isExpanded: isExpanded
+            )
+            .foregroundStyle(ink.glyph.readsLight ? .white : .black)
         }
     }
 
     /// Matches the tinted title beside it. Without a tint the glyph keeps the
-    /// inherited hierarchical style, which a highlighted menu row inverts.
+    /// inherited hierarchical style, which a highlighted menu row inverts, and
+    /// an emoji keeps the colors it ships with.
     private var symbolStyle: AnyShapeStyle {
-        guard
-            let tint = color.folderSymbolColor(
-                for: symbol, tintsTitle: tintsTitle, onDarkBackground: colorScheme == .dark)
-        else { return AnyShapeStyle(.primary) }
-        return AnyShapeStyle(tint.color)
+        guard tintsTitle, BrowserIconSymbol.emoji(from: symbol) == nil else { return AnyShapeStyle(.primary) }
+        return AnyShapeStyle(ink.title.color)
     }
 
-    private var faceForeground: Color {
-        let scheme = color.foregroundTone.colorScheme
-        return scheme == .dark ? .white : .black
-    }
+    private var ink: FolderInkPaint { color.folderInk(over: colorScheme) }
 
     static func customGlyph(for symbol: String) -> Text? {
         if let emoji = BrowserIconSymbol.emoji(from: symbol) { return Text(emoji) }
@@ -68,6 +66,8 @@ private enum BrowserFolderGeometry {
 private struct BrowserFolderFaces: View {
     let glyph: Text?
     let color: BrandColor
+    /// How strongly the white highlight lies over the front face.
+    let highlight: Double
     let isExpanded: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -118,7 +118,7 @@ private struct BrowserFolderFaces: View {
                             cornerRadius: max(0, radius - edgeInset))
                         context.fill(path, with: .color(faceColor))
                         var tint = context
-                        tint.opacity = BrandColor.folderFrontHighlightOpacity
+                        tint.opacity = highlight
                         tint.fill(path, with: .color(.white))
                         if let glyph {
                             context.draw(

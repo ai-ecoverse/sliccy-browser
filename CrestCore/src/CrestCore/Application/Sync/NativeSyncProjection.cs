@@ -30,14 +30,16 @@ public static class NativeSyncProjection {
     internal static string? SavedUrl(JsonNode tab) => Text(tab[StoredSessionCodec.Key.SavedUrl])
         ?? (Placement(tab).IsDurable ? Text(tab[StoredSessionCodec.Key.Url]) : null);
 
+    /// Whether every device can take the tab that `tab`, its stored or synced
+    /// value, holds.
     internal static bool PortableTab(JsonNode tab) => SyncedAddress.IncludesTab(Text(tab[StoredSessionCodec.Key.Url]),
-        tab[StoredSessionCodec.Key.NativeContent] is not null, SavedUrl(tab));
+        tab[StoredSessionCodec.Key.NativeContent] is not null, Text(tab[StoredSessionCodec.Key.SavedUrl]));
 
     /// A stored archive record's reason as sync spells it. A reason this build
     /// does not know keeps its stored spelling.
     internal static string ArchiveReasonName(JsonNode archive) {
-        string stored = Text(archive["reason"])!;
-        return ArchiveReason.Stored(stored, Text(archive["deletionOrigin"]))?.Name ?? stored;
+        string stored = Text(archive[StoredSessionCodec.Key.Reason])!;
+        return ArchiveReason.Stored(stored, Text(archive[StoredSessionCodec.Key.DeletionOrigin]))?.Name ?? stored;
     }
 
     /// The reason a synced archive record carries, given the one the shared
@@ -113,7 +115,7 @@ public static class NativeSyncProjection {
                     Placement(f, StoredSessionCodec.Key.Location), Text(f[StoredSessionCodec.Key.Title])!,
                     ParentId: f[StoredSessionCodec.Key.ParentId] is { } parent ? Id(parent) : null)).ToArray());
                 IReadOnlyList<FolderState> display;
-                try { display = tree.DisplayOrder(); } catch (BrowserRuleException) { throw new SyncRecordsFlawedException(SyncRecordFlaw.InvalidFolderHierarchy, Id(space["id"])); }
+                try { display = tree.DisplayOrder(); } catch (BrowserRuleException) { throw new SyncRecordsFlawedException(SyncRecordFlaw.InvalidFolderHierarchy, Id(space[StoredSessionCodec.Key.Id])); }
                 var byId = folders.ToDictionary(f => Id(f[StoredSessionCodec.Key.Id]));
                 var folderTokens = new Dictionary<Guid, string>();
                 foreach (var parent in new Guid?[] { null }.Concat(display.Select(f => (Guid?)f.Id))) {
@@ -122,7 +124,7 @@ public static class NativeSyncProjection {
                     for (int j = 0; j < children.Length; j++) folderTokens[children[j].Id] = tokens[j];
                 }
                 foreach (var folder in display) {
-                    var value = Fields(byId[folder.Id], Copied(FolderPayload.Members));
+                    var value = SyncPayloadType.Folder.SpellingAdded(Fields(byId[folder.Id], Copied(FolderPayload.Members)));
                     value[StoredSessionCodec.Key.SpaceId] = space[StoredSessionCodec.Key.Id]!.DeepClone();
                     value[SyncPayload.Key.OrderToken] = folderTokens[folder.Id];
                     SyncedText.FolderTitle.Fit(value);

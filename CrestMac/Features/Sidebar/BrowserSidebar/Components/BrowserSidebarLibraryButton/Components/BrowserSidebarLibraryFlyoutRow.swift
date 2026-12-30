@@ -18,7 +18,7 @@ struct BrowserSidebarLibraryFlyoutRow: View {
 
     // MARK: - Variables
 
-    let file: DownloadState
+    let row: DownloadRowPresentation
     /// Whether the file rose out of the pile, which draws its picture.
     let isPiled: Bool
     /// Whether the file's picture travels with the pointer.
@@ -28,11 +28,13 @@ struct BrowserSidebarLibraryFlyoutRow: View {
     @State private var pictureFrame: CGRect = .zero
     @State private var isPressed = false
 
+    private var file: DownloadState { row.download }
+
     // MARK: - Actions - Drawing
 
     @ViewBuilder
     var body: some View {
-        let label = BrowserDownloadRowLabel(download: file, picture: picture)
+        let label = BrowserDownloadRowLabel(row: row, picture: picture)
         if let fileURL = file.finishedFileURL {
             Button(action: hand.open) {
                 label
@@ -41,11 +43,11 @@ struct BrowserSidebarLibraryFlyoutRow: View {
             .coordinateSpace(.named(Self.space))
             .overlay {
                 BrowserDownloadFilePickUp(
-                    fileURL: fileURL, picture: BrowserDownloadThumbnail(download: file, style: Self.pictureStyle),
+                    fileURL: fileURL, picture: BrowserDownloadThumbnail(row: row, style: Self.pictureStyle),
                     pictureFrame: pictureFrame, hand: pressing)
             }
             .crestHoverSurface(cornerRadius: BrowserSidebarLibraryFlyout.rowCornerRadius, isPressed: isPressed)
-            .accessibilityLabel(Text(BrowserUtilityDownloadDestination.open.title))
+            .accessibilityLabel(Text(DownloadDestination.open.title))
             .accessibilityValue(Text(verbatim: file.filename))
         } else {
             label
@@ -60,7 +62,7 @@ struct BrowserSidebarLibraryFlyoutRow: View {
                 Color.clear
                     .frame(width: Self.pictureStyle.iconSize, height: Self.pictureStyle.iconSize)
             } else {
-                BrowserDownloadThumbnail(download: file, style: Self.pictureStyle)
+                BrowserDownloadThumbnail(row: row, style: Self.pictureStyle)
                     .crestElevation(.control)
                     .opacity(isCarried ? 0 : 1)
             }

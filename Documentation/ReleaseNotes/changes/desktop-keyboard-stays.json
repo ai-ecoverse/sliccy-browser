@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-keyboard-stays",
+      "category": "fixed",
+      "message": "The keyboard stays in Find when you leave Crest and come back, and on a tab you click in the sidebar, instead of jumping into the page. A site asking for permission leaves it in the field you are typing in.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

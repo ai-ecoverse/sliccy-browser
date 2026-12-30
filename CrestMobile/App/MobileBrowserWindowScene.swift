@@ -8,8 +8,10 @@ struct MobileBrowserWindowScene: View {
 
     private let onboardingProgress: BrowserOnboardingProgressStore
     private let automaticallyPresentsOnboarding: Bool
-    private let sidebarWidgets: BrowserSidebarWidgetRuntime
     private let memoryPressure: BrowserMemoryPressureMonitor
+    /// Where shortcuts show what they ask, which this scene takes over as it
+    /// comes to the front.
+    private let automation: MobileBrowserAutomation
     @Bindable private var onboardingCoordinator: BrowserOnboardingCoordinator
 
     @State private var runtime = Runtime()
@@ -25,6 +27,7 @@ struct MobileBrowserWindowScene: View {
         spaceAccess: BrowserSpaceAccessController,
         cloudSyncLifecycle: MobileCloudSyncLifecycle,
         tabStateArchive: (any BrowserTabStateArchiving)?,
+        tabPictureArchive: MobileTabPictureArchive?,
         windowLayouts: BrowserWindowLayouts,
         startupBehavior: StartupBehavior,
         memoryPressure: BrowserMemoryPressureMonitor,
@@ -35,12 +38,12 @@ struct MobileBrowserWindowScene: View {
         mediaSessions: BrowserMediaSessionStore,
         downloads: MobileBrowserDownloads,
         privateDownloads: MobileBrowserDownloads,
-        sidebarWidgets: BrowserSidebarWidgetRuntime
+        automation: MobileBrowserAutomation
     ) {
+        self.automation = automation
         self.onboardingProgress = onboardingProgress
         self.onboardingCoordinator = onboardingCoordinator
         self.automaticallyPresentsOnboarding = automaticallyPresentsOnboarding
-        self.sidebarWidgets = sidebarWidgets
         self.memoryPressure = memoryPressure
         makeModel = {
             MobileBrowserWindowSceneModel(
@@ -51,6 +54,7 @@ struct MobileBrowserWindowScene: View {
                 spaceAccess: spaceAccess,
                 cloudSyncLifecycle: cloudSyncLifecycle,
                 tabStateArchive: tabStateArchive,
+                tabPictureArchive: tabPictureArchive,
                 windowLayouts: windowLayouts,
                 startupBehavior: startupBehavior,
                 usesEphemeralWebsiteDataStores: usesEphemeralWebsiteDataStores,
@@ -83,6 +87,7 @@ struct MobileBrowserWindowScene: View {
 
     var body: some View {
         sceneSurface
+            .mobileWindowInk()
             .modifier(BrowserChromeAppearancePersistence())
             .environment(model.browser.core)
             .environment(model.browser.core.engines)
@@ -103,6 +108,8 @@ struct MobileBrowserWindowScene: View {
                 guard scenePhase == .active else { return }
                 await model.sweepExpiredTabsWhileActive()
             }
+            .environment(\.mobileWindowAnchor, model.windowAnchor)
+            .background(MobileWindowAnchor.Marker(anchor: model.windowAnchor))
             .onAppear(perform: activateWindow)
             .onDisappear(perform: closeWindowRuntime)
             .onOpenURL(perform: openExternalURL)
@@ -124,14 +131,15 @@ struct MobileBrowserWindowScene: View {
                 switch phase {
                 case .active:
                     activateWindow()
+                    #if SLICCY
+                        // Tabs Sliccy on the Mac sends open in the window in front.
+                        SliccyTabSharing.shared.windowDidBecomeActive(model.browser)
+                    #endif
                 case .inactive:
-                    sidebarWidgets.suspendHost(id: model.windowState.id)
                     model.prepareForInactiveScene()
                 case .background:
-                    sidebarWidgets.suspendHost(id: model.windowState.id)
                     model.prepareForBackgroundScene()
                 @unknown default:
-                    sidebarWidgets.suspendHost(id: model.windowState.id)
                     model.prepareForBackgroundScene()
                 }
             }
@@ -144,15 +152,23 @@ struct MobileBrowserWindowScene: View {
 
     private func activateWindow() {
         model.activateWindow()
-        BrowserCommandPaletteTypeahead.watchForKeyboards()
-        sidebarWidgets.activateHost(
-            id: model.windowState.id,
-            capabilities: [.mediaSessions]
-        )
+        model.automationModes = MobileBrowserWindowSceneModel.AutomationModes(
+            showsPrivate: { workspaceKind.isPrivate },
+            showPersistent: { if workspaceKind.isPrivate { togglePrivateBrowsing() } },
+            openPrivate: { url in
+                if let url {
+                    openInPrivateBrowsing(url)
+                } else if !workspaceKind.isPrivate {
+                    togglePrivateBrowsing()
+                }
+            })
+        automation.windowDidBecomeActive(model)
+        MobileHardwareKeyboard.shared.watch()
     }
 
     private func closeWindowRuntime() {
-        sidebarWidgets.removeHost(id: model.windowState.id)
+        automation.windowDidClose(model)
+        model.automationModes = nil
         model.closeWindowRuntime()
     }
 
@@ -167,9 +183,14 @@ struct MobileBrowserWindowScene: View {
                 browserSurface
                     .allowsHitTesting(!onboardingCoordinator.isMobilePresented)
                     .accessibilityHidden(onboardingCoordinator.isMobilePresented)
+                    .mobileBrowserOrnament(isHidden: onboardingCoordinator.isMobilePresented)
                     // Under setup, the Start Page's search leaves the keyboard
-                    // to setup.
-                    .environment(\.commandPaletteFocusesOnShow, !onboardingCoordinator.isMobilePresented)
+                    // to setup, and while Crest opens it waits for the person.
+                    .environment(
+                        \.commandPaletteFocusesOnShow,
+                        !onboardingCoordinator.isMobilePresented && !model.openingKeyboard.holdsKeyboard
+                    )
+                    .environment(model.openingKeyboard)
             }
 
             if showsAutomaticLaunchGate || onboardingCoordinator.isMobilePresented {

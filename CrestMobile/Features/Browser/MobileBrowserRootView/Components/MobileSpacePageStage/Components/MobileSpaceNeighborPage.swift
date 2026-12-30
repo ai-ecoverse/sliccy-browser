@@ -3,14 +3,17 @@ import SwiftUI
 /// Another Space's cards as the page area slides them in beside the shown
 /// Space's, or keeps them under the shown Space's until those have drawn: a
 /// lone card, or a split's row, as the shown Space would draw them. Each holds
-/// the page its tab keeps in memory, live, its Start Page, or the tab's icon
-/// and title where it keeps no page. They take no touches and load nothing,
-/// and a locked Space's card stays empty.
+/// the page its tab keeps in memory, live, the Start Page a Space opens on
+/// when the tab left there keeps none, or a tab's icon and title until its
+/// page has drawn. They take no touches and load nothing, and a locked
+/// Space's card stays empty.
 struct MobileSpaceNeighborPage: View {
     // MARK: - Variables
 
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
+    @Environment(\.mobilePagesMayStack) private var mayStackPages
     @Environment(\.browserWindowCornerRadius) private var windowCornerRadius
+    @Environment(\.browserSidebarEdge) private var sidebarEdge
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.colorScheme) private var colorScheme
     let space: SpaceModel
@@ -23,9 +26,13 @@ struct MobileSpaceNeighborPage: View {
     private var isLocked: Bool { model.spaceAccess.isLocked(space) }
     private var appearance: BrowserChromeAppearance { .device(windowCornerRadius: windowCornerRadius) }
 
-    /// The tab the window shows in the Space.
+    /// The tab the window shows on entering the Space, or nil for its Start
+    /// Page, as the core decides it: a tab whose page is gone doesn't load.
     private var shownTab: TabStateModel? {
-        browser.selectedTabID(in: space.id).flatMap { space.shownTab($0) }
+        guard let tab = browser.selectedTabID(in: space.id).flatMap({ space.shownTab($0) }) else { return nil }
+        guard tab.surface.showsPage else { return tab }
+        _ = pages.residencyRevision
+        return pages.containsResidentPage(for: tab.id) ? tab : nil
     }
 
     // MARK: - Actions - Presentation
@@ -35,7 +42,7 @@ struct MobileSpaceNeighborPage: View {
             let presentation = BrowserPageSurfacePresentation(
                 space: space, isLocked: isLocked, cards: browser.cards(in: space), hasEnteredSplitContent: false,
                 resolvedTarget: nil)
-            if case .columns(_, let members, _) = presentation {
+            if shownTab != nil, case .columns(_, let members, _) = presentation {
                 row(of: members)
             } else {
                 lone(shownTab)
@@ -58,19 +65,20 @@ struct MobileSpaceNeighborPage: View {
             hasSelectedSpace: true,
             handleWebContentInteraction: {},
             frameInsets: controlPlacement.pageInsets,
-            content: content(of: tab, page: page, showsStartPage: true)
+            content: content(of: tab, page: page, showsStartPage: true).clearsWindowButtons()
         )
     }
 
     /// The Space's split, a card for each of `members`, at the widths the
-    /// window keeps for it.
+    /// window keeps for it, or one under another where the shown Space's would
+    /// stand so.
     private func row(of members: [TabStateModel]) -> some View {
         BrowserSplitColumnsView(
             members: members,
             focusedTabID: shownTab?.id,
             frameInsets: controlPlacement.pageInsets(
-                appearance.pageInsets(docked: adjoinsSidebar, direction: layoutDirection)),
-            accent: space.settings.look.primaryColor.color,
+                appearance.pageInsets(docked: adjoinsSidebar, at: sidebarEdge, direction: layoutDirection)),
+            accent: space.settings.paint.primary.color,
             placeholderIndex: nil,
             liftedTabID: nil,
             widthTransaction: .constant(BrowserSplitWidthTransaction(persistedFractions: [])),
@@ -86,10 +94,11 @@ struct MobileSpaceNeighborPage: View {
             content: { member, _ in
                 // A split's Start Page card reads as an empty card, as the
                 // shown Space's does.
-                content(of: member, page: livePage(of: member), showsStartPage: false)
+                content(of: member, page: livePage(of: member), showsStartPage: false).clearsWindowButtons()
             }
         )
         .environment(\.browserSplitUsesBorderlessFrame, appearance.borderless)
+        .environment(\.browserSplitStacksCards, mayStackPages)
     }
 
     /// What a card shows for `tab`: its live `page`, the icon and title of a
@@ -110,11 +119,9 @@ struct MobileSpaceNeighborPage: View {
                 isPrivateBrowsing: browser.isPrivateBrowsing,
                 selectedTabID: tab?.id,
                 isSourceAvailable: { _ in false },
-                selectTab: { _, _ in false },
-                openURL: { _, _ in false },
                 isCommandPaletteObscured: false,
                 layout: .mobileRegularPage,
-                headerColorScheme: space.settings.look.colorScheme(over: colorScheme)
+                headerColorScheme: space.settings.paint.colorScheme(over: colorScheme)
             )
         } else {
             Color.clear

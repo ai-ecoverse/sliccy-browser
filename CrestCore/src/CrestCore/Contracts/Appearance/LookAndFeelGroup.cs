@@ -18,8 +18,8 @@ public sealed class LookAndFeelGroup {
             AppearanceNumber.SidebarRevealDelay, AppearanceNumber.SidebarSlideLength
         ],
         switches: [
-            AppearanceSwitch.SidebarOnRight, AppearanceSwitch.AnimatesSpacePages, AppearanceSwitch.RevealsSidebarInFullScreen,
-            AppearanceSwitch.RevealsSidebarOnSpaceShortcut
+            AppearanceSwitch.SidebarOnRight, AppearanceSwitch.AnimatesSpacePages, AppearanceSwitch.AnimatesTabSelection,
+            AppearanceSwitch.RevealsSidebarInFullScreen, AppearanceSwitch.RevealsSidebarOnSpaceShortcut
         ],
         choices: (appearance, standard) => AppearanceColor.All.Aggregate(
             appearance with { Mode = standard.Mode, SurfaceMaterial = standard.SurfaceMaterial, SurfaceTone = standard.SurfaceTone },
@@ -43,7 +43,7 @@ public sealed class LookAndFeelGroup {
         ],
         switches: [
             AppearanceSwitch.PinsFillRow, AppearanceSwitch.OutlinesSelectedTabs, AppearanceSwitch.TintsSelectedPins,
-            AppearanceSwitch.UsesWebsitePinColor, AppearanceSwitch.DimsUnloadedTabs
+            AppearanceSwitch.UsesWebsitePinColor, AppearanceSwitch.DimsUnloadedTabs, AppearanceSwitch.CompactSplits
         ],
         choices: (appearance, standard) => appearance with {
             SidebarSpacing = standard.SidebarSpacing,
@@ -62,7 +62,8 @@ public sealed class LookAndFeelGroup {
         numbers: [AppearanceNumber.AddressFill, AppearanceNumber.AddressBorder],
         switches: [
             AppearanceSwitch.UsesAccentWhenEditing, AppearanceSwitch.AnimatesIntoCommandPalette,
-            AppearanceSwitch.TintsPaletteWithSpaceAccent, AppearanceSwitch.ShowsCopyUrlButton
+            AppearanceSwitch.TintsPaletteWithSpaceAccent, AppearanceSwitch.ShowsCopyUrlButton, AppearanceSwitch.OpensNewTabAtField,
+            AppearanceSwitch.OpensAddressCentered
         ],
         choices: (appearance, standard) => appearance with { Address = appearance.Address with { Display = standard.Address.Display } });
 

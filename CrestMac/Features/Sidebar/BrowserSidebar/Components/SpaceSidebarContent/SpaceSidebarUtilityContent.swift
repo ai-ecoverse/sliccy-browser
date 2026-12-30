@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// A Space's Library in place of its tabs: the row that picks what it lists,
-/// and the list itself, in rows or tiles. Its search stands where the address
+/// A Space's Library in place of its tabs: its pages, the row that picks
+/// what it lists, the list's filters and the list itself, in rows or tiles,
+/// top to bottom. Its search stands where the address
 /// field does, above the Space's pages, so it stays put while they move;
 /// with the address bar on top of the page it heads the list instead.
 ///
@@ -13,12 +14,10 @@ struct SpaceSidebarUtilityContent: View {
     let browser: BrowserStore
     let favicons: FaviconAssets
     @Binding var searchText: String
-    @Binding var filter: UtilityFilter
     let commandSurfaceNamespace: Namespace.ID
     let downloads: [DownloadState]
     let actions: BrowserUtilityListActions
     let dismissOnBlankSpace: () -> Void
-    let clearHistory: () -> Void
     /// Shows another of the Library's views in its place.
     let chooseSurface: (BrowserUtilitySurface) -> Void
     /// Opens one of the Library's pages.
@@ -29,7 +28,7 @@ struct SpaceSidebarUtilityContent: View {
     var searchFocusRequest = 0
     var consumeSearchFocusRequest: @MainActor (Int, BrowserUtilitySurface) -> Bool = { _, _ in false }
 
-    @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
+    private let appearance = BrowserDeviceAppearanceStore.shared
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -41,12 +40,9 @@ struct SpaceSidebarUtilityContent: View {
                 BrowserUtilitySearchToolbar(
                     surface: surface,
                     searchText: $searchText,
-                    filter: $filter,
                     morphNamespace: commandSurfaceNamespace,
                     morph: .utilitySearch(spaceID: space.id),
-                    clearHistory: clearHistory,
                     space: space.identity,
-                    layout: $appearance.libraryLayout,
                     focusRequest: searchFocusRequest,
                     consumeFocusRequest: consumeSearchFocusRequest
                 )
@@ -69,7 +65,7 @@ struct SpaceSidebarUtilityContent: View {
                 browser: browser,
                 downloads: downloads,
                 searchText: searchText,
-                filter: filter,
+                filter: .everything,
                 actions: actions,
                 dismissOnBlankSpace: dismissOnBlankSpace,
                 favicons: favicons,
@@ -89,6 +85,6 @@ struct SpaceSidebarUtilityContent: View {
     /// The accent the Space's tabs wear, which the picker's chosen view lies
     /// on.
     private var tabAccent: Color {
-        (appearance.tabs.color ?? presentation?.branding.primaryColor ?? SpaceBranding.fallbackColor).color
+        (appearance.tabs.color ?? presentation?.accent ?? SpaceBranding.fallbackColor).color
     }
 }

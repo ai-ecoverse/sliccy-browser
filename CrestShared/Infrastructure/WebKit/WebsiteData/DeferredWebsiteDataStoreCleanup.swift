@@ -3,8 +3,8 @@ import WebKit
 
 @MainActor
 enum BrowserDeferredWebsiteDataStoreCleanup {
-    private static let defaultsKey =
-        "crest.browser.pending-empty-website-data-stores"
+    private static let defaultsKey = ProductContainer.setting(
+        "crest.browser.pending-empty-website-data-stores")
     private static var scheduledCleanup: Task<Void, Never>?
     /// How long the cleanup waits, once scheduled, for the pages still using
     /// the stores to let them go.

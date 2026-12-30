@@ -9,7 +9,7 @@ public sealed record FailImport(ImportSource Source, SetupFailureReason Reason, 
     #region Actions - Device
 
     /// The flow goes back where the person can try again.
-    internal override void Apply(Device device, DeviceTurn turn) => device.ReviseFlow(turn.Changes, (flow, _) => {
+    internal override void Apply(Device device, CoreTurn turn) => device.ReviseFlow(turn.Changes, (flow, _) => {
         var failure = new SetupFailure(Reason, Source, Detail);
         return Reason.ReturnsToReview && flow.Review is not null
             ? flow with { Phase = SetupPhase.Reviewing, Failure = failure }

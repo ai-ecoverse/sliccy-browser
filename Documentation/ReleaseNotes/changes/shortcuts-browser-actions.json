@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "shortcuts-browser-actions",
+      "category": "new",
+      "message": "Shortcuts can open addresses as tabs, in a Quick Window, in Peek or in a private window, find tabs, get the current tab, switch tabs and Spaces, close open tabs, clean a link as Super Copy does, and read a page’s text. A Focus filter shows the Space you choose while a Focus is on.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    }
+  ]
+}

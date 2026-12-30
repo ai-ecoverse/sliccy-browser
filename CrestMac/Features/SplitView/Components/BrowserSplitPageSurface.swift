@@ -39,15 +39,11 @@ struct BrowserSplitPageSurface: View {
     let tabPromotionNamespace: Namespace.ID
     /// The chords the window's commands show in a Start Page card's palette.
     let shortcuts: BrowserShortcutStore?
-    /// Whether a lone card stands below the window's top section, as it does
-    /// with the address bar on top.
-    var bandsLoneCard = false
 
     /// The core's app preference; an unbound preview store keeps click-to-focus.
     private var appPreferences: BrowserAppPreferenceStore { .shared }
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.browserMacWindows) private var windows
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var cardFrames = BrowserSplitCardFrameRegistry()
     /// Where the card-frame space begins in the window, so a pointer measured in
     /// one can be drawn in the other.
@@ -68,9 +64,9 @@ struct BrowserSplitPageSurface: View {
             members: displayMembers,
             focusedTabID: isSelectedSpace ? model.pages.activeTabID : model.browser.selectedTabID(in: space.id),
             frameInsets: BrowserChromeAppearance.device(windowCornerRadius: nil).pageInsets(
-                docked: model.sidebarPresentation.reservesSidebarWidth, direction: layoutDirection
+                docked: model.sidebarDocksBesidePage, direction: layoutDirection
             ),
-            accent: space.settings.look.primaryColor.color,
+            accent: space.settings.paint.primary.color,
             placeholderIndex: placeholderIndex,
             liftedTabID: isSelectedSpace ? model.splitCardLift.carriedTabID : nil,
             widthTransaction: widthTransaction,
@@ -95,14 +91,9 @@ struct BrowserSplitPageSurface: View {
                     focusesOnHover: { focusesOnHover(member.id, at: $0) },
                     isCoveredByChrome: { isCoveredByChrome($0) },
                     onFocusRequest: { if isSelectedSpace { model.focusSplitCard(member.id) } },
-                    // A split's cards carry their own bars while the address
-                    // bar is on top, as a Quick Window does; a lone card's
-                    // address bar is the window's, and in the sidebar
-                    // placement the sidebar's serves every card.
-                    cardBar: displayMembers.count > 1 && model.showsPageCardBars
-                        ? model.pageCardBarContext(reduceMotion: reduceMotion, layoutDirection: layoutDirection) : nil,
-                    isFocused: isFocused,
-                    isLeadingCard: member.id == displayMembers.first?.id
+                    // The layout's Site Controls serve the focused card; every
+                    // other card holds its own requests.
+                    anchorsPermissionRequests: !isFocused
                 )
             },
             panel: isSelectedSpace && model.extensionSidePanel.panel != nil
@@ -123,9 +114,6 @@ struct BrowserSplitPageSurface: View {
             }
         )
         .environment(\.browserSplitUsesBorderlessFrame, BrowserDeviceAppearanceStore.shared.isBorderless)
-        // A lone card moves down below the window's top section, where the
-        // window's own address bar rests.
-        .environment(\.browserSplitLoneCardTopSection, bandsLoneCard ? BrowserPageBarMetrics.topSectionHeight : 0)
         .background {
             if isSelectedSpace {
                 BrowserSplitCardPointerMonitor(
@@ -275,17 +263,12 @@ struct BrowserSplitPageSurface: View {
     }
 
     private func updateLift(to point: CGPoint) {
-        guard let carried = model.splitCardLift.carriedTabID else { return }
+        guard let lift = model.splitCardLift.lift, !lift.isSettling else { return }
+        let gapIndex = BrowserSplitCardLift.gapIndex(
+            at: point, cardFrames: memberCardFrames, lifted: lift.tabID, layoutDirection: layoutDirection,
+            core: model.browser.core)
         model.splitCardLift.update(
-            pointer: point,
-            gapIndex: BrowserSplitCardLift.gapIndex(
-                at: point,
-                cardFrames: memberCardFrames,
-                lifted: carried,
-                layoutDirection: layoutDirection
-            ),
-            surfaceOrigin: surfaceOrigin
-        )
+            pointer: point, gapIndex: gapIndex ?? lift.gapIndex, surfaceOrigin: surfaceOrigin)
     }
 
     /// The release. The domain clamps the index as well, so the row may hand over
@@ -351,11 +334,14 @@ struct BrowserSplitPageSurface: View {
     }
 
     /// Whether the window draws chrome over `point`, in the card-frame space:
+    /// the layout editor, which covers the whole window, a flyout of a bar's
+    /// or a side's, which takes every press until it goes, the Space manager,
     /// the floating sidebar or a Peek.
     private func isCoveredByChrome(_ point: CGPoint) -> Bool {
-        model.splitCoveringChrome.covers(
-            CGPoint(x: surfaceOrigin.x + point.x, y: surfaceOrigin.y + point.y),
-            sidebar: model.sidebarPresentation, in: model.browser)
+        model.chrome.layoutEditor != nil || model.chrome.isLayoutFlyoutShown
+            || model.splitCoveringChrome.covers(
+                CGPoint(x: surfaceOrigin.x + point.x, y: surfaceOrigin.y + point.y),
+                sidebar: model.sidebarPresentation, in: model.browser)
     }
 
     private func handleMouseDown(_ tabID: UUID) {

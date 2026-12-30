@@ -29,4 +29,13 @@ final class DevToolsLaunchChoiceTests: XCTestCase {
         DevToolsLaunchChoice(defaults: defaults).remember(true)
         XCTAssertTrue(DevToolsLaunchChoice(defaults: defaults).opensAtLaunch)
     }
+
+    func testLauncherLinkChoiceIsKeptApartFromThePort() {
+        let link = DevToolsLaunchChoice(key: DevToolsLaunchChoice.launcherLinkKey, defaults: defaults)
+        XCTAssertTrue(link.opensAtLaunch)
+
+        link.remember(false)
+        XCTAssertFalse(link.opensAtLaunch)
+        XCTAssertTrue(DevToolsLaunchChoice(defaults: defaults).opensAtLaunch)
+    }
 }

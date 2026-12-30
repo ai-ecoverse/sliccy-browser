@@ -1,0 +1,52 @@
+{
+  "entries": [
+    {
+      "id": "mac-tab-close-with-command-or-shift",
+      "category": "fixed",
+      "message": "Clicking the × on a tab with Command or Shift held closes the tab instead of selecting it, in the sidebar and in the Space manager.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "mac-space-manager-tab-menu",
+      "category": "fixed",
+      "message": "Close, Pin, Save and the other actions in a tab's menu work for every Space and Sub-Space in the Space manager, not only the Space the window shows.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "space-manager-keeps-window-in-place",
+      "category": "fixed",
+      "message": "Duplicating a tab, splitting tabs or moving them to another Space from the Space manager no longer switches the window to another Space or tab.",
+      "platforms": ["mac", "windows"]
+    },
+    {
+      "id": "mac-space-manager-card-history-and-collapse",
+      "category": "fixed",
+      "message": "Show History and Collapse All Folders on a card in the Space manager act on that card's Space.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "mac-space-manager-middle-click",
+      "category": "fixed",
+      "message": "Middle-clicking a tab in the Space manager closes that tab in any Space, and never a second tab in the sidebar underneath.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "mac-space-manager-split-focus",
+      "category": "fixed",
+      "message": "Clicking in the Space manager no longer changes which tab of a split is active in the window underneath.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "mac-space-manager-opens-unloaded-tab",
+      "category": "fixed",
+      "message": "Clicking an unloaded tab of another Space in the Space manager opens that tab instead of a Start Page.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "mac-space-manager-sign-in-notice",
+      "category": "fixed",
+      "message": "The reminder to update Crest on your other devices after you make a Sub-Space waits until the Space manager closes, so it no longer covers New Space and Done.",
+      "platforms": ["mac"]
+    }
+  ]
+}

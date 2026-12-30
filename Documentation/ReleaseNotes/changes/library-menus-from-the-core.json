@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "download-menu-file-actions",
+      "category": "improved",
+      "message": "The menu of a download in the Library also opens or shares the finished file, and cancels one that is still running.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "library-download-website-filter",
+      "category": "improved",
+      "message": "The menu of a download in the Library narrows the list to the website it came from, or leaves that website out.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

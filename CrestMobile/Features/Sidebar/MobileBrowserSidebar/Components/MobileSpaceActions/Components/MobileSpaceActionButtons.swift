@@ -35,12 +35,12 @@ struct MobileSpaceActionButtons: View {
 
     private var libraryButton: some View {
         MobileSpaceLibraryButton(
+            browser: browser,
             isOpen: configuration.libraryIsOpen,
             downloads: downloads,
             newDownloads: newDownloads,
             badgeColor: downloadBadgeColor,
             toggle: configuration.toggleLibrary,
-            open: configuration.openLibraryList,
             recordFrame: configuration.recordLibraryButtonFrame
         )
     }
@@ -60,7 +60,7 @@ struct MobileSpaceActionButtons: View {
     }
 
     private var selectedAccentColor: Color {
-        browser.shownSpace?.settings.look.primaryColor.color ?? CrestBrandTheme.accent
+        browser.shownSpace?.settings.paint.primary.color ?? CrestBrandTheme.accent
     }
 
     private var downloadBadgeColor: Color {

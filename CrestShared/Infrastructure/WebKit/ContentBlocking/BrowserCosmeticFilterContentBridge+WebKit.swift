@@ -3,20 +3,9 @@ import WebKit
 
 // MARK: - Actions - WebKit
 
-extension BrowserCosmeticFilterContentBridge {
+extension BrowserCosmeticFilterContentBridge: WebKitScriptBridge {
     static let contentWorld = WKContentWorld.world(name: "com.pauldavis.crest.cosmetics")
-
-    /// Installs the bridge in every document `userContentController` serves.
-    static func install(
-        in userContentController: WKUserContentController,
-        receive: @escaping @MainActor (WKScriptMessage) -> Void
-    ) -> BrowserScriptMessageProxy {
-        let proxy = BrowserScriptMessageProxy(receive: receive)
-        userContentController.add(proxy, contentWorld: contentWorld, name: messageHandlerName)
-        userContentController.addUserScript(
-            WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: contentWorld))
-        return proxy
-    }
+    static let runsInMainFrameOnly = false
 }
 
 /// WebKit delivers the cosmetic bridge through its own user content

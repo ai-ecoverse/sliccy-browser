@@ -7,6 +7,7 @@
   const maximumReadings = 32;
   const maximumText = 256;
   const maximumRules = 1024;
+  const formSelector = "form, [role='form']";
   const rootsByID = new Map();
   const idsByRoot = new WeakMap();
   const trackedRoots = new Set();
@@ -25,6 +26,11 @@
   // "Show password" button turns them into text fields.
   const seenPasswords = new WeakSet();
   const seenPasswordReferences = new Set();
+  // This document's own part of every name it gives a form, so no other
+  // document gives a form the same name and a fill finds only the form it
+  // was read from.
+  const documentName = Array.from(
+    crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
   let nextID = 1;
   let pendingSubmission = false;
   let fillingFocus = false;
@@ -34,6 +40,11 @@
   // The form whose focus Crest may answer with a popup, until the
   // person types in it. Only its popup may hold the keys.
   let offeredForm = null;
+  // The field whose popup the person closed, or the one a fill left with
+  // the focus. A window or tab that comes back gives it the focus again,
+  // which is not the person choosing it again, so it offers nothing until
+  // they leave it.
+  let closedField = null;
   // The agents' inputs Crest is delivering to the page now, by the name
   // Crest gave each. Until every one is through, nothing that happens in
   // the document is the person's own: no field offers Crest's popup, and
@@ -138,10 +149,25 @@
 
   const rootFor = (element) => {
     if (element.form) return element.form;
-    const semanticRoot = element.closest("form, [role='form']");
+    const semanticRoot = element.closest(formSelector);
     if (semanticRoot) return semanticRoot;
     const treeRoot = element.getRootNode();
     return treeRoot instanceof ShadowRoot ? treeRoot : document.body;
+  };
+
+  // For filling, an open component can share the HTML form that encloses
+  // its host. A local form, a role=form boundary, or an explicit association
+  // the browser did not resolve keeps its existing scope.
+  const focusRootFor = (element) => {
+    const root = rootFor(element);
+    if (!(root instanceof ShadowRoot) || element.hasAttribute("form")) return root;
+    for (let scope = root; scope instanceof ShadowRoot && scope.mode === "open"; scope = scope.host.getRootNode()) {
+      const host = scope.host;
+      if (host.hasAttribute("form")) break;
+      const form = host.closest(formSelector);
+      if (form) return form instanceof HTMLFormElement ? form : root;
+    }
+    return root;
   };
 
   const pathOf = (event) => typeof event.composedPath === "function" ? event.composedPath() : [];
@@ -153,13 +179,49 @@
   const isControl = (node) =>
     node instanceof HTMLInputElement || node instanceof HTMLSelectElement || node instanceof HTMLTextAreaElement;
 
+  const formControlsForFocus = function* (form) {
+    const owned = form.elements;
+    let ownedIndex = 0;
+    let nextOwned = owned.item(ownedIndex);
+    // Native controls associated from outside the form keep their place in
+    // document order. Inside the form, visit shadow fields at their host.
+    while (nextOwned && (nextOwned.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+      yield nextOwned;
+      nextOwned = owned.item(++ownedIndex);
+    }
+
+    const walkElements = (root) => document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+    const scopes = [walkElements(form)];
+    while (scopes.length) {
+      const element = scopes[scopes.length - 1].nextNode();
+      if (!element) {
+        scopes.pop();
+        continue;
+      }
+      if (element === nextOwned) {
+        yield nextOwned;
+        nextOwned = owned.item(++ownedIndex);
+      } else if (scopes.length > 1 && isControl(element)) {
+        yield element;
+      }
+      const shadow = element.shadowRoot;
+      if (shadow && !element.hasAttribute("form") && focusRootFor(element) === form) {
+        scopes.push(walkElements(shadow));
+      }
+    }
+    while (nextOwned) {
+      yield nextOwned;
+      nextOwned = owned.item(++ownedIndex);
+    }
+  };
+
   const inputFromEvent = (event) =>
     isControl(event.target) ? event.target : (pathOf(event).find(isControl) || null);
 
   const idFor = (root) => {
     let id = idsByRoot.get(root);
     if (!id) {
-      id = `form-${nextID++}`;
+      id = `form-${documentName}-${nextID++}`;
       idsByRoot.set(root, id);
       observeRoot(root);
     }
@@ -249,23 +311,28 @@
     return field;
   };
 
-  // The form's readable inputs, in the order the page shows them. A
-  // scope that isn't a form leaves out the inputs of the forms inside it.
-  // A form reads the controls it owns, its form attribute's too; any
-  // other scope reads the inputs inside it.
-  const read = (root) => {
-    const controls = root instanceof HTMLFormElement ? root.elements : root.querySelectorAll("input, select, textarea");
+  // Keep submission readings tied to the controls the form actually owns.
+  // A focus reading can also offer controls in that form's open components.
+  const read = (root, groupFor = rootFor) => {
+    const followsComponents = groupFor === focusRootFor && root instanceof HTMLFormElement;
+    const formTree = followsComponents ? Node.prototype.getRootNode.call(root) : null;
+    const controls = followsComponents ? formControlsForFocus(root)
+      : root instanceof HTMLFormElement ? root.elements : root.querySelectorAll("input, select, textarea");
     const inputs = [];
     for (const input of controls) {
-      if (isReadable(input) && rootFor(input) === root) {
-        inputs.push(input);
-        if (inputs.length >= maximumFields) break;
+      if (!isReadable(input) || groupFor(input) !== root) continue;
+      inputs.push(input);
+      if (followsComponents) {
+        for (let scope = input.getRootNode(); scope !== formTree && scope instanceof ShadowRoot; scope = scope.host.getRootNode()) {
+          observeRoot(scope);
+        }
       }
+      if (inputs.length === maximumFields) break;
     }
     const formID = idFor(root);
     const readingID = nextReadingID++;
     const fields = inputs.map(describe);
-    readings.set(readingID, { formID, inputs: inputs.map((input) => new WeakRef(input)), fields });
+    readings.set(readingID, { formID, groupFor, inputs: inputs.map((input) => new WeakRef(input)), fields });
     if (readings.size > maximumReadings) readings.delete(readings.keys().next().value);
     return { formID, readingID, inputs, fields };
   };
@@ -360,7 +427,7 @@
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["hidden", "style", "class", "disabled", "type", "open"]
+    attributeFilter: ["hidden", "style", "class", "disabled", "type", "open", "form", "role"]
   };
 
   const needsMutationObservation = () => watchedFill !== null || pendingSubmission;
@@ -393,7 +460,7 @@
   const mutationDidOccur = () => {
     if (watchedFill && heldForm === watchedFill.formID && watchedFill.inputs.some((reference) => {
       const input = reference.deref();
-      return !input?.isConnected || !isVisible(input) || idsByRoot.get(rootFor(input)) !== heldForm;
+      return !input?.isConnected || !isVisible(input) || idsByRoot.get(focusRootFor(input)) !== heldForm;
     })) dismissOffer();
     if (!pendingSubmission || hasVisiblePasswordField()) return;
     pendingSubmission = false;
@@ -443,7 +510,7 @@
     const key = popupKeys[event.key];
     if (!key) return;
     const input = inputFromEvent(event);
-    if (!input || idsByRoot.get(rootFor(input)) !== heldForm) return;
+    if (!input || idsByRoot.get(focusRootFor(input)) !== heldForm) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     const formID = heldForm;
@@ -473,10 +540,11 @@
     cancelPendingFocus();
     heldForm = null;
     offeredForm = null;
-    const reading = read(rootFor(input));
+    const reading = read(focusRootFor(input), focusRootFor);
     const index = reading.inputs.indexOf(input);
     if (index < 0) return false;
     offeredForm = reading.formID;
+    readings.get(reading.readingID).focused = new WeakRef(input);
     const placement = placementOf(input);
     const rect = placement?.rect || null;
     trackedField = rect ? { input: new WeakRef(input), formID: reading.formID, readingID: reading.readingID } : null;
@@ -514,7 +582,7 @@
     const reading = readings.get(readingID);
     if (!reading || reading.formID !== formID) return null;
     const input = reading.inputs[index]?.deref();
-    return input && input.isConnected && !input.disabled && rootFor(input) === root ? input : null;
+    return input && input.isConnected && !input.disabled && reading.groupFor(input) === root ? input : null;
   };
 
   const allowsVisibleLogin = () => {
@@ -669,6 +737,11 @@
         fillingFocus = true;
         try { last.focus(); } finally { fillingFocus = false; }
       }
+      // The popup may have been for another of these fields, but this is
+      // the one that a window or tab coming back focuses again.
+      const left = readings.get(readingID)?.focused?.deref();
+      const focused = [last, left].find((input) => input && input.getRootNode().activeElement === input);
+      closedField = focused ? new WeakRef(focused) : null;
       return true;
     },
     // Moves focus to the form control before, -1, or after, 1, the
@@ -720,6 +793,15 @@
       syncMutationObservers();
       return true;
     },
+    // Keeps the popup the person dismissed closed while the field its
+    // reading was for has the focus.
+    closeOffer(readingID) {
+      const field = readings.get(readingID)?.focused;
+      const input = field?.deref();
+      if (!input || input.getRootNode().activeElement !== input) return false;
+      closedField = field;
+      return true;
+    },
     // Tells the document that the agent's input Crest named `name` is on
     // its way, or through. On its way, it closes the popup and gives its
     // keys back.
@@ -754,6 +836,7 @@
     if (!event.isTrusted || fillingFocus || agentInputs.size) return;
     const input = inputFromEvent(event);
     if (!isReadable(input) || input.type === "hidden") return;
+    if (closedField?.deref() === input) return;
     heldForm = null;
     offeredForm = null;
     pendingFocus = new WeakRef(input);
@@ -765,6 +848,9 @@
   // the document altogether is the person reaching for the prompt
   // itself, which is exactly when it must keep following.
   document.addEventListener("focusout", (event) => {
+    // A field keeps its document's focus while the window or tab is away.
+    const left = closedField && inputFromEvent(event);
+    if (left && left.getRootNode().activeElement !== left) closedField = null;
     if (pendingFocus) cancelPendingFocus();
     if (offeredForm !== null && event.relatedTarget instanceof Element) offeredForm = null;
     if (!trackedField || trackedField.input.deref() !== event.target) return;
@@ -801,7 +887,7 @@
     // and gives its keys back, so Return sends what the person typed.
     if (pendingFocus?.deref() === input) cancelPendingFocus();
     const formID = heldForm || offeredForm;
-    if (formID && idsByRoot.get(rootFor(input)) === formID) dismissOffer();
+    if (formID && idsByRoot.get(focusRootFor(input)) === formID) dismissOffer();
   };
   document.addEventListener("input", noteEntered, true);
 
@@ -844,6 +930,8 @@
   addEventListener("pointerdown", (event) => {
     if (!event.isTrusted) return;
     const path = pathOf(event);
+    // A press that brings the focus back into this frame chooses the field.
+    if (closedField && !document.hasFocus() && path.includes(closedField.deref())) closedField = null;
     const focused = document.activeElement;
     const field = trackedField?.input.deref();
     if ((field && path.includes(field)) || (focused && focused !== document.body && path.includes(focused))) return;

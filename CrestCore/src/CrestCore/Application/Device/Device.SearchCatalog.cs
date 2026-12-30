@@ -33,7 +33,7 @@ internal sealed partial class Device {
     #region Actions - Search intents
 
     /// Runs one search catalog intent, publishing the catalog when it changed.
-    public void Handle(SearchCatalogIntent intent, DeviceTurn turn) => intent.Apply(this, turn);
+    public void Handle(SearchCatalogIntent intent, CoreTurn turn) => intent.Apply(this, turn);
 
     /// Keeps the catalog `revise` makes of the device's own and publishes it
     /// when it changed. Throws `Rejected` from `revise`.

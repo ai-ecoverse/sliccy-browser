@@ -1,4 +1,4 @@
-import { OpenTab, TabPlacement } from "@crest/contracts";
+import { OpenTab, TabOpening, TabPlacement } from "@crest/contracts";
 import type { ShellTransport } from "@crest/core-client";
 
 import type { Session } from "./Session";
@@ -85,8 +85,7 @@ export class HandedAddresses {
                         placement: TabPlacement.current,
                         afterTabId,
                         shows: true,
-                        placesAsNewTab: false,
-                        savesInSavedFolder: false,
+                        opening: TabOpening.beside,
                     }),
                 );
                 afterTabId = tabId;

@@ -12,6 +12,9 @@ struct DiagnosticLog: Sendable {
     static let subsystem = ProductIdentity.bundleIdentifier
 
     static let agents = DiagnosticLog(category: "Agents")
+    /// Why the DevTools port or the link to Sliccy couldn't open, named by the
+    /// step and its status, never by the port's token.
+    static let devTools = DiagnosticLog(category: "DevTools")
     static let downloads = DiagnosticLog(category: "Downloads")
     /// Why the core refused to preview or apply an import from another
     /// browser.
@@ -32,6 +35,9 @@ struct DiagnosticLog: Sendable {
     /// Why the core could not save the session, or a save outran the wait for
     /// it at quit.
     static let sessionStorage = DiagnosticLog(category: "SessionStorage")
+    /// Why saved session cookies couldn't be saved or brought back, named by
+    /// the step and its status, never by a cookie or its site.
+    static let sessionCookies = DiagnosticLog(category: "SessionCookies")
     static let shortcuts = DiagnosticLog(category: "Shortcuts")
     static let sitePermissions = DiagnosticLog(category: "SitePermissions")
     /// Tidy's word-table downloads and the on-device model's failures, named

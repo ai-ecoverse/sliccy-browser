@@ -1,6 +1,7 @@
 <script lang="ts">
     import { glyphs } from "@crest/design";
 
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { TabStatusPresentation } from "./TabStatusPresentation.svelte";
 
@@ -13,21 +14,21 @@
     let { status, onTile = false }: { status: TabStatusPresentation; onTile?: boolean } = $props();
 </script>
 
-{#if status.mark}
+{#if status.badge}
     <button
         type="button"
         tabindex="-1"
         data-roving-action
         class={["tab-status-badge", onTile && "on-tile", status.replacesIcon && "replaces-icon"]}
-        style:--status-tint={status.mark.tint}
-        title={status.mark.title}
-        aria-label={status.mark.action.title}
+        style:--status-tint={status.badge.tint}
+        aria-label={status.badge.action.title}
         data-testid="tab-status-badge"
         onpointerdown={(event) => status.hold(event)}
         onkeydown={(event) => status.keyDown(event)}
         onclick={(event) => status.press(event)}
+        {@attach CommandTooltip.of(() => ({ title: status.badge?.title }))}
     >
-        <SymbolIcon name={status.mark.symbol} role={glyphs.tabStatusMark} />
+        <SymbolIcon name={status.badge.symbol} role={glyphs.tabStatusMark} />
     </button>
 {/if}
 

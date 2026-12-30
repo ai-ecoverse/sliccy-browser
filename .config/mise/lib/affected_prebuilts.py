@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+import chromium_engine
+
+REPO = chromium_engine.REPO
+# ADR 0002: earlier bases keep their scripts in Scripts/control-plane
+SCRIPTS = (".config/mise/lib", "Scripts/control-plane")
+
+
+def git(*args, check=True, repo=REPO) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, check=check)
+
+
+def merge_base(base: str) -> str:
+    result = git("merge-base", base, "HEAD", check=False)
+    if result.returncode:
+        raise SystemExit(f"Cannot find where HEAD left {base}: {result.stderr.decode().strip()}")
+    return result.stdout.decode().strip()
+
+
+def extract(commit: str, paths, into: Path, repo=REPO):
+    present = [path for path in paths
+               if git("cat-file", "-e", f"{commit}:{path}", check=False, repo=repo).returncode == 0]
+    if present:
+        archive = git("archive", "--format=tar", commit, "--", *present, repo=repo).stdout
+        with tarfile.open(fileobj=io.BytesIO(archive)) as files:
+            files.extractall(into, filter="data")
+
+
+def run_script(root: Path, code: str, *args):
+    result = subprocess.run([sys.executable, "-I", "-c", code, str(root), *args], capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+PREAMBLE = f"""
+import json, sys
+from pathlib import Path
+root = Path(sys.argv[1]); sys.path[:0] = [str(root / folder) for folder in {SCRIPTS!r}]
+"""
+ENGINE_INPUTS = PREAMBLE + """
+import chromium_engine as engine
+host = sys.argv[2]
+if host not in engine.HOST_INPUTS:
+    raise SystemExit(1)
+print(json.dumps(list(engine.inputs(host, root))))
+"""
+ENGINE_KEY = PREAMBLE + """
+import chromium_engine as engine
+print(engine.engine_key(root, sys.argv[2]))
+"""
+FILTER_INPUTS = PREAMBLE + """
+import content_filter
+print(json.dumps([*content_filter.INPUTS, content_filter.LOCK]))
+"""
+FILTER_KEY = PREAMBLE + """
+import content_filter
+print(content_filter.artifact_key(root))
+"""
+
+
+def commit_keys(commit: str, inputs_code: str, key_code: str, argument: str = "", repo=REPO):
+    with tempfile.TemporaryDirectory(prefix="crest-prebuilt-base-") as temporary:
+        root = Path(temporary)
+        extract(commit, [*SCRIPTS, chromium_engine.ENGINE], root, repo)
+        listed = run_script(root, inputs_code, argument)
+        if listed is None:
+            return None
+        extract(commit, json.loads(listed), root, repo)
+        return run_script(root, key_code, argument)
+

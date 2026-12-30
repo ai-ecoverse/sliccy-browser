@@ -62,7 +62,7 @@ struct BrowserSearchProviderEditor: View {
                 "Shortcuts", text: $draft.shortcuts, prompt: Text(verbatim: builtIn.shortcuts.joined(separator: ", "))
             )
             .autocorrectionDisabled()
-            #if os(iOS)
+            #if os(iOS) || os(visionOS)
                 .textInputAutocapitalization(.never)
             #endif
             .accessibilityIdentifier("search-provider-shortcuts")
@@ -89,7 +89,7 @@ struct BrowserSearchProviderEditor: View {
                 .accessibilityIdentifier("search-provider-name")
             TextField("Shortcuts", text: $draft.shortcuts, prompt: Text(verbatim: "docs, d"))
                 .autocorrectionDisabled()
-                #if os(iOS)
+                #if os(iOS) || os(visionOS)
                     .textInputAutocapitalization(.never)
                 #endif
                 .accessibilityIdentifier("search-provider-shortcuts")
@@ -138,9 +138,7 @@ struct BrowserSearchProviderEditor: View {
         Binding {
             draft.color.color
         } set: { value in
-            let resolved = value.resolve(in: EnvironmentValues())
-            draft.color = BrandColor(
-                red: Double(resolved.red), green: Double(resolved.green), blue: Double(resolved.blue))
+            draft.color = BrandColor(value.resolve(in: EnvironmentValues()))
             draft.choseColor = true
         }
     }
@@ -172,10 +170,10 @@ struct BrowserSearchProviderEditor: View {
         guard draft.builtIn == nil, !draft.choseColor, let profileID, !host.isEmpty,
             let page = URL(string: "https://\(host)/"),
             let data = await BrowserFaviconFallbackLoader.shared.data(for: page, profileID: profileID),
-            let palette = BrowserFaviconPaletteExtractor().palette(imageData: data),
+            let main = await BrowserFaviconPaletteLoader.shared.palette(for: data)?.ring,
             !Task.isCancelled, !draft.choseColor
         else { return }
-        draft.color = BrandColor(red: palette.primary.red, green: palette.primary.green, blue: palette.primary.blue)
+        draft.color = BrandColor(red: main.red, green: main.green, blue: main.blue)
     }
 }
 
@@ -183,7 +181,7 @@ extension View {
     /// A field that takes a web address: no autocorrection, and on iPhone and
     /// iPad the URL keyboard without capitals.
     fileprivate func urlField() -> some View {
-        #if os(iOS)
+        #if os(iOS) || os(visionOS)
             keyboardType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()

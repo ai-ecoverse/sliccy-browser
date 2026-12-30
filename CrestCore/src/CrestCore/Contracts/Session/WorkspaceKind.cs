@@ -69,8 +69,7 @@ public sealed class WorkspaceKind {
     /// The workspace's windows share its pages where the device lets them, so
     /// a page outlives the window that hosts it: the workspace's other windows
     /// show it, or its next window does. A page of a kind that does not, such
-    /// as the private window's or a torn-off tab's, goes with its window. The
-    /// core's own rule, which no platform reads.
+    /// as the private window's or a torn-off tab's, goes with its window.
     internal bool SharesPagesAcrossWindows { get; }
 
     #endregion

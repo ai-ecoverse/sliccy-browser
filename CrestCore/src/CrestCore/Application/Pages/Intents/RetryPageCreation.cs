@@ -7,7 +7,7 @@ namespace CrestCore.Contracts;
 public sealed record RetryPageCreation(Guid PageId) : PageIntent {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, PageTurn turn) {
+    internal override void Apply(Pages pages, CoreTurn turn) {
         var page = pages.Known(PageId);
         if (page.Phase != PagePhase.Failed) return;
         var workspace = pages.Device.Workspace(page.WorkspaceId);

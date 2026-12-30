@@ -27,7 +27,7 @@
     .getting-started {
         --guide-canvas: rgb(var(--crest-canvas-dark));
         --guide-surface: rgb(var(--crest-surface-dark));
-        --guide-line: rgb(255 253 247 / 0.22);
+        --guide-line: var(--crest-line-dark);
         --guide-secondary: rgb(255 255 255 / 0.55);
         --guide-tertiary: rgb(255 255 255 / 0.25);
         --guide-label: rgb(var(--crest-label-dark));
@@ -107,11 +107,17 @@
     font-weight: 600;
 }
 
-/* The stage, which clips the practice window where it overhangs. */
+/* The stage, which clips the practice window where it overhangs, as far out as its shadow reaches. */
 .guide-stage {
     position: relative;
-    overflow: hidden;
+    overflow: clip;
+    overflow-clip-margin: 26px;
     flex: none;
+}
+
+/* A practice window wider than the stage is cut at the stage's own edge. */
+.guide-stage.overhung {
+    clip-path: inset(-26px 0 -26px -26px);
 }
 
 .guide-instructions {
@@ -248,6 +254,7 @@
     --field: rgb(0 0 0 / 0.045);
     --sidebar-glass: rgb(255 255 255 / 0.55);
     --sidebar-glass-hover: rgb(255 255 255 / 0.7);
+    --space-material-scheme: light;
     height: 100%;
     display: flex;
     flex-direction: column;
@@ -258,6 +265,11 @@
         inset 0 0 0 1px var(--guide-line),
         0 8px 18px rgb(0 0 0 / 0.1);
     -webkit-app-region: no-drag;
+}
+
+/* A pinned tile stands on the practice surface, not in the material of the Space around the guide. */
+.practice-window .practice-sidebar-column .pinned-tile {
+    --field: inherit;
 }
 
 :where(:root[data-appearance="dark"]) {
@@ -271,6 +283,7 @@
         --field: rgb(255 255 255 / 0.07);
         --sidebar-glass: rgb(58 58 60 / 0.5);
         --sidebar-glass-hover: rgb(74 74 76 / 0.56);
+        --space-material-scheme: dark;
     }
 }
 
@@ -357,6 +370,8 @@
 }
 
 .practice-saved-caption {
+    position: relative;
+    z-index: 1;
     margin: 0;
     padding: 0 6px;
     font-size: 12px;

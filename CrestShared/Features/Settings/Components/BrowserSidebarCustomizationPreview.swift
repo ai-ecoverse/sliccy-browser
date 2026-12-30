@@ -33,7 +33,7 @@ struct BrowserSidebarCustomizationPreview: View {
 
     var body: some View {
         let context = sample.listContext(capabilities: capabilities)
-        let branding = context.map(\.space.settings.look) ?? sample.fallbackBranding
+        let look = context?.space.chosen ?? sample.fallbackLook
         VStack(spacing: CrestSpacing.small) {
             if let context {
                 if showsPins {
@@ -54,9 +54,9 @@ struct BrowserSidebarCustomizationPreview: View {
         }
         .padding(.vertical, CrestSpacing.medium)
         .frame(maxWidth: BrowserChromeLayout.sidebarMaximumWidth)
-        .background { background(for: branding) }
+        .background { background(for: look) }
         .clipShape(.rect(cornerRadius: showsBackground ? Self.cornerRadius : 0))
-        .environment(\.colorScheme, branding.colorScheme(over: colorScheme))
+        .environment(\.colorScheme, look.paint.colorScheme(over: colorScheme))
         .environment(\.sidebarSpacePresentation, context.map { presentation(of: $0) })
         .environment(\.browserInteractionCapabilities, capabilities)
         .environment(sample.sidebarInteraction)
@@ -72,9 +72,9 @@ struct BrowserSidebarCustomizationPreview: View {
     }
 
     @ViewBuilder
-    private func background(for branding: SpaceBranding) -> some View {
+    private func background(for look: PaintedLook) -> some View {
         if showsBackground {
-            BrowserSpaceBannerBackground(branding: branding)
+            BrowserSpaceBannerBackground(look: look)
         }
     }
 }
@@ -89,7 +89,7 @@ private final class BrowserAppearancePreviewState {
         permissionCenter: BrowserSitePermissionCenter())
     /// The color each sample site would hand its pin, keyed the way the shipping
     /// sidebar asks for it.
-    private let siteAccents: [UUID: BrowserTabIconAccent]
+    private let siteAccents: [UUID: TabIconAccent]
 
     init() {
         let folder = FolderState.Seed(title: String(localized: "Example folder"), symbol: "book.closed")
@@ -102,16 +102,16 @@ private final class BrowserAppearancePreviewState {
         let recipes = TabState.Seed(
             title: String(localized: "Recipes"), url: URL(string: "https://preview.invalid/recipes"),
             symbol: "fork.knife", placement: .saved)
-        let pinSources: [(String, String, BrowserTabIconAccent)] = [
-            ("Calendar", "calendar", BrowserTabIconAccent(red: 0.93, green: 0.30, blue: 0.24)),
-            ("Mail", "envelope.fill", BrowserTabIconAccent(red: 0.20, green: 0.52, blue: 0.96)),
-            ("Music", "music.note", BrowserTabIconAccent(red: 0.98, green: 0.28, blue: 0.52)),
-            ("Books", "book.fill", BrowserTabIconAccent(red: 0.96, green: 0.60, blue: 0.14)),
+        let pinSources: [(String, String, TabIconAccent)] = [
+            ("Calendar", "calendar", TabIconAccent(red: 0.93, green: 0.30, blue: 0.24)),
+            ("Mail", "envelope.fill", TabIconAccent(red: 0.20, green: 0.52, blue: 0.96)),
+            ("Music", "music.note", TabIconAccent(red: 0.98, green: 0.28, blue: 0.52)),
+            ("Books", "book.fill", TabIconAccent(red: 0.96, green: 0.60, blue: 0.14)),
         ]
         let pins = pinSources.map { title, symbol, accent in
             TabState.Seed(
                 title: title, url: URL(string: "https://preview.invalid/" + title.lowercased()), symbol: symbol,
-                iconAccent: TabIconAccent(red: accent.red, green: accent.green, blue: accent.blue), placement: .pinned)
+                iconAccent: accent, placement: .pinned)
         }
         let notes = TabState.Seed(
             title: String(localized: "Meeting notes"), url: URL(string: "https://preview.invalid/notes"),
@@ -150,7 +150,7 @@ private final class BrowserAppearancePreviewState {
     }
 
     /// The look before the sample Space reaches the read model.
-    var fallbackBranding: SpaceBranding { SpaceHouse.crest.look }
+    var fallbackLook: PaintedLook { SpaceHouse.crest.look.painted }
 
     var assignment: BrowserSpaceRuntimeAssignment {
         guard let space = browser.workspaceModel?.spaces.models.first else {
@@ -165,12 +165,12 @@ private final class BrowserAppearancePreviewState {
         guard let source, let space = browser.workspaceModel?.spaces.models.first else { return }
         browser.updateSpaceBranding(source.branding, in: space.id)
         if let folder = source.leadingFolder, let sample = space.folders.models.first {
-            browser.setFolderColor(sample.id, in: space.id, color: folder.displayColor)
-            browser.setFolderSymbol(sample.id, in: space.id, symbol: folder.displaySymbol)
+            browser.setFolderColor(sample.id, matching: assignment, color: folder.displayColor)
+            browser.setFolderSymbol(sample.id, matching: assignment, symbol: folder.displaySymbol)
         }
     }
 
-    var siteThemeAccent: @Sendable (BrowserTabRuntimeAssignment) -> BrowserTabIconAccent? {
+    var siteThemeAccent: @Sendable (BrowserTabRuntimeAssignment) -> TabIconAccent? {
         { [siteAccents] assignment in siteAccents[assignment.tabID] }
     }
 
@@ -178,8 +178,7 @@ private final class BrowserAppearancePreviewState {
         BrowserSidebarPageAccess(
             containsResidentPage: { _ in true }, containsResidentPageMatching: { _ in true },
             siteThemeIconAccent: siteThemeAccent, residencyRevision: { 0 }, selectPages: {},
-            deactivatePagePresentation: {},
-            unloadPages: { _, _ in }, pullFavicon: { _, _ in nil }, downloadCenter: downloads)
+            deactivatePagePresentation: {}, downloadCenter: downloads)
     }
 
     var tabActions: BrowserSidebarTabActions {

@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 extension BrowserStore {
@@ -95,38 +94,6 @@ extension BrowserStore {
             ? InMemoryCredentialVault() : KeychainCredentialVault(core: core, servicePrefix: namespace)
         return production(
             stored: stored, core: core, favicons: favicons, credentialVault: credentialVault)
-    }
-
-    /// Where the core keeps this launch's session file: the installed app's
-    /// directory, or the one a persistent review launch keeps apart from it.
-    /// Nil keeps the session in memory.
-    static func sessionDirectory(for launchEnvironment: BrowserLaunchEnvironment) throws -> URL? {
-        let isolationID = launchEnvironment.persistentIsolationID
-        guard !launchEnvironment.requiresIsolation || isolationID != nil else { return nil }
-        var directory = try FileManager.default.url(
-            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
-        )
-        .appendingPathComponent(ProductIdentity.storageDirectoryName, isDirectory: true)
-        .appendingPathComponent("ControlPlane", isDirectory: true)
-        if launchEnvironment.requiresIsolation, let isolationID {
-            let namespace = SHA256.hash(data: Data(isolationID.utf8)).map { String(format: "%02x", $0) }.joined()
-            directory = directory.appendingPathComponent("Isolated", isDirectory: true)
-                .appendingPathComponent(namespace, isDirectory: true)
-        }
-        return directory
-    }
-
-    /// The one core this launch creates, keeping its session in
-    /// `sessionDirectory(for:)`. A file the core cannot use is a startup
-    /// failure the recovery screen answers.
-    static func launchCore(for launchEnvironment: BrowserLaunchEnvironment) throws -> CrestCore {
-        let directory: URL?
-        do { directory = try sessionDirectory(for: launchEnvironment) } catch {
-            throw BrowserSessionStartupFailure(storageDirectory: nil, underlying: error)
-        }
-        do { return try CrestCore(configuration: AppConfiguration(storageDirectory: directory?.path)) } catch {
-            throw BrowserSessionStartupFailure(storageDirectory: directory, underlying: error)
-        }
     }
 
     /// Opens the session `core` keeps in its file. On the first launch whose

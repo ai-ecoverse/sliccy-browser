@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "smooth-space-manager-stage",
+      "category": "improved",
+      "message": "On Mac, the Space manager opens, closes and shows a Space's settings more smoothly.",
+      "platforms": ["mac"]
+    }
+  ]
+}

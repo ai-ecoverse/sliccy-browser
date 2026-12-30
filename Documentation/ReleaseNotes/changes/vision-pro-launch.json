@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "vision-pro-launch",
+      "category": "fixed",
+      "message": "The iPad app opens on Apple Vision Pro instead of quitting at launch.",
+      "platforms": ["ios"]
+    }
+  ]
+}

@@ -2,23 +2,27 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// The menu of a command's row in the shortcut settings, as the Mac's
-/// `BrowserShortcutList.presentActionsMenu` lays it out: clearing its keys,
-/// giving back its default, and, for a command a person may choose it for,
-/// who answers its keys while a website uses them too. A command this device
-/// does not offer answers no rows.
-public sealed record ShortcutRowMenu(ShortcutCommand Command) : Query<MenuAnswer> {
+/// The menu of the row that holds `Command` in the shortcut settings, as the
+/// Mac's `BrowserShortcutRowMenu` lays it out. A numbered command's row stands
+/// for every number of its target, so the menu changes the keys of one of
+/// them first. A command this device does not offer answers no rows.
+public sealed record ShortcutRowMenu(BrowserCommand Command) : Query<MenuAnswer> {
     #region Actions - Answering
 
     internal override MenuAnswer Answer(CrestApp app) {
-        if (ShortcutMenuAction.Binding(app, Command) is not { } binding) return new([]);
-        var menu = new MenuBuilder()
-            .Add(ShortcutMenuAction.ClearShortcut.Row(binding))
-            .Add(ShortcutMenuAction.ResetToDefault.Row(binding));
-        if (binding.ChoosesPreference) {
-            menu.Separator()
-                .Add(new MenuSectionHeaderRow(MenuLabel.WhenWebsiteUsesTheseKeys.Plain()))
-                .Add(ShortcutPreferenceChoice.Rows(binding));
+        if (ShortcutMenuSubject.Of(app, Command) is not { } subject) return new([]);
+        var menu = new MenuBuilder();
+        if (subject.Bindings.Count > 1) {
+            menu.Submenu(MenuLabel.ChangeOneNumber, symbol: "number",
+                numbers => numbers.Add(subject.Bindings.Select(RecordShortcutChoice.Row)));
+        }
+        menu.Add(ShortcutMenuAction.ClearShortcut.Row(subject))
+            .Add(ShortcutMenuAction.ResetToDefault.Row(subject))
+            .Separator();
+        if (app.Device.Platform.HonorsShortcutRepeat) menu.Add(ShortcutRepeatChoice.Row(subject)).Separator();
+        if (subject.Bindings.Any(binding => binding.ChoosesPreference)) {
+            menu.Add(new MenuSectionHeaderRow(MenuLabel.WhenWebsiteUsesTheseKeys.Plain()))
+                .Add(ShortcutPreferenceChoice.Rows(subject));
         }
         return menu.Build();
     }

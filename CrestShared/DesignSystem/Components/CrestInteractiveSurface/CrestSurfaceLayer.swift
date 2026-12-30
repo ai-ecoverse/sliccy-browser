@@ -31,7 +31,7 @@ struct CrestSurfaceLayer<LayerShape: Shape>: View {
     /// The scheme the layer draws in: light on paper, which is always light,
     /// else the one the device's material color gives it.
     private var scheme: ColorScheme {
-        paper != nil ? .light : CrestSurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme)
+        paper != nil ? .light : SurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme)
     }
 
     @ViewBuilder
@@ -42,7 +42,7 @@ struct CrestSurfaceLayer<LayerShape: Shape>: View {
                     if let ground = paper.ground { shape.fill(ground) }
                 }
         } else {
-            shape.fill(CrestSurfaceMaterial.shown(materialOverride).material)
+            shape.fill(SurfaceMaterial.shown(materialOverride).material)
         }
     }
 }
@@ -50,7 +50,7 @@ struct CrestSurfaceLayer<LayerShape: Shape>: View {
 #if DEBUG
     #Preview("Surface materials") {
         HStack(spacing: CrestSpacing.small) {
-            ForEach(CrestSurfaceMaterial.all, id: \.self) { surface in
+            ForEach(SurfaceMaterial.all, id: \.self) { surface in
                 Text(surface.title)
                     .font(.caption)
                     .padding(CrestSpacing.small)

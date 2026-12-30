@@ -6,8 +6,7 @@ namespace CrestCore.Contracts;
 public sealed record DeveloperInspectorChoice(SiteControlAction Action) : MenuChoice {
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) =>
-        CommandExecution.Create(turn.App, turn.Context, turn.Changes).Perform(Action);
+    internal override void Perform(CommandTurn turn) => turn.Perform(Action);
 
     #endregion
 }

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "hide-when-unavailable-off",
+      "category": "fixed",
+      "message": "Turning off Hide When Unavailable brings a button back to its group right away.",
+      "platforms": ["mac"]
+    }
+  ]
+}

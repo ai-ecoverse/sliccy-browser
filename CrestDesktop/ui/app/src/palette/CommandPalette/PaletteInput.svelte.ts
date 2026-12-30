@@ -108,12 +108,15 @@ export class PaletteInput implements PaletteField {
         this.report();
     }
 
-    /** Replaces the native text when entering or leaving a narrowing. */
+    /** Replaces the native text when entering or leaving a narrowing or filling a row URL. */
     public replaceText(text: string): void {
         const element = this.native;
         if (!element) return;
-        element.value = text;
         element.focus();
+        element.setSelectionRange(0, element.value.length);
+        if (!document.execCommand("insertText", false, text)) {
+            element.setRangeText(text, 0, element.value.length, "end");
+        }
         element.setSelectionRange(text.length, text.length);
         this.report();
     }
@@ -144,7 +147,12 @@ export class PaletteInput implements PaletteField {
             this.model.pressTab();
             return true;
         }
-        if (key === SpecialKey.rightArrow || key === SpecialKey.end) return this.model.acceptCompletion();
+        if (key === SpecialKey.rightArrow) {
+            if (this.model.acceptCompletion()) return true;
+            if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return false;
+            return this.model.fillSelectedAddress();
+        }
+        if (key === SpecialKey.end) return this.model.acceptCompletion();
         if (key === SpecialKey.downArrow) {
             if (event.altKey) this.model.step(1, true);
             else this.model.pressDown();

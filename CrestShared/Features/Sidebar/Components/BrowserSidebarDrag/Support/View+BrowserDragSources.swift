@@ -6,7 +6,6 @@ extension View {
         favicons: FaviconAssets,
         profileID: UUID,
         spaceID: UUID,
-        dragState: BrowserTabDragState,
         reorder: BrowserSidebarReorderContext? = nil,
         parentSplitGroupID: UUID? = nil,
         isEnabled: Bool = true,
@@ -19,7 +18,6 @@ extension View {
                 favicons: favicons,
                 profileID: profileID,
                 spaceID: spaceID,
-                dragState: dragState,
                 reorder: reorder,
                 parentSplitGroupID: parentSplitGroupID,
                 isEnabled: isEnabled,
@@ -29,8 +27,11 @@ extension View {
         )
     }
 
-    /// - Parameter members: the run behind this row, for platforms that draw
-    ///   their own lift preview. macOS lifts the row itself and passes nothing.
+    /// - Parameters:
+    ///   - members: the run behind this row, for platforms that draw their own
+    ///     lift preview. macOS lifts the row itself and passes nothing.
+    ///   - showsOneRow: whether the split shows as one row, which such a
+    ///     preview then draws.
     func browserSplitGroupDraggable(
         item: BrowserSplitGroupDragItem,
         members: [TabStateModel] = [],
@@ -38,6 +39,7 @@ extension View {
         placement: TabPlacement,
         folderID: UUID?,
         reorder: BrowserSidebarReorderContext? = nil,
+        showsOneRow: Bool = false,
         isEnabled: Bool = true,
         requiresSelectedSpace: Bool = false
     ) -> some View {
@@ -49,6 +51,7 @@ extension View {
                 placement: placement,
                 folderID: folderID,
                 reorder: reorder,
+                showsOneRow: showsOneRow,
                 isEnabled: isEnabled,
                 requiresSelectedSpace: requiresSelectedSpace
             )
@@ -59,9 +62,7 @@ extension View {
         folder: FolderStateModel,
         profileID: UUID,
         spaceID: UUID,
-        dragState: BrowserFolderDragState,
-        memberTabIDs: [UUID]? = nil,
-        reorder: BrowserSidebarReorderContext? = nil,
+        reorder: BrowserSidebarReorderContext,
         isEnabled: Bool = true,
         requiresSelectedSpace: Bool = false
     ) -> some View {
@@ -70,12 +71,19 @@ extension View {
                 folder: folder,
                 profileID: profileID,
                 spaceID: spaceID,
-                dragState: dragState,
-                memberTabIDs: memberTabIDs,
                 reorder: reorder,
                 isEnabled: isEnabled,
                 requiresSelectedSpace: requiresSelectedSpace
             )
         )
+    }
+
+    /// Has a drag that starts in the view carry `picture`, the whole card the
+    /// view stands as, in place of a picture of a row. macOS lifts what it
+    /// draws and never asks for one.
+    func browserDragPicture<Picture: View>(
+        @ViewBuilder _ picture: @escaping @MainActor () -> Picture
+    ) -> some View {
+        environment(\.browserDragCard, BrowserDragCard(picture))
     }
 }

@@ -138,7 +138,9 @@ extension MobileBrowserPage: WKUIDelegate {
     /// `about:blank` popups writable. The page offers the popup to the core,
     /// which decides where it shows; Crest never loads that web view itself:
     /// WebKit drives the navigation it already scheduled. A popup the core
-    /// refuses gets no window, and never a tab of its own.
+    /// refuses gets no window, and never a tab of its own. Crest remembers who
+    /// opened the window, which decides whether a vault window may use its
+    /// opener's vault store.
     func webView(
         _ webView: WKWebView,
         createWebViewWith configuration: WKWebViewConfiguration,
@@ -149,8 +151,12 @@ extension MobileBrowserPage: WKUIDelegate {
         let foreground = corePage.selectsOpenedWindow(gesture: navigationAction.linkGesture)
         let webKitPage = webKitPage
         let request = navigationAction.request
+        let opener = BrowserVaultOpener(origin: webView.url?.devToolsOrigin, profileID: profileID)
         return popupCoordinator.resolveOpen(for: navigationAction, currentURL: webView.url) { _ in
-            webKitPage.offer(WebKitPopup(configuration: configuration), for: request, foreground: foreground)?.webView
+            let popup = webKitPage.offer(
+                WebKitPopup(configuration: configuration), for: request, foreground: foreground)
+            if let popup { BrowserVaultOpeners.shared.record(popup, openedBy: opener) }
+            return popup
         }
     }
 
@@ -162,10 +168,31 @@ extension MobileBrowserPage: WKUIDelegate {
         refreshMediaActivity()
     }
 
+    /// WebKit asks a page's beforeunload question only through this SPI;
+    /// without it a page with unsaved text would close or leave silently. It
+    /// covers ordinary navigations as well as a close the page's engine asked
+    /// to prepare.
+    @objc(_webView:runBeforeUnloadConfirmPanelWithMessage:initiatedByFrame:completionHandler:)
+    func webView(
+        _ webView: WKWebView,
+        runBeforeUnloadConfirmPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo,
+        completionHandler: @escaping @MainActor @Sendable (Bool) -> Void
+    ) {
+        let engine = webKitEngine
+        engine?.beforeUnloadPanelWillAppear()
+        askScriptDialog(.beforeUnload, message: message, defaultText: nil, frame: frame) { [weak self] leaving, _ in
+            completionHandler(leaving)
+            engine?.beforeUnloadPanelDidFinish(leaving: leaving)
+            if !leaving { self?.navigationReporter?.stayed() }
+        }
+    }
+
     /// The page's script asked to close its window, as `window.close()` does,
     /// once its document agreed to go. The core decides, as it does for every
     /// engine: only a page another page opened closes what owns it.
     func webViewDidClose(_ webView: WKWebView) {
+        if webKitEngine?.webViewDidClose() == true { return }
         corePage.report(PageCloseRequested(pageID: corePage.id))
     }
 

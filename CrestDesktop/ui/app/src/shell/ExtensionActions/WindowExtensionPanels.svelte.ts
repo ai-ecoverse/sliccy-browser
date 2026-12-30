@@ -73,15 +73,15 @@ export class WindowExtensionPanels extends EnginePresentationResponder {
         this.session = session;
         this.contents = contents;
         $effect(() => {
-            const { shell, platform } = session;
-            if (!shell || !platform.supportsExtensionSidePanels) return;
+            const { shell } = session;
+            if (!shell) return;
             shell.onSidePanelsChanged = () => (this.revision += 1);
             return () => {
                 shell.onSidePanelsChanged = undefined;
             };
         });
         $effect(() => {
-            if (!session.shell || !session.platform.supportsExtensionSidePanels) return;
+            if (!session.shell) return;
             const pageId = this.focusedPage?.id;
             this.revision;
             if (!pageId) return;
@@ -121,7 +121,6 @@ export class WindowExtensionPanels extends EnginePresentationResponder {
     }
 
     private enqueue(pageId: string, extensionId: string, request: SidePanelRequest): void {
-        if (!this.session.platform.supportsExtensionSidePanels) return;
         this.pending = this.pending.then(() => this.take(pageId, extensionId, request)).catch(() => undefined);
     }
 

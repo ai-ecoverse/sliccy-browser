@@ -9,6 +9,8 @@ struct BrowserPaletteSectionsSettingsRows: View {
 
     /// The section a person is dragging, while they drag one.
     @State private var dragged: PaletteSource?
+    /// Whether the rows are too narrow for a name beside its number.
+    @State private var isNarrow = false
 
     var body: some View {
         ForEach(preferences.palette.sections, id: \.source) { choice in
@@ -21,26 +23,39 @@ struct BrowserPaletteSectionsSettingsRows: View {
 
     // MARK: - Sections
 
-    /// A section's handle and name, how many rows it shows, and whether it shows.
+    /// A section's handle and name, how many results it shows, and whether it
+    /// shows. A narrow row puts the number under the name, which then has room
+    /// for whole words.
     private func sectionRow(for choice: PaletteSourceChoice) -> some View {
-        HStack(spacing: CrestSpacing.small) {
+        let named =
+            isNarrow
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: CrestSpacing.extraSmall))
+            : AnyLayout(HStackLayout(spacing: CrestSpacing.small))
+        return HStack(spacing: CrestSpacing.small) {
             Image(systemName: "line.3.horizontal")
                 .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
-            Text(choice.source.title)
-            Spacer(minLength: CrestSpacing.small)
-            Picker("Results shown", selection: limit(of: choice.source)) {
-                ForEach(PalettePreferences.limits, id: \.self) { limit in
-                    Text("Up to \(limit)").tag(limit)
+            named {
+                Text(choice.source.title)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Picker("Results shown", selection: limit(of: choice.source)) {
+                    ForEach(PalettePreferences.limits, id: \.self) { limit in
+                        Text("Up to \(limit)").tag(limit)
+                    }
                 }
+                .labelsHidden()
+                .fixedSize()
+                .disabled(!choice.isEnabled)
+                .accessibilityIdentifier("palette-limit-\(choice.source.name)")
             }
-            .labelsHidden()
-            .fixedSize()
-            .disabled(!choice.isEnabled)
-            .accessibilityIdentifier("palette-limit-\(choice.source.name)")
             Toggle(choice.source.title, isOn: offers(choice.source))
                 .labelsHidden()
                 .accessibilityIdentifier("palette-source-\(choice.source.name)")
+        }
+        .onGeometryChange(for: Bool.self) {
+            $0.size.width < BrowserPaletteSectionsMetrics.narrowRowWidth
+        } action: {
+            isNarrow = $0
         }
         .contentShape(.rect)
         .modifier(
@@ -84,4 +99,9 @@ struct BrowserPaletteSectionsSettingsRows: View {
         let destination = offset < 0 ? max(0, index - 1) : min(preferences.palette.sections.count, index + 2)
         preferences.palette = preferences.palette.movingSections(from: IndexSet(integer: index), to: destination)
     }
+}
+
+private enum BrowserPaletteSectionsMetrics {
+    /// The narrowest row that has room for a name beside its controls.
+    static let narrowRowWidth: CGFloat = 280
 }

@@ -3,12 +3,14 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// Only the request still pending unlocks a Space, for its exact profile;
 /// locking cancels it and revokes grants, except while the system's own
 /// prompt made the scene inactive; a borrowed workspace follows its source.
-public sealed partial class BrowserContractsTests {
+public sealed class SpaceAccessIntentTests {
     /// A session whose two Spaces both ask for authentication, and a device
     /// showing it.
     private static (NativeSessionAuthority Core, TestDevice Device, Guid First, Guid Second) GuardedDevice() {
@@ -101,5 +103,20 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(new UnknownSpace(missing), Assert.Throws<Rejected>(() =>
             device.Send(new BeginUnlockingSpace(device.Workspace, missing, Guid.NewGuid()))).Rejection);
         Unlock(device.Send, device.Workspace, second);
+    }
+
+    [Fact]
+    public void ALockReachesReadersBeforeAnythingElseTheSpaceChanged() {
+        var (core, device, first, _) = GuardedDevice();
+        using var disposal = device;
+        Unlock(device.Send, device.Workspace, first);
+        Assert.False(core.Opened().Session.Spaces.Single(space => space.Id == first).IsLocked);
+        device.Send(new SetSpaceAccess(device.Workspace, first, SpaceAccessPolicy.Open));
+
+        // The grant outlives the open policy, so asking again also revokes it.
+        var changes = device.Send(new SetSpaceAccess(device.Workspace, first, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        Assert.Equal(new SpaceAvailabilityChanged(device.Workspace, first, IsLocked: true, IsDeleting: false), changes[0]);
+        Assert.False(Access(changes).IsUnlocked);
+        Assert.True(core.Opened().Session.Spaces.Single(space => space.Id == first).IsLocked);
     }
 }

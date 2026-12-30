@@ -1,5 +1,7 @@
-import { EngineKind, MovePinnedExtension, type SpaceState } from "@crest/contracts";
+import { EngineKind, MovePinnedExtension, type SpaceState, type StripAim, StripKind } from "@crest/contracts";
 
+import { LiftDistance } from "../../core/LiftDistance";
+import { type CarriedStrip, StripDrag, type StripPress } from "../../core/StripDrag.svelte";
 import type { Session } from "../../Session";
 
 // #region Types
@@ -7,41 +9,38 @@ import type { Session } from "../../Session";
 interface PinStripContext {
     readonly space: SpaceState;
     readonly live: boolean;
+    /** The pinned extensions the strip shows, in order. */
+    readonly pinned: readonly { readonly id: string }[];
 }
 
-interface PinDrag {
-    readonly pointer: number;
+interface PinPress extends StripPress {
     readonly spaceId: string;
-    readonly profileId: string;
-    readonly origin: number;
-    readonly source: number;
-    readonly slots: readonly string[];
-    readonly stride: number;
+    readonly extensionIds: readonly string[];
+    readonly slot: number;
 }
 
 // #endregion
 
 /** Moves a tile along its Space's pin strip, as the Mac's BrowserPinnedExtensionActionList does. */
-export class PinnedExtensionDrag {
+export class PinnedExtensionDrag implements CarriedStrip<PinPress> {
     // #region Static Variables
 
-    private static readonly travel = 4;
+    /** A tile moves only along its strip, so only a pointer moving along it lifts one. */
+    private static readonly travel = LiftDistance.across(4);
 
     // #endregion
 
     // #region Variables
 
-    private readonly session: Session;
     private readonly context: PinStripContext;
-    private drag = $state.raw<PinDrag | null>(null);
-    private offset = $state(0);
-    private moved = $state(false);
-    private suppressClick = false;
 
-    private get landing(): number {
-        const drag = this.drag;
-        if (!drag) return 0;
-        return Math.min(drag.slots.length - 1, Math.max(0, drag.source + Math.round(this.offset / drag.stride)));
+    public readonly session: Session;
+    public readonly kind = StripKind.pinnedExtensions;
+    public readonly strip: StripDrag<PinPress>;
+
+    public get contents(): string | null {
+        const { live, space, pinned } = this.context;
+        return live ? [space.id, space.profileId, ...pinned.map(({ id }) => id)].join(" ") : null;
     }
 
     // #endregion
@@ -51,106 +50,45 @@ export class PinnedExtensionDrag {
     public constructor(session: Session, context: PinStripContext) {
         this.session = session;
         this.context = context;
+        this.strip = new StripDrag(this, PinnedExtensionDrag.travel);
     }
 
     // #endregion
 
     // #region Actions - Presenting
 
-    public carries(extensionId: string): boolean {
-        const drag = this.drag;
-        return this.moved && !!drag && drag.slots[drag.source] === extensionId;
-    }
-
-    /** The carried tile follows the pointer, and the intervening tiles make room for it. */
-    public position(extensionId: string): string | undefined {
-        const drag = this.drag;
-        if (!drag || !this.moved) return undefined;
-        const index = drag.slots.indexOf(extensionId);
-        const landing = this.landing;
-        if (index === drag.source) return `${this.offset}px`;
-        if (index > drag.source && index <= landing) return `${-drag.stride}px`;
-        if (index < drag.source && index >= landing) return `${drag.stride}px`;
-        return undefined;
+    /** The carried tile follows the pointer along the strip, and the others make room for it. */
+    public position(slot: number): string | undefined {
+        const { carried } = this.strip;
+        return carried?.press.slot === slot ? `${carried.frame.x - carried.rest.x}px` : this.strip.shift(slot);
     }
 
     // #endregion
 
     // #region Actions - Dragging
 
-    public begin(event: PointerEvent & { currentTarget: HTMLButtonElement }): void {
-        if (!event.isPrimary || event.button !== 0 || !this.context.live) return;
-        this.suppressClick = false;
-        const button = event.currentTarget;
-        const tiles = Array.from(
-            button.parentElement?.querySelectorAll<HTMLButtonElement>("[data-extension-pin]") ?? [],
-        );
-        const [first, second] = tiles;
-        const source = tiles.indexOf(button);
-        if (!first || !second || source < 0) return;
-        const stride = second.offsetLeft - first.offsetLeft;
-        if (stride <= 0) return;
-        const { id: spaceId, profileId } = this.context.space;
-        this.drag = {
-            pointer: event.pointerId,
-            spaceId,
-            profileId,
-            origin: event.clientX,
-            source,
-            slots: tiles.map((tile) => tile.dataset.extensionPin ?? ""),
-            stride,
+    /** Takes a press on the tile in the place `slot`. One alone on its strip has nowhere to go. */
+    public begin(event: PointerEvent & { currentTarget: HTMLElement }, slot: number): void {
+        const { space, pinned } = this.context;
+        const origin = event.currentTarget.parentElement;
+        const press = origin && {
+            origin,
+            places: [...origin.querySelectorAll<HTMLElement>("[data-extension-pin]")],
+            slot,
+            isBroughtIn: false,
+            spaceId: space.id,
+            extensionIds: pinned.map(({ id }) => id),
         };
-        this.offset = 0;
-        this.moved = false;
-        button.setPointerCapture(event.pointerId);
+        this.strip.begin(event, pinned.length > 1 ? press : null);
     }
 
-    public move(event: PointerEvent): void {
-        if (this.drag?.pointer !== event.pointerId) return;
-        this.offset = event.clientX - this.drag.origin;
-        if (Math.abs(this.offset) >= PinnedExtensionDrag.travel) this.moved = true;
-    }
-
-    public finish(event: PointerEvent): void {
-        const drag = this.drag;
-        if (drag?.pointer !== event.pointerId) return;
-        this.move(event);
-        const landing = this.landing;
-        const { id: spaceId, profileId } = this.context.space;
-        this.suppressClick = this.moved;
-        this.drag = null;
-        if (
-            !this.moved ||
-            landing === drag.source ||
-            !this.context.live ||
-            drag.spaceId !== spaceId ||
-            drag.profileId !== profileId
-        )
-            return;
-        const extensionId = drag.slots[drag.source];
-        if (!extensionId) return;
-        const remaining = drag.slots.filter((id) => id !== extensionId);
-        void this.session.core
-            .sendQuietly(
-                MovePinnedExtension({
-                    spaceId,
-                    engine: EngineKind.chromium,
-                    extensionId,
-                    beforeExtensionId: remaining[landing] ?? null,
-                }),
-            )
-            .catch(() => undefined);
-    }
-
-    public cancel(event: PointerEvent): void {
-        if (this.drag?.pointer !== event.pointerId) return;
-        this.suppressClick = this.moved;
-        this.drag = null;
-    }
-
-    /** A release that settled a tile must not run it. Keyboard activation still does. */
-    public activates(event: MouseEvent): boolean {
-        return event.detail === 0 || !this.suppressClick;
+    public async land({ spaceId, extensionIds, slot }: PinPress, { index }: StripAim): Promise<boolean> {
+        const extensionId = extensionIds[slot];
+        const others = extensionIds.filter((id) => id !== extensionId);
+        const beforeExtensionId = others[index ?? others.length] ?? null;
+        return this.session.core
+            .sendQuietly(MovePinnedExtension({ spaceId, engine: EngineKind.chromium, extensionId, beforeExtensionId }))
+            .catch(() => false);
     }
 
     // #endregion

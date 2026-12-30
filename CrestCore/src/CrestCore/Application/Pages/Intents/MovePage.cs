@@ -10,7 +10,7 @@ namespace CrestCore.Contracts;
 public sealed record MovePage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid? TabId, Guid WindowId) : PageIntent {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, PageTurn turn) {
+    internal override void Apply(Pages pages, CoreTurn turn) {
         var (page, space) = Destination(pages);
         var before = page.State;
         page.Move(WorkspaceId, space.Id, TabId, WindowId);

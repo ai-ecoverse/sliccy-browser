@@ -83,7 +83,7 @@ private struct BrowserNewTabRowTooltip: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if metrics.showsShortcutTooltip {
-            content.help("New Tab (⌘T)")
+            content.commandHelp(.newTab)
         } else {
             content
         }

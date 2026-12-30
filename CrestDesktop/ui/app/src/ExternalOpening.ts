@@ -1,4 +1,11 @@
-import { ExternalWebLink, OpenTab, RouteExternalLink, RouteLocalDocument, TabPlacement } from "@crest/contracts";
+import {
+    ExternalWebLink,
+    OpenTab,
+    RouteExternalLink,
+    RouteLocalDocument,
+    TabOpening,
+    TabPlacement,
+} from "@crest/contracts";
 import type { CrestCore, ShellTransport } from "@crest/core-client";
 
 import { LocalDocuments } from "./LocalDocuments";
@@ -123,18 +130,19 @@ export class ExternalOpening {
 
     /**
      * Opens a link from another app as a tab in the window and Space the core
-     * routes it to, after the tab that window shows there, and brings the window
-     * forward; or, where the core routes it to a Quick Window, in one over the
-     * app it came from, in that Space, as the Mac's opens it. The core never
-     * routes one to a locked Space, so the unlock only confirms the Space is
-     * still open to this process.
+     * routes it to, where links open, and brings the window forward; or, where
+     * the core routes it to a Quick Window, in one over the app it came from, in
+     * that Space, as the Mac's opens it. The tab names none as its source, so
+     * the one the window shows there may say where it goes, but never which
+     * folder it joins. The core never routes one to a locked Space, so the
+     * unlock only confirms the Space is still open to this process.
      */
     private async openLink(url: string, stack: readonly string[]): Promise<void> {
         const placement = await this.session.core.query(RouteExternalLink({ windowIds: stack, url }));
         const windowId = this.windowOf(placement);
         if (!placement.spaceId || !(await this.unlocked(placement.spaceId))) return;
         if (placement.opensQuickWindow && (await this.openQuickWindow(windowId, placement.spaceId, url))) return;
-        const opened = await this.openTab(windowId, placement.spaceId, url, this.shownTab(windowId, placement.spaceId));
+        const opened = await this.openTab(windowId, placement.spaceId, url, null, TabOpening.link);
         if (opened) await this.present(windowId);
     }
 
@@ -149,7 +157,7 @@ export class ExternalOpening {
         let after = this.shownTab(windowId, placement.spaceId);
         let opened = false;
         for (const url of urls) {
-            const tabId = await this.openTab(windowId, placement.spaceId, url, after);
+            const tabId = await this.openTab(windowId, placement.spaceId, url, after, TabOpening.beside);
             if (!tabId) continue;
             after = tabId;
             opened = true;
@@ -168,7 +176,7 @@ export class ExternalOpening {
         return !!space && (await SpaceAccess.shared.unlockSpace(session, space));
     }
 
-    /** The tab `windowId` shows in `spaceId`, which a new tab there follows. */
+    /** The tab `windowId` shows in `spaceId`, which a document opened there follows. */
     private shownTab(windowId: string, spaceId: string): string | null {
         return (
             this.session.core.state.windows.get(windowId)?.shownTabs.find((shown) => shown.spaceId === spaceId)
@@ -182,6 +190,7 @@ export class ExternalOpening {
         spaceId: string,
         url: string,
         afterTabId: string | null,
+        opening: TabOpening,
     ): Promise<string | null> {
         const { session } = this;
         const tabId = crypto.randomUUID();
@@ -196,8 +205,7 @@ export class ExternalOpening {
                     placement: TabPlacement.current,
                     afterTabId,
                     shows: true,
-                    placesAsNewTab: false,
-                    savesInSavedFolder: false,
+                    opening,
                 }),
             );
             return tabId;

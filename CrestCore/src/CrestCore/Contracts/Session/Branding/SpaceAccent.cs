@@ -10,9 +10,9 @@ namespace CrestCore.Contracts;
 public sealed class SpaceAccent {
     #region Static Variables
 
-    /// Crest, the look a first Space wears.
+    /// The Ice Cream Parlor, the look a first Space wears.
     public static readonly SpaceAccent Indigo = new(name: "indigo",
-        legacyColors: [Tincture.Ink, Tincture.Ocean, Tincture.Gold], house: SpaceHouse.Crest.Look, swatch: Tincture.Indigo);
+        legacyColors: [Tincture.Ink, Tincture.Ocean, Tincture.Gold], house: SpaceHouse.Parlor, swatch: Tincture.Indigo);
     /// Sun.
     public static readonly SpaceAccent Orange = new(name: "orange",
         legacyColors: [Tincture.Ember, Tincture.Gold, Tincture.Ocean], house: SpaceHouse.Sun.Look, swatch: Tincture.Ember);

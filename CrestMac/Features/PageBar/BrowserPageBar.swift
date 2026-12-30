@@ -16,8 +16,8 @@ struct BrowserPageBar<Field: View, Extensions: View, LeadingAccessory: View, Tra
     let windowControlsClearance: CGFloat
     /// The page back and forward act on.
     let port: BrowserSidebarNavigationPort
-    /// The look of the Space the page belongs to.
-    let branding: SpaceBranding?
+    /// The Space the page belongs to.
+    let space: SpaceModel?
     private let field: Field
     private let extensions: Extensions
     private let leadingAccessory: LeadingAccessory
@@ -29,7 +29,7 @@ struct BrowserPageBar<Field: View, Extensions: View, LeadingAccessory: View, Tra
         metrics: BrowserPageBarMetrics,
         windowControlsClearance: CGFloat = 0,
         port: BrowserSidebarNavigationPort,
-        branding: SpaceBranding?,
+        space: SpaceModel?,
         @ViewBuilder field: () -> Field,
         @ViewBuilder extensions: () -> Extensions = { EmptyView() },
         @ViewBuilder leadingAccessory: () -> LeadingAccessory = { EmptyView() },
@@ -38,7 +38,7 @@ struct BrowserPageBar<Field: View, Extensions: View, LeadingAccessory: View, Tra
         self.metrics = metrics
         self.windowControlsClearance = windowControlsClearance
         self.port = port
-        self.branding = branding
+        self.space = space
         self.field = field()
         self.extensions = extensions()
         self.leadingAccessory = leadingAccessory()
@@ -50,7 +50,7 @@ struct BrowserPageBar<Field: View, Extensions: View, LeadingAccessory: View, Tra
     var body: some View {
         HStack(spacing: metrics.spacing) {
             leadingAccessory
-            BrowserPageBarNavigation(port: port, branding: branding)
+            BrowserPageBarNavigation(port: port, space: space)
             BrowserPageBarFieldLayout(
                 fieldMinimumWidth: metrics.fieldMinimumWidth,
                 widthBeforeExtensions: metrics.widthBeforeExtensions,
@@ -64,12 +64,23 @@ struct BrowserPageBar<Field: View, Extensions: View, LeadingAccessory: View, Tra
                         BrowserWindowTitleBarControlArea()
                             .accessibilityHidden(true)
                     }
+                    // The field's area keeps the presses of everything in it.
+                    .environment(\.guardsTitleBarInput, false)
                 extensions
+                    .background {
+                        BrowserWindowTitleBarControlArea()
+                            .accessibilityHidden(true)
+                    }
             }
             .layoutPriority(1)
             trailingAccessory
+                .background {
+                    BrowserWindowTitleBarControlArea()
+                        .accessibilityHidden(true)
+                }
                 .layoutPriority(1)
         }
+        .environment(\.guardsTitleBarInput, true)
         .padding(.leading, metrics.leadingPadding + windowControlsClearance)
         .padding(.trailing, metrics.trailingPadding)
         .padding(.top, metrics.topPadding)

@@ -3,6 +3,10 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// Ad blocking holds for every Space alike: the level it blocks at, the
@@ -10,7 +14,7 @@ namespace CrestCore.Tests;
 /// device store keeps when they were turned off from a persistent Space. It
 /// keeps the lists the person added and their own filters too, including the
 /// rules Block Element adds per site.
-public sealed partial class BrowserContractsTests {
+public sealed class SiteContentBlockingTests {
     [Fact]
     public void ASiteTurnedOffHoldsInEverySpaceAndTheDeviceKeepsIt() {
         using var directory = new StorageDirectory();
@@ -62,7 +66,7 @@ public sealed partial class BrowserContractsTests {
             Assert.Equal("||own-ads.example^\nnews.example##div.promo\nshop.example##.banner",
                 app.Query(new GetFilterLists()).CustomFilters);
             Assert.True(app.Query(new PageBlocksElements("https://news.example/")));
-            app.Send(new UnblockElements("https://news.example/"));
+            app.Send(new UnblockElements(Guid.NewGuid(), "https://news.example/", EngineKind.Chromium));
             Assert.False(app.Query(new PageBlocksElements("https://news.example/")));
             Assert.Equal("||own-ads.example^\nshop.example##.banner", app.Query(new GetFilterLists()).CustomFilters);
             app.Send(new RemoveCustomFilterList(listId));

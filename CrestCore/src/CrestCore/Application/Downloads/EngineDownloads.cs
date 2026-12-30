@@ -5,14 +5,6 @@ using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
-#region Types
-
-/// What one engine download report needs: where it publishes what it changed,
-/// where it hands the engine commands it causes, and the time it happens at.
-internal sealed record EngineDownloadTurn(ChangeFeed Changes, Action<Engine, EngineCommand> Issue, DateTimeOffset Now);
-
-#endregion
-
 /// The downloads engines run, in the core's download ledger. Each belongs to
 /// the Space its page lives in, or else the one Space its profile belongs to; a
 /// download no Space the person may see can hold is cancelled. The core judges
@@ -23,7 +15,7 @@ internal sealed record EngineDownloadTurn(ChangeFeed Changes, Action<Engine, Eng
 /// The person's row actions reach the engine as commands. Nothing here is
 /// saved or synced, and a download's source is kept only as its host, only
 /// while the engine runs it.
-internal sealed class EngineDownloads(Downloads downloads, Device device, Pages pages, IIdSource ids) {
+internal sealed class EngineDownloads(Downloads downloads, Device device, Pages pages) {
     #region Types
 
     /// One engine download the ledger records.
@@ -37,6 +29,9 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
         /// can accept another transfer report.
         public bool IsLive { get; set; } = true;
         public bool ResumeRequested { get; set; }
+        /// The engine reported it failed before it ever ran it, so its first
+        /// report that it runs it after all starts it.
+        public bool NeverStarted { get; set; }
         public EngineDownload? LastReport { get; set; }
         /// The warning the approval waiting on the person is about, or the
         /// blocked download a retry replays.
@@ -56,6 +51,9 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
         /// which it keeps when its page goes; null while no window over its
         /// Space is open.
         public PromptOwner? Owner { get; set; }
+        /// The Quick Window's own frame its destination was asked in, whose
+        /// chooser may outlast the frame's page.
+        public Guid? ChooserFrameId { get; set; }
     }
 
     /// One of the downloads' prompts waiting on the person: the download it
@@ -91,21 +89,19 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     /// An engine asked to cancel a download has not yet reported it stopped.
     internal bool AnyStopping => byDownload.Values.Any(download => download.Stopping);
 
-    /// Where the identities of new records come from.
-    internal IIdSource Ids => ids;
-
     #endregion
 
     #region Actions - Reports
 
     /// Applies what `engine` reported about one of its downloads.
-    public void Report(EngineDownloadEvent report, Engine engine, EngineDownloadTurn turn) => report.Apply(this, engine, turn);
+    public void Report(EngineDownloadEvent report, Engine engine, CoreTurn turn) => report.Apply(this, engine, turn);
 
     /// Asks where the file `requested` is about goes, for Space `space`. Its
     /// window describes it as the platform's own chooser, which asks the
     /// person when the engine or the Space asks every time.
     internal void AskDestination(Tracked download, EngineDownloadDestinationRequested requested, Guid space, ChangeFeed changes) {
         Claim(download, requested.Download);
+        download.ChooserFrameId = download.Owner is { } owner && pages.Framed(owner.WindowId) is not null ? owner.WindowId : null;
         var asked = new DownloadDestinationAsked(requested.PromptId, download.DownloadId, space,
             DownloadFilename.Safe(requested.SuggestedFilename), requested.ForcesPrompt);
         waiting[requested.PromptId] = new(download, EngineDownloadQuestion.Destination, _ => new FileDestinationPrompt(asked.DownloadId,
@@ -125,21 +121,40 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
 
     /// The record of an engine download, begun on its first report in the
     /// Space it belongs to; null for one no Space can hold.
-    internal Tracked? Track(Engine engine, EngineDownload reported, ChangeFeed changes, DateTimeOffset now) {
+    internal Tracked? Track(Engine engine, EngineDownload reported, CoreTurn turn) {
         var key = (engine, reported.ProfileId, reported.DownloadId);
         if (tracked.TryGetValue(key, out var known)) return known;
         if (SpaceOf(reported) is null) return null;
-        var download = new Tracked(engine, reported.ProfileId, reported.DownloadId, ids.Next()) { Owner = OwnerOf(reported) };
+        var download = new Tracked(engine, reported.ProfileId, reported.DownloadId, turn.Ids.Next()) {
+            Owner = OwnerOf(reported),
+            NeverStarted = EngineDownloadStage.NeverStarted(reported)
+        };
         tracked[key] = download;
         byDownload[download.DownloadId] = download;
         // A download the engine restored from an earlier run is already known to the person.
         Record(new BeginDownload(download.DownloadId, reported.ProfileId, DownloadFilename.Safe(reported.Filename),
-            reported.StartedAt == default ? now : reported.StartedAt, reported.Restored), changes);
-        // One the ledger took that began on a page of its Space leaves from that page.
+            reported.StartedAt == default ? turn.Now : reported.StartedAt, reported.Restored), turn.Changes);
+        if (!download.NeverStarted) PublishStart(download, reported, turn.Changes);
+        return download;
+    }
+
+    /// Starts `download`, which failed before its engine ran it, now that
+    /// `reported` says the engine runs it after all: the same record becomes
+    /// the download. False when the person cleared that record.
+    internal bool StartLate(Tracked download, EngineDownload reported, ChangeFeed changes) {
+        download.NeverStarted = false;
+        if (downloads.Ledger.StartLate(download.DownloadId) is not { } started) return false;
+        downloads.Updated(started, changes);
+        download.IsLive = true;
+        PublishStart(download, reported, changes);
+        return true;
+    }
+
+    /// One the ledger took that began on a page of its Space leaves from that page.
+    private void PublishStart(Tracked download, EngineDownload reported, ChangeFeed changes) {
         if (!reported.Restored && reported.SourcePageId is { } page && PageSpaceOf(reported) is not null
             && downloads.Ledger.IndexOf(download.DownloadId) >= 0)
             changes.Publish(new DownloadStarted(download.DownloadId, page));
-        return download;
     }
 
     #endregion
@@ -150,8 +165,7 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     /// cancels is cancelled on its engine, one they clear leaves the engine's
     /// list, one they retry after the site's choices blocked it is replayed,
     /// and deleting a profile's data cancels and clears each of its downloads.
-    public void Before(DownloadIntent intent, ChangeFeed changes, Action<Engine, EngineCommand> issue) =>
-        intent.Before(this, changes, issue);
+    public void Before(DownloadIntent intent, CoreTurn turn) => intent.Before(this, turn);
 
     #endregion
 
@@ -161,12 +175,12 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     /// quit. One an engine runs is cancelled there, and its record ends when
     /// the engine reports it stopped, as one the engine cancelled itself does;
     /// a live record no engine runs any longer ends here.
-    internal void StopAll(ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal void StopAll(CoreTurn turn) {
         foreach (var record in downloads.Ledger.Items.Where(item => item.Phase.IsLive).ToArray()) {
             if (Tracking(record.Id) is { IsLive: true, IsBlocked: false } download)
-                Cancel(download, issue);
+                Cancel(download, turn);
             else
-                Record(new CancelDownload(record.Id, CanceledMessage), changes);
+                Record(new CancelDownload(record.Id, CanceledMessage), turn.Changes);
         }
     }
 
@@ -197,20 +211,21 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     private void Claim(Tracked download, EngineDownload reported) =>
         download.Owner = download.Owner is { } owner ? Reattached(owner) : OwnerOf(reported);
 
-    /// `owner`, or, when its window closed, the same owner in the window its
-    /// workspace returns to for its Space, while one is open.
+    /// `owner`, or, when its window or Quick Window closed, the same owner in
+    /// the window its workspace returns to for its Space, while one is open.
     private PromptOwner Reattached(PromptOwner owner) =>
-        device.OpenWindow(owner.WindowId) is null && device.ReturnWindow(owner.WorkspaceId, owner.SpaceId, owner.WindowId) is { } window
+        device.OpenWindow(owner.WindowId) is null && pages.Framed(owner.WindowId) is null
+            && device.ReturnWindow(owner.WorkspaceId, owner.SpaceId, owner.WindowId) is { } window
             ? owner with { WindowId = window } : owner;
 
     /// Who the questions of the download `reported` describes belong to: the
     /// workspace, window and Space of the page it began on, while that page
     /// lives in a Space of the download's profile the person may see; or else
-    /// as `ProfileOwner` says. It names no page, since the question outlives
-    /// the page.
+    /// as `ProfileOwner` says. A Quick Window's page asks in its own frame.
+    /// The owner names no page, since the question outlives the page.
     private PromptOwner? OwnerOf(EngineDownload reported) =>
         reported.SourcePageId is { } pageId && PageSpaceOf(reported) is { } space && pages.Hosted(pageId) is { } page
-            ? new(page.WorkspaceId, page.WindowId, space, PageId: null)
+            ? new(page.WorkspaceId, page.NativeWindowId, space, PageId: null)
             : ProfileOwner(reported.ProfileId);
 
     /// The one Space of `profileId` the person may see, in the window over its
@@ -237,6 +252,17 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
         }
     }
 
+    /// Whether the chooser that asks the destination question `promptId`
+    /// answers it from `windowId`, a Quick Window's frame whose page is gone.
+    /// A page can close itself while that chooser is open. The question then
+    /// belongs to another window, or waits for one, but the person's choice
+    /// counts while they may still use the download's Space.
+    internal bool IsChosenAfterClosing(Guid promptId, Guid windowId) =>
+        device.Platform.Downloads.AnswersDestinationsAcrossSpaces
+            && pages.Framed(windowId) is null && waiting.TryGetValue(promptId, out var prompt) && prompt.Question.AsksForDestination
+            && prompt.Download is { Owner: { } owner } download && download.ChooserFrameId == windowId
+            && PromptContext.AccessibleSpace(device, owner.WorkspaceId, owner.SpaceId) is not null;
+
     /// The engine download the ledger records as `downloadId`, or null.
     internal Tracked? Tracking(Guid downloadId) => byDownload.GetValueOrDefault(downloadId);
 
@@ -259,9 +285,9 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
 
     /// Asks the engine that runs `download` to cancel it. It stays stopping
     /// until the engine reports it no longer runs it, which a quit waits for.
-    internal void Cancel(Tracked download, Action<Engine, EngineCommand> issue) {
+    internal void Cancel(Tracked download, CoreTurn turn) {
         download.Stopping = true;
-        issue(download.Engine, new CancelEngineDownload(download.ProfileId, download.EngineId));
+        turn.Issue(download.Engine, new CancelEngineDownload(download.ProfileId, download.EngineId));
     }
 
     /// The download ended: what it asked no longer waits, and later reports
@@ -353,10 +379,11 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     /// A monotonic clock in seconds, which transfer rates are measured by.
     internal static double Uptime => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
-    /// Why a download the engine stopped failed: the warning it was blocked
-    /// for, else what interrupted it.
-    internal static DownloadFailure FailureOf(EngineDownload reported) =>
-        reported.Warning is { } warning ? DownloadWarning.Of(warning).Failure
+    /// Why `download`, which the engine reported it stopped, failed: it never
+    /// started, or else the warning it was blocked for or what interrupted it.
+    internal static DownloadFailure FailureOf(Tracked download, EngineDownload reported) =>
+        download.NeverStarted ? DownloadFailure.NotStarted
+        : reported.Warning is { } warning ? DownloadWarning.Of(warning).Failure
         : reported.Interruption is { } interruption ? EngineDownloadStop.Of(interruption).Failure
         : DownloadFailure.Interrupted;
 

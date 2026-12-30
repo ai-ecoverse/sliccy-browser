@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "start-page-steady-on-return",
+      "category": "fixed",
+      "message": "The Start Page no longer jumps on iPad when you come back to Crest after leaving with the keyboard open.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

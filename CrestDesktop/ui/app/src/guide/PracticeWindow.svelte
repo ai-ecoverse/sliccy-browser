@@ -199,19 +199,15 @@
                 </div>
                 <Sidebar
                     session={model.session}
-                    browsing={model.browsing}
                     {space}
                     spaces={[space]}
                     shownTabId={model.shownTabId}
                     shownTabs={model.shownTabs}
                     page={null}
                     pagesByTab={model.emptyPages}
-                    showsNavigation={false}
                     downloads={null}
-                    docked
                     windowSidebar={model.sidebar}
                     sidebarMenus={model.menus}
-                    onToggleDock={() => model.ignoreDockToggle()}
                     practice={model.practice}
                 />
             </div>
@@ -230,6 +226,7 @@
                             focusedTabId={model.shownTabId}
                             accent={PracticeWindowModel.coral}
                             interactive
+                            aimedSlot={model.sidebar.input?.drag.splitIndex ?? null}
                             onFocus={(tabId: string, byPointer: boolean) => model.focusColumn(tabId, byPointer)}
                         >
                             {#snippet renderCard(tabId: string)}

@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "windows-permission-questions-peek-quick-window",
+      "category": "fixed",
+      "message": "A site opened in a Peek or a Quick Window can ask for your location, camera, microphone or notifications. The question shows over the page instead of waiting until you open it as a tab.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "windows-quick-window-asks-itself",
+      "category": "fixed",
+      "message": "A message or sign-in a Quick Window's page asks for shows in that Quick Window, not in the browser window behind it.",
+      "platforms": ["windows"]
+    }
+  ]
+}

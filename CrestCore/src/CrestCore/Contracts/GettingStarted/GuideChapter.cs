@@ -1,9 +1,8 @@
 namespace CrestCore.Contracts;
 
-/// A chapter of the Getting Started guide, as the Mac's
-/// `BrowserGettingStartedChapter` orders them: its number, picker title,
-/// heading, introduction, whether it teaches lessons beside the practice
-/// window, whether its practice shows a Split View, and which chapter follows.
+/// A chapter of the Getting Started guide: its number, picker title, heading,
+/// introduction, whether it teaches lessons beside the practice window, whether
+/// its practice shows a Split View, and which chapter follows.
 /// A chapter travels as its index in `All`, so `All` is append-only.
 public sealed class GuideChapter {
     #region Static Variables
@@ -87,9 +86,6 @@ public sealed class GuideChapter {
 
     /// The chapter with spelling `name`, or null when none matches.
     public static GuideChapter? Named(string? name) => All.FirstOrDefault(chapter => chapter.Name == name);
-
-    /// The chapter that follows this one, or null on the last chapter.
-    public GuideChapter? Next() => Named(NextName);
 
     #endregion
 }

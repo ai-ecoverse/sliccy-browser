@@ -5,9 +5,11 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.PaletteFixtures;
+
 namespace CrestCore.Tests;
 
-public sealed partial class BrowserContractsTests {
+public sealed class PaletteProviderTriggerTests {
     #region Actions - Provider Triggers
 
     [Theory]

@@ -6,6 +6,10 @@ import SwiftUI
 /// forward, under a fine grain. Every choice in setup colors the room as
 /// well as the preview.
 struct BrowserSetupPaperRoom: View {
+    // MARK: - Static Variables
+
+    private static let rooms = CoreAnswerTable<SetupRoom>(capacity: 16)
+
     // MARK: - Variables
 
     /// The look the room takes its colors from, or nil before there is one.
@@ -17,12 +21,11 @@ struct BrowserSetupPaperRoom: View {
     // MARK: - Actions - Drawing
 
     var body: some View {
-        let ground = (colorScheme == .dark ? CrestBrandPalette.slateComponents : CrestBrandPalette.parchmentComponents)
-            .brandColor
-        let tones = BrowserSetupPaperRoomTones(look: look ?? SpaceHouse.crest.look, ground: ground)
+        let room = Self.rooms.answer(to: SetupRoom(look: look))
+        let tones = colorScheme == .dark ? room.overSlate : room.overParchment
         ZStack {
             Rectangle()
-                .fill(CrestColorFill(tones.colors, degrees: tones.degrees).style)
+                .fill(tones.style)
             CrestGrain(density: BrowserSetupPaperRoomMetrics.grainDensity)
                 .blendMode(.softLight)
                 .opacity(BrowserSetupPaperRoomMetrics.grain)
@@ -33,25 +36,13 @@ struct BrowserSetupPaperRoom: View {
     }
 }
 
-/// The colors the room wears, which change together as one value: the
-/// look's Background colors, each softened toward the ground, running the
-/// way the Background does.
-private struct BrowserSetupPaperRoomTones: Equatable {
-    let colors: [BrandColor]
-    let degrees: Double
-
-    init(look: SpaceBranding, ground: BrandColor) {
-        let background = look.backgroundFill
-        colors = background.colors.map {
-            CrestPerceptualColor.mix($0, ground, by: BrowserSetupPaperRoomMetrics.softening)
-        }
-        degrees = background.degrees
+extension SetupRoom: Hashable {
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(look)
     }
 }
 
 enum BrowserSetupPaperRoomMetrics {
-    /// How far the look's colors soften toward the ground.
-    static let softening = 0.35
     static let grain = 0.45
     /// The room's grain is sparser than a sidebar's, as it always drew it
     /// across a whole window.

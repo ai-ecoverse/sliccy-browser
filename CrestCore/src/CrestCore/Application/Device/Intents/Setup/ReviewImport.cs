@@ -23,7 +23,7 @@ public sealed record ReviewImport(ImportSource Source, IReadOnlyList<SpaceState>
     /// longer waits for changes nothing. Throws `Rejected` with `InvalidImport`
     /// for Spaces that repeat an identity or hold a split repair would
     /// rewrite, or `SpaceLimitReached` for more than a workspace holds.
-    internal override void Apply(Device device, DeviceTurn turn) => device.ReviseFlow(turn.Changes, (flow, session) => {
+    internal override void Apply(Device device, CoreTurn turn) => device.ReviseFlow(turn.Changes, (flow, session) => {
         if (flow.Phase != SetupPhase.Reading || flow.Source != Source) return flow;
         if (Spaces.Select(space => space.Id).Distinct().Count() != Spaces.Count)
             throw new Rejected(new InvalidImport(ImportFlaw.UnpairedChoices));

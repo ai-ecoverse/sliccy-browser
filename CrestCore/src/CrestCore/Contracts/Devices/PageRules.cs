@@ -5,12 +5,11 @@ internal sealed class PageRules {
     #region Variables
 
     /// Whether the platform translates whole pages through the system's own
-    /// translation, with rules for each language. The core's own rule, which
-    /// no platform reads.
+    /// translation, with rules for each language.
     internal bool SupportsTranslation { get; }
 
     /// Whether Crest checks spelling as a person types in pages, by their
-    /// choice. The core's own rule, which no platform reads.
+    /// choice.
     internal bool SupportsSpellChecking { get; }
 
     /// Whether leaving a tab can automatically float its video.
@@ -22,17 +21,8 @@ internal sealed class PageRules {
 
     /// Whether Feature Flags offers the WebKit performance settings (background
     /// tab activity and Allow 120 FPS) above the engine's flag list, as the Mac
-    /// does when WebKit is the default engine. The core's own rule, which no
-    /// platform reads.
+    /// does when WebKit is the default engine.
     internal bool SupportsPerformanceSettings { get; }
-
-    /// Whether every page starts at the zoom the person chose for this device,
-    /// as on the Mac and iPhone and iPad
-    /// (BrowserDefaultPageZoomSettingsSection.swift:24-43). Windows opens
-    /// pages at the engine's own zoom: neither its shell nor its interface
-    /// reads the default when a page opens. The core's own rule, which no
-    /// platform reads.
-    internal bool StartsAtDefaultZoom { get; }
 
     /// Whether Reader commands require affirmative document facts from the host.
     internal bool RequiresReaderFacts { get; }
@@ -64,7 +54,6 @@ internal sealed class PageRules {
         bool supportsAutomaticPictureInPicture,
         bool usesCustomPictureInPictureWindow,
         bool supportsPerformanceSettings,
-        bool startsAtDefaultZoom,
         bool requiresReaderFacts,
         bool tracksOfferedWindowHandoffs,
         bool requiresMainFrameForElementPicker,
@@ -76,7 +65,6 @@ internal sealed class PageRules {
         SupportsAutomaticPictureInPicture = supportsAutomaticPictureInPicture;
         UsesCustomPictureInPictureWindow = usesCustomPictureInPictureWindow;
         SupportsPerformanceSettings = supportsPerformanceSettings;
-        StartsAtDefaultZoom = startsAtDefaultZoom;
         RequiresReaderFacts = requiresReaderFacts;
         TracksOfferedWindowHandoffs = tracksOfferedWindowHandoffs;
         RequiresMainFrameForElementPicker = requiresMainFrameForElementPicker;

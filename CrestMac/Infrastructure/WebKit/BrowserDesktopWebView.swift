@@ -58,6 +58,17 @@ final class BrowserDesktopWebView: WKWebView {
     private var wheelGestureStart: TimeInterval?
     private var backSwipeIndicator: BackSwipeIndicator?
     private var restoreBackSwipeEdge: (() -> Void)?
+    /// Keeps the edits of a page in no window, such as a background tab a
+    /// DevTools client types in.
+    private lazy var windowlessUndoManager = UndoManager()
+
+    /// WebKit keeps a page's edits in the undo manager its view answers, which
+    /// is the window's, and takes them out as the view moves to another window
+    /// or out of one. Without a window there would be none, and Undo would do
+    /// nothing.
+    override var undoManager: UndoManager? {
+        window == nil ? windowlessUndoManager : super.undoManager
+    }
 
     private var webKitPageReference: OpaquePointer? {
         let selector = Self.pageReferenceSelector
@@ -232,13 +243,13 @@ final class BrowserDesktopWebView: WKWebView {
                 menuHost.contextMenuActions(linkURL: $0.linkURL, selectionText: $0.selectionText)
             } ?? [],
             host: menuHost, view: self
-        ).insert(into: menu, leading: newTab)
+        ).insert(into: menu, leading: newTab, opening: context?.linkURL)
         guard let context else { return }
         if context.isEditable, let paste = menu.webKitPasteItem {
             let item = NSMenuItem(
                 title: String(localized: "Paste and Match Style"), action: #selector(pasteAsPlainTextFromMenu(_:)),
                 keyEquivalent: "")
-            item.image = NSImage(systemSymbolName: "clipboard", accessibilityDescription: nil)
+            item.show(symbol: "clipboard")
             item.target = self
             item.isEnabled = paste.isEnabled
             menu.insertItem(item, at: menu.index(of: paste) + 1)

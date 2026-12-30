@@ -15,6 +15,7 @@ import {} from "../../ExtensionPages";
 import { ExtensionStore } from "../../ExtensionStore";
 import type { Session } from "../../Session";
 import { WindowNotices } from "../../WindowNotices";
+import { ExtensionPopupHold } from "./ExtensionPopupHold";
 
 // #region Types
 
@@ -154,7 +155,8 @@ export class ExtensionActions {
     public async run(action: ExtensionAction, pageId: string | null, bounds: DOMRect): Promise<void> {
         const shell = this.session.shell;
         if (!shell) return;
-        const result = await shell.runExtension(action.id, pageId, bounds, this.context.profileId).catch(() => null);
+        const popup = new ExtensionPopupHold(shell, action.id);
+        const result = await popup.run(pageId, bounds, this.context.profileId).catch(() => null);
         if (!result?.ran) this.needsPage();
     }
 

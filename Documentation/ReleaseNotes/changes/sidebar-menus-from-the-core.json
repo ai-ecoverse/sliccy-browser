@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-menus-from-the-core",
+      "category": "internal",
+      "message": "The menus of the empty sidebar, the Library button, Open In and Switch Space come from the shared core on Apple devices too.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

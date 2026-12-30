@@ -1,34 +1,17 @@
 using CrestCore.Application;
 using CrestCore.Contracts;
-using CrestCore.Domain;
 
 using Xunit;
+
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
 
 namespace CrestCore.Tests;
 
 /// A page's live state: what its engine shows reaches readers once per real
 /// change and once per drain, a failure stays until the page moves on, and a
 /// load the person asks for resolves by the core's address rules.
-public sealed partial class BrowserContractsTests {
-    /// A live page for the fixture tab of a saved session's first Space, on
-    /// the default engine of `PageHost`, reading the time from `clock` when given.
-    private static (CrestApp App, Engine Engine, RecordingEngine Binding, Guid Page, Guid Workspace, Guid Window, Guid Space, Guid Tab)
-        LivePage(IClock? clock = null) {
-        var fixture = SavedSession();
-        var session = fixture.Document["session"]!;
-        var (app, engine, binding, workspace, window) = PageHost(session, clock: clock);
-        var page = Guid.NewGuid();
-        app.Send(new OpenPage(page, workspace, fixture.Space, fixture.Tab, window));
-        app.Report(engine, new PageCreated(page));
-        app.Drain();
-        return (app, engine, binding, page, workspace, window, fixture.Space, fixture.Tab);
-    }
-
-    private static PageSnapshot Showing(string url, string title = "", bool isLoading = false) =>
-        PageSnapshot.Blank with { Url = url, Title = title, IsLoading = isLoading };
-
-    private static PageLiveState Live(IReadOnlyList<Change> changes) => Assert.IsType<PageChanged>(Assert.Single(changes)).Page.Live;
-
+public sealed class PageLiveStateTests {
     /// The core judges a page's security from the facts its engine reports,
     /// the same way for every engine: plain HTTP is insecure except on this
     /// device's own host, a secure connection is secure until what it carried,
@@ -54,6 +37,130 @@ public sealed partial class BrowserContractsTests {
         var facts = new PageSecurityFacts(cryptographic, judged, certificateError, warns, mixed, malicious, errorPage);
 
         Assert.Equal(PageSecurity.Named(expected), PageSecurity.Judging(facts, url));
+    }
+
+    /// The address names the document on screen until the next one commits. An
+    /// address the person or Crest asks for shows at once, as they spelled it;
+    /// where the page heads on its own, where a server sends it, and what an
+    /// engine names before it commits never do. A page another one opened for
+    /// an address names it until it shows a document.
+    [Fact]
+    public void AnAddressThePageChoosesShowsOnceItsDocumentDoes() {
+        var (app, engine, binding, page, workspace, window, space, _) = LivePage();
+        using var disposal = app;
+        const string current = "https://current.example/", next = "https://next.example/", other = "https://other.example/",
+            blank = "about:blank";
+        var secure = new PageSecurityFacts(CryptographicScheme: true, ConnectionJudged: true, CertificateError: false,
+            EngineWarns: false, PageMixedContent.None, MaliciousContent: false, ErrorPage: false);
+        PageSnapshot Heading(string from, string to) => Showing(from, isLoading: true) with { PendingUrl = to, Security = secure };
+        void Report(PageEvent report) => app.Report(engine, report);
+        void Begins(string url, string named) {
+            Report(new NavigationStarted(page, url, SameDocument: false));
+            Report(new PageStateChanged(page, Heading(named, url)));
+        }
+        void Commits(string url) {
+            Report(new NavigationCommitted(page, url, SameDocument: false));
+            Report(new PageStateChanged(page, Showing(url) with { Security = secure }));
+        }
+        void Shows(string? address, bool isSecure = true) {
+            var live = app.Pages.Known(page).Live;
+            Assert.Equal((address, isSecure), (live.Address, live.Security.IsSecure));
+        }
+        app.Send(new Navigate(page, current));
+        Commits(current);
+
+        // The page heads somewhere itself, and is sent on from there. Its
+        // document and what is known of its connection stay, whichever address
+        // its engine names meanwhile, until the new document commits.
+        Begins(next, named: current);
+        Shows(current);
+        Report(new PageStateChanged(page, Heading(from: other, to: other)));
+        Shows(current);
+        Report(new NavigationCommitted(page, current + "moved", SameDocument: true));
+        Shows(current + "moved");
+        Report(new NavigationCommitted(page, other, SameDocument: false));
+        Shows(other);
+        Commits(current);
+
+        // An address the person asks for shows at once, without the lock of
+        // the document it is about to replace, and stays while its server
+        // sends it elsewhere.
+        app.Send(new Navigate(page, next));
+        Shows(next, isSecure: false);
+        Begins(next, named: current);
+        Report(new PageStateChanged(page, Heading(from: other, to: other)));
+        Shows(next, isSecure: false);
+
+        // The page takes over with a navigation of its own.
+        Begins(other, named: current);
+        Shows(current);
+
+        // A load that became a download leaves the document, and the page
+        // heading there later is the page's own navigation.
+        app.Send(new Navigate(page, next));
+        Begins(next, named: current);
+        Commits(current);
+        app.Send(new Navigate(page, next));
+        Begins(next, named: current);
+        Report(new PageStateChanged(page, Showing(current) with { Security = secure }));
+        Begins(next, named: current);
+        Shows(current);
+
+        // Going back shows the entry the person goes to once its engine
+        // heads there.
+        var entries = new[] { new PageHistoryEntry(Guid.NewGuid(), next, "Next"), new PageHistoryEntry(Guid.NewGuid(), current, "Current") };
+        Commits(current);
+        Report(new PageHistoryReported(page, entries, 1));
+        app.Send(new StepHistory(page, -1));
+        Assert.Equal(new GoToHistoryEntry(page, entries[0].Id), binding.Commands[^1]);
+        Shows(current);
+        Begins(next, named: current);
+        Shows(next, isSecure: false);
+
+        // Going back again before it gets there goes one entry further, on an
+        // engine that shows the entry it left until then.
+        entries = [new PageHistoryEntry(Guid.NewGuid(), other, "Other"), .. entries];
+        Commits(current);
+        Report(new PageHistoryReported(page, entries, 2));
+        app.Send(new StepHistory(page, -1));
+        Begins(next, named: current);
+        app.Send(new StepHistory(page, -1));
+        Assert.Equal(new GoToHistoryEntry(page, entries[0].Id), binding.Commands[^1]);
+        Commits(other);
+        Report(new PageHistoryReported(page, entries, 0));
+        Commits(current);
+
+        // A tab the page opens for an address names it while its first load
+        // heads there, even when its engine names the empty document first.
+        // One opened empty never does, whatever its engine reports first. A
+        // move within the empty document shows it.
+        foreach (var (opened, reportsEmpty, moves, address) in ((string, bool, bool, string?)[])[
+            (next, false, false, next), (next, true, false, next), (next, true, true, blank + "#top"),
+            (blank, false, false, null), (blank, true, false, blank)]) {
+            app.Report(engine, new PageOffered(Guid.NewGuid(), app.Pages.Known(page).ProfileId, page, WindowId: null, SpaceId: null,
+                opened, Foreground: true));
+            var opener = page;
+            page = Assert.IsType<AdoptOfferedPage>(binding.Commands[^1]).PageId;
+            Report(new PageCreated(page));
+            if (reportsEmpty) Report(new PageStateChanged(page, Showing(blank)));
+            if (moves) Report(new NavigationCommitted(page, blank + "#top", SameDocument: true));
+            Report(new NavigationStarted(page, next, SameDocument: false));
+            Report(new PageStateChanged(page, PageSnapshot.Blank with { PendingUrl = next, IsLoading = true }));
+            Shows(address, isSecure: false);
+            page = opener;
+        }
+
+        // A Quick Window's page opens a page of its own, which Crest loads in
+        // its place: the page still chose it.
+        page = Guid.NewGuid();
+        app.Send(new OpenPage(page, workspace, space, null, window, TransientPresentation.QuickWindow));
+        app.Report(engine, new PageCreated(page));
+        Commits(current);
+        app.Report(engine, new PageOffered(Guid.NewGuid(), app.Pages.Known(page).ProfileId, page, WindowId: null, SpaceId: null, other,
+            Foreground: true));
+        Assert.Equal(new LoadPage(page, other), binding.Commands[^1]);
+        Begins(other, named: other);
+        Shows(current);
     }
 
     /// A site typed without a scheme that https can't reach loads over http,

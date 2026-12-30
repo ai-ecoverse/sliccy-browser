@@ -83,7 +83,24 @@ final class BrowserDownloadCenter: NSObject {
     }
 
     func item(_ itemID: UUID) -> DownloadState? {
-        items.first { $0.id == itemID }
+        row(itemID)?.download
+    }
+
+    /// The download `itemID` as its row shows it.
+    func row(_ itemID: UUID) -> DownloadRowPresentation? {
+        core.state.downloadRows.first { $0.download.id == itemID }
+    }
+
+    /// What the file of the download `itemID` is, or a plain document for a
+    /// download the core has no row of.
+    func fileKind(of itemID: UUID) -> DownloadFileKind {
+        row(itemID)?.fileKind ?? .document
+    }
+
+    /// What a file named `filename` is, for a download the core has not
+    /// recorded yet.
+    func fileKind(named filename: String) -> DownloadFileKind {
+        (try? core.query(FileKindOfName(filename: filename))) ?? .document
     }
 
     /// Sends one download intent. A refused intent changes nothing; the rule
@@ -146,30 +163,6 @@ final class BrowserDownloadCenter: NSObject {
         try? core.query(DownloadBadge(profileID: profileID))
     }
 
-    /// Cancels a live download. The core cancels one an engine runs on its
-    /// engine too.
-    func cancel(_ itemID: UUID) {
-        dataSaveAssignments.removeValue(forKey: itemID)
-        if item(itemID)?.phase.isLive == true { send(CancelDownload(downloadID: itemID, message: "Canceled.")) }
-    }
-
-    func pause(_ itemID: UUID) {
-        guard item(itemID)?.canPause == true else { return }
-        send(PauseDownload(downloadID: itemID))
-    }
-
-    func resume(_ itemID: UUID) {
-        guard item(itemID)?.canResume == true else { return }
-        send(ResumeDownload(downloadID: itemID))
-    }
-
-    /// Clears a record whose download ended. One an engine ran also leaves the
-    /// engine's own list.
-    func clear(_ itemID: UUID) {
-        guard item(itemID)?.phase.isLive != true, dataSaveAssignments[itemID] == nil else { return }
-        send(RemoveDownload(downloadID: itemID))
-    }
-
     /// Deletes the records of the Space `deletion` names. The core cancels and
     /// removes the downloads still running in each profile it erases; a
     /// profile a Space that stays browses with keeps its list.
@@ -184,21 +177,6 @@ final class BrowserDownloadCenter: NSObject {
         let assignment = BrowserSpaceRuntimeAssignment(spaceID: spaceID, profileID: profileID)
         dataSaveAssignments = dataSaveAssignments.filter { $0.value != assignment }
         send(RemoveProfileDownloads(profileID: profileID))
-    }
-
-    /// Retries a download the site's choices blocked, while its Space is
-    /// still there to hold it: the core has its engine replay it.
-    @discardableResult
-    func retryAutomaticDownload(
-        _ itemID: UUID,
-        matching assignment: BrowserSpaceRuntimeAssignment,
-        isAssignmentAvailable: @MainActor (BrowserSpaceRuntimeAssignment) -> Bool
-    ) -> Bool {
-        guard let item = item(itemID), item.profileID == assignment.profileID, item.phase.canRetry,
-            isAssignmentAvailable(assignment)
-        else { return false }
-        send(RestartDownload(downloadID: itemID))
-        return true
     }
 
     // MARK: - Actions - Native data saves
@@ -219,13 +197,13 @@ final class BrowserDownloadCenter: NSObject {
         let verdict = riskVerdict(suggestedFilename: suggestedFilename, mimeType: mimeType, isUserInitiated: true)
         let assessment = verdict.assessment
         let itemID = begin(profileID: assignment.profileID, filename: assessment.sanitizedFilename)
-        send(AssessDownloadRisk(downloadID: itemID, assessment: assessment))
+        send(AssessDownloadRisk(downloadID: itemID, assessment: assessment, sourceHost: originatingURL.host))
         dataSaveAssignments[itemID] = assignment
         if let feedbackSource {
             presentFeedback(
                 BrowserDownloadFeedbackEvent(
                     id: itemID, profileID: assignment.profileID, spaceID: assignment.spaceID,
-                    filename: assessment.sanitizedFilename, source: feedbackSource))
+                    fileKind: fileKind(of: itemID), source: feedbackSource))
         }
         await finishSavingData(
             data, itemID: itemID, verdict: verdict, originatingURL: originatingURL,
@@ -242,11 +220,11 @@ final class BrowserDownloadCenter: NSObject {
         spaceName: String
     ) async {
         defer { dataSaveAssignments.removeValue(forKey: itemID) }
-        guard dataSaveAssignments[itemID] == assignment else { return }
+        guard isSaving(itemID, for: assignment) else { return }
         let assessment = verdict.assessment
         if verdict.requiresConfirmation {
             let approved = await approveRiskyDownload(assessment, originatingURL, spaceName, assignment.profileID)
-            guard dataSaveAssignments[itemID] == assignment else { return }
+            guard isSaving(itemID, for: assignment) else { return }
             guard approved else {
                 send(
                     CancelDownload(
@@ -257,8 +235,14 @@ final class BrowserDownloadCenter: NSObject {
         let resolution = await resolveDownloadDestination(assessment.sanitizedFilename, assignment.spaceID, false)
         // Cancellation or removal of the owning Space can happen while a
         // native panel is open. A late response must never resurrect the save.
-        guard dataSaveAssignments[itemID] == assignment else { return }
+        guard isSaving(itemID, for: assignment) else { return }
         resolution.save(data, as: itemID, from: originatingURL, in: self)
+    }
+
+    /// Whether the save `itemID` still goes on for `assignment`: neither
+    /// canceled nor its Space deleted.
+    private func isSaving(_ itemID: UUID, for assignment: BrowserSpaceRuntimeAssignment) -> Bool {
+        dataSaveAssignments[itemID] == assignment && item(itemID)?.phase.isLive == true
     }
 
     /// Writes `data` to `destination` through Crest's staging folder, with
@@ -267,13 +251,7 @@ final class BrowserDownloadCenter: NSObject {
         _ data: Data, itemID: UUID, destination: URL, originatingURL: URL
     ) async throws {
         let fileManager = FileManager.default
-        let applicationSupport = try fileManager.url(
-            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-        let stagingDirectory =
-            applicationSupport
-            .appendingPathComponent(ProductIdentity.storageDirectoryName, isDirectory: true)
-            .appendingPathComponent("Download Staging", isDirectory: true)
-        try fileManager.createDirectory(at: stagingDirectory, withIntermediateDirectories: true)
+        let stagingDirectory = try BrowserDownloadTransfer.stagingDirectory
         try fileManager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
         let staging = BrowserDownloadTransfer.stagingURL(
             itemID: itemID, suggestedFilename: destination.lastPathComponent, directory: stagingDirectory)

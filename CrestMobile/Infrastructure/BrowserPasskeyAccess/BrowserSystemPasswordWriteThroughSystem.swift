@@ -40,7 +40,7 @@ enum BrowserSystemPasswordWriteThroughSystem {
         guard let anchor else {
             throw BrowserSystemPasswordWriteThroughError.missingPresentationAnchor
         }
-        guard #available(iOS 26.2, *),
+        guard #available(iOS 26.2, visionOS 26.2, *),
             let url = URL(string: candidate.origin.description),
             let scope = ASAutoFillURLScope(url: url)
         else {
@@ -59,7 +59,7 @@ enum BrowserSystemPasswordWriteThroughSystem {
     }
 
     private static var supportsSystemPasswordSaving: Bool {
-        if #available(iOS 26.2, *) {
+        if #available(iOS 26.2, visionOS 26.2, *) {
             true
         } else {
             false

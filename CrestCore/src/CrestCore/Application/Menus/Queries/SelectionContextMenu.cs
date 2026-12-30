@@ -3,13 +3,14 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// The menu of the tabs and folders the sidebar of the window `WindowId`
-/// picked in a Space (`TabIds`, `FolderIds`), as the Mac's
-/// `BrowserTabBatchMenu` lays it out: what the picks hold, then what moves,
+/// picked in a Space (`TabIds`, `FolderIds`): what the picks hold, then what moves,
 /// keeps, copies, archives or deletes them, each enabled only when the core
-/// would take it. Picks that hold a folder move whole, so their menu offers
-/// only where they go. A locked Space, or picks that are gone, answer no rows.
+/// would take it. A picked folder moves, archives and deletes whole, and every
+/// other row acts on the tabs inside it, so only a group, which holds tabs
+/// alone, is not offered to picks that hold one. A locked Space, or picks that
+/// are gone, answer no rows.
 public sealed record SelectionContextMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceId, IReadOnlyList<Guid> TabIds,
-    IReadOnlyList<Guid> FolderIds) : Query<MenuAnswer> {
+    IReadOnlyList<Guid> FolderIds, SidebarMenuSurface? Surface = null) : Query<MenuAnswer> {
     #region Static Variables
 
     private static readonly MenuIcon NoteIcon = new SymbolMenuIcon("checkmark.circle.fill");
@@ -19,12 +20,10 @@ public sealed record SelectionContextMenu(Guid WorkspaceId, Guid WindowId, Guid 
     #region Actions - Answering
 
     internal override MenuAnswer Answer(CrestApp app) {
-        if (SelectionMenuSubject.Of(app, WorkspaceId, WindowId, SpaceId, TabIds, FolderIds) is not { } subject) return new([]);
+        if (SelectionMenuSubject.Of(app, WorkspaceId, WindowId, SpaceId, TabIds, FolderIds, Surface) is not { } subject) return new([]);
         var space = subject.Scope.Space;
         var menu = new MenuBuilder();
-        menu.Add(subject.HoldsFolders
-                ? new MenuNoteRow(MenuLabel.ItemsSelected.WithCount(subject.Selected.Roots.Count), NoteIcon)
-                : new MenuNoteRow(MenuLabel.TabsSelected.WithCount(subject.Count), NoteIcon))
+        menu.Add(new MenuNoteRow(subject.Title, NoteIcon))
             .Separator()
             .Add(SelectionMenuAction.CopyLinks.Row(subject))
             .Separator()
@@ -49,13 +48,8 @@ public sealed record SelectionContextMenu(Guid WorkspaceId, Guid WindowId, Guid 
                 .Where(choice => !choice.Folder.IsGroup && !subject.Selection.FolderIds.Contains(choice.Folder.Id))
                 .Select(choice => SelectionToFolderChoice.Row(subject, choice.Folder, new MenuLiteralTitle(choice.PathTitle),
                     choice.Folder.MenuArtwork))));
-        if (!subject.HoldsFolders) {
-            menu.Submenu(MenuLabel.MoveToSpace, "square.grid.2x2", destinations => {
-                foreach (var run in subject.Scope.Destinations)
-                    destinations.Separator().Add(run.Select(destination => SelectionToSpaceChoice.Row(subject, destination)));
-            });
-        }
-        return menu.Add(SelectionMenuAction.CombineInSplitView.Row(subject))
+        return menu.Submenu(MenuLabel.MoveToSpace, "square.grid.2x2", spaces => SelectionToSpaceChoice.AddRows(spaces, subject))
+            .Add(SelectionMenuAction.CombineInSplitView.Row(subject))
             .Add(SelectionMenuAction.SeparateSplits.Row(subject))
             .Separator()
             .Add(SelectionMenuAction.KeepPagesLoaded.Row(subject))

@@ -17,6 +17,7 @@
 #include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/types/expected.h"
+#include "chrome/browser/infobars/confirm_infobar_creation_allowlist.h"
 #include "chrome/browser/infobars/confirm_infobar_creator.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/ui/crest/crest_chrome_hooks.h"
@@ -456,7 +457,8 @@ void TabSharingIndicator::Add(content::WebContents* contents, std::u16string mes
   }
   auto delegate = std::make_unique<SharingBar>(weak_factory_.GetWeakPtr(), std::move(message));
   const SharingBar* identity = delegate.get();
-  if (infobars::InfoBar* bar = manager->AddInfoBar(CreateConfirmInfoBar(std::move(delegate)))) {
+  if (infobars::InfoBar* bar = manager->AddInfoBar(CreateConfirmInfoBar(
+          ConfirmInfoBarCreationAllowlist::GetPassKeyForMigration(), std::move(delegate)))) {
     bars_.push_back(Shown{.delegate = identity, .bar = bar});
   }
 }

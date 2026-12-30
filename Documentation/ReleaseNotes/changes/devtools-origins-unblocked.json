@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "devtools-origins-unblocked",
+      "category": "fixed",
+      "message": "Websites allowed to use the DevTools port are no longer blocked by ad and tracker blocking, so an agent such as SLICC loads all of its own code and starts",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    }
+  ]
+}

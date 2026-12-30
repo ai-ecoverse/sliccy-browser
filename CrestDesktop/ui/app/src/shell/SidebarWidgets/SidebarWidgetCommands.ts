@@ -112,5 +112,20 @@ export class SidebarWidgetCommands implements SidebarWidgetActionVisitor<void> {
         this.updates.dismiss();
     }
 
+    // This updater asks no permission, installs as it downloads and lists no
+    // release of the website alone, so its cards never offer the rest.
+
+    public declineAutomaticChecks(): void {}
+
+    public checkAutomatically(): void {}
+
+    public viewRelease(): void {}
+
+    public cancelUpdate(): void {}
+
+    public restartToUpdate(): void {}
+
+    public retryInstallation(): void {}
+
     // #endregion
 }

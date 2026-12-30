@@ -19,9 +19,9 @@ struct BrowserLookAndFeelAddressPreview: View {
             field
                 .padding(CrestSpacing.medium)
                 .frame(maxWidth: .infinity)
-                .background { BrowserSpaceBannerBackground(branding: branding) }
+                .background { BrowserSpaceBannerBackground(look: look) }
                 .clipShape(.rect(cornerRadius: BrowserLookAndFeelPreviewMetrics.cardCornerRadius))
-                .environment(\.colorScheme, branding.colorScheme(over: colorScheme))
+                .environment(\.colorScheme, look.paint.colorScheme(over: colorScheme))
         } else {
             field
         }
@@ -42,7 +42,7 @@ struct BrowserLookAndFeelAddressPreview: View {
                 submit: {},
                 morphNamespace: namespace,
                 spaceID: space?.id ?? standInSpaceID,
-                branding: branding)
+                ownAccent: look.paint.primary)
         )
         .labelsHidden()
         .frame(maxWidth: BrowserChromeLayout.sidebarMaximumWidth)
@@ -52,7 +52,7 @@ struct BrowserLookAndFeelAddressPreview: View {
         .accessibilityValue(BrowserLookAndFeelPreviewMetrics.sampleAddress)
     }
 
-    private var branding: SpaceBranding {
-        space?.branding ?? SpaceHouse.crest.look
+    private var look: PaintedLook {
+        space?.look ?? SpaceHouse.crest.look.painted
     }
 }

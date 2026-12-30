@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "pinned-tab-selection-morph",
+      "category": "improved",
+      "message": "The sidebar highlight glides into the pin you select and expands back into a row when you return to a regular tab.",
+      "platforms": ["mac"]
+    }
+  ]
+}

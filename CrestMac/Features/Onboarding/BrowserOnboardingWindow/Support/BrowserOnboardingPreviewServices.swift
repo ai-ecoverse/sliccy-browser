@@ -23,10 +23,6 @@ struct BrowserOnboardingPreviewDataAccessProvider:
     ) {
         completion(nil)
     }
-
-    func hasSavedAccess(for application: ImportSource) -> Bool {
-        false
-    }
 }
 
 @MainActor

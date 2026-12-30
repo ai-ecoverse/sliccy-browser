@@ -8,7 +8,8 @@ namespace CrestCore.Contracts;
 /// The core gives the tab its identity and the address the page shows, and
 /// that window shows it and its Space. The tab takes the page itself when the
 /// page's engine can move it between windows and the page already lives in
-/// that Space; the core says which in `TransientPagePromoted`. Refused when
+/// that Space; the core says which in `TransientPagePromoted`. Either way the
+/// tab wears the icon the page already found from the start. Refused when
 /// the page was already kept or archived, when its own Space no longer keeps
 /// its profile, and when either Space is locked or being deleted.
 public sealed record PromoteTransientPage(Guid WorkspaceId, Guid WindowId, Guid PageId, Guid SpaceId, TabPlacement Placement)
@@ -29,11 +30,15 @@ public sealed record PromoteTransientPage(Guid WorkspaceId, Guid WindowId, Guid 
         var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId));
         var tab = BrowserTab.Restore(workspace.NewTab(turn.Ids.Next(), new TabContent(page.Address, View: null, page.Title),
             Placement, turn.Now));
+        var favicon = page.Icon is { } icon && page.Address is { } address
+            && new WebAddress(icon.Url).IsSamePage(new WebAddress(address)) && tab.WearPageIcon(icon.Url, icon.Accent)
+                ? new SessionFaviconUpdate(tab.Id, Adopts: true, page.Id)
+                : null;
         edited.InsertTab(tab, followUp.Window?.Tab(destination.Id) is { } shown ? edited.InsertionIndexAfter(shown) : null);
         followUp.ShowTab(destination.Id, tab.Id).ShowSpace(destination.Id);
         var adopts = page.MovesBetweenWindows && page.SpaceId == destination.Id && page.ProfileId == destination.ProfileId;
         return new(turn.Basis.Replacing(edited.Capture(destination)), SyncStaging.Creation, followUp,
-            new SessionTabEvents([], null, new SessionTransientPromotion(page.Id, tab.Id, adopts))
+            new SessionTabEvents([], favicon, new SessionTransientPromotion(page.Id, tab.Id, adopts))
                 .Opening(WindowId, destination.Id, tab.Id), Completes: page.Id);
     }
 

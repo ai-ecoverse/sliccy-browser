@@ -1,7 +1,10 @@
 <script lang="ts">
+    import { UtilitySurface } from "@crest/contracts";
+
     import { TabIcon } from "../shell/Sidebar";
     import SymbolIcon from "../SymbolIcon.svelte";
     import type { ArchiveRowModel } from "./ArchiveRowModel";
+    import LibraryBadge from "./Library/LibraryBadge.svelte";
 
     /**
      * One archived tab's row in the sidebar's Archive list, drawing the core's
@@ -10,9 +13,15 @@
     let { model }: { model: ArchiveRowModel } = $props();
 </script>
 
-<button class="utility-row" aria-label={model.row.accessibilityLabel} onclick={() => void model.restore()}>
-    <span class="utility-row-icon">
+<button
+    class="utility-row"
+    aria-label={model.accessibilityLabel}
+    oncontextmenu={(event) => model.menu(event)}
+    onclick={() => void model.restore()}
+>
+    <span class="utility-row-icon library-mark">
         <TabIcon session={model.session} tab={model.row.archivedTab.tab} pageId={null} />
+        <LibraryBadge surface={UtilitySurface.archive} paired={model.row.history} />
     </span>
     <span class="utility-row-text">
         <span class="utility-row-title">{model.row.title}</span>

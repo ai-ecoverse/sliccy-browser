@@ -23,6 +23,14 @@ extension BrowserPage {
 
     var geolocationCoordinator: BrowserGeolocationCoordinator? { webKitAdapter?.geolocationCoordinator }
 
+    /// Tells WebKit what the page keeps doing out of sight once it shows
+    /// `url`. WebKit reads this as the page joins the process that loads the
+    /// address, so telling it once the document is there comes too late.
+    func synchronizeBackgroundActivity(headingTo url: URL?) {
+        guard let preferences = webKitView?.configuration.preferences else { return }
+        BrowserWebKitFeatureFlagStore.active.applyBackgroundActivity(to: preferences, headingTo: url)
+    }
+
     /// Whether the page may fetch from any site for an allowed origin: never
     /// in a private window, nor in a locked Space.
     var mayReachAnySite: Bool {
@@ -34,6 +42,7 @@ extension BrowserPage {
     func refreshNetworkBridge() {
         guard let webView = webKitView else { return }
         webKitAdapter?.networkBridge?.refresh(in: webView)
+        webKitAdapter?.folderBridge?.refresh(in: webView)
     }
 
     func applyContentBlocking(
@@ -64,8 +73,11 @@ extension BrowserPage {
     ) {
         guard isCurrentNavigation(navigation), let reporter = webKitAdapter?.reporter else { return }
         activeNavigation = nil
-        // A load that ends here commits no entry to take the core's identity.
-        navigationHistory.expectEntry(nil)
+        // A load that ends here commits no entry to take the core's identity,
+        // which a load asked for since then may still be waiting for.
+        if webKitEnginePage?.engine.isSupersededStoppedNavigation(navigation) != true {
+            navigationHistory.expectEntry(nil)
+        }
         if let failure = PageFailure(
             error: error, replacedDocument: replacedDocument, fallbackURL: reporter.pendingURL ?? webKitView?.url)
         {
@@ -132,11 +144,7 @@ extension BrowserPage {
             downloadSourceStore.record(activation)
             return
         }
-        linkContextCapture.record(
-            body: scriptMessage.body,
-            documentURL: scriptMessage.frameInfo.request.url,
-            isMainFrame: scriptMessage.frameInfo.isMainFrame
-        )
+        linkContextCapture.record(body: scriptMessage.body)
     }
 }
 
@@ -148,6 +156,10 @@ extension BrowserPage: WebKitPageHosting {
     func prepareToLoad(_ url: URL) {
         appInitiatedURL = url
         prepareForNavigation(to: url)
+    }
+
+    func navigationRequested(to url: URL?) {
+        navigationReporter?.requested(url)
     }
 
     func mediaActivityMayHaveChanged() {

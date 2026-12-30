@@ -19,12 +19,8 @@ protocol BrowserSidebarDraggedItem: BrowserPlatformSidebarDraggedItem, Sendable 
     /// The pick that stands for the row in the window's selection.
     var firstSelectionID: BrowserSelectionItemID? { get }
 
-    /// Whether the lift's art takes the shape of where it would land.
-    var morphsIntoTarget: Bool { get }
-
-    /// Whether a collapsed folder's header lights up the way a row does when
-    /// this item would land inside it.
-    var showsFolderDropHighlight: Bool { get }
+    /// The row as the core carries it.
+    var carried: CarriedItem { get }
 
     /// Whether a folder's header wears an outline around the whole row when
     /// this item would land inside it.
@@ -43,15 +39,4 @@ protocol BrowserSidebarDraggedItem: BrowserPlatformSidebarDraggedItem, Sendable 
     func stands(
         in space: SpaceModel, section: BrowserSidebarReorderSection, parentItemID: BrowserSidebarReorderItemID?
     ) -> Bool
-
-    /// Whether `section` takes the row lifted on its own, without a selection.
-    func isAcceptedAlone(by section: BrowserSidebarReorderSection) -> Bool
-
-    /// Whether dropping the row, lifted on its own, on the open tab `tabID`
-    /// may make a folder around it.
-    func foldsAroundAlone(_ tabID: UUID) -> Bool
-
-    /// Whether the row, lifted on its own, may join the cards the content area
-    /// for `assignment` shows.
-    func joinsCardsAlone(shownIn assignment: BrowserSpaceRuntimeAssignment) -> Bool
 }

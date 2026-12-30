@@ -9,14 +9,16 @@ struct BrowserLibraryPage: Hashable, Identifiable, Sendable {
 
     /// Every Space as a card over the window, to arrange the Spaces and move
     /// what they hold between them. Its tile closes them again.
-    static let spaces = BrowserLibraryPage(name: "spaces", title: "Spaces", systemImage: "rectangle.split.3x1") {
-        browser in
+    static let spaces = BrowserLibraryPage(
+        name: "spaces", title: "Spaces", systemImage: "rectangle.split.3x1", command: .showSpaces
+    ) { browser in
         browser.presentSpaceManager(!browser.showsSpaceManager)
         return false
     }
     /// Settings, for Crest and for each Space, in its tab.
-    static let settings = BrowserLibraryPage(name: "settings", title: "Settings", systemImage: "gearshape") {
-        browser in
+    static let settings = BrowserLibraryPage(
+        name: "settings", title: "Settings", systemImage: "gearshape", fixedKeys: .settings
+    ) { browser in
         browser.openSettings() != nil
     }
 
@@ -26,6 +28,10 @@ struct BrowserLibraryPage: Hashable, Identifiable, Sendable {
     let name: String
     let title: LocalizedStringResource
     let systemImage: String
+    /// The command that opens the page too, or nil.
+    let command: BrowserCommand?
+    /// The platform's own keys that open the page too, or nil.
+    let fixedKeys: FixedShortcut?
     /// Opens the page in a window, answering whether the window now shows a
     /// tab of it.
     private let opening: @MainActor @Sendable (BrowserStore) -> Bool
@@ -36,11 +42,14 @@ struct BrowserLibraryPage: Hashable, Identifiable, Sendable {
 
     private init(
         name: String, title: LocalizedStringResource, systemImage: String,
+        command: BrowserCommand? = nil, fixedKeys: FixedShortcut? = nil,
         opening: @escaping @MainActor @Sendable (BrowserStore) -> Bool
     ) {
         self.name = name
         self.title = title
         self.systemImage = systemImage
+        self.command = command
+        self.fixedKeys = fixedKeys
         self.opening = opening
     }
 

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "vision-pro-settings-over-pale-spaces",
+      "category": "fixed",
+      "message": "On Apple Vision Pro, Settings stands on a dark background over a pale Space, so its white text stays readable.",
+      "platforms": ["ios"]
+    }
+  ]
+}

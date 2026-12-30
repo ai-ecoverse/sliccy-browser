@@ -5,16 +5,17 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// The questions a page asks the person: each waits until the person answers
 /// it, its engine withdraws it or its page goes; a site's permission request
 /// is answered from its Space's choices when they hold one; and a credential
 /// passes to the engine without being kept, published or saved.
-public sealed partial class BrowserContractsTests {
-    private static readonly ScriptDialogQuestion Confirmation =
-        new(JavaScriptDialogKind.Confirm, "Leave?", "", "https://example.com/");
-
+public sealed class PromptTests {
     [Fact]
     public void ScreenSharingGoesOnToTheSystemsPickerUnlessBlockedAndIsNeverAllowedAhead() {
         var (app, engine, binding, page, _, _, space, _) = LivePage();
@@ -37,6 +38,22 @@ public sealed partial class BrowserContractsTests {
         app.Report(engine, new PermissionRequested(second, page, sharing));
         Assert.Empty(app.Drain());
         Assert.Equal(new SettlePermission(second, Grants: false, Remembers: true), binding.Commands[^1]);
+    }
+
+    [Fact]
+    public void ASignInAskedForAfterItsLoadFailedStandsForThatFailure() {
+        var (app, engine, _, page, _, _, _, _) = LivePage();
+        using var disposal = app;
+        const string address = "https://intranet.example/reports";
+        app.Report(engine, new NavigationFailed(page, new(NavigationError.Unknown, address, ReplacedDocument: true, "net", -338)));
+        app.Drain();
+
+        app.Report(engine, new AuthenticationChallenged(Guid.NewGuid(), page,
+            new("https://intranet.example/", "intranet.example", 443, Realm: null, AuthenticationScheme.Basic, IsProxy: false,
+                PreviousFailures: 0)));
+        var live = Assert.Single(app.Drain().OfType<PageChanged>()).Page.Live;
+        Assert.Null(live.Failure);
+        Assert.Equal(address, live.PendingUrl);
     }
 
     [Theory]

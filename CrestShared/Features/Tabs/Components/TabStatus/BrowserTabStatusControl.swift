@@ -37,7 +37,7 @@ struct BrowserTabStatusControl<Label: View>: View {
             } label: {
                 label()
             }
-            .crestMenuActionLabelStyle()
+            .labelStyle(.titleAndIcon)
             .menuIndicator(.hidden)
             .menuStyle(.button)
             .accessibilityLabel(Text(mark.title))

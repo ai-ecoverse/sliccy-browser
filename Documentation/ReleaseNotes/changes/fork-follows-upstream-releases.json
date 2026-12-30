@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "fork-follows-upstream-releases",
+      "category": "internal",
+      "message": "The fork's Renovate configuration moved to the repository root, where the Mend app reads it for a fork, and a daily workflow opens the pull request that follows each new stable upstream Crest release."
+    }
+  ]
+}

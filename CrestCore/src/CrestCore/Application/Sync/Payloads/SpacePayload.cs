@@ -5,11 +5,11 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// A Space's synced value: its identity and own profile, how it looks and
-/// browses, who may open it and when someone last chose, whether it uses
-/// Crest Passwords once someone chose, its saved tabs' disclosure, the session
-/// it browses with as a Sub-Space or a primary once someone chose, its splits'
-/// metadata and its position among the Spaces. Where it keeps its passwords
-/// stays with each device.
+/// browses and when someone last chose its cleanup, who may open it and when
+/// someone last chose, whether it uses Crest Passwords once someone chose, its
+/// saved tabs' disclosure, the session it browses with as a Sub-Space or a
+/// primary once someone chose, its splits' metadata and its position among the
+/// Spaces. Where it keeps its passwords stays with each device.
 internal sealed partial record SpacePayload(
     Guid Id,
     Guid ProfileId,
@@ -28,6 +28,7 @@ internal sealed partial record SpacePayload(
     bool? SeparatesPinnedTabs,
     SyncTime? SeparatesPinnedTabsModifiedAt,
     SyncTime? ProtectionModifiedAt,
+    SyncTime? CurrentTabCleanupModifiedAt,
     bool IsSavedTabsExpanded,
     SyncTime? SavedTabsExpansionModifiedAt,
     IReadOnlyList<SplitGroupPayload>? SplitGroups,
@@ -42,7 +43,8 @@ internal sealed partial record SpacePayload(
         StoredSessionCodec.Key.AccessPolicy, StoredSessionCodec.Key.AccessPolicyModifiedAt, SyncPayload.Key.CredentialsEnabled,
         StoredSessionCodec.Key.CredentialsEnabledModifiedAt, StoredSessionCodec.Key.PrimarySpaceId, StoredSessionCodec.Key.SharedProfileId,
         StoredSessionCodec.Key.MembershipModifiedAt, StoredSessionCodec.Key.SeparatesPinnedTabs,
-        StoredSessionCodec.Key.SeparatesPinnedTabsModifiedAt, StoredSessionCodec.Key.ProtectionModifiedAt, StoredSessionCodec.Key.IsSavedTabsExpanded,
+        StoredSessionCodec.Key.SeparatesPinnedTabsModifiedAt, StoredSessionCodec.Key.ProtectionModifiedAt,
+        SyncPayload.Key.CurrentTabCleanupModifiedAt, StoredSessionCodec.Key.IsSavedTabsExpanded,
         StoredSessionCodec.Key.SavedTabsExpansionModifiedAt, StoredSessionCodec.Key.SplitGroups, SyncPayload.Key.OrderToken
     ];
 
@@ -57,6 +59,20 @@ internal sealed partial record SpacePayload(
     public override SyncRecordKind Kind => SyncRecordKind.Space;
 
     public override Guid SpaceId => Id;
+
+    #endregion
+
+    #region Actions - Upgrading
+
+    /// Gives each split `session` still holds in the Space what this record
+    /// holds of the fields added to splits since `version`.
+    public override SessionState Adopted(SessionState session, int version) {
+        if (SplitGroups is not { Count: > 0 } recorded || session.Space(SpaceId) is not { } space) return session;
+        var groups = recorded.ToDictionary(group => group.Id);
+        return session.Replacing(space with {
+            SplitGroups = [.. space.SplitGroups.Select(held => groups.TryGetValue(held.Id, out var group) ? group.Adopted(held, version) : held)]
+        });
+    }
 
     #endregion
 
@@ -95,6 +111,7 @@ internal sealed partial record SpacePayload(
             separatesPins,
             separatesPinsModifiedAt,
             value.OptionalTime(StoredSessionCodec.Key.ProtectionModifiedAt),
+            value.OptionalTime(Key.CurrentTabCleanupModifiedAt),
             value.OptionalFlag(StoredSessionCodec.Key.IsSavedTabsExpanded) ?? true,
             value.OptionalTime(StoredSessionCodec.Key.SavedTabsExpansionModifiedAt),
             value.OptionalArray(StoredSessionCodec.Key.SplitGroups) is { } groups ? SplitGroupPayload.Normalized(groups, value.Form) : null,
@@ -129,6 +146,7 @@ internal sealed partial record SpacePayload(
             Put(value, StoredSessionCodec.Key.SeparatesPinnedTabsModifiedAt, pinsModifiedAt, form);
         }
         Put(value, StoredSessionCodec.Key.ProtectionModifiedAt, ProtectionModifiedAt, form);
+        Put(value, Key.CurrentTabCleanupModifiedAt, CurrentTabCleanupModifiedAt, form);
         if (SplitGroups is { } groups)
             value[StoredSessionCodec.Key.SplitGroups] = new JsonArray([.. groups.Select(group => (JsonNode?)group.Encode(form))]);
         value[Key.OrderToken] = OrderToken;

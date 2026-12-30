@@ -36,11 +36,6 @@ interface ChromeLayoutSource {
     readonly spaces: readonly SpaceState[];
 }
 
-interface PageGlide {
-    readonly animation: Animation;
-    readonly curve: SpringCurve;
-}
-
 // #endregion
 
 /** The desktop window's page and sidebar geometry, as the Mac's BrowserWindowState keeps it. */
@@ -63,15 +58,16 @@ export class WindowChromeLayout {
     /** Whether the sidebar was docked when its presentation was last saved. */
     private presentedBefore: boolean;
 
-    private readonly pageGlides = new Map<HTMLElement, PageGlide>();
-
     /** The Space the window's pager is on its way to, whose look the window's chrome takes as a slide sets off. */
     private readonly heading = SpacePagerHeading.shared;
 
     /** The sidebar's morph between the dock, floating card and reveal edge. */
     public readonly sidebarMorph: WindowSidebar["morph"];
 
-    /** The sidebar reveal edge's portal target, above the page area. */
+    /**
+     * The sidebar reveal edge's portal target: a layer after the page area,
+     * since Chromium lays each box's drag area over those before it.
+     */
     public edgeHost = $state<HTMLDivElement | null>(null);
 
     /** The element that takes the Space's chrome look. */
@@ -85,11 +81,39 @@ export class WindowChromeLayout {
 
     private sidebarPlacement: SidebarPresentation;
     private hasSidebarReservation: boolean;
-    private fullscreenSidebar = $state(SidebarPresentation.collapsed);
+    /** Where the sidebar stands while it is tucked away: off its edge, or out over the page. */
+    private tuckedSidebar = $state(SidebarPresentation.collapsed);
 
-    /** The sidebar floats over the fullscreen page without changing its saved placement. */
+    private isPageOnly = $state(false);
+
+    /** Whether the sidebar was docked when the window began showing its page only, so it docks again when it ends. */
+    private pageOnlyDocksSidebar = false;
+
+    /**
+     * Whether the window shows its page only: the sidebar and every side and
+     * bar of the layout hide until the pointer reaches them.
+     */
+    public get showsPageOnly(): boolean {
+        return this.isPageOnly;
+    }
+
+    /** Whether the layout hides the sidebar until the pointer reaches its edge, as this window last followed it. */
+    private layoutHidesSidebar: boolean;
+
+    /** Whether the sidebar only comes out over the page, which has the full screen. */
+    private get tucksSidebar(): boolean {
+        return this.fullscreen.active;
+    }
+
+    /** Whether the sidebar is docked or on its way there, or would be were it not tucked away. */
+    private get docksSidebar(): boolean {
+        const { current } = this.sidebarMorph;
+        return this.tucksSidebar || !current ? this.sidebarPlacement.isDocked : current.docks;
+    }
+
+    /** The sidebar floats over the page while it is tucked away, without changing its saved placement. */
     public get sidebar(): SidebarPresentation {
-        return this.fullscreen.active ? this.fullscreenSidebar : this.sidebarPlacement;
+        return this.tucksSidebar ? this.tuckedSidebar : this.sidebarPlacement;
     }
 
     /** Whether the ordinary sidebar is available, including its fullscreen hover edge. */
@@ -99,7 +123,7 @@ export class WindowChromeLayout {
 
     /** Whether the page leaves room for the sidebar during the current phase. */
     public get sidebarReserved(): boolean {
-        return !this.fullscreen.active && this.hasSidebarReservation;
+        return !this.tucksSidebar && this.hasSidebarReservation;
     }
 
     /** The current sidebar width in pixels, including while resizing. */
@@ -120,27 +144,9 @@ export class WindowChromeLayout {
     /** The page card's corner follows the window's. */
     public readonly pageCorner: number;
 
-    /** Whether the address bar sits on the page cards. */
-    public readonly topAddress: boolean;
-
     /** The border and seam together, in pixels. */
     public get windowInset(): number {
         return this.appearance.windowBorderWidth + this.pageSeam;
-    }
-
-    /** The symbol on the leading card's sidebar toggle. */
-    public get dockSymbol(): string {
-        return this.appearance.sidebarOnRight ? "sidebar.right" : "sidebar.left";
-    }
-
-    /** The leading card's sidebar toggle label. */
-    public get dockLabel(): string {
-        return SidebarChromeLabel.dockSidebar.text;
-    }
-
-    /** The common address bar's accessibility label. */
-    public get addressBarLabel(): string | undefined {
-        return SettingsSection.addressBar.title ?? undefined;
     }
 
     /** The chosen accent, where the window's accent overrides its Space's color. */
@@ -173,7 +179,6 @@ export class WindowChromeLayout {
         );
         // BrowserChromeAppearance uses Crest's radius when the host has no window-corner measurement.
         this.pageCorner = $derived(this.appearance.isBorderless ? 0 : 13);
-        this.topAddress = $derived(this.appearance.addressBarPlacement.showsBarInPageCards);
         this.sidebarMorph = windowSidebar.morph;
         const layout = this;
         new ChromeLook(
@@ -195,8 +200,14 @@ export class WindowChromeLayout {
             presented: SidebarLayoutStore.shared.initialIsPresented(source.session.windowId),
             width: SidebarLayoutStore.shared.initialWidth(source.session.windowId),
         }));
-        this.sidebarPlacement = $state(restored.presented ? SidebarPresentation.docked : SidebarPresentation.collapsed);
-        this.hasSidebarReservation = $state(restored.presented);
+        // Until the core says which side is the sidebar's, one is hidden only where every side the layout opens is.
+        const sides = untrack(() => source.session.state.deviceLayout?.regions ?? []).filter(
+            (region) => region.edge.isSide && region.extent > 0,
+        );
+        this.layoutHidesSidebar = sides.length > 0 && sides.every((region) => region.autoHides);
+        const docks = restored.presented && !this.layoutHidesSidebar;
+        this.sidebarPlacement = $state(docks ? SidebarPresentation.docked : SidebarPresentation.collapsed);
+        this.hasSidebarReservation = $state(docks);
         this.sidebarWidth = $state(restored.width);
         this.committedWidth = restored.width;
         this.presentedBefore = restored.presented;
@@ -205,16 +216,7 @@ export class WindowChromeLayout {
             untrack(() => this.commitSidebarPresentation(presented));
         });
         $effect(() => {
-            if (!this.fullscreen.active) this.fullscreenSidebar = SidebarPresentation.collapsed;
-        });
-        $effect.pre(() => {
-            const topAddress = this.topAddress;
-            const root = this.windowRoot;
-            if (root) untrack(() => this.slidePageForBarChange(root, topAddress));
-        });
-        $effect(() => () => {
-            for (const { animation } of this.pageGlides.values()) animation.cancel();
-            this.pageGlides.clear();
+            if (!this.tucksSidebar) this.tuckedSidebar = SidebarPresentation.collapsed;
         });
     }
 
@@ -227,8 +229,8 @@ export class WindowChromeLayout {
      * the one the core shows, and the current frame and sidebar placement.
      */
     public windowClass(space: SpaceState): string {
-        const { shell, paints } = this.source.session;
-        return `browser-window main-chrome ${shell ? "with-title-bar" : ""} ${paints.toneOf(this.worn(space)).readsLight ? "reads-light" : "reads-dark"} sidebar-${this.sidebar.name}${this.cornerless ? " cornerless" : ""}`;
+        const { paints } = this.source.session;
+        return `browser-window main-chrome with-title-bar ${paints.toneOf(this.worn(space)).readsLight ? "reads-light" : "reads-dark"} sidebar-${this.sidebar.name}${this.cornerless ? " cornerless" : ""}`;
     }
 
     /** Takes the device's chosen accent, or, with no override, that of the Space the chrome wears over `space`. */
@@ -255,53 +257,6 @@ export class WindowChromeLayout {
         return this.heading.worn(space, this.source.spaces);
     }
 
-    /** Shows the dock toggle only on the leading card while the sidebar is away from its dock. */
-    public showsDockButton(leading: boolean): boolean {
-        return leading && !this.sidebar.isDocked;
-    }
-
-    /** Speaks the name of the split card whose address bar this is. */
-    public splitAddressLabel(tab: TabState | undefined): string {
-        return WindowChromeLayout.text.format(WindowChromeLabel.splitPageBar.text, [
-            tab?.displayTitle ?? PeekLabel.unnamedSource.text,
-        ]);
-    }
-
-    private slidePageForBarChange(root: HTMLElement, topAddress: boolean): void {
-        // BrowserRootDetailSurface lays the page out once, then makes up the difference with a layer offset.
-        const pages = [...root.querySelectorAll<HTMLElement>(".space-content-page > .page-columns")];
-        if (!pages.length) return;
-        const start = pages.map((page) => page.getBoundingClientRect().top);
-        const release = CardSnapHold.shared.take();
-        void tick().then(() => {
-            release();
-            if (this.topAddress !== topAddress || !root.isConnected) return;
-            pages.forEach((page, index) => {
-                const previous = this.pageGlides.get(page);
-                const elapsed = Number(previous?.animation.currentTime ?? 0);
-                const velocity =
-                    previous && elapsed < previous.curve.duration ? previous.curve.velocity(elapsed / 1000) : 0;
-                previous?.animation.cancel();
-                if (!page.isConnected || Timed.reducesMotion()) return;
-                const top = page.getBoundingClientRect().top;
-                const offset = (start[index] ?? top) - top;
-                if (Math.abs(offset) < 0.5 && !velocity) return;
-                const curve = SpringMotion.travel(tokens.chrome, -offset, velocity);
-                const frames = Array.from({ length: 41 }, (_, sample) => {
-                    const y = sample === 40 ? 0 : offset + curve.position((sample * curve.duration) / 40000);
-                    return { translate: `0px ${y}px` };
-                });
-                const animation = page.animate(frames, { duration: curve.duration });
-                const glide = { animation, curve };
-                this.pageGlides.set(page, glide);
-                const forget = (): void => {
-                    if (this.pageGlides.get(page) === glide) this.pageGlides.delete(page);
-                };
-                void animation.finished.then(forget, forget);
-            });
-        });
-    }
-
     // #endregion
 
     // #region Actions - Sidebar placement
@@ -311,10 +266,49 @@ export class WindowChromeLayout {
         this.sidebarMorph.current?.toggle();
     }
 
+    /**
+     * Shows the page only, hiding the sidebar and every side and bar until
+     * the pointer reaches it, or brings them back as they were, as the Mac's
+     * `BrowserChromeState.togglePageOnly` does.
+     */
+    public togglePageOnly(): void {
+        if (this.isPageOnly) {
+            this.isPageOnly = false;
+            if (this.pageOnlyDocksSidebar) this.dockSidebar(true);
+            this.pageOnlyDocksSidebar = false;
+            return;
+        }
+        this.pageOnlyDocksSidebar = this.docksSidebar;
+        this.isPageOnly = true;
+        this.dockSidebar(false);
+    }
+
+    /**
+     * Follows whether the layout hides the sidebar until the pointer reaches
+     * it. One it hides keeps out of the way as a hidden sidebar does, and
+     * docks again once the layout keeps it shown, as the Mac's shell has it.
+     */
+    public followSidebar(hides: boolean): void {
+        if (hides === this.layoutHidesSidebar) return;
+        this.layoutHidesSidebar = hides;
+        this.dockSidebar(!hides);
+    }
+
+    /** Docks the sidebar or puts it away: with its motion, or at once while it is tucked away and nothing shows of it. */
+    private dockSidebar(docks: boolean): void {
+        if (docks === this.docksSidebar) return;
+        if (this.tucksSidebar || !this.sidebarMorph.current) {
+            this.sidebarPlacement = docks ? SidebarPresentation.docked : SidebarPresentation.collapsed;
+            this.hasSidebarReservation = docks;
+            return;
+        }
+        this.toggleDock();
+    }
+
     /** Gives the sidebar the placement reached by its animation. */
     public showSidebar(next: SidebarPresentation): void {
-        if (this.fullscreen.active) {
-            this.fullscreenSidebar = next.isDocked ? SidebarPresentation.floating : next;
+        if (this.tucksSidebar) {
+            this.tuckedSidebar = next.isDocked ? SidebarPresentation.floating : next;
             return;
         }
         this.sidebarPlacement = next;
@@ -322,7 +316,7 @@ export class WindowChromeLayout {
 
     /** Gives the page its final viewport at the sidebar's handoff. */
     public reserveSidebar(reserves: boolean): void {
-        if (!this.fullscreen.active) this.hasSidebarReservation = reserves;
+        if (!this.tucksSidebar) this.hasSidebarReservation = reserves;
     }
 
     /** Updates the width while the resize handle moves. */

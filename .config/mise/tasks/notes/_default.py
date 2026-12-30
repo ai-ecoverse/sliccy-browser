@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+#MISE description="Validate the release notes: the working tree, or a pull request against `--pull-request BASE`"
+#MISE raw_args=true
+"""Validate Crest's release notes under Documentation/ReleaseNotes, and the
+rule that a pull request changing the apps adds them. release_note_catalog.py
+in .config/mise/lib says what they hold.
+
+    mise run notes                         check the notes in the working tree
+    mise run notes --pull-request BASE     check what HEAD changes since its merge base with BASE
+"""
+
+from __future__ import annotations
+
+import argparse
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
+from crest_version import VERSION_FILE_PATH, Version, VersionError  # noqa: E402
+from release_note_catalog import (  # noqa: E402
+    CATALOG_DIRECTORY,
+    FRAGMENT_DIRECTORY,
+    CatalogValidationError,
+    NotesFile,
+    documents_at,
+    documents_in,
+    file_at,
+    git,
+    notes_files,
+)
+
+
+NOTE_FREE_FOLDERS = ("Documentation/", "HelpCenter/", ".github/", ".agents/", ".claude/", ".config/mise/")
+# ADR 0006: scripts that build or publish the core and engine ship
+NOTED_FOLDERS = tuple(f".config/mise/{path}" for path in (
+    "tasks/build/", "tasks/engine/", "tasks/filter/", "tasks/package/", "tasks/publish/",
+    "tasks/catalog/ublock-resources.py", "lib/affected_prebuilts.py", "lib/chromium_",
+    "lib/content_filter", "lib/input_key.py", "lib/mac_core.py",
+))
+# The root npm manifests hold the fork CI pipeline's tooling; the apps never read them.
+NOTE_FREE_FILES = (VERSION_FILE_PATH, "LICENSE", "NOTICE", "package.json", "package-lock.json")
+
+
+def validate_working_tree(repository_root: pathlib.Path) -> list[NotesFile]:
+    files = notes_files(documents_in(repository_root / CATALOG_DIRECTORY))
+    version_file = repository_root / VERSION_FILE_PATH
+    if version_file.is_file():
+        anchor = Version.from_version_file(version_file.read_text(), VERSION_FILE_PATH)
+        for file in files:
+            if file.entries and file.named_version is not None and file.named_version > anchor:
+                raise CatalogValidationError(
+                    f"{CATALOG_DIRECTORY}/{file.path} adds entries to a version past {anchor}; "
+                    f"new entries go in {CATALOG_DIRECTORY}/{FRAGMENT_DIRECTORY}/<slug>.json"
+                )
+    return files
+
+
+def needs_note(path: str) -> bool:
+    if path in NOTE_FREE_FILES or path.endswith(".md"):
+        return False
+    if path.startswith(NOTED_FOLDERS):
+        return True
+    if path.startswith(NOTE_FREE_FOLDERS):
+        return False
+    return "/" in path or not path.startswith(".")
+
+
+def validate_pull_request(repository_root: pathlib.Path, base: str, head: str = "HEAD") -> tuple[str, ...]:
+    merge_base = git(repository_root, "merge-base", base, head)
+    if merge_base.returncode != 0:
+        raise CatalogValidationError(f"{head} shares no history with {base}")
+    merge_base_sha = merge_base.stdout.strip()
+    diff = git(repository_root, "diff", "--no-renames", "--name-only", merge_base_sha, head)
+    if diff.returncode != 0:
+        raise CatalogValidationError(f"cannot compare {head} with {base}: {diff.stderr.strip()}")
+    changed = diff.stdout.splitlines()
+
+    if VERSION_FILE_PATH in changed:
+        before = file_at(repository_root, f"{merge_base_sha}:{VERSION_FILE_PATH}")
+        after = file_at(repository_root, f"{head}:{VERSION_FILE_PATH}")
+        if before is None or after is None:
+            raise CatalogValidationError(f"pull requests keep {VERSION_FILE_PATH}")
+        try:
+            previous = Version.from_version_file(before, f"{base}:{VERSION_FILE_PATH}")
+            proposed = Version.from_version_file(after, f"{head}:{VERSION_FILE_PATH}")
+        except VersionError as error:
+            raise CatalogValidationError(str(error)) from error
+        if (proposed.major, proposed.minor) <= (previous.major, previous.minor):
+            raise CatalogValidationError(
+                f"{VERSION_FILE_PATH} changes only to open a new release line "
+                f"(mise run version set --release); versions come from git, so leave it at {previous}"
+            )
+
+    before_files = {file.path: file for file in notes_files(documents_at(repository_root, merge_base_sha))}
+    after_files = {file.path: file for file in notes_files(documents_at(repository_root, head))}
+
+    changed_entries: dict[str, None] = {}
+    for path, file in before_files.items():
+        later_entries = after_files[path].entries if path in after_files else ()
+        later = {entry.identifier: entry for entry in later_entries}
+        changed_entries.update(
+            (entry.identifier, None)
+            for entry in file.entries
+            if later.get(entry.identifier) != entry
+        )
+        # ADR 0006: channel publication cursors depend on entry order
+        existing = {entry.identifier for entry in file.entries}
+        kept = [entry.identifier for entry in file.entries if entry.identifier in later]
+        reordered = [entry.identifier for entry in later_entries if entry.identifier in existing]
+        changed_entries.update((now, None) for now, then in zip(reordered, kept) if now != then)
+    if changed_entries:
+        raise CatalogValidationError(
+            f"release-note entries on main never change, move or go away: {', '.join(changed_entries)}"
+        )
+
+    added: list[str] = []
+    misplaced: list[str] = []
+    for path, file in after_files.items():
+        earlier = {entry.identifier for entry in before_files[path].entries} if path in before_files else set()
+        new = [entry.identifier for entry in file.entries if entry.identifier not in earlier]
+        if file.is_fragment and path not in before_files:
+            added.extend(new)
+        else:
+            misplaced.extend(new)
+    if misplaced:
+        raise CatalogValidationError(
+            f"new entries go in a new fragment, {CATALOG_DIRECTORY}/{FRAGMENT_DIRECTORY}/<slug>.json, "
+            f"not in a version file or an existing fragment: {', '.join(misplaced)}"
+        )
+    noted = [path for path in changed if needs_note(path)]
+    if noted and not added:
+        raise CatalogValidationError(
+            f"this pull request changes the apps ({noted[0]}"
+            + (f" and {len(noted) - 1} more" if len(noted) > 1 else "")
+            + f"); add a fragment, {CATALOG_DIRECTORY}/{FRAGMENT_DIRECTORY}/<slug>.json, with its entries"
+        )
+    return tuple(added)
+
+
+def parse_arguments() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--repository-root", type=pathlib.Path, default=pathlib.Path.cwd())
+    parser.add_argument("--pull-request", metavar="BASE", help="check what HEAD changes since its merge base with BASE")
+    parser.add_argument("--head", default="HEAD", help="the pull request's commit (default HEAD)")
+    return parser.parse_args()
+
+
+def main() -> int:
+    arguments = parse_arguments()
+    try:
+        if arguments.pull_request:
+            added = validate_pull_request(arguments.repository_root, arguments.pull_request, arguments.head)
+            if added:
+                print(f"Validated the pull request's release notes: {', '.join(added)}")
+            else:
+                print("Validated the pull request: it changes neither the apps nor their release notes.")
+            return 0
+
+        files = validate_working_tree(arguments.repository_root)
+        fragments = [file for file in files if file.is_fragment]
+        entries = sum(len(file.entries) for file in files)
+        print(
+            f"Validated {entries} release-note entries "
+            f"in {len(files) - len(fragments)} version files and {len(fragments)} fragments."
+        )
+        return 0
+    except (CatalogValidationError, VersionError, OSError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

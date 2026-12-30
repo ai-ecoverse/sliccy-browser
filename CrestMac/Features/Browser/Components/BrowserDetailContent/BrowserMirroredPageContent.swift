@@ -15,7 +15,7 @@ struct BrowserMirroredPageContent: View {
             }
             // The most see-through of Crest's surface materials, whatever the
             // device's choice, so the page under it still shows as the page.
-            Rectangle().fill(CrestSurfaceMaterial.ultraThin.material)
+            Rectangle().fill(SurfaceMaterial.ultraThin.material)
             Button {
                 pages.claimPresentedPage(for: tabID)
             } label: {

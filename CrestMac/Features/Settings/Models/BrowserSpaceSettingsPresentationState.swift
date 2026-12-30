@@ -22,13 +22,7 @@ final class BrowserSpaceSettingsPresentationState {
     private(set) var searchText: String?
     private(set) var revision = 0
 
-    var requestedSpaceID: UUID? { requestedAssignment?.spaceID }
-
     // MARK: - Actions - Presenting
-
-    func present(assignment: BrowserSpaceRuntimeAssignment) {
-        present(BrowserSettingsSpaceRequest(tab: .appearance), assignment: assignment)
-    }
 
     /// Presents `destination`. A destination whose subject belongs to one
     /// Space opens that Space's page.

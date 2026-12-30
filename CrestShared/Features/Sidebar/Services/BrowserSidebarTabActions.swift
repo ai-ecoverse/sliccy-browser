@@ -36,7 +36,7 @@ struct BrowserSidebarTabActions {
         @MainActor (
             UUID,
             BrowserSpaceRuntimeAssignment
-        ) async -> (data: Data, iconAccent: BrowserTabIconAccent?)?
+        ) async -> (data: Data, iconAccent: TabIconAccent?)?
 
     init(
         assignment: BrowserSpaceRuntimeAssignment,
@@ -48,7 +48,7 @@ struct BrowserSidebarTabActions {
             @escaping @MainActor (
                 UUID,
                 BrowserSpaceRuntimeAssignment
-            ) async -> (data: Data, iconAccent: BrowserTabIconAccent?)?
+            ) async -> (data: Data, iconAccent: TabIconAccent?)?
     ) {
         self.assignment = assignment
         self.browser = browser
@@ -82,12 +82,7 @@ struct BrowserSidebarTabActions {
     /// and the tab the window shows there when `keepingShownTab`.
     @discardableResult
     func clearCurrentTabs(keepingShownTab: Bool) -> Bool {
-        guard
-            actingSpace != nil,
-            browser.clearCurrentTabs(matching: assignment, keepingShownTab: keepingShownTab)
-        else { return false }
-        syncPagesAfterMutation()
-        return true
+        actingSpace != nil && browser.clearCurrentTabs(matching: assignment, keepingShownTab: keepingShownTab)
     }
 
     /// Whether Tidy is ready and the Space is the one shown, unlocked, with
@@ -125,21 +120,6 @@ struct BrowserSidebarTabActions {
         guard tidying.isReady, tidying.generation == generation, !unchanged.isEmpty else { return }
         try browser.tidySessionTabs(into: unchanged, in: assignment.spaceID)
         syncPagesAfterMutation()
-    }
-
-    /// Whether the Space is the one shown, unlocked, and has a folder open to
-    /// collapse.
-    var canCollapseAllFolders: Bool {
-        actingSpace != nil
-            && browser.allows(.collapseAllFolders)
-    }
-
-    /// Collapses every open folder of the Space, however deep, leaving its
-    /// tabs be.
-    @discardableResult
-    func collapseAllFolders() -> Bool {
-        actingSpace != nil
-            && browser.collapseAllFolders(matching: assignment)
     }
 
     /// Routes an empty-background gesture through the host's existing New Tab

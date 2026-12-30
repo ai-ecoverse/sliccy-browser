@@ -21,6 +21,9 @@ internal sealed class TabMenuSubject {
     /// moves left or right.
     internal InterfaceLayoutDirection LayoutDirection { get; }
 
+    /// What the surface that shows the menu can do for its rows.
+    internal SidebarMenuSurface Surface { get; private init; } = SidebarMenuSurface.Full;
+
     internal Guid WorkspaceId => Scope.WorkspaceId;
 
     internal Guid SpaceId => Scope.Space.Id;
@@ -40,6 +43,11 @@ internal sealed class TabMenuSubject {
     /// The members of the split the sidebar draws the tab in, in order, or
     /// none when it draws the tab on its own.
     internal IReadOnlyList<Guid> SplitMembers => Scope.Space.SplitRowContaining(Tab.Id)?.Members ?? [];
+
+    /// Whether another tab may be pinned beside those of the Space, in the
+    /// window that asked.
+    internal bool HasRoomToPin =>
+        Scope.App.Device.RoomForPins(WorkspaceId, WindowId, Scope.Space.Tabs.Count(tab => tab.IsPinned)).Holds(1);
 
     /// The tab as a selection of itself, as the intents that act on picks
     /// take it.
@@ -66,10 +74,11 @@ internal sealed class TabMenuSubject {
     /// `windowId` shows it, or null when the window, Space or tab is gone or
     /// the Space is locked.
     internal static TabMenuSubject? Of(CrestApp app, Guid workspaceId, Guid? windowId, Guid spaceId, Guid tabId,
-        InterfaceLayoutDirection layoutDirection, bool isNativeResident = false) {
+        InterfaceLayoutDirection layoutDirection, bool isNativeResident = false,
+        SidebarMenuSurface? surface = null) {
         if (windowId is not { } window || MenuSpace.Unlocked(app, workspaceId, window, spaceId) is not { } scope) return null;
         return scope.Space.Tabs.FirstOrDefault(tab => tab.Id == tabId) is { } found
-            ? new(scope, found, window, layoutDirection, isNativeResident)
+            ? new(scope, found, window, layoutDirection, isNativeResident) { Surface = surface ?? SidebarMenuSurface.Full }
             : null;
     }
 

@@ -44,7 +44,7 @@
         aria-current={open ? "step" : undefined}
         data-testid="setup-step-{chip.step.name}"
         disabled={model.holdsWalk}
-        style:--chip-color="rgb({paper})"
+        style:--chip-color={paper}
         style:--chip-tilt="{tilt}deg"
         style:--chip-feedback={feedback.transition("transform")}
         style:--chip-background={spring.transition("background-color")}

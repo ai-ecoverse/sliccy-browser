@@ -69,6 +69,9 @@ public sealed class DesignBrandPalette {
     /// The color's 8-bit sRGB channels.
     public DesignRgb Color { get; }
 
+    /// The color as a Space's look and a Settings tile hold one.
+    internal BrandColor Brand => Color.Brand;
+
     #endregion
 
     #region Constructors

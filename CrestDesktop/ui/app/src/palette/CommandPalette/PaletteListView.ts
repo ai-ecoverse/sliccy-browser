@@ -90,7 +90,7 @@ export class PaletteListView {
         return this.model.rows.indexOf(row);
     }
 
-    /** Scrolls only for keyboard movement. */
+    /** Scrolls `element` no further than the selected row needs. */
     public scroll(element: HTMLDivElement | undefined): void {
         const selected = this.activeOption;
         if (selected) element?.ownerDocument.getElementById(selected)?.scrollIntoView({ block: "nearest" });

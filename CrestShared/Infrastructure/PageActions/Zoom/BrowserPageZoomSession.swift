@@ -90,6 +90,20 @@ final class BrowserPageZoomSession {
         return factor != previous
     }
 
+    /// Whether `zoom` is the device's default.
+    func isDefault(_ zoom: CGFloat) -> Bool {
+        zoom.matchesPageZoom(defaultZoom)
+    }
+
+    /// Shows the page at `zoom`, which a command chose. The core already keeps
+    /// it for a site, which this page follows.
+    func showChosen(_ zoom: CGFloat) {
+        guard preference.host == nil else { return }
+        unsavedZoom = isDefault(zoom) ? nil : zoom
+        unsavedZoomURL = url
+        show(zoom)
+    }
+
     /// Returns the page, and its site in the page's profile, to the device's
     /// default zoom. Says whether the page's zoom changed.
     @discardableResult

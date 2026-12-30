@@ -31,6 +31,14 @@ final class CorePage {
     /// The core's model of the page, until the page is gone.
     var state: PageStateModel? { core?.state.pages[id] }
 
+    /// Whether the page can ask the person something: not once it's released,
+    /// and as the core published its Space.
+    var canAskQuestions: Bool {
+        guard !isReleased else { return false }
+        guard let core, let state else { return true }
+        return core.state.space(state.spaceID, in: state.workspaceID)?.isLocked != true
+    }
+
     /// What the page shows now as the core holds it: its engine's latest
     /// report and why its latest navigation failed. Blank until the core
     /// holds the page.
@@ -76,7 +84,7 @@ final class CorePage {
     /// Calls `handler` with each site zoom a profile keeps that changed, for
     /// as long as `owner` lives.
     func followSiteZoom(_ owner: AnyObject, _ handler: @escaping @MainActor (SiteZoomChanged) -> Void) {
-        core?.followSiteZoom(owner, handler)
+        core?.follow(SiteZoomChanged.self, owner: owner, handler)
     }
 
     // MARK: - Actions - Engines
@@ -196,6 +204,13 @@ final class CorePage {
         _ = try? core?.send(DiscardStagedLink(sourcePageID: id, stagedLinkID: link.linkID))
     }
 
+    /// Tells the core the person picked the row of the engine's menu that opens
+    /// the link to `url` in a new tab, so the tab the engine opens for it goes
+    /// where links open even when the engine doesn't name this page for it.
+    func pickMenuLink(_ url: URL) {
+        _ = try? core?.send(PickMenuLink(pageID: id, url: url.absoluteString))
+    }
+
     /// How this page's still-waiting question is presented.
     func promptSurface(for promptID: UUID) -> PromptSurface? {
         guard !isReleased else { return nil }
@@ -238,14 +253,6 @@ final class CorePage {
         _ = try? core.send(StepHistory(pageID: id, offset: offset))
     }
 
-    /// Moves the page to the history entry `entryID` names, as a menu offered it.
-    func showHistoryEntry(_ entryID: UUID) {
-        guard !isReleased, let core else { return }
-        let interval = Self.historySignposter.beginInterval("Show History Entry")
-        defer { Self.historySignposter.endInterval("Show History Entry", interval) }
-        _ = try? core.send(ShowHistoryEntry(pageID: id, entryID: entryID))
-    }
-
     // MARK: - Actions - Engines
 
     /// The engines this device registered, as the core last published them,
@@ -283,6 +290,11 @@ final class CorePage {
     func returnPictureInPictureToSource() {
         guard !isReleased, let core else { return }
         _ = try? core.send(FocusPictureInPictureSource(pageID: id))
+    }
+
+    func hidePictureInPicture() {
+        guard !isReleased, let core else { return }
+        _ = try? core.send(HidePictureInPicture(pageID: id))
     }
 
     // MARK: - Actions - Reports

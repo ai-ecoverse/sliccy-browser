@@ -77,7 +77,9 @@ final class BrowserCoreSessionAuthorityTests: XCTestCase {
         let store = harness.store
         let window = store.makeWindowStore(BrowserWindowOpening(saved: true))
         await store.flushPendingSyncPersistence()
+        // The cloud's word for an upload waits for a later save, which this flush is too.
         try harness.acknowledgePendingUploads()
+        await store.flushPendingSyncPersistence()
         XCTAssertEqual(try harness.stored().journal?.pending.isEmpty, true)
         XCTAssertEqual(try harness.storedShownSpace(of: window.windowID), window.selectedSpaceID)
 

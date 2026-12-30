@@ -206,8 +206,8 @@
 +#include "content/browser/renderer_host/render_frame_host_delegate.h"
  #include "content/browser/renderer_host/render_frame_host_impl.h"
  #include "content/browser/renderer_host/render_process_host_impl.h"
- #include "content/browser/renderer_host/render_widget_host_delegate.h"
-@@ -159,6 +160,16 @@
+ #include "content/browser/renderer_host/render_view_host_impl.h"
+@@ -176,6 +177,16 @@
  }
 
  gfx::Size RenderWidgetHostViewBase::GetRequestedRendererSizeDevicePx() {

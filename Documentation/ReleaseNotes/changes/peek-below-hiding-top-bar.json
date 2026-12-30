@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "peek-below-hiding-top-bar",
+      "category": "fixed",
+      "message": "A top bar that hides no longer covers a Peek's buttons when it comes out.",
+      "platforms": [
+        "windows",
+        "linux"
+      ]
+    }
+  ]
+}

@@ -3,12 +3,13 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// The context menu of a download's row in the Downloads list of the Space
-/// `SpaceId`, offering what the row's own controls offer, in the order the
-/// Mac's `BrowserUtilityDownloadRow` lays them out: where a finished file can
+/// `SpaceId`, offering what the row's own controls offer, in this order: where a finished file can
 /// go on this platform, then pause or recovery and the phase's own action,
-/// then removing the record. A locked Space, or a download that is gone or
+/// then narrowing the Library's section `Surface` to the website it came from,
+/// where it is listed in one, then removing the record. A locked Space, or a download that is gone or
 /// another profile's, answers no rows.
-public sealed record DownloadRowMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid DownloadId) : Query<MenuAnswer> {
+public sealed record DownloadRowMenu(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid DownloadId,
+    UtilitySurface? Surface = null) : Query<MenuAnswer> {
     #region Actions - Answering
 
     internal override MenuAnswer Answer(CrestApp app) {
@@ -19,6 +20,8 @@ public sealed record DownloadRowMenu(Guid WorkspaceId, Guid WindowId, Guid Space
             .Add(destinations.Select(destination => destination.Row(subject)))
             .Separator()
             .Add(actions.Where(action => !action.IsDestructive).Select(action => action.Row(subject)))
+            .Separator()
+            .Add(Surface is null ? [] : FilterLibraryWebsite.Rows(subject.Scope, Surface, subject.Download.SourceHost))
             .Separator()
             .Add(actions.Where(action => action.IsDestructive).Select(action => action.Row(subject)))
             .Build();

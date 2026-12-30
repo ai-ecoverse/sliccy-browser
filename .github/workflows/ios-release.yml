@@ -99,7 +99,7 @@ jobs:
             build_number="$CALLED_BUILD"
             upload=true
           else
-            marketing_version="$(python3 Scripts/crest_version.py)"
+            marketing_version="$(python3 .config/mise/tasks/version/_default.py)"
             upload="$REQUESTED_UPLOAD"
           fi
           # TestFlight already holds this commit, so send that build on.
@@ -125,7 +125,7 @@ jobs:
               # push reads it again. The same commit gets back any number it
               # already reserved.
               for attempt in 1 2 3; do
-                if build_number="$(python3 Scripts/next-release-build-number.py --git-ref FETCH_HEAD \
+                if build_number="$(python3 .config/mise/tasks/release/build-number.py --git-ref FETCH_HEAD \
                     --minimum "$minimum" --reserve-for "testflight-${source_sha}-{build}" --releases "$releases")"; then
                   break
                 fi
@@ -134,7 +134,7 @@ jobs:
                 git fetch origin updates
               done
             else
-              build_number="$(python3 Scripts/next-release-build-number.py --git-ref FETCH_HEAD --minimum "$minimum")"
+              build_number="$(python3 .config/mise/tasks/release/build-number.py --git-ref FETCH_HEAD --minimum "$minimum")"
             fi
           fi
 
@@ -157,6 +157,7 @@ jobs:
     timeout-minutes: 75
     environment: app-store
     env:
+      CREST_CONTENT_FILTER_ATTESTATION: require
       RELEASE_BUILD_NUMBER: ${{ needs.identity.outputs.build_number }}
       RELEASE_MARKETING_VERSION: ${{ needs.identity.outputs.marketing_version }}
     steps:
@@ -192,6 +193,15 @@ jobs:
           echo "Building with Xcode $version ($build) at $developer_directory" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: ./.github/actions/prepare-apple-build
+
+      # The archive's core links the content filter only once its attestation
+      # checks, which needs a token; fetching it here keeps the token out of
+      # the step that holds the signing secrets.
+      - name: Fetch the attested content filter
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: mise run --skip-tools filter:fetch --runtime ios-arm64 >/dev/null
 
       - name: Archive and export for App Store Connect
         shell: zsh {0}
@@ -371,7 +381,7 @@ jobs:
           (umask 077 && printf '%s' "$TESTFLIGHT_API_PRIVATE_KEY_BASE64" | base64 --decode > "$TESTFLIGHT_API_KEY_PATH")
 
           # A rerun after a finished upload finds the build already there.
-          state="$(python3 Scripts/testflight.py state \
+          state="$(mise run --quiet --skip-tools release:testflight state \
             --version "$RELEASE_MARKETING_VERSION" --build "$RELEASE_BUILD_NUMBER")"
           if [[ "$state" != missing ]]; then
             echo "App Store Connect already has $RELEASE_MARKETING_VERSION ($RELEASE_BUILD_NUMBER): $state." \
@@ -456,7 +466,7 @@ jobs:
             notes="$RUNNER_TEMP/crest-what-to-test.txt"
             # Notes that can't be read leave What to Test empty rather than
             # hold the build back from its testers.
-            if python3 Scripts/testflight.py notes --version "$RELEASE_MARKETING_VERSION" "${since[@]}" > "$notes"; then
+            if python3 .config/mise/tasks/release/testflight.py notes --version "$RELEASE_MARKETING_VERSION" "${since[@]}" > "$notes"; then
               what_to_test=(--what-to-test "$notes")
               { printf 'What to Test for %s (%s):\n\n```\n' "$RELEASE_MARKETING_VERSION" "$RELEASE_BUILD_NUMBER"
                 cat "$notes"; printf '```\n'; } >> "$GITHUB_STEP_SUMMARY"
@@ -467,7 +477,7 @@ jobs:
 
           groups=()
           if [[ "$EXTERNAL" == true ]]; then groups+=(--group "$EXTERNAL_GROUP"); fi
-          python3 Scripts/testflight.py distribute \
+          python3 .config/mise/tasks/release/testflight.py distribute \
             --version "$RELEASE_MARKETING_VERSION" --build "$RELEASE_BUILD_NUMBER" "${groups[@]}" "${what_to_test[@]}"
 
       - name: Record the TestFlight build
@@ -503,7 +513,7 @@ jobs:
           publish() {
             retry_github git -C "$updates" fetch --depth=1 origin updates || return 1
             git -C "$updates" checkout -B updates FETCH_HEAD || return 1
-            changed="$(python3 Scripts/testflight.py record "$updates/$TESTFLIGHT_RECORD" --commit "$SOURCE_SHA" \
+            changed="$(python3 .config/mise/tasks/release/testflight.py record "$updates/$TESTFLIGHT_RECORD" --commit "$SOURCE_SHA" \
               --version "$RELEASE_MARKETING_VERSION" --build "$RELEASE_BUILD_NUMBER")" || return 1
             if [[ "$changed" != changed ]]; then return 0; fi
             git -C "$updates" add "$TESTFLIGHT_RECORD" || return 1

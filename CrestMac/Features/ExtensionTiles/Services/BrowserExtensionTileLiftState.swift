@@ -7,9 +7,8 @@ import Observation
 ///
 /// One per window, owned by the window's root model as a Split View carry is,
 /// so the preview the window draws can outlive the tile it came from. The
-/// state answers what is carried and never where it may go: the strip
-/// resolves the slot from the pointer, works out where that slot is, and
-/// hands both in.
+/// strip measures its slots and hands them in, and the core answers which one
+/// the tile would land in.
 ///
 /// A release lands the preview on the slot the gap held, then fades it as the
 /// tile shows there again, as a sidebar row's lift does. The strip shows the
@@ -35,15 +34,21 @@ final class BrowserExtensionTileLiftState {
         let grabOffset: CGSize
         /// The strip's tiles as the lift began, in order.
         let order: [String]
-        /// The slot among the strip's tiles the gap holds open.
+        /// The slot among the strip's tiles the gap holds open, as the core
+        /// last answered it.
         var gapIndex: Int
         /// Where the tile lands, once it was let go.
         var landing: Landing?
 
+        /// Where the pointer took hold of the tile, from its middle.
+        var grabFromMiddle: CGSize {
+            CGSize(width: grabOffset.width - originFrame.width / 2, height: grabOffset.height - originFrame.height / 2)
+        }
+
         /// The tiles in the order letting go now leaves them.
         var droppedOrder: [String] {
             var order = order.filter { $0 != extensionID }
-            order.insert(extensionID, at: min(max(gapIndex, 0), order.count))
+            order.insert(extensionID, at: gapIndex)
             return order
         }
 
@@ -63,8 +68,6 @@ final class BrowserExtensionTileLiftState {
 
     // MARK: - Static Variables
 
-    /// How long a tile ignores its own click once it was let go.
-    static let activationSuppression: Duration = .milliseconds(250)
     /// How long the preview fades once the tile shows again.
     static let revealDuration: TimeInterval = 0.10
     /// How long the strips wait for the engine to report the order a release
@@ -80,9 +83,9 @@ final class BrowserExtensionTileLiftState {
     /// The profile whose strips show the order a release made, and that order,
     /// until the engine reports it.
     private(set) var pendingOrder: (profileID: UUID, order: [String])?
-    private(set) var isSuppressingActivation = false
+    @ObservationIgnored private let core: CrestCore
+    @ObservationIgnored private let click = BrowserDragClick()
     @ObservationIgnored private var landingTask: Task<Void, Never>?
-    @ObservationIgnored private var suppressionTask: Task<Void, Never>?
     @ObservationIgnored private var pendingOrderTask: Task<Void, Never>?
     @ObservationIgnored private var keyMonitor: Any?
     @ObservationIgnored private var windowObservers: [NSObjectProtocol] = []
@@ -90,9 +93,16 @@ final class BrowserExtensionTileLiftState {
     /// Whether a tile is on the pointer now, rather than landing.
     var isCarrying: Bool { lift != nil && lift?.landing == nil }
 
-    /// Whether a tile's click stands aside: one is being carried or was just
-    /// let go.
-    var suppressesActivation: Bool { isCarrying || isSuppressingActivation }
+    /// Whether a tile's click stands aside: one is being carried, or the click
+    /// is the one that let it go.
+    var suppressesActivation: Bool { isCarrying || click.isIgnored }
+
+    // MARK: - Initializers
+
+    /// The tiles of a window whose strips `core` aims.
+    init(core: CrestCore) {
+        self.core = core
+    }
 
     // MARK: - Actions - Strips
 
@@ -153,13 +163,18 @@ final class BrowserExtensionTileLiftState {
         watch(NSApp.keyWindow)
     }
 
-    /// Moves the carried tile with the pointer, the strip holding `gapIndex`
-    /// open for it.
-    func update(pointer: CGPoint, gapIndex: Int) {
+    /// Moves the carried tile with the pointer, the strip holding open the one
+    /// of its `slots` the core lands the tile in.
+    func update(pointer: CGPoint, over slots: [CGRect]) {
         guard var lift, lift.landing == nil else { return }
         if self.pointer != pointer { self.pointer = pointer }
-        lift.gapIndex = min(max(gapIndex, 0), lift.order.count - 1)
-        guard lift != self.lift else { return }
+        // The slots run left to right in every language.
+        let strip = StripScene(.pinnedExtensions, slots: slots, readsRightToLeft: false)
+        let aim = strip.aim(
+            lifted: lift.order.firstIndex(of: lift.extensionID), at: pointer, holding: lift.grabFromMiddle,
+            previous: lift.gapIndex, by: core)
+        guard let index = aim?.index, index != lift.gapIndex else { return }
+        lift.gapIndex = index
         self.lift = lift
     }
 
@@ -189,6 +204,11 @@ final class BrowserExtensionTileLiftState {
         land(at: lift.originFrame)
     }
 
+    /// The pointer that carried a tile let go, whether or not it still held it.
+    func pointerReleased() {
+        click.released()
+    }
+
     /// Ends a lift at once, landing or not, as when its strip goes away.
     func abandon() {
         landingTask?.cancel()
@@ -205,7 +225,7 @@ final class BrowserExtensionTileLiftState {
         stopWatching()
         lift.landing = Landing(frame: frame)
         self.lift = lift
-        suppressActivation()
+        click.ignore()
         landingTask?.cancel()
         landingTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(CrestMotion.dragSourceTransition))
@@ -215,16 +235,6 @@ final class BrowserExtensionTileLiftState {
             try? await Task.sleep(for: .seconds(Self.revealDuration))
             guard !Task.isCancelled else { return }
             self.lift = nil
-        }
-    }
-
-    private func suppressActivation() {
-        isSuppressingActivation = true
-        suppressionTask?.cancel()
-        suppressionTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: Self.activationSuppression)
-            guard !Task.isCancelled else { return }
-            self?.isSuppressingActivation = false
         }
     }
 

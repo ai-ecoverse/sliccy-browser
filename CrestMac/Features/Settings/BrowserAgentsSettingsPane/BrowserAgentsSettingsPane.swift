@@ -3,8 +3,8 @@ import SwiftUI
 
 /// Whether agents the person runs on this Mac, such as coding agents, may use
 /// Crest; how to connect one; which of the person's Spaces agents reach;
-/// whether agents may run scripts in pages; and the agents connected now and
-/// allowed before.
+/// whether agents may run scripts in pages; the agents connected now and
+/// allowed before; and the page tools the person let shortcuts use.
 struct BrowserAgentsSettingsPane: View {
     // MARK: - Types
 
@@ -54,13 +54,23 @@ struct BrowserAgentsSettingsPane: View {
         guard let workspace = core.state.workspaces.values.first(where: { $0.kind.keepsAppPreferences }) else {
             return []
         }
-        let deleting = Set(workspace.spaceDeletions.map(\.spaceID))
-        return workspace.spaces.models.filter { !deleting.contains($0.id) }
+        return workspace.spaces.models.filter { !$0.isDeleting }
     }
 
     // MARK: - Actions - Presentation
 
+    /// A build without the helper, as Sliccy Browser's, leaves agents to
+    /// Sliccy, which reaches it through the DevTools link, so only the
+    /// DevTools settings show.
     var body: some View {
+        if FileManager.default.isExecutableFile(atPath: helper) {
+            agents
+        } else {
+            BrowserSettingsPane(.agents) { BrowserDevToolsPortSection() }
+        }
+    }
+
+    private var agents: some View {
         BrowserSettingsPane(.agents) {
             Section {
                 Toggle("Allow agents to use Crest", isOn: isOn)
@@ -127,6 +137,7 @@ struct BrowserAgentsSettingsPane: View {
             } footer: {
                 CrestFormFootnote("Forgetting an agent disconnects it. Crest asks again the next time it connects.")
             }
+            BrowserAutomationToolsSection(core: core)
             if let failure { Text(failure).foregroundStyle(CrestColor.danger) }
         }
     }

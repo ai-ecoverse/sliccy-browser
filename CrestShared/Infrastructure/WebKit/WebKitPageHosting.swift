@@ -7,11 +7,17 @@ import WebKit
 /// may have changed, and reads what its credential bridge posts.
 @MainActor
 protocol WebKitPageHosting: BrowserPromptPresenting {
+    var navigationReporter: EnginePageReporter? { get }
+
     /// The binding is about to load `url` in the page as the app's own load,
     /// or to bring the page's history back there: the page shows itself
     /// heading to `url`, and lets that navigation reach what only the app may
     /// load.
     func prepareToLoad(_ url: URL)
+
+    /// The page asked WebKit to load `url`, or to step through its history to
+    /// it, and that navigation has not begun.
+    func navigationRequested(to url: URL?)
 
     /// Media in the page started, stopped or ended, so the page asks WebKit
     /// what it runs now and tells the core when that changed.

@@ -22,7 +22,7 @@ internal sealed partial class Device {
     #region Actions - Setup intents
 
     /// Runs one setup intent, publishing the setup it leaves.
-    public void Handle(SetupDraftIntent intent, DeviceTurn turn) => intent.Apply(this, turn);
+    public void Handle(SetupDraftIntent intent, CoreTurn turn) => intent.Apply(this, turn);
 
     /// Keeps the setup `revise` makes of the one in progress, and publishes it.
     /// Throws `Rejected` with `NoManualSetup` when none is in progress.

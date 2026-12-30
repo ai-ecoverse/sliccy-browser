@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "iphone-duo-settings-back",
+      "category": "fixed",
+      "message": "On an open iPhone Duo, a page of Settings shows its title and the way back to the list again.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

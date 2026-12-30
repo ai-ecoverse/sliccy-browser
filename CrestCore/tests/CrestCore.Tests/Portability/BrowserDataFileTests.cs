@@ -6,6 +6,9 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.ImportFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// Crest's own browser-data file and the bookmark file an export writes:
@@ -13,7 +16,7 @@ namespace CrestCore.Tests;
 /// the workspace it wrote without what stays on the device, a locked Space
 /// keeps both exports from being written, and a file that breaks a rule is
 /// refused before anything is made of it.
-public sealed partial class BrowserContractsTests {
+public sealed class BrowserDataFileTests {
     /// The Spaces the browser-data file at `path` holds.
     private static IReadOnlyList<SpaceState> ReadBrowserData(string path) {
         using var app = Importer();

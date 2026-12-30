@@ -17,9 +17,6 @@ struct BrowserPageBarMetrics: Equatable, Sendable {
     /// and the bar keeps 12 pt clear of it.
     static let windowControlsClearance: CGFloat = 92
 
-    /// The sidebar's toggle a bar carries while the sidebar is not docked.
-    static let sidebarToggleSize = CGSize(width: 30, height: 30)
-
     /// Reload, and the menu beside it that offers reloading from the origin,
     /// at the field's end, each as wide as its glyph needs.
     static let reloadControlSize = CGSize(width: 24, height: CrestLayout.minimumHitTarget)
@@ -39,14 +36,6 @@ struct BrowserPageBarMetrics: Equatable, Sendable {
     static let pageCard = BrowserPageBarMetrics(
         height: 48, topPadding: 6, bottomPadding: 6, leadingPadding: 8, trailingPadding: 8, spacing: 8,
         fieldHeight: BrowserChromeLayout.addressHeight, fieldMinimumWidth: 130, widthBeforeExtensions: 300)
-
-    /// Where the bar of a split's card is centred, down from the top of the
-    /// window: the cards stand inside the window's frame, and their bars
-    /// inside the cards' seams.
-    static func pageCardCenterY(in appearance: BrowserChromeAppearance) -> CGFloat {
-        let cardTop = appearance.borderless ? 0 : appearance.frameWidth + appearance.seamWidth
-        return cardTop + pageCard.height / 2
-    }
 
     /// The room above and below the window's address field along the top of
     /// a lone page, equal on both sides, so the field's centre is on the

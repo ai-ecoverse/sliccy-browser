@@ -4,7 +4,7 @@ import SwiftUI
 /// composed from paths and colored from the crest's own tinctures or the
 /// Space's.
 struct BrowserSpaceCrestIcon: View, Equatable {
-    let branding: SpaceBranding
+    let look: PaintedLook
     var size: CGFloat = 44
     var rasterizesLayers = true
 
@@ -12,13 +12,13 @@ struct BrowserSpaceCrestIcon: View, Equatable {
     static let plateFraction: CGFloat = 0.78
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.branding.crest == rhs.branding.crest && lhs.branding.colors == rhs.branding.colors
-            && lhs.branding.colorGradients == rhs.branding.colorGradients && lhs.size == rhs.size
+        lhs.look.look.crest == rhs.look.look.crest && lhs.look.look.colors == rhs.look.look.colors
+            && lhs.look.look.colorGradients == rhs.look.look.colorGradients && lhs.size == rhs.size
             && lhs.rasterizesLayers == rhs.rasterizesLayers
     }
 
     var body: some View {
-        let crest = branding.crest
+        let crest = look.look.crest
         let plate = BrowserSpaceCrestPlateShape(backplate: crest.backplate, scallops: crest.sealTeeth)
         let plateSide = size * Self.plateFraction * CGFloat(crest.plateScale)
         let plateRect = CGRect(
@@ -90,7 +90,7 @@ struct BrowserSpaceCrestIcon: View, Equatable {
     /// The fill of the crest's palette entry `index`: one color, or the
     /// gradient the Space's color there runs into.
     private func color(at index: Int) -> AnyShapeStyle {
-        branding.crestLayerFill(index).style
+        look.paint.crestFill(index).style
     }
 }
 

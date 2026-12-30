@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "devtools-origins-popups",
+      "category": "fixed",
+      "message": "Websites allowed to use the DevTools port can open windows without being stopped by the pop-up blocker, so an agent such as SLICC can open a provider's sign-in",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    }
+  ]
+}

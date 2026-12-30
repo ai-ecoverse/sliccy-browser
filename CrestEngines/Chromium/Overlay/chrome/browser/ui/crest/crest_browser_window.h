@@ -61,6 +61,8 @@ class CrestFindBar : public FindBar {
   void SetFindTextAndSelectedRange( const std::u16string& find_text, const gfx::Range& selected_range) override;
   std::u16string_view GetFindText() const override;
   gfx::Range GetSelectedRange() const override;
+  bool IsMatchCase() const override;
+  void SetMatchCase(bool match_case) override;
   void UpdateUIForFindResult( const find_in_page::FindNotificationDetails& result, const std::u16string& find_text) override;
   void AudibleAlert() override;
   bool IsFindBarVisible() const override;
@@ -74,6 +76,7 @@ class CrestFindBar : public FindBar {
   views::Widget* GetHostWidget() override;
  private:
   FindBarController* controller_ = nullptr;
+  bool match_case_ = false;
 };
 
 // No-op LocationBar: Browser dereferences GetLocationBar() unconditionally on
@@ -190,6 +193,7 @@ class CrestModalDialogHost : public web_modal::WebContentsModalDialogHost {
   gfx::NativeView GetHostView() const override;
   gfx::Point GetDialogPosition(const gfx::Size& size) override;
   gfx::Size GetMaximumDialogSize() override;
+  void DidShowDialog(gfx::NativeWindow dialog) override;
   void AddObserver(web_modal::ModalDialogHostObserver* observer) override;
   void RemoveObserver(web_modal::ModalDialogHostObserver* observer) override;
 

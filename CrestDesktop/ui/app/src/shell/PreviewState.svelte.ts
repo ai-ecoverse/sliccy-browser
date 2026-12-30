@@ -1,15 +1,16 @@
 import { DesignMotion } from "@crest/contracts";
 
 import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
+import { PreviewPlace } from "./PreviewPlace";
 import { PreviewSubject } from "./PreviewSubject";
 
 // #region Types
 
-/** The tab a card shows, and the row it stands beside. */
+/** The tab a card shows, and where the row it opens by stands. */
 export interface ShownPreview {
     readonly subject: PreviewSubject;
     readonly id: string;
-    readonly row: DOMRect;
+    readonly place: PreviewPlace;
 }
 
 type Point = { readonly x: number; readonly y: number };
@@ -129,7 +130,7 @@ export class PreviewState {
         this.onPage = false;
         clearTimeout(this.timer);
         if (this.visible?.id === id) {
-            this.show({ subject, id, row: row.getBoundingClientRect() });
+            this.show({ subject, id, place: new PreviewPlace(row) });
             return;
         }
         const delay = !this.visible
@@ -139,7 +140,7 @@ export class PreviewState {
               : DesignMotion.previewMoveMilliseconds;
         this.timer = window.setTimeout(() => {
             if (this.resting !== id || !row.isConnected) return;
-            this.show({ subject, id, row: row.getBoundingClientRect() });
+            this.show({ subject, id, place: new PreviewPlace(row) });
         }, delay);
     }
 
@@ -203,16 +204,10 @@ export class PreviewState {
         this.visible = next;
     }
 
-    /** Whether the pointer is inside the triangle from where it left the row to the card's near edge. */
+    /** Whether the pointer is on its way from where it left the row into the card. */
     private aimsAtCard(pointer: Point): boolean {
         const card = this.card?.getBoundingClientRect();
-        const from = this.leftAt;
-        if (!card || !from) return false;
-        const edge = from.x > card.right ? card.right : card.left;
-        const progress = (pointer.x - from.x) / (edge - from.x);
-        if (!(progress > 0 && progress < 1)) return false;
-        const offset = pointer.y - from.y;
-        return offset >= (card.top - from.y) * progress && offset <= (card.bottom - from.y) * progress;
+        return !!card && !!this.leftAt && this.visible?.place.aims(this.leftAt, pointer, card) === true;
     }
 
     // #endregion

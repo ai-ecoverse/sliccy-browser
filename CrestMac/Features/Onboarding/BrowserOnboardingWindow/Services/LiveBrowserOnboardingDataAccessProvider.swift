@@ -33,8 +33,4 @@ struct LiveBrowserOnboardingDataAccessProvider:
             completion: completion
         )
     }
-
-    func hasSavedAccess(for application: ImportSource) -> Bool {
-        BrowserImportAccessStore.bookmarkData(for: application) != nil
-    }
 }

@@ -114,6 +114,13 @@ public sealed class Tincture {
         LensFern, SparkTwilight, SparkMulberry, GroveDeep, GroveMoss
     ];
 
+    /// How light a tincture's color looks, at the least, for a shuffle to pick it as a light one.
+    private const double LightLuminanceFloor = 0.42;
+
+    /// The colors of the light tinctures, which a shuffle picks a Space's Accent and an app icon's top banner from.
+    internal static IReadOnlyList<BrandColor> Light { get; } =
+        [.. All.Select(tincture => tincture.Color).Where(color => color.EncodedLuminance > LightLuminanceFloor)];
+
     #endregion
 
     #region Variables

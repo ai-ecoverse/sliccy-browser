@@ -6,18 +6,21 @@ struct BrowserPeekUnlockedContent: View {
     let layoutDirection: LayoutDirection
     let installsKeyboardMonitor: Bool
     let frameInsets: EdgeInsets
+    let reservedTopHeight: CGFloat
 
     init(
         model: BrowserPeekModel,
         reservedLeadingWidth: CGFloat,
         layoutDirection: LayoutDirection,
         frameInsets: EdgeInsets,
+        reservedTopHeight: CGFloat = 0,
         installsKeyboardMonitor: Bool = true
     ) {
         self.model = model
         self.reservedLeadingWidth = reservedLeadingWidth
         self.layoutDirection = layoutDirection
         self.frameInsets = frameInsets
+        self.reservedTopHeight = reservedTopHeight
         self.installsKeyboardMonitor = installsKeyboardMonitor
         _retainedMotionState = State(initialValue: model.motionState)
     }
@@ -26,15 +29,18 @@ struct BrowserPeekUnlockedContent: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.scenePhase) private var scenePhase
     @State private var retainedMotionState: BrowserPeekMotionState?
+    /// The stage the card moves on and the scrim fades on.
+    @State private var stage = BrowserPeekStage()
 
     var body: some View {
         BrowserTransientSurface(
             state: presentationState,
             pageStatus: pageStatus,
-            spaces: model.availableSpaceModels.map(\.identity),
+            browser: model.browser,
             selectedSpaceID: model.request.spaceID,
             vocabulary: .peek,
-            actions: actions
+            actions: actions,
+            stage: stage
         ) {
             webContent
         }
@@ -44,6 +50,7 @@ struct BrowserPeekUnlockedContent: View {
         .onChange(of: model.motionState) { _, state in
             if let state { retainedMotionState = state }
         }
+        .task(id: model.iconFollower.moment) { await model.iconFollower.follow(model.iconFollower.moment) }
         .task(id: model.motionState?.releasedAt) {
             guard model.motionState?.returnsToSource == true else { return }
             try? await Task.sleep(for: .seconds(reduceMotion ? 0 : BrowserPeekPace.chosen.settlingDuration))
@@ -73,7 +80,7 @@ struct BrowserPeekUnlockedContent: View {
                 pages: pages,
                 spaceAccess: model.spaceAccess
             )
-            .environment(\.spaceChromeAccent, model.spaceModel?.settings.look.primaryColor.color)
+            .environment(\.spaceChromeAccent, model.spaceModel?.settings.paint.primary.color)
         }
     }
 
@@ -93,6 +100,7 @@ struct BrowserPeekUnlockedContent: View {
             motionState: model.motionState ?? retainedMotionState,
             dimsBackground: model.browser.linkPreferences.preferences.dimsPageBehindPeek,
             scrimInsets: frameInsets,
+            reservedTopHeight: reservedTopHeight,
             cardShare: CGFloat(BrowserDeviceAppearanceStore.shared.peekSize)
         )
     }
@@ -118,7 +126,12 @@ struct BrowserPeekUnlockedContent: View {
         BrowserPeekTaskLifecycleModifier(requestID: model.request.id, present: presentCard)
     }
 
+    /// Makes the card's page once the card's first frame is on its way to
+    /// the screen, so the card grows while its page is made rather than
+    /// waiting for it.
     private func presentCard() async {
+        await BrowserNextFrameCommit.wait()
+        guard !Task.isCancelled else { return }
         _ = model.preparePage(isActive: scenePhase == .active)
     }
 

@@ -30,6 +30,9 @@ export class WindowAppMenu {
     private readonly context: WindowCommandContext;
     private readonly editing: WindowEditing;
 
+    /** Brings out what holds the button, where it hides, before the menu opens under it. */
+    public bringOut: ((button: HTMLButtonElement) => Promise<void>) | null = null;
+
     /** The button that opens the menu, while it is on screen. */
     public button = $state.raw<HTMLButtonElement | null>(null);
 
@@ -103,16 +106,15 @@ export class WindowAppMenu {
         const showing = new AbortController();
         this.showing = showing;
         this.isOpen = true;
-        const { windowId, pageId, pageFacts } = this.context.current();
         const frame = this.session.shell?.frame;
         const updates = SoftwareUpdates.shared;
         try {
+            await this.bringOut?.(button);
+            if (showing.signal.aborted) return;
             await this.presenter.showBelow(
                 button,
                 AppMenu({
-                    windowId,
-                    pageId,
-                    pageFacts,
+                    context: this.context.current(),
                     canCheckForUpdates: updates.isEnabled && !updates.phase.step.isWorking,
                     isFullScreen: frame?.fullscreen ?? false,
                     isMaximized: frame?.maximized ?? false,

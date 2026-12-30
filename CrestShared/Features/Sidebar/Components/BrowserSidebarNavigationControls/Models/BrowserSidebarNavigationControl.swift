@@ -7,38 +7,36 @@ struct BrowserSidebarNavigationControl: Hashable, Sendable {
     // MARK: - Variables
 
     static let back = BrowserSidebarNavigationControl(
-        name: "back", systemImage: "chevron.left", accessibilityLabel: "Back",
-        accessibilityIdentifier: "browser-back-control", tooltip: "Back (⌘[)", emptyHistoryTitle: "No Earlier Pages",
-        isAvailable: { $0.canGoBack() }, history: { $0.backHistory() }, navigate: { $0.goBack() },
-        navigateToItem: { $0.goBackToHistoryItem($1) })
+        name: "back", systemImage: "chevron.backward", accessibilityLabel: "Back",
+        accessibilityIdentifier: "browser-back-control", command: .back, menu: .back,
+        isAvailable: { $0.canGoBack() })
     static let forward = BrowserSidebarNavigationControl(
-        name: "forward", systemImage: "chevron.right", accessibilityLabel: "Forward",
-        accessibilityIdentifier: "browser-forward-control", tooltip: "Forward (⌘])",
-        emptyHistoryTitle: "No Later Pages",
-        isAvailable: { $0.canGoForward() }, history: { $0.forwardHistory() }, navigate: { $0.goForward() },
-        navigateToItem: { $0.goForwardToHistoryItem($1) })
+        name: "forward", systemImage: "chevron.forward", accessibilityLabel: "Forward",
+        accessibilityIdentifier: "browser-forward-control", command: .forward, menu: .forward,
+        isAvailable: { $0.canGoForward() })
 
     let name: String
     let systemImage: String
     let accessibilityLabel: LocalizedStringResource
     let accessibilityIdentifier: String
 
-    /// The tooltip, with the keyboard equivalent every shell that has a
-    /// keyboard honors.
-    let tooltip: LocalizedStringResource
+    /// The command that walks this direction, whose name and keys the tooltip
+    /// shows.
+    let command: BrowserCommand
 
-    let emptyHistoryTitle: LocalizedStringResource
+    /// Which of the core's history menus lists the pages in this direction.
+    let menu: HistoryMenuDirection
 
     /// Whether there is anywhere to go in this direction.
     let isAvailable: @MainActor @Sendable (BrowserSidebarNavigationPort) -> Bool
 
-    /// The pages in this direction, nearest first.
-    let history: @MainActor @Sendable (BrowserSidebarNavigationPort) -> [BrowserNavigationHistoryItem]
+    // MARK: - Actions - Navigation
 
-    let navigate: @MainActor @Sendable (BrowserSidebarNavigationPort) -> Void
-
-    /// Jumps straight to one entry in this direction.
-    let navigateToItem: @MainActor @Sendable (BrowserSidebarNavigationPort, BrowserNavigationHistoryItem) -> Void
+    /// Walks one page in this direction.
+    @MainActor
+    func navigate(_ port: BrowserSidebarNavigationPort) {
+        port.perform(command)
+    }
 
     // MARK: - Actions - Identity
 

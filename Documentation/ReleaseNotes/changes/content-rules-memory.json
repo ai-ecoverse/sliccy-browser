@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "content-rules-memory",
+      "category": "fixed",
+      "message": "Ad Blocking takes far less memory while it updates its lists. With several lists on, running out of it could close Crest on iPhone.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 
 --- a/chrome/browser/component_updater/registration.cc
 +++ b/chrome/browser/component_updater/registration.cc
-@@ -145,114 +145,21 @@
+@@ -145,101 +145,21 @@
  void RegisterComponentsForUpdate() {
    auto* const cus = g_browser_process->component_updater();
  
@@ -21,11 +21,7 @@
 -  RegisterOptimizationHintsComponent(cus);
 -  RegisterTrustTokenKeyCommitmentsComponentIfTrustTokensEnabled(cus);
 -  RegisterPrivateVerificationTokensComponentIfEnabled(cus);
--  RegisterPrivacySandboxAttestationsComponent(cus);
 -  RegisterActorSafetyListsComponent(cus, base::OnceClosure());
--  if (history_embeddings::IsHistoryEmbeddingsFeatureEnabled()) {
--    RegisterHistorySearchStringsComponent(cus);
--  }
 -  RegisterSSLErrorAssistantComponent(cus);
 -
 -  RegisterIndigoComponent(cus);
@@ -38,14 +34,9 @@
  #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
    RegisterFileTypePoliciesComponent(cus);
  #endif
--
--#if !BUILDFLAG(IS_CHROMEOS)
-   // CRLSetFetcher attempts to load a CRL set from either the local disk or
-   // network.
--  // For Chrome OS this registration is delayed until user login.
-   component_updater::RegisterCRLSetComponent(cus);
--#endif  // !BUILDFLAG(IS_CHROMEOS)
--
+ 
+   RegisterCRLSetComponent(cus);
+ 
 -  RegisterOriginTrialsComponent(cus);
 -  RegisterMediaEngagementPreloadComponent(cus, base::OnceClosure());
 -
@@ -113,10 +104,6 @@
    if (base::PathService::Get(chrome::DIR_USER_DATA, &path)) {
 -    ManageAIEmbeddingsComponentRegistration(cus,
 -                                            g_browser_process->local_state());
--
--    if (!history_embeddings::IsHistoryEmbeddingsFeatureEnabled()) {
--      DeleteHistorySearchStringsComponent(path);
--    }
 -#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 -    ManageComponentExtensionRegistrations(cus);
 -#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)

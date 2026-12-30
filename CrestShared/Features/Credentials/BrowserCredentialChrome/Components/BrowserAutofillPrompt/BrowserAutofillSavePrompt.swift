@@ -57,7 +57,7 @@ struct BrowserAutofillSavePrompt: View {
         }
         .task(id: candidate.id) {
             // A card or address already kept asks nothing.
-            if await browser.autofillSaveCandidate(alreadyKept: candidate) { port.dismissAutofill() }
+            if await browser.passwords.autofillSaveCandidate(alreadyKept: candidate) { port.dismissAutofill() }
         }
     }
 
@@ -67,7 +67,7 @@ struct BrowserAutofillSavePrompt: View {
 
     private var detail: String {
         if let card = candidate.card {
-            let summary = browser.cardDetails(card.number)
+            let summary = browser.passwords.cardDetails(card.number)
             return [
                 summary.map { "\(String(localized: $0.network.displayName)) ·••• \($0.lastFour)" },
                 card.cardholder.nilIfEmpty, String(format: "%02d/%02d", card.expiryMonth, card.expiryYear % 100),
@@ -84,9 +84,9 @@ struct BrowserAutofillSavePrompt: View {
                 if let address = candidate.address {
                     var labeled = address
                     if labeled.label.isEmpty { labeled.label = String(localized: "Address") }
-                    try await browser.saveAddress(labeled)
+                    try await browser.passwords.saveAddress(labeled)
                 }
-                if let card = candidate.card { try await browser.saveCard(card) }
+                if let card = candidate.card { try await browser.passwords.saveCard(card) }
                 port.dismissAutofill()
                 BrowserNoticeCenter.shared.post(candidate.card != nil ? .cardSaved : .addressSaved)
             } catch {

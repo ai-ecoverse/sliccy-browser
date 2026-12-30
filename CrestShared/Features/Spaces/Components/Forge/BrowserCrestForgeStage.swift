@@ -13,19 +13,27 @@ struct BrowserCrestForgeStage: View {
     /// The Space's name, which the stage lets a person edit where nothing
     /// else on the page does.
     var name: Binding<String>? = nil
+    /// Set to put that name into editing, which clears it.
+    var requestsRename: Binding<Bool> = .constant(false)
     let canUndo: Bool
     let shuffle: () -> Void
     let undo: () -> Void
     /// Shows a step of the Forge, for a color whose part the crest doesn't draw.
-    let openStep: (BrowserCrestStudioStep) -> Void
+    let openStep: (CrestStudioStep) -> Void
 
-    @State private var openLayer: BrowserCrestForgeLayer?
+    @State private var openLayer: CrestLayer?
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.deviceColorScheme) private var deviceColorScheme
+
+    /// The scheme the Space's sidebar reads in, which the stage reads in too.
+    private var spaceScheme: ColorScheme { branding.paint.colorScheme(over: colorScheme) }
 
     var body: some View {
         stage
             .overlay(alignment: .topTrailing) { tools }
             .clipShape(.rect(cornerRadius: CrestRadius.card, style: .continuous))
-            .environment(\.colorScheme, .dark)
+            .environment(\.colorScheme, spaceScheme)
+            .environment(\.deviceColorScheme, deviceColorScheme ?? colorScheme)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("space-forge-stage")
     }
@@ -53,6 +61,10 @@ struct BrowserCrestForgeStage: View {
     private var showsSwatches: Bool {
         showsCrestColors && branding.iconStyle == .layeredCrest
     }
+
+    /// The layers whose colors the stage shows: each the crest draws or a
+    /// step adds, or an icon's one figure.
+    private var layers: [CrestLayerPaint] { branding.choices.crestLayers.filter(\.isShown) }
 
     private var wideStage: some View {
         HStack(spacing: BrowserCrestForgeMetrics.stageSpacing) {
@@ -98,29 +110,35 @@ struct BrowserCrestForgeStage: View {
     /// carry it.
     @ViewBuilder private var nameField: some View {
         if let name {
-            BrowserInlineSpaceName(name: name, size: 20, titleFont: .title3.weight(.semibold))
-                .frame(maxWidth: BrowserCrestForgeMetrics.nameWidth)
+            BrowserInlineSpaceName(
+                name: name, size: 20, titleFont: .title3.weight(.semibold), requestsEditing: requestsRename
+            )
+            .frame(maxWidth: BrowserCrestForgeMetrics.nameWidth)
         }
     }
 
     /// The crest's parts' colors in columns of `columnWidth`.
     private func swatches(columnWidth: CGFloat) -> some View {
         swatchGroup(branding.iconStyle.title) {
-            ForEach(BrowserCrestForgeLayer.shown(by: branding)) { layer in
+            ForEach(layers, id: \.layer) { layer in
                 layerSwatch(layer, columnWidth: columnWidth)
             }
         }
     }
 
-    /// The Space's own sidebar field, shaded toward the colors so they read.
+    /// The Space's own sidebar field, drawn over the window as the sidebar
+    /// is, and shaded toward the colors so they read: darker under light
+    /// text, lighter under dark.
     private func field(shadeFrom start: UnitPoint, to end: UnitPoint) -> some View {
-        ZStack {
-            BrowserSpaceBannerBackground(branding: branding)
+        let shade = spaceScheme == .dark ? Color.black : Color.white
+        return ZStack {
+            BrowserSpaceBannerBackground(look: branding.painted)
+                .environment(\.colorScheme, colorScheme)
             LinearGradient(
                 stops: [
-                    .init(color: .black.opacity(0.05), location: 0),
-                    .init(color: .black.opacity(0.28), location: 0.62),
-                    .init(color: .black.opacity(0.34), location: 1),
+                    .init(color: shade.opacity(0.05), location: 0),
+                    .init(color: shade.opacity(0.28), location: 0.62),
+                    .init(color: shade.opacity(0.34), location: 1),
                 ],
                 startPoint: start, endPoint: end)
         }
@@ -151,15 +169,14 @@ struct BrowserCrestForgeStage: View {
         }
     }
 
-    private func layerSwatch(_ layer: BrowserCrestForgeLayer, columnWidth: CGFloat) -> some View {
-        let isDrawn = layer.isDrawn(by: branding)
+    private func layerSwatch(_ paint: CrestLayerPaint, columnWidth: CGFloat) -> some View {
+        let layer = paint.layer
         return BrowserCrestForgeSwatch(
-            title: layer.title(in: branding), fill: branding.forgeFill(of: layer), isDrawn: isDrawn,
-            hint: isDrawn ? nil : layer.enablingHint(for: branding), isOpen: openLayer == layer,
-            columnWidth: columnWidth
+            title: paint.title, fill: paint.fill, isDrawn: paint.isDrawn,
+            hint: paint.isDrawn ? nil : paint.enablingHint, isOpen: openLayer == layer, columnWidth: columnWidth
         ) {
             // A part the crest doesn't draw opens the step that adds it.
-            if isDrawn { openLayer = layer } else { openStep(layer.enablingStep(for: branding)) }
+            if paint.isDrawn { openLayer = layer } else if let step = paint.enablingStep { openStep(step) }
         }
         .crestPopover(
             isPresented: Binding(get: { openLayer == layer }, set: { if !$0, openLayer == layer { openLayer = nil } }),
@@ -167,10 +184,10 @@ struct BrowserCrestForgeStage: View {
         ) {
             CrestColorPopover(
                 fill: Binding(
-                    get: { branding.forgeFill(of: layer) },
-                    set: { fill in
-                        branding.setForgeFill(fill, of: layer)
-                        branding = branding.normalized()
+                    get: { branding.choices.crestLayers[layer.slot].fill.picked },
+                    set: {
+                        branding = branding.edited(
+                            by: .crestLayerFillEdit(CrestLayerFillEdit(layer: layer, fill: $0)))
                     })
             )
             .presentationCompactAdaptation(.popover)
@@ -181,11 +198,11 @@ struct BrowserCrestForgeStage: View {
 /// One color on the stage, named by what it paints. A part the crest doesn't
 /// draw shows its color faintly, says on hover how to add it, and leads there.
 private struct BrowserCrestForgeSwatch: View {
-    let title: LocalizedStringResource
+    let title: String
     /// What the part wears: one color, or a gradient.
-    let fill: CrestColorFill
+    let fill: DrawnFill
     var isDrawn = true
-    var hint: LocalizedStringResource? = nil
+    var hint: String? = nil
     let isOpen: Bool
     let columnWidth: CGFloat
     let open: () -> Void
@@ -216,9 +233,9 @@ private struct BrowserCrestForgeSwatch: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
-        .help(hint.map { Text($0) } ?? Text(fill.colors[0].title))
+        .help(hint.map { Text($0) } ?? Text(fill.picked.colors[0].title))
         .accessibilityLabel(Text(title))
-        .accessibilityValue(fill.isGradient ? Text("Gradient") : Text(fill.colors[0].title))
+        .accessibilityValue(fill.picked.isGradient ? Text("Gradient") : Text(fill.picked.colors[0].title))
         .accessibilityHint(hint.map { Text($0) } ?? Text(""))
     }
 }

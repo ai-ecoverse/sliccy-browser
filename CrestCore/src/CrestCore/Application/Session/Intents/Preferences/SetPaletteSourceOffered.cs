@@ -1,17 +1,12 @@
-using CrestCore.Application;
-
 namespace CrestCore.Contracts;
 
 /// Sets whether the command palette offers results of `Source`, leaving
 /// every other kind as it is.
-public sealed record SetPaletteSourceOffered(Guid WorkspaceId, PaletteSource Source, bool IsOffered) : SessionIntent(WorkspaceId) {
-    #region Actions - Session
+public sealed record SetPaletteSourceOffered(Guid WorkspaceId, PaletteSource Source, bool IsOffered) : AppPreferenceIntent(WorkspaceId) {
+    #region Actions - Changing
 
-    internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
-        workspace.RequirePreferenceOwner();
-        var preferences = workspace.Preferences(turn.Basis);
-        return workspace.Preferred(turn.Basis, preferences with { Palette = preferences.Palette.Offering(Source, IsOffered) });
-    }
+    internal override AppPreferences Changed(AppPreferences preferences) =>
+        preferences with { Palette = preferences.Palette.Offering(Source, IsOffered) };
 
     #endregion
 }

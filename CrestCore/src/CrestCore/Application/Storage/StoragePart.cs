@@ -1,16 +1,13 @@
 namespace CrestCore.Application;
 
 /// A row of the stored `checkpoint` table, named by its part: the session
-/// without history, the sync journal, and in a file of shared Spaces each
-/// Space's history. Earlier releases wrote these names. A recovery checkpoint
-/// also names the recovery copies of its Spaces' files.
+/// without history, the sync journal, and each Space's history. Earlier
+/// releases wrote these names, and a rollback build still reads them.
 internal sealed record StoragePart(string Name) {
     #region Static Variables
 
     public static readonly StoragePart Core = new("core");
     public static readonly StoragePart Journal = new("journal");
-    /// In a recovery checkpoint, the identity of its Spaces' recovery copies.
-    public static readonly StoragePart Recovery = new("recovery");
 
     private const string HistoryPrefix = "history.";
 

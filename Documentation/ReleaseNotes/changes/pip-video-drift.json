@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "pip-resize-video-drift",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Picture in Picture video no longer drifts upward or clips when resizing the window."
+    }
+  ]
+}

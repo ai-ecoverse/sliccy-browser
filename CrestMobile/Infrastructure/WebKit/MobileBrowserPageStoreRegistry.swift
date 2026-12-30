@@ -11,14 +11,17 @@ final class MobileBrowserPageStoreRegistry: BrowserSpaceDataDeleting {
     }
 
     private let primary: MobileBrowserPageStore
+    /// The pictures of tabs kept as files, which go with a Space's data.
+    private let tabPictureArchive: MobileTabPictureArchive?
     private var stores: [ObjectIdentifier: WeakStore] = [:]
     /// Each window's private browsing, which memory pressure reaches and a
     /// Space's data deletion never does.
     private var privateStores: [ObjectIdentifier: WeakStore] = [:]
     private var spacesDeletingData: Set<UUID> = []
 
-    init(primary: MobileBrowserPageStore) {
+    init(primary: MobileBrowserPageStore, tabPictureArchive: MobileTabPictureArchive? = nil) {
         self.primary = primary
+        self.tabPictureArchive = tabPictureArchive
     }
 
     func register(_ store: MobileBrowserPageStore) {
@@ -49,9 +52,11 @@ final class MobileBrowserPageStoreRegistry: BrowserSpaceDataDeleting {
         defer { spacesDeletingData.remove(deletion.spaceID) }
 
         let vaultStore = BrowserVaultStore()
-        for profileID in Set([deletion.profileID] + (deletion.erasedProfileIDs ?? [])) {
-            vaultStore.removeAll(profileID: profileID)
-        }
+        await vaultStore.removeAll(for: deletion)
+        BrowserFolderGrants.shared.forgetAll(for: deletion)
+        defer { vaultStore.endRemoval(for: deletion) }
+        // A Space being deleted may keep no picture, which the archive applies.
+        await tabPictureArchive?.settle()
         stores = stores.filter { $0.value.value != nil }
         let liveStores = stores.values.compactMap(\.value)
         for store in liveStores where store !== primary {

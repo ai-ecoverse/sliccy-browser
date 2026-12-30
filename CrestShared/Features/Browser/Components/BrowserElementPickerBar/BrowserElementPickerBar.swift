@@ -84,7 +84,7 @@ struct BrowserElementPickerBar: View {
     }
 
     private var hint: LocalizedStringKey {
-        #if os(iOS)
+        #if os(iOS) || os(visionOS)
             "Tap what you want to block"
         #else
             "Click what you want to block"

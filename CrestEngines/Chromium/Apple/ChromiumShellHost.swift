@@ -10,6 +10,7 @@
 
         var aboutCredits: String? { "Chromium \(host.engineVersion())" }
         var importedExtensionInstaller: (any BrowserImportedExtensionInstalling)? { ChromiumComposition.extensions }
+        var extensionMenuAnswers: (any BrowserExtensionMenuAnswering)? { ChromiumComposition.extensions }
 
         // MARK: - Initializers
 

@@ -202,12 +202,35 @@ bool IsFrame(network::mojom::RequestDestination destination) {
          destination == network::mojom::RequestDestination::kFrame;
 }
 
-// What the filter in force decides for `asked` of a page that shows `top`,
-// the top-level page the request belongs to, as Brave passes it: a filter's
-// `$domain` and `$third-party` options and the site's own rules are about
-// that page, never the frame that asks. A request of a page that blocks
-// nothing, or one before the core's filter is found, goes through.
-Verdict Decide(const Asked& asked, const PageFilter& page, const std::string& top) {
+// The address of the site `origin` belongs to, or for an opaque one, such as a
+// sandboxed frame's, the site it came from. Empty when there is none.
+std::string SiteURL(const url::Origin& origin) {
+  const GURL url = origin.GetTupleOrPrecursorTupleIfOpaque().GetURL();
+  return url.is_valid() ? url.spec() : std::string();
+}
+
+// The documents a factory's requests come from.
+struct Sources {
+  // The document around the frame a frame navigation loads, empty for a
+  // document's own requests, whose initiator names it.
+  std::string embedder;
+  // The top-level page, for a request that names no document.
+  std::string top;
+
+  std::string Of(const std::optional<url::Origin>& initiator) const {
+    if (!embedder.empty()) return embedder;
+    std::string document = initiator ? SiteURL(*initiator) : std::string();
+    return document.empty() ? top : document;
+  }
+};
+
+// What the filter in force decides for `asked` of a page. A filter's `$domain`
+// and `$third-party` options are about the document that asks, as the lists are
+// written for uBlock Origin and Adblock Plus: a list that blocks every
+// third-party script of a site does not mean those of a video player the site
+// embeds from another. A request of a page that blocks nothing, or one before
+// the core's filter is found, goes through.
+Verdict Decide(const Asked& asked, const PageFilter& page, const Sources& sources) {
   const crest_content_filter_slot_t* slot = Filter().slot.load();
   const SlotCheck check = Filter().check.load();
   const BufferFree free = Filter().free.load();
@@ -216,9 +239,8 @@ Verdict Decide(const Asked& asked, const PageFilter& page, const std::string& to
   const std::optional<uint8_t> kind = KindOf(asked.destination);
   if (!kind) return {};
   const std::string& url = asked.url.possibly_invalid_spec();
-  const std::string source = !top.empty()       ? top
-                             : asked.initiator ? asked.initiator->GetURL().possibly_invalid_spec()
-                                               : url;
+  std::string source = sources.Of(asked.initiator);
+  if (source.empty()) source = url;
   const crest_content_filter_request_t request{Text(url), Text(source), *kind, MethodOf(asked.method)};
   crest_content_filter_decision_t decision{CREST_CONTENT_FILTER_ALLOW};
   crest_content_filter_buffer_t redirect{nullptr, 0};
@@ -259,8 +281,8 @@ class FilteringLoader final : public network::mojom::URLLoader, public network::
                     mojo::PendingRemote<network::mojom::URLLoaderClient> client,
                     const net::MutableNetworkTrafficAnnotationTag& annotation,
                     scoped_refptr<PageFilter> page,
-                    std::string top) {
-    auto* filtering = new FilteringLoader(std::move(loader), std::move(client), request, std::move(page), std::move(top));
+                    Sources sources) {
+    auto* filtering = new FilteringLoader(std::move(loader), std::move(client), request, std::move(page), std::move(sources));
     target.CreateLoaderAndStart(filtering->target_loader_.BindNewPipeAndPassReceiver(), request_id, options, request,
                                 filtering->target_client_.BindNewPipeAndPassRemote(), annotation);
     // The loader that serves the request may close its pipe before its
@@ -297,7 +319,7 @@ class FilteringLoader final : public network::mojom::URLLoader, public network::
   void OnReceiveRedirect(const net::RedirectInfo& redirect_info, network::mojom::URLResponseHeadPtr head) override {
     asked_.url = redirect_info.new_url;
     asked_.method = redirect_info.new_method;
-    const Verdict verdict = Decide(asked_, *page_, top_);
+    const Verdict verdict = Decide(asked_, *page_, sources_);
     if (verdict.verdict != CREST_CONTENT_FILTER_ALLOW) {
       Refuse(*client_, verdict, asked_.destination);
       Gone();
@@ -321,12 +343,12 @@ class FilteringLoader final : public network::mojom::URLLoader, public network::
                   mojo::PendingRemote<network::mojom::URLLoaderClient> client,
                   const network::ResourceRequest& request,
                   scoped_refptr<PageFilter> page,
-                  std::string top)
+                  Sources sources)
       : loader_receiver_(this, std::move(loader)),
         client_(std::move(client)),
         asked_{request.url, request.method, request.destination, request.request_initiator},
         page_(std::move(page)),
-        top_(std::move(top)) {
+        sources_(std::move(sources)) {
     loader_receiver_.set_disconnect_handler(base::BindOnce(&FilteringLoader::Gone, base::Unretained(this)));
   }
 
@@ -340,7 +362,7 @@ class FilteringLoader final : public network::mojom::URLLoader, public network::
   mojo::Receiver<network::mojom::URLLoaderClient> target_client_{this};
   Asked asked_;
   const scoped_refptr<PageFilter> page_;
-  const std::string top_;
+  const Sources sources_;
 };
 
 // A factory in front of the one a page's document or frame navigation would
@@ -352,8 +374,8 @@ class FilteringFactory final : public network::mojom::URLLoaderFactory {
   static void Start(mojo::PendingReceiver<network::mojom::URLLoaderFactory> receiver,
                     mojo::PendingRemote<network::mojom::URLLoaderFactory> target,
                     scoped_refptr<PageFilter> page,
-                    std::string top) {
-    new FilteringFactory(std::move(receiver), std::move(target), std::move(page), std::move(top));
+                    Sources sources) {
+    new FilteringFactory(std::move(receiver), std::move(target), std::move(page), std::move(sources));
   }
 
   FilteringFactory(const FilteringFactory&) = delete;
@@ -366,7 +388,7 @@ class FilteringFactory final : public network::mojom::URLLoaderFactory {
                             mojo::PendingRemote<network::mojom::URLLoaderClient> client,
                             const net::MutableNetworkTrafficAnnotationTag& annotation) override {
     const Asked asked{request.url, request.method, request.destination, request.request_initiator};
-    const Verdict verdict = Decide(asked, *page_, top_);
+    const Verdict verdict = Decide(asked, *page_, sources_);
     if (verdict.verdict != CREST_CONTENT_FILTER_ALLOW) {
       mojo::Remote<network::mojom::URLLoaderClient> refused(std::move(client));
       Refuse(*refused, verdict, request.destination);
@@ -376,7 +398,7 @@ class FilteringFactory final : public network::mojom::URLLoaderFactory {
     // that checks each of them; the rest go straight on.
     if (page_->Blocks() && KindOf(request.destination)) {
       FilteringLoader::Start(*target_, std::move(loader), request_id, options, request, std::move(client), annotation,
-                             page_, top_);
+                             page_, sources_);
       return;
     }
     target_->CreateLoaderAndStart(std::move(loader), request_id, options, request, std::move(client), annotation);
@@ -390,8 +412,8 @@ class FilteringFactory final : public network::mojom::URLLoaderFactory {
   FilteringFactory(mojo::PendingReceiver<network::mojom::URLLoaderFactory> receiver,
                    mojo::PendingRemote<network::mojom::URLLoaderFactory> target,
                    scoped_refptr<PageFilter> page,
-                   std::string top)
-      : target_(std::move(target)), page_(std::move(page)), top_(std::move(top)) {
+                   Sources sources)
+      : target_(std::move(target)), page_(std::move(page)), sources_(std::move(sources)) {
     receivers_.Add(this, std::move(receiver));
     receivers_.set_disconnect_handler(
         base::BindRepeating(&FilteringFactory::ReceiverGone, base::Unretained(this)));
@@ -409,17 +431,17 @@ class FilteringFactory final : public network::mojom::URLLoaderFactory {
   mojo::ReceiverSet<network::mojom::URLLoaderFactory> receivers_;
   mojo::Remote<network::mojom::URLLoaderFactory> target_;
   const scoped_refptr<PageFilter> page_;
-  const std::string top_;
+  const Sources sources_;
 };
 
-// The top-level page a factory's requests belong to: the top frame of the
-// document it serves, or for a frame's navigation, the page around the frame.
-std::string TopLevelURL(content::RenderFrameHost* frame, const net::IsolationInfo& isolation_info) {
+// The documents the requests of `frame`'s document, or its navigation when
+// `navigates`, come from.
+Sources SourcesOf(content::RenderFrameHost* frame, const net::IsolationInfo& isolation_info, bool navigates) {
+  content::RenderFrameHost* parent = frame->GetParentOrOuterDocument();
   std::optional<url::Origin> top = isolation_info.top_frame_origin();
-  if (!top && frame->GetParentOrOuterDocument()) top = frame->GetOutermostMainFrame()->GetLastCommittedOrigin();
-  if (!top) return {};
-  const GURL url = top->GetTupleOrPrecursorTupleIfOpaque().GetURL();
-  return url.is_valid() ? url.spec() : std::string();
+  if (!top && parent) top = frame->GetOutermostMainFrame()->GetLastCommittedOrigin();
+  return {.embedder = navigates && parent ? SiteURL(parent->GetLastCommittedOrigin()) : std::string(),
+          .top = top ? SiteURL(*top) : std::string()};
 }
 
 }  // namespace
@@ -432,10 +454,10 @@ void FilterRequests(content::RenderFrameHost* frame,
   if (!IsEnabled() || !frame || (type != Type::kDocumentSubResource && type != Type::kNavigation)) return;
   EnginePage* page = EngineBinding::Get().PageFor(content::WebContents::FromRenderFrameHost(frame));
   if (!page) return;
-  std::string top = TopLevelURL(frame, isolation_info);
+  Sources sources = SourcesOf(frame, isolation_info, type == Type::kNavigation);
   auto [receiver, target] = builder.Append();
   FilterSequence()->PostTask(FROM_HERE, base::BindOnce(&FilteringFactory::Start, std::move(receiver),
-                                                       std::move(target), page->RequestFilter(), std::move(top)));
+                                                       std::move(target), page->RequestFilter(), std::move(sources)));
 }
 
 namespace {

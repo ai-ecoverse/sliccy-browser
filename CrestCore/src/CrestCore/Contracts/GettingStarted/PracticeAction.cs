@@ -5,8 +5,7 @@ namespace CrestCore.Contracts;
 
 /// An action button offered by a Getting Started lesson or Split View practice
 /// card: its pointer and touch labels, symbols, button emphasis and the core
-/// edit it performs on the practice workspace, matching
-/// `BrowserGettingStartedLessonActions.swift` and `BrowserGettingStartedPractice.swift`.
+/// edit it performs on the practice workspace.
 /// An action travels as its index in `All`, so `All` is append-only.
 public sealed class PracticeAction {
     #region Static Variables
@@ -14,8 +13,7 @@ public sealed class PracticeAction {
     private const string WeekendsFolderTitle = "Weekends";
     private const string IdeasFolderTitle = "Ideas";
 
-    /// Pins the practice Gmail tab, matching `BrowserGettingStartedPinAction`
-    /// and `BrowserStore.pinTab(_:)`. Refused with `UnknownTab` when Gmail is gone.
+    /// Pins the practice Gmail tab. Refused with `UnknownTab` when Gmail is gone.
     public static readonly PracticeAction PinMail = new(
         name: "pinMail",
         title: "Pin Gmail",
@@ -26,8 +24,7 @@ public sealed class PracticeAction {
         perform: PerformPinMail);
 
     /// Saves the practice trail tab into the first saved folder or the top level
-    /// of Saved, matching `BrowserGettingStartedSaveAction` and
-    /// `BrowserStore.saveTab(_:)`. Refused with `UnknownTab` when the trail tab is gone.
+    /// of Saved. Refused with `UnknownTab` when the trail tab is gone.
     public static readonly PracticeAction SaveTrail = new(
         name: "saveTrail",
         title: "Save this tab",
@@ -37,8 +34,7 @@ public sealed class PracticeAction {
         isPrimary: true,
         perform: PerformSaveTrail);
 
-    /// Creates the top-level saved folder "Weekends" once, matching
-    /// `BrowserGettingStartedPractice.addFolder(nested: false)`.
+    /// Creates the top-level saved folder "Weekends" once.
     public static readonly PracticeAction AddFolder = new(
         name: "addFolder",
         title: "Add folder",
@@ -48,8 +44,7 @@ public sealed class PracticeAction {
         isPrimary: false,
         perform: PerformAddFolder);
 
-    /// Creates "Weekends" if missing and nests "Ideas" inside it once, matching
-    /// `BrowserGettingStartedPractice.addFolder(nested: true)`.
+    /// Creates "Weekends" if missing and nests "Ideas" inside it once.
     public static readonly PracticeAction NestFolder = new(
         name: "nestFolder",
         title: "Nest a folder",
@@ -59,20 +54,20 @@ public sealed class PracticeAction {
         isPrimary: false,
         perform: PerformNestFolder);
 
-    /// Archives the practice Space's open tabs except the shown one, matching
-    /// `BrowserGettingStartedCleanUpAction`. Refused with `NoCurrentTabs` when none can clear.
+    /// Archives the practice Space's open tabs except the shown one, named and
+    /// drawn as the Clear Other Tabs command. Refused with `NoCurrentTabs` when none can clear.
     public static readonly PracticeAction ClearOtherTabs = new(
         name: "clearOtherTabs",
-        title: "Clear Other Tabs",
-        touchTitle: "Clear Other Tabs",
-        symbol: "archivebox",
-        touchSymbol: "archivebox",
+        title: BrowserCommand.ClearOtherTabs.Title,
+        touchTitle: BrowserCommand.ClearOtherTabs.Title,
+        symbol: BrowserCommand.ClearOtherTabs.Symbol,
+        touchSymbol: BrowserCommand.ClearOtherTabs.Symbol,
         isPrimary: true,
         perform: PerformClearOtherTabs);
 
-    /// Joins Packing list to A weekend away in a Split View, matching
-    /// `BrowserGettingStartedPractice.makeSplit()`. Refused with `UnknownTab`
-    /// when either tab is missing or `AlreadyInSplit` when already split.
+    /// Joins Packing list to A weekend away in a Split View. A split that already
+    /// holds both, or has no room for another card, only shows again, on A weekend
+    /// away. Refused with `UnknownTab` when either tab is missing.
     public static readonly PracticeAction SplitExampleTabs = new(
         name: "splitExampleTabs",
         title: "Add Packing list",
@@ -136,18 +131,6 @@ public sealed class PracticeAction {
     /// The action with spelling `name`, or null when none matches.
     public static PracticeAction? Named(string? name) => All.FirstOrDefault(action => action.Name == name);
 
-    /// The title this action shows on `platform`.
-    public string TitleFor(DevicePlatform platform) {
-        ArgumentNullException.ThrowIfNull(platform);
-        return platform.UsesTouchGuide ? TouchTitle : Title;
-    }
-
-    /// The SF Symbol this action shows on `platform`.
-    public string SymbolFor(DevicePlatform platform) {
-        ArgumentNullException.ThrowIfNull(platform);
-        return platform.UsesTouchGuide ? TouchSymbol : Symbol;
-    }
-
     #endregion
 
     #region Actions - Practice
@@ -204,13 +187,20 @@ public sealed class PracticeAction {
 
     private static SessionEdit? PerformClearOtherTabs(NativeSessionAuthority workspace, SessionTurn turn,
         Guid workspaceId, Guid windowId, SpaceState space) =>
-        new ClearCurrentTabs(workspaceId, windowId, space.Id, turn.Ids.Next(), KeepsShownTab: true).Edit(workspace, turn);
+        new ClearCurrentTabs(workspaceId, windowId, space.Id, turn.Ids.Next(), workspace.IssuingWindow(windowId)?.Tab(space.Id))
+            .Edit(workspace, turn);
 
     private static SessionEdit? PerformSplitExampleTabs(NativeSessionAuthority workspace, SessionTurn turn,
         Guid workspaceId, Guid windowId, SpaceState space) {
         var packing = PracticeTabIn(space, PracticeTab.Packing);
         var trail = PracticeTabIn(space, PracticeTab.Trail);
-        return workspace.Joining(turn.Basis, space, BrowserTabCollection.Restore(space), windowId, packing.Id,
+        var organized = BrowserTabCollection.Restore(space);
+        var cards = organized.SplitMembers(trail.Id);
+        if (cards.Count >= SplitGroupState.MaximumMembers || cards.Any(card => card.Id == packing.Id)) {
+            return new(turn.Basis, SyncStaging.Edit,
+                new WindowFollowUp(workspace.IssuingWindow(windowId)).ShowTab(space.Id, trail.Id).ShowSpace(space.Id));
+        }
+        return workspace.Joining(turn.Basis, space, organized, windowId, packing.Id,
             trail.Id, index: null, turn.Pages, turn.Now, turn.Ids);
     }
 

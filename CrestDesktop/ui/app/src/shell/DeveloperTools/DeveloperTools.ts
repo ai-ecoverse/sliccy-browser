@@ -83,6 +83,11 @@ export class DeveloperTools extends EnginePresentationResponder {
         return !!this.shown.get(pageId)?.state.viewport;
     }
 
+    public visiblePage(pageId: string): DeveloperPageModel | null {
+        const page = this.shown.get(pageId);
+        return page?.visible ? page : null;
+    }
+
     public facts(pageId: string | null): DeveloperPageFacts {
         const page = pageId ? this.shown.get(pageId) : null;
         return {
@@ -90,6 +95,11 @@ export class DeveloperTools extends EnginePresentationResponder {
             hasDeveloperViewport: !!page?.state.viewport,
             isDeveloperModeEnabled: page?.visible ?? false,
         };
+    }
+
+    /** Whether the person is choosing what of the page `pageId` to capture. */
+    public selectsCapture(pageId: string | null): boolean {
+        return (pageId ? this.shown.get(pageId)?.state.selectingRegion : null) ?? false;
     }
 
     public toggle(pageId: string): void {

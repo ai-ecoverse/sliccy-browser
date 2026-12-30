@@ -1,58 +1,54 @@
-import Foundation
 import SwiftUI
 
+/// The button of a finished download's row, whose menu lists where the core
+/// says the file can go on this device.
 struct BrowserDownloadFinishedAction: View {
-    let itemID: UUID
+    // MARK: - Variables
+
     let action: DownloadRowAction
-    let destinations: [BrowserUtilityDownloadDestination]
-    let perform: (BrowserUtilityDownloadAction) -> Void
+    let downloadID: UUID
+
+    @Environment(\.libraryRowActions) private var library
+
+    // MARK: - Actions - Presentation
 
     var body: some View {
-        if destinations.count == 1, let destination = destinations.first {
-            Button(destination.title, systemImage: destination.symbol) {
-                perform(.open(itemID, destination))
-            }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.borderless)
-            .frame(
-                width: BrowserUtilitySwitcherLayout.buttonSize,
-                height: BrowserUtilitySwitcherLayout.buttonSize
-            )
-        } else if !destinations.isEmpty {
-            ZStack {
-                Image(systemName: action.symbol)
-                    .accessibilityHidden(true)
+        ZStack {
+            Image(systemName: action.symbol)
+                .accessibilityHidden(true)
 
-                Menu {
-                    ForEach(destinations) { destination in
-                        Button(destination.title, systemImage: destination.symbol) {
-                            perform(.open(itemID, destination))
-                        }
-                    }
-                    .crestMenuActionLabelStyle()
-                } label: {
-                    Color.clear
-                        .frame(
-                            width: BrowserUtilitySwitcherLayout.buttonSize,
-                            height: BrowserUtilitySwitcherLayout.buttonSize
-                        )
-                        .contentShape(.rect)
-                }
-                .crestMenuActionLabelStyle()
-                .menuIndicator(.hidden)
-                .modifier(BrowserPlatformUtilityFilterMenuStyle())
-                .frame(
-                    width: BrowserUtilitySwitcherLayout.buttonSize,
-                    height: BrowserUtilitySwitcherLayout.buttonSize
-                )
-                .clipped()
-                .accessibilityLabel(Text(action.title))
+            Menu {
+                if let library { destinations(in: library) }
+            } label: {
+                Color.clear
+                    .frame(
+                        width: BrowserUtilitySwitcherLayout.buttonSize,
+                        height: BrowserUtilitySwitcherLayout.buttonSize
+                    )
+                    .contentShape(.rect)
             }
+            .labelStyle(.titleAndIcon)
+            .menuIndicator(.hidden)
+            .modifier(BrowserPlatformUtilityFilterMenuStyle())
             .frame(
                 width: BrowserUtilitySwitcherLayout.buttonSize,
                 height: BrowserUtilitySwitcherLayout.buttonSize
             )
-            .help(Text(action.title))
+            .clipped()
+            .accessibilityLabel(Text(action.title))
+        }
+        .frame(
+            width: BrowserUtilitySwitcherLayout.buttonSize,
+            height: BrowserUtilitySwitcherLayout.buttonSize
+        )
+        .help(Text(action.title))
+    }
+
+    private func destinations(in library: BrowserLibraryRowActions) -> some View {
+        CoreMenuContent(browser: library.browser, assignment: library.assignment) { _ in
+            DownloadFileMenu(
+                workspaceID: library.browser.family.workspaceID, windowID: library.browser.windowID,
+                spaceID: library.assignment.spaceID, downloadID: downloadID)
         }
     }
 }

@@ -164,29 +164,30 @@
     }
 
     /// Shows a question the core asks on the page that asked it, and closes
-    /// it once the core settles it. One no page of this engine can show any
-    /// more is declined; one about a page another engine hosts is that
-    /// engine's to show.
+    /// it once the core settles it. One about a page another engine hosts is
+    /// that engine's to show, even while something still holds the page this
+    /// engine showed there before; one no page of this engine can show any
+    /// more is declined.
     extension ChromiumEngine: CorePromptHost {
         func ask(_ asked: ScriptDialogAsked) {
-            guard let page = hosted[asked.pageID]?.page else {
-                guard !isAnotherEnginesPage(asked.pageID) else { return }
+            guard !isAnotherEnginesPage(asked.pageID) else { return }
+            guard let page = presentedPage(asked.pageID) else {
                 return answer(AnswerScriptDialog(promptID: asked.promptID, accepted: false, text: nil))
             }
             page.ask(asked, dismissal: dismissal(for: asked.promptID))
         }
 
         func ask(_ asked: AuthenticationAsked) {
-            guard let page = hosted[asked.pageID]?.page else {
-                guard !isAnotherEnginesPage(asked.pageID) else { return }
+            guard !isAnotherEnginesPage(asked.pageID) else { return }
+            guard let page = presentedPage(asked.pageID) else {
                 return answer(AnswerAuthentication(promptID: asked.promptID, credential: nil))
             }
             page.ask(asked, dismissal: dismissal(for: asked.promptID))
         }
 
         func ask(_ asked: PermissionAsked) {
-            guard let page = hosted[asked.pageID]?.page else {
-                guard !isAnotherEnginesPage(asked.pageID) else { return }
+            guard !isAnotherEnginesPage(asked.pageID) else { return }
+            guard let page = presentedPage(asked.pageID) else {
                 return answer(AnswerPermission(promptID: asked.promptID, grants: false, remembers: false))
             }
             page.ask(asked, dismissal: dismissal(for: asked.promptID))

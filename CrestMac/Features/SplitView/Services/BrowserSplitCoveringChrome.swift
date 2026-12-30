@@ -1,11 +1,11 @@
 import CoreGraphics
 import Foundation
 
-/// What a window draws over its Split View cards: the floating sidebar, and the
-/// card and controls of the Peek it shows. A pointer there is using that
-/// chrome, not the card beneath, so it neither focuses nor hovers that card. A
-/// Peek shows only over the card it came from, so focusing the card beneath
-/// one would hide it.
+/// What a window draws over its Split View cards: the Space manager, the
+/// floating sidebar, and the card and controls of the Peek it shows. A pointer
+/// there is using that chrome, not the card beneath, so it neither focuses nor
+/// hovers that card. A Peek shows only over the card it came from, so focusing
+/// the card beneath one would hide it.
 ///
 /// Not `@Observable`, as `BrowserSplitCardFrameRegistry` is not: the frames
 /// are written during layout and read only when the pointer arrives.
@@ -33,9 +33,11 @@ final class BrowserSplitCoveringChrome {
     // MARK: - Actions - Reading
 
     /// Whether chrome stands over `point`, in the window's global space: the
-    /// sidebar while `presentation` floats it, or a Peek `browser` shows.
+    /// Space manager, which covers the whole window while `browser` shows it,
+    /// the sidebar while `presentation` floats it, or a Peek `browser` shows.
     func covers(_ point: CGPoint, sidebar presentation: BrowserSidebarPresentation, in browser: BrowserStore) -> Bool {
-        (presentation == .floating && sidebarFrame.contains(point))
+        browser.showsSpaceManager
+            || (presentation == .floating && sidebarFrame.contains(point))
             || peeks.values.contains { $0.request.isSelected(in: browser) && $0.frame.contains(point) }
     }
 

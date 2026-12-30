@@ -30,16 +30,6 @@ struct MobileBrowserTransientOverlay: View {
         )
     }
 
-    init(
-        model: MobileBrowserTransientOverlayModel,
-        presentationPhase: BrowserPeekPresentationPhase,
-        spaceAccess: BrowserSpaceAccessController
-    ) {
-        self.presentationPhase = presentationPhase
-        self.spaceAccess = spaceAccess
-        _model = State(initialValue: model)
-    }
-
     var body: some View {
         MobileBrowserTransientOverlaySurface(
             model: model,

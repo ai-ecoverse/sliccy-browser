@@ -3,9 +3,7 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// The rows that nest, rename, recolor, convert, move, archive and delete a
-/// folder or group, and add it to the sidebar's selection, as
-/// `BrowserFolderOrganizationMenuContent` and `BrowserSidebarSelectionMenu`
-/// offer them.
+/// folder or group, and add it to the sidebar's selection or start one from it.
 public sealed partial class FolderMenuAction {
     #region Static Variables
 
@@ -13,10 +11,10 @@ public sealed partial class FolderMenuAction {
     /// renaming the new folder.
     public static readonly FolderMenuAction NewNestedFolder = new(name: "newNestedFolder", MenuLabel.NewNestedFolder,
         symbol: "folder.badge.plus", offers: subject => subject.Kind.HoldsFolders,
-        allows: subject => subject.Scope.Allows(Nesting(subject, MenuSpace.CheckIds.Next())),
+        allows: subject => subject.Scope.Allows(Nesting(subject, MenuSpace.CheckIds.Next(), titles: null)),
         perform: (subject, turn) => {
             var folderId = turn.App.Ids.Next();
-            if (!turn.TryCommit(Nesting(subject, folderId), announces: false)) return;
+            if (!turn.TryCommit(Nesting(subject, folderId, turn.Place.Context.FolderTitles), announces: false)) return;
             if (subject.Folder.IsCollapsed)
                 turn.TryCommit(new CollapseFolder(subject.WorkspaceId, subject.SpaceId, subject.Folder.Id, Collapsed: false),
                     announces: false);
@@ -35,10 +33,12 @@ public sealed partial class FolderMenuAction {
         offers: subject => subject.Kind.ShowsArtwork);
 
     public static readonly FolderMenuAction FolderColor = Requesting(name: "folderColor", MenuLabel.FolderColor,
-        symbol: "paintpalette", subject => new PickFolderColor(subject.SpaceId, subject.Folder.Id), Of(FolderKind.Folder));
+        symbol: "paintpalette", subject => new PickFolderColor(subject.SpaceId, subject.Folder.Id),
+        Of(FolderKind.Folder));
 
     public static readonly FolderMenuAction GroupColor = Requesting(name: "groupColor", MenuLabel.GroupColor,
-        symbol: "paintpalette", subject => new PickFolderColor(subject.SpaceId, subject.Folder.Id), Of(FolderKind.Group));
+        symbol: "paintpalette", subject => new PickFolderColor(subject.SpaceId, subject.Folder.Id),
+        Of(FolderKind.Group));
 
     /// Turns a folder of the open tabs into a group.
     public static readonly FolderMenuAction ConvertToGroup = Converting(name: "convertToGroup", MenuLabel.ConvertToGroup,
@@ -66,17 +66,15 @@ public sealed partial class FolderMenuAction {
         offers: subject => subject.Kind.HoldsFolders, enables: subject => subject.Folder.ParentId is not null);
 
     /// Archives every tab a folder of the open tabs holds, as a selection of
-    /// those tabs, announcing a refusal as the Mac's batch actions do. The
-    /// Mac first asks each page whether it may close (`performPageDismissal`
-    /// in `BrowserTabBatchActions.perform`,
-    /// `CrestShared/Features/Sidebar/Services/BrowserTabBatchActions.swift`);
-    /// that gating is added when the Mac adopts this row. Until then it
-    /// commits at once, as the desktop interface does today.
+    /// those tabs, once their pages agree to go, and offers to take them back,
+    /// announcing a refusal.
     public static readonly FolderMenuAction ArchiveTabs = new(name: "archiveTabs", MenuLabel.ArchiveTabs, symbol: "archivebox",
         offers: subject => subject.IsOpen,
         allows: subject => subject.Tabs is { } tabs && subject.Scope.Allows(Archiving(subject, tabs)),
         perform: (subject, turn) => {
-            if (subject.Tabs is { } tabs) turn.TryCommit(Archiving(subject, tabs), announces: true);
+            if (subject.Tabs is not { } tabs) return;
+            var again = new ArchiveTabsAgainChoice(subject.WorkspaceId, subject.SpaceId, tabs.MemberTabIds, subject.Kind.ArchivedLabel);
+            turn.TryCommit(Archiving(subject, tabs).OfferingUndo(turn.NextId(), subject.Kind.ArchivedLabel.Plain(), again), announces: true);
         },
         announces: true);
 
@@ -103,19 +101,26 @@ public sealed partial class FolderMenuAction {
         symbol: "rectangle.stack.badge.minus",
         (subject, _) => new DeleteFolder(subject.WorkspaceId, subject.SpaceId, subject.Folder.Id), Of(FolderKind.Group));
 
-    /// Adds the folder to the sidebar's selection, where the platform's menus
-    /// select.
+    /// Adds the folder to the sidebar's selection, where the surface that
+    /// shows the menu selects.
     public static readonly FolderMenuAction AddToSelection = Requesting(name: "addToSelection", MenuLabel.AddToSelection,
-        symbol: "plus.circle", subject => new AddFolderToSidebarSelection(subject.SpaceId, subject.Folder.Id),
-        offers: subject => subject.Scope.Platform.SupportsMenuSelectionActions);
+        symbol: "plus.circle", subject => new AddFolderToSidebarSelection(subject.SpaceId, subject.Folder.Id), offers: Selects);
 
     public static readonly FolderMenuAction SelectAllItems = Requesting(name: "selectAllItems", MenuLabel.SelectAllItems,
-        symbol: "checkmark.circle", subject => new SelectAllSidebarItems(subject.SpaceId),
-        offers: subject => subject.Scope.Platform.SupportsMenuSelectionActions);
+        symbol: "checkmark.circle", subject => new SelectAllSidebarItems(subject.SpaceId, Sections: null), offers: Selects);
+
+    /// Starts picking with the folder picked, where the surface that shows the
+    /// menu picks by tapping.
+    public static readonly FolderMenuAction Select = Requesting(name: "select", MenuLabel.Select, symbol: "checkmark.circle",
+        subject => new AddFolderToSidebarSelection(subject.SpaceId, subject.Folder.Id),
+        offers: subject => subject.Surface.StartsPicking);
 
     #endregion
 
     #region Actions - Organizing
+
+    /// Whether the menu adds items to the sidebar's selection.
+    private static bool Selects(FolderMenuSubject subject) => subject.Surface.AddsToSelection;
 
     /// Archives `tabs`, the subject's tabs as picks.
     private static CloseTabs Archiving(FolderMenuSubject subject, TabSelection tabs) =>
@@ -126,9 +131,9 @@ public sealed partial class FolderMenuAction {
         new(subject.WorkspaceId, subject.WindowId, subject.SpaceId, tabIds);
 
     /// A new folder inside the subject's, in its section, with the core's
-    /// first name and look.
-    private static CreateFolder Nesting(FolderMenuSubject subject, Guid folderId) => new(subject.WorkspaceId, subject.SpaceId,
-        folderId, subject.Folder.Location, subject.Folder.Id, FolderKind.Folder.NewTitle, FolderState.DefaultColor,
+    /// first look, named as `titles` says.
+    private static CreateFolder Nesting(FolderMenuSubject subject, Guid folderId, NewFolderTitles? titles) => new(subject.WorkspaceId, subject.SpaceId,
+        folderId, subject.Folder.Location, subject.Folder.Id, FolderKind.Folder.NewTitleIn(titles), FolderState.DefaultColor,
         FolderState.DefaultSymbol, [], LeavesSplits: false);
 
     /// A row that turns a folder of the open tabs of kind `from` into one of

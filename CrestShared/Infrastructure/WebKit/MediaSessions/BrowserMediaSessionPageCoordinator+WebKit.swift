@@ -5,14 +5,14 @@ extension BrowserMediaSessionPageCoordinator {
     /// Binds a WebKit page, whose Media Session bridge Crest runs in the page.
     convenience init(
         webView: WKWebView,
-        endpoint: any BrowserMediaSessionCommandEndpoint,
+        page: CorePage,
         store: BrowserMediaSessionStore,
         owner: @escaping @MainActor () -> BrowserTabRuntimeAssignment?,
-        fallbackTitle: @escaping @MainActor () -> String?
+        ownerTitle: @escaping @MainActor () -> String?
     ) {
         self.init(
-            owning: BrowserWebKitMediaSessionTransport(webView: webView), endpoint: endpoint, store: store,
-            owner: owner, fallbackTitle: fallbackTitle)
+            owning: BrowserWebKitMediaSessionTransport(webView: webView), page: page, store: store,
+            owner: owner, ownerTitle: ownerTitle)
     }
 
     /// A bridge message, accepted only from this coordinator's own web view.

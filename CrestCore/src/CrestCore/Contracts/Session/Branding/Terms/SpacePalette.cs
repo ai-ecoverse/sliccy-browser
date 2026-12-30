@@ -1,9 +1,9 @@
 namespace CrestCore.Contracts;
 
-/// A palette a Space can take in one tap, as the Mac's `BrowserSpacePalette`: a Background, a
-/// gradient of colors at one lightness turned a little round the wheel, and an Accent set well off it, so
-/// the crest and highlights read. Crest's own look comes first, then three families: light pastels, clear
-/// brights and deep tones. Taking one keeps the Space's crest, which then wears the Space's colors.
+/// A palette a Space can take in one tap: a Background, a gradient of colors at one lightness turned a
+/// little round the wheel, and an Accent set well off it, so the crest and highlights read. Crest's own
+/// look comes first, then three families: light pastels, clear brights and deep tones. Taking one keeps
+/// the Space's crest, which then wears the Space's colors.
 public sealed class SpacePalette {
     #region Static Variables
 
@@ -131,14 +131,13 @@ public sealed class SpacePalette {
 
     #region Actions - Looks
 
-    /// Whether `branding` wears this palette's colors, as the Mac's `BrowserSpacePalette.isWorn(by:)`.
+    /// Whether `branding` wears this palette's colors.
     internal bool IsWorn(SpaceBranding branding) {
         ArgumentNullException.ThrowIfNull(branding);
         return Same(branding.BackgroundFill.Colors, Background) && Same(branding.AccentFill.Colors, Accent);
     }
 
-    /// `branding` in this palette's colors and texture, keeping its crest, which wears the Space's colors,
-    /// as the Mac's `BrowserSpacePalette.applying(to:)`.
+    /// `branding` in this palette's colors and texture, keeping its crest, which wears the Space's colors.
     internal SpaceBranding Applying(SpaceBranding branding) {
         ArgumentNullException.ThrowIfNull(branding);
         var look = branding.FollowingSpaceColors().WithBackgroundFill(BackgroundFill).WithAccentFill(AccentFill) with {

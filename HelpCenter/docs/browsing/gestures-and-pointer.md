@@ -28,7 +28,7 @@ Many Crest actions stay out of the toolbar and sidebar. This is the practical ma
 
 ## Mouse and trackpad details on Mac
 
-- Right-click a tab, folder, Space, or link for its contextual actions.
+- Right-click a tab, folder, or link, or an empty part of the sidebar, for its contextual actions.
 - Command-click tabs and folders to select several items; Shift-click to select a range.
 - Drag a webpage link to pull out a live Peek. **Settings → Links → Drag links to Peek** controls this gesture; hold Option to use the opposite behavior.
 - Middle-click a current tab to close it.
@@ -38,4 +38,4 @@ Many Crest actions stay out of the toolbar and sidebar. This is the practical ma
 
 ## Dragging without losing work
 
-Drag into a Saved folder to keep a page, or into a Current Tabs folder to group ongoing work. A tab moved to another Space loads under that destination profile; a tab dropped onto a page joins its Split View. Watch the insertion target before releasing when folders are nested.
+Drag into a Saved folder to keep a page, or into a Current Tabs folder to group ongoing work. A tab moved to another Space loads under that destination profile, and Crest switches to that Space unless **Follow tabs moved to another Space** is off in **Settings → Tabs**. A tab dropped onto a page joins its Split View. Watch the insertion target before releasing when folders are nested.

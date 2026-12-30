@@ -2,9 +2,11 @@
     import type { PaletteRankedRow, ShortcutBinding, TabState } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
-    import { ShortcutKeys } from "../../core/ShortcutKeys";
+    import { CommandKeys } from "../../keys/CommandKeys.svelte";
+    import KeyCaps from "../../keys/KeyCaps.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { TabIconImages } from "../../TabIconImages";
+    import { TabIconPresentation } from "../../TabIconPresentation.svelte";
     import type { PaletteInteraction } from "../PaletteInteraction.svelte";
     import { GlyphReplacement } from "./GlyphReplacement";
     import type { PaletteListView } from "./PaletteListView";
@@ -39,7 +41,9 @@
      * command's keys, else its kind in the blended list, else what choosing it
      * does.
      */
-    const keys = $derived(row.command ? bindings.find((binding) => binding.command === row.command)?.keys : null);
+    const keys = $derived(
+        CommandKeys.shownBy(row.command ? bindings.find((binding) => binding.command === row.command) : undefined),
+    );
     const endSymbol = $derived(opening?.symbol ?? (intent ? ranked.primary.opening.symbol : "arrow.right"));
 </script>
 
@@ -51,6 +55,7 @@
     role="option"
     aria-selected={selected}
     aria-label={row.title}
+    aria-keyshortcuts={keys.announced}
     onmousemove={(event) => list.hover(ranked, event)}
     onmousedown={(event) => list.press(ranked, event)}
     onclick={(event) => list.click(ranked, event)}
@@ -66,7 +71,7 @@
                 />
             {:else}
                 <SymbolIcon
-                    name={tab?.symbol ?? row.symbol}
+                    name={tab ? TabIconPresentation.symbolOf(tab) : row.symbol}
                     size={intent ? glyphs.paletteIntent.size : glyphs.paletteResult.size}
                 />
             {/if}
@@ -86,8 +91,8 @@
             {/key}
         {/if}
         {#if !opening?.title}
-            {#if keys}
-                <span class="palette-shortcut">{new ShortcutKeys(keys).text}</span>
+            {#if keys.caps.length > 0}
+                <KeyCaps caps={keys.caps} quiet />
             {:else}
                 {#if ranked.showsCategory}
                     <span class="palette-row-kind">{row.kind.label}</span>

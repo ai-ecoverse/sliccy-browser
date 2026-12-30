@@ -22,10 +22,9 @@ public sealed class UtilitySurface {
         emptyDescription: "Closed and automatically cleaned tabs from this Space appear here.",
         noResultsFormat: "No archived tabs in this Space match “%@”.",
         filterLabel: "Filter Archive",
+        fields: [LibraryField.Website, LibraryField.Date, LibraryField.Title, LibraryField.Address, LibraryField.Reason],
         filters: [UtilityFilter.Everything, .. UtilityFilter.Archive],
-        collect: context => [.. context.Space.ArchivedTabs
-            .Where(archived => archived.Tab.Surface != TabSurface.StartPage)
-            .Select(UtilityEntry.FromArchive)]);
+        collect: context => UtilityEntry.FromArchive(context.Space));
 
     public static readonly UtilitySurface History = new(
         name: "history",
@@ -39,10 +38,9 @@ public sealed class UtilitySurface {
         emptyDescription: "Completed visits from this Space appear here and remain separate from every other Space.",
         noResultsFormat: "No history entries in this Space match “%@”.",
         filterLabel: "Filter History",
+        fields: [LibraryField.Website, LibraryField.Date, LibraryField.Title, LibraryField.Address, LibraryField.Visits],
         filters: [UtilityFilter.Everything, .. UtilityFilter.Recent],
-        collect: context => [.. context.Session.GroupHistory(context.Space).Select(UtilityEntry.FromHistory)],
-        clearActionTitle: "Clear History",
-        clearActionSymbol: "trash");
+        collect: context => [.. context.Session.GroupHistory(context.Space).Select(UtilityEntry.FromHistory)]);
 
     public static readonly UtilitySurface Downloads = new(
         name: "downloads",
@@ -56,6 +54,7 @@ public sealed class UtilitySurface {
         emptyDescription: "Downloads from this Space appear here.",
         noResultsFormat: "No downloads in this Space match “%@”.",
         filterLabel: "Filter Downloads",
+        fields: [LibraryField.Website, LibraryField.Date, LibraryField.Title, LibraryField.Status, LibraryField.FileType],
         filters: [UtilityFilter.Everything, .. UtilityFilter.Downloads],
         collect: context => [.. context.Downloads
             .Where(download => download.ProfileId == context.Space.ProfileId)
@@ -78,22 +77,9 @@ public sealed class UtilitySurface {
         emptyDescription: "Pages you visit, tabs you close and files you download in this Space appear here.",
         noResultsFormat: "Nothing in this Space matches “%@”.",
         filterLabel: "Filter Library",
+        fields: LibraryField.All,
         filters: [UtilityFilter.Everything, .. UtilityFilter.Recent],
-        collect: context => {
-            var archivedAddresses = context.Space.ArchivedTabs
-                .Select(archived => archived.Tab.Url)
-                .OfType<string>()
-                .ToHashSet(StringComparer.Ordinal);
-            return [
-                .. Archive.Collect(context),
-                .. context.Session.GroupHistory(context.Space)
-                    .Where(entry => !archivedAddresses.Contains(entry.Url))
-                    .Select(UtilityEntry.FromHistory),
-                .. Downloads.Collect(context)
-            ];
-        },
-        clearActionTitle: "Clear History",
-        clearActionSymbol: "trash",
+        collect: context => [.. Archive.Collect(context), .. History.Collect(context), .. Downloads.Collect(context)],
         gathersLists: true);
 
     /// Every surface, in the order it travels.
@@ -101,6 +87,9 @@ public sealed class UtilitySurface {
 
     /// The lists the Library button's menu opens on their own, in its order.
     internal static IReadOnlyList<UtilitySurface> Lists { get; } = [.. All.Where(surface => !surface.GathersLists)];
+
+    /// The Library and then its lists, in the order its picker offers them.
+    internal static IReadOnlyList<UtilitySurface> Views { get; } = [.. All.OrderBy(surface => surface.LibraryViewRank)];
 
     #endregion
 
@@ -147,23 +136,15 @@ public sealed class UtilitySurface {
     [Localized]
     public string FilterLabel { get; }
 
-    /// The filters the surface's menu offers, `Everything` first.
+    /// The filters the surface offers, `Everything` first.
     public IReadOnlyList<UtilityFilter> Filters { get; }
-
-    /// The destructive action the filter menu appends, or null when it has none.
-    [Localized]
-    public string? ClearActionTitle { get; }
-
-    /// The SF Symbol beside `ClearActionTitle`, or null when there is none.
-    public string? ClearActionSymbol { get; }
-
-    /// Whether the filter menu also offers to clear the Space's history.
-    public bool ClearsHistory => ClearActionTitle is not null;
 
     /// Whether the surface gathers the Space's other lists onto one timeline,
     /// as the Library does, rather than being one of the lists the Library
     /// button's menu opens on its own.
     public bool GathersLists { get; }
+
+    public IReadOnlyList<LibraryField> Fields { get; }
 
     #endregion
 
@@ -172,8 +153,7 @@ public sealed class UtilitySurface {
     private UtilitySurface(string name, string title, string symbol, string searchPrompt,
         string spaceSearchPromptFormat, string libraryViewTitle, int libraryViewRank, string emptyTitle,
         string emptyDescription, string noResultsFormat, string filterLabel, IReadOnlyList<UtilityFilter> filters,
-        Func<UtilityListContext, IReadOnlyList<UtilityEntry>> collect, string? clearActionTitle = null,
-        string? clearActionSymbol = null, bool gathersLists = false) {
+        IReadOnlyList<LibraryField> fields, Func<UtilityListContext, IReadOnlyList<UtilityEntry>> collect, bool gathersLists = false) {
         Name = name;
         Title = title;
         Symbol = symbol;
@@ -186,8 +166,7 @@ public sealed class UtilitySurface {
         NoResultsFormat = noResultsFormat;
         FilterLabel = filterLabel;
         Filters = filters;
-        ClearActionTitle = clearActionTitle;
-        ClearActionSymbol = clearActionSymbol;
+        Fields = fields;
         GathersLists = gathersLists;
         this.collect = collect;
     }
@@ -206,6 +185,8 @@ public sealed class UtilitySurface {
     public UtilityFilter NormalizeFilter(UtilityFilter? filter) =>
         filter is not null && Filters.Contains(filter) ? filter : UtilityFilter.Everything;
 
+    internal bool Includes(UtilitySurface source) => GathersLists || this == source;
+
     /// The entries this surface lists from `context`, before search and filters.
     internal IReadOnlyList<UtilityEntry> Collect(UtilityListContext context) => collect(context);
 
@@ -214,26 +195,17 @@ public sealed class UtilitySurface {
     #region Actions - Menus
 
     /// The row of the Library button's menu in `scope`'s Space that opens
-    /// this surface on its own, as the Mac's `BrowserSidebarLibraryButton`
-    /// offers it.
-    internal MenuRow LibraryMenuRow(MenuSpace scope) => new MenuActionRow(new MenuUtilitySurfaceTitle(this),
-        new SymbolMenuIcon(Symbol), new LibraryListMenuChoice(scope.WorkspaceId, scope.Space.Id, this));
+    /// this surface on its own, by its title.
+    internal MenuRow LibraryMenuRow(MenuSpace scope) => LibraryMenuRow(scope, new MenuUtilitySurfaceTitle(this));
+
+    /// The same row, called what the Library's picker calls this view.
+    internal MenuRow LibraryViewRow(MenuSpace scope) => LibraryMenuRow(scope, new MenuLibraryViewTitle(this));
+
+    private MenuActionRow LibraryMenuRow(MenuSpace scope, MenuTitle title) => new(title, new SymbolMenuIcon(Symbol),
+        new LibraryListMenuChoice(scope.WorkspaceId, scope.Space.Id, this));
 
     /// Asks the platform to open this surface on its own.
-    internal void Present(MenuTurn turn) => turn.Request(new PresentUtility(this));
-
-    /// The destructive row this surface's filter menu appends in `scope`'s
-    /// Space, or null where it appends none.
-    internal MenuRow? ClearHistoryRow(MenuSpace scope) => ClearsHistory && ClearActionSymbol is { } symbol
-        ? new MenuActionRow(new MenuUtilityClearTitle(this), new SymbolMenuIcon(symbol),
-            new ClearHistoryMenuChoice(scope.WorkspaceId, scope.Space.Id, this), IsDestructive: true)
-        : null;
-
-    /// Asks the platform to confirm clearing the history of `scope`'s Space,
-    /// where this surface's filter menu offers it.
-    internal void ClearHistory(MenuSpace scope, MenuTurn turn) {
-        if (ClearsHistory) turn.Request(new ConfirmClearHistory(scope.Space.Id));
-    }
+    internal void Present(CommandTurn turn) => turn.Request(new PresentUtility(this));
 
     #endregion
 }

@@ -5,10 +5,13 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// Site Controls reads and acts for the document its window shows.
-public sealed partial class BrowserContractsTests {
+public sealed class SiteControlsTests {
     #region Actions - Access
 
     /// Refuses every previously offered mutation after a same-site reload or a cross-site navigation.
@@ -260,6 +263,26 @@ public sealed partial class BrowserContractsTests {
         Refreshes<SitePermissionsChanged>(grant);
         Assert.Equal(new SiteControlDecisionTitle(Decision: SitePermissionDecision.GrantPersistently),
             host.Read().Permissions.Single(row => row.Permission == SitePermission.Camera).Selection);
+        // Beside the site's own choice, the row names the apps whose own
+        // Allow or Block decides.
+        SettingsText Apps() => host.Read().Permissions.Single(row => row.Permission == SitePermission.ExternalApplications).Selection;
+        void Choose(string? scheme, SitePermissionDecision decision) => host.App.Send(new DecideSitePermission(SpaceId: host.Space,
+            Origin: origin, Permission: SitePermission.ExternalApplications, Detail: scheme, Decision: decision));
+        Choose("zoommtg", SitePermissionDecision.GrantPersistently);
+        Assert.Equal([new SiteControlPermissionAsk(Permission: SitePermission.ExternalApplications),
+            new SiteControlNamedText(Label: SiteControlLabel.Allowed, Argument: "zoommtg")], Assert.IsType<SettingsJoinedText>(Apps()).Parts);
+        Choose("mailto", SitePermissionDecision.GrantForSession);
+        Choose("tel", SitePermissionDecision.DenyPersistently);
+        Assert.Equal([new SiteControlPermissionAsk(Permission: SitePermission.ExternalApplications),
+            new SettingsCountText(SettingsLabel.AppsAllowed, 2), new SiteControlNamedText(Label: SiteControlLabel.Blocked, Argument: "tel")],
+            Assert.IsType<SettingsJoinedText>(Apps()).Parts);
+        Choose(null, SitePermissionDecision.GrantPersistently);
+        Choose("tel", SitePermissionDecision.DenyPersistently);
+        Assert.Equal([new SiteControlDecisionTitle(Decision: SitePermissionDecision.GrantPersistently),
+            new SiteControlNamedText(Label: SiteControlLabel.Blocked, Argument: "tel")], Assert.IsType<SettingsJoinedText>(Apps()).Parts);
+        Assert.Equal("2 allowed", host.Read().Navigation.RootPages.Single(link => link.Title == SiteControlLabel.Permissions).Value);
+        Choose(null, SitePermissionDecision.DenyPersistently);
+        Assert.Equal(new SiteControlDecisionTitle(Decision: SitePermissionDecision.DenyPersistently), Apps());
 
         var allows = host.App.Send(new AllowPagePopups(Target: target));
         Refreshes<SitePermissionsChanged>(allows);
@@ -561,7 +584,7 @@ public sealed partial class BrowserContractsTests {
             if (hostsTab) {
                 tab = Guid.NewGuid();
                 App.Send(new OpenTab(Workspace, Window, Space, tab.Value, new TabContent(Address: "https://news.example/", View: null, Title: null),
-                    TabPlacement.Current, AfterTabId: null, Shows: true));
+                    TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
             }
             App.Send(new OpenPage(PageId: Page, WorkspaceId: Workspace, SpaceId: Space, TabId: tab, WindowId: Window));
             App.Report(Engine, new PageCreated(PageId: Page));

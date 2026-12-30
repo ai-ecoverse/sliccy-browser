@@ -75,7 +75,7 @@ public sealed class SpaceTemplate {
         tabs: (tabIds, now) => [.. PracticeTab.All.Select(tab => tab.Opened(tabIds(), now))]);
 
     /// The one Space a first launch starts with when nothing is carried to it:
-    /// Personal, wearing Crest's own house look, with SLICC pinned and one
+    /// Personal, wearing the Ice Cream Parlor's look, with SLICC pinned and one
     /// Start Page tab. No new Space comes from it.
     public static readonly SpaceTemplate FirstInstall = new(isPrivate: false, name: _ => "Personal", symbol: "person.fill",
         accent: _ => SpaceAccent.Indigo, look: accent => accent.House, browsing: OrdinaryBrowsing, credentials: SavesPasswords,

@@ -136,6 +136,17 @@ final class WebKitDevToolsPage: NSObject, DevToolsPageSession {
         let cookies: [CookieWrite]
     }
 
+    private struct ToolInvocation: Decodable {
+        let frameId: String
+        let toolId: String?
+        let toolName: String?
+        let input: DevToolsValue
+    }
+
+    private struct InvocationReference: Decodable {
+        let invocationId: String
+    }
+
     // MARK: - Static Variables
 
     private static let noOperations: Set<String> = [
@@ -205,6 +216,10 @@ final class WebKitDevToolsPage: NSObject, DevToolsPageSession {
         "Network.deleteCookies": { page, parameters in try await page.deleteCookies(parameters) },
         "Browser.getWindowForTarget": { _, _ in DevToolsClient.windowValue },
         "Emulation.setUserAgentOverride": { page, parameters in try page.overrideUserAgent(parameters) },
+        "WebMCP.enable": { page, _ in try await page.enableTools() },
+        "WebMCP.disable": { page, _ in await page.disableTools() },
+        "WebMCP.invokeTool": { page, parameters in try await page.invokeTool(parameters) },
+        "WebMCP.cancelInvocation": { page, parameters in try await page.cancelInvocation(parameters) },
     ]
 
     // MARK: - Variables
@@ -218,6 +233,7 @@ final class WebKitDevToolsPage: NSObject, DevToolsPageSession {
     private(set) var isRuntimeEnabled = false
     private(set) var isObservingNetwork = false
     private(set) var pausesDocuments = false
+    private(set) var isToolsEnabled = false
 
     /// WebKit makes no trusted input for an app.
     let deliversTrustedInput = false
@@ -675,6 +691,72 @@ final class WebKitDevToolsPage: NSObject, DevToolsPageSession {
         default: break
         }
         return .object(value)
+    }
+
+    // MARK: - Actions - Tools
+
+    /// Says the main frame's WebMCP tools to the client now, and as they
+    /// come and go from then on.
+    private func enableTools() async throws -> DevToolsValue {
+        isToolsEnabled = true
+        let tools = try await document.watchTools()
+        report("WebMCP.toolsAdded", ["tools": .array(tools)], when: !tools.isEmpty)
+        return .object([:])
+    }
+
+    private func disableTools() async -> DevToolsValue {
+        isToolsEnabled = false
+        _ = try? await document.watchTools()
+        return .object([:])
+    }
+
+    /// Starts a run of a main frame's tool and answers its id. As in
+    /// Chromium, the answer goes before the run's events, which follow once
+    /// this command returns.
+    private func invokeTool(_ parameters: DevToolsValue) async throws -> DevToolsValue {
+        let invocation = try parameters.decoded(as: ToolInvocation.self)
+        guard invocation.frameId == frameID else {
+            throw DevToolsFailure.unsupported("WebMCP.invokeTool", "Crest reaches a page's main frame only")
+        }
+        guard (invocation.toolId == nil) != (invocation.toolName == nil) else {
+            throw DevToolsFailure(message: "Exactly one of toolId and toolName must be specified")
+        }
+        guard case .object = invocation.input else { throw DevToolsFailure.invalidParameters("WebMCP.invokeTool") }
+        let input = try invocation.input.text()
+        let invocationID = UUID().uuidString
+        let started = try await document.startTool(
+            BrowserWebMCP.ToolReference(toolId: invocation.toolId, toolName: invocation.toolName), input: input,
+            invocationID: invocationID)
+        Task { @MainActor [weak self, document] in
+            var invoked: [String: DevToolsValue] = [
+                "frameId": .string(document.frameID), "invocationId": .string(invocationID), "input": .string(input),
+            ]
+            invoked["toolName"] = (started.toolName ?? invocation.toolName).map(DevToolsValue.string)
+            invoked["toolId"] = (started.toolId ?? invocation.toolId).map(DevToolsValue.string)
+            self?.report("WebMCP.toolInvoked", invoked, when: self?.isToolsEnabled == true)
+            let outcome: BrowserWebMCP.Outcome
+            if started.status == .started {
+                outcome =
+                    (try? await document.settleTool(invocationID))
+                    ?? BrowserWebMCP.Outcome(
+                        status: .error, output: nil, errorName: "AbortError",
+                        errorText: "The tool's document was unloaded.", toolId: nil, toolName: nil)
+            } else {
+                outcome = started
+            }
+            var responded: [String: DevToolsValue] = [
+                "invocationId": .string(invocationID), "status": .string(outcome.status.rawValue),
+            ]
+            responded["output"] = outcome.status == .completed ? outcome.output.map(DevToolsValue.string) : nil
+            responded["errorText"] = outcome.errorText.map(DevToolsValue.string)
+            self?.report("WebMCP.toolResponded", responded, when: self?.isToolsEnabled == true)
+        }
+        return .object(["invocationId": .string(invocationID)])
+    }
+
+    private func cancelInvocation(_ parameters: DevToolsValue) async throws -> DevToolsValue {
+        _ = try await document.cancelTool(try parameters.decoded(as: InvocationReference.self).invocationId)
+        return .object([:])
     }
 
     // MARK: - Actions - Events

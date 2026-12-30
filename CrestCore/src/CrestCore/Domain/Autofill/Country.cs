@@ -298,6 +298,21 @@ internal sealed class Country {
         "DE|ST|Sachsen-Anhalt|Saxony-Anhalt|Saxe-Anhalt", "DE|SH|Schleswig-Holstein", "DE|TH|Thüringen|Thuringia|Thuringe"
     ];
 
+    /// The countries that write a city's line in an order other than the
+    /// postal code then the city.
+    private static readonly IReadOnlyDictionary<string, LocalityOrder> LocalityOrders = new Dictionary<string, LocalityOrder> {
+        ["US"] = LocalityOrder.CityThenRegion,
+        ["CA"] = LocalityOrder.CityRegionCode,
+        ["AU"] = LocalityOrder.CityRegionCode,
+        ["GB"] = LocalityOrder.CityThenCode,
+        ["GG"] = LocalityOrder.CityThenCode,
+        ["IM"] = LocalityOrder.CityThenCode,
+        ["JE"] = LocalityOrder.CityThenCode,
+        ["NZ"] = LocalityOrder.CityThenCode,
+        ["ZA"] = LocalityOrder.CityThenCode,
+        ["IN"] = LocalityOrder.CityCodeThenRegion
+    };
+
     public static IReadOnlyList<Country> All { get; } = [.. Rows.Select(row => new Country(row.Split('|')))];
 
     #endregion
@@ -314,6 +329,9 @@ internal sealed class Country {
     public IReadOnlyList<string> Names { get; }
 
     public IReadOnlyList<Region> Regions { get; }
+
+    /// How an address there writes its city, region and postal code.
+    public LocalityOrder LocalityOrder { get; }
 
     /// What a form may spell the country with, the way a person reads it
     /// first: its English name, its codes, then its other names.
@@ -332,6 +350,7 @@ internal sealed class Country {
         Names = row[2..];
         Regions = [.. RegionRows.Select(region => region.Split('|')).Where(region => region[0] == Code)
             .Select(region => new Region(region[1], region[2..]))];
+        LocalityOrder = LocalityOrders.GetValueOrDefault(Code, LocalityOrder.PostalCodeFirst);
         folded = [.. Spellings.Select(FoldedText.Of)];
     }
 

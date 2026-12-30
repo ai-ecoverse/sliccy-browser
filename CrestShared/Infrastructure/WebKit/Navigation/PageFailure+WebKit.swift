@@ -45,6 +45,13 @@ extension PageFailure {
         )
     }
 
+    /// Whether `error` is WebKit's report that a response changed what a
+    /// navigation does, most commonly into a download.
+    static func isPolicyInterruption(_ error: any Error) -> Bool {
+        let error = error as NSError
+        return error.domain == legacyErrorDomain && error.code == frameLoadInterruptedByPolicyChange
+    }
+
     private static func isExpectedInterruption(_ error: NSError) -> Bool {
         if error.domain == NSURLErrorDomain {
             let code = URLError.Code(rawValue: error.code)
@@ -59,7 +66,7 @@ extension PageFailure {
         // policy: most commonly when a navigation becomes a download, and also
         // when Crest cancels a navigation to hand its URL to another app. Neither
         // is a failure the user should see an error page for.
-        return error.domain == legacyErrorDomain && error.code == frameLoadInterruptedByPolicyChange
+        return isPolicyInterruption(error)
     }
 
     private static func kind(for error: NSError) -> NavigationError {

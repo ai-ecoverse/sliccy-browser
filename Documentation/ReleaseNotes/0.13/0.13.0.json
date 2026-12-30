@@ -1,0 +1,411 @@
+{
+  "release": {
+    "summary": "Crest 0.13.0 adds the Library, one timeline for a Space's history, archived tabs and downloads, with filters you can combine, on Mac, iPhone and iPad. On Mac, the Space manager lays every Space out as a card across the window, new downloads pile up on the Library button, Spaces slide the moment you pick one, and the sidebar's tabs and highlight, the command palette and Peek move smoothly at your display's full frame rate. Sync no longer closes tabs you meant to keep on your other devices, Crest writes far less to disk, Site Controls get a cleaner look, saved logins fill in Sub-Spaces and on websites you added to a login, and Chromium is updated with the latest security fixes.",
+    "added": [
+      {
+        "text": "The Library brings a Space's history, archived tabs and downloads together on one timeline, in rows or in a grid of pictures that shows each page and the whole of each file, a text file as a page. Each day of the past week is named, with its date beside it, and long lists open without holding up Crest, with a soft shimmer while they fill. Switch between All, History, Archive and Downloads right under its search, and each view slides in the way Spaces do. Filters combine by site, date and more, with dates picked on a calendar, and Clear removes just the matching records in the view you're in. A page in both History and Archive shows once in All, with both badges. On Mac, open it from the Library button in the corner of the Space switcher at the foot of the sidebar, which leaves the strip at the top to back, forward and reload. On iPad, the Library button turns the sidebar into the Library, and touching and holding it opens one list directly. On iPhone, one Library button takes the place of Archive and Downloads and opens the Library as a sheet.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      {
+        "text": "The Space manager lays every Space out as a card across the whole window. Open it from its button across from the Library button at the foot of the sidebar, from the Library, from Settings or with Option-Command-S, and the window crossfades into it as the cards slide in. Its options set how fast it comes and goes, or have it appear at once. Drag a card by its grabber to put your Spaces in a new order: a Space's Sub-Spaces lie on a card of their own under it and move with it, a Sub-Space stays with its group unless you pull it out, and a Space dropped among a group's cards joins that group. Drag tabs, pinned tabs and folders onto any Space's card as you would in the sidebar. Each card's gear opens the Space's settings beside it, its trash deletes the Space once you confirm, and Control-clicking its foot offers everything Settings does for the Space. Its bar holds New Space and Done, and a locked Space's card stays blurred until you unlock it. Thanks to Nathan (@nathancars24).",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "New downloads pile up on the Library button, the newest on top, until you look at them. Click the top file to open it, or drag it to a folder, a page or another app; let go where nothing takes it and it slides back onto the pile. Rest the pointer on the button and your latest downloads rise into a list, each one ready to open or drag out, and the button's badge counts only the new downloads its pile doesn't already show. Dragging a download out of the Library lifts the file's own picture from where it lies.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Right-click a tab in the Library's Archive, or touch and hold it, to restore every tab that the same sync closed in that Space.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      {
+        "text": "On Mac, when the selected tab scrolls out of view, even one inside a folder or Split View, it waits at the edge of the sidebar as its icon and an arrow. Click it and the sidebar scrolls back to the tab at once, and the highlight spreads back over the tab as it returns. This replaces the arrow that showed more tabs.",
+        "platforms": [
+          "mac"
+        ]
+      }
+    ],
+    "changed": [
+      {
+        "text": "Choosing a Space in the switcher, with a keyboard shortcut or with a mouse's side buttons slides to it at once, and choices made in quick succession keep sliding instead of snapping. The window's colors, the address field and the sidebar's controls change as it slides, with no flash of light between two dark Spaces, and switching to a Space that shows Settings no longer stutters.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Scrolling long tab lists and switching Spaces stay smooth and responsive with hundreds of open tabs and folders, and picking up, dragging and dropping tabs no longer pauses when a Space has a long browsing history.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Web pages and heavy web apps run faster, with lighter built-in page scripts, quicker ad-blocking filter updates and less work during rapid page changes. Searching in the command palette, recording history, saving your session and syncing are faster and use less memory, and Site Controls, QR codes, tab previews, downloads and your passwords in Settings open faster.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Site Controls have more room and Crest's own look: the site's name leads, everything sits on evenly spaced cards, and the actions you keep on top show just their icons, with their names when you point at them. Ads and trackers is one tile, like Reader and Translate: press it to switch blocking for the site, or its chevron for more. On Mac, Site Controls show every extension for the page, and you can drag them into the order you like. On iPhone, swiping over Site Controls scrolls to the controls further down instead of sliding the sheet.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      {
+        "text": "The sidebar button sits beside the window's close, minimize and zoom buttons and steps aside when the sidebar is narrow. It lines up with them, as do back, forward and reload, in a floating sidebar and with the sidebar on the right too, and so do the Space manager's title and buttons. With the address bar on top, the window's buttons line up with the bars along the top of a split's cards.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "A Space's name above its tabs is a step larger and bolder, and its crest lines up with the tabs below it and grows with your tab size.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "The downloads badge shows how far your downloads have come as a ring around it, and an arrow while a download runs with nothing new to count.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      {
+        "text": "When the command palette or the Start Page can't open what you picked, Crest says so at the top of the window instead of doing nothing.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      {
+        "text": "On iPhone and iPad, a site that asks for your location, camera or microphone no longer opens page actions by itself. The page actions button shows a mark instead, and the request waits at the top when you open them.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      {
+        "text": "On iPhone and iPad, Crest syncs with iCloud when you come back to it, so changes from your other devices show up without waiting for your next edit, and edits you make just before leaving reach iCloud right away instead of waiting until you open Crest again. In Settings › Sync, the line under Status runs the full width of the row.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      {
+        "text": "On iPhone and iPad, a link from another app that belongs to a locked Space says why it opened on another Space, or why it couldn't open when every Space is locked.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      {
+        "text": "Crest no longer opens the release notes after an update on iPhone and iPad. The App Store and TestFlight say what changed, and Settings › About still opens them.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      {
+        "text": "On iPad, and on iPhone Duo unfolded, a page you open in a new tab starts loading sooner.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      "The sidebar highlight glides in one smooth motion to the tab you pick, including to, from and between pinned tabs, while titles, icons and pinned tabs stay in place. On Mac it also follows your selection into folders and Split Views and blends from one pinned tab's color to the next. To have it move at once, turn off Animate the highlight when switching tabs in Settings › Appearance.",
+      {
+        "text": "On Mac, the sidebar's tabs scroll, open, close and fold away in folders smoothly at your display's full frame rate, a mouse wheel glides through them, and tabs slide aside as you drag one through the list. A sideways swipe over the tabs switches Spaces however slowly it starts, even with a slight vertical movement at first. Thanks to HC Bille (@hcbille).",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "On Mac, the command palette opens and closes sooner, and Peek appears about twice as fast, growing out of its link and back into it. The palette, Peek, the sidebar as it shows, hides and docks, and the address bar as it moves between the sidebar and the top of the window all move smoothly at your display's full frame rate. Pages and the bar above them stay sharp when you resize the sidebar. Thanks to Luke Sweigart (@lsweigart12).",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "On Mac, the sidebar shows more of each tab's title, until you point at the tab and its controls appear over the end of it.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      "The command palette responds faster as you type in a Space with many open or archived tabs, and when you type quickly it skips ahead to the results for your latest text.",
+      "Crest writes much less to your disk while pages change their title or address, as feeds do when you open posts, and while it updates recent page titles in a large browsing history. With iCloud sync on, it also writes less as it syncs, and a page that keeps changing its title no longer makes it save its sync data twice in a row. On Mac, Crest saves your tabs and history as the Mac goes to sleep."
+    ],
+    "fixed": [
+      {
+        "text": "Choosing a saved login fills it in a Sub-Space and on the extra websites you added to a login. When a fill can't go in, the popup says why instead of always saying the form changed.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      {
+        "text": "The Start Page opens what you type again when you press Return or pick a result, on iPhone and iPad and on the Mac's Start Page that shows after you close a tab. It shows the page loading right away instead of staying up until the page appears.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      {
+        "text": "On iPhone and iPad, keys typed on a keyboard right after opening a new tab all reach the field in order, even straight after launch, and Return opens what you typed or says why it can't.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      "A new tab in a second window opens a Start Page of its own, so what you type there opens in that window and the other window keeps its Start Page.",
+      {
+        "text": "An open command palette's Recent Tabs update when a tab is closed, opened or renamed in another window or on another device, instead of offering to switch to a tab that's gone. An address or search picked after the palette's window moved to another tab or page opens in a new tab of that window instead of not opening.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      "Closing a tab no longer goes back to a recent tab hidden inside a collapsed folder or a collapsed Saved section.",
+      {
+        "text": "Existing folders show their icons under Save in Folder and Move to Folder in the tab, folder and selection menus, and with one tab selected the selection menu reads Duplicate Tab and Unload Page. On iPhone and iPad, a selection action Crest can't take shows a short notice explaining why, as it does on the Mac.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      {
+        "text": "The floating sidebar moves as one card. No pale or dark panel shows where it is about to slide in or has just slid away, the window's close, minimize and zoom buttons stay on it as it comes out, goes away, docks and lifts off, docking no longer shows the page through the sidebar, and its corners follow the window's.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "In a right-to-left language, a hidden sidebar slides fully out of the window instead of staying over the page, and on Mac the window's close, minimize and zoom buttons stay on a floating sidebar after the window changes size.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      {
+        "text": "Picture in Picture's controls, dragging and resizing keep working with window managers that focus the window under the pointer, and using its controls from another app leaves the keyboard with that app.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "The Now Playing card shows the right Play or Pause button for a Picture in Picture video and controls that video, and shows a single line when a video has no media information.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "When a video stops playing as you switch tabs, Picture in Picture can float another playing video from that tab.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Tabs opened with Command-click or middle-click in Chromium Spaces follow Open new tabs at in Settings › Tabs.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "In Chromium Spaces, windows that extensions open show their page, leave your tabs where they are, and close completely when the extension closes them.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Quitting while a download is running asks only once: Quit cancels the download and quits, Keep Browsing leaves your pages as they were, and Crest quits on its own if the download finishes while it asks. A second question no longer appears, and Crest is no longer left with blank pages that won't quit.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Agents can read long console messages and other diagnostics from Chromium pages even when Crest shortens the text.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "On iPhone and iPad, tapping a Space in the switcher slides to it right away instead of pausing and then jumping. On iPad, swiping between Spaces with History, Archive or Downloads open brings in the next Space's list instead of a blank page.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      {
+        "text": "On iPhone and iPad, a link from another app that opens in a Quick Window gets the whole screen, instead of being squeezed by a new tab's keyboard when Start on new tab is on.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      {
+        "text": "On iPhone, the Tabs button on the Start Page slides out of the way while you type, so it no longer covers the end of a suggestion above the keyboard.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      {
+        "text": "On iPad, deleting the last Space or Sub-Space in the list no longer quits Crest.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      {
+        "text": "Searching and switching tabs no longer pause while iCloud sync brings in changes from your other devices.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      {
+        "text": "On iPhone and iPad, pressing Return or tapping a result on the Start Page starts loading the page sooner.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      "Opening Crest on a device you haven't used for a while no longer closes tabs on your other devices that you pinned, saved or used recently, or that your Space is set to keep, and a device that hadn't yet synced your choice of when a Space archives unused tabs no longer undoes it when it changes that Space. Tabs another device archived reopen if your Space's setting to keep them arrives later, restored tabs stay open when another device syncs the same Archive entry again, and a reopened tab keeps your custom name.",
+      {
+        "text": "Groups that Tidy made keep their Tidy mark after you update Crest, and when a device still on an earlier version edits them, so the next Tidy adds to them instead of making new ones.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      "The address bar keeps showing the current page until the next one loads, while an address you type still shows right away, and it keeps www. in addresses you type or paste.",
+      "The command palette lists the open tab whose title is exactly what you typed ahead of partial matches, instead of sometimes leaving it out.",
+      "Choosing a saved login fills both fields when the username and password sit in separate parts of the same form, and checks first that the page still shows the form you chose it for.",
+      {
+        "text": "Password, one-time code, address and card suggestions have a Close button, so you can reach what's under them, and no longer come back when you switch apps.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Searching saved passwords in Settings filters the list again, and pressing Return keeps what you typed. Thanks to Miguel Villalobos (@MotherJammer).",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Going on past a certificate warning trusts only the site the warning is about.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      {
+        "text": "Very long page titles are shortened.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      {
+        "text": "Typing an app link in the address bar offers to open it in the app it belongs to, and Crest asks before opening it, instead of treating the link as a web address. Thanks to HC Bille (@hcbille).",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Chromium pages ask before opening another app and follow the choices you saved for each site in a Space, and extensions can ask to open app links from the current tab, with separate permissions for each Space.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Sign-in links opened in a new tab or Peek keep the original page's session even when the destination site uses a different engine by default.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "With the address bar on top, the buttons along the top of the window, such as Back, Forward, Reload and the sidebar button, take clicks instead of moving the window.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "The page's title no longer appears over the top of the sidebar after a page loads.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "With the address bar on top, Developer Mode uses one editable address field for each page instead of adding a second one.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "The sidebar keeps the selected tab in view when you use Next Tab or Previous Tab.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Clicking the × on a tab with Command or Shift held closes the tab instead of selecting it, in the sidebar and in the Space manager.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Dragging a tab out of the window and New Blank Window work in a Sub-Space.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Dragging a tab through the sidebar no longer makes the tabs below it jump back and forth, a tab dragged quickly inside an open folder stays in the folder, and tabs a closed folder keeps showing can be reordered and stay where you drop them. On Mac, a dragged tab stays under the pointer when the window fills a screen beside another display, and the first tab you drag after opening Crest no longer pauses.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      {
+        "text": "On iPhone and iPad, a tab you drag lands where you drop it after the tab list has been scrolled, reordering tabs in a scrolled list no longer hides one of them until you reopen Crest, and dragging a tab no longer closes Crest after you've opened a folder's preview.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      {
+        "text": "Unloading a tab also closes its Peek, and asks first if you've typed something there. Unloading a saved or pinned tab keeps its page open in other windows that still show it and leaves Peeks in other Spaces alone, choosing Stay on Page when unloading several tabs keeps them selected, and a Peek no longer goes blank when you open another window, or open or close a Peek there.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      "Closing the focused tab in Split View keeps the other tab on screen, and Combine in Split View clears the sidebar's selection once the tabs are combined.",
+      "Select All Tabs stays within the sidebar sections you started from, so you can archive or move the open tabs together.",
+      {
+        "text": "During setup, previewing a Space keeps its tab order and Split Views, and renaming a folder leaves it in place.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      "Pages with thousands of empty ad slots stay responsive while Ad Blocking hides them, and content that loads later inside nested ad slots shows.",
+      "Long feeds, including feeds of short posts with links, formatting or accented text, are less likely to pause or freeze while Crest checks whether Reader can show them.",
+      {
+        "text": "On iPhone and iPad, opening Crest no longer brings up the keyboard on the Start Page unless Start on new tab is on, and a link opened from another app never brings it up, over its Peek or after the Peek closes.",
+        "platforms": [
+          "ios"
+        ]
+      }
+    ],
+    "security": [
+      {
+        "text": "Chromium is updated to 159.0.8154.59 with the latest upstream security fixes. Pages in WebKit, and Crest on iPhone and iPad, don't use Chromium.",
+        "platforms": [
+          "mac"
+        ]
+      }
+    ],
+    "upgrading": [
+      "Mac still requires macOS 15 Sequoia or later, on Apple silicon or Intel. iPhone and iPad require iOS or iPadOS 26.1 or later."
+    ]
+  }
+}

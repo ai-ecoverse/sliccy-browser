@@ -99,7 +99,7 @@ public sealed class CrestTrim {
     /// Every trim, in wire tag order.
     public static IReadOnlyList<CrestTrim> All { get; } = [None, Shield, Line, DoubleLine, Laurel, Sunburst, DoubleRing, Seal, Beaded];
 
-    /// The borders More Customization offers, in the order its gallery shows them, as the Mac's `CrestTrim.offered`.
+    /// The borders More Customization offers, in the order its gallery shows them.
     internal static IReadOnlyList<CrestTrim> Offered { get; } = [None, Line, DoubleLine, Laurel, Sunburst, DoubleRing, Beaded];
 
     #endregion

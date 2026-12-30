@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "synced-fields-kept-across-versions",
+      "category": "fixed",
+      "message": "Synced groups keep their Tidy mark after updating Crest, and when a device still on an earlier version edits them.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "background-edit-reaches-icloud",
+      "category": "fixed",
+      "message": "An edit made just before leaving Crest reaches iCloud even when a sync was already under way.",
+      "platforms": ["ios"]
+    },
+    {
+      "id": "sync-tests-hold-file-steadily",
+      "category": "internal",
+      "message": "Core sync tests that hold the session file no longer fail when a busy test runner is slow to resume them."
+    }
+  ]
+}

@@ -16,7 +16,7 @@ struct MobileSpaceUtilityButtonLabel: View {
 
     // MARK: - Variables
 
-    let title: LocalizedStringKey
+    let title: LocalizedStringResource
     let systemImage: String
 
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
@@ -25,7 +25,11 @@ struct MobileSpaceUtilityButtonLabel: View {
 
     var body: some View {
         if controlPlacement.movesControlsToToolbar {
-            Label(title, systemImage: systemImage)
+            Label {
+                Text(title)
+            } icon: {
+                Image(systemName: systemImage)
+            }
         } else {
             Image(systemName: systemImage)
                 .font(CrestTypography.touchControlGlyph)

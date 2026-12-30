@@ -1,0 +1,47 @@
+// Sliccy Browser for Mac: the Crest scheme's WebKit app under the brand, name
+// and identifiers Sliccy.xcconfig gives the iPhone and iPad app. Pass this
+// file to xcodebuild with -xcconfig, after brand.py has written the Info.plist
+// and entitlements it names into Fork/Sliccy/.generated. It runs pages in the
+// system's WebKit alone and leaves out what an app from the App Store can't or
+// shouldn't have: Sparkle, the agent helper and the Dock tile plug-in, which
+// only draws alternate icons.
+#include "Sliccy.xcconfig"
+
+// An -xcconfig file reaches every target and outranks project.yml, so what
+// belongs to one target is looked up by that target's name.
+SLICCY_PRODUCT_NAME_Crest = Sliccy Browser
+SLICCY_PRODUCT_NAME_CrestBrowserHelper = crest-browser
+PRODUCT_NAME = $(SLICCY_PRODUCT_NAME_$(TARGET_NAME):default=$(TARGET_NAME))
+SLICCY_MAC_INFOPLIST_Crest = $(SLICCY_GENERATED)/CrestMac-Info.plist
+SLICCY_MAC_ENTITLEMENTS_Crest = $(SLICCY_GENERATED)/CrestMac.entitlements
+INFOPLIST_FILE = $(SLICCY_MAC_INFOPLIST_$(TARGET_NAME))
+CODE_SIGN_ENTITLEMENTS = $(SLICCY_MAC_ENTITLEMENTS_$(TARGET_NAME))
+TEST_HOST = $(SLICCY_TEST_HOST_$(TARGET_NAME))
+SLICCY_TEST_HOST_CrestTests = $(BUILT_PRODUCTS_DIR)/Sliccy Browser.app/Contents/MacOS/Sliccy Browser
+
+// A test copy on a Mac where Sliccy Browser is installed passes a
+// SLICCY_BUNDLE_IDENTIFIER of its own, so it never shares the app's data.
+CREST_MAC_BUNDLE_IDENTIFIER = $(SLICCY_BUNDLE_IDENTIFIER:default=ai.sliccy.browser)
+// build-mac.sh archives for the App Store. Any other build is unsigned or
+// signs with an identity of its own, so it names no profile.
+SLICCY_MAC_PROFILE_Crest_appstore = Sliccy Browser Mac App Store
+PROVISIONING_PROFILE_SPECIFIER = $(SLICCY_MAC_PROFILE_$(TARGET_NAME)_$(SLICCY_SIGNING_MODE))
+
+// Neither linked nor copied into the app: the agent helper, since Sliccy, its
+// launcher, reaches the browser through the DevTools link; Sparkle; and the
+// Dock tile plug-in.
+SLICCY_LEFT_OUT_PRODUCTS = crest-browser Sparkle Sparkle.framework Sparkle.xcframework CrestDockTilePlugin.bundle CrestDockTilePlugin.docktileplugin
+
+// The sandbox lets an app reach the system's Picture in Picture only when the
+// framework behind it loads with the app. WebKit loads it later, and the video
+// then leaves the page without appearing anywhere. AVKit, which nothing in the
+// app names, brings it in at launch.
+SLICCY_MAC_LINKED_Crest = -Xlinker -needed_framework -Xlinker AVKit
+OTHER_LDFLAGS = $(inherited) $(SLICCY_MAC_LINKED_$(TARGET_NAME))
+
+// Beside the files Sliccy.xcconfig leaves out: the updater, whose stand-ins
+// never check, with its tests; the exports of Crest's alternate icons; and
+// Crest's Picture in Picture window, which loads a private framework. Each file
+// is named, as a pattern would also leave out the tests of the same prefix.
+SLICCY_LEFT_OUT_UPDATES = BrowserSoftwareUpdateService.swift BrowserSoftwareUpdateUserDriver.swift BrowserSoftwareUpdateRefreshCoordinator.swift BrowserSoftwareUpdateCheck.swift BrowserSoftwareUpdateSettingsSection.swift BrowserPlatformReleaseChannel.swift BrowserSoftwareUpdateTests.swift BrowserSoftwareUpdateRefreshTests.swift
+EXCLUDED_SOURCE_FILE_NAMES = $(inherited) CrestBrandPalette.swift CrestBrandTheme.swift CrestDisplayFace.swift CrestStartPageMark.swift BrowserPlatformAppIconSettingsSection.swift ProductIdentity.swift AlloVariable.ttf AlloVariable-OFL.txt AppIconPreviews.xcassets BrowserPictureInPicturePresenter.swift $(SLICCY_LEFT_OUT_UPDATES) $(SLICCY_LEFT_OUT_PRODUCTS)

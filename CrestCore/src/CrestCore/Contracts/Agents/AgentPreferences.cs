@@ -42,23 +42,49 @@ public sealed record AgentIdentity(string? TeamId, string? SigningId, string? Pa
 /// An agent the person allowed, and the name Crest shows it by.
 public sealed record ApprovedAgent(AgentIdentity Identity, string Name);
 
+/// A tool a site's pages offer through WebMCP that the person let their
+/// automations, such as shortcuts, run on that site without asking again:
+/// the site's origin and the name its pages register the tool under.
+public sealed record AutomationTool(SiteOrigin Origin, string Name) {
+    #region Static Variables
+
+    /// The longest name WebMCP lets a page register a tool under.
+    public const int MaximumName = 128;
+
+    #endregion
+
+    #region Actions - Rules
+
+    /// Whether the tool is one a page may offer: a secure web origin, and a
+    /// name WebMCP accepts, of letters, digits, `_`, `.` and `-`.
+    internal bool IsValid => Origin.IsValid && Origin.IsSecureContext && Name.Length is > 0 and <= MaximumName
+        && Name.All(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '.' or '-');
+
+    #endregion
+}
+
 #endregion
 
 /// Whether agents, such as coding agents and scripts the person runs, may use
 /// Crest on this Mac; whether they may run scripts in a page's own world; the
-/// Spaces of the person's own session they may reach; and the agents the
-/// person allowed. The device store keeps them and never syncs them. Each
-/// edit answers the revised preferences, or throws the rule that refuses it.
+/// Spaces of the person's own session they may reach; the agents the person
+/// allowed; and the page tools they let automations run without asking,
+/// least recently allowed first. The device store keeps them and never syncs
+/// them. Each edit answers the revised preferences, or throws the rule that
+/// refuses it.
 public sealed record AgentPreferences(bool IsOn, bool RunsScripts, IReadOnlyList<Guid> SpaceIds,
-    IReadOnlyList<ApprovedAgent> Agents) {
+    IReadOnlyList<ApprovedAgent> Agents, IReadOnlyList<AutomationTool> AutomationTools) {
     #region Static Variables
 
     /// The preferences of a device that never chose any: off, reaching no
-    /// Space and trusting no agent.
-    internal static AgentPreferences Off { get; } = new(IsOn: false, RunsScripts: false, [], []);
+    /// Space, trusting no agent and letting automations run no tool unasked.
+    internal static AgentPreferences Off { get; } = new(IsOn: false, RunsScripts: false, [], [], []);
 
     public const int MaximumAgents = 32;
     public const int MaximumName = 64;
+    /// The most page tools automations run unasked; past it, the one allowed
+    /// longest ago is asked about again.
+    public const int MaximumAutomationTools = 256;
 
     #endregion
 
@@ -111,6 +137,33 @@ public sealed record AgentPreferences(bool IsOn, bool RunsScripts, IReadOnlyList
 
     #endregion
 
+    #region Actions - Automations
+
+    /// Whether the person let automations run `tool` without asking.
+    public bool Allows(AutomationTool tool) {
+        ArgumentNullException.ThrowIfNull(tool);
+        return AutomationTools.Contains(tool);
+    }
+
+    /// Lets automations run `tool` from now on without asking, as the most
+    /// recently allowed. Past `MaximumAutomationTools`, the tool allowed
+    /// longest ago goes. Refused with `InvalidAutomationTool` for a tool no
+    /// page could offer.
+    public AgentPreferences Allowing(AutomationTool tool) {
+        ArgumentNullException.ThrowIfNull(tool);
+        if (!tool.IsValid) throw new Rejected(new InvalidAutomationTool());
+        var others = AutomationTools.Where(candidate => candidate != tool);
+        return this with { AutomationTools = [.. others.TakeLast(MaximumAutomationTools - 1), tool] };
+    }
+
+    /// Asks again before automations next run `tool`.
+    public AgentPreferences Forgetting(AutomationTool tool) {
+        ArgumentNullException.ThrowIfNull(tool);
+        return this with { AutomationTools = [.. AutomationTools.Where(candidate => candidate != tool)] };
+    }
+
+    #endregion
+
     #region Actions - Names
 
     /// `name` as Crest shows it: without control or formatting characters,
@@ -146,9 +199,10 @@ public sealed record AgentPreferences(bool IsOn, bool RunsScripts, IReadOnlyList
     #region Actions - Equality
 
     public bool Equals(AgentPreferences? other) => other is not null && IsOn == other.IsOn && RunsScripts == other.RunsScripts
-        && SpaceIds.SequenceEqual(other.SpaceIds) && Agents.SequenceEqual(other.Agents);
+        && SpaceIds.SequenceEqual(other.SpaceIds) && Agents.SequenceEqual(other.Agents)
+        && AutomationTools.SequenceEqual(other.AutomationTools);
 
-    public override int GetHashCode() => HashCode.Combine(IsOn, RunsScripts, SpaceIds.Count, Agents.Count);
+    public override int GetHashCode() => HashCode.Combine(IsOn, RunsScripts, SpaceIds.Count, Agents.Count, AutomationTools.Count);
 
     #endregion
 }

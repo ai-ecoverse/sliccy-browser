@@ -12,6 +12,10 @@ namespace CrestCore.Application;
 /// may differ from its folder's.
 internal sealed record TabGroupRecord(Guid Id, Guid SpaceId, EngineKind Engine, string Title, TabGroupColor Color);
 
+/// A tab of the persistent session whose page was loaded, and the window that
+/// hosted it, which the next launch loads again.
+internal sealed record LoadedTab(Guid WindowId, Guid SpaceId, Guid TabId);
+
 #endregion
 
 /// What the device store holds: every saved window's record, the saved
@@ -23,7 +27,8 @@ internal sealed record TabGroupRecord(Guid Id, Guid SpaceId, EngineKind Engine, 
 /// tab groups whose folders follow them, the site searches, what each
 /// persistent Space's palette remembers, the agent preferences, whether a
 /// launch is reopening its windows' pages, the release launched last, the
-/// actions on top of Site Controls, and how Crest looks on this device.
+/// notices said once, the actions on top of Site Controls, and how Crest looks
+/// on this device.
 internal sealed record DeviceRecords(IReadOnlyList<SavedWindow> Windows, IReadOnlyList<Guid> Reopening,
     IReadOnlyList<SitePermissionRecord> SitePermissions, IReadOnlyList<SiteEngineChoice> SiteEngines, ShortcutOverrides Shortcuts,
     LinkPreferences Links, KeptSetupDraft? SetupDraft, bool SetupCompleted, IReadOnlySet<DeviceAdoption> Adopted,
@@ -46,13 +51,20 @@ internal sealed record DeviceRecords(IReadOnlyList<SavedWindow> Windows, IReadOn
     /// Whether agents may use Crest, and what the person allowed them.
     public AgentPreferences Agents { get; init; } = AgentPreferences.Off;
 
-    /// A launch is reopening its windows' pages, which it does until they
-    /// settle or the person agrees to quit.
-    public bool ReopeningPages { get; init; }
+    /// How many launches in a row ended while they reopened their windows'
+    /// pages, counting one that reopens them now until they settle or the
+    /// person agrees to quit.
+    public int EarlyEnds { get; init; }
+
+    /// The tabs loaded now, or still to load again since the launch.
+    public IReadOnlyList<LoadedTab> LoadedTabs { get; init; } = [];
 
     /// The release this device launched last, or null before a release that
     /// keeps it launched here.
     public string? LaunchedRelease { get; init; }
+
+    /// The notices this device has said, of those it says once.
+    public IReadOnlySet<ToastNotice> SaidNotices { get; init; } = new HashSet<ToastNotice>();
 
     /// The level ad blocking blocks at, or null before one was chosen or first
     /// answered.
@@ -95,6 +107,22 @@ internal sealed record DeviceRecords(IReadOnlyList<SavedWindow> Windows, IReadOn
 
     /// How Crest looks on this device.
     public DeviceAppearance Appearance { get; init; } = DeviceAppearance.Default;
+
+    /// How this device lays out a window's chrome, or null until it keeps a
+    /// layout of its own.
+    public DeviceLayout? Layout { get; init; }
+
+    /// What the store held for each layout item, by identity, as the device
+    /// read it when it started.
+    internal DeviceLayoutItems LayoutItems { get; init; } = DeviceLayoutItems.None;
+
+    /// How the platform stands a window's buttons, which the rules the layout
+    /// is written by are.
+    internal WindowButtonsRule WindowButtons { get; init; } = WindowButtonsRule.Leading;
+
+    /// How this device lays out its bar on a phone, or in a window as narrow
+    /// as one, or null until it keeps one.
+    public BarLayout? Bar { get; init; }
 
     #endregion
 

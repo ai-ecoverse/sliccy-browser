@@ -20,7 +20,7 @@ struct SiteControlsActionSlots: View {
     }
 
     private var hint: Text {
-        #if os(iOS)
+        #if os(iOS) || os(visionOS)
             Text("Touch and hold an action to drag it in, out and along the row, or choose a slot and then an action.")
         #else
             Text("Drag actions in, out and along the row, or choose a slot and then an action.")

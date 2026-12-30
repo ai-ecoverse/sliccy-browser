@@ -3,9 +3,9 @@ import SwiftUI
 struct BrowserSoftwareUpdateSidebarWidget: View {
     // MARK: - Variables
 
-    let instance: BrowserSidebarWidgetInstance
-    let update: BrowserSoftwareUpdateWidgetSnapshot
-    let perform: (BrowserSidebarWidgetAction, BrowserSidebarWidgetID) -> Void
+    let card: SidebarWidgetCard
+    let update: SoftwareUpdateWidgetCard
+    let source: BrowserSidebarWidgetSource
 
     @Environment(\.browserSoftwareUpdateReleasePage) private var openReleasePage
 
@@ -16,21 +16,13 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
             actions
         }
         .overlay(alignment: .topTrailing) {
-            hideButton
+            HStack(spacing: 0) {
+                BrowserSidebarWidgetLookChevron()
+                hideButton
+            }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Crest software update")
-    }
-
-    private var canHide: Bool {
-        instance.availableActions.contains(.hideSoftwareUpdate)
-    }
-
-    /// The card's own buttons, in the order their actions stand, without the
-    /// corner control that hides it.
-    private var buttonActions: [BrowserSidebarWidgetAction] {
-        instance.availableActions.filter { $0.cardButton != nil }
-            .sorted { ($0.cardButton?.priority ?? 0) < ($1.cardButton?.priority ?? 0) }
+        .accessibilityLabel(Text(card.kind.cardLabel))
     }
 
     // MARK: - Actions - Layout
@@ -41,86 +33,99 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: CrestSpacing.extraExtraSmall) {
-                HStack(spacing: CrestSpacing.extraSmall) {
-                    headerTitle
-                        .font(.subheadline.weight(.semibold))
-                    if update.isFixture {
-                        Text("TEST")
-                            .font(CrestTypography.badge)
-                            .padding(.horizontal, CrestSpacing.extraSmall)
-                            .padding(
-                                .vertical,
-                                BrowserSidebarWidgetDeckStyle.badgeVerticalPadding
-                            )
-                            .background(
-                                CrestColor.warningFill,
-                                in: .capsule
-                            )
-                            .accessibilityLabel("Test fixture")
+                titleLines
+                if let notes = update.releaseNotes, let version = update.version, let openReleasePage {
+                    Button {
+                        openReleasePage(version: version)
+                    } label: {
+                        Text(notes.title)
                     }
-                }
-                .lineLimit(1)
-
-                if let versionLine {
-                    Text(verbatim: versionLine)
-                        .font(CrestTypography.metadata)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-
-                if let version = update.version, let openReleasePage {
-                    Button("What's New") { openReleasePage(version: version) }
-                        .buttonStyle(.plain)
-                        .font(CrestTypography.metadata.weight(.medium))
-                        .foregroundStyle(CrestBrandTheme.accent)
-                        .accessibilityLabel("Open the update's release notes")
-                        .help("Open the update's release notes")
+                    .buttonStyle(.plain)
+                    .font(CrestTypography.metadata.weight(.medium))
+                    .foregroundStyle(CrestBrandTheme.accent)
+                    .accessibilityLabel(Text(notes.accessibilityLabel))
+                    .help(Text(notes.help))
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(
-                .trailing,
-                canHide ? BrowserSidebarWidgetDeckStyle.quietControlDiameter + CrestSpacing.extraSmall : 0
-            )
             .layoutPriority(1)
         }
     }
 
+    /// The title and the version, which stand beside the corner controls and
+    /// fade under the chevron while it shows. The link below them stays clear
+    /// of both.
+    private var titleLines: some View {
+        VStack(alignment: .leading, spacing: CrestSpacing.extraExtraSmall) {
+            HStack(spacing: CrestSpacing.extraSmall) {
+                Text(verbatim: update.title)
+                    .font(.subheadline.weight(.semibold))
+                if update.isTest {
+                    Text("TEST")
+                        .font(CrestTypography.badge)
+                        .padding(.horizontal, CrestSpacing.extraSmall)
+                        .padding(
+                            .vertical,
+                            BrowserSidebarWidgetDeckStyle.badgeVerticalPadding
+                        )
+                        .background(
+                            CrestColor.warningFill,
+                            in: .capsule
+                        )
+                        .accessibilityLabel("Test fixture")
+                }
+            }
+            .lineLimit(1)
+
+            if let versionLine = update.versionLine {
+                Text(verbatim: versionLine)
+                    .font(CrestTypography.metadata)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(
+            .trailing,
+            card.corner != nil ? BrowserSidebarWidgetDeckStyle.quietControlDiameter + CrestSpacing.extraSmall : 0
+        )
+        .modifier(BrowserSidebarWidgetLookChevronClearance(hasHide: card.corner != nil))
+    }
+
     @ViewBuilder
     private var hideButton: some View {
-        if canHide {
+        if let corner = card.corner {
             Button {
-                perform(.hideSoftwareUpdate, instance.id)
+                source.perform(corner, on: card)
             } label: {
-                Image(systemName: "xmark")
+                Image(systemName: corner.symbol)
             }
             .buttonStyle(BrowserSidebarWidgetQuietControlStyle(alignment: .topTrailing))
-            .accessibilityLabel("Hide Update")
-            .help("Hide until you check for updates")
+            .accessibilityLabel(Text(corner.accessibilityLabel))
+            .help(Text(corner.help))
         }
     }
 
     @ViewBuilder
     private var progressZone: some View {
-        if let progress = update.progress, update.phase.isTransferring {
+        if let progress = update.progress {
             ProgressView(value: progress)
                 .progressViewStyle(.linear)
                 .tint(CrestBrandTheme.accent)
-                .accessibilityLabel(Text(statusLabel))
-        } else if update.phase.isWorking {
+                .accessibilityLabel(Text(verbatim: update.status))
+        } else if update.isWorking {
             HStack(spacing: CrestSpacing.small) {
                 ProgressView()
                     .controlSize(.small)
-                Text(statusLabel)
+                Text(verbatim: update.status)
                     .font(CrestTypography.metadata)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel(Text(statusLabel))
+            .accessibilityLabel(Text(verbatim: update.status))
         }
 
-        if let message = update.message, update.phase.showsMessage {
+        if let message = update.message {
             Text(verbatim: message)
                 .font(CrestTypography.metadata)
                 .foregroundStyle(.secondary)
@@ -128,87 +133,75 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
         }
     }
 
+    /// The card's buttons side by side, as wide as one another, where each
+    /// has room for the longest of their names, and one above the other
+    /// where a name would break.
     @ViewBuilder
     private var actions: some View {
-        if !buttonActions.isEmpty {
+        if !update.actions.isEmpty {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: CrestSpacing.small) {
-                    actionButtons
+                    actionButtons(alike: true)
                 }
                 VStack(spacing: CrestSpacing.small) {
-                    actionButtons
+                    actionButtons(alike: false)
                 }
             }
         }
     }
 
     /// Each button the card offers, in order, the first prominent one as the
-    /// card's primary button.
+    /// card's primary button, each asking for the room of the longest name
+    /// where they stand `alike`.
     @ViewBuilder
-    private var actionButtons: some View {
-        let primary = buttonActions.first { $0.cardButton?.isProminent == true }
-        ForEach(buttonActions, id: \.self) { action in
-            if let button = action.cardButton {
-                actionButton(action, button, style: action == primary ? .crestPrimary : .crestSecondary)
-            }
+    private func actionButtons(alike: Bool) -> some View {
+        let primary = update.actions.first(where: \.isProminent)
+        ForEach(update.actions, id: \.self) { action in
+            actionButton(action, alike: alike, style: action == primary ? .crestPrimary : .crestSecondary)
         }
         // The design system's buttons at the card's compact size.
         .controlSize(.small)
     }
 
-    /// The card's button for `action`, as `button` shows it: a link to the
-    /// update's release page, or a button that performs it.
+    /// The card's button for `action`: a link to the update's release page, or
+    /// a button that performs it.
     @ViewBuilder
     private func actionButton(
-        _ action: BrowserSidebarWidgetAction,
-        _ button: BrowserSidebarWidgetAction.CardButton,
+        _ action: SidebarWidgetAction,
+        alike: Bool,
         style: CrestButtonStyle
     ) -> some View {
-        let label = Label {
-            Text(button.title)
-        } icon: {
-            Image(systemName: button.symbol)
-        }
-        .labelStyle(.titleAndIcon)
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity)
-        if button.opensReleasePage {
-            if let informationURL = update.informationURL {
-                Link(destination: informationURL) { label }
-                    .buttonStyle(style)
+        let label = ZStack {
+            if alike {
+                ForEach(update.actions, id: \.self) { buttonLabel($0).hidden() }
             }
+            buttonLabel(action)
+        }
+        .frame(maxWidth: .infinity)
+        if action == .viewRelease, let page = update.informationURL.flatMap(URL.init(string:)) {
+            Link(destination: page) { label }
+                .buttonStyle(style)
         } else {
             Button {
-                perform(action, instance.id)
+                source.perform(action, on: card)
             } label: {
                 label
             }
             .buttonStyle(style)
-            .accessibilityLabel(Text(button.accessibilityLabel ?? button.title))
-            .help(Text(button.accessibilityLabel ?? button.title))
+            .accessibilityLabel(Text(action.accessibilityLabel))
+            .help(Text(action.help))
         }
     }
 
-    private var headerTitle: Text {
-        update.phase.isTitledByUpdate ? Text(verbatim: update.title) : Text(update.phase.title)
-    }
-
-    private var versionLine: String? {
-        switch (update.version, update.build) {
-        case (let version?, let build?) where version != build:
-            "Version \(version) · Build \(build)"
-        case (let version?, _):
-            "Version \(version)"
-        case (_, let build?):
-            "Build \(build)"
-        default:
-            nil
+    private func buttonLabel(_ action: SidebarWidgetAction) -> some View {
+        Label {
+            Text(action.title)
+        } icon: {
+            Image(systemName: action.symbol)
         }
-    }
-
-    private var statusLabel: LocalizedStringResource {
-        (update.isInformationOnly ? update.phase.informationOnlyStatusLabel : nil) ?? update.phase.statusLabel
+        .labelStyle(.titleAndIcon)
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

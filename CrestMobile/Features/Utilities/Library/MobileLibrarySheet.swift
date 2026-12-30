@@ -19,10 +19,9 @@ struct MobileLibrarySheet: View {
     let openSettings: () -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
+    private let appearance = BrowserDeviceAppearanceStore.shared
     @State private var surface: BrowserUtilitySurface
-    @State private var searchText = ""
-    @State private var confirmsClear = false
+    @State private var searches: [BrowserUtilitySurface: String] = [:]
     /// Whether the sheet opens Settings as it goes.
     @State private var opensSettings = false
 
@@ -53,22 +52,16 @@ struct MobileLibrarySheet: View {
                 }
                 MobileUtilityList(
                     surface: surface, space: space, browser: browser, downloads: downloads,
-                    searchText: searchText, actions: actions, favicons: browser.core.state.favicons,
+                    searchText: searches[surface, default: ""], actions: actions, favicons: browser.core.state.favicons,
                     layout: appearance.libraryLayout)
             }
             .navigationTitle("\(spaceName) Library")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $searchText, prompt: Text(surface.searchPrompt(in: spaceName)))
+            .searchable(
+                text: Binding(get: { searches[surface, default: ""] }, set: { searches[surface] = $0 }),
+                prompt: Text(surface.searchPrompt(in: spaceName))
+            )
             .toolbar { toolbar }
-            .confirmationDialog(
-                "Clear history for \(spaceName)?",
-                isPresented: $confirmsClear,
-                titleVisibility: .visible
-            ) {
-                Button("Clear History", role: .destructive, action: clearHistory)
-            } message: {
-                Text(clearingMessage)
-            }
         }
         .presentationDetents([.medium, .large])
         .onChange(of: surface, initial: true) {
@@ -83,24 +76,10 @@ struct MobileLibrarySheet: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
-            if surface.clearsHistory, space?.groupHistory.isEmpty == false {
-                Button("Clear", role: .destructive) { confirmsClear = true }
-            }
-        }
         ToolbarItem(placement: .confirmationAction) {
             Button("Done", action: dismiss.callAsFunction)
         }
-        // The search ends with the switch between rows and tiles, as a
-        // Space's search does on the Mac, and the two keep together at the
-        // bar's end where the search shrinks to a button.
-        ToolbarSpacer(.flexible, placement: .bottomBar)
         DefaultToolbarItem(kind: .search, placement: .bottomBar)
-        ToolbarItem(placement: .bottomBar) {
-            if space != nil {
-                BrowserUtilityListLayoutSwitch(layout: $appearance.libraryLayout, height: CrestLayout.touchHitTarget)
-            }
-        }
     }
 
     /// The Space the sheet is about, while it is still the selected,
@@ -118,22 +97,20 @@ struct MobileLibrarySheet: View {
         return pages.downloadCenter.items(for: space.profileID)
     }
 
-    /// What clearing reaches: the history the Space's whole group shares, or
-    /// the Space's alone.
-    private var clearingMessage: String {
-        guard let members = space?.groupMembers, members.count > 1, let primary = members.first else {
-            return String(localized: "History in other Spaces is not affected.")
-        }
-        return String(localized: "This clears the history \(primary.settings.name) and its Sub-Spaces share.")
-    }
-
+    /// The sidebar's own utility actions, which put the sheet away as they
+    /// take the person to a tab.
     private var actions: BrowserUtilityListActions {
-        BrowserUtilityListActions(
-            restoreArchivedTab: { tabID, _ in restoreArchivedTab(tabID) },
-            openHistoryEntry: { entry, _ in openHistoryEntry(entry) },
-            downloadDestinations: MobileBrowserFilePresenter.downloadDestinations,
-            performDownloadAction: performDownloadAction
-        )
+        BrowserSidebarUtilityCoordinator(
+            browser: browser, pages: pages, spaceAccess: spaceAccess,
+            selectTab: {
+                selectTab($0)
+                dismiss()
+            },
+            openURL: {
+                openURL($0)
+                dismiss()
+            }
+        ).actions
     }
 
     // MARK: - Actions - Library
@@ -153,66 +130,5 @@ struct MobileLibrarySheet: View {
     private func acknowledgeDownloads() {
         guard surface.reads(.downloads), space != nil else { return }
         _ = pages.downloadCenter.acknowledgeItems(for: request.assignment.profileID)
-    }
-
-    private func clearHistory() {
-        guard space != nil else { return }
-        browser.clearHistory(matching: request.assignment)
-    }
-
-    private func restoreArchivedTab(_ tabID: UUID) {
-        guard space != nil, browser.restoreArchivedTab(tabID, matching: request.assignment) else { return }
-        selectTab(tabID)
-        dismiss()
-    }
-
-    private func openHistoryEntry(_ entry: HistoryEntryState) {
-        guard space != nil, let url = URL(string: entry.url) else { return }
-        openURL(url)
-        dismiss()
-    }
-
-    // MARK: - Actions - Downloads
-
-    private func performDownloadAction(
-        _ action: BrowserUtilityDownloadAction,
-        matching rowAssignment: BrowserSpaceRuntimeAssignment
-    ) {
-        guard rowAssignment == request.assignment,
-            let item = action.downloadItem(
-                matching: request.assignment, in: browser, accessController: spaceAccess,
-                itemsForProfile: pages.downloadCenter.items(for:))
-        else { return }
-        action.perform(on: self, for: item, matching: request.assignment)
-    }
-}
-
-// MARK: - Actions - Downloads
-
-extension MobileLibrarySheet: BrowserDownloadActionPerformer {
-    func openDownload(_ item: DownloadState, in destination: BrowserUtilityDownloadDestination) {
-        pages.openDownload(item.id, in: destination)
-    }
-
-    func retryDownload(_ item: DownloadState, matching assignment: BrowserSpaceRuntimeAssignment) {
-        pages.downloadCenter.retryAutomaticDownload(item.id, matching: assignment) { expectedAssignment in
-            browser.unlockedSpace(matching: expectedAssignment, accessController: spaceAccess) != nil
-        }
-    }
-
-    func pauseDownload(_ item: DownloadState) {
-        pages.downloadCenter.pause(item.id)
-    }
-
-    func resumeDownload(_ item: DownloadState) {
-        pages.downloadCenter.resume(item.id)
-    }
-
-    func cancelDownload(_ item: DownloadState) {
-        pages.cancelDownload(item.id)
-    }
-
-    func clearDownload(_ item: DownloadState) {
-        pages.clearDownload(item.id)
     }
 }

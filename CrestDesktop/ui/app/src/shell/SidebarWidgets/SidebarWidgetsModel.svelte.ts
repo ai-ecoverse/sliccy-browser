@@ -4,6 +4,7 @@ import type { TransitionConfig } from "svelte/transition";
 import {
     AppPreferencesStatics,
     DesignLayout,
+    DesignSpacing,
     type NowPlayingWidgetCard,
     SidebarChromeLabel,
     type SidebarWidgetAction,
@@ -13,7 +14,7 @@ import {
     SidebarWidgets,
     TextFormat,
 } from "@crest/contracts";
-import { entranceScale, motion, spacing } from "@crest/design";
+import { entranceScale, motion } from "@crest/design";
 
 import { Presence } from "../../animation/Presence";
 import type { Session } from "../../Session";
@@ -132,14 +133,14 @@ export class SidebarWidgetsModel {
     public stepLabel(card: SidebarWidgetCard, index: number): string {
         return TextFormat.shared.format(SidebarChromeLabel.sidebarWidgetChoice.text, [
             index + 1,
-            card.media?.title ?? card.update?.title ?? card.label,
+            card.media?.title ?? card.update?.title ?? card.kind.cardLabel,
         ]);
     }
 
     /** The Mac's transport falls back to the centered playback button when the skip controls cannot fit. */
     public transportButtons(media: NowPlayingWidgetCard): readonly SidebarWidgetAction[] {
         const corners = DesignLayout.sidebarPointerTarget * 2;
-        const gaps = Math.max(0, media.transport.length - 1) * spacing.small;
+        const gaps = Math.max(0, media.transport.length - 1) * DesignSpacing.small.points;
         const buttons = media.transport.reduce(
             (width, action) =>
                 width +

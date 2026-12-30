@@ -10,14 +10,6 @@ public sealed record TabContent(string? Address, NativeView? View, string? Title
 
 #endregion
 
-#region Answers
-
-/// The tabs an action would remove from a Space, whose pages are asked
-/// whether they may go before it is sent.
-public sealed record RemovedTabs(IReadOnlyList<Guid> TabIds);
-
-#endregion
-
 #region Rejections
 
 /// The tab is in a split, and the section it would move to holds no splits,
@@ -32,14 +24,15 @@ public sealed record CannotPinSplit(Guid TabId) : Rejection {
     #endregion
 }
 
-/// The workspace no longer remembers the clear `ClearId`, or none of the tabs
-/// it archived is left in the archive to bring back.
+/// The workspace no longer remembers the clear `ClearId`, of a Space's open
+/// tabs or of tabs archived together, or none of the tabs it archived is left
+/// in the archive to bring back.
 public sealed record ClearedTabsGone(Guid ClearId) : Rejection {
     #region Variables
 
     /// What the person is told.
     [Localized]
-    public string Message => "The cleared tabs are no longer in the Archive.";
+    public string Message => "Those tabs are no longer in the Archive.";
 
     #endregion
 }
@@ -49,13 +42,23 @@ public sealed record ClearedTabsGone(Guid ClearId) : Rejection {
 public sealed record LastStartPage(Guid TabId) : Rejection;
 
 /// The Space has no open tab to clear.
-public sealed record NoCurrentTabs(Guid SpaceId) : Rejection;
-
-/// The Space already pins `Capacity` tabs, so it pins no more.
-public sealed record PinnedTabsFull(int Capacity) : Rejection {
+public sealed record NoCurrentTabs(Guid SpaceId) : Rejection {
     #region Variables
 
     /// What the person is told.
+    [Localized]
+    public string Message => "There are no tabs to clear.";
+
+    #endregion
+}
+
+/// The Space has room for `Capacity` pinned tabs, and pinning more would pass
+/// it. `InLayout` says it is the layout of the window that asked that has no
+/// room for more, which the person is told as Pinned Tabs Is Full.
+public sealed record PinnedTabsFull(int Capacity, bool InLayout = false) : Rejection {
+    #region Variables
+
+    /// What the person is told of a Space that holds no more.
     [Localized(Argument = nameof(Capacity))]
     public string Message => "A Space can hold up to %lld pinned tabs. Unpin tabs or select fewer tabs.";
 

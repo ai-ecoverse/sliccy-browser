@@ -1,6 +1,6 @@
 import { untrack } from "svelte";
 
-import { AdoptLinkPreferences, type LinkBehavior, type LinkPreferences, SetLinkBehavior } from "@crest/contracts";
+import { AdoptLinkPreferences, type LinkPreferences } from "@crest/contracts";
 
 import type { Session } from "../Session";
 import { SettingsIntent } from "./SettingsIntent";
@@ -36,11 +36,6 @@ export class LinkPreferencesModel {
     // #endregion
 
     // #region Actions - Preferences
-
-    /** Changes whether one of the core's link behaviors is enabled. */
-    public setBehavior(behavior: LinkBehavior, isOn: boolean): void {
-        new SettingsIntent(this.connection.session).send(SetLinkBehavior({ behavior, isOn }));
-    }
 
     private adopt(current: LinkPreferences | null): void {
         if (!current) {

@@ -1,0 +1,40 @@
+{
+  "entries": [
+    {
+      "id": "sub-space-blank-windows",
+      "category": "fixed",
+      "platforms": ["mac"],
+      "message": "Dragging a tab out of the window and New Blank Window work in a Sub-Space."
+    },
+    {
+      "id": "quick-folder-drags",
+      "category": "fixed",
+      "platforms": ["mac"],
+      "message": "A tab you drag quickly inside an open folder stays in the folder."
+    },
+    {
+      "id": "closed-folder-tab-reordering",
+      "category": "fixed",
+      "platforms": ["mac", "ios"],
+      "message": "Tabs a closed folder keeps showing can be reordered and stay where you drop them."
+    },
+    {
+      "id": "clear-button-stays-for-the-pointer",
+      "category": "fixed",
+      "platforms": ["mac"],
+      "message": "Clear and Tidy above your open tabs stay on screen until the pointer leaves the sidebar’s list."
+    },
+    {
+      "id": "page-title-over-sidebar",
+      "category": "fixed",
+      "platforms": ["mac"],
+      "message": "The page’s title no longer appears over the top of the sidebar after a page loads."
+    },
+    {
+      "id": "library-search-prompt-ellipsis",
+      "category": "fixed",
+      "platforms": ["mac"],
+      "message": "A long Library search prompt ends with an ellipsis instead of stopping partway through a letter."
+    }
+  ]
+}

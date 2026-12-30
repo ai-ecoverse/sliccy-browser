@@ -24,6 +24,11 @@ public sealed unsafe class ContractCodecTests {
             RootMembers(type).Any())
         .OrderBy(type => type.Name, StringComparer.Ordinal)];
     private static readonly NullabilityInfoContext Nullability = new();
+    /// The element types of the lists being sampled, so a contract that holds
+    /// itself, as a folder in the tab strip holds strip entries, samples its own
+    /// list empty instead of without end. A list inside another holds one item,
+    /// since two there would only double the sample at every level.
+    [ThreadStatic] private static HashSet<Type>? sampledElements;
 
     private static bool IsQuery(Type type) {
         for (var current = type.BaseType; current is not null; current = current.BaseType)
@@ -101,10 +106,16 @@ public sealed unsafe class ContractCodecTests {
                 .OrderBy(member => member.Name, StringComparer.Ordinal).First(), null, optionals);
         if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>)) {
             var element = type.GetGenericArguments()[0];
-            var items = Array.CreateInstance(element, 2);
-            for (int index = 0; index < items.Length; index++)
-                items.SetValue(Sample(element, info?.GenericTypeArguments.FirstOrDefault(), optionals), index);
-            return items;
+            sampledElements ??= [];
+            if (!sampledElements.Add(element)) return Array.CreateInstance(element, 0);
+            try {
+                var items = Array.CreateInstance(element, sampledElements.Count == 1 ? 2 : 1);
+                for (int index = 0; index < items.Length; index++)
+                    items.SetValue(Sample(element, info?.GenericTypeArguments.FirstOrDefault(), optionals), index);
+                return items;
+            } finally {
+                sampledElements.Remove(element);
+            }
         }
         var constructor = type.GetConstructors().Single();
         return constructor.Invoke([.. constructor.GetParameters().Select(parameter =>
@@ -379,11 +390,11 @@ public sealed unsafe class ContractCodecTests {
         var acknowledge = AppClient.Encode(writer => ContractCodec.WriteIntent(writer, new AcknowledgeDownloads(Guid.NewGuid())));
         Assert.Equal(CoreStatus.Ok, app.Dispatch(acknowledge).Status);
         Assert.Equal(CoreStatus.InvalidMessage, app.Dispatch([]).Status);
-        // A tag no intent has, however many intents the contract gains.
+        // A tag no intent or query has, however many the contract gains.
         Assert.Equal(CoreStatus.InvalidMessage, app.Dispatch([0xff, 0x7f]).Status);
         Assert.Equal(CoreStatus.InvalidMessage, app.Dispatch(acknowledge[..^1]).Status);
         Assert.Equal(CoreStatus.InvalidMessage, app.Dispatch([.. acknowledge, 0]).Status);
-        Assert.Equal(CoreStatus.InvalidMessage, app.Ask([0x7f]).Status);
+        Assert.Equal(CoreStatus.InvalidMessage, app.Ask([0xff, 0x7f]).Status);
         Assert.Equal(CoreStatus.Ok, app.Destroy());
         Assert.Equal(CoreStatus.InvalidHandle, app.Dispatch(acknowledge).Status);
         Assert.Equal(CoreStatus.InvalidHandle, app.Destroy());

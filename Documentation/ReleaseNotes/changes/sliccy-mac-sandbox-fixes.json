@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-mac-picture-in-picture",
+      "category": "fixed",
+      "message": "Picture in Picture shows its window on the Mac, and Settings lists only the options that window has.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "sliccy-mac-import-folder",
+      "category": "fixed",
+      "message": "Bringing tabs from another browser on the Mac opens that browser's folder, so one click on Allow Access is enough.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "sliccy-mac-setup-name",
+      "category": "fixed",
+      "message": "Setup's window and the messages about deleting a Space name Sliccy Browser.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

@@ -72,6 +72,8 @@ final class BrowserCosmeticFilterSession {
                 return
             }
         }
+        // A DevTools-allowed page hides nothing, as it blocks nothing.
+        guard !DevToolsAllowedPages.current.exemptsFromBlocking(site) else { return }
         let classes = (payload["classes"] as? [String]) ?? []
         let ids = (payload["ids"] as? [String]) ?? []
         let resources: [PageResource] = ((payload["resources"] as? [[String: Any]]) ?? []).compactMap { entry in

@@ -77,12 +77,8 @@ struct BrowserMacTabPreviewLayer: View {
 extension BrowserMacTabPreviewLayer {
     // MARK: - Actions - Holding
 
-    /// Whether a sidebar drag is under way, by the pointer's lift or a
-    /// system drag.
-    private var isDragging: Bool {
-        let interaction = model.sidebarInteraction
-        return interaction.sidebarReorderState.isDragging || interaction.tabDragState.item != nil
-    }
+    /// Whether a sidebar drag is under way.
+    private var isDragging: Bool { model.sidebarInteraction.sidebarReorderState.isDragging }
 
     /// Keeps the card up through a drag or a menu that begins in it, such as
     /// a tab dragged out of a folder's card or a row's menu, and lets it go
@@ -142,8 +138,7 @@ private struct BrowserMacTabPreviewDismissal: NSViewRepresentable {
 
     // MARK: - Static Variables
 
-    private static let escapeKeyCode: UInt16 = 53
-    private static let arrowKeyCodes: Set<UInt16> = [123, 124, 125, 126]
+    private static let arrowKeys: Set<BrowserShortcutHardwareKeyCode> = [.leftArrow, .rightArrow, .downArrow, .upArrow]
     private static let events: NSEvent.EventTypeMask = [
         .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel,
     ]
@@ -177,12 +172,12 @@ private struct BrowserMacTabPreviewDismissal: NSViewRepresentable {
                 // one raises an exception; a location is a pointer event's.
                 let type = event.type
                 let isKey = type == .keyDown
-                let keyCode = isKey ? event.keyCode : 0
+                let key = isKey ? BrowserShortcutHardwareKeyCode(rawValue: event.keyCode) : nil
                 let location = isKey ? .zero : event.locationInWindow
                 let modifiers = event.modifierFlags
                 let consumed = MainActor.assumeIsolated {
                     Self.handle(
-                        type: type, keyCode: keyCode, modifiers: modifiers, location: location, in: window,
+                        type: type, key: key, modifiers: modifiers, location: location, in: window,
                         coordinator: coordinator)
                 }
                 return consumed ? nil : event
@@ -207,19 +202,20 @@ private struct BrowserMacTabPreviewDismissal: NSViewRepresentable {
     /// answers whether the card consumed the event, as it does Escape.
     @MainActor
     private static func handle(
-        type: NSEvent.EventType, keyCode: UInt16, modifiers: NSEvent.ModifierFlags, location: CGPoint,
+        type: NSEvent.EventType, key: BrowserShortcutHardwareKeyCode?, modifiers: NSEvent.ModifierFlags,
+        location: CGPoint,
         in window: NSWindow, coordinator: Coordinator
     ) -> Bool {
         guard let preview = coordinator.preview else { return false }
         if type == .keyDown { preview.keyPressed() }
         guard preview.isEngaged else { return false }
         if type == .keyDown {
-            if keyCode == escapeKeyCode, modifiers.intersection([.command, .control, .option]).isEmpty {
+            if key == .escape, modifiers.intersection([.command, .control, .option]).isEmpty {
                 let showsCard = preview.shown != nil
                 preview.dismiss()
                 return showsCard
             }
-            if arrowKeyCodes.contains(keyCode) || preview.shown?.subject.capturesKeys == true { return false }
+            if key.map(arrowKeys.contains) == true || preview.shown?.subject.capturesKeys == true { return false }
             preview.dismiss()
             return false
         }

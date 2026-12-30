@@ -9,7 +9,7 @@ namespace CrestCore.Tests;
 /// installed from the Chrome Web Store and still turned on, named as the
 /// person sees them, offered by each Space the browser brings, and left on or
 /// off in the review.
-public sealed partial class BrowserContractsTests {
+public sealed class ExtensionImportTests {
     private const string Ublock = "cjpalhdlnbpafiamejdnhcphjbkeiagm";
     private const string Dark = "eimadpbcbfnmbkopoojfekhnkhdbieeh";
 

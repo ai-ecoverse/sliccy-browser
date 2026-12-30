@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+using System.Reflection;
 
 using CrestCore.Application;
 using CrestCore.Contracts;
@@ -8,100 +8,45 @@ using Xunit;
 
 namespace CrestCore.Tests.Session;
 
-/// A Space's paint, as every device draws it, matches the Mac's: the fixture holds what the
-/// Mac's `SpaceBranding+Fill`, `+Colors` and `+ColorScheme` answer for every golden look, each fill it
-/// names with the colour halfway along it and the dense stops or sweep the desktop's `space-fills.ts`
-/// draws it with, what setting each well does to a look, and which page colors the Mac takes as
-/// distinctive. The looks come from `GoldenLooks`, which the generator compiles too.
+/// A Space's look as every window draws it: the colors its sidebar paints and the text over them, how strongly
+/// its banner draws, the paint published with its settings, and that paint in a window that dims Space colors.
 public sealed partial class SpaceColorTests {
-    #region Static Variables
-
-    /// The golden looks, built once the fixture is read.
-    private static readonly Lazy<GoldenLooks> Looks = new(() => new(Fixture["recipe"]!));
-
-    #endregion
-
     #region Actions - Tests
 
-    /// Every golden look's wells, palette slots and crest entries as drawn fills, the colors its sidebar
-    /// paints, its primary color, the tone over that and its text tone over a light and a dark window,
-    /// and the same look dimmed in a dark window: its colors, fade and tones.
+    /// A solid sidebar paints its Background alone, whose text reads light here. Every pattern, and a sidebar
+    /// drawn as one gradient, paints the two pale colors as well, which only dark text reads over.
     [Fact]
-    public void EachLooksPaintMatchesTheMac() {
-        RuleTally wells = new("wells"), slots = new("palette slots"), entries = new("crest entries"), drawn = new("drawn fills"),
-            painted = new("painted colors"), primary = new("primary color"), tones = new("text tones"), dimmed = new("dimmed looks");
-        var looks = Looks.Value.Looks;
-        var inputs = Fixture["inputs"]!;
-        Assert.Equal(inputs["looks"]!.GetValue<int>(), looks.Count);
-        Assert.Equal(inputs["lookChecksum"]!.GetValue<double>(), looks.Select((look, index) => (index + 1) * Sum(look.Look)).Sum(), Tolerance);
-        double[] amounts = Numbers(Fixture["recipe"]!["looks"]!["dimAmounts"]!);
-        var rows = Rows("looks");
-        Assert.Equal(looks.Count, rows.Count);
-        HashSet<int> compared = [];
-        for (int index = 0; index < rows.Count; index++) {
-            var row = rows[index]!.AsArray();
-            var (name, look) = looks[index];
-            var paint = look.Paint();
-            CompareFills(wells, drawn, compared, Integers(row[0]!), paint.Wells, $"{name} wells");
-            CompareFills(slots, drawn, compared, Integers(row[1]!), paint.Slots, $"{name} slots");
-            CompareFills(entries, drawn, compared, Integers(row[2]!), paint.CrestEntries, $"{name} crest entries");
-            painted.Case().Near(Numbers(row[3]!), [.. look.PaintedColors.SelectMany(Channels)], name);
-            primary.Case().Near(Numbers(row[4]!), Channels(paint.Primary), name);
-            string expected = row[5]!.GetValue<string>();
-            tones.Case().Same(expected[0], ToneLetter(paint.ToneOverPrimary), $"{name} over the primary color");
-            tones.Same(expected[1], ToneLetter(paint.ToneInLightWindow), $"{name} in a light window");
-            tones.Same(expected[2], ToneLetter(paint.ToneInDarkWindow), $"{name} in a dark window");
-            for (int dimming = 0; dimming < amounts.Length; dimming++) {
-                var shown = look.Appearing(amounts[dimming]);
-                var golden = row[6 + dimming]!.AsArray();
-                string where = $"{name} dimmed {amounts[dimming]}";
-                dimmed.Case().Near(Numbers(golden[0]!), [.. shown.Colors.Colors.SelectMany(Channels)], $"{where} colors");
-                dimmed.Near(Number(golden, 1), shown.ReadabilityFade, $"{where} fade");
-                string shownTones = golden[2]!.GetValue<string>();
-                dimmed.Same(shownTones[0], ToneLetter(shown.TextTone(SpaceTextTone.Dark)), $"{where} in a light window");
-                dimmed.Same(shownTones[1], ToneLetter(shown.TextTone(SpaceTextTone.Light)), $"{where} in a dark window");
-            }
-        }
-        Assert.Equal(Rows("fills").Count, compared.Count);
-        Report(wells, slots, entries, drawn, painted, primary, tones, dimmed);
+    public void ASidebarsPatternDecidesTheColorsItsTextLiesOver() {
+        BrandColor violet = new(0.4, 0.3, 0.7), cream = new(1, 0.95, 0.8), mint = new(0.8, 1, 0.9);
+        var solid = SpaceBranding.Neutral with {
+            Colors = new([violet, cream, mint]),
+            ColorGradients = null,
+            ThemeMode = SpaceThemeMode.Banner,
+            BannerPattern = SpaceBannerPattern.Solid,
+            BannerStrength = 1,
+            ReadabilityFade = 0,
+            TextColorMode = SpaceTextColorMode.Automatic
+        };
+
+        AssertPaint(solid, [violet], SpaceTextTone.Light);
+        Assert.All(SpaceBannerPattern.All.Where(pattern => pattern != SpaceBannerPattern.Solid),
+            pattern => AssertPaint(solid with { BannerPattern = pattern }, [violet, cream, mint], SpaceTextTone.Dark));
+        AssertPaint(solid with { ThemeMode = SpaceThemeMode.Gradient }, [violet, cream, mint], SpaceTextTone.Dark);
     }
 
-    /// Setting each well of the golden looks the recipe names to one of its fills: the palette, the
-    /// gradients its colors run into, the sidebar's mode and pattern, and whether the icon keeps a color
-    /// of its own.
+    /// How strongly a faint and a strong look's banner draws under each accessibility setting: reduced
+    /// transparency keeps a faint one nearly solid under more of a veil, increased contrast adds to the
+    /// veil, and no veil passes the most there is.
     [Fact]
-    public void SettingAWellMatchesTheMac() {
-        RuleTally setting = new("setting a well");
-        var choices = Fixture["recipe"]!["looks"]!["settings"]!["fills"]!.AsArray().Select(choice => new ColorFill(
-            [.. choice!["colors"]!.AsArray().Select(color => Color(color!))],
-            SpaceGradientKind.Named(choice["kind"]?.GetValue<string>()) ?? SpaceGradientKind.Linear, choice["angle"]!.GetValue<double>())).ToList();
-        foreach (var row in Rows("wellSettings").Select(row => row!.AsArray())) {
-            var (name, look) = Looks.Value.Looks[row[0]!.GetValue<int>()];
-            var well = SpaceWell.All.Single(well => well.Slot == row[1]!.GetValue<int>());
-            var set = well.Setting(look, choices[row[2]!.GetValue<int>()]);
-            string where = $"{name}, {well.Name} set to fill {row[2]}";
-            setting.Case().Near(Numbers(row[3]!), [.. set.Colors.Colors.SelectMany(Channels)], $"{where} colors");
-            CompareGradients(setting, row[4], set.ColorGradients, $"{where} gradients");
-            setting.Same(row[5]!.GetValue<string>(), set.ThemeMode.Name, $"{where} theme");
-            setting.Same(row[6]!.GetValue<string>(), set.BannerPattern.Name, $"{where} pattern");
-            string flags = row[7]!.GetValue<string>();
-            setting.Same(flags[0], Flag(set.SymbolColor is not null), $"{where} icon color");
-            setting.Same(flags[1], Flag(set.SymbolGradient is not null), $"{where} icon gradient");
-            setting.Same(flags[2], set.HasCustomAppearance is { } custom ? Flag(custom) : '-', $"{where} custom appearance");
-        }
-        Report(setting);
-    }
+    public void ABannersOpacityFollowsTheAccessibilitySettings() {
+        var faint = SpaceBranding.Neutral with { BannerStrength = 0.4, ReadabilityFade = 0.2 };
+        var strong = SpaceBranding.Neutral with { BannerStrength = 0.95, ReadabilityFade = 1 };
 
-    /// Whether the Mac takes each input color, declared by a page as its theme, as distinctive enough to
-    /// stand for its tab.
-    [Fact]
-    public void DistinctivePageColorsMatchTheMac() {
-        RuleTally distinctive = new("distinctive page colors");
-        string flags = Fixture["iconAccents"]!.GetValue<string>();
-        distinctive.Same(Inputs.Colors.Count, flags.Length, "count");
-        foreach (var (color, index) in Inputs.Colors.Select((color, index) => (color, index)))
-            distinctive.Case().Same(flags[index], Flag(new TabIconAccent(color.Red, color.Green, color.Blue).IsDistinctive), $"color {index} {color}");
-        Report(distinctive);
+        AssertBanner(faint, (BannerSetting.Standard, 0.4, 0.11), (BannerSetting.ReducedTransparency, 0.85, 0.231),
+            (BannerSetting.IncreasedContrast, 0.4, 0.21), (BannerSetting.Both, 0.85, 0.331));
+        AssertBanner(strong, (BannerSetting.Standard, 0.95, 0.55), (BannerSetting.ReducedTransparency, 0.95, 0.55),
+            (BannerSetting.IncreasedContrast, 0.95, 0.65), (BannerSetting.Both, 0.95, 0.65));
+        Assert.Equal(0.7, BannerSetting.IncreasedContrast.Over(strong with { ReadabilityFade = 1.2 }).Veil, Tolerance);
     }
 
     /// A Space whose look is set through the intent publishes, with its settings, the paint the look it
@@ -111,7 +56,7 @@ public sealed partial class SpaceColorTests {
         using var app = new CrestApp();
         var workspace = TestWorkspaces.Opened(app.Send(new OpenWorkspace(WorkspaceKind.Private, null)));
         var space = app.Workspace(workspace).Current.Spaces[0].Id;
-        var look = Looks.Value.Looks.Single(look => look.Name == "lion, crest palette of its own").Look;
+        var look = SpaceHouse.Dragon.Look with { ReadabilityFade = 3 };
 
         var published = Assert.Single(app.Send(new SetSpaceBranding(workspace, space, look)).OfType<SpaceSettingsChanged>());
 
@@ -121,86 +66,77 @@ public sealed partial class SpaceColorTests {
             "The change the core publishes carries the paint.");
     }
 
+    /// Moving the device's dark dimming publishes a change the dimmed-Spaces question declares, so a
+    /// platform holding its answer asks again, and the answer it then gets is dimmed.
+    [Fact]
+    public void DimmedSpacesRefreshWhenTheDimmingMoves() {
+        using var app = new CrestApp();
+        var workspace = TestWorkspaces.Opened(app.Send(new OpenWorkspace(WorkspaceKind.Private, null)));
+        var before = app.Query(new DimmedSpaces(workspace)).Spaces[0];
+        Assert.Equal(app.Workspace(workspace).Current.Spaces[0].Settings.Paint.Primary, before.Shown.Paint.Primary);
+
+        var changes = app.Send(new SetAppearanceNumber(AppearanceNumber.DarkSpaceDimming, 0.6));
+
+        Assert.Contains(Assert.Single(changes.OfType<DeviceAppearanceChanged>()).GetType(), DeclaredRefreshes());
+        var after = app.Query(new DimmedSpaces(workspace)).Spaces[0];
+        Assert.Equal(before.SpaceId, after.SpaceId);
+        var look = app.Workspace(workspace).Current.Spaces[0].Settings.Look;
+        Assert.Equal(look.Appearing(0.6).PrimaryColor, after.Shown.Paint.Primary);
+        Assert.NotEqual(before.Shown.Paint.Primary, after.Shown.Paint.Primary);
+        Assert.Equal(look.ReadabilityFade * 0.4, after.Shown.Look.ReadabilityFade, Tolerance);
+    }
+
+    /// Changing a Space's look publishes a change the dimmed-Spaces question declares, and the answer
+    /// it then gets is the new look's, dimmed.
+    [Fact]
+    public void DimmedSpacesRefreshWhenALookChanges() {
+        using var app = new CrestApp();
+        var workspace = TestWorkspaces.Opened(app.Send(new OpenWorkspace(WorkspaceKind.Private, null)));
+        app.Send(new SetAppearanceNumber(AppearanceNumber.DarkSpaceDimming, 0.35));
+        var space = app.Workspace(workspace).Current.Spaces[0].Id;
+        var before = app.Query(new DimmedSpaces(workspace)).Spaces.Single(dimmedSpace => dimmedSpace.SpaceId == space);
+        var look = SpaceHouse.Dragon.Look;
+
+        var changes = app.Send(new SetSpaceBranding(workspace, space, look));
+
+        Assert.Contains(Assert.Single(changes.OfType<SpaceSettingsChanged>()).GetType(), DeclaredRefreshes());
+        var after = app.Query(new DimmedSpaces(workspace)).Spaces.Single(dimmedSpace => dimmedSpace.SpaceId == space);
+        Assert.Equal(SpaceBranding.Normalized(look).Appearing(0.35).PrimaryColor, after.Shown.Paint.Primary);
+        Assert.NotEqual(before.Shown.Paint.Primary, after.Shown.Paint.Primary);
+    }
+
     #endregion
 
     #region Actions - Comparing
 
-    /// Compares each fill a look draws with the row for it in the fixture's `table`, and the first time
-    /// a row is named, how the fill draws.
-    private static void CompareFills(RuleTally tally, RuleTally drawnTally, HashSet<int> compared, int[] expected,
-        IReadOnlyList<DrawnFill> actual, string where, string table = "fills") {
-        var fills = Rows(table);
-        tally.Case().Same(expected.Length, actual.Count, $"{where} count");
-        for (int index = 0; index < Math.Min(expected.Length, actual.Count); index++) {
-            var row = fills[expected[index]]!.AsArray();
-            var drawn = actual[index];
-            string at = $"{where}[{index}] (fill {expected[index]})";
-            tally.Near(Numbers(row[0]!), [.. drawn.Picked.Colors.SelectMany(Channels)], $"{at} colors");
-            tally.Same(row[1]!.GetValue<string>(), drawn.Picked.Kind.Name, $"{at} kind");
-            tally.Near(Number(row, 2), drawn.Picked.Degrees, $"{at} degrees");
-            if (!compared.Add(expected[index])) continue;
-            string facts = row[3]!.GetValue<string>();
-            drawnTally.Case().Same(facts[0] == 'G' ? FillLabel.Gradient : FillLabel.Color, drawn.Label, $"{at} label");
-            drawnTally.Same(facts[1], ToneLetter(drawn.TextTone), $"{at} tone");
-            drawnTally.Near(Numbers(row[4]!), Channels(drawn.Middle), $"{at} middle");
-            var (kind, values) = Rendered(drawn);
-            drawnTally.Same(facts[0] == 'G' ? row[1]!.GetValue<string>() : "solid", kind, $"{at} case");
-            drawnTally.Near(Numbers(row[5]!), values, $"{at} {kind} drawing");
+    /// Asserts that `look`'s sidebar paints exactly `painted` and its text reads `tone` over any window.
+    private static void AssertPaint(SpaceBranding look, IReadOnlyList<BrandColor> painted, SpaceTextTone tone) {
+        var paint = look.Paint();
+        Assert.Equal(painted, paint.SidebarColors);
+        Assert.Same(tone, paint.ToneInLightWindow);
+        Assert.Same(tone, paint.ToneInDarkWindow);
+    }
+
+    /// Asserts that `look`'s paint carries exactly these banner opacities, in this order.
+    private static void AssertBanner(SpaceBranding look, params (BannerSetting Setting, double Field, double Veil)[] expected) {
+        var banner = look.Paint().Banner;
+        Assert.Equal(expected.Select(opacity => opacity.Setting), banner.Select(opacity => opacity.Setting));
+        foreach (var (opacity, (_, field, veil)) in banner.Zip(expected)) {
+            Assert.Equal(field, opacity.Field, Tolerance);
+            Assert.Equal(veil, opacity.Veil, Tolerance);
         }
     }
 
-    /// Compares the gradients a palette's colors run into with the fixture's, each its colors, kind and
-    /// angle, or none.
-    private static void CompareGradients(RuleTally tally, JsonNode? expected, PaletteGradients? actual, string where) {
-        tally.Same(expected is null, actual is null, $"{where} presence");
-        if (expected is null || actual is null) return;
-        var slots = expected.AsArray();
-        tally.Same(slots.Count, actual.Slots.Count, $"{where} count");
-        foreach (var (slot, gradient) in slots.Zip(actual.Slots)) {
-            tally.Near(Numbers(slot![0]!), [.. gradient.Colors.Colors.SelectMany(Channels)], $"{where} colors");
-            tally.Same(slot[1]?.GetValue<string>(), gradient.Kind?.Name, $"{where} kind");
-            tally.Near(Number(slot.AsArray(), 2), gradient.Angle, $"{where} angle");
-        }
-    }
-
-    /// The case a drawn fill is and the values its renderer reads beyond what every case carries: a
-    /// gradient's stops, each its color and location, or an angular one's sweep. The fixture names the
-    /// case it expects, so this reads each case's own fields.
-    private static (string Kind, double[] Values) Rendered(DrawnFill drawn) => drawn switch {
-        SolidDrawnFill => ("solid", []),
-        LinearDrawnFill linear => ("linear", [.. linear.Stops.SelectMany(Stop)]),
-        RadialDrawnFill radial => ("radial", [.. radial.Stops.SelectMany(Stop)]),
-        AngularDrawnFill angular => ("angular", [.. angular.Sweep.SelectMany(Channels)]),
-        _ => throw new ArgumentOutOfRangeException(nameof(drawn), drawn, "Not a case of DrawnFill.")
-    };
-
-    private static double[] Stop(DrawnStop stop) => [.. Channels(stop.Color), stop.Location];
-
-    #endregion
-
-    #region Actions - Reading
-
-    /// The sum of every number a look holds, as the generator sums the looks it hands the Mac.
-    private static double Sum(SpaceBranding look) => Sum(look.Colors.Colors) + Sum(look.ColorGradients) + look.GradientAngle
-        + look.BannerStrength + look.ReadabilityFade + look.TextureStrength + (look.SymbolColor is { } symbol ? Sum([symbol]) : 0)
-        + (look.SymbolGradient is { } gradient ? Sum(gradient) : 0) + Sum(look.Crest.Palette?.Colors ?? [])
-        + Sum(look.Crest.PaletteGradients) + look.Crest.BackplateColorIndex + look.Crest.SecondaryFieldColorIndex
-        + look.Crest.OrdinaryColorIndex + look.Crest.TrimColorIndex + look.Crest.SymbolColorIndex + look.Crest.EdgeColorIndex
-        + look.Crest.EdgeWidth + look.Crest.DivisionCount + look.Crest.TrimWeight + look.Crest.ChargeScale;
-
-    private static double Sum(IEnumerable<BrandColor> colors) => colors.Sum(color => color.Red + color.Green + color.Blue + color.Alpha);
-
-    private static double Sum(BrandGradient gradient) => Sum(gradient.Colors.Colors) + gradient.Angle;
-
-    private static double Sum(PaletteGradients? gradients) => gradients?.Slots.Sum(Sum) ?? 0;
-
-    private static BrandColor Color(JsonNode color) => new(Number(color.AsArray(), 0), Number(color.AsArray(), 1), Number(color.AsArray(), 2));
+    private static byte[] EncodedPaint(SpacePaint paint) => Encoded(writer => ContractCodec.WriteSpacePaint(writer, paint));
 
     private static byte[] Encoded(Action<WireWriter> write) {
         var writer = new WireWriter();
         write(writer);
         return writer.WrittenSpan.ToArray();
     }
+
+    /// The changes the dimmed-Spaces question declares refresh it.
+    private static IReadOnlyList<Type> DeclaredRefreshes() => typeof(DimmedSpaces).GetCustomAttribute<RefreshedByAttribute>()!.Changes;
 
     #endregion
 }

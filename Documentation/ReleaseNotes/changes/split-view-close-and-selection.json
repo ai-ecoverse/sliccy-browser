@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "split-view-close-shows-remaining-card",
+      "category": "fixed",
+      "message": "Closing the focused tab in Split View keeps the remaining tab on screen."
+    },
+    {
+      "id": "split-view-combine-clears-selection",
+      "category": "fixed",
+      "message": "Combine in Split View clears the sidebar selection once the tabs are combined."
+    }
+  ]
+}

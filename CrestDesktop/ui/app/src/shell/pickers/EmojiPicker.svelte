@@ -5,6 +5,7 @@
     import { glyphs } from "@crest/design";
 
     import { Presence } from "../../animation/Presence";
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { EmojiPickerModel, type EmojiPickerProps } from "./EmojiPickerModel.svelte";
     import { PopoverModel } from "./PopoverModel.svelte";
@@ -21,9 +22,9 @@
                 type="button"
                 class="picker-reset"
                 aria-label={props.resetTitle}
-                title={props.resetTitle}
                 transition:Presence.transition={PopoverModel.resetPresence}
                 onclick={() => model.reset()}
+                {@attach CommandTooltip.of(() => ({ title: props.resetTitle ?? undefined }))}
             >
                 <SymbolIcon name="trash" role={glyphs.menu} />
             </button>

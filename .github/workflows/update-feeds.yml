@@ -4,7 +4,7 @@ name: Publish update feeds
 # updates.crestbrowser.com or, for older builds, raw.githubusercontent.com.
 # The release workflows push the feeds
 # with the workflow token, and such pushes never start a Pages build, so this
-# republishes the branch after each release run.
+# republishes the branch after release runs.
 on:
   workflow_run:
     workflows: ["Publish macOS release", "Publish experimental macOS release"]
@@ -17,27 +17,91 @@ permissions:
 # Each run publishes the whole branch as it is, so runs wait their turn
 # rather than cancel one another.
 concurrency:
-  group: crest-update-feeds
+  group: crest-update-feeds-pages
   cancel-in-progress: false
 
 jobs:
   build:
-    # A skipped release pushed nothing. A failed or cancelled one may have,
-    # and publishing the branch again is harmless.
+    # A skipped release pushed nothing. Failed and cancelled runs can leave
+    # a partial release that still needs to reach Pages.
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion != 'skipped'
     runs-on: blacksmith-4vcpu-ubuntu-2604
     permissions:
       contents: read
       pages: read
+    outputs:
+      appcasts: ${{ steps.snapshot.outputs.appcasts }}
+      publish: ${{ steps.current.outcome != 'success' }}
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           ref: updates
           path: feeds
 
+      - name: Record the appcasts in the Pages snapshot
+        id: snapshot
+        working-directory: feeds
+        shell: bash
+        run: |
+          echo "Updates snapshot: $(git rev-parse HEAD)"
+          # Pages replaces the whole site. A missing feed would disappear
+          # from both the upload and the checksums used to verify it.
+          for feed in appcast.xml appcast-webkit.xml \
+              appcast-development.xml appcast-development-webkit.xml \
+              appcast-experimental.xml appcast-experimental-webkit.xml \
+              appcast-development-windows.xml; do
+            if [[ ! -s "$feed" ]]; then
+              echo "Missing or empty update feed: $feed" >&2
+              exit 1
+            fi
+          done
+
+          appcasts="$(sha256sum -- appcast*.xml)"
+          printf 'appcasts<<APPCASTS\n%s\nAPPCASTS\n' "$appcasts" >> "$GITHUB_OUTPUT"
+
+      - name: Check whether a cancelled release needs a deployment
+        id: current
+        if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'cancelled'
+        continue-on-error: true
+        env:
+          APPCASTS: ${{ steps.snapshot.outputs.appcasts }}
+          ATTEMPTS: 1
+        shell: bash
+        run: &compare-appcasts |
+          : "${APPCASTS:?Appcast snapshot is required}"
+
+          for ((attempt = 1; attempt <= ATTEMPTS; attempt++)); do
+            matches=true
+            while read -r expected feed; do
+              if ! actual="$(curl --fail --silent --show-error --compressed --max-time 10 \
+                  "https://updates.crestbrowser.com/$feed" | sha256sum)"; then
+                echo "Could not fetch $feed (attempt $attempt)."
+                matches=false
+                continue
+              fi
+              if [[ "${actual%% *}" != "$expected" ]]; then
+                echo "$feed differs from the Pages snapshot (attempt $attempt)."
+                matches=false
+              fi
+            done <<< "$APPCASTS"
+
+            if [[ "$matches" == true ]]; then
+              echo 'Public appcasts match the Pages snapshot.'
+              exit 0
+            fi
+            if (( attempt < ATTEMPTS )); then
+              sleep 30
+            fi
+          done
+
+          echo 'Public appcasts did not match the Pages snapshot.' >&2
+          exit 1
+
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+        if: steps.current.outcome != 'success'
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: steps.current.outcome != 'success'
         with:
           path: feeds
 
@@ -45,6 +109,7 @@ jobs:
   # same job finalized a moment earlier and find nothing.
   deploy:
     needs: build
+    if: needs.build.outputs.publish == 'true'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -56,3 +121,13 @@ jobs:
       - name: Publish the update feeds
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+      - name: Verify the published appcasts
+        # Check the same files uploaded by build, even if updates moved on.
+        # Pages can cache the installed clients' URLs for ten minutes.
+        timeout-minutes: 13
+        env:
+          APPCASTS: ${{ needs.build.outputs.appcasts }}
+          ATTEMPTS: 22
+        shell: bash
+        run: *compare-appcasts

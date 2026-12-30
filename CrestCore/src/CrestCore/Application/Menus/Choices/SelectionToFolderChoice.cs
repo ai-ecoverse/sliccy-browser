@@ -20,7 +20,7 @@ public sealed record SelectionToFolderChoice(Guid WorkspaceId, Guid SpaceId, Tab
 
     /// Files the picks and keeps them selected; a refusal is announced, as
     /// the Mac shows it in the selection's message.
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (SelectionMenuSubject.Of(turn.App, WorkspaceId, turn.WindowId, SpaceId, Selection.TabIds, Selection.FolderIds)
                 is not { } subject
             || subject.Scope.Space.Folders.FirstOrDefault(folder => folder.Id == FolderId) is not { } folder) {

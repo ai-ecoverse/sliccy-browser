@@ -25,9 +25,8 @@
         /// The platform's page hosting this one, which shows the person the
         /// core's questions about it.
         weak var promptPresenter: (any BrowserPromptPresenting)?
-        /// The platform's page hosting this one, which puts Crest's rows in the
-        /// engine's context menu for it.
-        weak var menuHost: BrowserPage?
+        /// The page that owns this view's menus, back swipes and external links.
+        weak var pageHost: BrowserPage?
         /// Crest's own drag of a link out of the page.
         weak var linkDrag: BrowserLinkDragController?
         private var host: (any CrestMacShell)? { engine?.host }
@@ -37,6 +36,9 @@
         /// host told twice, asks once.
         private var isShown = false
         private(set) var disposed = false
+        /// Whether the page shows in a window now, as asking about it needs.
+        var isOnScreen: Bool { !disposed && isShown && surface.presentation == .presented && surface.window != nil }
+        @ObservationIgnored private var externalApplication: (dismissal: BrowserPromptDismissal, isCurrent: () -> Bool)?
         /// What waits for the engine: each script evaluation by its identity.
         var evaluations: [UUID: CheckedContinuation<String?, Never>] = [:]
         /// Whether the page's tab shows its sound, so a page the engine creates
@@ -90,7 +92,14 @@
             else { return false }
             return engine.stage(navigation.linkID, from: sourcePageID, into: pageID, expecting: url)
         }
-        var currentURL: URL?
+        var currentURL: URL? {
+            didSet {
+                // A commit can replace the source document even at the same URL.
+                if let externalApplication, !externalApplication.isCurrent() {
+                    externalApplication.dismissal.dismiss()
+                }
+            }
+        }
         /// The binding presents the page's loading and failures, so the page
         /// reads them from its presentations.
         var reportsNavigationState: Bool { true }
@@ -187,7 +196,7 @@
         private func embed(_ view: NSView) {
             guard view.superview !== surface else { return }
             view.removeFromSuperview()
-            view.frame = surface.bounds
+            surface.lay(view, over: surface.bounds)
             view.autoresizingMask = [.width, .height]
             surface.addSubview(view)
         }
@@ -206,10 +215,6 @@
         private var contentScripts: [BrowserContentScript] = []
         private(set) var contentReceivers: [String: @MainActor (BrowserContentMessage) -> Void] = [:]
         var contentScripting: (any BrowserPageContentScripting)? { self }
-
-        /// The committed document's address, which the page's Media Session
-        /// names.
-        var mediaSessionLocation: String?
 
         /// The extension actions the page's toolbar offers, with each one's state
         /// for the page's own tab.
@@ -333,6 +338,7 @@
         func detach() {
             guard created, isShown else { return }
             isShown = false
+            externalApplication?.dismissal.dismiss()
             DiagnosticLog.pages.notice("Chromium page \(pageID) hides")
             pages?.request(HidePage(pageID: pageID))
             observer(BrowserPageLeftScreen())
@@ -343,11 +349,63 @@
         func dispose() {
             guard !disposed else { return }
             disposed = true
+            externalApplication?.dismissal.dismiss()
             BrowserExtensionSidePanelHosts.release(pageID)
             surface.devToolsView = nil
             for subview in surface.subviews { subview.removeFromSuperview() }
             for (_, evaluation) in evaluations { evaluation.resume(returning: nil) }
             evaluations = [:]
+        }
+
+        // MARK: - Actions - Prompts
+
+        /// Ask in the source window, then recheck the document and the core's
+        /// Space and site decision before opening or saving anything. A page
+        /// that `closesAfter` asks in place of the page that opened it for the
+        /// link, and closes once the link is settled, unless it is still
+        /// asking about an earlier one, which closes it instead.
+        func requestExternalApplication(
+            _ link: BrowserCopiedLink, origin: SiteOrigin, core: CrestCore, closesAfter: Bool,
+            isCurrent: @escaping () -> Bool
+        ) async {
+            let settles = closesAfter && externalApplication == nil
+            defer { if settles { _ = try? core.send(CloseExternalApplicationStandIn(pageID: pageID)) } }
+            guard let destination = link.url, let owner = pageHost,
+                let window = surface.window as? BrowserMacWindow, let shownIn = window.windowID,
+                window.attachedSheet == nil, externalApplication == nil
+            else { return }
+            // A page without a tab, as a Quick Window or Peek shows, belongs to
+            // the window that hosts it. A Quick Window's own frame is no window
+            // of the core's.
+            let state = owner.corePage.state
+            let windowID = state?.tabID == nil ? state?.windowID ?? shownIn : shownIn
+
+            func plan(_ choice: ExternalApplicationChoice?) -> ExternalApplicationPlan? {
+                guard !disposed, isShown, surface.presentation == .presented, surface.window === window,
+                    window.isVisible, !window.isMiniaturized, isCurrent()
+                else { return nil }
+                return try? core.query(
+                    ExternalApplicationHandoff(
+                        windowID: windowID, pageID: pageID, spaceID: owner.spaceID, origin: origin,
+                        destination: destination.absoluteString, choice: choice))
+            }
+
+            guard var decision = plan(nil) else { return }
+            if decision.prompt != nil {
+                let dismissal = BrowserPromptDismissal()
+                externalApplication = (dismissal, isCurrent)
+                defer { externalApplication = nil }
+                let response = await owner.dialogPresenter.presentExternalApplicationPermission(
+                    origin: origin, destinationURL: destination, spaceName: owner.spaceName,
+                    on: window, dismissal: dismissal)
+                guard !dismissal.isDismissed, response.opens,
+                    let confirmed = plan(response.remembers ? .alwaysAllow : .open)
+                else { return }
+                decision = confirmed
+            }
+            guard decision.opens else { return }
+            if let remember = decision.remember, (try? core.send(remember)) == nil { return }
+            NSWorkspace.shared.open(destination)
         }
 
         /// A script dialog the core asks the person, answered once they answer it.
@@ -401,12 +459,12 @@
         /// menu for this page, led by the engine's row that opens the link in
         /// a new tab, the first of its rows for a link.
         func addMenuItems(to menu: NSMenu, link: URL?, selection: String?) {
-            guard !disposed, let menuHost else { return }
+            guard !disposed, let pageHost else { return }
             let newTab = link == nil ? nil : menu.items.first { !$0.isSeparatorItem }
             BrowserPageContextMenu(
-                actions: menuHost.contextMenuActions(linkURL: link, selectionText: selection), host: menuHost,
+                actions: pageHost.contextMenuActions(linkURL: link, selectionText: selection), host: pageHost,
                 view: surface
-            ).insert(into: menu, leading: newTab)
+            ).insert(into: menu, leading: newTab, opening: link)
         }
 
         /// Starts Crest's own drag of the link to `url` out of the page; false
@@ -455,21 +513,16 @@
                 let pageFrame = layout.page.map({ frame(of: $0) })
             else {
                 view.isHidden = false
-                view.frame = bounds
-                // A navigation can replace Chromium's renderer after this container
-                // was laid out. Propagate the viewport even when its size is unchanged.
-                view.setFrameSize(bounds.size)
+                lay(view, over: bounds)
                 return
             }
-            devToolsView.frame = frontendFrame
-            devToolsView.setFrameSize(frontendFrame.size)
+            lay(devToolsView, over: frontendFrame)
             // An empty page rectangle is the frontend asking to cover the page —
             // its own device-toolbar and drawer layouts do this — so the page is
             // hidden rather than squeezed to nothing.
             view.isHidden = pageFrame.isEmpty
             guard !pageFrame.isEmpty else { return }
-            view.frame = pageFrame
-            view.setFrameSize(pageFrame.size)
+            lay(view, over: pageFrame)
         }
 
         /// An area the binding measured from the card's top left, as AppKit
@@ -624,7 +677,7 @@
             case .paused: playback = .paused
             }
             self.init(
-                documentIdentifier: session.document, sequence: UInt64(max(session.sequence, 0)),
+                documentIdentifier: session.document, sequence: session.sequence,
                 location: session.location, isInvalidated: false, hasActiveSession: session.active,
                 title: bounded(session.title), artist: bounded(session.artist), album: bounded(session.album),
                 artworkData: session.artwork.flatMap {

@@ -9,7 +9,7 @@ namespace CrestCore.Contracts;
 public sealed record ShowHistoryEntry(Guid PageId, Guid EntryId) : PageIntent {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, PageTurn turn) {
+    internal override void Apply(Pages pages, CoreTurn turn) {
         var page = pages.Known(PageId);
         if (!page.History.Reaches(EntryId)) return;
         pages.Update(page, turn.Changes, page.LeaveFailure);

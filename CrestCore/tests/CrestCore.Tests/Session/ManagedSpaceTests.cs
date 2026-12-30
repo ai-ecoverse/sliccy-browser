@@ -6,61 +6,53 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// The Space of the account the device's management enrolled: it stays on the
-/// device, in its own file, and apart from every other Space.
-public sealed partial class BrowserContractsTests {
+/// device and apart from every other Space.
+public sealed class ManagedSpaceTests {
     private const string WorkAddress = "https://intranet.work.example/";
 
     [Fact]
-    public void TheManagedSpaceKeepsWhatItBrowsesInItsOwnFileAndApartFromEveryOtherSpace() {
+    public void TheManagedSpaceIsTheOnlyOneAndStaysApartFromEveryOtherSpace() {
         using var directory = new StorageDirectory();
-        var (document, first, _) = SessionOfTwoSpaceFiles();
-        var work = Guid.NewGuid();
-        using (var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop))) {
-            var answered = app.Send(Adoption(document));
-            var (workspace, opened) = TestWorkspaces.OpenStored(app);
-            app.StoredSync!.Flush();
-            _ = DrainLaunch(app, [.. answered, .. opened]);
+        var document = SavedSession().Document["session"]!.AsObject();
+        document.Remove("disposableSeedMarker");
+        var (first, work) = (SpaceId(document["spaces"]![0]!), Guid.NewGuid());
+        using var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop));
+        var answered = app.Send(Adoption(document));
+        var (workspace, opened) = TestWorkspaces.OpenStored(app);
+        _ = DrainLaunch(app, [.. answered, .. opened]);
 
-            app.Send(new CreateManagedSpace(workspace, work));
-            Assert.IsType<ManagedSpaceExists>(Assert.Throws<Rejected>(() => app.Send(new CreateManagedSpace(workspace, Guid.NewGuid()))).Rejection);
-            var space = app.Workspace(workspace).Current.KnownSpace(work);
-            Assert.Equal(("Work", true, false), (space.Settings.Name, space.IsManaged, space.Settings.CredentialPreferences.IsEnabled));
-            var window = Guid.NewGuid();
-            app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
-            var tab = Guid.NewGuid();
-            app.Send(new OpenTab(workspace, window, work, tab, new TabContent(WorkAddress, null, "Intranet"), TabPlacement.Current, null, false));
+        app.Send(new CreateManagedSpace(workspace, work));
+        Assert.IsType<ManagedSpaceExists>(Assert.Throws<Rejected>(() => app.Send(new CreateManagedSpace(workspace, Guid.NewGuid()))).Rejection);
+        var space = app.Workspace(workspace).Current.KnownSpace(work);
+        Assert.Equal(("Work", true, false), (space.Settings.Name, space.IsManaged, space.Settings.CredentialPreferences.IsEnabled));
+        var window = Guid.NewGuid();
+        app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
+        var tab = Guid.NewGuid();
+        app.Send(new OpenTab(workspace, window, work, tab, new TabContent(WorkAddress, null, "Intranet"), TabPlacement.Current, null, false, TabOpening.Beside));
 
-            // Nothing moves into the work Space or out of it, and it joins no group.
-            Assert.IsType<ManagedSpaceKeepsApart>(Assert.Throws<Rejected>(() =>
-                app.Send(new MoveTabToSpace(workspace, window, work, tab, first, null, null, null))).Rejection);
-            var personal = app.Workspace(workspace).Current.KnownSpace(first).Tabs[0].Id;
-            Assert.IsType<ManagedSpaceKeepsApart>(Assert.Throws<Rejected>(() =>
-                app.Send(new MoveTabToSpace(workspace, window, first, personal, work, null, null, null))).Rejection);
-            Assert.IsType<ManagedSpaceKeepsApart>(Assert.Throws<Rejected>(() =>
-                app.Send(new JoinSpace(workspace, work, first))).Rejection);
-            Assert.IsType<ManagedSpaceKeepsApart>(Assert.Throws<Rejected>(() =>
-                app.Send(new JoinSpace(workspace, first, work))).Rejection);
+        // Nothing moves into the work Space or out of it, and it joins no group.
+        Assert.IsType<ManagedSpaceKeepsApart>(Assert.Throws<Rejected>(() =>
+            app.Send(new MoveTabToSpace(workspace, window, work, tab, first, null, null, null))).Rejection);
+        var personal = app.Workspace(workspace).Current.KnownSpace(first).Tabs[0].Id;
+        Assert.IsType<ManagedSpaceKeepsApart>(Assert.Throws<Rejected>(() =>
+            app.Send(new MoveTabToSpace(workspace, window, first, personal, work, null, null, null))).Rejection);
+        Assert.IsType<ManagedSpaceKeepsApart>(Assert.Throws<Rejected>(() => app.Send(new JoinSpace(workspace, work, first))).Rejection);
+        Assert.IsType<ManagedSpaceKeepsApart>(Assert.Throws<Rejected>(() => app.Send(new JoinSpace(workspace, first, work))).Rejection);
 
-            // An edit of another Space stages, and the journal never learns of the work Space.
-            app.Send(Renaming(workspace, document, "Staged"));
-            app.StoredSync!.Flush();
-            var journal = Encoding.UTF8.GetString(app.StoredSync.Snapshot.Read());
-            Assert.Contains("Staged", journal, StringComparison.Ordinal);
-            Assert.DoesNotContain(work.ToString("D"), journal, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain(WorkAddress, journal, StringComparison.Ordinal);
-        }
-
-        // Of every file the core keeps, only the work Space's own holds what it browsed.
-        var workDirectory = SpaceStore.DirectoryFor(directory.Path, work);
-        var holding = Directory.GetFiles(directory.Path, "*", SearchOption.AllDirectories)
-            .Where(file => File.ReadAllBytes(file).AsSpan().IndexOf(Encoding.UTF8.GetBytes(WorkAddress)) >= 0).ToArray();
-        Assert.NotEmpty(holding);
-        Assert.All(holding, file => Assert.StartsWith(workDirectory + Path.DirectorySeparatorChar, file, StringComparison.Ordinal));
-        using var relaunched = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop));
-        Assert.True(StoredSession(relaunched).Current.KnownSpace(work).IsManaged);
+        // An edit of another Space stages, and the journal never learns of the work Space.
+        app.Send(Renaming(workspace, document, "Staged"));
+        app.StoredSync!.Flush();
+        var journal = Encoding.UTF8.GetString(app.StoredSync.Snapshot.Read());
+        Assert.Contains("Staged", journal, StringComparison.Ordinal);
+        Assert.DoesNotContain(work.ToString("D"), journal, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(WorkAddress, journal, StringComparison.Ordinal);
     }
 
     [Fact]

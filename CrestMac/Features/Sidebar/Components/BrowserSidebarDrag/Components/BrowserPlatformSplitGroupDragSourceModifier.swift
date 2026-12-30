@@ -15,6 +15,8 @@ struct BrowserPlatformSplitGroupDragSourceModifier: ViewModifier {
     let placement: TabPlacement
     let folderID: UUID?
     let reorder: BrowserSidebarReorderContext
+    /// Unused here, as the run is.
+    let showsOneRow: Bool
     var isEnabled = true
 
     func body(content: Content) -> some View {

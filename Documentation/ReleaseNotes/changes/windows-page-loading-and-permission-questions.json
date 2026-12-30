@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "windows-address-bar-moves-within-page",
+      "category": "fixed",
+      "message": "The address bar no longer looks as if a page is still loading after you follow a link within the page or a site such as YouTube changes its address.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "windows-permission-questions-every-page",
+      "category": "fixed",
+      "message": "Every page can ask to send notifications or use your location, not only the first one opened after Crest starts.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "windows-saved-permissions-reach-open-pages",
+      "category": "fixed",
+      "message": "Allow or Block in Site Controls now reaches a page that is already open.",
+      "platforms": ["windows"]
+    }
+  ]
+}

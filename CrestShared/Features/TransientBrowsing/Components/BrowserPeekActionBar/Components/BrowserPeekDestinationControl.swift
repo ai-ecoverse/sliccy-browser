@@ -9,17 +9,18 @@ struct BrowserPeekDestinationControl: View {
 
     // MARK: - Variables
 
-    let spaces: [BrowserSpaceIdentity]
+    let browser: BrowserStore
     let selectedSpaceID: UUID
     var style = BrowserPeekControlStyle.actionBar
     let openInSpace: (BrowserSpaceRuntimeAssignment) -> Void
 
     private var selectedSpace: BrowserSpaceIdentity? {
-        spaces.first { $0.id == selectedSpaceID }
+        browser.spaceModel(selectedSpaceID)?.identity
     }
 
     private var spaceTint: Color {
-        selectedSpace?.branding.backgroundColor.color ?? CrestBrandTheme.accent
+        guard let selectedSpace else { return CrestBrandTheme.accent }
+        return (selectedSpace.branding.colors.first ?? SpaceBranding.fallbackColor).color
     }
 
     var body: some View {
@@ -39,7 +40,7 @@ struct BrowserPeekDestinationControl: View {
                 .accessibilityHidden(true)
 
             BrowserPeekDestinationMenu(
-                spaces: spaces,
+                browser: browser,
                 selectedSpace: selectedSpace,
                 style: style,
                 openInSpace: openInSpace

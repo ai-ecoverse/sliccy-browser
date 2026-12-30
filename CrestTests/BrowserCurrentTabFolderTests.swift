@@ -10,7 +10,8 @@ final class BrowserCurrentTabFolderTests: XCTestCase {
         let browser = makeBrowser()
         let space = try XCTUnwrap(browser.shownSpace)
         let firstCurrent = try XCTUnwrap(space.currentTabs.first?.id)
-        let saved = try XCTUnwrap(browser.addFolder(title: "Saved", in: space.id))
+        let saved = try XCTUnwrap(
+            browser.addFolder(title: "Saved", matching: BrowserSpaceRuntimeAssignment(space: space)))
         let current = try XCTUnwrap(browser.createTabFolder([firstCurrent], in: space.id))
         // A device that does not sync its current tabs.
         let device = try BrowserStoredSessionHarness(
@@ -25,21 +26,15 @@ final class BrowserCurrentTabFolderTests: XCTestCase {
     }
 
     /// One saved tab followed by four open tabs, showing the last one.
-    private func makeBrowser(_ configure: (inout SpaceState.Seed) -> Void = { _ in }) -> BrowserStore {
+    private func makeBrowser() -> BrowserStore {
         var space = SpaceState.Seed.blank(number: 1)
         space.tabs = (0..<5).map { i in
             TabState.Seed(
                 id: UUID(), title: "Tab \(i)", url: URL(string: "https://example.com/\(i)"),
                 symbol: "globe", placement: i == 0 ? .saved : .current)
         }
-        configure(&space)
-        return makeStore(space, showing: space.tabs[4].id)
-    }
-
-    /// A window showing `tabID` in the only Space.
-    private func makeStore(_ space: SpaceState.Seed, showing tabID: UUID) -> BrowserStore {
-        BrowserStore(
+        return BrowserStore(
             seed: SessionState.Seed(spaces: [space]),
-            showing: space.id, tabs: [space.id: tabID])
+            showing: space.id, tabs: [space.id: space.tabs[4].id])
     }
 }

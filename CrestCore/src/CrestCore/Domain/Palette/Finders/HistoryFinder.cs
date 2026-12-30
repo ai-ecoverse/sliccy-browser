@@ -4,8 +4,7 @@ namespace CrestCore.Domain;
 
 /// The Space's newest history entries that match, ranked by how well they
 /// match and how often and recently their page was visited. One that starts
-/// with the text and was used enough may lead. Each names the tabs whose icon
-/// it may wear for its site.
+/// with the text and was used enough may lead.
 internal sealed class HistoryFinder : PaletteFinder {
     #region Static Variables
 
@@ -37,8 +36,7 @@ internal sealed class HistoryFinder : PaletteFinder {
                 continue;
             var row = PaletteRow.Of(PaletteRowKind.History, title, entry.Url, subject: entry.Id, address: entry.Url);
             var evidence = context.Evidence(query, row, title, entry.Url, matched, entry: entry);
-            yield return Scored(context, source, row with { IconTabIds = context.IconTabs(entry.Url) }, evidence,
-                matched.Place, Matching(evidence));
+            yield return Scored(context, source, row, evidence, matched.Place, Matching(evidence));
         }
     }
 

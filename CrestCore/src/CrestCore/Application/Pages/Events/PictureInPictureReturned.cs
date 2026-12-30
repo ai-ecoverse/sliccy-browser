@@ -15,15 +15,15 @@ public sealed record PictureInPictureReturned(Guid PageId) : PageEvent(PageId) {
     /// nothing does, since returning never opens a window. A page without a
     /// tab, one whose tab is gone, and one whose Space is locked or being
     /// deleted show nothing.
-    internal override void Apply(Pages pages, Page page, PageTurn turn) {
+    internal override void Apply(Pages pages, Page page, CoreTurn turn) {
         if (page.TabId is not { } tabId || pages.Tab(page) is null || pages.Shown(page) is null
             || pages.Device.ReturnWindow(page.WorkspaceId, page.SpaceId, page.WindowId) is not { } windowId)
             return;
-        new ShowTab(windowId, page.SpaceId, tabId).Apply(pages.Device, new DeviceTurn(turn.Changes, pages.Clock.Now, pages.Ids, pages));
+        new ShowTab(windowId, page.SpaceId, tabId).Apply(pages.Device, turn);
         // The engine returned the video itself, so the page coming back on
         // screen asks it for nothing more.
         page.Seen(isShown: true, pages.Clock.Now);
-        pages.RecoverShown(turn.Changes, turn.Issue);
+        pages.RecoverShown(turn);
         turn.Changes.Publish(new WindowBroughtForward(windowId));
     }
 

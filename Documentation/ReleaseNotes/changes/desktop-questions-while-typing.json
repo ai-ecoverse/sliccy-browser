@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "desktop-questions-while-typing",
+      "category": "fixed",
+      "message": "Typing in a page goes on when a site asks for permission. Press F6 to go to the question.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "desktop-questions-wait-for-palette",
+      "category": "fixed",
+      "message": "A site’s permission question waits until you close the command palette instead of opening under it.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

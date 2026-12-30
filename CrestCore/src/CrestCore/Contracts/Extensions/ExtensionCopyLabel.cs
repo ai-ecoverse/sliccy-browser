@@ -5,32 +5,25 @@ namespace CrestCore.Contracts;
 public sealed class ExtensionCopyLabel {
     #region Static Variables
 
-    /// `BrowserExtensionSettingsPane.swift:176`. String Catalog key.
     public static readonly ExtensionCopyLabel Title = new(name: "title",
         text: "Install a Copy in Other Spaces");
 
-    /// `BrowserExtensionSettingsPane.swift:179`. Absent from the String Catalog.
     public static readonly ExtensionCopyLabel DataNote = new(name: "dataNote",
         text: "Each Space keeps its own extension data; existing data is not copied. Review the verified package and permissions before installing.");
 
-    /// `BrowserExtensionSettingsPane.swift:187`. Absent from the String Catalog.
     public static readonly ExtensionCopyLabel Review = new(name: "review",
         text: "Review Installation");
 
-    /// `BrowserExtensionSpaceSelectionList.swift:15`. String Catalog key.
     public static readonly ExtensionCopyLabel Unavailable = new(name: "unavailable",
         text: "No other Spaces are available. Unlock a Space to include it; Spaces that already have this extension are excluded.");
 
-    /// `BrowserExtensionSpaceSelectionList.swift:21`. Absent from the String Catalog.
     /// The Mac uses two integer placeholders; the contract supports two text slots.
     public static readonly ExtensionCopyLabel Selected = new(name: "selected",
         text: "%@ of %@ selected");
 
-    /// `BrowserExtensionSpaceSelectionList.swift:32`. String Catalog key.
     public static readonly ExtensionCopyLabel SelectAll = new(name: "selectAll",
         text: "Select All");
 
-    /// `BrowserExtensionSpaceSelectionList.swift:32`. String Catalog key.
     public static readonly ExtensionCopyLabel DeselectAll = new(name: "deselectAll",
         text: "Deselect All");
 

@@ -1,0 +1,28 @@
+{
+  "entries": [
+    {
+      "id": "library-timeline-filters",
+      "category": "improved",
+      "message": "Combine Library filters by site, date, and more, then clear just the matching records in the current view. Pages in both History and Archive appear once with both badges in All."
+    },
+    {
+      "id": "library-section-bar",
+      "category": "improved",
+      "message": "Switch between All, History, Archive, and Downloads right under the Library's search, and each view slides in the way Spaces do."
+    },
+    {
+      "id": "library-filter-flyout",
+      "category": "improved",
+      "message": "Add and edit Library filters in a compact flyout under Filters, pick a date range on a calendar, and remove a filter with the × on its chip."
+    },
+    {
+      "id": "desktop-rounded-swipe-capture-hints",
+      "category": "fixed",
+      "message": "The arrow that follows a back or forward swipe is round, and the hint shown while capturing part of a page has rounded ends.",
+      "platforms": [
+        "windows",
+        "linux"
+      ]
+    }
+  ]
+}

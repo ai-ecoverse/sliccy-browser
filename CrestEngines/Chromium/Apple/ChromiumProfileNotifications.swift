@@ -32,7 +32,7 @@
             self.core = core
             self.center = center
             self.pages = pages
-            core.followNotificationAccess(self) { [weak self] in self?.withdrawInaccessible() }
+            core.follow(NotificationAccessChanged.self, owner: self) { [weak self] _ in self?.withdrawInaccessible() }
         }
 
         // MARK: - Actions - Delivery

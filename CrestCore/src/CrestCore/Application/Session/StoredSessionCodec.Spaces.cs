@@ -124,6 +124,19 @@ internal static partial class StoredSessionCodec {
         return value;
     }
 
+    /// `session` as the session file stores it: `Encode`'s session, naming the
+    /// version of the synced fields it can hold, this build's unless an
+    /// earlier one saved it.
+    internal static JsonObject EncodeStored(SessionState session, int syncedFields = SyncedFieldsVersion) {
+        var value = Encode(session);
+        value[Key.SyncedFieldsVersion] = syncedFields;
+        return value;
+    }
+
+    /// The synced fields version the stored session `node` names: 0 for one
+    /// an earlier build saved, before a stored session named its own.
+    internal static int StoredSyncedFieldsVersion(JsonNode? node) => Integer(Object(node)[Key.SyncedFieldsVersion]) ?? 0;
+
     /// The Space deletions a session stores, or null when it stores none.
     internal static IReadOnlyList<SpaceDeletionState>? DecodeSpaceDeletions(JsonNode? node) => node switch {
         null => null,

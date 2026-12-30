@@ -2,15 +2,15 @@
    steps at the leading third over the room, the shown Space's look, both
    under grain, in Crest's own cream and ink whichever way the device reads. */
 .setup-window {
-    --setup-canvas: rgb(251 245 230);
+    --setup-canvas: rgb(var(--crest-canvas-light));
     --setup-ink: rgb(0 0 0 / 0.85);
     --setup-secondary: rgb(0 0 0 / 0.5);
     --setup-tertiary: rgb(0 0 0 / 0.26);
-    --setup-surface: rgb(255 253 247);
-    --setup-line: rgb(234 223 198);
-    --setup-accent: rgb(43 108 196);
-    --setup-accent-text: rgb(34 92 172);
-    --setup-danger: rgb(178 50 37);
+    --setup-surface: rgb(var(--crest-surface-light));
+    --setup-line: var(--crest-line-light);
+    --setup-accent: rgb(var(--crest-accent-light));
+    --setup-accent-text: rgb(var(--crest-accent-text-light));
+    --setup-danger: rgb(var(--crest-danger-light));
     --settings-canvas: var(--setup-canvas);
     --settings-card: rgb(0 0 0 / 0.028);
     --settings-ink: var(--setup-ink);
@@ -18,11 +18,11 @@
     --settings-primary: 0 0 0;
     --settings-hairline: rgb(0 0 0 / 0.045);
     --settings-accent: var(--setup-accent);
-    --settings-success: rgb(47 112 66);
-    --settings-warning: rgb(138 90 8);
+    --settings-success: rgb(var(--crest-success-light));
+    --settings-warning: rgb(var(--crest-warning-light));
     --forge-tint: var(--setup-accent);
-    --forge-line: rgb(234 223 198);
-    --forge-label: rgb(138 106 34);
+    --forge-line: var(--setup-line);
+    --forge-label: rgb(var(--crest-label-light));
     --fg: rgb(0 0 0 / 0.86);
     --surface: rgb(0 0 0 / 0.06);
     --surface-selected: rgb(0 0 0 / 0.1);
@@ -37,11 +37,6 @@
     -webkit-app-region: initial;
 }
 
-/* Setup holds the keyboard over the window it covers, without a ring of its own. */
-.setup-window:focus {
-    outline: none;
-}
-
 /* Handing over, Setup fades into the browser window beneath, which takes the pointer at once. */
 .setup-window.taking-over {
     pointer-events: none;
@@ -49,20 +44,19 @@
 
 :where(:root[data-appearance="dark"]) {
     .setup-window {
-        --setup-canvas: rgb(23 34 56);
+        --setup-canvas: var(--crest-ink);
         --setup-ink: rgb(255 255 255 / 0.85);
         --setup-secondary: rgb(255 255 255 / 0.55);
         --setup-tertiary: rgb(255 255 255 / 0.25);
-        --setup-surface: rgb(43 58 92);
-        --setup-line: rgb(255 253 247 / 0.22);
-        --setup-accent: rgb(79 142 224);
-        --setup-accent-text: rgb(122 170 235);
-        --setup-danger: rgb(238 106 92);
+        --setup-surface: var(--crest-slate);
+        --setup-line: var(--crest-line-dark);
+        --setup-accent: rgb(var(--crest-accent-dark));
+        --setup-accent-text: rgb(var(--crest-accent-text-dark));
+        --setup-danger: rgb(var(--crest-danger-dark));
         --settings-card: rgb(255 255 255 / 0.03);
         --settings-primary: 255 255 255;
         --settings-hairline: rgb(255 255 255 / 0.06);
-        --forge-line: rgb(255 253 247 / 0.22);
-        --forge-label: rgb(242 193 78);
+        --forge-label: rgb(var(--crest-label-dark));
         --fg: rgb(255 255 255 / 0.9);
         --surface: rgb(255 255 255 / 0.08);
         --surface-selected: rgb(255 255 255 / 0.13);
@@ -172,7 +166,7 @@
     inset: 0;
     overflow: hidden;
     border-radius: 14px;
-    box-shadow: 0 18px 60px rgb(23 34 56 / 0.42);
+    box-shadow: var(--crest-elevation-window);
 }
 
 .setup-preview-frame::after {
@@ -269,7 +263,7 @@
 .setup-chip.colored {
     background: var(--chip-color);
     box-shadow: 0 1px 3px rgb(23 34 56 / 0.16);
-    color: rgb(23 34 56);
+    color: var(--crest-ink);
 }
 
 .setup-chip.open {

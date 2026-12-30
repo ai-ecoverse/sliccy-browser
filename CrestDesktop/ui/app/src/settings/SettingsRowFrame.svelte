@@ -1,8 +1,9 @@
 <script lang="ts">
     import { type Snippet, untrack } from "svelte";
 
-    import { SettingsItem, SettingsLabel, type SettingsRow } from "@crest/contracts";
+    import type { SettingsRow } from "@crest/contracts";
 
+    import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { Row } from "./controls";
     import type { SettingsPageModel } from "./SettingsPageModel.svelte";
@@ -36,10 +37,10 @@
         class={["settings-row-reset", "settings-row-reset-slot", frame.showsReset(row) && "shown"]}
         style:transition={frame.fade}
         aria-label={frame.resetName(row)}
-        title={frame.resetName(row)}
         inert={!frame.showsReset(row)}
         disabled={!row.isEnabled}
         onclick={() => frame.reset(row)}
+        {@attach CommandTooltip.of(() => ({ title: frame.resetName(row) }))}
     >
         <SymbolIcon name="arrow.counterclockwise" size={10} strokeWidth={2.75} />
     </button>
@@ -53,9 +54,14 @@
     accessory={reset}
     onContextMenu={(event) => frame.openMenu(row, event)}
 >
-    {#if row.item === SettingsItem.contentBlockingLevel || row.note}
-        <span class="settings-row-note" class:shown={row.note} style:transition={frame.fade} aria-hidden={!row.note}>
-            {row.note ?? SettingsLabel.customized.text}
+    {#if row.note}
+        <span
+            class="settings-row-note"
+            class:shown={row.note.applies}
+            style:transition={frame.fade}
+            aria-hidden={!row.note.applies}
+        >
+            {row.note.text}
         </span>
     {/if}
     {@render children()}

@@ -11,10 +11,7 @@ extension BrowserSplitGroupDragItem: BrowserSidebarDraggedItem {
     /// The first member of the split stands for the row.
     var firstSelectionID: BrowserSelectionItemID? { memberTabIDs.first.map(BrowserSelectionItemID.tab) }
 
-    /// A split keeps its own art.
-    var morphsIntoTarget: Bool { false }
-
-    var showsFolderDropHighlight: Bool { false }
+    var carried: CarriedItem { .carriedSplit(CarriedSplit(groupID: groupID, memberTabIDs: memberTabIDs)) }
 
     /// A split group can never appear here: it moves as one block and refuses
     /// folder zones outright.
@@ -45,25 +42,5 @@ extension BrowserSplitGroupDragItem: BrowserSidebarDraggedItem {
         let members = space.splitMembers(of: groupID)
         guard let first = members.first, members.map(\.id) == memberTabIDs else { return false }
         return section == .tabs(placement: first.placement, folderID: first.folderID)
-    }
-
-    // MARK: - Actions - Targets
-
-    /// A split group is a run of tabs and reorders among tabs, but pinned tabs
-    /// cannot be members, so the pinned grid refuses it the same way it
-    /// refuses a folder.
-    func isAcceptedAlone(by section: BrowserSidebarReorderSection) -> Bool {
-        section.tabPlacement?.holdsSplits ?? false
-    }
-
-    func foldsAroundAlone(_ tabID: UUID) -> Bool {
-        !memberTabIDs.contains(tabID)
-    }
-
-    /// A split joins the cards on show as one block. Splits never span
-    /// Spaces, so a lift from elsewhere is refused here rather than relocated
-    /// first.
-    func joinsCardsAlone(shownIn assignment: BrowserSpaceRuntimeAssignment) -> Bool {
-        spaceAssignment == assignment
     }
 }

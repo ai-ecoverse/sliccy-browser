@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "desktop-pages-open-at-top",
+      "category": "fixed",
+      "message": "Pages that put the cursor in a field by themselves open at the top instead of scrolled down.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

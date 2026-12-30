@@ -12,6 +12,14 @@ public sealed record InvalidTabContent(Guid TabId) : Rejection;
 
 /// The tab belongs to no address: it is an open tab, which goes wherever
 /// browsing takes it, or a saved or pinned one that shows no web page.
-public sealed record NoSavedAddress(Guid TabId) : Rejection;
+public sealed record NoSavedAddress(Guid TabId) : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "This tab has no saved address.";
+
+    #endregion
+}
 
 #endregion

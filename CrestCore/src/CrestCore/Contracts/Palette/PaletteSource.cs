@@ -14,29 +14,29 @@ public sealed class PaletteSource {
     #region Static Variables
 
     public static readonly PaletteSource RecentTabs = new(name: "recentTabs", title: "Recent Tabs", detail: null, section: PaletteSection.RecentTabs,
-        isSection: true, isEnabledByDefault: true, restingSection: PaletteSection.RecentTabs, finders: [new RecentTabFinder()]);
+        isSection: true, isArranged: true, isEnabledByDefault: true, restingSection: PaletteSection.RecentTabs, finders: [new RecentTabFinder()]);
     public static readonly PaletteSource OpenTabs = new(name: "openTabs", title: "Open Tabs", detail: null, section: PaletteSection.Tabs,
-        isSection: true, isEnabledByDefault: true, restingSection: null, finders: [new OpenTabFinder()]);
+        isSection: true, isArranged: true, isEnabledByDefault: true, restingSection: null, finders: [new OpenTabFinder()]);
     public static readonly PaletteSource Saved = new(name: "saved", title: "Pinned & Saved", detail: null, section: PaletteSection.Saved,
-        isSection: true, isEnabledByDefault: true, restingSection: null, finders: [new SavedTabFinder(), new FolderFinder()]);
+        isSection: true, isArranged: true, isEnabledByDefault: true, restingSection: null, finders: [new SavedTabFinder(), new FolderFinder()]);
     public static readonly PaletteSource History = new(name: "history", title: "History", detail: null, section: PaletteSection.History,
-        isSection: true, isEnabledByDefault: true, restingSection: null, finders: [new HistoryFinder()]);
+        isSection: true, isArranged: true, isEnabledByDefault: true, restingSection: null, finders: [new HistoryFinder()]);
     public static readonly PaletteSource Actions = new(name: "actions", title: "Actions", detail: null, section: PaletteSection.Actions,
-        isSection: true, isEnabledByDefault: true, restingSection: PaletteSection.Actions, finders: [new CommandFinder()]);
+        isSection: true, isArranged: true, isEnabledByDefault: true, restingSection: PaletteSection.Actions, finders: [new CommandFinder()]);
     public static readonly PaletteSource Spaces = new(name: "spaces", title: "Spaces", detail: null, section: PaletteSection.Spaces,
-        isSection: true, isEnabledByDefault: true, restingSection: null, finders: [new SpaceFinder()]);
+        isSection: true, isArranged: true, isEnabledByDefault: true, restingSection: null, finders: [new SpaceFinder()]);
     public static readonly PaletteSource ArchivedTabs = new(name: "archivedTabs", title: "Archived Tabs", detail: null,
-        section: PaletteSection.Archived, isSection: true, isEnabledByDefault: false, restingSection: null, finders: [new ArchiveFinder()]);
+        section: PaletteSection.Archived, isSection: true, isArranged: true, isEnabledByDefault: false, restingSection: null, finders: [new ArchiveFinder()]);
     public static readonly PaletteSource Suggestions = new(name: "suggestions", title: "Search Suggestions", detail: null,
-        section: PaletteSection.SearchSuggestions, isSection: true, isEnabledByDefault: true, restingSection: null, finders: []);
+        section: PaletteSection.SearchSuggestions, isSection: true, isArranged: false, isEnabledByDefault: true, restingSection: null, finders: []);
     public static readonly PaletteSource SettingsPages = new(name: "settingsPages", title: "Settings Pages", detail: "Finds Settings pages by name.",
-        section: PaletteSection.Actions, isSection: false, isEnabledByDefault: true, restingSection: null, finders: [new SettingsPageFinder()]);
+        section: PaletteSection.Actions, isSection: false, isArranged: false, isEnabledByDefault: true, restingSection: null, finders: [new SettingsPageFinder()]);
     public static readonly PaletteSource Scopes = new(name: "scopes", title: "@ Filters", detail: "Type @tabs, @saved, @history, @actions or @spaces, then a space or Tab, to show only that kind.", section: PaletteSection.Intent,
-        isSection: false, isEnabledByDefault: true, restingSection: null, finders: [new ScopeFinder()]);
+        isSection: false, isArranged: false, isEnabledByDefault: true, restingSection: null, finders: [new ScopeFinder()]);
     public static readonly PaletteSource Calculator = new(name: "calculator", title: "Calculator", detail: "Answers arithmetic such as 24 * 7. Return copies the answer.", section: PaletteSection.TopHit,
-        isSection: false, isEnabledByDefault: true, restingSection: null, finders: []);
+        isSection: false, isArranged: false, isEnabledByDefault: true, restingSection: null, finders: []);
     public static readonly PaletteSource PasteAndGo = new(name: "pasteAndGo", title: "Paste and Go", detail: "Offers the address you copied when the palette opens.", section: PaletteSection.Intent,
-        isSection: false, isEnabledByDefault: false, restingSection: null, finders: [new PasteFinder()]);
+        isSection: false, isArranged: false, isEnabledByDefault: false, restingSection: null, finders: [new PasteFinder()]);
 
     /// The kinds, sections first in their default order.
     public static IReadOnlyList<PaletteSource> All { get; } =
@@ -76,7 +76,7 @@ public sealed class PaletteSource {
     /// Whether the person places the kind among the sections: every section
     /// but search suggestions, which always come last and which the search
     /// engine settings turn on or off.
-    public bool IsArranged => IsSection && this != Suggestions;
+    public bool IsArranged { get; }
 
     /// How the kind finds and scores its rows, each finder a kind of row it offers.
     private readonly IReadOnlyList<PaletteFinder> finders;
@@ -85,13 +85,14 @@ public sealed class PaletteSource {
 
     #region Constructors
 
-    private PaletteSource(string name, string title, string? detail, PaletteSection section, bool isSection, bool isEnabledByDefault,
-        PaletteSection? restingSection, IReadOnlyList<PaletteFinder> finders) {
+    private PaletteSource(string name, string title, string? detail, PaletteSection section, bool isSection, bool isArranged,
+        bool isEnabledByDefault, PaletteSection? restingSection, IReadOnlyList<PaletteFinder> finders) {
         Name = name;
         Title = title;
         Detail = detail;
         Section = section;
         IsSection = isSection;
+        IsArranged = isArranged;
         IsEnabledByDefault = isEnabledByDefault;
         RestingSection = restingSection;
         this.finders = finders;

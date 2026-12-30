@@ -295,7 +295,8 @@ internal static class SwiftEmitter {
     /// sized only at runtime: Swift reserves such values at the top of the
     /// function, so the change decoder's frame outgrew an iPhone's main thread.
     private static void EmitSet(StringBuilder code, ContractSet set) {
-        var properties = set.Properties.Select(property => (Name: Local(property.Name), property.Type)).ToList();
+        var properties = set.Properties.Select(property =>
+            (Label: Naming.SwiftMember(property.Name), Name: Local(property.Name), property.Type)).ToList();
         code.Append('\n').Append(set.IsOpen
             ? $"/// The members of the core's `{set.Name}`, which also makes members at runtime. Members are equal when their names are.\n"
             : $"/// The members of the core's `{set.Name}`. A member's wire tag is its index in `all`.\n");
@@ -307,8 +308,10 @@ internal static class SwiftEmitter {
             foreach (string kind in Enum.GetNames(kinds.Type)) code.Append($"        case {Local(kind)}\n");
             code.Append("    }\n\n");
         }
+        // A primitive names its type, so a whole-valued double stays a Double.
         foreach (var constant in set.Constants)
-            code.Append($"    static let {Local(constant.Name)} = {Literal(constant.Type, constant.Value, MemberIndent)}\n");
+            code.Append($"    static let {Local(constant.Name)}{(constant.Type is PrimitiveField ? $": {TypeName(constant.Type)}" : "")} = "
+                + $"{Literal(constant.Type, constant.Value, MemberIndent)}\n");
         if (set.Constants.Count > 0) code.Append('\n');
         if (!set.IsOpen) code.Append("    let tag: Int\n");
         foreach (var property in properties)
@@ -320,7 +323,7 @@ internal static class SwiftEmitter {
         code.Append(" {\n");
         if (!set.IsOpen) code.Append("        self.tag = tag\n");
         if (properties.Count > 0)
-            code.Append(Wrapped("        facts = Facts(", ")", [.. properties.Select(property => $"{property.Name}: {property.Name}")]))
+            code.Append(Wrapped("        facts = Facts(", ")", [.. properties.Select(property => $"{property.Label}: {property.Name}")]))
                 .Append('\n');
         code.Append("    }\n\n");
         foreach (var member in set.Members) {
@@ -328,7 +331,7 @@ internal static class SwiftEmitter {
             code.Append(Wrapped($"    static let {Local(member.Name)} = {set.Name}(", ")", [
                 .. memberTag,
                 .. properties.Select((property, index) =>
-                    $"{property.Name}: {Literal(property.Type, member.Values[index], MemberIndent)}")])).Append('\n');
+                    $"{property.Label}: {Literal(property.Type, member.Values[index], MemberIndent)}")])).Append('\n');
         }
         code.Append('\n').Append(Wrapped($"    static let all: [{set.Name}] = [", "]", [.. set.Members.Select(member => Local(member.Name))]))
             .Append('\n');
@@ -1237,6 +1240,7 @@ internal static class SwiftEmitter {
         (PrimitiveField, double number) => DoubleLiteral(number),
         (PrimitiveField, TimeSpan duration) => DoubleLiteral(duration.TotalSeconds),
         (PrimitiveField, string text) => StringLiteral(text),
+        (PrimitiveField, Guid id) => $"UUID(uuid: ({string.Join(", ", id.ToByteArray(bigEndian: true).Select(part => $"0x{part:X2}"))}))",
         (SetField, SetMemberReference reference) => $"{reference.Set.Name}.{Local(reference.Member)}",
         (KindsField, Enum kind) => $".{Local(kind.ToString())}",
         (EnumField item, Enum member) => EnumLiteral(item, member),

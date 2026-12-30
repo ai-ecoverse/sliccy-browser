@@ -5,7 +5,11 @@ slug: /split-view
 keywords: [Split View, split tabs, cards, columns, iPhone pager]
 ---
 
+import HelpVideo from '@site/src/components/HelpVideo';
+
 # Use Split View
+
+<HelpVideo id="6gp2Me3MNPA" title="Walkthrough: Use Split View" />
 
 Split View keeps two to four live tabs in one durable sidebar group. The focused card owns the address field and page commands; the other cards remain visible and live.
 
@@ -30,7 +34,9 @@ On Mac, turn on **Focus follows pointer** in **Settings → Tabs** to make point
 
 Drag a divider to resize columns on Mac or iPad. Crest remembers widths for the window. Use **Shift-Command-Left/Right** to move the focused card, or drag when the interface exposes a reordering target.
 
-In the sidebar, drag the split's header to move the whole group. Drag an individual tab row to move just that tab out of the split, into a folder, or into another Split View. The remaining tabs stay together.
+In the sidebar, a split shows in one row with its tabs side by side. Press the arrow at its start to list its tabs one under another, and press it again to put them back in one row. On Mac, the arrow shows while the pointer is over the start of the row. To list every split from the start, turn off **Compact splits** in **Settings → Appearance**.
+
+Drag the split by that arrow, or by its header while its tabs are listed, to move the whole group. Drag an individual tab to move just that tab out of the split, into a folder, or into another Split View. The remaining tabs stay together.
 
 ## Remove or separate tabs
 
@@ -38,7 +44,7 @@ In the sidebar, drag the split's header to move the whole group. Drag an individ
 
 ## iPad and iPhone
 
-iPad uses the same resizable column model as Mac. On iPhone, the group remains complete but one card fills the screen at a time. Swipe left or right on the address bar to move card by card; past the last card, the swipe carries on to the Space's next tab.
+iPad and an open iPhone Duo use the same resizable column model as Mac. Where the pages don't fit side by side, they stand one under another, and take their columns again once there is room. On iPhone, the group remains complete but one card fills the screen at a time. Swipe left or right on the address bar to move card by card; past the last card, the swipe carries on to the Space's next tab.
 
 ## Sync behavior
 

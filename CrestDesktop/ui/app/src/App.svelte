@@ -1,6 +1,8 @@
 <script lang="ts">
     import { AppModel } from "./AppModel.svelte";
+    import TooltipLayer from "./keys/TooltipLayer.svelte";
     import QuickWindow from "./quick-window/QuickWindow.svelte";
+    import LibraryPreparationView from "./recovery/LibraryPreparationView.svelte";
     import SessionRecoveryView from "./recovery/SessionRecoveryView.svelte";
     import SetupWindow from "./setup/SetupWindow.svelte";
     import BrowserWindow from "./shell/BrowserWindow.svelte";
@@ -26,7 +28,10 @@
 {:else}
     {#if app.failure}
         <div class="boot-failure">{app.failure}</div>
+    {:else if app.preparation.shown}
+        <LibraryPreparationView title={app.preparation.title} />
     {:else}
         <div class="window-loading"></div>
     {/if}
 {/if}
+<TooltipLayer />

@@ -15,6 +15,7 @@ struct BrowserTabDragPreviewShape: Equatable, Sendable {
     /// A sidebar list row — the resting shape of every unpinned tab.
     static let row = BrowserTabDragPreviewShape(
         name: "row",
+        carryShape: .row,
         titleOpacity: 1,
         contentCentering: 0,
         cardContentWeight: 0,
@@ -30,6 +31,7 @@ struct BrowserTabDragPreviewShape: Equatable, Sendable {
     /// A cell of the pinned grid.
     static let pinnedTile = BrowserTabDragPreviewShape(
         name: "pinnedTile",
+        carryShape: .tile,
         titleOpacity: 0,
         contentCentering: 1,
         cardContentWeight: 0,
@@ -37,9 +39,22 @@ struct BrowserTabDragPreviewShape: Equatable, Sendable {
         resolveCornerRadius: { layerCornerRadius in layerCornerRadius }
     )
 
+    /// The favicon alone, on a small plate: the tab carried over the parts
+    /// across another tab's row, which a row would cover.
+    static let favicon = BrowserTabDragPreviewShape(
+        name: "favicon",
+        carryShape: .favicon,
+        titleOpacity: 0,
+        contentCentering: 1,
+        cardContentWeight: 0,
+        resolveSize: { _, _ in BrowserTabDragPreviewLayout.faviconSize },
+        resolveCornerRadius: { layerCornerRadius in layerCornerRadius }
+    )
+
     /// A card in the split-view content area.
     static let webpageCard = BrowserTabDragPreviewShape(
         name: "webpageCard",
+        carryShape: .card,
         titleOpacity: 1,
         // The card draws its own centred content instead of moving the row's,
         // so the row layout it fades out of stays where it was.
@@ -50,9 +65,14 @@ struct BrowserTabDragPreviewShape: Equatable, Sendable {
         resolveCornerRadius: { _ in BrowserChromeLayout.pageCornerRadius }
     )
 
+    /// Every shape a lift takes.
+    static let all = [row, pinnedTile, favicon, webpageCard]
+
     // MARK: - Variables
 
     let name: String
+    /// The shape as the core names it.
+    let carryShape: CarryShape
     /// How visible the row's own title line is. A tile has no room for it.
     let titleOpacity: Double
     /// How far the row's leading favicon travels toward the middle: `0` leaves it
@@ -63,6 +83,13 @@ struct BrowserTabDragPreviewShape: Equatable, Sendable {
     let cardContentWeight: CGFloat
     private let resolveSize: @Sendable (CGFloat, CGSize) -> CGSize
     private let resolveCornerRadius: @Sendable (CGFloat) -> CGFloat
+
+    // MARK: - Actions - Lookup
+
+    /// The shape the core names `shape`.
+    static func carried(_ shape: CarryShape) -> Self? {
+        all.first { $0.carryShape == shape }
+    }
 
     // MARK: - Actions - Presentation
 

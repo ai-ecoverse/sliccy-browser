@@ -9,23 +9,12 @@ enum BrowserPeekPresentationPhase: Equatable, Sendable {
     case committed
 }
 
-enum BrowserPeekTrigger: String, Codable, Equatable, Sendable {
-    case protectedSavedSite
-    case modifierClick
-    case linkDrag
-    case longPress
-    case contextMenu
-    /// A person trying Peek from Settings.
-    case sample
-}
-
 struct BrowserPeekRequest: Identifiable, Equatable, Sendable {
     let id: UUID
     let url: URL
     let sourceTabID: UUID
     let sourceTitle: String
     let spaceAssignment: BrowserSpaceRuntimeAssignment
-    let trigger: BrowserPeekTrigger
     let sourcePresentation: BrowserPeekSourcePresentation?
     let engineNavigation: BrowserEngineNavigation?
 
@@ -39,7 +28,6 @@ struct BrowserPeekRequest: Identifiable, Equatable, Sendable {
         sourceTabID: UUID,
         sourceTitle: String,
         spaceAssignment: BrowserSpaceRuntimeAssignment,
-        trigger: BrowserPeekTrigger,
         sourcePresentation: BrowserPeekSourcePresentation? = nil,
         engineNavigation: BrowserEngineNavigation? = nil
     ) {
@@ -48,7 +36,6 @@ struct BrowserPeekRequest: Identifiable, Equatable, Sendable {
         self.sourceTabID = sourceTabID
         self.sourceTitle = sourceTitle
         self.spaceAssignment = spaceAssignment
-        self.trigger = trigger
         self.sourcePresentation = sourcePresentation
         self.engineNavigation = engineNavigation
     }

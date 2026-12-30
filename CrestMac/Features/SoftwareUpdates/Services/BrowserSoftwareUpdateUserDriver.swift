@@ -7,18 +7,6 @@ struct BrowserSoftwareUpdateMetadata: Equatable, Sendable {
     let build: String
     let informationURL: URL?
 
-    init(
-        title: String,
-        version: String?,
-        build: String,
-        informationURL: URL?
-    ) {
-        self.title = title
-        self.version = version
-        self.build = build
-        self.informationURL = informationURL
-    }
-
     init(appcastItem: SUAppcastItem) {
         title =
             appcastItem.title
@@ -77,18 +65,11 @@ final class BrowserAutomaticSoftwareUpdatePresenter {
     func updateDidFail(_ error: any Error) {
         guard let activeUpdate else { return }
         self.activeUpdate = nil
-        let error = error as NSError
-        let message = [
-            error.localizedDescription,
-            error.localizedRecoverySuggestion,
-        ]
-        .compactMap { $0 }
-        .joined(separator: " ")
         model.presentAutomaticUpdateFailure(
             title: activeUpdate.title,
             version: activeUpdate.version,
             build: activeUpdate.build,
-            message: message
+            message: LocalizedStringResource(reporting: error)
         )
     }
 }
@@ -187,7 +168,7 @@ final class BrowserSoftwareUpdateUserDriver: NSObject, SPUUserDriver,
         acknowledgement: @escaping () -> Void
     ) {
         model.presentNoUpdate(
-            message: noUpdateMessage(error),
+            message: LocalizedStringResource(reporting: error),
             acknowledgement: acknowledgement
         )
     }
@@ -197,7 +178,7 @@ final class BrowserSoftwareUpdateUserDriver: NSObject, SPUUserDriver,
         acknowledgement: @escaping () -> Void
     ) {
         model.presentError(
-            message: updateErrorMessage(error),
+            message: LocalizedStringResource(reporting: error),
             acknowledgement: acknowledgement
         )
     }
@@ -328,13 +309,15 @@ final class BrowserSoftwareUpdateUserDriver: NSObject, SPUUserDriver,
         updateCheck: SPUUpdateCheck
     ) throws {
         guard isNewerThanRunning(updateItem) else {
+            let offered = updateItem.displayVersionString
+            let explanation =
+                runningVersion.map {
+                    String(localized: "Crest \(offered) is older than the running \($0) and was discarded.")
+                } ?? String(localized: "Crest \(offered) is older than the running build and was discarded.")
             throw NSError(
                 domain: "com.pauldavis.crest.software-update",
                 code: 1,
-                userInfo: [
-                    NSLocalizedDescriptionKey:
-                        "Crest \(updateItem.displayVersionString) is older than the running \(runningVersion ?? "build") and was discarded."
-                ]
+                userInfo: [NSLocalizedDescriptionKey: explanation]
             )
         }
     }
@@ -375,18 +358,16 @@ final class BrowserSoftwareUpdateUserDriver: NSObject, SPUUserDriver,
     func feedURLString(for updater: SPUUpdater) -> String? {
         feedURLOverride?.absoluteString ?? channel.customFeedURL?.absoluteString
     }
+}
 
-    private func noUpdateMessage(_ error: any Error) -> String {
+extension LocalizedStringResource {
+    /// What `error` says went wrong and what to do about it, in the words the
+    /// updater already localized.
+    fileprivate init(reporting error: any Error) {
         let error = error as NSError
-        return [error.localizedDescription, error.localizedRecoverySuggestion]
+        let words = [error.localizedDescription, error.localizedRecoverySuggestion]
             .compactMap { $0 }
             .joined(separator: " ")
-    }
-
-    private func updateErrorMessage(_ error: any Error) -> String {
-        let error = error as NSError
-        return [error.localizedDescription, error.localizedRecoverySuggestion]
-            .compactMap { $0 }
-            .joined(separator: " ")
+        self.init("\(words)")
     }
 }

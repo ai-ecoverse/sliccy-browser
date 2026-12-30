@@ -2,14 +2,12 @@ import SwiftUI
 
 extension EnvironmentValues {
     @Entry var folderPreviewShowsHighlight = false
-    @Entry var folderUsesContrastingForeground = false
     @Entry var folderBackgroundColor: BrandColor? = nil
 }
 
 /// Shared by live folder groups and the inline settings preview.
 struct BrowserFolderHighlightSurface: ViewModifier {
-    /// How strongly the edge round a folder's surface wears its color.
-    private static let edgeOpacity = 0.5
+    private static let paints = CoreAnswerTable<FolderSurface>(capacity: 256)
 
     let color: BrandColor
     let intensity: Double
@@ -25,44 +23,42 @@ struct BrowserFolderHighlightSurface: ViewModifier {
     var insetsSurface = true
     var isSelected = false
     var emphasisOpacity: Double = 0
+    /// How far the surface reaches past its content at each edge, as it
+    /// does over the room its content makes for a chip carried into it.
+    var outset = EdgeInsets()
+    /// The surface's corners, where it stands outside the sidebar's nesting,
+    /// as a bar's band does; nil rounds it for its depth.
+    var cornerRadius: CGFloat?
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.deviceColorScheme) private var deviceColorScheme
     @Environment(\.folderBackgroundColor) private var parentBackgroundColor
+    @Environment(\.browserSidebarSelectionGlide) private var selectionGlide
 
-    private var foregroundScheme: ColorScheme {
-        if let override = textColorMode.foregroundTone(system: BrowserSpaceForegroundTone(readingIn: colorScheme)) {
-            return override == .light ? .dark : .light
-        }
-        guard showsFill, intensity > 0 else { return colorScheme }
-        return compositedColor.foregroundTone.colorScheme
-    }
-
-    private var compositedColor: BrandColor {
-        // The tint lies over the material, which reads in its material color.
-        let surfaceScheme = CrestSurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme)
-        let channel = surfaceScheme == .dark ? 0.0 : 1.0
-        return color.composited(
-            opacity: fillOpacity,
-            over: parentBackgroundColor ?? BrandColor(red: channel, green: channel, blue: channel))
-    }
-
-    private var fillOpacity: Double {
-        let strength = intensity.isFinite ? min(max(intensity, 0), 1) : 0
-        let baseline = reduceTransparency ? 0.28 : 0.12
-        return baseline + (1 - baseline) * strength
+    /// The surface as the core paints it. The tint lies over the material,
+    /// which reads in its material color. It tracks whether the windows dim
+    /// Space colors, not how far.
+    private var paint: FolderSurfacePaint {
+        Self.paints.answer(
+            to: FolderSurface(
+                color: color, behind: parentBackgroundColor, intensity: intensity, textMode: textColorMode,
+                dimsSpaceColors: BrowserDeviceAppearanceStore.shared.dimsSpaceColors, content: colorScheme.textTone,
+                material: SurfaceTone.shownScheme(over: colorScheme, window: deviceColorScheme).textTone,
+                reducesTransparency: reduceTransparency, showsFill: showsFill))
     }
 
     private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: BrowserSidebarMetrics.layerCornerRadius(depth: depth), style: .continuous)
+        RoundedRectangle(
+            cornerRadius: cornerRadius ?? BrowserSidebarMetrics.layerCornerRadius(depth: depth), style: .continuous)
     }
 
     func body(content: Content) -> some View {
+        let paint = self.paint
         content
             .background {
                 if showsFill {
-                    CrestSurfaceLayer(shape: shape, tint: color.color.opacity(fillOpacity))
+                    CrestSurfaceLayer(shape: shape, tint: color.color.opacity(paint.fillOpacity))
                         .overlay {
                             if emphasisOpacity > 0 { shape.fill(.primary.opacity(emphasisOpacity)) }
                         }
@@ -70,17 +66,40 @@ struct BrowserFolderHighlightSurface: ViewModifier {
                             if isSelected { shape.fill(CrestColor.hover) }
                         }
                         .overlay {
+                            if let selectionGlide {
+                                BrowserSidebarSelectionGlideSlice(glide: selectionGlide).clipShape(shape)
+                            }
+                        }
+                        .overlay {
                             if showsBorders {
-                                shape.strokeBorder(color.color.opacity(Self.edgeOpacity), lineWidth: 1)
+                                shape.strokeBorder(color.color.opacity(CrestOpacity.folderBorder), lineWidth: 1)
                             }
                         }
                         .padding(.leading, insetsSurface ? BrowserFolderLayout.surfaceLeadingInset(depth: depth) : 0)
                         .padding(.trailing, insetsSurface ? BrowserSidebarMetrics.layerInset : 0)
+                        .padding(
+                            EdgeInsets(
+                                top: -outset.top, leading: -outset.leading, bottom: -outset.bottom,
+                                trailing: -outset.trailing)
+                        )
                         .allowsHitTesting(false)
                 }
             }
-            .environment(\.colorScheme, foregroundScheme)
-            .environment(\.folderUsesContrastingForeground, textColorMode != .automatic || showsFill)
-            .environment(\.folderBackgroundColor, showsFill ? compositedColor : parentBackgroundColor)
+            .environment(\.colorScheme, paint.text.colorScheme)
+            .environment(\.folderBackgroundColor, paint.composite)
+    }
+}
+
+extension FolderSurface: Hashable {
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(color)
+        hasher.combine(behind)
+        hasher.combine(intensity)
+        hasher.combine(textMode)
+        hasher.combine(dimsSpaceColors)
+        hasher.combine(content)
+        hasher.combine(material)
+        hasher.combine(reducesTransparency)
+        hasher.combine(showsFill)
     }
 }

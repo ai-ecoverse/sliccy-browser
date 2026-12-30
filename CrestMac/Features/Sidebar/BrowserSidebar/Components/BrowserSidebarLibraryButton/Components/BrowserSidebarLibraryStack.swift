@@ -32,7 +32,7 @@ struct BrowserSidebarLibraryStack: View {
     // MARK: - Variables
 
     /// The files, newest first.
-    let files: [DownloadState]
+    let files: [DownloadRowPresentation]
     /// The Library button's frame, where the pile lies.
     let corner: CGRect
     /// The size of the space the pile and the list are laid out in.
@@ -51,9 +51,10 @@ struct BrowserSidebarLibraryStack: View {
 
     var body: some View {
         ZStack {
-            ForEach(Array(files.enumerated()), id: \.element.id) { index, file in
+            ForEach(Array(files.enumerated()), id: \.element.download.id) { index, row in
+                let file = row.download
                 let center = center(of: file, at: index)
-                BrowserDownloadThumbnail(download: file, style: Self.style)
+                BrowserDownloadThumbnail(row: row, style: Self.style)
                     .crestElevation(.control)
                     .scaleEffect(scale(of: file, at: index))
                     .rotationEffect(rows[file.id] == nil ? Self.angle(at: index) : .zero)
@@ -69,7 +70,7 @@ struct BrowserSidebarLibraryStack: View {
         }
         .frame(width: space.width, height: space.height)
         .animation(CrestMotion.utilityFanReveal.unlessReducingMotion(reduceMotion), value: rows)
-        .animation(CrestMotion.collection.unlessReducingMotion(reduceMotion), value: files.map(\.id))
+        .animation(CrestMotion.collection.unlessReducingMotion(reduceMotion), value: files.map(\.download.id))
         .animation(CrestMotion.hover.unlessReducingMotion(reduceMotion), value: isRaised)
         .animation(CrestMotion.press.unlessReducingMotion(reduceMotion), value: pressedID)
     }

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-name-in-remaining-messages",
+      "category": "fixed",
+      "message": "Sliccy Browser names itself in the last messages that still said Crest, and keeps Crest’s name for Crest’s browser-data files, colors and release notes.",
+      "platforms": ["ios"]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "vision-pro-native",
+      "category": "new",
+      "message": "The app runs natively on Apple Vision Pro.",
+      "platforms": ["ios"]
+    }
+  ]
+}

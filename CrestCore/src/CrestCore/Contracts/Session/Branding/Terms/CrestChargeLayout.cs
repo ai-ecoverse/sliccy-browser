@@ -42,7 +42,7 @@ public sealed class CrestChargeLayout {
     /// Every charge layout, in wire tag order.
     public static IReadOnlyList<CrestChargeLayout> All { get; } = [Single, Paired, Trio, Quad, Ring];
 
-    /// The arrangements More Customization offers, in the order its gallery shows them, as the Mac's `CrestChargeLayout.offered`.
+    /// The arrangements More Customization offers, in the order its gallery shows them.
     internal static IReadOnlyList<CrestChargeLayout> Offered { get; } = [Single, Paired, Trio];
 
     #endregion

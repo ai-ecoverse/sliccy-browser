@@ -1,14 +1,15 @@
 import CoreGraphics
 
-/// The drawn geometry of a stacked split-group row, resolved once per shell
-/// rather than spelled out by each row.
+/// The drawn geometry of a split-group row, resolved once per shell rather
+/// than spelled out by each row.
 ///
 /// None of this describes a member. A group holds the *same* rows the tab list
-/// draws everywhere else — full height, full favicon, full trailing control —
-/// so a member's own geometry comes from `BrowserSidebarTabRowMetrics`, and
-/// the header stands as a folder's does, from `BrowserFolderHeaderMetrics`.
-/// What is left is how far apart the rows stack, and how large the stacked
-/// icons draw.
+/// draws everywhere else, so a member's own geometry comes from
+/// `BrowserSidebarTabRowMetrics`, which has insets of its own for a member
+/// that shares one row with the others on a touch shell. The header stands as
+/// a folder's does, from `BrowserFolderHeaderMetrics`. What is left is how far
+/// apart the rows stack, how large the stacked icons draw, and what one row
+/// keeps for its chevron and between its members.
 ///
 /// The container's insets are deliberately absent here because they are not
 /// the container's to choose. Its inset from the sidebar edge, the padding it
@@ -30,16 +31,42 @@ struct BrowserSidebarSplitGroupRowMetrics: Equatable, Sendable {
     /// sidebar's density: a member favicon's size.
     let headerGlyphSize: CGFloat
 
-    /// A pointer shell: members flush against one another.
+    /// Whether the split's chevron always shows, rather than only while the
+    /// pointer is over it, which a finger never is.
+    let alwaysShowsChevron: Bool
+
+    /// The room one row keeps before its first member for the chevron. None
+    /// where the chevron stands in that member's own inset.
+    let chevronLane: CGFloat
+
+    /// How tall the line between two members of one row stands. None where
+    /// members show their edges under the pointer.
+    let partDividerHeight: CGFloat
+
+    /// The least width of a member of one row that shows its tab's close
+    /// button, or nil where the button waits for the pointer at any width.
+    let controlPartWidth: CGFloat?
+
+    /// A pointer shell: members flush against one another, and a chevron the
+    /// pointer brings up.
     static let pointer = BrowserSidebarSplitGroupRowMetrics(
         memberSpacing: 0,
-        headerGlyphSize: TabFaviconMetrics.defaultSize
+        headerGlyphSize: TabFaviconMetrics.defaultSize,
+        alwaysShowsChevron: false,
+        chevronLane: 0,
+        partDividerHeight: 0,
+        controlPartWidth: nil
     )
 
     /// A touch shell: the same container, with the members held apart and a
-    /// slightly larger glyph, both read at arm's length rather than at a desk.
+    /// slightly larger glyph, both read at arm's length rather than at a desk,
+    /// and a chevron in a lane of its own.
     static let touch = BrowserSidebarSplitGroupRowMetrics(
         memberSpacing: CrestSpacing.extraExtraSmall,
-        headerGlyphSize: 20
+        headerGlyphSize: 20,
+        alwaysShowsChevron: true,
+        chevronLane: 22,
+        partDividerHeight: 22,
+        controlPartWidth: 150
     )
 }

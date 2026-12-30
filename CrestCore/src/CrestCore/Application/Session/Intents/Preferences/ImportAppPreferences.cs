@@ -11,7 +11,7 @@ public sealed record ImportAppPreferences(Guid WorkspaceId, LegacyAppPreferences
     /// An import applies only while the session holds no preferences, so a
     /// later launch never imports over a choice.
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
-        workspace.RequirePreferenceOwner();
+        workspace.RequirePersistent();
         return turn.Basis.AppPreferences is not null ? new(turn.Basis, Staging: null)
             : workspace.Preferred(turn.Basis, StoredSessionCodec.ImportAppPreferences(Legacy));
     }

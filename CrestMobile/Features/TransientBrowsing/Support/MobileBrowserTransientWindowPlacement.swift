@@ -4,9 +4,9 @@ import UIKit
 /// Where a transient overlay sits in its window.
 ///
 /// A page measures the link a Peek grows from against its window, but the
-/// overlay covers only the page's part of it: above the bar on an iPhone, and
-/// beside the sidebar on an iPad. The placement measures that link against
-/// the overlay instead, so the card grows from where the link is.
+/// overlay can cover only the page's part of it, as it does beside the sidebar
+/// on an iPad. The placement measures that link against the overlay instead,
+/// so the card grows from where the link is.
 struct MobileBrowserTransientWindowPlacement: Equatable {
     // MARK: - Variables
 

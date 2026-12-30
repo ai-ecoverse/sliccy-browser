@@ -1,0 +1,91 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-continuous-selection",
+      "category": "improved",
+      "message": "The sidebar highlight follows your selection into folders and Split Views. When you scroll past the tab, the highlight shrinks to its icon and an arrow, then expands again as the tab returns.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "sidebar-return-to-current-tab",
+      "category": "improved",
+      "message": "Clicking the current tab's icon at the edge of the sidebar starts scrolling back to it right away, even inside a folder or Split View.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "sidebar-long-list-scrolling",
+      "category": "improved",
+      "message": "Scrolling quickly through long lists of tabs feels smoother.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "palette-keeps-up-with-many-tabs",
+      "category": "improved",
+      "message": "The command palette responds faster as you type in a Space with many tabs."
+    },
+    {
+      "id": "palette-typing-work",
+      "category": "improved",
+      "message": "When you type quickly, the command palette skips ahead to results for your latest text.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "setup-preview-keeps-tabs-in-place",
+      "category": "fixed",
+      "message": "Previewing a Space during setup preserves its tab order and Split Views.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "setup-folder-name-position",
+      "category": "fixed",
+      "message": "Renaming a folder during setup leaves it in place.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "space-group-change-order",
+      "category": "fixed",
+      "message": "Spaces stay in the right order when one joins or leaves a group.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "desktop-folder-section-move-contents",
+      "category": "fixed",
+      "message": "A folder moved between Saved and Open and back again shows its current tabs in the sidebar.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "apple-space-update-replay",
+      "category": "internal",
+      "message": "Applying the same Space update twice leaves the Spaces in the order the first one gave them.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "desktop-record-list-delta-updates",
+      "category": "internal",
+      "message": "A change to a Space's tabs, folders, archive or history indexes only the records it names, and indexes the whole list only when rows move to a new order.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "tab-edit-allocations",
+      "category": "internal",
+      "message": "Restoring tabs for an edit reuses each stored record that needs no repair, and setting a tab's split copies its record only when the split changes."
+    },
+    {
+      "id": "apple-runtime-projections",
+      "category": "internal",
+      "message": "The browser window gathers its tab icon, content blocking and password access state when it appears and when the session or content blocking policy changes.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "apple-swift-concurrency-captures",
+      "category": "internal",
+      "message": "Saving a tab's page state captures its final data for the write queue, and the completion of the Mac Space switch animation is Sendable.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "contract-generation-and-bootstrap-checks",
+      "category": "internal",
+      "message": "Contract generation uses the core's pinned .NET SDK from any directory, refuses arguments it does not know and writes Swift without redundant backticks. The bootstrap's build-cache check accepts the core's own debug symbols and skips linked worktrees."
+    }
+  ]
+}

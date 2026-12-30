@@ -39,6 +39,8 @@ final class WebKitDevToolsDocument: NSObject {
         case document
         case domContent
         case resource
+        /// The main frame's WebMCP tools changed.
+        case tools
     }
 
     private struct Report: Decodable {
@@ -55,6 +57,9 @@ final class WebKitDevToolsDocument: NSObject {
         let encodedBytes: Double?
         /// When the page said it, in milliseconds.
         let time: Double?
+        /// The tools that came and went, for `tools`.
+        let added: [DevToolsValue]?
+        let removed: [DevToolsValue]?
     }
 
     // MARK: - Static Variables
@@ -117,12 +122,16 @@ final class WebKitDevToolsDocument: NSObject {
     private var paused: [String: (session: WebKitDevToolsPage, answer: CheckedContinuation<Bool, Never>)] = [:]
     private var nextPause = 1
     private var lastURL: String?
+    /// The main frame's WebMCP tools sessions heard of, as the domain says
+    /// one went, by id.
+    private var knownTools: [String: DevToolsValue] = [:]
 
     /// As in Chromium, a page's main frame goes by its target's id; clients
     /// look one up as the other.
     var frameID: String { targetID }
     var loaderID: String { "crest-loader-\(loader)" }
     var isObservingNetwork: Bool { sessions.contains(where: \.isObservingNetwork) }
+    var isWatchingTools: Bool { sessions.contains(where: \.isToolsEnabled) }
 
     // MARK: - Initializers
 
@@ -691,6 +700,7 @@ final class WebKitDevToolsDocument: NSObject {
         documentID = await readDocumentID()
         if isObservingNetwork { _ = try? await run("observeNetwork", .object(["observing": .bool(true)])) }
         resumeCommitWaiters()
+        reportToolsGone()
         for session in sessions {
             session.report(
                 "Page.frameNavigated", ["frame": frameValue(), "type": .string("Navigation")],
@@ -700,6 +710,11 @@ final class WebKitDevToolsDocument: NSObject {
         }
         for source in scripts.values {
             _ = try? await webView.callAsyncJavaScript(source, arguments: [:], in: nil, contentWorld: .page)
+        }
+        if isWatchingTools, let tools = try? await watchTools(), !tools.isEmpty {
+            for session in sessions {
+                session.report("WebMCP.toolsAdded", ["tools": .array(tools)], when: session.isToolsEnabled)
+            }
         }
     }
 
@@ -806,6 +821,103 @@ final class WebKitDevToolsDocument: NSObject {
             reportContentLoaded()
         case .resource:
             reportResource(report)
+        case .tools:
+            reportTools(added: report.added ?? [], removed: report.removed ?? [])
+        }
+    }
+
+    // MARK: - Actions - Tools
+
+    /// Starts or stops hearing of the main frame's WebMCP tools as they come
+    /// and go, as its sessions want, and answers those it offers agents now,
+    /// as the domain describes a tool. A page whose content controller is
+    /// another's has nowhere to say a change, so it is only ever read.
+    func watchTools() async throws -> [DevToolsValue] {
+        let watching = observesPage && isWatchingTools
+        guard case .array(let listed) = try await answerTools(BrowserWebMCP.watching(handler: handlerName, watching))
+        else { return [] }
+        let tools = listed.map(tool(_:))
+        for tool in tools { remember(tool) }
+        return tools
+    }
+
+    /// Starts run `invocationID` of the tool `reference` names with `input`,
+    /// a JSON object, and answers which tool it started, or how it failed to.
+    func startTool(_ reference: BrowserWebMCP.ToolReference, input: String, invocationID: String) async throws
+        -> BrowserWebMCP.Outcome
+    {
+        try await answerTools(BrowserWebMCP.starting(reference, input: input, invocationID: invocationID))
+            .decoded(as: BrowserWebMCP.Outcome.self)
+    }
+
+    /// Waits for run `invocationID` to settle, and answers how it did.
+    func settleTool(_ invocationID: String) async throws -> BrowserWebMCP.Outcome {
+        try await answerTools(BrowserWebMCP.settling(invocationID)).decoded(as: BrowserWebMCP.Outcome.self)
+    }
+
+    /// Cancels run `invocationID`, and answers whether it was running.
+    func cancelTool(_ invocationID: String) async throws -> Bool {
+        try await answerTools(BrowserWebMCP.cancelling(invocationID)) == .bool(true)
+    }
+
+    /// What `script`, the body of an async function, answers in the page's
+    /// world, where WebMCP lives.
+    private func answerTools(_ script: String) async throws -> DevToolsValue {
+        guard let webView else { throw DevToolsFailure.pageGone }
+        let value = try await webView.callAsyncJavaScript(
+            "return JSON.stringify(await (async () => {\n\(script)\n})());", arguments: [:], in: nil,
+            contentWorld: .page)
+        guard let text = value as? String else { return .null }
+        return try JSONDecoder().decode(DevToolsValue.self, from: Data(text.utf8))
+    }
+
+    /// A tool as the page's WebMCP describes it, as the domain does: in the
+    /// main frame, with its annotations under the domain's names.
+    private func tool(_ described: DevToolsValue) -> DevToolsValue {
+        var tool: [String: DevToolsValue] = [
+            "toolId": described["toolId"] ?? .string(""), "name": described["name"] ?? .string(""),
+            "description": described["description"] ?? .string(""), "frameId": .string(frameID),
+        ]
+        tool["inputSchema"] = described["inputSchema"]
+        tool["outputSchema"] = described["outputSchema"]
+        if let annotations = described["annotations"] {
+            tool["annotations"] = .object([
+                "readOnly": annotations["readOnlyHint"] ?? .bool(false),
+                "untrustedContent": annotations["untrustedContentHint"] ?? .bool(false),
+                "consequential": annotations["consequentialHint"] ?? .bool(false),
+                "debugging": annotations["debugging"] ?? .bool(false),
+            ])
+        }
+        return .object(tool)
+    }
+
+    private func remember(_ tool: DevToolsValue) {
+        guard let id = tool["toolId"]?.string else { return }
+        knownTools[id] = .object([
+            "toolId": .string(id), "name": tool["name"] ?? .string(""), "frameId": .string(frameID),
+        ])
+    }
+
+    private func reportTools(added: [DevToolsValue], removed: [DevToolsValue]) {
+        let added = added.map(tool(_:))
+        for tool in added { remember(tool) }
+        let gone = removed.compactMap { $0["toolId"]?.string }.compactMap { knownTools.removeValue(forKey: $0) }
+        for session in sessions {
+            session.report(
+                "WebMCP.toolsAdded", ["tools": .array(added)], when: session.isToolsEnabled && !added.isEmpty)
+            session.report(
+                "WebMCP.toolsRemoved", ["tools": .array(gone)], when: session.isToolsEnabled && !gone.isEmpty)
+        }
+    }
+
+    /// The document that registered every tool sessions heard of is gone,
+    /// and its tools with it.
+    private func reportToolsGone() {
+        let gone = Array(knownTools.values)
+        knownTools = [:]
+        guard !gone.isEmpty else { return }
+        for session in sessions {
+            session.report("WebMCP.toolsRemoved", ["tools": .array(gone)], when: session.isToolsEnabled)
         }
     }
 

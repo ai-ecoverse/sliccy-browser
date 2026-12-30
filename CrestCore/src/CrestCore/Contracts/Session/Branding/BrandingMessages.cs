@@ -1,12 +1,5 @@
 namespace CrestCore.Contracts;
 
-#region Queries
-
-/// Branding as a Space keeps it once the core's range rules apply.
-public sealed record NormalizedBranding(SpaceBranding Branding);
-
-#endregion
-
 #region Models - Crests
 
 /// A crest's custom figure: a heraldic <see cref="Symbol"/>, or <see cref="Text"/> naming

@@ -93,7 +93,8 @@ struct BrowserSpaceIconPicker: View {
     /// The houses' crests, simple then heraldic, each in the Space's colors:
     /// choosing one gives the Space that crest and nothing else.
     private var starterCrests: some View {
-        VStack(alignment: .leading, spacing: BrowserSpaceIconPickerMetrics.styleSpacing) {
+        let crests = branding.starterCrests
+        return VStack(alignment: .leading, spacing: BrowserSpaceIconPickerMetrics.styleSpacing) {
             ForEach(SpaceHouseStyle.all, id: \.self) { style in
                 VStack(alignment: .leading, spacing: CrestSpacing.small) {
                     Text(style.title)
@@ -103,8 +104,8 @@ struct BrowserSpaceIconPicker: View {
                         columns: [GridItem(.adaptive(minimum: 80), spacing: CrestSpacing.small)],
                         spacing: CrestSpacing.small
                     ) {
-                        ForEach(SpaceHouse.all.filter { $0.style == style }, id: \.self) { house in
-                            crest(of: house)
+                        ForEach(crests.filter { $0.house.style == style }, id: \.house) { tile in
+                            starterCrest(tile)
                         }
                     }
                 }
@@ -114,29 +115,16 @@ struct BrowserSpaceIconPicker: View {
         .accessibilityIdentifier("space-starter-crests")
     }
 
-    private func crest(of house: SpaceHouse) -> some View {
-        let worn = house.wearingCrest(on: branding)
-        return BrowserCrestStudioChoice(
-            title: house.title,
-            selected: branding.iconStyle == .layeredCrest && Self.sameArms(branding.crest, worn.crest)
-        ) {
-            branding = house.wearingCrest(on: branding)
+    private func starterCrest(_ tile: StarterCrestTile) -> some View {
+        BrowserCrestStudioChoice(title: String(localized: tile.house.title), selected: tile.isWorn) {
+            branding = branding.edited(by: tile.edit)
         } artwork: {
             BrowserSpaceCrestIcon(
-                branding: worn, size: BrowserCrestForgeMetrics.tileCrestSize, rasterizesLayers: false
+                look: tile.preview, size: BrowserCrestForgeMetrics.tileCrestSize, rasterizesLayers: false
             )
             .equatable()
         }
-        .accessibilityIdentifier("space-icon-crest-\(house.name)")
-    }
-
-    /// Whether two crests draw the same arms, wherever each started.
-    private static func sameArms(_ crest: SpaceCrest, _ other: SpaceCrest) -> Bool {
-        var crest = crest
-        var other = other
-        crest.startingPresetID = nil
-        other.startingPresetID = nil
-        return crest == other
+        .accessibilityIdentifier("space-icon-crest-\(tile.house.name)")
     }
 
     private var emojiButton: some View {
@@ -167,10 +155,7 @@ struct BrowserSpaceIconPicker: View {
     private func choose(_ kind: BrowserSpaceIconKind) {
         if kind == .crest {
             self.kind = nil
-            $branding.editorUpdate {
-                $0.iconStyle = .layeredCrest
-                $0.hasCustomAppearance = true
-            }
+            branding = branding.edited(by: .iconStyleEdit(IconStyleEdit(style: .layeredCrest)))
         } else if kind == .symbol {
             self.kind = nil
             wear(BrowserIconSymbol.emoji(from: symbol) == nil ? symbol : BrowserSpaceIconPickerMetrics.symbol)
@@ -184,10 +169,7 @@ struct BrowserSpaceIconPicker: View {
     private func wear(_ symbol: String) {
         self.symbol = symbol
         guard branding.iconStyle != .simpleSymbol else { return }
-        $branding.editorUpdate {
-            $0.iconStyle = .simpleSymbol
-            $0.hasCustomAppearance = true
-        }
+        branding = branding.edited(by: .iconStyleEdit(IconStyleEdit(style: .simpleSymbol)))
     }
 }
 

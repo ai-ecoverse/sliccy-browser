@@ -10,18 +10,19 @@ namespace CrestCore.Contracts;
 /// `Opening`: The opening the person chose.
 /// `Remember`: The memory bound to the picked row, when it can learn.
 public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, PalettePickTarget Target, PaletteOpening Opening,
-    RememberPalettePick? Remember) : Intent {
+    RememberPalettePick? Remember) : TurnIntent {
     #region Actions - Routing
 
     /// Checks the live source, commits once, then learns in the original Space.
-    internal override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(changes => {
-        var context = Source(app, changes);
+    internal override void Run(CoreTurn turn) {
+        var app = turn.App;
+        var context = Source(app, turn.Changes);
         if (Remember is { } remember && (remember.Origin != Origin || remember.Text != Text || !Target.AllowsMemory(remember, context)))
             throw new Rejected(new PaletteSourceChanged(Origin.WindowId));
         Target.Apply(this, context);
-        Remember?.Record(app.Device, app.Clock.Now);
+        Remember?.Record(app.Device, turn.Now);
         app.Device.Committed(this);
-    });
+    }
 
     /// The live source. An address picked after its window changed the tab or page it ranked in still has its window
     /// and Space while they stay open and unlocked, as a source that changed. A tab, Space or archived row, a pick
@@ -45,12 +46,14 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
 
     #region Actions - Selection
 
-    /// Shows a tab still in the Space where it ranked.
+    /// Shows a tab still in the Space where it ranked, and its row in the
+    /// sidebar.
     internal void ShowTab(Guid tabId, PaletteCommitContext context) {
         if (!context.Space.Tabs.Any(tab => tab.Id == tabId)) throw new Rejected(new UnknownTab(tabId));
         var app = context.App;
-        new ShowTab(Origin.WindowId, Origin.SpaceId, tabId).Apply(app.Device, app.DeviceTurn(context.Changes));
-        app.Pages.RecoverShown(context.Changes, app.Issue);
+        var turn = new CoreTurn(app, context.Changes);
+        new RevealTab(Origin.WindowId, Origin.SpaceId, tabId).Apply(app.Device, turn);
+        app.Pages.RecoverShown(turn);
     }
 
     /// Restores a tab through the session's archive operation.
@@ -61,8 +64,9 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
     internal void ShowSpace(Guid spaceId, PaletteCommitContext context) {
         if (Device.Available(context.Workspace.Current, spaceId) is null) throw new Rejected(new UnknownSpace(spaceId));
         var app = context.App;
-        new ShowSpace(Origin.WindowId, spaceId).Apply(app.Device, app.DeviceTurn(context.Changes));
-        app.Pages.RecoverShown(context.Changes, app.Issue);
+        var turn = new CoreTurn(app, context.Changes);
+        new ShowSpace(Origin.WindowId, spaceId).Apply(app.Device, turn);
+        app.Pages.RecoverShown(turn);
     }
 
     #endregion
@@ -113,8 +117,7 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
     /// Loads the address in a page that already shows the origin's tab.
     private void LoadInPage(Page page, PaletteAddressTarget target, PaletteCommitContext context) {
         var app = context.App;
-        var turn = new PageTurn(context.Changes, app.Issue, app.ClosePreparations);
-        Navigate.Load(app.Pages, turn, page.Id, (provider, internalPages) =>
+        Navigate.Load(app.Pages, new CoreTurn(app, context.Changes), page.Id, (provider, internalPages) =>
             AddressResolution.Held(target.Address, internalPages)
             ?? AddressResolution.Loading(target.Address, provider, internalPages), Fallback(target));
         app.PublishEngines(context.Changes.Publish);
@@ -147,7 +150,7 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
         var tab = app.Ids.Next();
         new OpenTab(context.Workspace.WorkspaceId, Origin.WindowId, Origin.SpaceId, tab,
             new TabContent(target.Address, View: null, Title: null), TabPlacement.Current, AfterTabId: shown,
-            Shows: shows, PlacesAsNewTab: true, SavesInSavedFolder: true).Commit(app, context.Changes);
+            Shows: shows, TabOpening.NewTab).Commit(app, context.Changes);
         ArmFallback(target, context, tab);
     }
 
@@ -158,7 +161,7 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
         var tab = app.Ids.Next();
         new OpenTab(context.Workspace.WorkspaceId, Origin.WindowId, Origin.SpaceId, tab,
             new TabContent(target.Address, View: null, Title: null), TabPlacement.Current, AfterTabId: Origin.TabId,
-            Shows: false, PlacesAsNewTab: true, SavesInSavedFolder: true).Commit(app, context.Changes);
+            Shows: false, TabOpening.NewTab).Commit(app, context.Changes);
         ArmFallback(target, context, tab);
     }
 
@@ -167,7 +170,8 @@ public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, Palett
         var app = context.App;
         if (app.Device.InternalLinkDestination(context.Workspace, context.Space.Id, target.Address) is not { } space) return false;
         var tab = app.Ids.Next();
-        Device.OpenRoutedLink(app, context.Changes, context.Workspace.WorkspaceId, Origin.WindowId, space, tab, target.Address, foreground);
+        Device.OpenRoutedLink(app, context.Changes, context.Workspace.WorkspaceId, Origin.WindowId, space, tab, target.Address, foreground,
+            TabOpening.NewTab);
         ArmFallback(target, context, tab, space);
         return true;
     }

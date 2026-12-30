@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mac-tab-commands-in-core",
+      "category": "internal",
+      "message": "The Mac runs its tab, split and folder commands through the core, as the desktop shell does, and keeps only what the window itself has to do.",
+      "platforms": ["mac"]
+    }
+  ]
+}

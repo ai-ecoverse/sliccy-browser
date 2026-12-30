@@ -6,6 +6,9 @@ struct BrowserShellStagePageBar<Content: View>: View {
     // MARK: - Variables
 
     let content: (Anchor<CGRect>?) -> Content
+    /// Where the stage has the page and the top bar's pieces from the bars'
+    /// leading end.
+    let room: BrowserShellStageBarRoom
 
     // MARK: - Actions - Presentation
 
@@ -13,5 +16,6 @@ struct BrowserShellStagePageBar<Content: View>: View {
         Color.clear
             .anchorPreference(key: BrowserRootPageBoundsKey.self, value: .bounds) { $0 }
             .overlayPreferenceValue(BrowserRootPageBoundsKey.self, content)
+            .environment(\.browserShellStageBarRoom, room)
     }
 }

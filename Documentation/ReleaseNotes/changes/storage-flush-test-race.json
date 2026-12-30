@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "storage-flush-test-race",
+      "category": "internal",
+      "message": "The storage tests no longer fail when a save finishes before they ask what is still unsaved."
+    }
+  ]
+}

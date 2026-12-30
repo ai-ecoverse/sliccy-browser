@@ -1,8 +1,7 @@
 namespace CrestCore.Contracts;
 
-/// The tone text reads in over a Space's colors, light or dark, as the Mac's
-/// `BrowserSpaceForegroundTone`. It pairs with <see cref="SpaceTextColorMode"/>: the mode chooses, the
-/// tone is the outcome.
+/// The tone text reads in over a Space's colors, light or dark. It pairs with
+/// <see cref="SpaceTextColorMode"/>: the mode chooses, the tone is the outcome.
 public sealed class SpaceTextTone {
     #region Static Variables
 

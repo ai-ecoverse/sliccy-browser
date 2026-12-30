@@ -7,7 +7,8 @@ import SwiftUI
 /// folder's card opens in place of the system's menu, as a Peek opens in
 /// place of a held link's, and offers the menu behind "…". The folder still
 /// lifts as the hold begins, so a hold that moves drags it, and the drag takes
-/// the card down. VoiceOver keeps the system's menu.
+/// the card down. VoiceOver keeps the system's menu. While the sidebar picks,
+/// a hold only lifts.
 struct BrowserFolderGroupSurface: View {
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
 
@@ -17,18 +18,19 @@ struct BrowserFolderGroupSurface: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.browserTabPreviewState) private var previewOverride
+    @Environment(\.browserTabCard) private var tabCard
     @State private var headerFrame = BrowserFolderHeaderFrame()
 
     private var folder: FolderStateModel { configuration.folder }
-
-    private var dragItem: BrowserFolderDragItem { configuration.dragItem }
 
     /// The preview the folder's card shows in.
     private var preview: BrowserTabPreviewState { previewOverride ?? sidebarInteraction.tabPreview }
 
     /// Whether a hold opens the folder's card in place of the system's menu.
+    /// A folder that already stands as a card among the open tabs shows its
+    /// tabs as it opens, so a hold on it raises its menu.
     private var holdOpensCard: Bool {
-        configuration.capabilities.supportsTouch && configuration.capabilities.supportsOrganization
+        tabCard == nil && configuration.capabilities.supportsTouch && configuration.capabilities.supportsOrganization
             && !voiceOverEnabled && BrowserDeviceAppearanceStore.shared.previewsFoldersOnHover && preview.isHosted
             && configuration.context.isCurrentAndUnlocked
     }
@@ -40,27 +42,17 @@ struct BrowserFolderGroupSurface: View {
         )
         .modifier(BrowserFolderHeaderFrameObserver(isEnabled: holdOpensCard, headerFrame: headerFrame))
         .modifier(
-            BrowserFolderMenuOrCard(opensCard: holdOpensCard, hold: showCardForHold) {
-                if configuration.capabilities.supportsOrganization {
+            BrowserFolderMenuOrCard(
+                configuration: configuration, interaction: interaction, tabCard: tabCard, opensCard: holdOpensCard,
+                hold: showCardForHold
+            ) {
+                if configuration.capabilities.supportsOrganization, !configuration.context.isPicking {
                     organizationMenu
-                        .tint(.primary)
                         // A long press opens this menu out of the same gesture that would
-                        // otherwise lift the folder. Telling the drag state the menu has
-                        // the press is what keeps the two from both claiming it.
+                        // otherwise lift the folder, and once the menu has the press no
+                        // drag session reports back to the lift, so the lift gives way.
                         .onAppear {
-                            sidebarInteraction.folderDragState.contextMenuDidOpen(
-                                for: dragItem
-                            )
-                            // And the reorder state, which is where a touch lift lives and
-                            // which no drag session will report back to once the menu has
-                            // the press. See `yieldToCompetingInteraction`.
-                            sidebarInteraction.sidebarReorderState
-                                .yieldToCompetingInteraction()
-                        }
-                        .onDisappear {
-                            sidebarInteraction.folderDragState.contextMenuDidClose(
-                                for: dragItem
-                            )
+                            sidebarInteraction.sidebarReorderState.yieldToCompetingInteraction()
                         }
                 }
             }
@@ -90,8 +82,8 @@ struct BrowserFolderGroupSurface: View {
     }
 
     /// The folder's menu, in the system's menu or behind its card's "…".
-    private var organizationMenu: BrowserFolderOrganizationMenu {
-        BrowserFolderOrganizationMenu(configuration: configuration, interaction: interaction)
+    private var organizationMenu: BrowserSidebarMenu {
+        BrowserSidebarMenu(folderOf: configuration, interaction: interaction)
     }
 
     /// Whether the header shows one of the presentations its menu raises,
@@ -103,7 +95,7 @@ struct BrowserFolderGroupSurface: View {
 
     /// Opens the folder's card where a finger held the folder.
     private func showCardForHold() {
-        guard holdOpensCard, let frame = headerFrame.value else { return }
+        guard holdOpensCard, !configuration.context.isPicking, let frame = headerFrame.value else { return }
         preview.hold(
             BrowserTabPreviewTarget(
                 subject: .folder(folder), context: configuration.context, frame: frame, isHeldByTouch: true,
@@ -118,15 +110,25 @@ struct BrowserFolderGroupSurface: View {
     }
 }
 
-/// The folder's menu, or, where a hold opens the folder's card instead, the
-/// hold that opens it.
+/// The folder's menu, with the folder's card above it where it stands as one
+/// among the open tabs, or, where a hold opens the folder's preview card
+/// instead, the hold that opens it.
 private struct BrowserFolderMenuOrCard<MenuItems: View>: ViewModifier {
+    let configuration: BrowserFolderGroupConfiguration
+    let interaction: BrowserFolderGroupInteractionContext
+    let tabCard: BrowserTabCard?
     let opensCard: Bool
     let hold: () -> Void
     @ViewBuilder let menuItems: () -> MenuItems
 
     func body(content: Content) -> some View {
-        if opensCard {
+        if let tabCard {
+            content.modifier(
+                BrowserTabCardMenu(card: tabCard, context: configuration.context, menuItems: menuItems) { whole in
+                    BrowserFolderTabCard(
+                        configuration: configuration, interaction: interaction, card: whole, isPicture: true)
+                })
+        } else if opensCard {
             content.modifier(BrowserPlatformHoldRecognizer(hold: hold))
         } else {
             content.contextMenu(menuItems: menuItems)
@@ -246,7 +248,7 @@ private struct BrowserFolderCollapsedVisibilityUpdates: ViewModifier {
 /// Mounts a folder header's popovers and deletion dialog only while one is
 /// actually requested, avoiding three idle presentation modifiers on every
 /// mounted folder during scrolling.
-private struct BrowserDeferredFolderHeaderPresentations: View {
+struct BrowserDeferredFolderHeaderPresentations: View {
     let folder: FolderStateModel
     let space: SpaceModel
     let interaction: BrowserFolderGroupInteractionContext
@@ -278,18 +280,11 @@ private struct BrowserDeferredFolderHeaderPresentations: View {
                     reset: { interaction.folderSymbol.wrappedValue = "folder" }
                 )
             )
-            .confirmationDialog(
-                "Delete \(folder.shownTitle)?",
-                isPresented: gated(interaction.isConfirmingDeletion),
-                titleVisibility: .visible
-            ) {
-                Button("Delete Folder", role: .destructive) {
-                    interaction.deleteFolder()
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                BrowserFolderDeletionMessage(folder: folder, space: space)
-            }
+            .modifier(
+                BrowserFolderDeletionDialog(
+                    folder: folder, space: space, isPresented: gated(interaction.isConfirmingDeletion),
+                    delete: interaction.deleteFolder)
+            )
             .onAppear { isReady = true }
     }
 
@@ -300,6 +295,32 @@ private struct BrowserDeferredFolderHeaderPresentations: View {
                 if !next { binding.wrappedValue = false }
             }
         )
+    }
+}
+
+/// Asks before deleting a folder, which takes every tab and folder inside it
+/// along, wherever the folder offers Delete.
+struct BrowserFolderDeletionDialog: ViewModifier {
+    // MARK: - Variables
+
+    let folder: FolderStateModel
+    let space: SpaceModel
+    @Binding var isPresented: Bool
+    let delete: () -> Void
+
+    // MARK: - Actions - Presentation
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(
+            "Delete \(folder.shownTitle)?",
+            isPresented: $isPresented,
+            titleVisibility: .visible
+        ) {
+            Button("Delete Folder", role: .destructive, action: delete)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            BrowserFolderDeletionMessage(folder: folder, space: space)
+        }
     }
 }
 

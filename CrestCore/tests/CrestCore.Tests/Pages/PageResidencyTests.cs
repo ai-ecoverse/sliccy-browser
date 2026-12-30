@@ -4,6 +4,10 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.DownloadFixtures;
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// Memory pressure unloads the pages off screen longest, never one a window
@@ -11,41 +15,7 @@ namespace CrestCore.Tests;
 /// keeps its page loaded, cleanup never archives a tab whose page runs media,
 /// and a tab whose page was unloaded restores it only while the tab is still
 /// open.
-public sealed partial class BrowserContractsTests {
-    /// A desktop host whose clock the test moves, on an engine that can bring
-    /// pages back, with one window open over a saved session whose one tab
-    /// keeps its page loaded.
-    private static (CrestApp App, Engine Engine, RecordingEngine Binding, TestClock Clock, Guid Workspace, Guid Window, Guid Space,
-        Guid KeptLoaded) ResidentHost() {
-        var clock = new TestClock(new DateTimeOffset(2026, 9, 26, 12, 0, 0, TimeSpan.Zero));
-        var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Desktop), clock, new TestIds());
-        var binding = new RecordingEngine();
-        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium,
-            [.. EngineCapability.Required, EngineCapability.PageResidency], IsDefault: true), binding.Run);
-        var fixture = SavedSession();
-        var workspace = TestWorkspaces.Open(app, fixture.Document["session"]!);
-        var window = Guid.NewGuid();
-        app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
-        return (app, engine, binding, clock, workspace, window, fixture.Space, fixture.Tab);
-    }
-
-    /// A new open tab at `address` with a live page showing it, unless
-    /// `blank`, which the window shows, a minute after the last one.
-    private static (Guid Tab, Guid Page) ShowNewTab(CrestApp app, Engine engine, TestClock clock, Guid workspace, Guid window,
-        Guid space, string address, bool blank = false) {
-        clock.Now += TimeSpan.FromMinutes(1);
-        var (tab, page) = (Guid.NewGuid(), Guid.NewGuid());
-        app.Send(new OpenTab(workspace, window, space, tab, new TabContent(address, null, "Page"), TabPlacement.Current, null,
-            Shows: true));
-        app.Send(new OpenPage(page, workspace, space, tab, window));
-        app.Report(engine, new PageCreated(page));
-        if (!blank) app.Report(engine, new PageStateChanged(page, Showing(address)));
-        app.Send(new ShowTab(window, space, tab));
-        return (tab, page);
-    }
-
-    private static IEnumerable<Guid> Unloaded(IReadOnlyList<Change> changes) => changes.OfType<PageUnloaded>().Select(unloaded => unloaded.PageId);
-
+public sealed class PageResidencyTests {
     [Fact]
     public void PressureUnloadsThePagesOffScreenLongestAndNeverOneShownPlayingOrKeptLoaded() {
         var (app, engine, binding, clock, workspace, window, space, keptTab) = ResidentHost();
@@ -85,6 +55,26 @@ public sealed partial class BrowserContractsTests {
                 || closing.PageId == sharing || closing.PageId == leftPage || closing.PageId == rightPage));
     }
 
+    /// A shortcut's run keeps its tab's page loaded until the run ends, however
+    /// many runs share the tab; a tab it may not use is never held.
+    [Fact]
+    public void PressureLeavesThePageAnAutomationWorksInUntilItsRunsEnd() {
+        var (app, engine, _, clock, workspace, window, space, _) = ResidentHost();
+        using var disposal = app;
+        var (tab, page) = ShowNewTab(app, engine, clock, workspace, window, space, "https://notes.example/");
+        ShowNewTab(app, engine, clock, workspace, window, space, "https://shown.example/");
+        app.Send(new HoldAutomationTab(tab, Held: true));
+        app.Send(new HoldAutomationTab(tab, Held: true));
+        Assert.Equal(new AutomationTabUnavailable(Guid.Empty), Assert.Throws<Rejected>(() =>
+            app.Send(new HoldAutomationTab(Guid.Empty, Held: true))).Rejection);
+
+        Assert.Empty(Unloaded(app.Send(new ReportMemoryPressure(MemoryPressureLevel.Critical))));
+        app.Send(new HoldAutomationTab(tab, Held: false));
+        Assert.Empty(Unloaded(app.Send(new ReportMemoryPressure(MemoryPressureLevel.Critical))));
+        app.Send(new HoldAutomationTab(tab, Held: false));
+        Assert.Equal([page], Unloaded(app.Send(new ReportMemoryPressure(MemoryPressureLevel.Critical))));
+    }
+
     [Fact]
     public void AnUnloadedTabRestoresItsPageOnceAtTheSameAddressAndAClosedTabFreesWhatItKept() {
         var (app, engine, binding, clock, workspace, window, space, _) = ResidentHost();
@@ -113,5 +103,34 @@ public sealed partial class BrowserContractsTests {
         app.Send(new RestoreArchivedTab(workspace, window, space, other));
         app.Send(new OpenPage(Guid.NewGuid(), workspace, space, other, window));
         Assert.Null(Assert.IsType<CreatePage>(binding.Commands[^1]).RestoreState);
+    }
+
+    /// A page can be on screen long before it finishes loading, or never
+    /// finish. Unloaded meanwhile, its tab still restores it where it was.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ATabUnloadedBeforeItsPageFinishedLoadingRestoresTheAddressAndHistoryItShowed(bool sameDocument) {
+        const string first = "https://kept.example/one";
+        const string second = "https://kept.example/two";
+        var (app, engine, binding, clock, workspace, window, space, _) = ResidentHost();
+        using var disposal = app;
+        var (tab, page) = ShowNewTab(app, engine, clock, workspace, window, space, first);
+        Browse(app, engine, page, first, "One");
+        app.Report(engine, new NavigationStarted(page, second, sameDocument));
+        app.Report(engine, new NavigationCommitted(page, second, sameDocument));
+        app.Report(engine, new PageStateChanged(page, Showing(second) with { IsLoading = true }));
+        app.Report(engine, new PageHistoryReported(page,
+            [new PageHistoryEntry(Guid.NewGuid(), first, "One"), new PageHistoryEntry(Guid.NewGuid(), second, "")], 1));
+        ShowNewTab(app, engine, clock, workspace, window, space, "https://shown.example/");
+        var kept = new PageRestoreState(second, [1, 2, 3]);
+
+        Assert.Equal([page], Unloaded(app.Send(new ReportMemoryPressure(MemoryPressureLevel.Critical))));
+        app.Report(engine, new PageClosed(page, kept));
+
+        var restored = Guid.NewGuid();
+        var opened = Assert.Single(app.Send(new OpenPage(restored, workspace, space, tab, window)).OfType<PageOpened>());
+        Assert.Equal((second, true), (opened.Page.Live.PendingUrl, opened.Page.Live.CanGoBack));
+        Assert.Equal(kept, Assert.IsType<CreatePage>(binding.Commands[^1]).RestoreState);
     }
 }

@@ -15,6 +15,8 @@ struct BrowserSettingsDestinationPage: View {
     /// Shows another destination, for a page that leads to one.
     let select: (BrowserSettingsDestination) -> Void
 
+    @State private var passwordSearchText = ""
+
     var body: some View {
         BrowserSettingsPage(destination: destination, back: back) {
             BrowserSettingsDestinationRouter(
@@ -28,6 +30,7 @@ struct BrowserSettingsDestinationPage: View {
                     pages.contentBlockingErrorDescription,
                 setupActions: setupActions,
                 passwordLayout: .macOSPage,
+                passwordSearchText: $passwordSearchText,
                 importFromAnotherBrowser: { presentSetup(.importBrowser) },
                 shortcuts: shortcuts,
                 requestedSpaceID: requestedSpaceID,

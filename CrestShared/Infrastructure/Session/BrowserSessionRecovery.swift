@@ -14,24 +14,31 @@ struct BrowserSessionStartupFailure: Error {
         return false
     }
 
+    /// The free disk space, in bytes, the launch needs to bring the session
+    /// into this version's files, or nil when something else stopped it.
+    /// Nothing is wrong with the session, so nothing needs restoring.
+    var neededSpace: Int64? { (underlying as? Rejection)?.storageNeedsSpace?.bytes }
+
     var checkpointDate: Date? {
-        guard !requiresNewerApp, let storageDirectory else { return nil }
+        guard !requiresNewerApp, neededSpace == nil, let storageDirectory else { return nil }
         return try? BrowserSessionRecovery.checkpointURL(in: storageDirectory)
             .resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
     }
 
-    /// Puts the recovery checkpoint in place of the session file. The core
+    /// Puts the recovery checkpoint in place of the file that failed. The core
     /// keeps the failed file and its sidecars beside it, and throws the
     /// rejection naming why it could not.
     func restore() throws {
-        guard !requiresNewerApp, let storageDirectory else { throw BrowserSessionRecovery.RecoveryError.unavailable }
+        guard !requiresNewerApp, neededSpace == nil, let storageDirectory else {
+            throw BrowserSessionRecovery.RecoveryError.unavailable
+        }
         try CrestCore.restoreRecoveryCheckpoint(
             configuration: AppConfiguration(storageDirectory: storageDirectory.path))
     }
 }
 
-/// What the recovery screen reads beside the core's session file. The core
-/// writes the file, its recovery checkpoint and the cloud-recovery marker, and
+/// What the recovery screen reads beside the core's library. The core
+/// writes its files, their recovery checkpoint and the cloud-recovery marker, and
 /// consumes that marker itself when the cloud transport's state starts over;
 /// this side only reports the checkpoint's age.
 enum BrowserSessionRecovery {

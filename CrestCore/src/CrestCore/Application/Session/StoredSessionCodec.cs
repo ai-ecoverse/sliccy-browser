@@ -20,6 +20,12 @@ internal static partial class StoredSessionCodec {
 
     internal static readonly DateTimeOffset ReferenceEpoch = DateTimeOffset.UnixEpoch.AddSeconds(ReferenceEpochUnixSeconds);
 
+    /// The synced fields a session this build stores can hold, as a version a
+    /// build raises when it adds a synced field the stored session keeps. A
+    /// session an earlier build saved could not hold a field added since, which
+    /// the journal's record of it kept instead; see `SyncPayload.AddedField`.
+    internal const int SyncedFieldsVersion = 2;
+
     /// The stored member names, shared by every record that uses one.
     internal static class Key {
         public const string AccessPolicy = "accessPolicy";
@@ -47,6 +53,8 @@ internal static partial class StoredSessionCodec {
         public const string ChargeWeight = "chargeWeight";
         public const string ChecksSpelling = "checksSpelling";
         public const string CollapseModifiedAt = "collapseModifiedAt";
+        public const string CompactModifiedAt = "compactModifiedAt";
+        public const string IconCollapseModifiedAt = "iconCollapseModifiedAt";
         public const string Color = "color";
         public const string ColorGradients = "colorGradients";
         public const string Colors = "colors";
@@ -91,6 +99,8 @@ internal static partial class StoredSessionCodec {
         public const string IconStyle = "iconStyle";
         public const string Id = "id";
         public const string IsCollapsed = "isCollapsed";
+        public const string IsCompact = "isCompact";
+        public const string IsCollapsedToIcons = "isCollapsedToIcons";
         public const string IsEnabled = "isEnabled";
         public const string IsGroup = "isGroup";
         public const string IsSavedTabsExpanded = "isSavedTabsExpanded";
@@ -106,6 +116,7 @@ internal static partial class StoredSessionCodec {
         public const string LegacySelectedSpace = "selectedSpaceID";
         public const string LegacySelectedTab = "selectedTabID";
         public const string Limit = "limit";
+        public const string LinkTabPosition = "linkTabPosition";
         public const string Location = "location";
         public const string MadeByTidy = "madeByTidy";
         public const string Managed = "managed";
@@ -123,6 +134,7 @@ internal static partial class StoredSessionCodec {
         public const string Palette = "palette";
         public const string PaletteGradients = "paletteGradients";
         public const string ParentId = "parentID";
+        public const string PausesVideoOnPictureInPictureClose = "pausesVideoOnPictureInPictureClose";
         public const string PinnedTabsAfterClosing = "pinnedTabsAfterClosing";
         public const string Placement = "placement";
         public const string PositionModifiedAt = "positionModifiedAt";
@@ -138,6 +150,7 @@ internal static partial class StoredSessionCodec {
         public const string Reason = "reason";
         public const string Red = "red";
         public const string RenderingVersion = "renderingVersion";
+        public const string ReopensLoadedTabs = "reopensLoadedTabs";
         public const string ResourceId = "resourceID";
         public const string SavedTabFaviconReturnsToSavedUrl = "savedTabFaviconReturnsToSavedURL";
         public const string SavedTabsAfterClosing = "savedTabsAfterClosing";
@@ -183,6 +196,9 @@ internal static partial class StoredSessionCodec {
         public const string SymbolColor = "symbolColor";
         public const string SymbolColorIndex = "symbolColorIndex";
         public const string SymbolGradient = "symbolGradient";
+        public const string SyncEventId = "syncEventID";
+        public const string SyncEventIndex = "syncEventIndex";
+        public const string SyncedFieldsVersion = "syncedFieldsVersion";
         public const string SyncsCrestPasswordsWithICloud = "syncsCrestPasswordsWithICloud";
         public const string Tab = "tab";
         public const string Tabs = "tabs";
@@ -264,6 +280,9 @@ internal static partial class StoredSessionCodec {
         long whole = Math.DivRem((date - ReferenceEpoch).Ticks, TimeSpan.TicksPerSecond, out long remainder);
         return whole + remainder / (double)TimeSpan.TicksPerSecond;
     }
+
+    /// `date` as the session stores it, so the next load reads the same value.
+    internal static DateTimeOffset Stamp(DateTimeOffset date) => Date(Seconds(date));
 
     /// An edit clock. One the domain wrote is whole milliseconds and takes Swift's
     /// own arithmetic, so both sides agree to the bit and repair cannot invent an

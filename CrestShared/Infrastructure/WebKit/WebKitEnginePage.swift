@@ -77,11 +77,24 @@ final class WebKitEnginePage: EngineHostedPage {
     /// WebKit refuses that history.
     func attach(_ host: any WebKitPageHosting) {
         self.host = host
-        guard let restoring else { return }
-        self.restoring = nil
-        guard let url = URL(address: restoring.url) else { return }
-        host.prepareToLoad(url)
-        if !engine.restoreHistory(restoring.state) { engine.load(URLRequest(url: url)) }
+        guard restoring != nil else { return }
+        whenStoreIsReady { page in
+            guard let restoring = page.restoring else { return }
+            page.restoring = nil
+            guard let url = URL(address: restoring.url) else { return }
+            page.host?.prepareToLoad(url)
+            if !page.engine.restoreHistory(restoring.state) { page.engine.load(URLRequest(url: url)) }
+        }
+    }
+
+    /// Runs `load` once the page's store has the session cookies kept for its
+    /// profile, or the page would load signed out. That is now for a popup,
+    /// whose opener already loaded, and for a private page, which has none.
+    func whenStoreIsReady(_ load: @escaping @MainActor (WebKitEnginePage) -> Void) {
+        guard ownsUserContentController, !isPrivate, let cookies = binding?.sessionCookies else { return load(self) }
+        cookies.whenRestored(forProfile: profileID) { [weak self] in
+            if let self { load(self) }
+        }
     }
 
     // MARK: - Actions - Navigation
@@ -131,11 +144,10 @@ final class WebKitEnginePage: EngineHostedPage {
     }
 
     /// Offers the core `popup`, the page WebKit made for this page's
-    /// document to load `request`, and answers the page the core adopted it
-    /// as, which its owner already hosts, or nil when the core refused it or
-    /// kept it in this page. The core decides where it shows; it runs on
-    /// WebKit, as its opener does.
-    func offer(_ popup: WebKitPopup, for request: URLRequest, foreground: Bool) -> WebKitEnginePage? {
+    /// document to load `request`, and answers the web view WebKit loads it in,
+    /// or nil when the core refused it or kept it in this page. The core
+    /// decides where it shows; it runs on WebKit, as its opener does.
+    func offer(_ popup: WebKitPopup, for request: URLRequest, foreground: Bool) -> WKWebView? {
         binding?.offer(popup, from: self, for: request, foreground: foreground)
     }
 
@@ -143,6 +155,8 @@ final class WebKitEnginePage: EngineHostedPage {
     /// the page shows. A popup and a private page keep nothing, and neither
     /// does a page that never committed a document.
     var restoreState: PageRestoreState? {
+        // Still waiting for the store: what the page was given comes back.
+        if let restoring { return restoring }
         guard ownsUserContentController, !isPrivate, let url = webView.url, let state = engine.savedHistory()
         else { return nil }
         return PageRestoreState(url: url.absoluteString, state: state)
@@ -189,15 +203,35 @@ final class WebKitEnginePage: EngineHostedPage {
 
     // MARK: - Actions - Downloads
 
+    /// Tells the binding the page answered `response`, which `navigation`
+    /// loads, with a download WebKit has yet to hand over.
+    func expectDownload(of response: WKNavigationResponse, navigation: WKNavigation?) {
+        binding?.downloads.expect(response, of: navigation, from: self)
+    }
+
+    /// Tells the binding `navigation` ended without a document: `interrupted`
+    /// as one that became a download is, or another way.
+    func downloadNavigationEnded(_ navigation: WKNavigation?, interrupted: Bool) {
+        guard let downloads = binding?.downloads else { return }
+        if interrupted {
+            downloads.interrupted(navigation, on: id)
+        } else {
+            downloads.abandoned(navigation, on: id)
+        }
+    }
+
     /// Hands the core a download the page's web view started, which the
-    /// binding runs as WebKit's own. `isUserInitiated` counts it as the
-    /// person's when a trusted gesture of theirs started it.
-    func startDownload(_ download: WKDownload, isUserInitiated: Bool = false) {
+    /// binding runs as WebKit's own, and which `response` became when a
+    /// navigation started it. `isUserInitiated` counts it as the person's when
+    /// a trusted gesture of theirs started it.
+    func startDownload(
+        _ download: WKDownload, response: WKNavigationResponse? = nil, isUserInitiated: Bool = false
+    ) {
         guard let binding else {
             download.cancel { _ in }
             return
         }
-        binding.downloads.start(download, from: self, isUserInitiated: isUserInitiated)
+        binding.downloads.start(download, from: self, response: response, isUserInitiated: isUserInitiated)
     }
 
     /// Starts a new automatic-download sequence for the page, whose document

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-guide-download-close",
+      "category": "fixed",
+      "message": "Closing the last Crest window warns about downloads in progress even while the Getting Started guide is open.",
+      "platforms": ["windows"]
+    }
+  ]
+}

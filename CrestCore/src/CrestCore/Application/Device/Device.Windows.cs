@@ -7,10 +7,35 @@ internal sealed partial class Device {
     #region Actions - Intents
 
     /// Runs one window intent, publishing what it changed to the turn's changes.
-    public void Handle(WindowIntent intent, DeviceTurn turn) => intent.Apply(this, turn);
+    public void Handle(WindowIntent intent, CoreTurn turn) => intent.Apply(this, turn);
 
     internal static void Publish(IEnumerable<Change> published, ChangeFeed changes) {
         foreach (var change in published) changes.Publish(change);
+    }
+
+    /// Publishes every window that shows something else than was last
+    /// published for it. Called with no lock held.
+    private void PublishWindows(ChangeFeed changes) {
+        NativeSessionAuthority[] sessions;
+        lock (gate) sessions = [.. workspaces.Values];
+        foreach (var authority in sessions) PublishWindows(authority, authority.Current, changes);
+    }
+
+    /// Publishes every window over `workspace` that shows something else in
+    /// `session` than was last published for it.
+    private void PublishWindows(NativeSessionAuthority workspace, SessionState session, ChangeFeed changes) {
+        lock (gate)
+            Publish(Changing(open.Values.Where(window => window.WorkspaceId == workspace.WorkspaceId), _ => { }, session), changes);
+    }
+
+    /// A page's own report edited the Space that stood as `before`: when a tab
+    /// there took a page or lost it, as a Start Page does once the page behind
+    /// it starts loading, the windows over `workspace` say again what they can
+    /// do. A title or an icon, which pages report often, asks nothing of them.
+    /// Called with no lock held.
+    internal void PageEdited(NativeSessionAuthority workspace, SpaceState before, ChangeFeed changes) {
+        var session = workspace.Current;
+        if (session.ViewedSpace(before.Id)?.HoldsPagesOf(before) == false) PublishWindows(workspace, session, changes);
     }
 
     /// Keeps the affected cards selected while their explicitly unloaded pages go.
@@ -19,6 +44,13 @@ internal sealed partial class Device {
         lock (gate)
             Publish(Changing(open.Values.Where(window => window.WorkspaceId == workspaceId),
                 window => window.HoldUnloaded(space, tabIds), session), changes);
+    }
+
+    /// The page of `tabId` was unloaded, so no window over the workspace that
+    /// has not shown the tab yet keeps it among its recent tabs.
+    internal void PageUnloaded(Guid workspaceId, Guid tabId) {
+        lock (gate)
+            foreach (var window in open.Values.Where(window => window.WorkspaceId == workspaceId)) window.PutAway(tabId);
     }
 
     #endregion
@@ -69,7 +101,7 @@ internal sealed partial class Device {
             }
         } catch (Rejected refused) {
             SelectedTabs empty = new(new([], [], []), [], [], []);
-            return new(empty, [], new(refused.Rejection, [], [], Split: null, []));
+            return new(empty, [], new(refused.Rejection, [], [], Split: null, [], []));
         }
         var initial = SelectionPreview.Answer(space, request.TabIds, request.FolderIds);
         Guid[] pins = [.. initial.Members.Where(member => member.Placement == TabPlacement.Pinned).Select(member => member.Id)];
@@ -81,7 +113,7 @@ internal sealed partial class Device {
         Guid[] remainingTabs = [.. request.TabIds.Where(id => !released.Contains(id))];
         var filtered = SelectionPreview.Answer(space, remainingTabs, request.FolderIds);
         if (released.Contains(request.PressedRowId))
-            return new(filtered, pins, new(new PinnedTabsDragAlone(), [], [], Split: null, []));
+            return new(filtered, pins, new(new PinnedTabsDragAlone(), [], [], Split: null, [], []));
         return new(filtered, pins, DropTargets.Discover(this, window, authority, basis, request.WorkspaceId,
             request.WindowId, request.SpaceId, filtered.Selection, clock.Now, pages));
     }
@@ -100,13 +132,57 @@ internal sealed partial class Device {
         lock (gate) return open.GetValueOrDefault(windowId);
     }
 
+    /// The room the window `windowId` over `workspaceId` has beside `held`
+    /// pinned tabs: what the layout it shows now holds, at the sizes the
+    /// window last reported. One that reported none, or is not open, has room
+    /// for every pin a Space may hold.
+    internal PinRoom RoomForPins(Guid workspaceId, Guid? windowId, int held) {
+        lock (gate)
+            return new(held, windowId is { } id && open.TryGetValue(id, out var window) && window.WorkspaceId == workspaceId
+                ? PinCapacity(window, held) : TabPlacement.PinnedCapacity);
+    }
+
+    /// What `window` over `workspace` shows in the Space `spaceId`, or in the
+    /// one it shows, as the commands judge what they can do, with `pages`
+    /// saying which tabs are loaded. Called without the device lock,
+    /// as `RecentItems` is.
+    internal WindowCommandFacts CommandFacts(Window window, NativeSessionAuthority workspace, Pages pages, Guid? spaceId = null) {
+        var session = workspace.Current;
+        Guid shown;
+        lock (gate) shown = spaceId ?? window.ShownSpaceId;
+        bool hasRecentTab = Available(session, shown) is { } space && RecentItems(window, space, pages).Count > 1;
+        var drawn = Drawn(session);
+        var loaded = pages.LoadedTabs(window.WorkspaceId, window.Id);
+        lock (gate) {
+            return window.CommandFacts(drawn, workspace.IsPrivateBrowsing, held => new(held, PinCapacity(window, held)), shown, hasRecentTab,
+                loaded);
+        }
+    }
+
+    /// How many pinned tabs the layout has places for in `window`, at the
+    /// sizes it last reported, in a Space that has `held`. The caller holds the
+    /// device lock.
+    private int PinCapacity(Window window, int held) =>
+        window.RoomFacts is { } sizes ? ShownLayout().PinsHeld(sizes.In(Platform.LayoutSizes), held) : TabPlacement.PinnedCapacity;
+
+    /// Whether this is the only full browsing window. The Getting Started
+    /// guide uses a window in its practice workspace for the in-tab exercise.
+    internal bool IsLastBrowsingWindow(Guid windowId) {
+        lock (gate) return open.TryGetValue(windowId, out var window) && IsBrowsingWindow(window)
+            && !open.Values.Any(other => other.Id != windowId && IsBrowsingWindow(other));
+    }
+
+    private bool IsBrowsingWindow(Window window) =>
+        workspaces.TryGetValue(window.WorkspaceId, out var workspace) && !workspace.Kind.IsPractice;
+
     /// What `window` switches between in `space` (see `Window.RecentItems`):
     /// the shown item and the others whose pages `pages` holds loaded or that
-    /// show a native view, which has nothing to load. While
+    /// show a native view, which has nothing to load, or that await a visit
+    /// (see `Window.AwaitsVisit`). While
     /// it has listed no other tab there, as after a launch or in a new window,
     /// the Space's loaded tab used last stands second, a split as one item,
     /// unless another open window shows it. A Space with Sub-Spaces lists the
-    /// loaded tabs of its whole group instead (see `Window.GroupRecentItems`),
+    /// tabs of its whole group instead (see `Window.GroupRecentItems`),
     /// leaving out its locked Spaces. A locked Space lists nothing, as its
     /// palette offers none of its tabs. Called without the device lock, since
     /// it reads whether the Space is locked.
@@ -194,6 +270,25 @@ internal sealed partial class Device {
             && window.OnScreen(session).Contains(tabId)).Select(window => window.Id)];
     }
 
+    /// The open windows that show a Space of profile `profileId`.
+    internal Guid[] WindowsShowingProfile(Guid profileId) {
+        // The sessions are read outside the device lock, as the windows' rules read them.
+        (Guid Id, Guid SpaceId, NativeSessionAuthority? Workspace)[] shown;
+        lock (gate)
+            shown = [.. open.Values.Select(window => (window.Id, window.ShownSpaceId, workspaces.GetValueOrDefault(window.WorkspaceId)))];
+        return [.. shown.Where(window => window.Workspace?.Current.ViewedSpace(window.SpaceId)?.ProfileId == profileId)
+            .Select(window => window.Id)];
+    }
+
+    /// Whether a notice may name a file saved with profile `profileId`: a
+    /// Space that is not private browses with it, and none that is locked.
+    internal bool MayNameFilesOf(Guid profileId) {
+        NativeSessionAuthority[] attached;
+        lock (gate) attached = [.. workspaces.Values];
+        return attached.Any(workspace => !workspace.Kind.IsPrivate
+            && workspace.Current.Spaces.Any(space => space.ProfileId == profileId)) && LockedSpace(profileId) is null;
+    }
+
     /// Whether a window over the workspace shows `tabId` of `spaceId` on
     /// screen: the Space is the one it shows, and it shows the tab or another
     /// member of the tab's split.
@@ -245,8 +340,12 @@ internal sealed partial class Device {
     /// `profileId`: what the profile's engines keep is the grant's to reveal
     /// or erase, as the Space's own records are.
     internal void RefuseLockedProfile(Guid profileId) {
-        if (LockedSpace(profileId) is { } spaceId) throw new Rejected(new SpaceLocked(spaceId));
+        if (ProfileRefusal(profileId) is { } refusal) throw new Rejected(refusal);
     }
+
+    /// `SpaceLocked` for the locked Space that holds profile `profileId`, or
+    /// null when none does.
+    internal SpaceLocked? ProfileRefusal(Guid profileId) => LockedSpace(profileId) is { } spaceId ? new(spaceId) : null;
 
     /// The locked Space that holds profile `profileId`, or nil when none does.
     internal Guid? LockedSpace(Guid profileId) {

@@ -8,7 +8,8 @@ namespace CrestCore.Contracts;
     typeof(PageChanged), typeof(PageRemoved), typeof(WindowChanged), typeof(WindowClosed),
     typeof(WorkspaceChanged), typeof(SpaceSettingsChanged), typeof(SpaceLockChanged), typeof(SitePermissionsChanged),
     typeof(FilterListsChanged), typeof(SiteContentBlockingChanged), typeof(EnginesChanged), typeof(ShortcutsChanged),
-    typeof(SiteControlTopActionsChanged), typeof(DownloadUpdated), typeof(DownloadsRemoved))]
+    typeof(SiteControlTopActionsChanged), typeof(DownloadUpdated), typeof(DownloadsRemoved), typeof(PagePreferencesChanged),
+    typeof(SiteZoomChanged))]
 public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificate, CommandPageFacts? PageFacts = null) : Query<SiteControlsContent> {
     #region Actions - Answering
 
@@ -17,7 +18,6 @@ public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificat
         if (SiteControlTarget.VisiblePage(app, WindowId, PageId) is not { } page)
             throw new Rejected(new UnknownPage(PageId));
         var target = SiteControlTarget.Capture(page);
-        var live = page.Live;
         var host = target.Origin is { } site ? SiteControlDisplayText.FromHost(site.Host) : null;
         var title = SiteControlDisplayText.From(page.SiteControlTitle);
         SettingsText heading = !string.IsNullOrEmpty(title) ? new SettingsLiteralText(Text: title)
@@ -25,15 +25,15 @@ public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificat
             : new SiteControlLabelText(Label: SiteControlLabel.Controls);
         bool showsExtensions = !page.SiteControlShowsError && page.Engine.Supports(EngineCapability.Extensions) && !app.Device.IsPrivate(page.SpaceId);
         var context = new CommandContext(WindowId, PageId, InterfaceLayoutDirection.LeftToRight, PageFacts);
-        var run = CommandExecution.Create(app, context, new ChangeFeed());
+        var place = new CommandPlace(app, context);
         var blocking = Blocking(app, page, target);
         var permissions = Permissions(app, target);
-        var panel = SiteControlNavigation.Read(app, page, target, run, showsExtensions, blocking, permissions);
+        var panel = SiteControlNavigation.Read(app, page, target, place, showsExtensions, blocking, permissions);
         return new(
             Target: target,
             Heading: heading,
             Host: host,
-            Connection: page.SiteConnection(security: live.Security, origin: target.Origin, hasCertificate: HasCertificate),
+            Connection: page.SiteConnection(origin: target.Origin, hasCertificate: HasCertificate),
             Blocking: blocking,
             Permissions: permissions,
             Actions: panel.TopActions,
@@ -63,12 +63,20 @@ public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificat
                 .Select(permission => Permission(app, target, origin, permission))]
             : [];
 
-    /// Composes the accessible name from the localized permission and current decision.
+    /// Composes the accessible name from the localized permission and current
+    /// decision. It names the details whose own choice decides beside the
+    /// site's, as the apps a site's links open without asking or never open.
     private static PanelPermissionReading Permission(CrestApp app, SiteControlTarget target, SiteOrigin origin, SitePermission permission) {
         var decision = app.Device.Answer(new SiteDecision(SpaceId: target.SpaceId, Origin: origin, Permission: permission, Detail: null)).Decision;
         SettingsText selected = decision.Asks || permission.FollowsAppSettings && decision.Grants
             ? new SiteControlPermissionAsk(Permission: permission)
             : new SiteControlDecisionTitle(Decision: decision);
+        SettingsText[] details = [
+            .. Named(app.Device.DecidingDetails(target.SpaceId, origin, permission, grants: true), SiteControlLabel.Allowed,
+                SettingsLabel.AppsAllowed),
+            .. Named(app.Device.DecidingDetails(target.SpaceId, origin, permission, grants: false), SiteControlLabel.Blocked,
+                SettingsLabel.AppsBlocked)];
+        if (details.Length > 0) selected = new SettingsJoinedText(TextJoinStyle.MiddleDot, [selected, .. details]);
         return new(
             Permission: permission,
             Selection: selected,
@@ -76,6 +84,15 @@ public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificat
                 First: new SiteControlPermissionTitle(Permission: permission), Second: selected),
             Menu: new SiteControlsPermissionMenu(Target: target, Permission: permission));
     }
+
+    /// How `details` read beside the site's own choice: the one detail with
+    /// `one`, several as a count with `many`, or nothing.
+    private static IEnumerable<SettingsText> Named(IReadOnlyList<string> details, SiteControlLabel one, SettingsLabel many) =>
+        details.Count switch {
+            0 => [],
+            1 => [new SiteControlNamedText(Label: one, Argument: details[0])],
+            _ => [new SettingsCountText(many, details.Count)],
+        };
 
     /// Site data is available only for a site, and uses the existing category offerings.
     private static IReadOnlyList<SiteControlDataAction> DataActions(SiteControlTarget target) =>

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Owns shared Space selection, utility state, and clear-history confirmation.
+/// Owns shared Space selection and the search for each Library section.
 /// Each platform supplies its layout through `BrowserSidebarContext`.
 struct BrowserSidebar<Content: View>: View {
     @Environment(BrowserSidebarInteractionState.self) private var sidebarInteraction
@@ -30,9 +30,7 @@ struct BrowserSidebar<Content: View>: View {
 
     @ViewBuilder let content: (BrowserSidebarContext) -> Content
 
-    @State private var utilitySearchText = ""
-    @State private var utilityFilter = UtilityFilter.everything
-    @State private var clearHistoryConfirmation: BrowserSidebarClearHistoryConfirmation?
+    @State private var searches: [BrowserUtilitySurface: String] = [:]
 
     init(
         browser: BrowserStore,
@@ -61,17 +59,9 @@ struct BrowserSidebar<Content: View>: View {
     var body: some View {
         content(context)
             .environment(\.browserInteractionCapabilities, capabilities)
-            .modifier(
-                BrowserSidebarClearHistoryDialog(
-                    browser: browser,
-                    spaceAccess: spaceAccess,
-                    confirmation: $clearHistoryConfirmation
-                )
-            )
-            .onChange(of: utilityPresentation.surface) { previous, current in
-                if previous != current {
-                    utilitySearchText = ""
-                    utilityFilter = .everything
+            .onChange(of: utilityPresentation.surface) { _, current in
+                if current == nil {
+                    searches.removeAll()
                 }
                 utilityCoordinator.acknowledgeDownloads(ifPresented: current)
             }
@@ -92,13 +82,12 @@ struct BrowserSidebar<Content: View>: View {
             availableSpaces: browser.availableSpaces,
             utilityPresentation: utilityPresentation,
             utilityActions: utilityCoordinator.actions,
-            utilitySearchText: $utilitySearchText,
-            utilityFilter: $utilityFilter,
+            utilitySearchText: Binding(
+                get: { searches[utilityPresentation.surface ?? .library, default: ""] },
+                set: { searches[utilityPresentation.surface ?? .library] = $0 }),
             chromeActions: chromeActions,
             selectSpace: selectSpace,
-            confirmClearHistory: confirmClearHistory(for:),
-            dismissUtilityOnBlankSpace: dismissUtilityOnBlankSpace,
-            toggleUtilitySwitcher: toggleUtilitySwitcher
+            dismissUtilityOnBlankSpace: dismissUtilityOnBlankSpace
         )
     }
 
@@ -106,25 +95,8 @@ struct BrowserSidebar<Content: View>: View {
         utilityCoordinator.selectedDownloads.map(\.id)
     }
 
-    private var newUtilityDownloads: [DownloadState] {
-        guard let profileID = browser.shownSpace?.profileID else { return [] }
-        return pageAccess.downloadCenter.unacknowledgedItems(for: profileID)
-    }
-
     private func dismissUtilityOnBlankSpace() {
-        utilityPresentation.handleInteraction(.sidebarBlankSpace)
-    }
-
-    private func toggleUtilitySwitcher() {
-        utilityPresentation.toggleSwitcher(
-            for: browser.shownSpace?.id,
-            hasNewDownloads: !newUtilityDownloads.isEmpty
-        )
-    }
-
-    private func confirmClearHistory(for space: SpaceModel) {
-        clearHistoryConfirmation =
-            BrowserSidebarClearHistoryConfirmation(for: space, in: browser, accessController: spaceAccess)
+        utilityPresentation.dismiss()
     }
 
     /// Moves the session to a Space, then decides what the page layer does

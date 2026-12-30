@@ -123,16 +123,13 @@ extension BrowserInteractionCapabilities {
         supportsTouch ? .touch : .compact
     }
 
-    /// How the Space switcher lays its Spaces out.
+    /// The geometry a sidebar widget's compact face draws itself with, and
+    /// when a widget's controls show.
     ///
-    /// Touch decides the arrangement rather than the styling, because the two
-    /// arrangements answer different questions. Segments a finger can hit stop
-    /// fitting side by side after a handful of Spaces, so a touch shell needs
-    /// a track that scrolls and centres the selection. A pointer shell keeps
-    /// every Space on screen at once and spends the room it saves on the
-    /// accessories that flank the strip.
-    var spaceSwitcherArrangement: BrowserSpaceSwitcherArrangement {
-        supportsTouch ? .scrollingSegments : .compactStrip
+    /// Touch decides this like it decides a row's trailing control: a control
+    /// that waits for the pointer is unreachable to a finger.
+    var widgetMetrics: BrowserSidebarWidgetMetrics {
+        supportsTouch ? .touch : .pointer
     }
 
     /// Whether a row anchors the surface that grows out of it with a

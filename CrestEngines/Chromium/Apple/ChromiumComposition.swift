@@ -18,10 +18,15 @@
         /// Chromium, the default engine, once the launch built the application.
         private(set) static var chromiumEngine: ChromiumEngine?
         private(set) static var runtime: ChromiumRuntime?
+        /// Chromium is being handed a quit that can no longer be called off,
+        /// so a question it asks first is answered without showing it.
+        private(set) static var isFinishingQuit = false
         private static var applicationDelegate: ChromiumApplicationDelegate?
         /// Where an earlier release listed the windows open at quit, before the
         /// core kept them.
         private static let legacyWindowListKey = "crest.chromium.windows.v1"
+        /// The isolated store this composition's review build keeps.
+        private static let reviewPersistenceID = "chromium-native-ui-review"
 
         // MARK: - Actions - Launch
 
@@ -46,18 +51,17 @@
             let shell = BrowserMacShell(engineHost: ChromiumShellHost(host: host))
             self.shell = shell
             // A recovery retry builds the engine and the application again.
-            shell.start {
+            shell.start(over: BrowserMacApplication.library(reviewPersistenceID: reviewPersistenceID)) { opened in
                 let chromium = ChromiumEngine(host: host, table: binding, fingerprint: fingerprint, pages: pages)
                 let application = try BrowserMacApplication(
-                    defaultEngine: chromium,
+                    opened: opened, defaultEngine: chromium,
                     // Site Controls is where a keyboard-triggered extension popup
                     // opens when the extension has no pinned tile to anchor to.
                     siteControlAnchor: BrowserSiteControlAnchor {
                         let anchor = BrowserExtensionPopupAnchorView()
                         anchor.site = .menu
                         return anchor
-                    },
-                    reviewPersistenceID: "chromium-native-ui-review")
+                    })
                 chromium.follow(application)
                 chromiumEngine = chromium
                 adoptLegacyWindowList(into: application)
@@ -84,15 +88,14 @@
             self.runtime = runtime
             let shell = BrowserMacShell(engineHost: ChromiumRuntimeShell())
             self.shell = shell
-            shell.start {
+            shell.start(over: BrowserMacApplication.library(reviewPersistenceID: reviewPersistenceID)) { opened in
                 let application = try BrowserMacApplication(
-                    defaultEngine: runtime,
+                    opened: opened, defaultEngine: runtime,
                     siteControlAnchor: BrowserSiteControlAnchor {
                         let anchor = BrowserExtensionPopupAnchorView()
                         anchor.site = .menu
                         return anchor
-                    },
-                    reviewPersistenceID: "chromium-native-ui-review")
+                    })
                 runtime.engine.follow(application)
                 chromiumEngine = runtime.engine
                 adoptLegacyWindowList(into: application)
@@ -132,8 +135,18 @@
             return shell.requestQuit { allowed in
                 guard allowed else { return }
                 engineHost.disposePages()
-                engineHost.completeQuit()
+                finishQuit()
             }
+        }
+
+        /// Hands Chromium the quit the shell finished, and nothing calls it
+        /// off from here: Chromium's pages and profiles are gone and it opens
+        /// no others, so a person who kept Crest open now would be left with
+        /// windows that show nothing. Crest asks about downloads before that.
+        static func finishQuit() {
+            isFinishingQuit = true
+            defer { isFinishingQuit = false }
+            engineHost?.completeQuit()
         }
 
         // MARK: - Actions - Extensions
@@ -156,6 +169,15 @@
         /// The browser window the person is using, which an extension's popup
         /// or page opens against when nothing names one.
         static var activeNativeWindow: NSWindow? { shell?.windows?.activeBrowserWindow }
+
+        /// The window whose menus of the core `window` opens: itself, or for a
+        /// Quick Window, which has no tabs a row could open a page among, the
+        /// browser window the person used last.
+        static func menuWindowID(of window: NSWindow?) -> UUID? {
+            guard let windows = shell?.windows else { return nil }
+            return window.flatMap { windows.pageRowWindowID(of: $0) }
+                ?? activeNativeWindow.flatMap { windows.browserWindowID(of: $0) }
+        }
 
         /// Opens an extension's page as a tab of `space` in `window`. Settings
         /// and extension options are core-owned tabs even when no web page is
@@ -233,11 +255,11 @@
         /// Chromium's own translate bubble asks for whole-page translation,
         /// which Crest's translation toolbar answers, as Translate Page does.
         static func translatePage() {
-            guard let shell, BrowserMacApplicationAction.translatePage.isEnabled(in: shell) else {
+            guard let shell, shell.reading(of: .translatePage)?.canChoose == true else {
                 showNativeNotice(String(localized: "This page can’t be translated."), icon: "globe")
                 return
             }
-            BrowserMacApplicationAction.translatePage.perform(in: shell)
+            shell.choose(.translatePage)
         }
 
         static func translateText(_ text: String) {

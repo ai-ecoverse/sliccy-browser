@@ -1,6 +1,7 @@
 <script lang="ts">
     import { DefaultBrowserLabel } from "@crest/contracts";
 
+    import { CommandTooltip } from "../keys/CommandTooltip.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { Button, Row } from "./controls";
     import { DefaultBrowserCheck } from "./DefaultBrowserCheck.svelte";
@@ -32,11 +33,11 @@
         <button
             type="button"
             class="settings-icon-button"
-            title={DefaultBrowserLabel.checkAgain.text}
             aria-label={DefaultBrowserLabel.checkAgain.text}
             data-testid={DefaultBrowserCheck.checkAgainIdentifier}
             disabled={check.isChecking}
             onclick={() => void check.refresh()}
+            {@attach CommandTooltip.of(() => ({ title: DefaultBrowserLabel.checkAgain.text }))}
         >
             <SymbolIcon name="arrow.clockwise" size={13} />
         </button>

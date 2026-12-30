@@ -1,7 +1,7 @@
 import { untrack } from "svelte";
 
-import { DesignLayout, DesignMotion, TabPlacement, type TabState } from "@crest/contracts";
-import { layout, motion } from "@crest/design";
+import { CarryShape, DesignLayout, DesignMotion, type TabState } from "@crest/contracts";
+import { motion } from "@crest/design";
 
 import { SpringAnimation } from "../../animation/SpringAnimation";
 import { Timed } from "../../animation/Timed";
@@ -24,34 +24,38 @@ export class LiftPreviewModel {
 
     private readonly source: LiftPreviewSource;
 
-    public readonly card = $derived.by(() => !!this.source.lift.aim?.split);
-    public readonly tile = $derived.by(
-        () =>
-            !!this.source.tab &&
-            !this.card &&
-            (this.source.lift.aim ? this.source.lift.aim.gap?.section : this.source.tab.placement) ===
-                TabPlacement.pinned,
-    );
-    private readonly pinSize = $derived.by(() => {
-        const { lift, drag, tab } = this.source;
-        const gap = lift.aim?.gap;
-        if (gap?.section.isGrid && drag.pinSize) return drag.pinSize;
-        return tab?.placement === TabPlacement.pinned
-            ? lift
-            : { width: DesignLayout.sidebarLiftTileSize, height: DesignLayout.sidebarLiftTileSize };
+    /** What the core says the tab becomes over what it aims at, or how it stood before the first answer. */
+    private readonly shape = $derived.by(() => {
+        const { lift, tab } = this.source;
+        if (!tab) return CarryShape.Row;
+        return lift.state?.shape ?? (tab.placement.isGrid ? CarryShape.Tile : CarryShape.Row);
     });
-    public readonly width = $derived.by(() =>
-        this.card ? DesignLayout.sidebarLiftCardWidth : this.tile ? this.pinSize.width : this.source.lift.width,
-    );
-    public readonly height = $derived.by(() =>
-        this.card
-            ? DesignLayout.sidebarLiftCardHeight
-            : this.tile
-              ? this.pinSize.height
-              : !this.tile && this.source.tab?.placement === TabPlacement.pinned
-                ? layout.sidebarRowHeight
-                : this.source.lift.height,
-    );
+    public readonly card = $derived(this.shape === CarryShape.Card);
+    public readonly tile = $derived(this.shape === CarryShape.Tile);
+    public readonly favicon = $derived(this.shape === CarryShape.Favicon);
+    /** What is said beside the preview: why the drop is refused, or what it makes of the tab it is over. */
+    public readonly note = $derived.by(() => {
+        const { state, refusal } = this.source.lift;
+        return refusal ?? state?.tabDrop?.parts[state.tabDrop.lit]?.label.text;
+    });
+    /** What it may make with a tab whose row is too narrow to show it, which stands beside that row. */
+    public readonly floated = $derived.by(() => {
+        const { state, refusal } = this.source.lift;
+        return state?.tabDrop?.floating && !refusal ? state.tabDrop : null;
+    });
+    private readonly size = $derived.by((): Pick<DOMRectReadOnly, "width" | "height"> => {
+        const { lift, drag, tab } = this.source;
+        const { sidebarLiftCardWidth, sidebarLiftCardHeight, sidebarLiftFaviconSize, sidebarLiftTileSize } =
+            DesignLayout;
+        const wasTile = tab?.placement.isGrid === true;
+        if (this.card) return { width: sidebarLiftCardWidth, height: sidebarLiftCardHeight };
+        if (this.favicon) return { width: sidebarLiftFaviconSize, height: sidebarLiftFaviconSize };
+        if (!this.tile) return wasTile ? { width: lift.width, height: DesignLayout.sidebarRowHeight.points } : lift;
+        if (lift.gap?.section.isGrid && drag.pinSize) return drag.pinSize;
+        return wasTile ? lift : { width: sidebarLiftTileSize, height: sidebarLiftTileSize };
+    });
+    public readonly width = $derived(this.size.width);
+    public readonly height = $derived(this.size.height);
     public readonly iconSize = $derived(this.card ? 32 : SidebarLayout.rowIconSize);
     public readonly pointer = $derived.by(() => `${this.source.lift.pointer.x}px ${this.source.lift.pointer.y}px`);
 

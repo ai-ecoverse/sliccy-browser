@@ -3,13 +3,18 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+using static CrestCore.Tests.SyncFixtures;
+
 namespace CrestCore.Tests;
 
 /// What iCloud sync does next on this device: how a start checks the
 /// entitlement, the account, the seed and a waiting account decision, when an
 /// account change waits for the person and what their choice applies, when a
 /// sync or a pull counts as a success, and when a failed launch is retried.
-public sealed partial class BrowserContractsTests {
+public sealed class CloudSyncControlTests {
     /// A core with iCloud sync configured and on, its transport state opened.
     private static CrestApp SyncingApp(bool awaitsAccountDecision = false, bool canReachCloud = true) {
         var app = new CrestApp();
@@ -191,4 +196,66 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal([CloudSyncStepKind.DiscardStartedTransport], Kinds(Advance(starting, new CloudTransportStarted(start)).Steps));
     }
 
+    /// A sync asked for while one runs, as a window going to the background
+    /// asks once its edits are staged, follows the running one when records
+    /// still wait to upload then, since that one may have sent before them.
+    /// It follows once however often it was asked, and not at all once
+    /// nothing waits.
+    [Fact]
+    public void ASyncAskedForWhileOneRunsFollowsItWhileRecordsWaitToUpload() {
+        using var directory = new StorageDirectory();
+        using var stored = StoredSyncing(directory, SavedSession().Document);
+        var app = stored.App;
+        app.Send(new OpenCloudTransport(TransportSchema, Legacy: null));
+        app.Send(new ConfigureCloudSync(CanReachCloud: true));
+        long start = StartTransport(app);
+        Assert.NotEmpty(app.Query(new PendingUploads()).Records);
+
+        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new RequestCloudSync()).Steps));
+        Assert.Empty(Advance(app, new RequestCloudSync()).Steps);
+        Assert.Empty(Advance(app, new RequestCloudSync()).Steps);
+        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new CloudTransportSynced(start, LocalChangesUnsaved: false)).Steps));
+        Assert.Empty(Advance(app, new CloudTransportSynced(start, LocalChangesUnsaved: false)).Steps);
+
+        var journal = new JournalUnderTest(stored.Sync.Snapshot);
+        app.Send(new AcknowledgeUploads([.. journal.Pending.Select(name => new UploadedRecord(Reference(name), SyncVersionOf(journal.Version(name))))]));
+        Assert.Empty(app.Query(new PendingUploads()).Records);
+        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new RequestCloudSync()).Steps));
+        Assert.Empty(Advance(app, new RequestCloudSync()).Steps);
+        var (status, steps) = Advance(app, new CloudTransportSynced(start, LocalChangesUnsaved: false));
+        Assert.Empty(steps);
+        Assert.Equal(CloudSyncPhase.Ready, status.Phase);
+    }
+
+    /// A sync asked for while one runs waits for the next one once the running
+    /// one fails, or once the transport reports a failure while it runs, so the
+    /// failure shows and nothing retries at once what failed.
+    [Fact]
+    public void ASyncAskedForWhileOneRunsWaitsForTheNextOnceThatOneFails() {
+        using var directory = new StorageDirectory();
+        using var stored = StoredSyncing(directory, SavedSession().Document);
+        var app = stored.App;
+        app.Send(new OpenCloudTransport(TransportSchema, Legacy: null));
+        app.Send(new ConfigureCloudSync(CanReachCloud: true));
+        long start = StartTransport(app);
+        Assert.NotEmpty(app.Query(new PendingUploads()).Records);
+
+        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new RequestCloudSync()).Steps));
+        Assert.Empty(Advance(app, new RequestCloudSync()).Steps);
+        var (failed, after) = Advance(app, new CloudStepFailed(start, CloudSyncStepKind.SyncTransport, "The connection was lost.", null));
+        Assert.Empty(after);
+        Assert.Equal(CloudSyncPhase.Failed, failed.Phase);
+
+        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new RequestCloudSync()).Steps));
+        Assert.Empty(Advance(app, new RequestCloudSync()).Steps);
+        Advance(app, new CloudTransportReported(start, CloudTransportReport.Failed, "The connection was lost.", 0, false));
+        Assert.Empty(Advance(app, new CloudTransportSynced(start, LocalChangesUnsaved: false)).Steps);
+
+        Assert.Equal([CloudSyncStepKind.SyncTransport], Kinds(Advance(app, new RequestCloudSync()).Steps));
+        Assert.Empty(Advance(app, new RequestCloudSync()).Steps);
+        var (unsaved, steps) = Advance(app, new CloudTransportSynced(start, LocalChangesUnsaved: true));
+        Assert.Empty(steps);
+        Assert.Equal((CloudSyncPhase.Failed, CloudSyncProblem.LocalChangesUnsaved), (unsaved.Phase, unsaved.Problem));
+        Assert.NotEmpty(app.Query(new PendingUploads()).Records);
+    }
 }

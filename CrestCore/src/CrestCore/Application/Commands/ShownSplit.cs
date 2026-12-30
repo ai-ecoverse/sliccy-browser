@@ -27,10 +27,10 @@ internal sealed class ShownSplit {
 
     #region Actions - Lookup
 
-    /// The split holding the shown tab in `run`, or null when the shown tab is
+    /// The split holding the shown tab at `place`, or null when the shown tab is
     /// not part of a multi-card split.
-    internal static ShownSplit? Of(CommandExecution run) {
-        if (run.ShownSpace is not { } space || run.ShownTab is not { } tab) return null;
+    internal static ShownSplit? Of(CommandPlace place) {
+        if (place.ShownSpace is not { } space || place.ShownTab is not { } tab) return null;
         foreach (var list in space.Sidebar.Lists) {
             foreach (var row in list.Rows) {
                 if (!row.Kind.GroupsTabs) continue;
@@ -46,17 +46,17 @@ internal sealed class ShownSplit {
     #region Actions - Split Cards
 
     /// Moves focus one card in `direction`, wrapping at both ends of the split.
-    internal void Focus(AdjacentDirection direction, CommandExecution run) {
-        if (run.Window is not { } window) return;
-        run.CommitWindow(new ShowTab(window.Id, spaceId, cards[direction.From(focusedIndex, cards.Count)]));
+    internal void Focus(AdjacentDirection direction, CommandTurn turn) {
+        if (turn.Place.Window is not { } window) return;
+        turn.Commit(new ShowTab(window.Id, spaceId, cards[direction.From(focusedIndex, cards.Count)]));
     }
 
     /// Slides the focused card by `offset` slots along the split when a slot
     /// exists there.
-    internal void Move(int offset, CommandExecution run) {
-        if (run.Workspace is not { } workspace) return;
+    internal void Move(int offset, CommandTurn turn) {
+        if (turn.Place.Workspace is not { } workspace) return;
         if (!InterfaceLayoutDirection.CanStep(focusedIndex, cards.Count, offset)) return;
-        run.TryCommit(new StepSplitMember(workspace.WorkspaceId, spaceId, focusedTabId, offset));
+        turn.TryCommit(new StepSplitMember(workspace.WorkspaceId, spaceId, focusedTabId, offset), announces: false);
     }
 
     private static int IndexOf(IReadOnlyList<Guid> members, Guid tabId) {

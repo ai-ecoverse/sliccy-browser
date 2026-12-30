@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "tab-peek-indicator",
+      "category": "new",
+      "message": "A tab with an open Peek shows the icon of the site you're peeking at, which pops up in front of the tab's own icon and moves with the Peek. Click it to go back to the Peek. Thanks to HC (@hcbille)."
+    }
+  ]
+}

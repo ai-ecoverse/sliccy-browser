@@ -183,12 +183,24 @@ extension BrowserMacAgents {
 
     /// A request as get_network_request shows it, its credentials hidden and,
     /// as in the listing, what the engine doesn't know left out.
-    private struct RequestDetail: Encodable {
-        /// Headers whose values carry the person's sign-ins, which an agent
-        /// never reads.
-        private static let privateHeaders: Set<String> = [
-            "cookie", "set-cookie", "authorization", "proxy-authorization", "x-csrf-token", "x-xsrf-token",
-            "x-api-key",
+    struct RequestDetail: Encodable {
+        /// The standard headers an agent may read. Sites name their sign-in
+        /// headers their own way, as in `X-Auth-Token`, so every other header
+        /// is hidden.
+        private static let shownHeaders: Set<String> = [
+            "accept", "accept-encoding", "accept-language", "accept-ranges", "access-control-allow-credentials",
+            "access-control-allow-headers", "access-control-allow-methods", "access-control-allow-origin",
+            "access-control-expose-headers", "access-control-max-age", "access-control-request-headers",
+            "access-control-request-method", "age", "alt-svc", "cache-control", "connection",
+            "content-disposition", "content-encoding", "content-language", "content-length", "content-range",
+            "content-security-policy", "content-type", "cross-origin-embedder-policy",
+            "cross-origin-opener-policy", "cross-origin-resource-policy", "date", "etag", "expires", "host",
+            "if-modified-since", "if-none-match", "keep-alive", "last-modified", "link", "location", "origin",
+            "permissions-policy", "pragma", "range", "referer", "referrer-policy", "retry-after",
+            "sec-ch-ua", "sec-ch-ua-mobile", "sec-ch-ua-platform", "sec-fetch-dest", "sec-fetch-mode",
+            "sec-fetch-site", "sec-fetch-user", "server", "server-timing", "strict-transport-security",
+            "timing-allow-origin", "transfer-encoding", "upgrade-insecure-requests", "user-agent", "vary",
+            "via", "x-content-type-options", "x-frame-options",
         ]
 
         let id: Int64
@@ -222,8 +234,13 @@ extension BrowserMacAgents {
         /// out; nil when the engine reported none.
         private static func shown(_ headers: [PageHeader]) -> [String: String]? {
             guard !headers.isEmpty else { return nil }
-            let shown = headers.map {
-                ($0.name, privateHeaders.contains($0.name.lowercased()) ? "(hidden by Crest)" : $0.value)
+            let shown = headers.map { header -> (String, String) in
+                let name = header.name.lowercased()
+                guard shownHeaders.contains(name) else { return (header.name, "(hidden by Crest)") }
+                // A fragment is never sent with a request, so it is the one part of a
+                // redirect the request's own address does not show, as an OAuth token.
+                guard name == "location" else { return (header.name, header.value) }
+                return (header.name, String(header.value.prefix { $0 != "#" }))
             }
             return Dictionary(shown, uniquingKeysWith: { first, _ in first })
         }
@@ -498,29 +515,21 @@ extension BrowserMacAgents {
     /// document: one that was just loaded for the agent, or is still on its
     /// way, settles first, for up to `settleTimeout`. Just after the agent's
     /// input, a load the input starts is waited for too.
-    private func settledPage(for tabID: UUID, _ call: BrowserAgentCall) async throws(BrowserAgentFailure) -> BrowserPage
-    {
+    func settledPage(for tabID: UUID, _ call: BrowserAgentCall) async throws(BrowserAgentFailure) -> BrowserPage {
         let page = try page(for: tabID, call)
         if let input = call.link.lastInput.removeValue(forKey: tabID) {
             while !page.live.isLoading, page.live.pendingURL == nil, ContinuousClock.now < input + Self.loadGrace {
                 try? await Task.sleep(for: .milliseconds(50))
             }
         }
-        let deadline = ContinuousClock.now + Self.settleTimeout
-        while page.committedNavigationCount == 0 || page.live.isLoading || page.live.pendingURL != nil,
-            ContinuousClock.now < deadline
-        {
-            try? await Task.sleep(for: .milliseconds(100))
-        }
+        await settle(page)
         // The page renders for the agent from now on, at the size of the window
         // over its Space, once its engine made it; a page still being made is
         // asked again on the agent's next call.
         // A load may have left the web for a page agents can't use.
         guard Self.showsWebPage(page.live.url) else { throw .notWebPage }
         if call.link.heldPages[tabID] != page.enginePage.id {
-            let size =
-                frontWindow(over: try claim(tabID, call).0)?.pages.presentationWindow?.contentLayoutRect.size
-                ?? CGSize(width: 1280, height: 800)
+            let size = application.renderingSize(over: try claim(tabID, call).0)
             if page.enginePage.holdRendering(true, size: size) {
                 call.link.heldPages[tabID] = page.enginePage.id
                 // A page that took a size lays out again before it is read.
@@ -530,10 +539,21 @@ extension BrowserMacAgents {
         return page
     }
 
+    /// Returns once `page` shows a document and loads nothing more, or after
+    /// `settleTimeout`.
+    func settle(_ page: BrowserPage) async {
+        let deadline = ContinuousClock.now + Self.settleTimeout
+        while page.committedNavigationCount == 0 || page.live.isLoading || page.live.pendingURL != nil,
+            ContinuousClock.now < deadline
+        {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
     /// Whether `address` shows a web page, or a blank one or none yet, which
     /// an agent may use, rather than one of the browser's own, an extension's
     /// or a file.
-    private static func showsWebPage(_ address: String?) -> Bool {
+    static func showsWebPage(_ address: String?) -> Bool {
         guard let address else { return true }
         guard address != "about:blank" else { return true }
         return URL(string: address)?.webScheme != nil

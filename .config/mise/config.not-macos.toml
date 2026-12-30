@@ -1,0 +1,18 @@
+[task_config]
+excludes = [
+  ".config/mise/tasks/validate/_default.sh",
+  ".config/mise/tasks/audit/periphery.sh",
+  ".config/mise/tasks/build/experiment.sh",
+  ".config/mise/tasks/build/ios-experiment.sh",
+  ".config/mise/tasks/install/local-release.sh",
+  ".config/mise/tasks/build/apple-core.py",
+  ".config/mise/tasks/desktop/compare.py",
+  ".config/mise/tasks/desktop/parity.swift",
+  ".config/mise/tasks/engine/fork.py",
+  ".config/mise/tasks/engine/hosted.py",
+  ".config/mise/tasks/engine/install-runner.py",
+  ".config/mise/tasks/package/apple-core.py",
+  ".config/mise/tasks/package/chromium-host.py",
+  ".config/mise/tasks/release/recover-macos-installer.py",
+  ".config/mise/tasks/release/resolve-release-entitlements.py",
+]

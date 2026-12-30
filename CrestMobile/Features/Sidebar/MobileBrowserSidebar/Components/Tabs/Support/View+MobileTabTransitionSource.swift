@@ -7,15 +7,22 @@ extension View {
     /// decide — `BrowserInteractionCapabilities.usesMatchedGeometryPromotionDestination`
     /// — and this seam supplying it too is what gave one identity two anchors on
     /// the placements that have no native zoom.
+    ///
+    /// The zoom moves a picture cut to the source's bounds, so what a row draws
+    /// past its own, such as a selected tab's glow, has its room in `outset`.
+    /// The row keeps its place.
     @ViewBuilder
     func mobileTabTransitionSource(
         id: String,
         in namespace: Namespace.ID?,
         usesNativeNavigationTransition: Bool,
-        isEnabled: Bool
+        isEnabled: Bool,
+        outset: CGFloat = 0
     ) -> some View {
         if let namespace, isEnabled, usesNativeNavigationTransition {
-            matchedTransitionSource(id: id, in: namespace)
+            padding(outset)
+                .matchedTransitionSource(id: id, in: namespace)
+                .padding(-outset)
         } else {
             self
         }

@@ -131,6 +131,10 @@ struct BrowserCredentialPromptMetrics: Equatable, Sendable {
     /// A band says so up front; a panel under the field says it on each row.
     let showsSuggestionHeader: Bool
 
+    /// Whether a fill popup's foot has a close button. A pointer shell's popup
+    /// has no header to carry one, and covers what is under the field.
+    let showsFooterClose: Bool
+
     /// Whether the popup shows the keys that move and take its selection,
     /// which only a shell with a keyboard at hand has.
     let showsKeyHints: Bool
@@ -143,14 +147,6 @@ struct BrowserCredentialPromptMetrics: Equatable, Sendable {
     /// target; a pointer needs a control the size of the rest of the chrome,
     /// and a 44pt one only pushes the title row apart.
     let closeControlSize: CGFloat
-
-    /// The least width a prompt's own action claims, or `nil` where the action
-    /// is already given the whole prompt to fill.
-    let actionMinimumWidth: CGFloat?
-
-    /// The most width a prompt's own action may claim. A touch shell spends the
-    /// whole band on it; a pointer shell leaves it the width of its label.
-    let actionMaximumWidth: CGFloat?
 
     /// The width the save prompt claims. It carries a title, a destination, and
     /// two actions, so it is given more room than a fill prompt.
@@ -190,11 +186,10 @@ struct BrowserCredentialPromptMetrics: Equatable, Sendable {
         suggestionRowHighlightBleed: 6,
         suggestionRowShowsAccountDetail: true,
         showsSuggestionHeader: false,
+        showsFooterClose: true,
         showsKeyHints: true,
         saveActionNamesSpace: false,
         closeControlSize: CrestLayout.pointerHitTarget,
-        actionMinimumWidth: 44,
-        actionMaximumWidth: nil,
         savePromptWidth: .bounded(400),
         saveActionPlacement: .besideTitle,
         saveBusyIndicatorSize: nil,
@@ -221,11 +216,10 @@ struct BrowserCredentialPromptMetrics: Equatable, Sendable {
         suggestionRowHighlightBleed: 0,
         suggestionRowShowsAccountDetail: false,
         showsSuggestionHeader: true,
+        showsFooterClose: false,
         showsKeyHints: false,
         saveActionNamesSpace: true,
         closeControlSize: CrestLayout.touchHitTarget,
-        actionMinimumWidth: nil,
-        actionMaximumWidth: .infinity,
         savePromptWidth: .flexible,
         saveActionPlacement: .belowContent,
         saveBusyIndicatorSize: CrestLayout.touchHitTarget,
@@ -252,11 +246,10 @@ struct BrowserCredentialPromptMetrics: Equatable, Sendable {
         suggestionRowHighlightBleed: 6,
         suggestionRowShowsAccountDetail: true,
         showsSuggestionHeader: false,
+        showsFooterClose: false,
         showsKeyHints: false,
         saveActionNamesSpace: false,
         closeControlSize: CrestLayout.touchHitTarget,
-        actionMinimumWidth: 44,
-        actionMaximumWidth: nil,
         savePromptWidth: .bounded(400),
         saveActionPlacement: .besideTitle,
         saveBusyIndicatorSize: nil,
@@ -302,9 +295,6 @@ struct BrowserCredentialPromptMetrics: Equatable, Sendable {
     static let headerIdentityCornerRadius = CrestRadius.compact
     static let headerIdentityTintOpacity = 0.14
 
-    /// The account glyph a suggestion row is filed under.
-    static let suggestionRowIconSize: CGFloat = 17
-
     /// The gap between an account's name and the login beneath it.
     static let suggestionRowTextSpacing: CGFloat = 1
 
@@ -313,10 +303,6 @@ struct BrowserCredentialPromptMetrics: Equatable, Sendable {
 
     /// The save prompt's ⋯ menu button.
     static let saveMoreMenuSize: CGFloat = 24
-
-    /// The gap the strong-password prompt keeps instead, its explanation
-    /// needing more room from its neighbours than a list of accounts does.
-    static let strongPasswordContentSpacing: CGFloat = 10
 
     /// The gap the save prompt keeps between its title, its destination, its
     /// warnings, and its actions.
@@ -343,9 +329,6 @@ struct BrowserCredentialPromptMetrics: Equatable, Sendable {
 
     /// The Space crest drawn on the destination line.
     static let destinationIconSize: CGFloat = 16
-
-    /// The frame a prompt's own controls claim.
-    static let controlHitTarget: CGFloat = 44
 
     static let suggestionRowSpacing: CGFloat = 10
 

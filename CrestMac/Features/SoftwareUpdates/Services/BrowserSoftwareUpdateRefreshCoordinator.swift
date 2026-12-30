@@ -4,7 +4,6 @@ import Sparkle
 @MainActor
 protocol BrowserSoftwareUpdateChecking: AnyObject {
     var automaticallyChecksForUpdates: Bool { get set }
-    var automaticallyDownloadsUpdates: Bool { get set }
     var sessionInProgress: Bool { get }
     var canCheckForUpdates: Bool { get }
     var lastUpdateCheckDate: Date? { get }

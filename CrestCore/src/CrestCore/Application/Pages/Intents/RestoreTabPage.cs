@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record RestoreTabPage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid TabId, Guid WindowId) : PageIntent {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, PageTurn turn) {
+    internal override void Apply(Pages pages, CoreTurn turn) {
         if (pages.PageForTab(WorkspaceId, WindowId, TabId) is not null || pages.AwaitsPromotedPage(WorkspaceId, WindowId, TabId))
             return;
         new OpenPage(PageId, WorkspaceId, SpaceId, TabId, WindowId).Apply(pages, turn);

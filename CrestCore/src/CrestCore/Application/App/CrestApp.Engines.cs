@@ -48,7 +48,7 @@ public sealed partial class CrestApp {
             PublishEngines(Announce);
             if (device.Platform.Prompts.RefusesStrandedPagePrompts) {
                 var changes = new ChangeFeed();
-                prompts.Prune(changes, Issue);
+                prompts.Prune(new CoreTurn(this, changes));
                 foreach (var change in changes.Published) Announce(change);
             }
         }
@@ -59,6 +59,16 @@ public sealed partial class CrestApp {
     /// The caller holds the lock.
     internal EngineRoster RegisteredEngines() => engines.Roster(pages.HostingEngines);
 
+    /// The commands a layout may hold a button for on this device, in the
+    /// order people read them: those the platform supports and whose whole
+    /// feature the engines offer, and where a person arranges the window by
+    /// touch, those its editor has a piece for. The caller holds the lock.
+    internal IEnumerable<BrowserCommand> OfferedButtons() {
+        var offered = RegisteredEngines().Offered;
+        return BrowserCommand.All.Where(command => command.Button is not null && (command.IsOffered(device, offered.Contains)
+            || (device.Platform.ArrangesByTouch && TouchLayoutPiece.All.Any(piece => piece.Command == command))));
+    }
+
     /// Hands `publish` the engines when they changed since the core last
     /// published them: one registered or went away, or what they offer
     /// changed because a page opened on an engine no page used or an engine's
@@ -67,10 +77,10 @@ public sealed partial class CrestApp {
     internal void PublishEngines(Action<Change> publish) {
         var current = RegisteredEngines();
         if (current.SameAs(publishedEngines)) return;
-        var before = Engines.OfferedCommands(publishedEngines, device.Platform);
+        var before = Engines.OfferedCommands(publishedEngines, device);
         publishedEngines = current;
         publish(new EnginesChanged(current));
-        if (device.ShortcutsAfter(before, Engines.OfferedCommands(current, device.Platform)) is { } changed) publish(changed);
+        if (device.ShortcutsAfter(before, Engines.OfferedCommands(current, device)) is { } changed) publish(changed);
     }
 
     /// Applies what an engine saw happen to one of its pages. A report is
@@ -82,14 +92,7 @@ public sealed partial class CrestApp {
     public void Report(Engine engine, EngineEvent report) {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(report);
-        lock (gate) {
-            var changes = new ChangeFeed();
-            report.Route(this, engine, changes);
-            foreach (var change in changes.Published) Announce(change);
-        }
-        WakeIfOwed();
-        WakeForRequestedTurn();
-        Deliver();
+        Commit(turn => report.Run(turn, engine));
     }
 
     /// A report that moved a page to another engine, or offered one that may
@@ -98,13 +101,15 @@ public sealed partial class CrestApp {
     /// that went had asked no longer waits, and an extension review whose
     /// store listing's page went before the person consented ends. The caller
     /// holds the lock.
-    internal void AfterPageReport(ChangeFeed changes) {
-        pages.PruneQuickWindowHandoffs(new PageTurn(changes, Issue, closePreparations));
-        pages.ReconcileGroups(Issue);
+    internal void AfterPageReport(CoreTurn turn) {
+        var changes = turn.Changes;
+        pages.PruneQuickWindowHandoffs(turn);
+        pages.Reopening.Continue(turn);
+        pages.ReconcileGroups(turn);
         PublishEngines(changes.Publish);
-        prompts.Prune(changes, Issue);
-        closePreparations.Prune(changes, Issue);
-        extensions.PruneReviews(changes, Issue);
+        prompts.Prune(turn);
+        closePreparations.Prune(turn);
+        extensions.PruneReviews(turn);
     }
 
     /// Answers what an engine asks about one of its pages while the engine

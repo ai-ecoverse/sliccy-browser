@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record CloseWindow(Guid WindowId) : WindowIntent {
     #region Actions - Device
 
-    internal override void Apply(Device device, DeviceTurn turn) {
+    internal override void Apply(Device device, CoreTurn turn) {
         lock (device.Gate) {
             if (!device.OpenWindows.Remove(WindowId)) return;
             device.PublishedWindows.Remove(WindowId);

@@ -1,0 +1,35 @@
+{
+  "entries": [
+    {
+      "id": "external-app-links-in-quick-windows",
+      "category": "fixed",
+      "message": "Links on Chromium pages that open another app work in Quick Windows again, asking first unless you allowed the site, instead of doing nothing.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "external-app-links-carrying-web-addresses",
+      "category": "fixed",
+      "message": "Chromium pages can open apps whose links carry a whole web address, as some sites’ Open in app buttons do, instead of doing nothing.",
+      "platforms": [
+        "mac",
+        "windows",
+        "linux"
+      ]
+    },
+    {
+      "id": "external-app-links-from-new-windows",
+      "category": "fixed",
+      "message": "On Chromium, an Open in app button in a tab that opens its link in a new window now asks to open the app, or opens it as you chose for the site, instead of leaving a blank tab.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "external-app-links-follow-site-controls",
+      "category": "fixed",
+      "message": "A site set to Block for External Apps in Site Controls now stays blocked, even for apps you allowed it to open before, and Site Controls names the apps a site may open without asking or may never open."
+    }
+  ]
+}

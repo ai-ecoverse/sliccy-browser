@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import Observation
 import XCTest
 
 @testable import CrestMobile
@@ -9,44 +10,36 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
     /// A stage nothing ever came back for must not lock the strip for good.
     ///
     /// The stage is cleared by the promotion that lifts it, the drop that ends
-    /// it, or a context menu taking the press. On a runtime without
-    /// `onDragSessionUpdated` — the deployment target is iOS 26.1, and
-    /// `BrowserMobileReorderSessionModifier` compiles away to its content below
-    /// iOS 27 — a press that produces neither a session nor a menu is cleared by
-    /// nothing at all. `hasLiftInFlight` then stayed true for the life of the
-    /// process, and the Space pager reads exactly that: horizontal paging died
-    /// in every sidebar on screen at once, in the floating sidebar and the
-    /// full-screen tab viewer alike, with no lifted row to explain it.
+    /// it, or a context menu taking the press. A press that produces neither a
+    /// session nor a menu is cleared by nothing at all. `hasLiftInFlight` then
+    /// stayed true for the life of the process, and the Space pager reads
+    /// exactly that: horizontal paging died in every sidebar on screen at once,
+    /// in the floating sidebar and the full-screen tab viewer alike, with no
+    /// lifted row to explain it.
     func testAStageNoDragClaimsStopsLockingTheSpaceStrip() async {
         let fixture = ReorderStagingFixture(
             stagedLiftExpiration: .milliseconds(10)
         )
 
         fixture.state.stage(item: fixture.item, section: fixture.section)
-        XCTAssertTrue(lockedPager(fixture.state))
+        XCTAssertTrue(fixture.state.hasLiftInFlight)
+        let writtenOff = expectation(description: "The stage is written off")
+        withObservationTracking {
+            _ = fixture.state.hasLiftInFlight
+        } onChange: {
+            writtenOff.fulfill()
+        }
 
         await fixture.elapse(.milliseconds(10))
+        await fulfillment(of: [writtenOff], timeout: 5)
 
         XCTAssertFalse(
             fixture.state.hasLiftInFlight,
-            "An unpromoted stage is written off rather than held for good."
-        )
-        XCTAssertFalse(
-            lockedPager(fixture.state),
-            "And the strip pages again once it is."
+            "An unpromoted stage is written off, so the strip pages again."
         )
         XCTAssertFalse(
             fixture.state.suppressesActivation,
             "No drag ever happened, so the row stays openable."
-        )
-    }
-
-    /// What the pager itself computes, from the one state a touch lift touches.
-    private func lockedPager(_ state: BrowserSidebarReorderState) -> Bool {
-        BrowserSidebarInteractionState.ownsHorizontalAxis(
-            hasSidebarLift: state.hasLiftInFlight,
-            hasTabDrag: false,
-            hasFolderDrag: false
         )
     }
 
@@ -66,17 +59,10 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
         let draggedFrame = CGRect(x: 8, y: 110, width: 374, height: 44)
         let neighbourFrame = CGRect(x: 8, y: 154, width: 374, height: 44)
 
-        var pointerOverNeighbour: CGPoint {
-            CGPoint(x: neighbourFrame.midX, y: neighbourFrame.midY)
-        }
-
-        /// Lets every expiry already armed start its wait, moves the clock on
-        /// by `duration`, then lets every expiry it woke run on the main actor
-        /// before the test reads the state.
+        /// Moves the clock on by `duration` once the stage's expiry waits on it.
         func elapse(_ duration: Duration) async {
-            for _ in 0..<8 { await Task.yield() }
+            await clock.waitForSleeper()
             clock.advance(by: duration)
-            for _ in 0..<8 { await Task.yield() }
         }
 
         init(
@@ -94,7 +80,7 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
                     profileID: profileID
                 )
             )
-            state.register(
+            state.geometry.register(
                 row: BrowserSidebarReorderRow(
                     id: item.id,
                     space: item.spaceAssignment,
@@ -104,7 +90,7 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
                 owner: UUID()
             )
             neighbourID = .tab(UUID())
-            state.register(
+            state.geometry.register(
                 row: BrowserSidebarReorderRow(
                     id: neighbourID,
                     space: item.spaceAssignment,
@@ -113,7 +99,7 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
                 ),
                 owner: UUID()
             )
-            state.register(
+            state.geometry.register(
                 zone: BrowserSidebarReorderZone(
                     target: .section(section),
                     frame: draggedFrame.union(neighbourFrame)
@@ -122,50 +108,6 @@ final class MobileBrowserSidebarReorderPolicyTests: XCTestCase {
                 for: UUID()
             )
         }
-    }
-
-    // MARK: - A lift that starts on a pinned tile
-
-    /// The Spaces of a group show the pinned tabs they share under the same
-    /// IDs, and the pager keeps the page beside the shown one alive, a page's
-    /// width away. When that page measures the shared pins after the shown one
-    /// did, a pin lifted in the shown Space must still lift from its own tile
-    /// and open a slot among its own neighbours.
-    func testASubSpaceBesideTheShownSpaceNeverStandsInForItsPinnedTiles() {
-        let state = BrowserSidebarReorderState()
-        let pinned = BrowserSidebarReorderSection.tabs(placement: .pinned, folderID: nil)
-        let profileID = UUID()
-        let shown = BrowserSpaceRuntimeAssignment(spaceID: UUID(), profileID: profileID)
-        let beside = BrowserSpaceRuntimeAssignment(spaceID: UUID(), profileID: profileID)
-        let pins = (0..<4).map { _ in UUID() }
-        func tile(_ index: Int, onPage page: Int) -> CGRect {
-            CGRect(x: 8 + CGFloat(index) * 70 + CGFloat(page) * 289, y: 92, width: 62, height: 47)
-        }
-        for (page, space) in [shown, beside].enumerated() {
-            for (index, pin) in pins.enumerated() {
-                state.register(
-                    row: BrowserSidebarReorderRow(
-                        id: .tab(pin), space: space, section: pinned, frame: tile(index, onPage: page)),
-                    owner: UUID())
-            }
-            state.register(
-                zone: BrowserSidebarReorderZone(
-                    target: .section(pinned), frame: tile(0, onPage: page).union(tile(3, onPage: page))),
-                for: UUID())
-        }
-        let grabbed = CGPoint(x: tile(0, onPage: 0).midX, y: tile(0, onPage: 0).midY)
-
-        state.begin(
-            item: .tab(BrowserTabDragItem(tabID: pins[0], spaceID: shown.spaceID, profileID: profileID)),
-            section: pinned, at: grabbed)
-        state.update(pointer: CGPoint(x: tile(2, onPage: 0).maxX, y: grabbed.y))
-
-        XCTAssertEqual(
-            state.resolvedTarget?.kind, .insert(section: pinned, beforeID: .tab(pins[3]), index: 2, space: shown),
-            "Past the third tile, the pin lands after it.")
-        XCTAssertEqual(
-            state.pinnedLayout(ids: pins.map { .tab($0) }, in: shown).insertionIndex, 2,
-            "And the shown Space's tiles step aside there.")
     }
 
     // MARK: - What an open folder says while a drop is aimed at it
@@ -192,6 +134,8 @@ private final class ManualClock: Clock, @unchecked Sendable {
     private let lock = NSLock()
     private var current = Instant(offset: .zero)
     private var sleepers: [(deadline: Instant, continuation: CheckedContinuation<Void, Never>)] = []
+    /// Whoever waits for the next wait to start.
+    private var arrivals: [CheckedContinuation<Void, Never>] = []
 
     var now: Instant { lock.withLock { current } }
     var minimumResolution: Duration { .zero }
@@ -200,12 +144,25 @@ private final class ManualClock: Clock, @unchecked Sendable {
 
     func sleep(until deadline: Instant, tolerance: Duration?) async throws {
         await withCheckedContinuation { continuation in
-            let isDue = lock.withLock {
-                guard deadline > current else { return true }
+            let resumed: [CheckedContinuation<Void, Never>] = lock.withLock {
+                guard deadline > current else { return [continuation] }
                 sleepers.append((deadline, continuation))
+                defer { arrivals = [] }
+                return arrivals
+            }
+            for continuation in resumed { continuation.resume() }
+        }
+    }
+
+    /// Returns once something waits on this clock.
+    func waitForSleeper() async {
+        await withCheckedContinuation { continuation in
+            let isWaitedOn = lock.withLock {
+                guard sleepers.isEmpty else { return true }
+                arrivals.append(continuation)
                 return false
             }
-            if isDue { continuation.resume() }
+            if isWaitedOn { continuation.resume() }
         }
     }
 

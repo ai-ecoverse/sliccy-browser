@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "unfinished-page-keeps-history",
+      "category": "fixed",
+      "message": "A tab whose page was still loading comes back at that page, with its back history, after you quit Crest, reopen the tab, or Crest unloads it to free memory.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "unfinished-page-keeps-history-desktop",
+      "category": "fixed",
+      "message": "A tab whose page was still loading comes back at that page after you quit Crest, and keeps its back history when Crest unloads it to free memory.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

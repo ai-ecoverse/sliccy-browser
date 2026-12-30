@@ -36,9 +36,9 @@ public sealed record PageGroupChanged(Guid GroupId, Guid WindowId, string Title,
 
     #region Actions - Routing
 
-    internal override void Route(CrestApp app, Engine engine, ChangeFeed changes) {
-        Apply(app.Pages, engine);
-        app.AfterPageReport(changes);
+    internal override void Run(CoreTurn turn, Engine engine) {
+        Apply(turn.Pages, engine);
+        turn.App.AfterPageReport(turn);
     }
 
     #endregion

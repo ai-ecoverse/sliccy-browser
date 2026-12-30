@@ -19,7 +19,7 @@ struct BrowserCustomFilterListsSettingsSection: View {
                     .labelsHidden()
                     .textContentType(.URL)
                     .autocorrectionDisabled()
-                    #if os(iOS)
+                    #if os(iOS) || os(visionOS)
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
                     #endif
@@ -28,6 +28,7 @@ struct BrowserCustomFilterListsSettingsSection: View {
                 Button("Add List", action: addList)
                     .disabled(newListAddress.trimmingCharacters(in: .whitespaces).isEmpty)
             }
+            .crestFormRowButtons()
             if let addError {
                 Text(addError)
                     .font(CrestTypography.metadata)

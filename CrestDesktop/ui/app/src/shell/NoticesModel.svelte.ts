@@ -57,6 +57,8 @@ export class NoticesModel implements WindowNoticeSink {
     private timer: ReturnType<typeof setTimeout> | undefined;
     private deadline = 0;
     private remaining = 0;
+    /** The capsule holding the reading timer while hovered or focused. */
+    private reading: HTMLElement | null = null;
 
     /** The current capsule and any that are leaving, drawn in the same slot. */
     public notices = $state.raw<readonly PresentedNotice[]>([]);
@@ -80,7 +82,14 @@ export class NoticesModel implements WindowNoticeSink {
     public constructor(source: NoticeLayerSource, posted: WindowNotices = WindowNotices.shared) {
         this.source = source;
         this.posted = posted;
-        $effect(() => this.listen());
+        $effect(() => {
+            const stop = this.posted.subscribe(this);
+            return () => {
+                stop();
+                clearTimeout(this.timer);
+            };
+        });
+        $effect(() => this.listenToShell());
     }
 
     // #endregion
@@ -157,24 +166,17 @@ export class NoticesModel implements WindowNoticeSink {
         this.notices = this.notices.filter((notice) => notice.id !== id);
     }
 
-    /** Listens to the notice source and, where present, the native shell. */
-    private listen(): () => void {
-        const stop = this.posted.subscribe(this);
+    /** Listens to the native shell while it is attached to the window. */
+    private listenToShell(): (() => void) | undefined {
         const transport = this.source.shell;
-        if (!transport) return () => this.stopListening(stop);
+        if (!transport) return;
         transport.onNotice = (message, kind) =>
             this.show({ message, symbol: ShellEngineNoticeKind.named(kind).symbol });
         transport.onUnavailable = (feature) => void this.showUnavailable(feature);
         return () => {
-            this.stopListening(stop);
             transport.onNotice = undefined;
             transport.onUnavailable = undefined;
         };
-    }
-
-    private stopListening(stop: () => void): void {
-        stop();
-        clearTimeout(this.timer);
     }
 
     /** Shows the core's answer for the feature number, including unknown features. */
@@ -193,6 +195,7 @@ export class NoticesModel implements WindowNoticeSink {
         const shown = { ...notice, id: ++this.next };
         this.shown = shown;
         this.notices = [...this.notices, shown];
+        this.reading = null;
         this.remaining = this.durationOf(shown);
         this.schedule(shown.id);
     }
@@ -205,13 +208,19 @@ export class NoticesModel implements WindowNoticeSink {
         const sync = (): void => {
             if (this.shown?.id !== notice.id) return;
             if (hovered || focused) {
-                if (this.timer === undefined) return;
-                this.remaining = Math.max(0, this.deadline - performance.now());
-                clearTimeout(this.timer);
-                this.timer = undefined;
+                if (this.isExpired()) {
+                    this.hide();
+                    return;
+                }
+                if (this.timer !== undefined) {
+                    this.remaining = this.deadline - performance.now();
+                    clearTimeout(this.timer);
+                    this.timer = undefined;
+                }
+                this.reading = element;
                 return;
             }
-            if (this.timer === undefined) this.schedule(notice.id);
+            this.resumeReading(element, notice.id);
         };
         const enter = (): void => {
             hovered = true;
@@ -248,6 +257,12 @@ export class NoticesModel implements WindowNoticeSink {
             element.removeEventListener("focusin", focus);
             element.removeEventListener("focusout", blur);
             element.removeEventListener("keydown", keyDown);
+            // A change of surface releases the old element's hover and focus.
+            // The next capsule uses only the reading time still left.
+            if (this.shown?.id === notice.id) {
+                this.resumeReading(element, notice.id);
+                return;
+            }
             const previous = invoker;
             if (!previous?.isConnected) return;
             queueMicrotask(() => {
@@ -260,14 +275,26 @@ export class NoticesModel implements WindowNoticeSink {
     /** Taking the action dismisses its notice before the action can post a replacement. */
     public perform(notice: PresentedNotice): void {
         if (this.shown?.id !== notice.id) return;
+        const expired = this.isExpired();
         this.hide();
-        notice.action?.perform();
+        if (!expired) notice.action?.perform();
     }
 
     private hide(): void {
         clearTimeout(this.timer);
         this.timer = undefined;
+        this.reading = null;
         this.shown = null;
+    }
+
+    private isExpired(): boolean {
+        return this.timer === undefined ? this.remaining <= 0 : performance.now() >= this.deadline;
+    }
+
+    private resumeReading(element: HTMLElement, id: number): void {
+        if (this.reading !== element) return;
+        this.reading = null;
+        this.schedule(id);
     }
 
     private schedule(id: number): void {

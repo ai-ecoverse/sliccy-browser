@@ -36,4 +36,8 @@ protocol BrowserMacEngineHost: AnyObject {
     /// What installs the extensions an import brings, or nil for an engine
     /// that runs none.
     var importedExtensionInstaller: (any BrowserImportedExtensionInstalling)? { get }
+
+    /// What does what an extension's menu asks of the app, or nil for an
+    /// engine that runs none.
+    var extensionMenuAnswers: (any BrowserExtensionMenuAnswering)? { get }
 }

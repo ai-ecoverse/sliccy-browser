@@ -45,6 +45,7 @@ struct CrestSpaceChipSurface<LabelContent: View>: View {
                 isEnabled: isEnabled
             )
             .onHover { isHovering = $0 && isEnabled }
+            .crestGazeHover(in: shape, isEnabled: isEnabled)
     }
 
     private var fill: Color {

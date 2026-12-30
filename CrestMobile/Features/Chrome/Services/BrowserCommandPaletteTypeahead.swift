@@ -38,32 +38,6 @@ final class BrowserCommandPaletteTypeahead {
         let returns: Bool
     }
 
-    /// The window a browser's new-tab palettes open in, which holds the keys
-    /// typed for them. Each window of the app can be key in its own scene,
-    /// so the browser that asks for a palette names its own.
-    @MainActor
-    final class Anchor {
-        /// A view in the window, which `Marker` puts there.
-        fileprivate weak var view: UIView?
-    }
-
-    /// Puts an anchor in the window this view is shown in.
-    struct Marker: UIViewRepresentable {
-        let anchor: Anchor
-
-        func makeUIView(context: Context) -> UIView {
-            let view = UIView()
-            view.isUserInteractionEnabled = false
-            view.isAccessibilityElement = false
-            anchor.view = view
-            return view
-        }
-
-        func updateUIView(_ uiView: UIView, context: Context) {
-            anchor.view = uiView
-        }
-    }
-
     /// The view that takes the keys: off screen, and out of reach of touch
     /// and of what reads the screen aloud.
     private final class Catcher: UIView {
@@ -126,18 +100,12 @@ final class BrowserCommandPaletteTypeahead {
 
     // MARK: - Actions
 
-    /// Starts the system's watch for hardware keyboards, which reports one
-    /// only a moment after the app first asks.
-    static func watchForKeyboards() {
-        _ = GCKeyboard.coalesced
-    }
-
     /// Holds what is typed into `anchor`'s window from now on, as a new tab's
     /// palette opens there, keeping what it already holds. Without a
     /// hardware keyboard nothing can be typed before the field has the
     /// keyboard, so nothing is held.
-    static func hold(in anchor: Anchor) {
-        guard GCKeyboard.coalesced != nil, let window = anchor.view?.window,
+    static func hold(in anchor: MobileWindowAnchor) {
+        guard GCKeyboard.coalesced != nil, let window = anchor.window,
             let host = window.rootViewController?.view
         else { return }
         if let holding, holding.catcher.window === window {

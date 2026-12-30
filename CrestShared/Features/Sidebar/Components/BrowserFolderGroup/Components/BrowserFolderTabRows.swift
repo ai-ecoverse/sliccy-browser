@@ -24,7 +24,8 @@ struct BrowserFolderEmptyRunBand: View {
         let state = sidebarInteraction.sidebarReorderState
         let section = BrowserSidebarReorderSection.tabs(
             placement: configuration.folder.location, folderID: configuration.folder.id)
-        guard !state.isLayoutActive, state.emptySectionIndicator(for: section, in: configuration.assignment) != nil
+        guard !state.picture.isLayoutActive,
+            state.picture.emptySectionIndicator(for: section, in: configuration.assignment) != nil
         else { return 0 }
         return configuration.capabilities.tabListMetrics.sectionEndBandHeight
     }

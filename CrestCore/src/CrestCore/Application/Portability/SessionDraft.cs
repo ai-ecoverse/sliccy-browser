@@ -17,8 +17,7 @@ internal sealed record SessionDraft(int Ordinal, string? Name, IReadOnlyList<Ses
     #region Static Variables
 
     /// The most tabs one window or Space brings.
-    public const int MaximumTabs = BrowserDataSpace.MaximumTabs;
-
+    public const int MaximumTabs = BrowserTabCollection.MaximumTabs;
 
     #endregion
 
@@ -187,16 +186,14 @@ internal sealed record SessionDraft(int Ordinal, string? Name, IReadOnlyList<Ses
         Dictionary<string, Guid> splitIds = new(StringComparer.Ordinal);
         Guid? Group(SessionTab tab) => tab.SplitSourceId is not { } source ? null
             : splitIds.TryGetValue(source, out var id) ? id : splitIds[source] = ids.Next();
-        var asked = sources.Select(Group).ToArray();
-        var kept = SplitMember.Repair([.. tabs.Select((tab, index) => new SplitMember(asked[index], tab.Placement, tab.FolderId))]);
-        var counts = kept.OfType<Guid>().GroupBy(group => group).ToDictionary(group => group.Key, group => group.Count());
+        var kept = SplitMember.Joining([], [.. tabs.Zip(sources, (tab, source) => new SplitMember(Group(source), tab.Placement, tab.FolderId))]);
         List<BrowserDataSplit> splits = [];
         for (int index = 0; index < tabs.Count; index++) {
-            Guid? group = kept[index] is { } joined && joined == asked[index] && counts[joined] >= SplitGroupState.MinimumMembers ? joined : null;
-            tabs[index] = tabs[index] with { SplitGroupId = group };
-            if (group is { } made && splits.All(split => split.Id != made))
+            tabs[index] = tabs[index] with { SplitGroupId = kept[index] };
+            if (kept[index] is { } made && splits.All(split => split.Id != made))
                 splits.Add(new BrowserDataSplit(made, CustomTitle: null, TitleModifiedAt: null, CustomIconSymbol: null, IconModifiedAt: null,
-                    Tint: null, TintModifiedAt: null, IsCollapsed: false, CollapseModifiedAt: null));
+                    Tint: null, TintModifiedAt: null, IsCollapsed: false, CollapseModifiedAt: null, IsCompact: null, CompactModifiedAt: null,
+                    IsCollapsedToIcons: false, IconCollapseModifiedAt: null));
         }
         return splits;
     }

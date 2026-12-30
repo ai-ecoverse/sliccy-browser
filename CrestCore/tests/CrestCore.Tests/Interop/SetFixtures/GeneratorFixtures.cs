@@ -3,7 +3,7 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Tests.GeneratorFixtures;
 
-#region Unrelated text union, visitor, and performer fixtures
+#region Text union and open set fixtures
 
 /// A second fixed set of labels unrelated to menus, exercising plain,
 /// counted, and named formats with translator comments.
@@ -40,100 +40,14 @@ public sealed class SettingsLabel {
     #endregion
 }
 
-/// A fixed set with two localized properties where the primary is nullable and
-/// falls back to the secondary.
-public sealed class AlternateLabel {
-    #region Static Variables
-
-    public static readonly AlternateLabel Short = new("short", "Short", "Long Form");
-    public static readonly AlternateLabel LongOnly = new("longOnly", null, "Long Only");
-
-    public static IReadOnlyList<AlternateLabel> All { get; } = [Short, LongOnly];
-
-    #endregion
-
-    #region Variables
-
-    public string Name { get; }
-
-    [Localized]
-    public string? ShortHeading { get; }
-
-    [Localized]
-    public string FullHeading { get; }
-
-    #endregion
-
-    #region Constructors
-
-    private AlternateLabel(string name, string? shortHeading, string fullHeading) {
-        Name = name;
-        ShortHeading = shortHeading;
-        FullHeading = fullHeading;
-    }
-
-    #endregion
-}
-
 /// A second, unrelated text-resolving union that declares itself via
 /// `[ContractUnion(ResolvesToText = true)]` without naming menu types.
 [ContractUnion(ResolvesToText = true)]
 public abstract record SettingsHeading;
 
-[LocalizedSource(nameof(AlternateLabel.ShortHeading), Fallback = nameof(AlternateLabel.FullHeading))]
-public sealed record SettingsAlternateHeading(AlternateLabel Label) : SettingsHeading;
-
-public sealed record SettingsCountHeading(SettingsLabel Label, int Count) : SettingsHeading;
-
 public sealed record SettingsLiteralHeading(string Text) : SettingsHeading;
 
-public sealed record SettingsNamedHeading(SettingsLabel Label, string Name) : SettingsHeading;
-
 public sealed record SettingsPlainHeading(SettingsLabel Label) : SettingsHeading;
-
-/// A visitor union whose members carry the second text-resolving union.
-[ContractUnion(HasVisitor = true)]
-public abstract record SettingsNode;
-
-public sealed record SettingsEntry(SettingsHeading Heading) : SettingsNode;
-
-public sealed record SettingsDivider() : SettingsNode;
-
-/// A performer union for emitter tests.
-[ContractUnion(HasPerformer = true, HasResponder = true)]
-public abstract record SampleAction;
-
-public sealed record RunAlpha(int Value) : SampleAction;
-
-public sealed record RunBeta(string Label) : SampleAction;
-
-/// A closed fixed set with both `[HasPerformer]` and `[HasVisitor]`.
-[HasPerformer]
-[HasVisitor]
-public sealed class SampleFixedSlot {
-    #region Static Variables
-
-    public static readonly SampleFixedSlot FirstSlot = new("firstSlot");
-    public static readonly SampleFixedSlot SecondSlot = new("secondSlot");
-
-    public static IReadOnlyList<SampleFixedSlot> All { get; } = [FirstSlot, SecondSlot];
-
-    #endregion
-
-    #region Variables
-
-    public string Name { get; }
-
-    #endregion
-
-    #region Constructors
-
-    private SampleFixedSlot(string name) {
-        Name = name;
-    }
-
-    #endregion
-}
 
 /// An open fixed set erroneously declaring `[HasVisitor]`, rejected on load.
 [OpenSet]
@@ -243,7 +157,7 @@ public sealed class RichLabel {
     #endregion
 }
 
-/// A text-resolving union exercising all eleven recognized shapes, including
+/// A text-resolving union exercising every recognized shape, including
 /// recursive arguments, nullable sources without fallback, and all five style
 /// fixed sets.
 [ContractUnion(ResolvesToText = true)]
@@ -290,22 +204,6 @@ public sealed record RichDurationText(TimeSpan Duration, DurationTextStyle Style
 public sealed record RichNumberText(double Value, NumberTextStyle Style) : RichText;
 
 public sealed record RichJoinedText(TextJoinStyle Style, IReadOnlyList<RichText> Parts) : RichText;
-
-public sealed record ReadRichTextReport() : Query<RichText> {
-    #region Actions - Answering
-
-    internal override RichText Answer(CrestApp app) => throw new NotSupportedException();
-
-    #endregion
-}
-
-public sealed record ReadMenuReport() : Query<MenuAnswer> {
-    #region Actions - Answering
-
-    internal override MenuAnswer Answer(CrestApp app) => throw new NotSupportedException();
-
-    #endregion
-}
 
 public sealed record BadPageTextRequest(Guid PageId) : PageRequest<RichText>;
 

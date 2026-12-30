@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "background-page-recovery",
+      "category": "fixed",
+      "message": "On iPhone and iPad, a page the system closed while Crest was in the background reloads when you come back, instead of showing that it stopped responding.",
+      "platforms": ["ios"]
+    },
+    {
+      "id": "page-crash-count-renewal",
+      "category": "fixed",
+      "message": "A tab that stops now and then keeps reloading by itself. Crest shows that the page stopped responding only when it keeps stopping soon after it reloads."
+    }
+  ]
+}

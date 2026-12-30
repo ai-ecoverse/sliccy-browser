@@ -1,0 +1,39 @@
+{
+  "entries": [
+    {
+      "id": "crest-arrangement-menu-names-four-and-ring",
+      "category": "fixed",
+      "message": "More Customization names the arrangement of a crest whose emblem stands as Four or Ring, where the menu was blank.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    },
+    {
+      "id": "app-icon-shuffle-matches-gradients",
+      "category": "improved",
+      "message": "When Shuffle puts butter, antique gold or sky at the top of the custom app icon, the two colors below it are the ones a Space’s gradient would run into.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "space-looks-and-folder-colors-from-core",
+      "category": "internal",
+      "message": "The Space appearance pages, the tint, text and title of folders, groups and splits, and the custom app icon’s light and dark colors come from the shared core.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    },
+    {
+      "id": "favicon-and-mark-colors-from-core",
+      "category": "internal",
+      "message": "The colors a favicon is seen in, the plate behind a selected pin’s icon, a Space symbol’s color in the switcher, and black or white on icon tiles and badges come from the shared core.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    }
+  ]
+}

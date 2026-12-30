@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "iphone-duo-toolbar-editing",
+      "category": "improved",
+      "message": "Customize Layout on iPhone Duo can drag the buttons of the toolbar at the side: into another order, onto the page to take them out, and on the closed display close to others to share their glass or apart to stand alone.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

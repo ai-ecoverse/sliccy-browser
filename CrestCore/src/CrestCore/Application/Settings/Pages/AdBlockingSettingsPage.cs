@@ -23,7 +23,9 @@ internal sealed class AdBlockingSettingsPage() : SettingsPageDescription(Section
                 isSelected: (context, level) => context.FilterLists.Level == level,
                 title: level => new SettingsContentBlockingLevelText(level),
                 choosing: (_, level) => new SetContentBlockingLevel(level)) {
-                Note = context => context.FilterLists.IsCustomized ? new SettingsLabelText(SettingsLabel.Customized) : null,
+                Style = SettingsRowStyle.Resettable,
+                Note = context => new SettingsRowNote(new SettingsLabelText(SettingsLabel.Customized), context.FilterLists.IsCustomized,
+                    KeepsRoom: true),
                 Reset = new SettingsRowReset(isDefault: context => !context.FilterLists.IsCustomized,
                     restoring: context => new SetContentBlockingLevel(context.FilterLists.Level))
             }

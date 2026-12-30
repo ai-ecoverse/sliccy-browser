@@ -26,7 +26,7 @@ public sealed record PageLinkToSpaceChoice(Guid PageId, string LinkUrl, Guid Spa
 
     /// Asks the window to open the link in a Quick Window of the Space, while
     /// the page still offers it.
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (PageContentMenuSubject.Of(turn.App, turn.WindowId, PageId, LinkUrl, selectionText: null) is { } subject
             && subject.OtherSpaces.Any(run => run.Any(space => space.Id == SpaceId))) {
             turn.Request(new OpenQuickWindow(SpaceId, subject.Link));

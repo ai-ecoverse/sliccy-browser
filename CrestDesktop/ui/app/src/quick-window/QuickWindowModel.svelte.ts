@@ -4,8 +4,8 @@ import {
     type AddressLines,
     AssignOfferedWindow,
     type CommandContext,
+    CommandFront,
     CompleteOfferedWindow,
-    InterfaceLayoutDirection,
     messageOfRejection,
     MovePage,
     MovePageToWindow,
@@ -19,6 +19,7 @@ import {
     readEnginePresentation,
     ReleaseQuickWindowPage,
     RememberQuickWindowSpace,
+    ShowSpace,
     SpacePickerLabel,
     type SpaceState,
     SpaceWell,
@@ -38,6 +39,8 @@ import {
 
 import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import { Browsing } from "../core/Browsing";
+import { ReadingDirection } from "../core/ReadingDirection";
+import { Downloads } from "../Downloads.svelte";
 import type { Session } from "../Session";
 import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
@@ -51,14 +54,17 @@ import { NavigationFailureSubject } from "../shell/PageFailure/NavigationFailure
 import { PageFullscreen } from "../shell/PageFullscreen";
 import { PageZoom } from "../shell/PageZoom.svelte";
 import { PopupWindowPresentation } from "../shell/PopupWindowPresentation.svelte";
-import { ExternalApplicationPrompts } from "../shell/prompts/ExternalApplicationPrompts.svelte";
+import { WindowPrompts } from "../shell/prompts/WindowPrompts.svelte";
 import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import { ReaderModeControl } from "../shell/ReaderMode/ReaderModeControl";
 import { WindowReaderMode } from "../shell/ReaderMode/WindowReaderMode.svelte";
 import { WindowShareSources } from "../shell/ScreenSharing/WindowShareSources.svelte";
 import { PageAddressLoads } from "../shell/Sidebar/PageAddressLoads.svelte";
+import { WindowCloseGate } from "../shell/WindowCloseGate";
+import { WindowForwarding } from "../shell/WindowForwarding";
 import { WindowFrameState } from "../shell/WindowFrameState";
 import { WindowWebNotifications } from "../shell/WindowWebNotifications.svelte";
+import { SpaceAccess } from "../spaces/SpaceAccess";
 import { WindowNotices } from "../WindowNotices";
 import { QuickWindowActionPerformer } from "./QuickWindowActionPerformer";
 import { QuickWindowPalette } from "./QuickWindowPalette.svelte";
@@ -87,8 +93,8 @@ interface QuickWindowClose {
  * Space's archive, as does going unused for as long as the person's archive
  * policy allows; a page that closes itself, as a sign-in window's does once
  * it is done, closes it and keeps nothing. The window is no window of the
- * core's: its commands and menus speak for its own page, under the identity
- * the shell gives it.
+ * core's: its commands, menus and prompts speak for its own page, under the
+ * identity the shell gives it. While its Space is locked it shows none of its page.
  */
 export class QuickWindowModel {
     // #region Static Variables
@@ -109,6 +115,7 @@ export class QuickWindowModel {
     public readonly fullscreen: PageFullscreen;
     public readonly shareSources: WindowShareSources;
     public readonly questions: WindowQuestions;
+    private readonly prompts: WindowPrompts;
     public readonly browsing: Browsing;
 
     /** Menus the core answers for this window, such as Open In's Spaces. */
@@ -121,7 +128,7 @@ export class QuickWindowModel {
     public readonly still: QuickWindowStill;
 
     public readonly readerControl = $derived.by(() =>
-        this.pageId ? new ReaderModeControl(this.session, this, this.pageId) : null,
+        this.pageId && !this.isLocked ? new ReaderModeControl(this.session, this, this.pageId) : null,
     );
 
     private readonly clock: TransientActivityClock;
@@ -129,6 +136,8 @@ export class QuickWindowModel {
     private readonly notifications: WindowWebNotifications;
     public pageHost: HTMLElement | undefined;
     private closing = $state(false);
+    /** Whether the window's page is gone and only its open Save dialog keeps it. */
+    private waitsForChooser = false;
     private promoted = false;
     private promoting = $state(false);
     private attachingAdoptedPage = false;
@@ -143,6 +152,11 @@ export class QuickWindowModel {
     /** The Space, once this window's read model holds it. */
     public readonly space: SpaceState | null = $derived.by(
         () => this.session.state.workspaces.get(this.request.workspaceId)?.spaces.get(this.spaceId) ?? null,
+    );
+
+    /** Whether the Space must be unlocked before the window shows its page. */
+    public readonly isLocked: boolean = $derived.by(
+        () => (this.session.coreVersion, !!this.space && SpaceAccess.shared.isLocked(this.session.core, this.space)),
     );
 
     public readonly page: PageState | null = $derived.by(() =>
@@ -189,25 +203,30 @@ export class QuickWindowModel {
         return this.session.appearance.current.isBorderless;
     }
 
+    /** The page as the window's bar may describe it, which it can't while the Space is locked. */
+    private get described(): PageState | null {
+        return this.isLocked ? null : this.page;
+    }
+
     public get address(): string {
-        const live = this.page?.live;
+        const live = this.described?.live;
         return live?.address ?? live?.url ?? "";
     }
 
     public get displayAddress(): AddressLines | null {
-        return this.page?.live.displayAddress ?? null;
+        return this.described?.live.displayAddress ?? null;
     }
 
     public get secure(): boolean {
-        return this.page?.live.security.isSecure ?? false;
+        return this.described?.live.security.isSecure ?? false;
     }
 
     public get loading(): boolean {
-        return this.page?.live.isLoading ?? false;
+        return this.described?.live.isLoading ?? false;
     }
 
     public get progress(): number {
-        const page = this.page;
+        const page = this.described;
         return page ? this.addressLoads.fill(page) : 0;
     }
 
@@ -256,7 +275,7 @@ export class QuickWindowModel {
 
     /** Whether Open In may keep the page: it has one, and it isn't being kept already. */
     public get canKeep(): boolean {
-        return this.page !== null && !this.promoting && !this.closing;
+        return this.described !== null && !this.promoting && !this.closing;
     }
 
     // #endregion
@@ -272,7 +291,12 @@ export class QuickWindowModel {
         this.session = session;
         this.shareSources = new WindowShareSources(session);
         this.questions = new WindowQuestions(session);
-        this.questions.present(new ExternalApplicationPrompts(session, (pageId) => this.pageId === pageId));
+        this.prompts = new WindowPrompts(
+            session,
+            this.questions,
+            new Downloads(session),
+            (pageId) => this.pageId === pageId,
+        );
         this.request = request;
         this.shell = shell;
         this.fullscreen = new PageFullscreen(shell);
@@ -286,7 +310,7 @@ export class QuickWindowModel {
         this.still = new QuickWindowStill(session.core);
         this.addressLoads = new PageAddressLoads();
         this.notifications = new WindowWebNotifications(session);
-        this.clock = new TransientActivityClock(() => void this.close({ archives: true, returnsFocus: false }));
+        this.clock = new TransientActivityClock(() => this.goUnused());
         $effect(() => this.clock.follow(this.session.state.links?.archivePolicy.lifetime ?? null));
         $effect(() => this.clock.use(this.frame.active));
         $effect(() => {
@@ -295,6 +319,11 @@ export class QuickWindowModel {
         });
         $effect(() => () => this.clock.stop());
         $effect(() => untrack(() => this.start()));
+        $effect(() => WindowForwarding.follow(session));
+        $effect(() => untrack(() => SpaceAccess.shared.lockWhenCrestInactive(session)));
+        $effect(() => {
+            if (this.isLocked) untrack(() => this.palette.dismiss());
+        });
         $effect(() => this.followAdoption());
         $effect(() => {
             if (this.pageGone)
@@ -314,7 +343,7 @@ export class QuickWindowModel {
     /** Hears the window's close, and opens its page unless the core adopted one for it. */
     private start(): () => void {
         const closeRequested: NonNullable<ShellTransport["onCloseRequested"]> = (_last, _stack, _pages, reason) =>
-            this.closeRequested(reason);
+            void this.closeRequested(reason);
         this.shell.onCloseRequested = closeRequested;
         const sidePanels = new QuickWindowSidePanels();
         this.shell.onPresentation = (bytes) => {
@@ -421,6 +450,19 @@ export class QuickWindowModel {
 
     // #endregion
 
+    // #region Actions - Unlocking
+
+    /** Shows the locked Space in its browser window, which asks for the owner and keeps the Space's passwords. */
+    public async unlock(): Promise<void> {
+        this.recordActivity();
+        const windowId = await this.browserForPromotion();
+        if (!windowId || this.closing) return;
+        await this.session.core.send(ShowSpace({ windowId, spaceId: this.spaceId })).catch(() => undefined);
+        await this.shell.focusWindow(windowId.toUpperCase()).catch(() => undefined);
+    }
+
+    // #endregion
+
     // #region Actions - Commands
 
     /** The context of a command run in the window now, which names its own window and page. */
@@ -436,22 +478,25 @@ export class QuickWindowModel {
         return {
             windowId: this.session.shellWindowId,
             pageId,
-            layoutDirection: document.documentElement.matches(":dir(rtl)")
-                ? InterfaceLayoutDirection.rightToLeft
-                : InterfaceLayoutDirection.leftToRight,
+            layoutDirection: ReadingDirection.current,
             pageFacts: {
                 hasDocument,
                 currentZoom: pageId ? this.zoom.factor(pageId) : null,
                 canToggleReaderMode: reader.canToggle,
                 isReaderModeActive: reader.isActive,
                 canFindAgain: false,
-                canSearchUtility: false,
                 ...DeveloperTools.of(this.session).facts(pageId),
                 canOpenNextExtension: this.extensionPopups.canOpen(pageId),
                 canAddToHomeScreen: false,
                 canHideToolbar: false,
+                lacksToolbarRoom: false,
             },
             selectionRevision: null,
+            folderTitles: null,
+            spaceId: null,
+            inFront: [CommandFront.quickWindow],
+            fromKeys: false,
+            on: null,
         };
     }
 
@@ -583,12 +628,29 @@ export class QuickWindowModel {
 
     // #region Actions - Closing
 
-    /** A person's close keeps the page in the archive and returns focus to the source app. */
-    private closeRequested(reason: ShellCloseReason): void {
-        if (this.promoting && reason.asksPerson) {
-            void this.shell.cancelClose().catch(() => undefined);
+    /** Archives the page of a window nobody used, or waits again while a locked Space can't take it. */
+    private goUnused(): void {
+        if (this.isLocked || this.prompts.isAskingWhereToSave) this.clock.recordActivity();
+        else void this.close({ archives: true, returnsFocus: false });
+    }
+
+    /**
+     * A person's close keeps the page in the archive and returns focus to the
+     * source app. The window stays while its Save dialog is open, as the
+     * system keeps a window with a dialog over it.
+     */
+    private async closeRequested(reason: ShellCloseReason): Promise<void> {
+        if (this.waitsForChooser && !reason.asksPerson) {
+            await this.shell.close({ returnsFocus: false }).catch(() => undefined);
             return;
         }
+        if ((this.promoting || this.prompts.isAskingWhereToSave) && reason.asksPerson) {
+            await this.shell.cancelClose().catch(() => undefined);
+            return;
+        }
+        // The page may ask first, unless it moved to a tab, went or stands behind a lock.
+        const asked = reason.asksPerson && !this.promoted && !this.pageGone && !this.isLocked ? this.pageId : null;
+        if (asked && !(await WindowCloseGate.pageMayClose(this.session, asked))) return;
         const keepsInArchive = !this.promoted && !this.promoting;
         void this.finishClose({
             archives: keepsInArchive,
@@ -617,7 +679,8 @@ export class QuickWindowModel {
         const pageId = this.ownedPageId ?? (claimed ? offered : null);
         if (pageId) {
             if (!this.promoted && !this.promoting) await this.still.hold(pageId, this.pageHost).catch(() => undefined);
-            if (how.archives) {
+            // A locked Space takes nothing in its archive, so its page goes with the window, as the Mac's does.
+            if (how.archives && !this.isLocked) {
                 try {
                     if (how.nativeReason?.asksPerson) {
                         const held = await this.shell.holdClose();
@@ -644,6 +707,11 @@ export class QuickWindowModel {
             }
         }
         this.clock.stop();
+        // A page can go while its Save dialog is open, and the person's choice needs this window.
+        if (!how.nativeReason) {
+            this.waitsForChooser = true;
+            await this.prompts.destinationsChosen();
+        }
         await this.shell.close({ returnsFocus: how.returnsFocus }).catch(() => undefined);
     }
 

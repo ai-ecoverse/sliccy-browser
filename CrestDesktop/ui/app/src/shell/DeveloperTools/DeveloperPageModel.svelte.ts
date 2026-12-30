@@ -1,5 +1,6 @@
 import {
     AppPreferencesStatics,
+    BrowserCommand,
     type CommandContext,
     CustomDeveloperViewport,
     DeveloperCaptureMenu,
@@ -15,7 +16,6 @@ import {
     Navigate,
     PagePhase,
     type PageState,
-    ShortcutCommand,
     type SiteControlAction,
     WorkspaceKind,
 } from "@crest/contracts";
@@ -231,7 +231,7 @@ export class DeveloperPageModel implements MenuCommandContext {
     }
 
     public copyLink(): void {
-        this.menus.choose(MenuCommandChoice({ command: ShortcutCommand.copyPageLink }));
+        this.menus.choose(MenuCommandChoice({ command: BrowserCommand.copyPageLink }));
     }
 
     public isInspecting(control: DeveloperInspectorControl): boolean {

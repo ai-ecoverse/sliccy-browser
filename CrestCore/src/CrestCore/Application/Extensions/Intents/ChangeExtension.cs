@@ -13,14 +13,14 @@ public sealed record ChangeExtension(Guid SpaceId, EngineKind Engine, string Ext
     /// engine listed the profile, with `UnknownExtension` for an extension it
     /// did not list and `ExtensionNotChangeable` for one the person may not
     /// change.
-    internal override void Apply(Extensions extensions, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Apply(Extensions extensions, CoreTurn turn) {
         var (space, engine) = extensions.Reachable(SpaceId, Engine);
         if (extensions.Listed(engine, space.ProfileId) is { } listed) {
             var extension = listed.FirstOrDefault(extension => extension.Id == ExtensionId)
                 ?? throw new Rejected(new UnknownExtension(ExtensionId));
             if (!extension.Changeable) throw new Rejected(new ExtensionNotChangeable(ExtensionId));
         }
-        issue(engine, new ChangeEngineExtension(space.ProfileId, ExtensionId, Change));
+        turn.Issue(engine, new ChangeEngineExtension(space.ProfileId, ExtensionId, Change));
     }
 
     #endregion

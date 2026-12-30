@@ -3,10 +3,8 @@
 
     import type { SpaceState } from "@crest/contracts";
 
-    import type { Session } from "../../Session";
-    import ChromeButton from "../../shell/ChromeButton.svelte";
-    import { ChromeButtonPress } from "../../shell/ChromeButtonPress";
-    import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresenter";
+    import { CommandTooltip } from "../../keys/CommandTooltip.svelte";
+    import AddressSwap from "../../shell/Sidebar/AddressSwap.svelte";
     import { SpaceIdentityIcon } from "../../spaces/SpaceIdentity";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { UtilityPresentation } from "../UtilityPresentation.svelte";
@@ -16,28 +14,14 @@
     /**
      * The search of a Space's Library, as the Mac's BrowserUtilitySearchToolbar
      * draws it for a Space: in the address field's place and its look, led by
-     * the Space's crest, the prompt centred on the field, and ending with the
-     * switch between rows and tiles and the filter menu.
+     * the Space's crest, the prompt centred on the field. The prompt pops out
+     * as the Library shows another view and that view's pops in, as the
+     * address does when the window shows another Space.
      */
-    let {
-        session,
-        presentation,
-        menus,
-        space,
-    }: {
-        session: Session;
-        /** The window's Library, whose search and filter this edits. */
-        presentation: UtilityPresentation;
-        /** The window's menus, which the filter menu opens on. */
-        menus: CoreMenuPresenter;
-        /** The Space whose Library this searches. */
-        space: SpaceState;
-    } = $props();
+    let { presentation, space }: { presentation: UtilityPresentation; space: SpaceState } = $props();
 
     const model = new LibrarySearchModel(
-        untrack(() => session),
         untrack(() => presentation),
-        untrack(() => menus),
         {
             get space() {
                 return space;
@@ -57,45 +41,29 @@
             />
         </span>
     </span>
-    <input
-        class="library-search-input"
-        placeholder={model.prompt}
-        aria-label={model.prompt}
-        value={model.searchText}
-        spellcheck={false}
-        oninput={(event) => model.search(event.currentTarget.value)}
-        onkeydown={(event) => model.handleKeydown(event)}
-    />
+    <span class="library-search-entry">
+        <input
+            class="library-search-input"
+            aria-label={model.prompt}
+            value={model.searchText}
+            spellcheck={false}
+            oninput={(event) => model.search(event.currentTarget.value)}
+            onkeydown={(event) => model.handleKeydown(event)}
+        />
+        <AddressSwap swap={model.prompt} shows={!model.hasSearchText}>
+            {#snippet children(prompt)}<span class="library-search-prompt">{prompt}</span>{/snippet}
+        </AddressSwap>
+    </span>
     {#if model.hasSearchText}
         <button
             type="button"
             class="library-search-clear"
             aria-label={model.clearLabel}
-            title={model.clearLabel}
             onclick={() => model.clear()}
+            {@attach CommandTooltip.of(() => ({ title: model.clearLabel }))}
         >
             <SymbolIcon name="xmark.circle.fill" size={13} />
         </button>
     {/if}
-    <span class="library-search-accessories" {@attach (node) => model.attachControlsEscape(node)}>
-        <ChromeButton
-            symbol={model.nextLayout.symbol}
-            label={model.nextLayout.showTitle}
-            className="library-layout-switch"
-            size={12}
-            onClick={() => model.switchLayout()}
-        />
-        <button
-            type="button"
-            class="chrome-button library-filter"
-            aria-label={model.filterLabel}
-            aria-haspopup="menu"
-            {...{ "aria-description": model.filterTitle }}
-            title={model.filterLabel}
-            onclick={(event) => model.openFilterMenu(event.currentTarget)}
-            {@attach ChromeButtonPress.surface}
-        >
-            <SymbolIcon name="line.3.horizontal.decrease" size={12} />
-        </button>
-    </span>
+    {#if !model.hasSearchText}<span class="library-search-balance"></span>{/if}
 </div>

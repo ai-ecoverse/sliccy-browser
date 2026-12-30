@@ -996,8 +996,8 @@ internal sealed class ContractSchema {
         return [.. instances.OfType<object>()];
     }
 
-    /// A data member Swift can spell as a literal: a primitive, a duration, an
-    /// enum, another fixed set, the set's own `Kinds`, a contract record whose
+    /// A data member Swift can spell as a literal: a primitive, an identity, a
+    /// duration, an enum, another fixed set, the set's own `Kinds`, a contract record whose
     /// fields are all spellable, or a list of any of them, each optional.
     private FieldType ResolveSetData(Type type, NullabilityInfo? info, string where, Type set, bool allowsResolved = false) {
         if (Nullable.GetUnderlyingType(type) is { } underlying)
@@ -1011,6 +1011,7 @@ internal sealed class ContractSchema {
         if (type == typeof(double)) return new PrimitiveField(Primitive.Double);
         if (type == typeof(string)) return new PrimitiveField(Primitive.String);
         if (type == typeof(TimeSpan)) return new PrimitiveField(Primitive.Duration);
+        if (type == typeof(Guid)) return new PrimitiveField(Primitive.Guid);
         if (type.IsEnum && type.DeclaringType == set && type.Name == SetKinds) return new KindsField(type);
         if (type.IsEnum) return DescribeEnum(type, where);
         if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>))
@@ -1023,7 +1024,7 @@ internal sealed class ContractSchema {
             EnsureSpellable(record, where, [], allowsResolved);
             return record;
         }
-        throw new ContractSchemaException($"{where}: a fixed set's data members are bool, int, long, double, string, TimeSpan, an enum, "
+        throw new ContractSchemaException($"{where}: a fixed set's data members are bool, int, long, double, string, Guid, TimeSpan, an enum, "
             + $"another fixed set, the set's own nested {SetKinds}, a record declared beside the set or a list of them, optionally "
             + $"nullable, and {Display(type)} is none of them. Keep other state private, or pass behavior as a delegate.");
     }
@@ -1864,6 +1865,7 @@ internal sealed class ContractSchema {
         string text => $"\"{JsonEncodedText.Encode(text)}\"",
         double number => number.ToString("R", CultureInfo.InvariantCulture),
         TimeSpan duration => $"{duration.Ticks.ToString(CultureInfo.InvariantCulture)}ticks",
+        Guid id => $"guid({id})",
         Enum flags when flags.GetType().IsDefined(typeof(FlagsAttribute), false) =>
             $"{flags.GetType().Name}({Convert.ToInt64(flags, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture)})",
         Enum kind => kind.ToString(),

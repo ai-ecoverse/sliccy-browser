@@ -14,7 +14,12 @@ internal sealed class SyncWireField {
         /// A date as seconds, which `JSONEncoder` and `JSONSerialization` can
         /// spell differently (811615335.98 against 811615335.98000002); it
         /// compares exactly as a double, without rounding away a real edit.
-        Timestamp
+        Timestamp,
+
+        /// A flag a later build added, which every build from that one writes,
+        /// false included, while an earlier one leaves it out: false and its
+        /// absence compare alike (see `SyncPayload.AddedField`).
+        AddedFlag
     }
 
     #endregion
@@ -38,6 +43,8 @@ internal sealed class SyncWireField {
     public static readonly SyncWireField TitleModifiedAt = new(StoredSessionCodec.Key.TitleModifiedAt, Kinds.Timestamp);
     public static readonly SyncWireField SavedTabsExpansionModifiedAt = new(StoredSessionCodec.Key.SavedTabsExpansionModifiedAt, Kinds.Timestamp);
     public static readonly SyncWireField CollapseModifiedAt = new(StoredSessionCodec.Key.CollapseModifiedAt, Kinds.Timestamp);
+    public static readonly SyncWireField CompactModifiedAt = new(StoredSessionCodec.Key.CompactModifiedAt, Kinds.Timestamp);
+    public static readonly SyncWireField IconCollapseModifiedAt = new(StoredSessionCodec.Key.IconCollapseModifiedAt, Kinds.Timestamp);
     public static readonly SyncWireField IconModifiedAt = new(StoredSessionCodec.Key.IconModifiedAt, Kinds.Timestamp);
     public static readonly SyncWireField TintModifiedAt = new(StoredSessionCodec.Key.TintModifiedAt, Kinds.Timestamp);
     public static readonly SyncWireField ArchivedAt = new(StoredSessionCodec.Key.ArchivedAt, Kinds.Timestamp);
@@ -50,14 +57,17 @@ internal sealed class SyncWireField {
     public static readonly SyncWireField SeparatesPinnedTabsModifiedAt =
         new(StoredSessionCodec.Key.SeparatesPinnedTabsModifiedAt, Kinds.Timestamp);
     public static readonly SyncWireField ProtectionModifiedAt = new(StoredSessionCodec.Key.ProtectionModifiedAt, Kinds.Timestamp);
+    public static readonly SyncWireField CurrentTabCleanupModifiedAt = new(SyncPayload.Key.CurrentTabCleanupModifiedAt, Kinds.Timestamp);
     public static readonly SyncWireField EmptiedAt = new(SyncPayload.Key.EmptiedAt, Kinds.Timestamp);
     public static readonly SyncWireField HeldAt = new(SyncPayload.Key.HeldAt, Kinds.Timestamp);
+    public static readonly SyncWireField MadeByTidy = new(StoredSessionCodec.Key.MadeByTidy, Kinds.AddedFlag);
 
     public static IReadOnlyList<SyncWireField> All { get; } = [
         Id, RawValue, ProfileId, SpaceId, DeviceId, FolderId, ParentId, OrderAnchorTabId, SplitGroupId, LastActivatedAt,
-        PositionModifiedAt, TitleModifiedAt, SavedTabsExpansionModifiedAt, CollapseModifiedAt, IconModifiedAt, TintModifiedAt,
-        ArchivedAt, DeletedAt, FirstVisitedAt, LastVisitedAt, CredentialsEnabledModifiedAt, AccessPolicyModifiedAt, SharedProfileId,
-        MembershipModifiedAt, SeparatesPinnedTabsModifiedAt, ProtectionModifiedAt, EmptiedAt, HeldAt
+        PositionModifiedAt, TitleModifiedAt, SavedTabsExpansionModifiedAt, CollapseModifiedAt, CompactModifiedAt, IconCollapseModifiedAt,
+        IconModifiedAt, TintModifiedAt, ArchivedAt, DeletedAt, FirstVisitedAt, LastVisitedAt, CredentialsEnabledModifiedAt, AccessPolicyModifiedAt, SharedProfileId,
+        MembershipModifiedAt, SeparatesPinnedTabsModifiedAt, ProtectionModifiedAt, CurrentTabCleanupModifiedAt, EmptiedAt, HeldAt,
+        MadeByTidy
     ];
 
     /// Every member by its key, since every field of every compared record

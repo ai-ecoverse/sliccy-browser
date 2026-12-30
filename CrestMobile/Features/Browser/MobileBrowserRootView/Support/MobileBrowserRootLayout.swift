@@ -28,14 +28,37 @@ enum MobileBrowserChromeLayout {
     static let compactFindToolbarGap: CGFloat = 14
     static let findFallbackBottomPadding = CrestSpacing.medium
 
-    static let historyDividerHeight: CGFloat = 18
-    static let historyDividerOpacity = 0.24
-    static let historyCapsuleHorizontalPadding = CrestSpacing.extraExtraSmall
+    /// Buttons that share a piece of the bar's glass.
+    static let barDividerHeight: CGFloat = 18
+    static let barDividerOpacity = 0.24
+    static let barRunHorizontalPadding = CrestSpacing.extraExtraSmall
+
+    /// The capsule the bar shrinks into, how far it rests from the display's
+    /// bottom edge, and how far the buttons beside it slide as they go.
+    static let capsuleHeight: CGFloat = 30
+    static let capsuleEdgeDistance: CGFloat = 20
+    static let shrunkRunTravel: CGFloat = 40
+
+    /// How many buttons the closed iPhone Duo's column holds.
+    static let closedDisplayColumnRoom = 6
+
+    /// How far a bar at the page's top starts below the safe area, which the
+    /// closed iPhone Duo's rounder corners push further in.
+    static let topBarPadding = compactToolbarVerticalPadding
+    static let closedDisplayTopBarPadding: CGFloat = 14
+    /// The room a window's own buttons take beside a bar at its top.
+    static let windowButtonsRoom: CGFloat = 74
 }
 
 /// Geometry and timing owned by the mobile browser composition shell.
 enum MobileBrowserRootLayout {
-    static let defaultRegularSidebarWidth: CGFloat = 240
+    /// visionOS windows are wide and read from across a room, so tab titles
+    /// get more of one there.
+    #if os(visionOS)
+        static let defaultRegularSidebarWidth: CGFloat = 320
+    #else
+        static let defaultRegularSidebarWidth: CGFloat = 240
+    #endif
     static let resizeHandleOverlap: CGFloat = 8
 
     /// The system's layout margin, kept between chrome and a display edge
@@ -43,8 +66,9 @@ enum MobileBrowserRootLayout {
     static let displayEdgeMargin: CGFloat = 20
 
     /// How far chrome that starts in a corner of the display stands from its
-    /// top edge, so a rounded corner as large as iPhone Duo's clears it.
-    static let displayCornerClearance: CGFloat = 40
+    /// top edge. Its own rounded shape, a little in from the side, then clears
+    /// a corner as large as iPhone Duo's.
+    static let displayCornerClearance: CGFloat = 18
 
     static let compactOverlayTopPadding = CrestSpacing.medium
     static let regularOverlayTopPadding: CGFloat = 18
@@ -61,11 +85,4 @@ enum MobileBrowserRootPreferences {
     /// Keep the existing key so current installs retain their preferred width.
     /// The value now applies to every expanded iOS layout, not only iPad.
     static let adaptiveSidebarWidthKey = "crest.sidebar.width.ipad"
-}
-
-enum MobileCompactDomainChipLayout {
-    static let visibleHeight: CGFloat = 36
-    static let minimumHitTarget = CrestLayout.minimumHitTarget
-    static let horizontalPadding: CGFloat = 14
-    static let outerHorizontalPadding = CrestSpacing.medium
 }

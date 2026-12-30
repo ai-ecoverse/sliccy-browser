@@ -28,7 +28,7 @@ extension LegacyAppPreferences {
 
     static func read(
         for environment: BrowserLaunchEnvironment,
-        standard: UserDefaults = .standard
+        standard: UserDefaults = ProductContainer.olderSettings
     ) -> LegacyAppPreferences {
         let installed: UserDefaults? = environment.requiresIsolation ? nil : standard
         let profile: UserDefaults? =

@@ -10,7 +10,10 @@ import WebKit
 /// quarantined, to the place the core settled once WebKit finishes. A download
 /// no person started passes the site's automatic-download choice first, which
 /// the core answers or asks the person about; one it refuses waits for the
-/// person's retry, which replays its request under the same name.
+/// person's retry, which replays its request under the same name. A response
+/// answered with a download that WebKit never hands over is reported failed
+/// without having started; if WebKit hands it over after all, it goes on under
+/// the same name.
 @MainActor
 final class WebKitDownloads: NSObject {
     // MARK: - Static Variables
@@ -23,7 +26,7 @@ final class WebKitDownloads: NSObject {
     /// One download, from the page handing it over until the core clears it.
     @MainActor
     private final class Transfer {
-        let id = UUID()
+        let id: UUID
         let profileID: UUID
         let pageID: UUID
         weak var page: WebKitEnginePage?
@@ -60,9 +63,10 @@ final class WebKitDownloads: NSObject {
         var engineID: String { id.uuidString }
 
         init(
-            profileID: UUID, page: WebKitEnginePage, replay: URLRequest?, sourceURL: URL?, origin: SiteOrigin?,
-            spaceID: UUID?, isUserInitiated: Bool, filename: String
+            id: UUID, profileID: UUID, page: WebKitEnginePage, replay: URLRequest?, sourceURL: URL?,
+            origin: SiteOrigin?, spaceID: UUID?, isUserInitiated: Bool, filename: String
         ) {
+            self.id = id
             self.profileID = profileID
             pageID = page.id
             self.page = page
@@ -89,23 +93,36 @@ final class WebKitDownloads: NSObject {
     private var byDownload: [ObjectIdentifier: Transfer] = [:]
     private var destinations: [UUID: CheckedContinuation<String?, Never>] = [:]
     private var automaticAllowances: [AutomaticScope: Bool] = [:]
+    /// The responses answered with a download WebKit has not handed over.
+    private var handovers: [WebKitDownloadHandover] = []
+    /// What the wait for a handover is timed by.
+    private let clock: any Clock<Duration>
+    /// The empty window each page has open for a download, by that page.
+    private var windows: [UUID: WebKitDownloadWindow] = [:]
 
     // MARK: - Initializers
 
-    init(binding: WebKitEngineBinding) {
+    init(binding: WebKitEngineBinding, clock: any Clock<Duration> = ContinuousClock()) {
         self.binding = binding
+        self.clock = clock
         super.init()
     }
 
     // MARK: - Actions - Starting
 
-    /// Runs a download `page`'s web view handed over. `isUserInitiated`
-    /// counts it as the person's own when WebKit does not know it is.
-    func start(_ download: WKDownload, from page: WebKitEnginePage, isUserInitiated: Bool) {
+    /// Runs a download `page`'s web view handed over, for `response` when it
+    /// came from one. `isUserInitiated` counts it as the person's own when
+    /// WebKit does not know it is.
+    func start(
+        _ download: WKDownload, from page: WebKitEnginePage, response: WKNavigationResponse?, isUserInitiated: Bool
+    ) {
         guard byDownload[ObjectIdentifier(download)] == nil else { return }
+        let handover = handovers.first { $0.response === response }
+        handover?.end()
+        handovers.removeAll { $0 === handover }
         let request = download.originalRequest
         let transfer = Transfer(
-            profileID: page.profileID, page: page,
+            id: handover?.id ?? UUID(), profileID: page.profileID, page: page,
             replay: request?.replayableDownloadRequest,
             sourceURL: request?.url, origin: Self.origin(of: download, in: page.webView),
             spaceID: binding.core?.state.pages[page.id]?.spaceID,
@@ -116,9 +133,67 @@ final class WebKitDownloads: NSObject {
         report(transfer, .preparing)
     }
 
+    /// Remembers that `response`, which `navigation` loads in `page`, was
+    /// answered with a download, which WebKit has yet to hand over.
+    func expect(_ response: WKNavigationResponse, of navigation: WKNavigation?, from page: WebKitEnginePage) {
+        handovers.removeAll { !$0.isPending }
+        handovers.append(WebKitDownloadHandover(of: response, navigation: navigation, on: page))
+    }
+
+    /// Page `pageID`'s `navigation` ended because its response became a
+    /// download. When WebKit doesn't hand that download over in time, it was
+    /// lost, and the core lists it as one that never started. The page closing
+    /// meanwhile changes nothing, as it stops no other download. Losing it
+    /// asks the person nothing and spends no automatic download of the page's,
+    /// since no file came.
+    func interrupted(_ navigation: WKNavigation?, on pageID: UUID) {
+        guard let handover = handovers.first(where: { $0.belongs(to: navigation, on: pageID) }) else { return }
+        handover.waitForDownload(on: clock) { [weak self] in self?.lose(handover) }
+    }
+
+    /// Page `pageID`'s `navigation` ended another way, such as the person
+    /// stopping it, so no download is due from it.
+    func abandoned(_ navigation: WKNavigation?, on pageID: UUID) {
+        handovers.removeAll { $0.belongs(to: navigation, on: pageID) }
+    }
+
+    /// Reports the download WebKit never handed over. The handover stays while
+    /// its page does, so a download that comes late continues its record.
+    private func lose(_ handover: WebKitDownloadHandover) {
+        handovers.removeAll { !$0.isPending }
+        binding.report(
+            EngineDownloadChanged(
+                download: EngineDownload(
+                    downloadID: handover.id.uuidString, profileID: handover.profileID, sourcePageID: handover.pageID,
+                    filename: handover.filename, path: nil, received: 0, total: 0, startedAt: handover.startedAt,
+                    restored: false, paused: false, state: .failed, warning: nil, interruption: nil,
+                    failureDetail: nil, approvalToken: "", canPause: false, canResume: false)))
+    }
+
+    /// The web view of an empty window `page`'s document opened that the core
+    /// gave no place, which waits out of sight for a download. A page has one
+    /// at a time: another takes its place. `showsPage` takes the request for a
+    /// page the window would have shown.
+    func openWindow(
+        _ popup: WebKitPopup, from page: WebKitEnginePage, showsPage: @escaping @MainActor (URLRequest) -> Void
+    ) -> WKWebView {
+        let pageID = page.id
+        windows[pageID]?.end()
+        let window = WebKitDownloadWindow(
+            popup, from: page, showsPage: showsPage,
+            ended: { [weak self] window in
+                guard let self, windows[pageID] === window else { return }
+                windows[pageID] = nil
+            })
+        windows[pageID] = window
+        return window.webView
+    }
+
     /// Starts a new automatic-download sequence for page `pageID`, once its
-    /// document is replaced or the page goes away.
+    /// document is replaced or the page goes away, and ends the window that
+    /// document had open for a download.
     func resetAutomaticSequence(of pageID: UUID) {
+        windows[pageID]?.end()
         automaticAllowances = automaticAllowances.filter { $0.key.pageID != pageID }
     }
 
@@ -229,7 +304,7 @@ final class WebKitDownloads: NSObject {
         }
         let destination = URL(fileURLWithPath: path)
         do {
-            let staging = try Self.stagingDirectory()
+            let staging = try BrowserDownloadTransfer.stagingDirectory
             try FileManager.default.createDirectory(
                 at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
             transfer.staging = BrowserDownloadTransfer.stagingURL(
@@ -406,17 +481,6 @@ final class WebKitDownloads: NSObject {
         } else {
             false
         }
-    }
-
-    /// Crest's own folder for files still downloading.
-    private static func stagingDirectory() throws -> URL {
-        let directory = try FileManager.default.url(
-            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
-        )
-        .appendingPathComponent(ProductIdentity.storageDirectoryName, isDirectory: true)
-        .appendingPathComponent("Download Staging", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory
     }
 
     /// What stopped a download, as the core names it.

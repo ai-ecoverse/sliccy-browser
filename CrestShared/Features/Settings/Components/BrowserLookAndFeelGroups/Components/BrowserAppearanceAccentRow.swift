@@ -11,7 +11,9 @@ struct BrowserAppearanceAccentRow: View {
     var identifier: String?
 
     var body: some View {
-        CrestSettingRow("Follow Space accent", setting: color.resettable("Follow Space accent")) {
+        CrestSettingRow(
+            "Follow Space accent", setting: color.resettable("Follow Space accent"), wrapsTitle: true
+        ) {
             HStack(spacing: CrestSettingRowMetrics.controlSpacing) {
                 ColorPicker("Custom accent", selection: customColor, supportsOpacity: false)
                     .labelsHidden()

@@ -25,6 +25,12 @@ final class WorkspaceModel: Identifiable {
         set { publish(newValue, into: \.spaceDeletionsStorage, as: \.spaceDeletions) }
     }
     @ObservationIgnored private var spaceDeletionsStorage: [SpaceDeletionState]
+    /// The groups the Spaces form, in order, as the core forms them.
+    private(set) var spaceGroups: [SpaceGroupState] {
+        get { observed(\.spaceGroupsStorage, as: \.spaceGroups) }
+        set { publish(newValue, into: \.spaceGroupsStorage, as: \.spaceGroups) }
+    }
+    @ObservationIgnored private var spaceGroupsStorage: [SpaceGroupState]
     /// The app-wide preferences, or nil before the settings kept before the
     /// core owned them are imported. Preferences change together and seldom,
     /// so they are one observed value.
@@ -55,6 +61,9 @@ final class WorkspaceModel: Identifiable {
     /// Whether a change of the batch being applied changed the session.
     @ObservationIgnored private var changedInBatch = false
 
+    /// How its Spaces draw while the windows dim Space colors.
+    @ObservationIgnored private(set) lazy var paints = SpacePaints(workspace: self)
+
     /// Every tab the workspace holds, open or archived.
     var tabIDs: [UUID] {
         spaces.models.flatMap(\.tabIDs)
@@ -67,6 +76,7 @@ final class WorkspaceModel: Identifiable {
         kind = change.kind
         spaces = ObservedList(change.session.spaces)
         spaceDeletionsStorage = change.session.spaceDeletions
+        spaceGroupsStorage = change.session.spaceGroups
         appPreferencesStorage = change.session.appPreferences
         defaultSpaceIDStorage = change.session.defaultSpaceID
         isDisposableSeedStorage = change.session.disposableSeedMarker != nil
@@ -110,6 +120,7 @@ final class WorkspaceModel: Identifiable {
         precondition(change.workspaceID == id, "A WorkspaceModel takes only its own workspace's session.")
         spaces.replace(with: change.session.spaces)
         linkSpaces()
+        spaceGroups = change.session.spaceGroups
         apply(
             WorkspaceChanged(
                 workspaceID: id, defaultSpaceID: change.session.defaultSpaceID,
@@ -124,27 +135,31 @@ final class WorkspaceModel: Identifiable {
         spaceDeletions = change.spaceDeletions
     }
 
+    func apply(_ change: SpaceGroupsChanged) {
+        spaceGroups = change.groups
+    }
+
     func apply(_ change: AppPreferencesChanged) {
         appPreferences = change.preferences
     }
 
     /// The `removed` Spaces are gone and each `added` Space arrives whole
     /// after the Spaces that stay. A Space named in both arrives again whole
-    /// and keeps its object, which takes the Space's new records.
+    /// and keeps its object, which takes the Space's new records. Every
+    /// `added` Space leaves the place it held, so a batch applied twice
+    /// leaves the order it left the first time.
     func apply(_ change: SpacesChanged) {
-        let gone = Set(change.removed)
-        let staying = spaces.models.map(\.id).filter { !gone.contains($0) }
-        let stayingIDs = Set(staying)
-        let arriving = Set(change.added.map(\.id))
-        let order = change.order ?? staying + change.added.map(\.id).filter { !stayingIDs.contains($0) }
-        spaces.apply(updated: change.added, removed: change.removed.filter { !arriving.contains($0) }, order: order)
+        let arriving = change.added.map(\.id)
+        let arrivingIDs = Set(arriving)
+        let leaving = arrivingIDs.union(change.removed)
+        let order = change.order ?? spaces.models.map(\.id).filter { !leaving.contains($0) } + arriving
+        spaces.apply(updated: change.added, removed: change.removed.filter { !arrivingIDs.contains($0) }, order: order)
         linkSpaces()
     }
 
-    /// Lets each Space read the others of its workspace, as a Sub-Space reads
-    /// the pinned tabs its group shares.
+    /// Lets each Space read its group and the others of its workspace.
     private func linkSpaces() {
-        for space in spaces.models where space.siblings !== spaces { space.siblings = spaces }
+        for space in spaces.models where space.workspace !== self { space.workspace = self }
     }
 }
 

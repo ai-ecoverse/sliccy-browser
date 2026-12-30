@@ -2,18 +2,30 @@ import SwiftUI
 
 struct MobileBrowserSidebarTopChrome: View {
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
-    @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
+    @Environment(\.mobileCardsHalf) private var cardsHalf
+    @Environment(\.mobileCommands) private var commands
     let configuration: MobileBrowserSidebarContentConfiguration
 
     var body: some View {
-        if configuration.utilityPresentationStyle == .inline {
+        if configuration.utilityPresentationStyle == .inline, cardsHalf?.standsBelowPage == true {
+            MobileFoldedControlsRow(configuration: configuration, port: navigationPort) {
+                addressLine
+            } pageActions: {
+                pageActionsMenu(ink: .primary)
+            }
+        } else if configuration.utilityPresentationStyle == .inline {
             if controlPlacement.movesControlsToToolbar {
                 // The strip's controls are toolbar items; the address field
-                // leads, held off the sidebar's top edge as it is off its sides.
+                // leads, held off the sidebar's top edge as it is off its
+                // sides, and clear of a visionOS window's rounder corner.
                 Color.clear
-                    .frame(height: BrowserSidebarMetrics.layerInset)
+                    .frame(
+                        height: controlPlacement.standsInOrnament
+                            ? CrestSpacing.extraLarge : BrowserSidebarMetrics.layerInset
+                    )
                     .accessibilityHidden(true)
                     .toolbar { navigationToolbarItems }
+                    .mobileOrnamentInk()
             } else {
                 BrowserSidebarNavigationControls(
                     port: navigationPort,
@@ -22,27 +34,26 @@ struct MobileBrowserSidebarTopChrome: View {
                 )
             }
 
-            if let utilitySurface = configuration.context.utilityPresentation
-                .surface
-            {
-                BrowserUtilitySearchToolbar(
-                    surface: utilitySurface,
-                    searchText: configuration.context.utilitySearchText,
-                    filter: configuration.context.utilityFilter,
-                    morphNamespace: configuration.compactChromeNamespace,
-                    morph: .utilitySearch(spaceID: selectedSpaceID),
-                    clearHistory: confirmClearHistory,
-                    layout: $appearance.libraryLayout
-                )
+            addressLine
                 .padding(.horizontal, BrowserSidebarMetrics.layerInset)
                 .padding(.bottom, CrestSpacing.extraSmall)
-                .transition(.opacity.combined(with: .move(edge: .trailing)))
-            } else {
-                BrowserSidebarAddressField(configuration: addressConfiguration)
-                    .modifier(SurfaceToneAppearance())
-                    .padding(.horizontal, BrowserSidebarMetrics.layerInset)
-                    .padding(.bottom, CrestSpacing.extraSmall)
-            }
+        }
+    }
+
+    /// The address field, or the search of the Library that takes its place
+    /// while the sidebar shows it.
+    @ViewBuilder private var addressLine: some View {
+        if let utilitySurface = configuration.context.utilityPresentation.surface {
+            BrowserUtilitySearchToolbar(
+                surface: utilitySurface,
+                searchText: configuration.context.utilitySearchText,
+                morphNamespace: configuration.compactChromeNamespace,
+                morph: .utilitySearch(spaceID: selectedSpaceID)
+            )
+            .transition(.opacity.combined(with: .move(edge: .trailing)))
+        } else {
+            BrowserSidebarAddressField(configuration: addressConfiguration)
+                .modifier(SurfaceToneAppearance())
         }
     }
 
@@ -63,18 +74,16 @@ struct MobileBrowserSidebarTopChrome: View {
             // reload control is a custom view the bar keeps horizontal.
             Button(
                 navigationPort.isLoading() ? "Stop" : "Reload",
-                systemImage: navigationPort.isLoading() ? "xmark" : "arrow.clockwise",
-                action: navigationPort.reloadOrStop
-            )
+                systemImage: navigationPort.isLoading() ? "xmark" : "arrow.clockwise"
+            ) { navigationPort.perform(.reloadOrStop) }
             .disabled(!navigationPort.hasActivePage())
             .contextMenu {
                 if navigationPort.activeURL()?.isLocalDevelopmentAddress == true {
                     Group {
                         Button(
                             "Reload (Ignore Cache)",
-                            systemImage: "arrow.trianglehead.2.clockwise.rotate.90",
-                            action: navigationPort.reloadFromOrigin
-                        )
+                            systemImage: "arrow.trianglehead.2.clockwise.rotate.90"
+                        ) { navigationPort.perform(.reloadFromOrigin) }
                         Button(
                             "Clear Cookies and Reload", systemImage: BrowsingDataCategory.siteData.symbol ?? "trash"
                         ) {
@@ -91,10 +100,19 @@ struct MobileBrowserSidebarTopChrome: View {
             pageActionsMenu(isToolbarItem: true)
         }
         .collapsing(at: .pageActions)
+        if controlPlacement.standsInOrnament, !configuration.sidebarIsPresented,
+            let activateAddress = configuration.activateAddress
+        {
+            ToolbarItem(placement: controlPlacement.pageControlsPlacement) {
+                MobileOrnamentAddressButton(
+                    address: addressConfiguration.displayAddress, isSecure: addressConfiguration.isSecure,
+                    open: activateAddress)
+            }
+        }
     }
 
     @ViewBuilder
-    private func pageActionsMenu(isToolbarItem: Bool = false) -> some View {
+    private func pageActionsMenu(isToolbarItem: Bool = false, ink: Color = .secondary) -> some View {
         if let pageActions = selectedPageActions,
             pageActions.isAvailable
         {
@@ -102,6 +120,7 @@ struct MobileBrowserSidebarTopChrome: View {
                 browser: configuration.context.browser,
                 pages: pageActions,
                 systemImage: "ellipsis.circle",
+                ink: ink,
                 isToolbarItem: isToolbarItem
             )
             .font(CrestTypography.touchControlGlyph)
@@ -118,8 +137,12 @@ struct MobileBrowserSidebarTopChrome: View {
 
     private var navigationPort: BrowserSidebarNavigationPort {
         BrowserSidebarNavigationPort(
-            pageActions: selectedPageActions,
-            showHistory: configuration.context.chromeActions.presentHistory
+            commands: commands,
+            browser: configuration.context.browser,
+            showHistory: { [context = configuration.context] in
+                guard let space = context.browser.shownSpace else { return }
+                context.chromeActions.presentHistory?(BrowserSpaceRuntimeAssignment(space: space))
+            }
         )
     }
 
@@ -145,7 +168,7 @@ struct MobileBrowserSidebarTopChrome: View {
             spaceID: selectedSpaceID,
             spaceHasAddress: spaceHasAddress,
             commandPaletteHandoff: configuration.commandPaletteHandoff,
-            branding: configuration.context.browser.shownSpace.map(\.settings.look)
+            ownAccent: configuration.context.browser.shownSpace?.settings.paint.primary
         )
     }
 
@@ -169,14 +192,5 @@ struct MobileBrowserSidebarTopChrome: View {
     /// to the selected Space.
     private var selectedSpaceID: UUID {
         configuration.context.browser.selectedSpaceID
-    }
-
-    /// The toolbar sits above the pager, so the Space it clears is the selected
-    /// one. The root refuses the request unless that Space is still reachable.
-    private func confirmClearHistory() {
-        guard let space = configuration.context.browser.shownSpace else {
-            return
-        }
-        configuration.context.confirmClearHistory(space)
     }
 }

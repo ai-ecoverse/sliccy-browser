@@ -22,22 +22,46 @@ struct BrowserSidebarSplitGroupRow: View {
     let context: BrowserSidebarListContext
 
     @Environment(\.sidebarSpacePresentation) private var spacePresentation
+    @Environment(\.browserSidebarSelectionGlide) private var selectionGlide
+    /// The card the split draws itself as, where its list stands its tabs as
+    /// cards.
+    @Environment(\.browserTabCard) private var card
+    @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.sidebarRowContentIndent) private var folderIndent
     @State private var renameRequest: BrowserSplitGroupRuntimeAssignment?
     @State private var iconRequest: BrowserSplitGroupRuntimeAssignment?
     @State private var tintRequest: BrowserSplitGroupRuntimeAssignment?
     @State private var draftTitle = ""
+    /// Whether the row is wide enough to tap each of the split's tabs in one
+    /// row.
+    @State private var fitsOneRow = true
 
     var body: some View {
-        BrowserSidebarSplitGroupRowContent(
-            configuration: configuration,
-            interaction: interaction
-        )
-        .modifier(
-            BrowserSidebarSplitGroupRowSurface(
-                configuration: configuration,
-                interaction: interaction
-            )
-        )
+        let leastWidth = BrowserSidebarSplitGroupRowConfiguration.leastWidth(
+            ofOneRowWith: members.count, past: folderIndent, capabilities: context.capabilities)
+        Group {
+            if let card {
+                BrowserSplitTabCard(configuration: configuration, interaction: interaction, card: card)
+            } else {
+                BrowserSidebarSplitGroupRowContent(
+                    configuration: configuration,
+                    interaction: interaction
+                )
+                .modifier(
+                    BrowserSidebarSplitGroupRowSurface(
+                        configuration: configuration,
+                        interaction: interaction
+                    )
+                )
+            }
+        }
+        // The row is as wide listed as it is in one row, so what it shows never
+        // changes the answer.
+        .onGeometryChange(for: Bool.self) { proxy in
+            leastWidth.map { proxy.size.width >= $0 } ?? true
+        } action: { fits in
+            fitsOneRow = fits
+        }
         .crestPopover(isPresented: tintPresentation, arrowEdge: .trailing) {
             BrowserFolderColorPicker(
                 color: interaction.tint,
@@ -59,7 +83,6 @@ struct BrowserSidebarSplitGroupRow: View {
                 cancel: clearDeferredActions
             )
         )
-        .keepsSidebarFolderDrawn(hasPendingActions)
     }
 
     /// Whether a rename, an icon choice or a colour choice is under way,
@@ -74,7 +97,9 @@ struct BrowserSidebarSplitGroupRow: View {
             groupID: groupID,
             members: members,
             context: context,
-            spacePresentation: spacePresentation
+            spacePresentation: spacePresentation,
+            textSize: textSize,
+            fitsOneRow: fitsOneRow
         )
     }
 
@@ -83,10 +108,9 @@ struct BrowserSidebarSplitGroupRow: View {
             isRenaming: isRenaming,
             draftTitle: $draftTitle,
             isChoosingIcon: iconPresentation,
-            isChoosingTint: tintPresentation,
             tint: tintBinding,
             toggleCollapse: toggleCollapse,
-            closeSplit: closeSplit,
+            closeSplit: configuration.closeSplit,
             beginRenaming: beginRenaming,
             beginChangingIcon: beginChangingIcon,
             beginChangingTint: beginChangingTint,
@@ -104,21 +128,12 @@ struct BrowserSidebarSplitGroupRow: View {
     }
 
     private func toggleCollapse() {
-        guard configuration.isCurrentAndUnlocked else { return }
-        configuration.browser.setSplitGroupCollapsed(
-            !configuration.isCollapsed, groupID: groupID, matching: configuration.assignment)
-    }
-
-    private func closeSplit() {
-        guard configuration.canClose, configuration.isCurrentAndUnlocked else { return }
-        // Closing the second-to-last member dissolves the group through the
-        // domain's survivor rule; the final close then takes an ordinary tab.
-        for member in configuration.members {
-            configuration.browser.closeTab(
-                member.id,
-                matching: configuration.assignment
-            )
-        }
+        guard configuration.isCurrentAndUnlocked, configuration.fitsOneRow else { return }
+        // A selection on its way to one of the split's tabs would end where
+        // the tab was, so it lands before the tabs move.
+        selectionGlide?.land()
+        configuration.browser.setSplitGroupCompact(
+            !configuration.isCompact, groupID: groupID, matching: configuration.assignment)
     }
 
     private func beginRenaming() {

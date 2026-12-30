@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The link button a live site puts in the address field's trailing slot, beside
-/// Site Controls, when the person turned it on in Appearance.
+/// Copy Page Link where the layout puts it in the address field: it runs the
+/// window's command, and waits while the command can't run.
 struct BrowserAddressCopyURLButton: View {
-    let page: BrowserPage
+    @Environment(\.browserWindowCommands) private var windowCommands
 
     var body: some View {
         Button(action: copy) {
@@ -26,13 +26,13 @@ struct BrowserAddressCopyURLButton: View {
             )
         )
         .foregroundStyle(.secondary)
-        .accessibilityLabel("Copy URL")
+        .disabled(windowCommands?.actions.canPerform(.copyPageLink) != true)
+        .accessibilityLabel(Text(BrowserLayoutPart(.copyPageLink).title))
         .accessibilityIdentifier("browser-address-copy-url")
-        .help("Copy URL")
+        .commandHelp(.copyPageLink, titled: String(localized: BrowserLayoutPart(.copyPageLink).title))
     }
 
     private func copy() {
-        guard page.copyPageLink() else { return }
-        BrowserNoticeCenter.shared.post(.urlCopied)
+        windowCommands?.actions.perform(.copyPageLink)
     }
 }

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { SiteBlockingReading } from "@crest/contracts";
+    import { BrowserCommand, type SiteBlockingReading } from "@crest/contracts";
     import { glyphs } from "@crest/design";
 
     import { Switch } from "../../settings/controls";
@@ -29,7 +29,7 @@
     <Switch
         checked={reading.switch.isOn}
         label={reading.accessibilityTitle}
-        title={reading.accessibilityTitle}
+        command={BrowserCommand.toggleContentBlocking}
         classes="site-blocking-switch"
         knobClass="site-blocking-knob"
         onChange={onToggle}

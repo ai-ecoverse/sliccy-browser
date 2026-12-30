@@ -3,17 +3,16 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// The rows that copy the picked pages' addresses and file the picks among
-/// the pinned, open and saved tabs or into a new folder or group, as
-/// `BrowserTabBatchMenu` offers them. Pinned tabs alone are unpinned, and
+/// the pinned, open and saved tabs or into a new folder or group. Pinned tabs alone are unpinned, and
 /// saved tabs alone unsaved; any other selection may hold tabs to pin or save.
 public sealed partial class SelectionMenuAction {
     #region Static Variables
 
     /// Copies each picked page's address, as Super Copy leaves it, when every
     /// picked tab is a page the core would keep loaded; otherwise it says why
-    /// not, as the Mac's `BrowserTabBatchActions.copyLinks` does.
+    /// not.
     public static readonly SelectionMenuAction CopyLinks = new(name: "copyLinks", MenuLabel.CopyLinkUrls, symbol: "link",
-        offers: HoldsTabsAlone, allows: _ => true,
+        offers: HoldsTabs, allows: _ => true,
         perform: (subject, turn) => {
             if (subject.Scope.Refusal(Releasing(subject)) is { } refusal) {
                 turn.Announce(refusal);
@@ -21,8 +20,8 @@ public sealed partial class SelectionMenuAction {
             }
             var links = new List<CopiedLink>();
             foreach (var member in subject.Selected.Members) {
-                if (subject.Scope.Space.Tabs.FirstOrDefault(tab => tab.Id == member.Id) is not { Url: { } url } tab
-                    || !tab.Surface.ShowsPage) {
+                if (subject.Scope.Space.Tabs.FirstOrDefault(tab => tab.Id == member.Id) is not { } tab
+                    || !tab.Surface.ShowsPage || subject.Scope.Address(tab) is not { } url) {
                     turn.Announce(new WebPagesOnly(member.Id));
                     return;
                 }
@@ -34,8 +33,10 @@ public sealed partial class SelectionMenuAction {
     public static readonly SelectionMenuAction Unpin = Filing(name: "unpin", MenuLabel.UnpinTabs, symbol: "pin.slash",
         TabPlacement.Current, offers: subject => HoldsTabsAlone(subject) && subject.AllIn(TabPlacement.Pinned));
 
+    /// Pins every tab the picks hold, taking those in a picked folder out of
+    /// it, since a folder is never pinned.
     public static readonly SelectionMenuAction Pin = Filing(name: "pin", MenuLabel.PinTabs, symbol: "pin", TabPlacement.Pinned,
-        offers: subject => HoldsTabsAlone(subject) && !subject.AllIn(TabPlacement.Pinned));
+        offers: subject => HoldsTabs(subject) && !subject.AllIn(TabPlacement.Pinned), filed: subject => subject.Tabs);
 
     public static readonly SelectionMenuAction Unsave = Filing(name: "unsave", MenuLabel.UnsaveTabs, symbol: "bookmark.slash",
         TabPlacement.Current,
@@ -52,10 +53,12 @@ public sealed partial class SelectionMenuAction {
         symbol: "bookmark", TabPlacement.Saved, offers: subject => subject.HoldsFolders);
 
     /// Files the picked tabs into a new group, whose name then starts editing.
-    /// A group holds only tabs, so picks with folders have none to offer.
+    /// A group holds only tabs, so it takes those in a picked folder of the
+    /// open tabs, which goes once it is empty. A saved folder would stay
+    /// behind empty, so picks with one have no group to offer.
     public static readonly SelectionMenuAction NewGroup = MakingFolder(name: "newGroup", MenuLabel.NewGroup,
         symbol: "rectangle.stack.badge.plus", TabPlacement.Current, FolderKind.Group, opensSavedTabs: false,
-        offers: HoldsTabsAlone);
+        offers: subject => HoldsTabs(subject) && subject.Outside(TabPlacement.Current) is not { HoldsFolders: true });
 
     public static readonly SelectionMenuAction NewCurrentTabsFolder = MakingFolder(name: "newCurrentTabsFolder",
         MenuLabel.NewCurrentTabsFolder, symbol: "folder.badge.plus", TabPlacement.Current, FolderKind.Folder,

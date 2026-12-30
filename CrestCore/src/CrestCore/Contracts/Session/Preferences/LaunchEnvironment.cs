@@ -40,23 +40,31 @@ public sealed record LaunchEnvironment(
 
     #region Actions - Launch
 
-    /// The launch on `platform`. `storedStartup` is the saved preference, null
-    /// when absent or unreadable. `hasActiveLaunchGate` is true while
-    /// first-run setup owns the initial destination.
-    internal LaunchDecision Plan(DevicePlatform platform, StartupBehavior? storedStartup, bool hasActiveLaunchGate) {
+    /// The launch on `platform`. `preferences` are the saved ones, null when
+    /// absent. `hasActiveLaunchGate` is true while first-run setup owns the
+    /// initial destination. `holdsBackEveryPage` is true after launches that
+    /// kept ending early, which an isolated launch or a gated one passes over.
+    internal LaunchDecision Plan(DevicePlatform platform, AppPreferences? preferences, bool hasActiveLaunchGate,
+        bool holdsBackEveryPage) {
         bool isolated = RequiresIsolation;
+        bool holds = holdsBackEveryPage && !isolated && !hasActiveLaunchGate;
         return new(isolated, isolated && !HasNamedProfile, !IsTestRuntime,
-            Startup(platform, isolated, storedStartup, hasActiveLaunchGate));
+            Startup(platform, isolated, preferences ?? AppPreferences.Default, hasActiveLaunchGate, holds), holds);
     }
 
     /// The mobile showcase always opens on the Start Page. Setup and isolated
     /// launches restore the last active tab so a fixture opens where it was
-    /// staged; everyone else gets their saved choice, or the documented
-    /// default for a person who never chose.
-    private StartupBehavior Startup(DevicePlatform platform, bool isolated, StartupBehavior? stored, bool hasActiveLaunchGate) {
+    /// staged; everyone else returns to the tab they were on while Crest
+    /// reopens their tabs, or gets the startup they chose. Starting on a new
+    /// tab, which a person turns on, comes first, and the Start Page next while
+    /// the launch holds back every page.
+    private StartupBehavior Startup(DevicePlatform platform, bool isolated, AppPreferences preferences, bool hasActiveLaunchGate,
+        bool holdsBackEveryPage) {
         if (platform.Setup.ShowcaseOpensStartPage && PresentsShowcase) return StartupBehavior.ShowStartPage;
         if (hasActiveLaunchGate || isolated) return StartupBehavior.LastActiveTab;
-        return stored ?? AppPreferences.Default.Startup;
+        if (preferences.Startup.OpensNewTab) return preferences.Startup;
+        if (holdsBackEveryPage) return StartupBehavior.ShowStartPage;
+        return preferences.ReopensLoadedTabs ? StartupBehavior.LastActiveTab : preferences.Startup;
     }
 
     #endregion

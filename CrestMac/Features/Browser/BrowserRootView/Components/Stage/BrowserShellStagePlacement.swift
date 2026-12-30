@@ -8,13 +8,12 @@ struct BrowserShellStagePlacement: Equatable {
     let presentation: BrowserSidebarPresentation
     let width: CGFloat
     let edge: HorizontalEdge
-    let isApproachingDock: Bool
 
     // MARK: - Actions - Layout
 
     /// The width the page leaves the sidebar on its side.
     var reserve: CGFloat {
-        presentation.reservedWidth(for: width, whileApproachingDock: isApproachingDock)
+        presentation.reservedWidth(for: width)
     }
 
     /// The place the sidebar draws itself in here: where it shows, or, put
@@ -29,10 +28,19 @@ struct BrowserShellStagePlacement: Equatable {
         drawn == .docked ? width : BrowserSidebarPresentation.floatingHoverRegionWidth(sidebarWidth: width)
     }
 
+    /// Slides a floating sidebar far enough to clear its shadow.
+    func awayDistance(drawnAs drawn: BrowserSidebarPresentation) -> CGFloat {
+        let distance = region(drawnAs: drawn)
+        guard drawn == .floating else { return distance }
+
+        let shadow = CrestElevation.floatingSidebar
+        return distance + shadow.radius * 2 + abs(shadow.x)
+    }
+
     /// How far a sidebar drawn as `drawn` stands out past its edge: nothing
-    /// while it shows, its whole region while it is put away.
+    /// while it shows, its whole away distance while it is put away.
     func retreat(drawnAs drawn: BrowserSidebarPresentation) -> CGFloat {
-        presentation.showsSidebar ? 0 : region(drawnAs: drawn)
+        presentation.showsSidebar ? 0 : awayDistance(drawnAs: drawn)
     }
 
     /// Whether the sidebar lies along the window's left in `direction`.

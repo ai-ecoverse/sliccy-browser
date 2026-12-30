@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "extension-popups-inside-window",
+      "category": "fixed",
+      "message": "An extension's popup stays inside its window, so one opened from a button near the window's edge no longer hangs past it.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

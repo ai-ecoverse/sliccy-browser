@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-send-to-mac-browser",
+      "category": "improved",
+      "message": "Send to Mac opens a tab in Sliccy Browser on a Mac that has it. Sliccy is listed below as SLICC on that Mac.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    },
+    {
+      "id": "sliccy-mac-app-shares-tabs",
+      "category": "internal",
+      "message": "Sliccy Browser for Mac shares its tabs, takes tabs other devices send and lists the tabs of SLICC instances.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

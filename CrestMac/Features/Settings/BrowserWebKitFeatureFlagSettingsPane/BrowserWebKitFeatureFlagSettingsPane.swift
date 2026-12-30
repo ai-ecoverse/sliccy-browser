@@ -118,10 +118,10 @@ private struct BrowserWebKitPerformanceSettings: View {
             GroupBox {
                 VStack(alignment: .leading, spacing: CrestSpacing.medium) {
                     ForEach(performance.rows, id: \.item) { row in
-                        if row.item == .backgroundTabActivity {
+                        if let subtitle = row.subtitle {
                             VStack(alignment: .leading, spacing: CrestSpacing.extraSmall) {
                                 control(row)
-                                Text("Throttle keeps background tabs working and uses more power. Applies to new tabs.")
+                                Text(subtitle)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -145,7 +145,7 @@ private struct BrowserWebKitPerformanceSettings: View {
     private func control(_ row: SettingsRow) -> some View {
         BrowserSettingsControlView(
             row: row, presenter: presenter,
-            surfaces: BrowserSettingsSurfaceViews(previewSpace: nil, widgetRuntime: nil),
+            surfaces: BrowserSettingsSurfaceViews(previewSpace: nil),
             openDestination: { _ in }, openSpace: nil
         )
     }

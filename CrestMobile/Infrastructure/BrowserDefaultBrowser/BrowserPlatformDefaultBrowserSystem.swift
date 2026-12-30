@@ -21,15 +21,21 @@ enum BrowserPlatformDefaultBrowserSystem {
 
     // MARK: - Actions - Status
 
+    /// visionOS doesn't say which browser is the default, so there only an
+    /// opened link answers.
     static func checkStatus() throws -> Bool {
-        do {
-            let isDefault = try UIApplication.shared.isDefault(.webBrowser)
-            lastAnswer = isDefault
-            return isDefault
-        } catch {
-            guard isRateLimited(error), let lastAnswer else { throw error }
-            return lastAnswer
-        }
+        #if os(visionOS)
+            lastAnswer ?? false
+        #else
+            do {
+                let isDefault = try UIApplication.shared.isDefault(.webBrowser)
+                lastAnswer = isDefault
+                return isDefault
+            } catch {
+                guard isRateLimited(error), let lastAnswer else { throw error }
+                return lastAnswer
+            }
+        #endif
     }
 
     /// Notes a link another app opened in Crest, which only the default
@@ -42,26 +48,36 @@ enum BrowserPlatformDefaultBrowserSystem {
     /// What the person reads when the system declined to answer, or nil to
     /// show the error's own description.
     static func userFacingDescription(for error: any Error) -> String? {
-        guard isRateLimited(error) else { return nil }
+        #if os(visionOS)
+            return nil
+        #else
+            return rateLimitDescription(for: error)
+        #endif
+    }
 
-        if let retryDate = (error as NSError).userInfo[
-            UIApplication.CategoryDefaultError.retryAvailableDateErrorKey
-        ] as? Date {
+    #if !os(visionOS)
+        private static func rateLimitDescription(for error: any Error) -> String? {
+            guard isRateLimited(error) else { return nil }
+
+            if let retryDate = (error as NSError).userInfo[
+                UIApplication.CategoryDefaultError.retryAvailableDateErrorKey
+            ] as? Date {
+                return String(
+                    localized:
+                        "Apple limits default-browser checks. Try again after \(retryDate.formatted(date: .abbreviated, time: .shortened))."
+                )
+            }
             return String(
-                localized:
-                    "Apple limits default-browser checks. Try again after \(retryDate.formatted(date: .abbreviated, time: .shortened))."
-            )
+                localized: "Apple limits how often Crest can check this status. Review it in Default Apps Settings.")
         }
-        return String(
-            localized: "Apple limits how often Crest can check this status. Review it in Default Apps Settings.")
-    }
 
-    /// Whether the system declined to answer because Crest asked too recently.
-    private static func isRateLimited(_ error: any Error) -> Bool {
-        let error = error as NSError
-        return error.domain == UIApplication.CategoryDefaultError.errorDomain
-            && error.code == UIApplication.CategoryDefaultError.rateLimited.rawValue
-    }
+        /// Whether the system declined to answer because Crest asked too recently.
+        private static func isRateLimited(_ error: any Error) -> Bool {
+            let error = error as NSError
+            return error.domain == UIApplication.CategoryDefaultError.errorDomain
+                && error.code == UIApplication.CategoryDefaultError.rateLimited.rawValue
+        }
+    #endif
 
     // MARK: - Actions - Choosing
 

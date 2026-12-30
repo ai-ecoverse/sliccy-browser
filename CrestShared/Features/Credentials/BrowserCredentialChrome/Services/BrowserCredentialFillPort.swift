@@ -53,8 +53,12 @@ struct BrowserCredentialFillPort {
     /// saved under the account it is for.
     let formUsername: (UUID) async -> String?
 
-    /// Closes the prompt without filling anything.
+    /// Closes the prompt without filling anything, as the person asked. It
+    /// stays closed until they leave its field.
     let dismiss: () -> Void
+
+    /// Drops a prompt that has nothing to offer.
+    let withdraw: () -> Void
 
     /// The latest key the page held back for the prompt on show.
     let keyPress: BrowserCredentialKeyPress?
@@ -84,7 +88,8 @@ extension BrowserCredentialFillPort {
             fillValues: { values, requestID in try await page.fillAutofillValues(values, for: requestID) },
             lastFilledCredentialID: page.lastFilledCredentialID,
             formUsername: { requestID in await page.credentialFormUsername(for: requestID) },
-            dismiss: page.dismissCredentialFillRequest,
+            dismiss: page.closeCredentialPopup,
+            withdraw: page.dismissCredentialFillRequest,
             keyPress: page.credentialKeyPress,
             holdKeys: { hold, requestID in
                 Task { @MainActor in await page.holdCredentialKeys(hold, for: requestID) }

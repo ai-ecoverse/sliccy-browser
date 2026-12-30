@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mobile-space-start-page",
+      "category": "improved",
+      "message": "Going to another Space on iPhone and iPad shows the tab you left there only while it's still loaded, and otherwise the Start Page, instead of loading a tab. The keyboard stays down until you tap the field.",
+      "platforms": ["ios"]
+    }
+  ]
+}

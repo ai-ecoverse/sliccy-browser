@@ -16,7 +16,7 @@ final class BrowserExtensionTileLiftStateTests: XCTestCase {
     // MARK: - Actions - Fixtures
 
     private func carrying(_ extensionID: String) -> BrowserExtensionTileLiftState {
-        let state = BrowserExtensionTileLiftState()
+        let state = BrowserExtensionTileLiftState(core: CrestCore())
         state.begin(
             extensionID: extensionID, spaceID: spaceID, profileID: profileID, icon: nil, frame: tile,
             pointer: CGPoint(x: 110, y: 50), order: order)

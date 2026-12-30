@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "palette-exact-open-tab-title",
+      "category": "fixed",
+      "message": "The command palette shows open tabs with the exact title you typed ahead of partial matches."
+    }
+  ]
+}

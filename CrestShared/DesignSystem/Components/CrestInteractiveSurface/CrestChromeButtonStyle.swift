@@ -21,12 +21,20 @@ struct CrestChromeButtonStyle: ButtonStyle {
     var restsOnMaterial = false
     /// Draws the surface of a control that is on, for a toggle.
     var isSelected = false
-    /// Lays a control that is on, or pressed, on Crest's light paper, as the
-    /// sidebar's selected tab is, rather than on the material.
-    var selectsOnPaper = false
     /// How far past its surface the control takes presses on every side, for
     /// a small control that still needs a full hit target.
     var hitOutset: CGFloat = 0
+    /// How far past its surface the control takes presses and shows the
+    /// pointer on it on each side, for a control whose presses meet its
+    /// neighbours' and reach the edges of the bar it stands in. A press lands
+    /// only within a button's own bounds, so the control grows by its reach:
+    /// `CrestReachingButtonStyle` gives a button's room back, and a menu
+    /// gives back its own.
+    var pressReach = EdgeInsets()
+    /// How far past the control its surface draws on each side, for a control
+    /// that shares its surface with what lies over its end. It takes neither
+    /// room nor presses there.
+    var surfaceReach = EdgeInsets()
     /// The color the control's glyph and title draw in while it is enabled,
     /// for a control that leads its group, or nil for the text's own color.
     var tint: Color? = nil
@@ -60,8 +68,9 @@ struct CrestChromeButtonStyle: ButtonStyle {
                     showsRestingFill: showsRestingFill,
                     restsOnMaterial: restsOnMaterial,
                     isSelected: isSelected,
-                    selectsOnPaper: selectsOnPaper,
                     hitOutset: hitOutset,
+                    pressReach: pressReach,
+                    surfaceReach: surfaceReach,
                     tint: tint
                 )
             )
@@ -75,11 +84,14 @@ private struct CrestChromeButtonSurface: ViewModifier {
     let showsRestingFill: Bool
     let restsOnMaterial: Bool
     let isSelected: Bool
-    let selectsOnPaper: Bool
     let hitOutset: CGFloat
+    let pressReach: EdgeInsets
+    let surfaceReach: EdgeInsets
     let tint: Color?
 
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.guardsTitleBarInput) private var guardsTitleBarInput
+    @State private var isHovering = false
 
     func body(content: Content) -> some View {
         content
@@ -90,19 +102,65 @@ private struct CrestChromeButtonSurface: ViewModifier {
             )
             .frame(width: controlSize?.width, height: controlSize?.height)
             .contentShape(.rect)
-            .crestHoverSurface(
+            .padding(surfaceReach)
+            .crestInteractiveSurface(
                 isSelected: isSelected,
+                isHovering: isHovering && isEnabled,
                 cornerRadius: cornerRadius,
-                isPressed: isPressed,
-                showsRestingSurface: restsOnMaterial,
-                selectsOnPaper: selectsOnPaper
+                isPressed: isPressed && isEnabled,
+                showsRestingSurface: restsOnMaterial
             )
             .background {
                 if showsRestingFill {
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).fill(.quaternary)
                 }
             }
+            .padding(surfaceReach.givenBack)
+            .padding(pressReach)
+            .contentShape(.rect)
+            .onHover { isHovering = $0 }
             .padding(hitOutset)
             .contentShape(.rect)
+            .background { titleBarInputGuard }
     }
+
+    /// Keeps an enabled button's presses from moving the window it heads.
+    @ViewBuilder
+    private var titleBarInputGuard: some View {
+        #if os(macOS)
+            if guardsTitleBarInput && isEnabled {
+                BrowserWindowTitleBarControlArea()
+                    .accessibilityHidden(true)
+            }
+        #endif
+    }
+}
+
+/// A chrome button that takes presses past its surface as far as `style`
+/// reaches, and no more room than its surface does.
+struct CrestReachingButtonStyle: PrimitiveButtonStyle {
+    let style: CrestChromeButtonStyle
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button(configuration)
+            .buttonStyle(style)
+            .padding(style.pressReach.givenBack)
+    }
+}
+
+extension EdgeInsets {
+    /// The padding that gives this much back, so what it padded takes no more
+    /// room than before.
+    var givenBack: EdgeInsets {
+        EdgeInsets(top: -top, leading: -leading, bottom: -bottom, trailing: -trailing)
+    }
+}
+
+// MARK: - Environment
+
+extension EnvironmentValues {
+    /// Whether the controls here sit under a Mac window's title bar, where each
+    /// enabled button in the chrome style keeps its presses from moving the
+    /// window (`BrowserWindowTitleBarControlArea`).
+    @Entry var guardsTitleBarInput = false
 }

@@ -8,8 +8,9 @@ import SwiftUI
 /// what the person changed in the copy's tabs and folders. While changes come
 /// quickly, as a color is dragged, the copy, a whole browser to redraw, takes
 /// the first at once and then the newest at most every `changeInterval`, so
-/// the controls the person drags keep their pace. Each platform builds the
-/// copy's browser as `BrowserPlatformSetupLiveCopy`.
+/// the controls the person drags keep their pace. A dark copy dims Space
+/// colors as far as this device's windows do. Each platform builds the copy's
+/// browser as `BrowserPlatformSetupLiveCopy`.
 @MainActor
 @Observable
 final class BrowserSetupLiveSession {
@@ -18,6 +19,9 @@ final class BrowserSetupLiveSession {
     /// The copy, once there is a session to show.
     private(set) var copy: BrowserPlatformSetupLiveCopy?
     @ObservationIgnored private let core = CrestCore()
+    /// Whether the copy's core follows how far this device dims Space colors,
+    /// which it does from the first copy on.
+    @ObservationIgnored private var followsDimming = false
     /// The session the copy shows now.
     @ObservationIgnored private var shown: SessionState.Seed?
     /// The wait before the copy takes another change, while one is under way.
@@ -60,6 +64,10 @@ final class BrowserSetupLiveSession {
             // What the person changed in this copy carries into the next.
             let carried = edits
             copy?.store.close()
+            if !followsDimming {
+                followsDimming = true
+                followDimming()
+            }
             let store = BrowserStore(seed: seed, images: images, showing: spaceID, core: core)
             carried?.replay(into: store)
             copy = BrowserPlatformSetupLiveCopy(store: store)
@@ -75,13 +83,24 @@ final class BrowserSetupLiveSession {
         copy?.store.showSetupSpace(spaceID)
     }
 
-    /// Opens the Getting Started guide on the copy's first Space, as Crest
-    /// opens once setup finishes, so the copy grows into the browser Crest
-    /// opens in its place.
-    func showGettingStarted() {
+    /// Shows SLICC on the copy's first Space, as the browser does once setup
+    /// finishes, so the copy grows into the browser that opens in its place.
+    func showSlicc() {
         guard let store = copy?.store, let first = store.spaceModels.first else { return }
         store.showSetupSpace(first.id)
-        store.openGettingStarted()
+        store.showSlicc()
+    }
+
+    /// Gives the copy's core how far this device dims Space colors now, and
+    /// again whenever that changes, since nothing else tells a core of the
+    /// copy's own.
+    private func followDimming() {
+        let dimming = withObservationTracking {
+            BrowserDeviceAppearanceStore.shared.darkSpaceDimming
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.followDimming() }
+        }
+        _ = try? core.send(SetAppearanceNumber(number: .darkSpaceDimming, value: dimming))
     }
 
     /// Holds the copy's next change back for `changeInterval`, then gives it

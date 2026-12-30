@@ -37,17 +37,9 @@ struct BrowserLinkContextCapture: Equatable, Sendable {
     /// Crest would not open in a tab are all the same answer: the slot empties.
     /// Anything else would leave the last good link in place for a menu it has
     /// nothing to do with.
-    mutating func record(
-        body: Any,
-        documentURL: URL? = nil,
-        isMainFrame: Bool = true
-    ) {
+    mutating func record(body: Any) {
         pendingToken += 1
-        pendingContext = Self.context(
-            body: body,
-            documentURL: documentURL,
-            isMainFrame: isMainFrame
-        )
+        pendingContext = Self.context(body: body)
     }
 
     /// Hands the pending content to the menu now opening and empties the slot.
@@ -67,11 +59,7 @@ struct BrowserLinkContextCapture: Equatable, Sendable {
         pendingToken > consumedToken ? pendingContext : nil
     }
 
-    private static func context(
-        body: Any,
-        documentURL: URL?,
-        isMainFrame: Bool
-    ) -> BrowserLinkContext? {
+    private static func context(body: Any) -> BrowserLinkContext? {
         guard let dictionary = body as? [String: Any],
             dictionary["version"] as? Int == contractVersion,
             let href = dictionary["href"],
@@ -111,10 +99,8 @@ struct BrowserLinkContextCapture: Equatable, Sendable {
             linkURL: webDestination(href),
             sourceURL: mediaSource(sourceValue),
             mediaType: mediaType,
-            documentURL: documentURL,
             selectionText: selection(selectionText),
-            isEditable: isEditable,
-            isMainFrame: isMainFrame
+            isEditable: isEditable
         )
     }
 
@@ -164,10 +150,8 @@ struct BrowserLinkContext: Equatable, Sendable {
     let linkURL: URL?
     let sourceURL: URL?
     let mediaType: BrowserContextMenuMediaType?
-    let documentURL: URL?
     let selectionText: String?
     let isEditable: Bool
-    let isMainFrame: Bool
 
     var imageURL: URL? {
         mediaType == .image ? sourceURL : nil

@@ -10,9 +10,9 @@ public sealed record ListExtensions(Guid SpaceId, EngineKind Engine) : Extension
     #region Actions - Extensions
 
     /// Refused as `Extensions.Reachable` refuses the Space.
-    internal override void Apply(Extensions extensions, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+    internal override void Apply(Extensions extensions, CoreTurn turn) {
         var (space, engine) = extensions.Reachable(SpaceId, Engine);
-        extensions.List(engine, space.ProfileId, changes, issue);
+        extensions.List(engine, space.ProfileId, turn);
     }
 
     #endregion

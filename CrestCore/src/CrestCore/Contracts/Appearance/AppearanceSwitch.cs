@@ -77,6 +77,13 @@ public sealed class AppearanceSwitch {
         isOn: appearance => appearance.Tabs.DimsUnloadedTabs,
         setting: (appearance, on) => appearance with { Tabs = appearance.Tabs with { DimsUnloadedTabs = on } });
 
+    /// A split shows as one row that holds its tabs side by side, unless the
+    /// person opened it out; off, each split lists its tabs under its header
+    /// unless the person made it compact.
+    public static readonly AppearanceSwitch CompactSplits = new(name: "compactSplits", standard: true,
+        isOn: appearance => appearance.CompactSplits,
+        setting: (appearance, on) => appearance with { CompactSplits = on });
+
     /// A tab playing sound shows bars across it.
     public static readonly AppearanceSwitch ShowsAudioVisualizer = new(name: "showsAudioVisualizer", standard: true,
         isOn: appearance => appearance.Tabs.ShowsAudioVisualizer,
@@ -153,13 +160,63 @@ public sealed class AppearanceSwitch {
         isOn: appearance => appearance.Groups.TintsTitle,
         setting: (appearance, on) => appearance with { Groups = appearance.Groups with { TintsTitle = on } });
 
+    /// The sidebar's highlight glides from the tab a window showed to the one
+    /// it shows now; off, it changes at once.
+    public static readonly AppearanceSwitch AnimatesTabSelection = new(name: "animatesTabSelection", standard: true,
+        isOn: appearance => appearance.AnimatesTabSelection,
+        setting: (appearance, on) => appearance with { AnimatesTabSelection = on });
+
+    /// New Tab opens the command palette at the address field where the field
+    /// stands along the window's top or bottom; off, over the window's middle.
+    public static readonly AppearanceSwitch OpensNewTabAtField = new(name: "opensNewTabAtField", standard: false,
+        isOn: appearance => appearance.Address.OpensNewTabAtField,
+        setting: (appearance, on) => appearance with { Address = appearance.Address with { OpensNewTabAtField = on } });
+
+    /// Editing the address opens the command palette over the window's middle
+    /// where the field stands along the window's top or bottom; off, at the
+    /// field.
+    public static readonly AppearanceSwitch OpensAddressCentered = new(name: "opensAddressCentered", standard: false,
+        isOn: appearance => appearance.Address.OpensAddressCentered,
+        setting: (appearance, on) => appearance with { Address = appearance.Address with { OpensAddressCentered = on } });
+
+    /// Pages fill a folding phone's outer display while it is closed, with the
+    /// toolbar put away under the camera; off, the page stands beside it.
+    public static readonly AppearanceSwitch FillsClosedDisplay = new(name: "fillsClosedDisplay", standard: true,
+        isOn: appearance => appearance.FillsClosedDisplay,
+        setting: (appearance, on) => appearance with { FillsClosedDisplay = on });
+
+    /// The clock stays by the camera over a page that fills the closed
+    /// display; off, it shows with the toolbar.
+    public static readonly AppearanceSwitch ShowsClockOnClosedDisplay = new(name: "showsClockOnClosedDisplay", standard: false,
+        isOn: appearance => appearance.ShowsClockOnClosedDisplay,
+        setting: (appearance, on) => appearance with { ShowsClockOnClosedDisplay = on });
+
+    /// The closed display's toolbar stays beside the page, as its Dock button
+    /// last left it.
+    public static readonly AppearanceSwitch DocksClosedToolbar = new(name: "docksClosedToolbar", standard: false,
+        isOn: appearance => appearance.DocksClosedToolbar,
+        setting: (appearance, on) => appearance with { DocksClosedToolbar = on });
+
+    /// The bar along a phone's page shrinks to a capsule with the site's name
+    /// while a finger scrolls down the page; off, it stays.
+    public static readonly AppearanceSwitch HidesBarWhileScrolling = new(name: "hidesBarWhileScrolling", standard: true,
+        isOn: appearance => appearance.HidesBarWhileScrolling,
+        setting: (appearance, on) => appearance with { HidesBarWhileScrolling = on });
+
+    /// The open tabs of a half folded phone show as cards on their own half,
+    /// beside the page or below it; off, they show as they do while it is flat.
+    public static readonly AppearanceSwitch CardsTakeFoldedHalf = new(name: "cardsTakeFoldedHalf", standard: true,
+        isOn: appearance => appearance.CardsTakeFoldedHalf,
+        setting: (appearance, on) => appearance with { CardsTakeFoldedHalf = on });
+
     public static IReadOnlyList<AppearanceSwitch> All { get; } = [
         SidebarOnRight, RevealsSidebarInFullScreen, RevealsSidebarOnSpaceShortcut, AnimatesSpacePages, PinsFillRow,
         ShowsPictureInPictureBorder, UsesSquarePictureInPictureCorners, AllowsFloatingSidebar, PreviewsTabsOnHover,
         PreviewsFoldersOnHover, OutlinesSelectedTabs, TintsSelectedPins, UsesWebsitePinColor, DimsUnloadedTabs, ShowsAudioVisualizer,
         UsesAccentWhenEditing, AnimatesIntoCommandPalette, TintsPaletteWithSpaceAccent, ShowsCopyUrlButton, FoldersAlwaysVisible,
         FoldersShowTabCounts, FoldersShowBorders, FoldersIconOnly, FoldersTintTitle, GroupsAlwaysVisible, GroupsShowTabCounts,
-        GroupsShowBorders, GroupsTintTitle
+        GroupsShowBorders, GroupsTintTitle, AnimatesTabSelection, CompactSplits, OpensNewTabAtField, FillsClosedDisplay,
+        ShowsClockOnClosedDisplay, DocksClosedToolbar, HidesBarWhileScrolling, CardsTakeFoldedHalf, OpensAddressCentered
     ];
 
     #endregion

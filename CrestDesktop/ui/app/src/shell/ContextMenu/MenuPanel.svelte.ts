@@ -1,4 +1,5 @@
-import { motion, spacing } from "@crest/design";
+import { DesignSpacing } from "@crest/contracts";
+import { motion } from "@crest/design";
 
 import type { PresenceOptions } from "../../animation/MotionTypes";
 import type { MenuLayer, MenuPoint } from "./MenuLayer.svelte";
@@ -15,11 +16,11 @@ export class MenuPanel {
     // #region Static Variables
 
     /** How far a panel keeps from the window's edges. */
-    public static readonly margin = spacing.small;
+    public static readonly margin = DesignSpacing.small.points;
 
     /** How far a submenu tucks under the panel it opens from, and rises above its row. */
-    private static readonly overlap = spacing.extraSmall;
-    private static readonly rise = spacing.extraSmall;
+    private static readonly overlap = DesignSpacing.extraSmall.points;
+    private static readonly rise = DesignSpacing.extraSmall.points;
 
     // #endregion
 
@@ -183,8 +184,8 @@ export class MenuPanel {
         if (run === 0) return false;
         const progress = (pointer.clientX - origin.clientX) / run;
         if (progress <= 0 || progress > 1) return false;
-        const top = panel.offsetTop - spacing.small;
-        const bottom = panel.offsetTop + panel.offsetHeight + spacing.small;
+        const top = panel.offsetTop - DesignSpacing.small.points;
+        const bottom = panel.offsetTop + panel.offsetHeight + DesignSpacing.small.points;
         const offset = pointer.clientY - origin.clientY;
         return offset >= (top - origin.clientY) * progress && offset <= (bottom - origin.clientY) * progress;
     }

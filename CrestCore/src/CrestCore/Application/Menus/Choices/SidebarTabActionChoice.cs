@@ -8,7 +8,7 @@ public sealed record SidebarTabActionChoice(Guid WorkspaceId, Guid SpaceId, Guid
     bool MiddleClick, bool IsNativeResident) : MenuChoice {
     #region Actions - Choosing
 
-    internal override void Perform(MenuTurn turn) {
+    internal override void Perform(CommandTurn turn) {
         if (turn.WindowId is not { } windowId
             || SidebarTabControls.PresentedSpace(turn.App, WorkspaceId, windowId, SpaceId) is not { } space
             || space.Space.Tabs.FirstOrDefault(tab => tab.Id == TabId) is not { } tab) return;

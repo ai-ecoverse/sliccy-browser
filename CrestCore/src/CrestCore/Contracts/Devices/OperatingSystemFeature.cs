@@ -1,7 +1,7 @@
 namespace CrestCore.Contracts;
 
-/// Something the operating system offers only from a version of its own, which
-/// the platform finds out at run time and names when it asks the core what to
+/// Something only some systems or devices of a platform have, which the
+/// platform finds out at run time and names when it asks the core what to
 /// offer. A feature travels as its index in `All`, so `All` is append-only.
 public sealed class OperatingSystemFeature {
     #region Static Variables
@@ -15,7 +15,11 @@ public sealed class OperatingSystemFeature {
     /// operating system, so Feature Flags can offer Allow 120 FPS.
     public static readonly OperatingSystemFeature HighFrameRateFeatureFlag = new(name: "highFrameRateFeatureFlag");
 
-    public static IReadOnlyList<OperatingSystemFeature> All { get; } = [AutomaticTranslation, HighFrameRateFeatureFlag];
+    /// The device folds, and has an outer display it shows Crest on while it is
+    /// closed. The system says so once a window is on one of its displays.
+    public static readonly OperatingSystemFeature FoldingDisplay = new(name: "foldingDisplay");
+
+    public static IReadOnlyList<OperatingSystemFeature> All { get; } = [AutomaticTranslation, HighFrameRateFeatureFlag, FoldingDisplay];
 
     #endregion
 

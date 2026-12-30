@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What the Library button's corner lays over the sidebar: the list of
-/// downloads that grows up out of it while the pointer rests there
+/// What the Library button's corner lays over its region: the list of
+/// downloads that grows out of it while the pointer rests there
 /// (``BrowserSidebarLibraryFlyout``), and above it the pile of new files
 /// (``BrowserSidebarLibraryStack``), which moves between the button and the
 /// list's rows, with the badge on top.
@@ -14,10 +14,8 @@ struct BrowserSidebarLibraryCornerLayer: View {
     // MARK: - Variables
 
     let context: BrowserSidebarContext
-    /// The Library button's frame in the space the layer is laid out in.
-    let corner: CGRect
-    /// The size of the space the layer is laid out in.
-    let space: CGSize
+    /// The region the layer is laid out over, and the Library button in it.
+    let region: BrowserLayoutListRegion
     let presentation: BrowserSidebarLibraryFlyoutPresentation
 
     // MARK: - Actions - Drawing
@@ -27,7 +25,7 @@ struct BrowserSidebarLibraryCornerLayer: View {
         ZStack {
             if presentation.isShown {
                 BrowserSidebarLibraryFlyout(
-                    downloads: downloads, corner: corner, space: space, presentation: presentation,
+                    browser: context.browser, downloads: downloads, region: region, presentation: presentation,
                     openLibrary: {
                         presentation.dismiss()
                         context.utilityPresentation.present(.library)
@@ -38,14 +36,14 @@ struct BrowserSidebarLibraryCornerLayer: View {
                 .transition(.asymmetric(insertion: .identity, removal: .opacity))
             }
         }
-        .frame(width: space.width, height: space.height)
+        .frame(width: region.size.width, height: region.size.height)
         .overlayPreferenceValue(BrowserSidebarLibraryFlyout.RowAnchors.self) { anchors in
             let isCovered = presentation.isShown && !downloads.stacked.isEmpty
             GeometryReader { proxy in
                 ZStack {
                     BrowserSidebarLibraryStack(
-                        files: downloads.stacked, corner: corner, space: space,
-                        rows: presentation.isShown ? anchors.mapValues { proxy[$0] } : [:],
+                        files: downloads.stacked, corner: region.control, space: region.size,
+                        rows: presentation.isShown ? rows(anchors, in: proxy) : [:],
                         isRaised: presentation.isOnButton, pressedID: presentation.pressedID,
                         carriedID: presentation.carriedID
                     )
@@ -61,9 +59,26 @@ struct BrowserSidebarLibraryCornerLayer: View {
         }
     }
 
+    /// Where each file's row keeps its picture, counted from the region's
+    /// leading edge as the pile is laid out.
+    private func rows(_ anchors: [UUID: Anchor<CGRect>], in proxy: GeometryProxy) -> [UUID: CGRect] {
+        anchors.mapValues { proxy[$0].mirrored(in: proxy.size.width, reading: region.direction) }
+    }
+
     /// The badge's return once the files have settled back onto the pile.
     private var badgeReturn: Animation {
         CrestMotion.utilityFanReveal.delay(CrestMotion.utilityFanRevealTransition / 2)
+    }
+
+    /// How far the badge stands out past the button's end, which keeps its
+    /// ring clear of the region's edge, as that may be the window's.
+    private var badgeReach: CGFloat {
+        min(
+            BrowserUtilitySwitcherLayout.notificationBadgeOffset,
+            max(
+                0,
+                region.size.width - region.control.maxX - BrowserUtilityNotificationBadge.ringReach
+                    - CrestSpacing.extraSmall))
     }
 
     /// The count of new downloads the pile does not show, at the button's
@@ -79,21 +94,21 @@ struct BrowserSidebarLibraryCornerLayer: View {
         let isTransferring = downloads.contains { $0.phase.isTransferring }
         if newCount > 0 || isTransferring {
             Color.clear
-                .frame(width: corner.width, height: corner.height)
+                .frame(width: region.control.width, height: region.control.height)
                 .overlay(alignment: .topTrailing) {
                     BrowserUtilityNotificationBadge(
                         count: newCount,
                         tint: downloads.badgeTint(
-                            otherwise: space?.settings.look.primaryColor.color ?? CrestBrandTheme.accent),
+                            otherwise: space?.settings.paint.primary.color ?? CrestBrandTheme.accent),
                         progress: downloads.notificationProgress, isTransferring: isTransferring
                     )
                     .animation(CrestMotion.contentState, value: isTransferring)
                     .offset(
-                        x: BrowserUtilitySwitcherLayout.notificationBadgeOffset,
+                        x: badgeReach,
                         y: -BrowserUtilitySwitcherLayout.notificationBadgeOffset
                     )
                 }
-                .position(x: corner.midX, y: corner.midY)
+                .position(x: region.control.midX, y: region.control.midY)
         }
     }
 }

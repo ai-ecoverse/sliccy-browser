@@ -23,7 +23,7 @@ final class BrowserPageScriptletSession {
     /// The scriptlets of a page of `spaceID`, as `core` answers them.
     convenience init(core: CrestCore, spaceID: UUID) {
         self.init { url in
-            guard url.webScheme != nil else { return "" }
+            guard url.webScheme != nil, !DevToolsAllowedPages.current.exemptsFromBlocking(url) else { return "" }
             return (try? core.query(PageScriptlets(spaceID: spaceID, url: url.absoluteString))) ?? ""
         }
     }

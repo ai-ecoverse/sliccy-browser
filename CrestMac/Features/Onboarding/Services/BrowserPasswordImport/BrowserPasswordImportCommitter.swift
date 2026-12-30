@@ -51,7 +51,7 @@ enum BrowserPasswordImportCommitter {
             }
             var taking = credentials.count
             do {
-                let existing = try await browser.credentialInventory(in: spaceID)
+                let existing = try await browser.passwords.credentialInventory(in: spaceID)
                 let plan = try browser.core.query(
                     PasswordImportPreview(credentials: credentials, existing: existing.map { ExistingCredential($0) }))
                 let review = BrowserCredentialImportReview(
@@ -64,7 +64,7 @@ enum BrowserPasswordImportCommitter {
                 skippedCount += resolution.summary.skippedCount + resolution.summary.rejectedCount
                 taking = resolution.summary.acceptedCount
                 if taking > 0 {
-                    try await browser.replaceCredentialInventory(resolution.credentials, in: spaceID)
+                    try await browser.passwords.replaceCredentialInventory(resolution.credentials, in: spaceID)
                 }
                 // Notes and code links an import brings go beside the passwords
                 // now written, keeping what a login kept where it brought none.
@@ -73,8 +73,8 @@ enum BrowserPasswordImportCommitter {
                 var unsavedDetails = 0
                 for (id, details) in resolution.details {
                     do {
-                        let saved = try await browser.credentialExtras(id: id, in: spaceID)
-                        try await browser.saveCredentialExtras(
+                        let saved = try await browser.passwords.credentialExtras(id: id, in: spaceID)
+                        try await browser.passwords.saveCredentialExtras(
                             details.merged(into: saved), forCredential: id, in: spaceID)
                     } catch {
                         unsavedDetails += 1

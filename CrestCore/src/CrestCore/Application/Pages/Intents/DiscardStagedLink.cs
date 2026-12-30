@@ -8,7 +8,7 @@ namespace CrestCore.Contracts;
 public sealed record DiscardStagedLink(Guid SourcePageId, Guid StagedLinkId) : PageIntent {
     #region Actions - Pages
 
-    internal override void Apply(Pages pages, PageTurn turn) {
+    internal override void Apply(Pages pages, CoreTurn turn) {
         if (pages.Hosted(SourcePageId) is { } source) turn.Issue(source.Engine, new DropStagedLink(StagedLinkId));
     }
 

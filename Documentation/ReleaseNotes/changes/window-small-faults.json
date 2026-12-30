@@ -1,0 +1,90 @@
+{
+  "entries": [
+    {
+      "id": "space-switcher-arrows-after-new-space",
+      "category": "fixed",
+      "message": "The Space switcher’s arrows point to the Spaces past each end again after you make a new Space, and the new Space shows whole.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "window-buttons-still-at-sidebar-stop",
+      "category": "fixed",
+      "message": "The window buttons stay still when the sidebar shakes at its narrowest width.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "sidebar-edge-right-to-left",
+      "category": "fixed",
+      "message": "In a right-to-left window, the sidebar’s edge and the dividers between split cards can be dragged where they are drawn.",
+      "platforms": ["mac", "ios"]
+    },
+    {
+      "id": "reload-and-more-hover",
+      "category": "fixed",
+      "message": "Reload’s highlight takes in its whole arrow on a local page, and the More button at the end of a narrow row lights up under the pointer.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "pinned-tabs-last-row-room",
+      "category": "fixed",
+      "message": "When a Space has more pinned tabs than their size in your layout, you can fill the empty places in the last row, and Customize Layout offers a bigger size only when there is one.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "layout-editor-follows-dragged-side",
+      "category": "fixed",
+      "message": "Customize Layout fills the window again after you drag a side down to icons, instead of keeping room for its old width.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "group-picture-symbol-moves-with-button",
+      "category": "fixed",
+      "message": "In a button group’s settings, a button you drop in a new place glides there in one piece, where its symbol jumped back first.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "settings-search-first-results",
+      "category": "fixed",
+      "message": "Searching Settings starts its list at the first result, even when the list was scrolled down.",
+      "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "layout-editor-narrow-address-field",
+      "category": "fixed",
+      "message": "In a narrow Customize Layout, the address field shows its search symbol where its words don’t fit, instead of words cut in the middle.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "now-playing-survives-download",
+      "category": "fixed",
+      "message": "A page that is playing keeps its Now Playing card and speaker mark when a link in it starts a download, or when a load is stopped before it opens."
+    },
+    {
+      "id": "empty-folders-keep-place",
+      "category": "fixed",
+      "message": "An empty saved folder stays where it is when you put its first tab in it, and making a split from a folder’s only tab no longer moves your empty folders."
+    },
+    {
+      "id": "start-page-tab-at-chosen-end",
+      "category": "fixed",
+      "message": "A page you open from the Start Page stands where you chose for new tabs, at the top or the bottom of the list, however long ago the Start Page opened."
+    },
+    {
+      "id": "palette-over-start-page",
+      "category": "fixed",
+      "message": "The command palette no longer opens on top of the Start Page’s own field and list, which showed through it. They fade out while it’s open."
+    },
+    {
+      "id": "popovers-close-for-palette",
+      "category": "fixed",
+      "message": "Opening the command palette closes an open popover, such as a folder’s color, which used to stay on top of it.",
+      "platforms": ["mac", "windows", "linux"]
+    },
+    {
+      "id": "hold-back-for-history",
+      "category": "improved",
+      "message": "Press and hold Back or Forward to see that tab’s history, as a right-click shows it.",
+      "platforms": ["mac"]
+    }
+  ]
+}

@@ -15,11 +15,12 @@ public sealed record PaletteHistoryUnavailable(Guid SpaceId) : Rejection;
 /// `Origin`: The origin that supplied the result.
 /// `Destination`: The learned destination to forget, when it has one.
 /// `HistoryAddress`: The entry to remove from history, when the result belongs there.
-public sealed record ForgetPalettePick(PaletteOrigin Origin, PaletteDestination? Destination, string? HistoryAddress) : Intent {
+public sealed record ForgetPalettePick(PaletteOrigin Origin, PaletteDestination? Destination, string? HistoryAddress) : TurnIntent {
     #region Actions - Routing
 
     /// Checks access before removing history and clearing the learned picks.
-    internal override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(changes => {
+    internal override void Run(CoreTurn turn) {
+        var app = turn.App;
         var (_, workspace, space) = app.Device.PaletteSource(Origin, app.Pages, followsWindow: true, allowsLocked: false);
         if (HistoryAddress is { } address) {
             var session = workspace.Current;
@@ -29,10 +30,10 @@ public sealed record ForgetPalettePick(PaletteOrigin Origin, PaletteDestination?
             if (normalized is null || !session.GroupHistory(space).Any(entry => entry.Url == normalized)
                 || Destination is not null && Destination != PaletteDestination.Address(address))
                 throw new Rejected(new PaletteHistoryUnavailable(space.Id));
-            new RemoveHistoryAddress(workspace.WorkspaceId, space.Id, address).Commit(app, changes);
+            new RemoveHistoryAddress(workspace.WorkspaceId, space.Id, address).Commit(app, turn.Changes);
         }
         if (Destination is { } destination) app.Device.ForgetPick(Origin.WindowId, space.Id, destination);
-    });
+    }
 
     #endregion
 }

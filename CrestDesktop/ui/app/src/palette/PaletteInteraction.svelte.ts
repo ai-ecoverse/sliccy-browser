@@ -1,5 +1,6 @@
 import {
     type AddressCompletion,
+    type BrowserCommand,
     type CommandPageFacts,
     type CommitPalettePick,
     type Intent,
@@ -17,6 +18,7 @@ import {
     type PaletteNarrowing,
     type PaletteNativeOpenMove,
     type PaletteNextMove,
+    type PaletteOpenExternalMove,
     type PaletteOrigin,
     type PaletteProviderChip,
     PaletteProviderFilter,
@@ -29,12 +31,12 @@ import {
     type PaletteScopeMove,
     type PaletteSettingsMove,
     type PaletteSpaceMove,
+    PaletteSurface,
     PaletteUnfiltered,
     performPaletteMove,
     type RememberPalettePick,
     type SearchProvider,
     type SettingsDestination,
-    type ShortcutCommand,
     type ShortcutModifiers,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
@@ -61,7 +63,7 @@ export interface PaletteHost {
     /** Puts the model away when it is the window overlay. */
     dismissModel(model: PaletteInteraction): void;
     /** Runs a command through the window and reports acceptance. */
-    runCommand(command: ShortcutCommand): Promise<boolean>;
+    runCommand(command: BrowserCommand): Promise<boolean>;
     /** Requests the Settings page through the window and reports acceptance. */
     openSettings(destination: SettingsDestination): boolean;
     /** Copies a literal answer through the window clipboard. */
@@ -310,6 +312,19 @@ export class PaletteInteraction implements PaletteMovePerformer {
         return true;
     }
 
+    /** Fills the selected row's full URL into the field for editing, leaving any active narrowing. */
+    public fillSelectedAddress(): boolean {
+        if (this.closed || !this.hasCurrentFrame || !this.editor.isAtEnd || !this.field) return false;
+        const row = this.ranked.find((candidate) => candidate.id === this.chosen) ?? this.ranked[0];
+        const address = row?.editableAddress;
+        if (!address || address === this.text) return false;
+        this.enteredProvider = null;
+        this.enteredScope = null;
+        this.fieldText = { placeholder: PaletteLabel.placeholder.text, leaveSearchTitle: null, leaveSearchLabel: null };
+        this.replace(PaletteUnfiltered(), address, true);
+        return true;
+    }
+
     /** Leaves narrowing and preserves the field's text. */
     public leaveScope(): boolean {
         if (!this.provider && !this.scope) return false;
@@ -320,7 +335,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
         return true;
     }
 
-    private replace(narrowing: PaletteNarrowing, text: string): void {
+    private replace(narrowing: PaletteNarrowing, text: string, suppressCompletion = false): void {
         this.narrowing = narrowing;
         if (text !== this.text) this.chosen = this.ranked[0]?.id ?? null;
         this.text = text;
@@ -329,6 +344,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
         this.installingEntry = true;
         this.field?.replaceText(text);
         this.installingEntry = false;
+        if (suppressCompletion) this.rejectCompletion();
         this.ask();
     }
 
@@ -393,6 +409,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
             pasteboard: this.offersPasteboard ? this.pasteboard : null,
             remote,
             pageFacts: this.host.pageFacts ?? null,
+            externalApplicationName: null,
         });
     }
 
@@ -476,9 +493,19 @@ export class PaletteInteraction implements PaletteMovePerformer {
     /** Publishes the rank and consumes the key for that edit's first answer. */
     private install(frame: PaletteFrame, revision: number): void {
         const selected = this.hasCurrentFrame ? this.chosen : null;
+        const keepsPosition =
+            selected !== null &&
+            this.text.length === 0 &&
+            !this.provider &&
+            !this.scope &&
+            (this.origin.surface === PaletteSurface.newTab || this.origin.surface === PaletteSurface.location);
+        // Keep the nearest selectable position on a resting refresh, as BrowserCommandPaletteModel does.
+        const position = keepsPosition ? this.ranked.findIndex((row) => row.id === selected) : 0;
+        const rows = frame.groups.flatMap((group) => group.rows);
+        const fallback = rows[Math.max(0, Math.min(position, rows.length - 1))];
         this.frame = frame;
-        this.ranked = frame.groups.flatMap((group) => group.rows);
-        this.chosen = this.ranked.some((row) => row.id === selected) ? selected : (this.ranked[0]?.id ?? null);
+        this.ranked = rows;
+        this.chosen = rows.find((row) => row.id === selected)?.id ?? fallback?.id ?? null;
         this.shownRevision = this.editRevision;
         this.fieldText = frame.field;
         this.editor.offer(frame.continuation);
@@ -627,6 +654,9 @@ export class PaletteInteraction implements PaletteMovePerformer {
     public paletteNativeOpenMove(move: PaletteNativeOpenMove): void {
         void this.openNatively(move);
     }
+
+    /** External-application handoff is not yet wired on the desktop shell. */
+    public paletteOpenExternalMove(_move: PaletteOpenExternalMove): void {}
 
     private async openNatively(move: PaletteNativeOpenMove): Promise<void> {
         this.committing = true;

@@ -41,7 +41,7 @@ final class Engines {
 
     /// What the core recorded from pages' reports in one batch of changes:
     /// the navigations it recorded and the tabs that took their page's icon.
-    struct PageRecords {
+    struct PageRecords: FollowedEvent {
         var navigations: [NavigationRecorded] = []
         var icons: [TabFaviconAssigned] = []
 
@@ -52,9 +52,6 @@ final class Engines {
             navigations.contains { $0.pageID == pageID }
         }
     }
-
-    /// One registration to hear page records, which lasts as long as its owner.
-    private typealias RecordObserver = (owner: WeakOwner, handler: @MainActor (PageRecords) -> Void)
 
     /// A page the core opened, with what its engine's binding built for the
     /// platform to host: WebKit's page, or the platform's host of a page an
@@ -100,8 +97,6 @@ final class Engines {
     /// The icon each page last reported, until a tab adopts it and the bytes
     /// move to `FaviconAssets` under that tab.
     @ObservationIgnored private var pageIcons: [UUID: Data] = [:]
-    /// Those who hear what the core recorded from pages' reports.
-    @ObservationIgnored private var recordObservers: [RecordObserver] = []
     /// The core the bindings register with, which a binding follows for what
     /// it asks the person about its pages.
     @ObservationIgnored unowned let core: CrestCore
@@ -257,6 +252,11 @@ final class Engines {
         return natives.values.lazy.compactMap { $0.icon(of: pageID) }.first
     }
 
+    /// The icon `pageID` last reported, which stays for the tab that adopts it.
+    func icon(of pageID: UUID) -> Data? {
+        pageIcons[pageID] ?? natives.values.lazy.compactMap { $0.icon(of: pageID) }.first
+    }
+
     /// The page is gone, and nothing it reported waits here any longer.
     func forget(_ pageID: UUID) {
         hosts[pageID] = nil
@@ -272,22 +272,6 @@ final class Engines {
         core.report(event, engine: engine)
     }
 
-    // MARK: - Actions - Records
-
-    /// Calls `handler` with what the core recorded from pages' reports in
-    /// each batch it applies, once the whole batch is applied. The
-    /// registration lasts as long as `owner`.
-    func observeRecords(_ owner: AnyObject, _ handler: @escaping @MainActor (PageRecords) -> Void) {
-        recordObservers.removeAll { $0.owner.value == nil }
-        recordObservers.append((WeakOwner(value: owner), handler))
-    }
-
-    /// Tells the observers what a batch recorded from pages' reports.
-    func recordsApplied(_ records: PageRecords) {
-        recordObservers.removeAll { $0.owner.value == nil }
-        for observer in recordObservers { observer.handler(records) }
-    }
-
     // MARK: - Actions - Commands
 
     /// Hands a command the core issued to the binding it names. A page the
@@ -299,11 +283,6 @@ final class Engines {
         command.note(runningOn: kind, in: &hosts)
         bindings[kind]?.run(command)
     }
-}
-
-/// A registration's owner, held weakly so the registration goes with it.
-private struct WeakOwner {
-    weak var value: AnyObject?
 }
 
 /// A page the core opened, held weakly so it goes with its owner.

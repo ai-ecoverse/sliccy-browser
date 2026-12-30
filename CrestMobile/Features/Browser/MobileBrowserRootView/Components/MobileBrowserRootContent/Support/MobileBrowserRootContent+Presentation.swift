@@ -9,9 +9,7 @@ extension MobileBrowserRootContent {
     var address: String { model.address }
 
     var presentation: MobileBrowserPresentation {
-        MobileBrowserPresentation.fitting(
-            availableWidth: availableRootSize.width
-        )
+        MobileBrowserPresentation.fitting(settledRootSize, isPhone: Self.isPhone)
     }
 
     var presentsSplitView: Bool {
@@ -49,21 +47,100 @@ extension MobileBrowserRootContent {
         presentsSplitView || sidebarPresentation == .docked
     }
 
-    /// Whether the window leaves the keyboard's room unused: a keyboard that
-    /// floats over the window, one narrower than most of it, or one that
-    /// covers nothing of the screen, as a software keyboard put away beside a
-    /// hardware one does, or one left behind as the window turns or moves to
-    /// the other display.
-    var ignoresKeyboardSafeArea: Bool {
-        let floatingKeyboardMaximumWidthRatio: CGFloat = 0.85
-        guard !keyboardEndFrame.isNull, !keyboardEndFrame.isEmpty else { return true }
-        if !keyboardScreenBounds.isNull, !keyboardEndFrame.intersects(keyboardScreenBounds) {
-            return true
-        }
-        guard availableRootSize.width > 0 else { return false }
-        return keyboardEndFrame.width
-            < availableRootSize.width * floatingKeyboardMaximumWidthRatio
+    /// The edge of its page a narrow window's bar stands at. A Start Page
+    /// keeps only its way back to the tabs, always at the bottom, except while
+    /// the bar is edited over it.
+    var compactBarEdge: BarEdge {
+        guard !showsStartPage || model.bar.editing.isActive else { return .bottom }
+        return model.bar.layout?.edge ?? .bottom
     }
+
+    /// The room a bar at the page's top takes from what else shows there.
+    var compactTopBarRoom: CGFloat {
+        guard showsCompactPageToolbar, compactBarEdge == .top, !barStandsBesidePage else { return 0 }
+        let extraPadding = isOnClosedDisplay ? closedDisplayPlacement?.topBarExtraPadding ?? 0 : 0
+        return MobileBrowserPageViewport.compactToolbarHeight + extraPadding
+    }
+
+    /// Whether the bar may leave the page's edge for a column beside the page.
+    /// It is arranged at the edge, so its editor keeps it there.
+    var allowsSideColumn: Bool { navigation.regularSidebarIsDocked && !model.bar.editing.isActive }
+
+    /// Whether a page on show has its bar in that column, on a phone on its
+    /// side.
+    var barStandsBesidePage: Bool {
+        guard allowsSideColumn else { return false }
+        let form = MobileSideForm.fitting(
+            isPhone: Self.isPhone, windowSize: availableRootSize, safeArea: EdgeInsets(),
+            displayHeight: model.windowGeometry.height,
+            placement: controlPlacement, cameraIsOnLeft: model.windowGeometry.cameraIsOnLeft)
+        return form != nil
+    }
+
+    /// The scheme a compact page's side toolbar draws in: the Space's where it
+    /// stands over the Space's colors, or nil over a web page.
+    var pageToolbarColorScheme: ColorScheme? {
+        guard showsStartPage || model.selectedPage == nil || toolbarStandsOnSpace else { return nil }
+        return browser.shownSpace?.settings.paint.colorScheme(over: colorScheme)
+    }
+
+    /// Whether the closed iPhone Duo's toolbar stands beside the page, on the
+    /// Space's theme.
+    private var toolbarStandsOnSpace: Bool {
+        isOnClosedDisplay && (closedDisplayPlacement ?? .sideToolbar).pageStandsBesideToolbar
+    }
+
+    /// How the closed iPhone Duo lays out a page that fills it, or nil while
+    /// Full Screen is off. The bar's editor keeps the toolbar docked for as long
+    /// as it is open, which nothing saves.
+    var closedDisplayPlacement: MobileBrowserControlPlacement? {
+        let appearance = BrowserDeviceAppearanceStore.shared
+        guard appearance.fillsClosedDisplay else { return nil }
+        return .closedDisplay(
+            isDocked: appearance.docksClosedToolbar || model.bar.editing.isActive,
+            toolbarIsOut: navigation.pageToolbarIsOut)
+    }
+
+    /// Whether that page hides the clock: while its tools are away and neither
+    /// Settings nor a list covers it, unless the person keeps the clock.
+    var closedDisplayHidesClock: Bool {
+        closedDisplayPlacement?.showsPageTools == false
+            && !BrowserDeviceAppearanceStore.shared.showsClockOnClosedDisplay
+            && !model.showsSettings && presentedListSheet == nil
+    }
+
+    /// Brings back a sidebar hidden over a compact page, or nil where it leaves
+    /// no button: over a split, whose bar has the way back, and where the page
+    /// has controls of its own in the button's place.
+    var restoreCompactSidebar: (() -> Void)? {
+        guard !presentsSplitView, !pageHoldsBottomEdge else { return nil }
+        return showRegularSidebar
+    }
+
+    /// Brings back a sidebar hidden beside a regular page, or nil while the
+    /// element picker has the button's place.
+    var restoreRegularSidebar: (() -> Void)? {
+        guard !picksPageElement else { return nil }
+        return toggleRegularSidebar
+    }
+
+    /// Whether a compact page has controls of its own along its bottom edge.
+    private var pageHoldsBottomEdge: Bool {
+        picksPageElement || model.selectedPage?.isFindPresented == true
+            || transientBrowsing.coversShownPage(in: browser)
+    }
+
+    /// Whether the shown page's element picker, which stands along its bottom
+    /// edge in every window, is up.
+    private var picksPageElement: Bool { model.selectedPage?.elementPicker.isActive == true }
+
+    /// Whether the window leaves the keyboard's room unused.
+    var ignoresKeyboardSafeArea: Bool {
+        !keyboard.takesRoom(inWindowOf: availableRootSize)
+    }
+
+    /// Whether this is a phone, which keeps the phone's layout on its side.
+    static var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
     var compactPagePresentation: Binding<Bool> {
         Binding(
@@ -76,7 +153,7 @@ extension MobileBrowserRootContent {
                 if isPresented {
                     navigation.selectTab()
                 } else {
-                    navigation.dismissPageToTabViewer()
+                    navigation.showTabViewer()
                 }
             }
         )
@@ -137,6 +214,25 @@ extension MobileBrowserRootContent {
             openURL: openURL, openSettings: model.openSettings)
     }
 
+    /// Site Controls a command opened, as a sheet from the page, or from the
+    /// window.
+    func siteControlsSheet(overPage: Bool) -> Binding<MobileSiteControlsRequest?> {
+        Binding(
+            get: { pageCoversWindow == overPage ? presentedSiteControls : nil },
+            set: { presentedSiteControls = $0 }
+        )
+    }
+
+    @ViewBuilder func siteControlsSheetContent(_ request: MobileSiteControlsRequest) -> some View {
+        if let actions = model.selectedPageActions {
+            MobileSiteControlsContent(
+                browser: browser, pages: actions, page: request.page,
+                commands: model.commandReadings.commands(of: self),
+                source: nil, hideToolbar: nil, downloadsAccess: nil, usesSheet: true,
+                destination: request.destination, dismiss: { presentedSiteControls = nil })
+        }
+    }
+
     /// Puts the shown Space's `surface` up as a sheet, unless the Space is
     /// locked.
     func presentListSheet(_ surface: BrowserUtilitySurface) {
@@ -157,67 +253,7 @@ extension MobileBrowserRootContent {
         )
     }
 
-    /// The expanded detail area, which slides with the sidebar's Space pager.
-    /// The container decides whether it adjoins a docked sidebar, while the
-    /// page and split composition stay identical.
-    func regularPageSurface(
-        adjoinsSidebar: Bool,
-        commands: BrowserCommandPaletteCommandRegistry
-    ) -> MobileSpacePageStage<MobileRegularPageSurface> {
-        MobileSpacePageStage(
-            model: model,
-            adjoinsSidebar: adjoinsSidebar,
-            usesBorderlessPageFrame: usesBorderlessPageFrame,
-            shown: shownRegularPageSurface(adjoinsSidebar: adjoinsSidebar, commands: commands)
-        )
-    }
-
-    private func shownRegularPageSurface(
-        adjoinsSidebar: Bool,
-        commands: BrowserCommandPaletteCommandRegistry
-    ) -> MobileRegularPageSurface {
-        MobileRegularPageSurface(
-            model: model,
-            adjoinsSidebar: adjoinsSidebar,
-            usesBorderlessPageFrame:
-                usesBorderlessPageFrame,
-            address: model.addressBinding,
-            isAddressEditing: $isAddressEditing,
-            addressFocusRequest: addressFocusRequest,
-            isCommandPalettePresented: commandPaletteMode != nil,
-            commands: commands,
-            compactToolbarIsHidden: navigation.compactToolbarIsHidden,
-            submitAddress: submitAddress,
-            beginNewTab: beginNewTab,
-            showTabViewer: showTabViewer,
-            hideCompactToolbar: navigation.hideCompactToolbar,
-            showCompactToolbar: navigation.showCompactToolbar,
-            showSwipedTab: showSwipedTab,
-            compactTransitionEnded: finishCompactTransition
-        )
-    }
-
     var compactTransition: MobileCompactChromeTransition {
-        navigation.compactShowsPage ? .revealTabViewer : .revealPage
-    }
-
-    var mobileBrowserCommandContext: MobileBrowserCommandContext {
-        model.commandContext(
-            transientBrowsing: transientBrowsing,
-            layoutDirection: layoutDirection,
-            usesPageToolbars: !presentation.usesEdgeToEdgeWebViewport(
-                isPhone: UIDevice.current.userInterfaceIdiom == .phone,
-                sidebarPresentation: navigation.regularSidebarPresentation
-            ),
-            togglePrivateBrowsing: togglePrivateBrowsing,
-            openInPrivateBrowsing: { url in openInPrivateBrowsing?(url) },
-            openNewTab: beginNewTab,
-            openLocation: openLocation,
-            prepareForSelectionSynchronization: dismissAddressFocus,
-            toggleSidebar: toggleSidebarFromCommand,
-            presentHistory: presentHistoryFromCommand,
-            presentArchive: presentArchiveFromCommand,
-            presentDownloads: presentDownloadsFromCommand
-        )
+        navigation.compactShowsPage ? .revealTabViewer(from: compactBarEdge) : .revealPage
     }
 }

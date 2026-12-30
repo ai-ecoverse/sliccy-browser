@@ -14,22 +14,11 @@ struct BrowserSidebarNavigationHistoryControl: View {
         .accessibilityLabel(Text(direction.accessibilityLabel))
         .accessibilityIdentifier(direction.accessibilityIdentifier)
         .disabled(!direction.isAvailable(port))
-        .help(Text(direction.tooltip))
-        .modifier(
-            BrowserPlatformNavigationHistoryMenuModifier(
-                items: { direction.history(port) },
-                emptyTitle: direction.emptyHistoryTitle,
-                choose: navigate(to:),
-                showFullHistory: port.showHistory
-            )
-        )
+        .commandHelp(direction.command)
+        .modifier(BrowserPlatformNavigationHistoryMenuModifier(direction: direction, port: port))
     }
 
     private func navigate() {
         direction.navigate(port)
-    }
-
-    private func navigate(to item: BrowserNavigationHistoryItem) {
-        direction.navigateToItem(port, item)
     }
 }

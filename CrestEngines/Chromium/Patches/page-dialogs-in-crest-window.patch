@@ -1,0 +1,63 @@
+# Crest: a page's own dialog, such as the client certificate picker, comes up
+# with the page and stays in front of Crest's window (crest-browser/Crest#1198).
+# Chromium shows it only once the page's view is in a visible window, or when
+# the page is next hidden and shown; Crest's page is shown before its view joins
+# the window, so a new tab's picker never came up. Crest's window is not a
+# views::Widget either, so Views neither placed the dialog over it nor attached
+# it. The dialog's host is now told when it shows, and attaches it.
+--- a/chrome/browser/ui/chrome_web_modal_dialog_manager_delegate.cc
++++ b/chrome/browser/ui/chrome_web_modal_dialog_manager_delegate.cc
+@@ -4,7 +4,9 @@
+ 
+ #include "chrome/browser/ui/chrome_web_modal_dialog_manager_delegate.h"
+ 
++#include "build/build_config.h"
+ #include "chrome/browser/platform_util.h"
++#include "chrome/browser/ui/crest/crest_chrome_hooks.h"  // nogncheck
+ #include "content/public/browser/web_contents.h"
+ 
+ ChromeWebModalDialogManagerDelegate::ChromeWebModalDialogManagerDelegate() =
+@@ -15,5 +17,14 @@
+ 
+ bool ChromeWebModalDialogManagerDelegate::IsWebContentsVisible(
+     content::WebContents* web_contents) {
++#if BUILDFLAG(IS_MAC)
++  // Crest: the core shows and hides a page, and its view may join the window
++  // only later. A dialog asked for in between, as a new tab's first request asks
++  // for a client certificate, would wait for the page to be hidden and shown
++  // again.
++  if (crest::IsEnabled()) {
++    return web_contents->GetVisibility() != content::Visibility::HIDDEN;
++  }
++#endif
+   return platform_util::IsVisible(web_contents->GetNativeView());
+ }
+--- a/components/constrained_window/native_web_contents_modal_dialog_manager_views.cc
++++ b/components/constrained_window/native_web_contents_modal_dialog_manager_views.cc
+@@ -112,6 +112,12 @@
+       return;
+     }
+   }
++  if (host_observation_.IsObserving()) {
++    host_observation_.GetSource()->DidShowDialog(widget->GetNativeWindow());
++    if (!weak_this) {
++      return;
++    }
++  }
+ 
+ #if !defined(USE_AURA)
+   // Don't re-animate when switching tabs. Note this is done on Mac only after
+--- a/components/web_modal/modal_dialog_host.h
++++ b/components/web_modal/modal_dialog_host.h
+@@ -40,6 +40,11 @@
+   // Returns whether a dialog currently about to be shown should be activated.
+   virtual bool ShouldActivateDialog() const;
+ 
++  // Crest: called each time the web modal dialog `dialog` has been shown, for a
++  // host whose window is not a views::Widget: Views neither places a dialog
++  // over such a window nor attaches it there.
++  virtual void DidShowDialog(gfx::NativeWindow dialog) {}
++
+   // Returns true if the web modal dialog should be constrained within the
+   // bounds of the modal host. True by default. Please consult with
+   // //constrained_window OWNERS if you intend to release the bounds constraint

@@ -15,7 +15,7 @@ public sealed class SetupButton {
     public static readonly SetupButton StartBrowsing = new(name: "startBrowsing", title: "Start Browsing", symbol: null,
         accessibilityIdentifier: "setup-start-browsing");
     /// Stepping back toward the welcome.
-    public static readonly SetupButton Back = new(name: "back", title: "Back", symbol: "chevron.left", accessibilityIdentifier: "setup-back");
+    public static readonly SetupButton Back = new(name: "back", title: "Back", symbol: "chevron.backward", accessibilityIdentifier: "setup-back");
     /// Leaving setup from its welcome without finishing.
     public static readonly SetupButton Cancel = new(name: "cancel", title: "Cancel", symbol: null, accessibilityIdentifier: "setup-cancel");
 

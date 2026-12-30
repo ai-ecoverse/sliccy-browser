@@ -6,25 +6,17 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// Erasing what the engines keep for a profile: every registered engine is
 /// asked, started or not, a deletion ends only once each has answered, and a
 /// Space's deletion finishes only after this run erased its profile's data.
-public sealed partial class BrowserContractsTests {
-    /// Registers WebKit as the default engine and Chromium beside it, neither
-    /// showing a page, each recording what the core asks of it.
-    private static (Engine WebKit, RecordingEngine WebKitBinding, Engine Chromium, RecordingEngine ChromiumBinding) IdleEngines(
-        CrestApp app) {
-        var webKitBinding = new RecordingEngine();
-        var chromiumBinding = new RecordingEngine();
-        var webKit = app.RegisterEngine(new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: true),
-            webKitBinding.Run);
-        var chromium = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.Required, IsDefault: false),
-            chromiumBinding.Run);
-        return (webKit, webKitBinding, chromium, chromiumBinding);
-    }
-
+public sealed class DataDeletionTests {
     [Fact]
     public void EveryRegisteredEngineErasesAProfileEvenOneThatShowsNoPageAndTheDeletionEndsWithTheLastAnswer() {
         using var app = new CrestApp();
@@ -169,7 +161,7 @@ public sealed partial class BrowserContractsTests {
         using (var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop))) {
             var answered = app.Send(Adoption(document));
             var (workspace, opened) = TestWorkspaces.OpenStored(app);
-            DrainLaunch(app, [.. answered, .. opened]);
+            _ = DrainLaunch(app, [.. answered, .. opened]);
             var (webKit, webKitBinding, chromium, chromiumBinding) = IdleEngines(app);
             app.Send(new BeginDeletingSpace(workspace, Guid.NewGuid(), deleting, operation));
             Assert.Equal(new SpaceDataNotErased(deleting), Assert.Throws<Rejected>(() =>

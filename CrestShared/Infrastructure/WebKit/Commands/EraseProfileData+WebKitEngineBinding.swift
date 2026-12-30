@@ -12,6 +12,7 @@ extension EraseProfileData {
             binding.report(DataErased(erasureID: erasureID, erased: true))
             return
         }
+        binding.sessionCookies?.forget(profile: profileID)
         let stores = binding.profileStores
         Task { [weak binding] in
             let erased: Bool

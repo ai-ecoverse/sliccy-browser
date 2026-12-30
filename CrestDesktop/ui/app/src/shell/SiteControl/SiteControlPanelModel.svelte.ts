@@ -1,6 +1,8 @@
 import { tick, untrack } from "svelte";
+import type { Attachment } from "svelte/attachments";
 
 import {
+    type BrowserCommand,
     DesignLayout,
     type PageState,
     type SiteControlActionReading,
@@ -49,6 +51,8 @@ export interface SiteControlPanelSource {
     readonly reader: ReaderModeControl | null;
     readonly notice: PagePopupNotice | null;
     readonly popover: SiteControlsPopover;
+    /** Whether the keys of a page's command act on `page`, rather than on a Peek over it. */
+    readonly pageKeysActHere: boolean;
 }
 
 // #endregion
@@ -66,6 +70,9 @@ export class SiteControlPanelModel {
     /** The actions performed when someone uses the prepared controls. */
     public readonly actions: SiteControlPanelActions;
     public readonly strip: SiteControlActionStrip;
+
+    /** Takes the keyboard as the panel opens, except from the page or a field when a request opened it. */
+    public readonly focusHold: Attachment<HTMLElement>;
 
     /** The panel used to align its arrow and receive focus. */
     public element = $state<HTMLDivElement>();
@@ -174,9 +181,9 @@ export class SiteControlPanelModel {
         this.answer = new CoreAnswer(session, () => popover.question(), popover.prepared);
         this.actions = new SiteControlPanelActions(session, popover);
         this.strip = new SiteControlActionStrip(session, this);
+        this.focusHold = popover.openedForRequest ? SurfaceFocus.holdUnlessTyping() : SurfaceFocus.hold(false);
         $effect(() => this.align());
         $effect(() => this.listen());
-        $effect(() => () => this.strip.cancel());
         $effect(() => {
             if (this.showsQr) void this.focus(".subpage [data-site-back]");
         });
@@ -193,6 +200,11 @@ export class SiteControlPanelModel {
         return this.editing ? SiteControlLabel.editActions.text : link.title.text;
     }
 
+    /** Whether `command`'s keys do what its control here does, to the page the controls are for. */
+    public keysActHere(command: BrowserCommand | null | undefined): boolean {
+        return this.source.pageKeysActHere || !command?.actsOnPage;
+    }
+
     /** Switches blocking for the page's site, as the Ads and trackers tile and its page's switch do. */
     public toggleBlocking(): void {
         const content = this.content;
@@ -203,7 +215,7 @@ export class SiteControlPanelModel {
     public open(link: SiteControlPageLink, editing = false): void {
         const page = SiteControlPageView.of(link.title);
         if (!page) return;
-        this.strip.cancel();
+        this.strip.drag.cancel();
         this.strip.select(0);
         this.invoker = editing ? SiteControlLabel.editActions.name : link.title.name;
         this.editing = editing;
@@ -217,7 +229,7 @@ export class SiteControlPanelModel {
         item: SiteControlActionReading | null,
         target: SiteControlTarget,
     ): void {
-        if (!this.strip.activates(event)) return;
+        if (!this.strip.drag.pointer.activates(event)) return;
         if (this.editing) {
             if (index <= (this.content?.actions.length ?? 0)) this.strip.select(index);
             return;
@@ -252,7 +264,7 @@ export class SiteControlPanelModel {
     /** Done returns to the list without discarding any saved choices. */
     public toggleEditing(): void {
         if (this.editing) {
-            this.strip.cancel();
+            this.strip.drag.cancel();
             this.strip.select(0);
             this.editing = false;
             return;
@@ -273,7 +285,7 @@ export class SiteControlPanelModel {
 
     /** Goes back to the previous page, restoring its invoking control. */
     public back(): void {
-        this.strip.cancel();
+        this.strip.drag.cancel();
         if (this.source.popover.qrLink) {
             this.source.popover.showControls();
             void this.focus("[data-site-slot]");
@@ -299,7 +311,7 @@ export class SiteControlPanelModel {
     /** A new permission request returns to the root where the person can answer it. */
     private showWaitingRequest(): void {
         if (!this.showsSubpage) return;
-        this.strip.cancel();
+        this.strip.drag.cancel();
         this.source.popover.showControls();
         this.page = null;
         this.editing = false;
@@ -375,7 +387,6 @@ export class SiteControlPanelModel {
         const escape = (event: KeyboardEvent): void => {
             const panel = this.element;
             if (!panel || panel.inert || !SurfaceFocus.isFront(panel) || event.defaultPrevented) return;
-            if (!menus.showsMenu && this.strip.cancelFromKey(event)) return;
             if (this.showsSubpage && !menus.showsMenu && SpecialKey.escape.matches(event) && !event.repeat) {
                 event.preventDefault();
                 this.back();

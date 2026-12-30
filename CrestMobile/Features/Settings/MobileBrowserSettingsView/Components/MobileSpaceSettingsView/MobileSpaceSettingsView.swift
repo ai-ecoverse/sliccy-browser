@@ -1,10 +1,10 @@
 import SwiftUI
-import UIKit
 
 struct MobileSpaceSettingsView: View {
     @Environment(\.browserSettingsUsesLiveSidebar) private var usesLiveSidebar
     @Environment(\.browserSettingsSelectLiveSpace) private var liveSpaceSelection
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.mobileWindowAnchor) private var windowAnchor
     let browser: BrowserStore
     let spaceAccess: BrowserSpaceAccessController
     let dataDeleter: any BrowserSpaceDataDeleting
@@ -12,10 +12,12 @@ struct MobileSpaceSettingsView: View {
     @State private var selectedSpaceID: UUID?
     @State private var editorSection = BrowserSpaceEditorSection.appearance
     @State private var editingAppearanceSpace: SpaceModel?
-    @State private var forgeStep = BrowserCrestStudioStep.shape
+    @State private var forgeStep = CrestStudioStep.shape
+    /// Whether the look's page puts the Space's name into editing as it shows.
+    @State private var requestsRename = false
     @State private var pendingGroupChange: BrowserSpaceGroupChange?
     @State private var pendingDeletion: BrowserSpaceDeletionRequest?
-    @State private var downloads = MobileSpaceDownloadSettingsModel()
+    @State private var downloads = BrowserSpaceDownloadSettingsModel()
 
     var body: some View {
         Group {
@@ -52,9 +54,7 @@ struct MobileSpaceSettingsView: View {
             MobileSpaceSelectionSection(
                 browser: browser,
                 selectedSpaceID: Binding(get: { editedSpaceID }, set: { selectEditedSpace($0) }),
-                addSubSpace: addSubSpace,
-                requestGroupChange: { pendingGroupChange = $0 },
-                requestDeletion: { pendingDeletion = $0 }
+                follower: menuFollower
             )
 
             if let space, !browser.isPrivateBrowsing {
@@ -86,9 +86,7 @@ struct MobileSpaceSettingsView: View {
                 browser: browser,
                 selectedSpaceID: Binding(get: { editedSpaceID }, set: { selectEditedSpace($0) }),
                 section: $editorSection,
-                addSubSpace: addSubSpace,
-                requestGroupChange: { pendingGroupChange = $0 },
-                requestDeletion: { pendingDeletion = $0 })
+                follower: menuFollower)
             if let space, !browser.isPrivateBrowsing {
                 groupCrestRow(for: space)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -105,7 +103,7 @@ struct MobileSpaceSettingsView: View {
                             BrowserCrestForge(
                                 branding: browser.spaceBrandingBinding(in: space),
                                 symbol: browser.spaceSymbolBinding(in: space), step: $forgeStep,
-                                name: browser.spaceNameBinding(in: space))
+                                name: browser.spaceNameBinding(in: space), requestsRename: $requestsRename)
                         case .settings:
                             Form {
                                 detailSections(for: space)
@@ -132,9 +130,33 @@ struct MobileSpaceSettingsView: View {
     /// edit, start a Sub-Space and, from each crest's menu, change the group.
     private func groupCrestRow(for space: SpaceModel) -> some View {
         BrowserSpaceGroupCrestRow(
-            browser: browser, space: space, style: .touch, metrics: .touch, draggedSpaceID: .constant(nil),
-            select: { selectEditedSpace($0) }, addSubSpace: addSubSpace,
-            requestGroupChange: { pendingGroupChange = $0 }, requestDeletion: { pendingDeletion = $0 })
+            follower: menuFollower, space: space, style: .touch, metrics: .touch, draggedSpaceID: .constant(nil),
+            select: { selectEditedSpace($0) }, addSubSpace: addSubSpace)
+    }
+
+    /// What the menus of the Spaces and of the group's crests leave to these
+    /// settings.
+    private var menuFollower: BrowserSpaceMenuFollower {
+        BrowserSpaceMenuFollower(
+            browser: browser, spaceAccess: spaceAccess, rename: rename, editAppearance: editAppearance(of:),
+            showAddedSubSpace: { selectEditedSpace($0) }, requestGroupChange: { pendingGroupChange = $0 },
+            requestDeletion: { pendingDeletion = $0 })
+    }
+
+    /// Edits the name of the Space `id`, which its look's page shows.
+    private func rename(_ id: UUID) {
+        editAppearance(of: id)
+        requestsRename = true
+    }
+
+    /// Edits the look of the Space `id`, over which its name is typed too.
+    private func editAppearance(of id: UUID) {
+        selectEditedSpace(id)
+        if usesLiveSidebar {
+            editorSection = .appearance
+        } else {
+            editingAppearanceSpace = browser.spaceModel(id)
+        }
     }
 
     /// Starts a Sub-Space after `spaceID`, in its group, and edits it.
@@ -155,8 +177,8 @@ struct MobileSpaceSettingsView: View {
             space: space,
             spaceAccess: spaceAccess,
             dataDeleter: dataDeleter,
-            downloads: downloads.settings(for: space),
-            dismissKeyboard: dismissKeyboard)
+            downloads: downloads.settings(for: space, over: MobileBrowserDialogPresenter(in: windowAnchor)),
+            dismissKeyboard: { windowAnchor?.putKeyboardAway() })
     }
 
     private func selectEditedSpace(_ id: UUID?) {
@@ -172,7 +194,8 @@ struct MobileSpaceSettingsView: View {
             BrowserCrestForge(
                 branding: browser.spaceBrandingBinding(in: currentSpace),
                 symbol: browser.spaceSymbolBinding(in: currentSpace), step: $forgeStep,
-                name: browser.spaceNameBinding(in: currentSpace), listsSteps: horizontalSizeClass == .compact)
+                name: browser.spaceNameBinding(in: currentSpace), requestsRename: $requestsRename,
+                listsSteps: horizontalSizeClass == .compact)
         }
     }
 
@@ -187,19 +210,5 @@ struct MobileSpaceSettingsView: View {
 
     private func canReveal(_ space: SpaceModel) -> Bool {
         !spaceAccess.isLocked(space)
-    }
-
-    private func dismissKeyboard() {
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder),
-            to: nil,
-            from: nil,
-            for: nil
-        )
-        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
-            for window in scene.windows {
-                window.endEditing(true)
-            }
-        }
     }
 }

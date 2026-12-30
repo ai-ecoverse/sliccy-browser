@@ -47,21 +47,18 @@ struct BrowserSettingsView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            BrowserSettingsSidebar(tabState: tabState, browser: browser, window: window, openSpace: openSpaceAction)
-                .frame(width: 224)
-            Divider()
-
-            // The page stays built while its Space is off screen, as a webpage
-            // does, so switching to this Space doesn't rebuild the form.
-            page
-                .id(tabState.navigation.selection)
-                .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
+        // The columns stay in the scroll view at every width, so a window made
+        // narrower keeps the page, and what is typed in it.
+        ScrollView(.horizontal) {
+            columns.containerRelativeFrame(.horizontal) { width, _ in
+                max(width, BrowserSettingsLayout.minimumWidth)
+            }
         }
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .ignoresSafeArea(.container, edges: .top)
         .background(CrestBrandTheme.canvas)
         .tint(CrestBrandTheme.accent)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .environment(\.browserSettingsTabState, tabState)
         .environment(\.browserSettingsIsTab, true)
         .environment(\.browserSettingsUsesLiveSidebar, usesLiveSidebar)
@@ -92,6 +89,23 @@ struct BrowserSettingsView: View {
             if case .space(let id) = tabState.navigation.selection, !ids.contains(id) {
                 tabState.navigation.selection = .destination(.general)
             }
+        }
+    }
+
+    /// The list of pages beside the one picked.
+    private var columns: some View {
+        HStack(spacing: 0) {
+            BrowserSettingsSidebar(tabState: tabState, browser: browser, window: window, openSpace: openSpaceAction)
+                .frame(width: BrowserSettingsLayout.sidebarWidth)
+                .background(BrowserSettingsFocusReveal())
+            Divider()
+
+            // The page stays built while its Space is off screen, as a webpage
+            // does, so switching to this Space doesn't rebuild the form.
+            page
+                .id(tabState.navigation.selection)
+                .frame(minWidth: BrowserSettingsLayout.minimumPageWidth, maxWidth: .infinity, maxHeight: .infinity)
+                .background(BrowserSettingsFocusReveal())
         }
     }
 

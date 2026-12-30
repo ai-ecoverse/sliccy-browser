@@ -242,7 +242,7 @@ public sealed partial class NativeSessionAuthority {
         var transaction = accepted.Transaction;
         try {
             try {
-                storage?.SaveAccepted(accepted.Session, accepted.Revision, transaction.Journal, new NativeSessionCheckpoint(accepted.Session));
+                storage?.SaveAccepted(accepted.Session, accepted.Revision, transaction.Journal);
             } catch (Exception error) {
                 Reverting(sync, accepted, transaction.Abandon(), commitGate);
                 throw Refusal(error);
@@ -302,8 +302,7 @@ public sealed partial class NativeSessionAuthority {
         var superseding = superseded?.Removals ?? SyncRemovals.None;
         var result = NativeSyncSessionTransition.Prepare(journal, basis, records.Batch(), replacing, now, emptySpace, Access, ids,
             superseding.Reasons(SyncDeletionReason.Superseded), superseding.Emptied);
-        result.Journal.ValidateSize();
-        return new(result.Journal, result.Session, new(Copies(basis, result.Session, result.Origins), Favicon: null));
+        return new(result.Journal.Fitting(), result.Session, new(Copies(basis, result.Session, result.Origins), Favicon: null));
     }
 
     /// The tabs repair gave a new identity that the session held before, each
@@ -337,7 +336,7 @@ public sealed partial class NativeSessionAuthority {
                 basis = IntentBasis();
             }
             var removals = (transaction.Superseded?.Removals ?? SyncRemovals.None).Reasons(SyncDeletionReason.Superseded);
-            transaction.Adopt(transaction.Journal.Overwrite(StoredSessionCodec.Encode(basis), records.Batch(),
+            transaction.Adopt(transaction.Journal.Overwrite(basis, records.Batch(),
                 StoredSessionCodec.Seconds(now), removals));
             _ = transaction.Seal();
             transaction.CommitDurably();
@@ -347,8 +346,9 @@ public sealed partial class NativeSessionAuthority {
         }
     }
 
-    /// Takes the cloud's word that it saved `uploaded`, and saves the journal
-    /// before it returns. The session does not change.
+    /// Takes the cloud's word that it saved `uploaded`. The journal is saved
+    /// before this returns when that wrote a record again, and within
+    /// `Durability.Eventual` otherwise. The session does not change.
     internal static void Acknowledging(NativeSyncAuthority sync, IReadOnlyList<UploadedRecord> uploaded) {
         ArgumentNullException.ThrowIfNull(uploaded);
         var transaction = sync.BeginTransaction();

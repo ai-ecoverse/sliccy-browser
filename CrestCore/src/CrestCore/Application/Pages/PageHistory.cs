@@ -85,6 +85,10 @@ internal sealed partial class PageHistory {
     /// engine held then, waiting for it to hand back what it kept.
     private readonly Dictionary<EngineKind, (List<Run> Runs, List<Guid> Native)> leaving = [];
 
+    /// Rises each time an engine reports the history or hands back what it
+    /// kept, so whoever saves the history knows when it changed.
+    public int Revision { get; private set; }
+
     /// Every entry, oldest first.
     public IReadOnlyList<PageHistoryEntry> Entries => [.. runs.SelectMany(run => run.Entries)];
 
@@ -130,6 +134,7 @@ internal sealed partial class PageHistory {
             native = [];
             return null;
         }
+        Revision++;
         if (live < 0 || runs[live].Engine != engine) {
             runs.Add(new Run(engine));
             live = runs.Count - 1;
@@ -422,6 +427,7 @@ internal sealed partial class PageHistory {
     /// it. Runs whose engine handed back nothing load their entries afresh.
     public void Keep(EngineKind engine, PageRestoreState? state) {
         if (!leaving.Remove(engine, out var left)) return;
+        Revision++;
         foreach (var run in left.Runs) run.Saved = state is null ? null : new Kept(state, left.Native);
     }
 
@@ -443,12 +449,17 @@ internal sealed partial class PageHistory {
         || going is { } asked && Entry(asked) is { } entry && new WebAddress(entry.Url).IsSamePage(new WebAddress(url));
 
     /// The entry `offset` steps from the current one, back when negative, or
-    /// null when the history has none there.
-    public PageHistoryEntry? Step(int offset) {
+    /// null when the history has none there. While the page is still `heading`
+    /// to the address of the entry it was asked to go to, another step the
+    /// same way counts from that entry, where the history has one past it.
+    public PageHistoryEntry? Step(int offset, string? heading) {
         int current = Current;
-        int index = current + offset;
         var entries = Entries;
-        return offset != 0 && current >= 0 && index >= 0 && index < entries.Count ? entries[index] : null;
+        if (offset == 0 || current < 0) return null;
+        int next = going is { } asked ? entries.ToList().FindIndex(entry => entry.Id == asked) : -1;
+        bool continues = next >= 0 && heading is not null && Math.Sign(next - current) == Math.Sign(offset)
+            && new WebAddress(entries[next].Url).IsSamePage(new WebAddress(heading));
+        return (continues ? entries.ElementAtOrDefault(next + offset) : null) ?? entries.ElementAtOrDefault(current + offset);
     }
 
     /// Whether the history holds the entry `entryId` names, other than the

@@ -9,16 +9,16 @@ namespace CrestCore.Contracts;
 /// only in memory. Refused with `SpaceLocked` while a locked Space holds the
 /// profile, since its sites tell what the Space browsed, and with
 /// `InvalidSiteHost` for a `Host` that is blank or too long.
-public sealed record ReadWebsiteData(Guid RequestId, Guid ProfileId, bool Ephemeral, string? Host) : Intent {
+public sealed record ReadWebsiteData(Guid RequestId, Guid ProfileId, bool Ephemeral, string? Host) : TurnIntent {
     #region Actions - Routing
 
-    internal override IReadOnlyList<Change> Route(CrestApp app) =>
-        app.Turn(changes => {
-            app.Device.RefuseLockedProfile(ProfileId);
-            var host = Host is null ? null : SiteDataReads.SiteName(Host);
-            if (host is { Length: 0 or > SiteOrigin.MaximumDnsHostLength }) throw new Rejected(new InvalidSiteHost());
-            app.SiteDataReads.Start(RequestId, ProfileId, Ephemeral, host, app.Device, changes, app.Issue);
-        });
+    internal override void Run(CoreTurn turn) {
+        var app = turn.App;
+        app.Device.RefuseLockedProfile(ProfileId);
+        var host = Host is null ? null : SiteDataReads.SiteName(Host);
+        if (host is { Length: 0 or > SiteOrigin.MaximumDnsHostLength }) throw new Rejected(new InvalidSiteHost());
+        app.SiteDataReads.Start(RequestId, ProfileId, Ephemeral, host, turn);
+    }
 
     #endregion
 }

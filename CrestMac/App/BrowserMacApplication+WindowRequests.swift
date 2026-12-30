@@ -15,7 +15,6 @@ extension BrowserMacApplication {
         let pages: BrowserPagePool
         let chrome: BrowserChromeState
         let settings: BrowserSpaceSettingsPresentationState
-        let windowState: BrowserWindowStateStore?
     }
 
     // MARK: - Actions - Spaces
@@ -43,20 +42,13 @@ extension BrowserMacApplication {
     /// Opens a link another app sent in `space`, in `window`.
     @discardableResult
     func openExternalLink(_ url: URL, in space: BrowserSpaceRuntimeAssignment, window: UUID) -> Bool {
-        guard let host = hostWindow(window), host.browser.openNewTab(url: url, matching: space) != nil
+        guard let host = hostWindow(window), host.browser.openLink(url, matching: space) != nil
         else { return false }
         uncover(host)
         host.pages.select()
         host.pages.load(url)
         host.chrome.dismissCommandPalette()
         return true
-    }
-
-    func openSettings(in window: UUID) {
-        guard let host = hostWindow(window) else { return }
-        uncover(host)
-        host.browser.openSettings()
-        host.pages.select()
     }
 
     /// Opens Settings on the Extensions pane for `space`.
@@ -107,10 +99,28 @@ extension BrowserMacApplication {
         }
     }
 
-    func openGettingStarted(in window: UUID) {
-        guard let host = hostWindow(window) else { return }
-        host.browser.openGettingStarted()
-        host.pages.select()
+    // MARK: - Actions - Windows
+
+    /// The front window over `space`'s workspace, or nil with none open.
+    /// Agents and DevTools clients act in it and size the pages they render
+    /// by it.
+    func frontWindow(over space: SpaceModel) -> BrowserMacWindowModel? {
+        normalWindows(over: space).first
+    }
+
+    /// The size a page a window hasn't shown renders at for agents and
+    /// DevTools clients: the front window's over `space`, or a usual
+    /// window's with none open.
+    func renderingSize(over space: SpaceModel) -> CGSize {
+        frontWindow(over: space)?.pages.presentationWindow?.contentLayoutRect.size ?? CGSize(width: 1280, height: 800)
+    }
+
+    /// Includes open models whose native views have not attached yet, after windows AppKit can already stack.
+    private func normalWindows(over space: SpaceModel) -> [BrowserMacWindowModel] {
+        let stacked = stackedWindowIDs
+        let pending = windowCoordinator.openWindowPages.map(\.windowID).filter { !stacked.contains($0) }
+        return (stacked + pending).compactMap { windowCoordinator.existingModel(for: $0) }
+            .filter { !$0.isTemporary && $0.browser.spaceModel(space.id) != nil }
     }
 
     // MARK: - Actions - Lifecycle
@@ -125,10 +135,22 @@ extension BrowserMacApplication {
         // Reading each resident page's session state has to happen while the
         // pages are still resident.
         for pool in pools { pool.archiveResidentTabStates() }
+        #if SLICCY
+            await SliccySessionCookies.flushBeforeQuit()
+        #endif
         await BrowserPersistenceFlush().run { [browser] in
             await browser.flushPendingSyncPersistenceUntilSettled()
             for pool in pools { await pool.flushPendingTabStateWrites() }
+            // The process ends without closing the core.
+            _ = try? browser.core.send(LeaveLibrary())
         }
+    }
+
+    /// Starts saving every edit the app accepted as the Mac goes to sleep,
+    /// since its battery may run out before it wakes. Asking the core what is
+    /// unsaved has it write that at once, on a thread of its own.
+    func savePendingEditsBeforeSleep() {
+        _ = try? browser.core.query(PendingSave())
     }
 
     // MARK: - Mutators
@@ -137,11 +159,11 @@ extension BrowserMacApplication {
         if id == privatePages.windowID {
             return HostWindow(
                 browser: privateBrowser, pages: privatePages, chrome: privateChrome,
-                settings: spaceSettingsPresentation, windowState: nil)
+                settings: spaceSettingsPresentation)
         }
         guard let model = windowCoordinator.existingModel(for: id) else { return nil }
         return HostWindow(
             browser: model.browser, pages: model.pages, chrome: model.chrome,
-            settings: model.spaceSettingsPresentation, windowState: model.windowState)
+            settings: model.spaceSettingsPresentation)
     }
 }

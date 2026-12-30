@@ -7,11 +7,12 @@ public sealed partial class NativeSessionAuthority {
     #region Actions - Page edits
 
     /// Applies what a page's engine reported to the Space the page lives in,
-    /// as one revision saved behind and staged once page reports pause, and
-    /// answers the changes the caller publishes. Reports and intents take the
-    /// app's lock, so no intent holds the session while a report applies. One
-    /// that no longer applies changes nothing: its Space is gone, locked or
-    /// being deleted, its tab is gone, or the session takes no edits.
+    /// as one revision saved behind as soon as the edit needs and staged once
+    /// page reports pause, and answers the changes the caller publishes.
+    /// Reports and intents take the app's lock, so no intent holds the session
+    /// while a report applies. One that no longer applies changes nothing: its
+    /// Space is gone, locked or being deleted, its tab is gone, or the session
+    /// takes no edits.
     internal IReadOnlyList<Change> Apply(PageEdit edit) {
         ArgumentNullException.ThrowIfNull(edit);
         (SessionState Previous, SessionState Next, SessionTabEvents Events)? applied;
@@ -22,7 +23,7 @@ public sealed partial class NativeSessionAuthority {
         }
         if (applied is not { } result) return [];
         QueueStage(result.Previous, result.Next, SyncStaging.PageReport);
-        return [.. SessionChanges.Publish(workspace, result.Previous, result.Next), .. result.Events.Changes(workspace),
+        return [.. Changes(result.Previous, result.Next), .. result.Events.Changes(workspace),
             .. edit.Announced(workspace)];
     }
 
@@ -47,8 +48,9 @@ public sealed partial class NativeSessionAuthority {
         SessionState next;
         SessionTabEvents events;
         try {
-            var now = Stamp(edit.At);
+            var now = StoredSessionCodec.Stamp(edit.At);
             if (edit.Apply(original, now) is not { } edited) return null;
+            edited.Space = PlacingFilledStartPages(session, original, edited.Space, now);
             events = new SessionTabEvents([], edited.Favicon,
                 SavedImages: edited.SavedImage is { } saved ? [saved] : null);
             var keeper = session.RecordsOwner(original);
@@ -62,7 +64,7 @@ public sealed partial class NativeSessionAuthority {
         } catch (Rejected) {
             return null;
         }
-        return (Accept(next), next, events);
+        return (Accept(next, edit.Durability), next, events);
     }
 
     #endregion

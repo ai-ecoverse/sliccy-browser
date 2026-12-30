@@ -7,29 +7,18 @@ struct BrowserCrestStudioHeraldicEmblemControls: View {
     @Binding var showsAll: Bool
 
     var body: some View {
-        let matches = CrestSymbol.selectable.filter {
-            search.isEmpty || String(localized: $0.title).localizedCaseInsensitiveContains(search)
+        let matches = context.tiles(of: .emblem).filter {
+            search.isEmpty || $0.title.localizedCaseInsensitiveContains(search)
         }
         let visible = search.isEmpty && !showsAll ? Array(matches.prefix(12)) : matches
         BrowserCrestStudioTextField(title: "Find an emblem", symbol: "magnifyingglass", text: $search)
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 10)], spacing: CrestSpacing.small) {
-            ForEach(visible, id: \.self) { choice in
-                BrowserCrestStudioChoice(
-                    title: choice.title, selected: context.value.crest.resolvedCharge == .heraldic(choice)
-                ) {
-                    context.branding.editorUpdate {
-                        $0.crest.symbol = choice
-                        $0.crest.charge = nil
-                        $0.hasCustomAppearance = true
-                    }
+            ForEach(visible, id: \.name) { tile in
+                BrowserCrestStudioChoice(title: tile.title, selected: tile.isWorn) {
+                    context.edit(tile.edit)
                 } artwork: {
-                    BrowserSpaceCrestIcon(
-                        branding: context.preview {
-                            $0.crest.symbol = choice
-                            $0.crest.charge = nil
-                        }, size: 52, rasterizesLayers: false
-                    )
-                    .equatable()
+                    BrowserSpaceCrestIcon(look: tile.preview, size: 52, rasterizesLayers: false)
+                        .equatable()
                 }
             }
         }

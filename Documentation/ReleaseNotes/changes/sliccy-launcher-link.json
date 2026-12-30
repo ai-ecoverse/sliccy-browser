@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-launcher-link",
+      "category": "new",
+      "message": "On the Mac, Sliccy Browser connects to Sliccy, which lets the agents and tools you allow on your Mac drive its tabs, without opening a port. Turn it off in Settings › Agents.",
+      "platforms": ["mac"]
+    },
+    {
+      "id": "sliccy-mac-no-agent-helper",
+      "category": "internal",
+      "message": "The Sliccy Browser build for Mac leaves out Crest's agent helper, since agents reach it through Sliccy.",
+      "platforms": ["mac"]
+    }
+  ]
+}

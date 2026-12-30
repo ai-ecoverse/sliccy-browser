@@ -44,7 +44,8 @@ final class BrowserDownloadPrompts {
         self.approve = approve
         self.resolveDestination = resolveDestination
         core.followPrompts(self)
-        core.followDownloads(self) { [weak self] download in
+        core.follow(DownloadUpdated.self, owner: self) { [weak self] updated in
+            let download = updated.row.download
             guard !download.phase.isLive else { return }
             self?.downloadFolders.removeValue(forKey: download.id)?.stopAccessingSecurityScopedResource()
         }
@@ -110,6 +111,6 @@ extension BrowserDownloadPrompts: CorePromptHost {
 extension PromptLabel {
     /// Inserts the displayed arguments into the core's localized template.
     func formatted(_ arguments: String...) -> String {
-        String(format: String(localized: text), locale: .current, arguments: arguments)
+        text.filled(with: arguments)
     }
 }

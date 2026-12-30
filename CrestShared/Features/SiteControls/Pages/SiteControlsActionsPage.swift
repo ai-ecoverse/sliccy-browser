@@ -8,8 +8,6 @@ import SwiftUI
 struct SiteControlsActionsPage: View {
     let model: SiteControlsModel
 
-    @Environment(\.siteControlsMetrics) private var metrics
-
     var body: some View {
         VStack(alignment: .leading, spacing: CrestSpacing.large) {
             ForEach(SiteControlActionGroup.all, id: \.self) { group in
@@ -55,9 +53,7 @@ struct SiteControlsActionsPage: View {
         return SiteControlsRow(title: Text(item.title), symbol: item.symbol) {
             model.run(action)
         } trailing: {
-            if let shortcut = item.shortcut {
-                SiteControlsRowValue(value: shortcut.displayString)
-            }
+            CrestCommandKeys(command: action.command)
         }
         .disabled(!item.state.isAvailable)
         .accessibilityIdentifier(
@@ -88,11 +84,10 @@ struct SiteControlsActionsPage: View {
     /// `action` picked up from the list, drawn as a tile the size of one in a
     /// full row, centered under the pointer.
     private func pickUp(_ action: SiteControlAction, pointer: CGPoint) -> SiteControlsModel.ActionDrag {
-        let slots = CGFloat(SiteControlTopActions.maximumCount)
-        let width = (model.actionRowFrame.width - metrics.tileSpacing * (slots - 1)) / slots
-        return SiteControlsModel.ActionDrag(
-            action: action, isFromRow: false, size: CGSize(width: max(width, 0), height: metrics.actionTileHeight),
-            grab: .zero, location: pointer)
+        SiteControlsModel.ActionDrag(
+            action: action, isFromRow: false,
+            size: model.actionRow.places(SiteControlTopActions.maximumCount).first?.size ?? .zero, grab: .zero,
+            location: pointer)
     }
 }
 

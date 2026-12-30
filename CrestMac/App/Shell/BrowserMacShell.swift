@@ -1,3 +1,4 @@
+import AppIntents
 import AppKit
 
 /// Crest's Mac application shell, which either engine's product runs: the
@@ -40,10 +41,11 @@ final class BrowserMacShell {
 
     let engineHost: any BrowserMacEngineHost
     private var launch: BrowserApplicationLaunch<BrowserMacApplication>?
-    private var recovery: BrowserMacLaunchRecovery?
+    /// What a launch that has not finished shows.
+    private var launchWindow: BrowserMacLaunchWindow?
     private var running: Running?
     /// Links and documents other apps handed over before the launch finished,
-    /// which can be while recovery is on screen; they open once it has.
+    /// which can be while the launch window is on screen; they open once it has.
     private var pendingOpens: [PendingOpen] = []
     private var pendingSignIns: [PendingSignIn] = []
     /// The windows reserved for windows extensions asked for, which open on
@@ -57,6 +59,8 @@ final class BrowserMacShell {
     /// does, so this is where Crest's shortcuts go ahead of a page when their
     /// preference says so, and ahead of Crest's own views always.
     private var keyMonitor: Any?
+    /// Hears that the Mac is about to sleep.
+    private var sleepObserver: (any NSObjectProtocol)?
     /// The New Quick Window keys, which reach Crest from other apps.
     private var quickWindowShortcut: BrowserMacGlobalShortcut?
     /// Takes a mouse's Back and Forward clicks whole in every window, ahead of
@@ -66,6 +70,8 @@ final class BrowserMacShell {
     let recentTabSwitcher = BrowserMacRecentTabSwitcher()
     /// The last press of a Use Both shortcut a focused page saw first.
     let pageKeptShortcut = BrowserMacPageKeptShortcut()
+    /// Where the App Intents shortcuts run reach Crest once it runs.
+    private let automation = BrowserAutomation()
 
     /// The application, once the launch built it.
     var application: BrowserMacApplication? { running?.application }
@@ -78,21 +84,32 @@ final class BrowserMacShell {
 
     init(engineHost: any BrowserMacEngineHost) {
         self.engineHost = engineHost
+        let automation = automation
+        AppDependencyManager.shared.add(dependency: automation)
     }
 
     // MARK: - Actions - Launch
 
-    /// Builds the application with `factory` and opens what the core says the
-    /// launch opens, or shows recovery when the session cannot open and
-    /// continues from there once it can. A retry runs `factory` again.
-    func start(launching factory: @escaping @MainActor () throws -> BrowserMacApplication) {
+    /// Opens `library`, builds the application over it with `build`, and opens
+    /// what the core says the launch opens. While the library is still opening
+    /// a small window says so, and when it cannot open the window shows
+    /// recovery; either way the launch continues from there. A retry opens the
+    /// library and runs `build` again.
+    func start(
+        over library: BrowserLaunchLibrary,
+        building build: @escaping @MainActor (CrestCore.Opened) throws -> BrowserMacApplication
+    ) {
         guard launch == nil else { return }
-        let launch = BrowserApplicationLaunch(factory)
+        let launch = BrowserApplicationLaunch(opening: library.open, building: build)
         self.launch = launch
         if let application = launch.value {
             run(application)
         } else {
-            recovery = BrowserMacLaunchRecovery(launch: launch) { [weak self] in self?.run($0) }
+            // A Retry button in the launch window can be what finished the
+            // launch, so the window goes on the next turn.
+            launch.launched = { [weak self] application in Task { self?.run(application) } }
+            launchWindow = BrowserMacLaunchWindow(
+                launch: launch, activates: !library.launchEnvironment.launchesInBackground)
         }
     }
 
@@ -109,13 +126,14 @@ final class BrowserMacShell {
             dockMenu: BrowserMacDockMenu(application: application, windows: windows),
             externalOpening: BrowserMacExternalOpening(application: application, windows: windows),
             agents: BrowserMacAgents(application: application, windows: windows))
-        recovery?.close()
-        recovery = nil
+        launchWindow?.close()
+        launchWindow = nil
         guard application.presentsInstalledApplicationUI else { return }
         BrowserMacAppearance.shared.start()
         BrowserMacDockTile.shared.start(following: application.browser.core)
         let background = application.launchesInBackground
         windows.openLaunchWindows(activation: background ? .background : .key)
+        running?.dockMenu.prepareSpaceIcons()
         menuBar.install()
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let window = NSApp.keyWindow
@@ -131,6 +149,11 @@ final class BrowserMacShell {
             }
             return handled ? nil : event
         }
+        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { application.savePendingEditsBeforeSleep() }
+        }
         quickWindowShortcut = BrowserMacGlobalShortcut(
             binding: { application.shortcuts.shortcut(for: .newQuickWindow) },
             pressed: { [weak self] in self?.quickWindowShortcutPressed() })
@@ -138,8 +161,13 @@ final class BrowserMacShell {
         mouseButtons.start()
         recentTabSwitcher.start(in: self)
         running?.agents.start()
+        if let agents = running?.agents { automation.run(agents) }
         application.devTools.openAtLaunch()
         application.filterLists.start()
+        #if SLICCY
+            // Sliccy Browser shares its tabs with Sliccy and its other devices.
+            SliccyTabSharing.shared.start(browser: application.browser, cloudSync: application.cloudSync)
+        #endif
         Task { await application.cloudSync.start() }
         if !background { NSApp.activate(ignoringOtherApps: true) }
         openPending()
@@ -169,9 +197,13 @@ final class BrowserMacShell {
     /// or once the quit was finished, so the entry point quits at once.
     func requestQuit(finish: @escaping @MainActor (_ allowed: Bool) -> Void) -> Bool {
         guard let running else { return false }
+        let automation = automation
         return running.quit.request { allowed in
-            // No agent reaches a Crest that is going.
-            if allowed { running.agents.stop() }
+            // No agent or shortcut reaches a Crest that is going.
+            if allowed {
+                running.agents.stop()
+                automation.stop()
+            }
             finish(allowed)
         }
     }

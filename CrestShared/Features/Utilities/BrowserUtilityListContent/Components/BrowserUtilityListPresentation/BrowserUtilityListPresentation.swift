@@ -8,7 +8,8 @@ struct BrowserUtilityListPresentation: View {
     /// The request `answer` was given for, or nil while the list loads.
     let presentationRequest: BrowserUtilityListRequest?
     let answer: BrowserUtilityListAnswer?
-    let downloads: [DownloadState]
+    /// The downloads as their rows show them now.
+    let downloadRows: [DownloadRowPresentation]
     let actions: BrowserUtilityListActions
     let dismissOnBlankSpace: (() -> Void)?
     var layout: LibraryLayout = .list
@@ -23,6 +24,12 @@ struct BrowserUtilityListPresentation: View {
     #endif
 
     var body: some View {
+        presentedBody
+            .environment(\.libraryMarksRecords, presentationRequest?.surface.mixesRecords == true)
+    }
+
+    @ViewBuilder
+    private var presentedBody: some View {
         #if os(macOS)
             if layout == .list {
                 macListBody
@@ -131,8 +138,7 @@ struct BrowserUtilityListPresentation: View {
             // The rows may still be another of the Space's lists for a
             // moment, answered for that list's surface.
             surface: presentationRequest.surface,
-            profileID: presentationRequest.assignment.profileID,
-            downloads: downloads
+            downloadRows: downloadRows
         )
     }
 }

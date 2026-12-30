@@ -4,7 +4,7 @@ extension BrowserPeekRequest: MobileBrowserTransientRequest {
     // MARK: - Variables
 
     var isQuickWindow: Bool { false }
-    var accessibilityLabel: String { "Peek from \(sourceTitle)" }
+    var accessibilityLabel: LocalizedStringResource { "Peek from \(sourceTitle)" }
     var accessibilityIdentifier: String { BrowserMobileAccessibilityID.peekOverlay }
     var previewSystemImage: String { "eye" }
 
@@ -18,6 +18,16 @@ extension BrowserPeekRequest: MobileBrowserTransientRequest {
 
     func isPresented(by coordinator: BrowserTransientBrowsingCoordinator) -> Bool {
         coordinator.isPresentingPeek(self)
+    }
+
+    func makeIconFollower(for overlay: MobileBrowserTransientOverlayModel) -> BrowserPeekIconFollower? {
+        BrowserPeekIconFollower(
+            request: self, browser: overlay.browser, coordinator: overlay.coordinator,
+            page: { [weak overlay] in overlay?.page?.corePage })
+    }
+
+    func turnBackIcon(in coordinator: BrowserTransientBrowsingCoordinator) {
+        coordinator.turnBackIcon(of: self)
     }
 
     func dismiss(from coordinator: BrowserTransientBrowsingCoordinator) {

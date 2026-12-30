@@ -24,23 +24,28 @@ internal static partial class StoredSessionCodec {
     /// A Space's browsing preferences. The selection falls back to the legacy
     /// provider member, a custom engine without a readable identity is left out,
     /// a Space an older release stored searches and suggests as it chose rather
-    /// than following the default, a missing cleanup policy is twelve hours and
-    /// an unknown one never cleans.
+    /// than following the default, and its cleanup is as `DecodeCurrentTabCleanup`
+    /// reads it.
     internal static BrowsingPreferences DecodeBrowsingPreferences(JsonNode? node) {
         var value = Object(node);
         var retention = value[Key.DataRetention] as JsonObject;
         DataRetention Kept(string key) => DataRetention.Named(TolerantText(retention?[key])) ?? DataRetention.Forever;
-        var cleanup = value[Key.CurrentTabCleanupPolicy] is { } stored
-            ? CurrentTabCleanup.Named(TolerantText(stored)) ?? CurrentTabCleanup.Never : CurrentTabCleanup.After12Hours;
         var (builtIn, custom) = SearchSelection(TolerantText(value[Key.SelectedSearchProviderId])
             ?? TolerantText(value[Key.LegacySearchProvider]));
         return new(builtIn, custom,
             [.. Items(value[Key.CustomSearchProviders]).OfType<JsonObject>().Select(CustomSearchProvider).OfType<CustomSearchProvider>()],
             TolerantFlag(value[Key.SearchSuggestionsEnabled]) ?? false, TolerantFlag(value[Key.SearchFollowsDefault]) ?? false,
-            TolerantFlag(value[Key.SuggestionsFollowDefault]) ?? false, cleanup,
+            TolerantFlag(value[Key.SuggestionsFollowDefault]) ?? false, DecodeCurrentTabCleanup(value),
             ContentBlockingPolicy.Named(TolerantText(value[Key.ContentBlockingPolicy])) ?? ContentBlockingPolicy.Balanced,
             new(Kept(Key.History), Kept(Key.Archive), Kept(Key.Downloads)));
     }
+
+    /// The tab cleanup a Space's browsing preferences choose: twelve hours when
+    /// there are none or they name no policy, and never for one this build does
+    /// not know.
+    internal static CurrentTabCleanup DecodeCurrentTabCleanup(JsonNode? preferences) =>
+        (preferences as JsonObject)?[Key.CurrentTabCleanupPolicy] is { } stored
+            ? CurrentTabCleanup.Named(TolerantText(stored)) ?? CurrentTabCleanup.Never : DefaultBrowsingPreferences.CurrentTabCleanup;
 
     /// The engine a stored selection names: a built-in's spelling, or `custom:`
     /// and a custom engine's identity. One this build cannot read selects Google.
@@ -169,7 +174,10 @@ internal static partial class StoredSessionCodec {
             TolerantFlag(value[Key.RedocksVideoOnFocus]) ?? defaults.RedocksVideoOnFocus,
             TolerantFlag(value[Key.OffersTabTidying]) ?? defaults.OffersTabTidying,
             TolerantFlag(value[Key.FloatsMutedVideo]) ?? defaults.FloatsMutedVideo,
-            TolerantFlag(value[Key.HidesNowPlaying]) ?? defaults.HidesNowPlaying);
+            TolerantFlag(value[Key.HidesNowPlaying]) ?? defaults.HidesNowPlaying,
+            NewTabPosition.Named(TolerantText(value[Key.LinkTabPosition])),
+            TolerantFlag(value[Key.PausesVideoOnPictureInPictureClose]) ?? defaults.PausesVideoOnPictureInPictureClose,
+            TolerantFlag(value[Key.ReopensLoadedTabs]) ?? defaults.ReopensLoadedTabs);
     }
 
     /// The app-wide preferences. Store newer optional preferences only when
@@ -200,6 +208,9 @@ internal static partial class StoredSessionCodec {
         if (!preferences.RedocksVideoOnFocus) value[Key.RedocksVideoOnFocus] = false;
         if (preferences.FloatsMutedVideo) value[Key.FloatsMutedVideo] = true;
         if (preferences.HidesNowPlaying) value[Key.HidesNowPlaying] = true;
+        Put(value, Key.LinkTabPosition, preferences.LinkTabPosition?.Name);
+        if (!preferences.PausesVideoOnPictureInPictureClose) value[Key.PausesVideoOnPictureInPictureClose] = false;
+        if (!preferences.ReopensLoadedTabs) value[Key.ReopensLoadedTabs] = false;
         return value;
     }
 

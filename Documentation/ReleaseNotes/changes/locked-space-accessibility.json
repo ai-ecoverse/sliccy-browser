@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "locked-space-accessibility",
+      "category": "fixed",
+      "message": "On iPhone and iPad, a locked Space now gives assistive apps only its name and the Unlock button.",
+      "platforms": ["ios"]
+    }
+  ]
+}

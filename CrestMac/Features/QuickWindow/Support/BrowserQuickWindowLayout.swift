@@ -21,9 +21,6 @@ enum BrowserQuickWindowLayout {
     static let addressMinimumWidth: CGFloat = BrowserPageBarMetrics.quickWindow.fieldMinimumWidth
     static let addressVerticalPadding: CGFloat = 6
     static let horizontalPadding: CGFloat = BrowserPageBarMetrics.quickWindow.trailingPadding
-    /// Where the window's traffic lights are centred, from its top: the
-    /// toolbar's controls share their centre line.
-    static let windowControlsCenterY: CGFloat = BrowserPageBarMetrics.windowControlsCenterY
     static let toolbarTopPadding: CGFloat = BrowserPageBarMetrics.quickWindow.topPadding
     /// Reload, its menu and Site Controls at the field's end sit close
     /// together, each as wide as its glyph needs.

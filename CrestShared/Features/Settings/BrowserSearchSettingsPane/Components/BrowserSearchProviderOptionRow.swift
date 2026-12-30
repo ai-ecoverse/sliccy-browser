@@ -22,7 +22,7 @@ struct BrowserSearchProviderOptionRow: View {
                         .labelsHidden()
                         .multilineTextAlignment(.trailing)
                         .autocorrectionDisabled()
-                        #if os(iOS)
+                        #if os(iOS) || os(visionOS)
                             .textInputAutocapitalization(.never)
                         #endif
                         .focused($textIsFocused)

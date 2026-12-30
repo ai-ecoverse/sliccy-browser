@@ -99,10 +99,10 @@ public sealed class AddressCandidate {
         ArgumentNullException.ThrowIfNull(typed);
         if (typed.SchemePrefix.Length > 0 && typed.SchemePrefix != Scheme + "://") return null;
         if (typed.HasColon && typed.SchemePrefix.Length == 0 && !HasPort) return null;
-        bool hidesWww = FoldedAuthority.StartsWith("www.", StringComparison.Ordinal)
-            && !typed.Authority.StartsWith("www.", StringComparison.Ordinal);
-        string shown = hidesWww ? Authority[4..] : Authority;
-        string folded = hidesWww ? FoldedAuthority[4..] : FoldedAuthority;
+        bool hidesWww = FoldedAuthority.StartsWith(WebAddress.WorldWideWeb, StringComparison.Ordinal)
+            && !typed.Authority.StartsWith(WebAddress.WorldWideWeb, StringComparison.Ordinal);
+        string shown = hidesWww ? Authority[WebAddress.WorldWideWeb.Length..] : Authority;
+        string folded = hidesWww ? FoldedAuthority[WebAddress.WorldWideWeb.Length..] : FoldedAuthority;
         if (!folded.StartsWith(typed.Authority, StringComparison.Ordinal)) return null;
         string path = "";
         if (typed.Path is { } typedPath) {

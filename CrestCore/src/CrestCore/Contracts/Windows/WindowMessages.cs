@@ -18,10 +18,6 @@ public enum TearOffRefusal {
     SeveralTabs
 }
 
-/// The index of a draft Space's fallback tab among the placements asked
-/// about, or null for a Space without tabs.
-public sealed record FallbackTabIndex(int? Index);
-
 /// What a window's person switches between in the Space it shows: up to five
 /// items, the one on screen first, then the rest most recent first. Empty
 /// when the window shows no tab there.
@@ -75,7 +71,9 @@ public sealed record DockMenuSpace(Guid SpaceId, Guid ProfileId, string Name, st
 #region Changes
 
 /// A window comes to the front, with the app: it shows the tab whose page the
-/// person returned to from Picture in Picture.
+/// person returned to from Picture in Picture, or the question a page asks
+/// before a window or the app closes. A Quick Window's own frame goes by its
+/// own identity.
 public sealed record WindowBroughtForward(Guid WindowId) : Change;
 
 /// An open window shows something else: it opened, a person chose what it

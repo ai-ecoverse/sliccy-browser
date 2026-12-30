@@ -4,35 +4,21 @@ import Foundation
 struct BrowserSidebarToggleAction: Hashable, Sendable {
     // MARK: - Static Variables
 
-    static let hide = BrowserSidebarToggleAction(
-        name: "hide", title: "Hide Sidebar", performs: { $0.hideSidebar(reduceMotion: $1) })
-    static let dock = BrowserSidebarToggleAction(
-        name: "dock", title: "Dock Sidebar", performs: { $0.dockSidebar(reduceMotion: $1) })
+    static let hide = BrowserSidebarToggleAction(name: "hide", title: "Hide Sidebar")
+    static let dock = BrowserSidebarToggleAction(name: "dock", title: "Dock Sidebar")
+    static let undock = BrowserSidebarToggleAction(name: "undock", title: "Undock Sidebar")
+    static let show = BrowserSidebarToggleAction(name: "show", title: "Show Sidebar")
 
     // MARK: - Variables
 
     let name: String
     let title: LocalizedStringResource
-    private let performs: @MainActor @Sendable (any BrowserSidebarToggleTarget, Bool) -> Void
 
     // MARK: - Initializers
 
-    private init(
-        name: String,
-        title: LocalizedStringResource,
-        performs: @escaping @MainActor @Sendable (any BrowserSidebarToggleTarget, Bool) -> Void
-    ) {
+    private init(name: String, title: LocalizedStringResource) {
         self.name = name
         self.title = title
-        self.performs = performs
-    }
-
-    // MARK: - Actions - Toggle
-
-    /// Moves `target`'s sidebar where this action sends it.
-    @MainActor
-    func perform(on target: some BrowserSidebarToggleTarget, reduceMotion: Bool) {
-        performs(target, reduceMotion)
     }
 
     // MARK: - Actions - Identity

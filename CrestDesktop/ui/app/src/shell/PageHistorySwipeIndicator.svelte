@@ -20,7 +20,7 @@
         place-items: center;
         inline-size: var(--crest-space-section);
         block-size: var(--crest-space-section);
-        border-radius: var(--crest-radius-pill);
+        border-radius: 999px;
         background: var(--crest-flyout);
         color: var(--crest-display-ink);
         box-shadow: var(--crest-elevation-control);

@@ -31,7 +31,8 @@ internal sealed record ShowTabGroup(Guid WorkspaceId, Guid SpaceId, Guid FolderI
                 edited.FileTabs(LeavingTabIds, folder.Location, folder.ParentId, turn.Now,
                     before: after is { } next && next.FolderId == folder.ParentId ? next.Id : null);
             }
-            if (JoiningTabIds.Count > 0) edited.FileTabs(JoiningTabIds, folder.Location, FolderId, turn.Now, detachSplitMembers: true);
+            if (JoiningTabIds.Count > 0)
+                edited.FileTabs(JoiningTabIds, folder.Location, FolderId, turn.Now, detachSplitMembers: true, isNew: existing is null);
         });
     }
 

@@ -39,6 +39,14 @@ extension BrowserStore {
         return BrowserTabRuntimeAssignment(tabID: tab.id, spaceID: space.id, profileID: space.profileID)
     }
 
+    /// Whether this window went to the Space it shows for the tab it shows
+    /// there, as for a link sent to that Space or a tab it followed. That tab
+    /// opens, while a Space entered for itself shows a Start Page in place of
+    /// a tab with no page.
+    var cameForTab: Bool {
+        windowModel?.cameForTab == true
+    }
+
     // MARK: - Actions - Reading
 
     /// Whether this window lays every Space it can show out over its pages,
@@ -55,14 +63,19 @@ extension BrowserStore {
     }
 
     /// The tabs this window's content shows side by side in `space`, in
-    /// column order, or none where it shows no tab there.
+    /// column order: in a Space it doesn't show, the ones it shows on
+    /// entering it. None where it shows no tab there.
     func cards(in space: SpaceModel) -> [TabStateModel] {
         (windowModel?.cards(in: space.id)?.tabIDs ?? []).compactMap { space.shownTab($0) }
     }
 
-    /// The split the window shows in `space`, or nil for a tab shown alone.
-    func shownSplitGroupID(in space: SpaceModel) -> UUID? {
-        windowModel?.cards(in: space.id)?.splitGroupID
+    /// The card the address field and page commands speak for in `space`:
+    /// the tab this window shows there or, in a Space it doesn't show, the
+    /// one it shows on entering it. A split's deck draws that tab last.
+    func focusedCard(in space: SpaceModel) -> TabStateModel? {
+        guard let cards = windowModel?.cards(in: space.id) else { return nil }
+        let tabID = cards.splitGroupID == nil ? cards.tabIDs.first : cards.focusedDeck.last
+        return tabID.flatMap { space.shownTab($0) }
     }
 
     /// The Space `assignment` names, while this device is not deleting it and
@@ -76,18 +89,11 @@ extension BrowserStore {
 
     /// The Spaces this device is deleting, here or in the core.
     var deletingSpaceIDs: Set<UUID> {
-        family.locallyDeletingSpaceIDs.union(workspaceModel?.spaceDeletions.map(\.spaceID) ?? [])
+        family.locallyDeletingSpaceIDs.union(spaceModels.filter(\.isDeleting).map(\.id))
     }
 
     /// Whether this device is deleting the Space, here or in the core.
     func isDeleting(_ spaceID: UUID) -> Bool {
-        family.locallyDeletingSpaceIDs.contains(spaceID)
-            || workspaceModel?.spaceDeletions.contains { $0.spaceID == spaceID } == true
-    }
-
-    /// Whether this window can run `command` now by what it shows. Commands
-    /// that act on a page also ask the page's engine.
-    func allows(_ command: ShortcutCommand) -> Bool {
-        windowModel?.unavailableCommands.contains(command) == false
+        family.locallyDeletingSpaceIDs.contains(spaceID) || spaceModel(spaceID)?.isDeleting == true
     }
 }

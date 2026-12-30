@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "downloads-that-never-start",
+      "category": "fixed",
+      "message": "A download that never starts now appears in your downloads as failed, so you know to try it again.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

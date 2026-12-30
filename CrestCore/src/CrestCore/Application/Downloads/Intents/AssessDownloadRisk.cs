@@ -4,11 +4,11 @@ namespace CrestCore.Contracts;
 
 /// Records a live download's risk. Any reason makes it wait for approval under
 /// its sanitized name.
-public sealed record AssessDownloadRisk(Guid DownloadId, DownloadRiskAssessment Assessment) : DownloadIntent {
+public sealed record AssessDownloadRisk(Guid DownloadId, DownloadRiskAssessment Assessment, string? SourceHost = null) : DownloadIntent {
     #region Actions - Downloads
 
     internal override void Apply(Downloads downloads, ChangeFeed changes) =>
-        downloads.Updated(downloads.Ledger.AssessRisk(DownloadId, Assessment), changes);
+        downloads.Updated(downloads.Ledger.AssessRisk(DownloadId, Assessment, SourceHost), changes);
 
     #endregion
 }

@@ -13,7 +13,7 @@ public abstract record SettingsNumberTarget {
 
     /// The intent that sets this target to `value`, which it holds to its own
     /// range and step.
-    internal abstract Intent Setting(double value);
+    internal abstract TurnIntent Setting(double value);
 
     #endregion
 }

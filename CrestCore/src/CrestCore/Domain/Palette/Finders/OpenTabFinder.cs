@@ -3,11 +3,10 @@ using CrestCore.Contracts;
 namespace CrestCore.Domain;
 
 /// The Space's open tabs that match, other than the one the window shows,
-/// ranked by how well they match, how often their page and how recently the
-/// tab was used, and whether the person prefers open tabs, by its name or,
-/// for a tab the person renamed, its page's own title too. One whose title,
-/// address or the site name its title ends with starts with the text, and
-/// that was used enough, may lead.
+/// ranked with exact displayed titles first, then by how well they match,
+/// how often their page and how recently the tab was used, and whether the
+/// person prefers open tabs. A tab can match by name or, for a tab the person
+/// renamed, by its page's own title too. A strong prefix match may lead.
 internal sealed class OpenTabFinder : PaletteFinder {
     #region Variables
 
@@ -34,7 +33,9 @@ internal sealed class OpenTabFinder : PaletteFinder {
             var row = PaletteRow.Of(PaletteRowKind.Tab, tab.DisplayTitle, PaletteContext.Host(tab.Url) ?? tab.Url ?? "", tab: tab.Id);
             var evidence = context.Evidence(query, row, tab.DisplayTitle, tab.Url, matched, tab.LastActivatedAt, isOpen: true,
                 pageTitle: pageTitle);
-            yield return Scored(context, source, row, evidence, matched.Place, Matching(evidence));
+            var candidate = Scored(context, source, row, evidence, matched.Place, Matching(evidence));
+            yield return matched.PrefixesTitle && query.MatchesExactly(tab.DisplayTitle)
+                ? candidate with { HasExactTabTitle = true } : candidate;
         }
     }
 

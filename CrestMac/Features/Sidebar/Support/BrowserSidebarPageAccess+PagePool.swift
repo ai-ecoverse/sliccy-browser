@@ -3,10 +3,8 @@ import Foundation
 extension BrowserSidebarPageAccess {
     /// Binds the sidebar's page seam to the window's card pool, which also
     /// answers for a tab's sharing and the audio a row draws.
-    init(pages: BrowserPagePool, browser: BrowserStore, spaceAccess: BrowserSpaceAccessController) {
-        self.init(
-            pages: pages, browser: browser, spaceAccess: spaceAccess,
-            selectPages: { pages.selectSpace(accessController: spaceAccess) })
+    init(pages: BrowserPagePool, spaceAccess: BrowserSpaceAccessController) {
+        self.init(pages: pages, selectPages: { pages.selectSpace(accessController: spaceAccess) })
         isSharedAsTab = { assignment in
             pages.residentPage(matching: assignment)?.isSharedAsTab ?? false
         }

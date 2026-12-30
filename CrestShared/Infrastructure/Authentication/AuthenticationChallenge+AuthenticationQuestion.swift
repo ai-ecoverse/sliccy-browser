@@ -10,21 +10,16 @@ extension BrowserAuthenticationChallenge {
         let realm = question.realm.flatMap { $0.isEmpty ? nil : $0 }
         let method: AuthenticationMethod
         let scope: BrowserCredentialScope
-        // The scheme as the challenge's descriptor names it.
-        let schemeName: String
         switch question.scheme {
         case .basic:
             method = .httpBasic
             scope = .httpBasic(realm: realm)
-            schemeName = "basic"
         case .digest:
             method = .httpDigest
             scope = .httpDigest(realm: realm)
-            schemeName = "digest"
         case .ntlm:
             method = .httpNtlm
             scope = .httpNTLM
-            schemeName = "ntlm"
         }
         let previousFailures = question.previousFailures
         self.init(
@@ -36,7 +31,6 @@ extension BrowserAuthenticationChallenge {
                 source: AuthenticationSource.label(
                     host: question.host, port: question.port, scheme: url.scheme, emptyHostLabel: ProductIdentity.name),
                 realm: realm,
-                authenticationMethod: schemeName,
                 isSecureTransport: origin.isSecure,
                 previousFailureCount: previousFailures),
             proposedUsername: nil,

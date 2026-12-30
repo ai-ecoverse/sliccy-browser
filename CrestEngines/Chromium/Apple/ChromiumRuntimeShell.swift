@@ -7,8 +7,11 @@
     final class ChromiumRuntimeShell: BrowserMacEngineHost {
         // MARK: - Variables
 
-        var aboutCredits: String? { ChromiumComposition.engineHost.map { "Chromium \($0.engineVersion())" } }
+        /// Named from the launch on, before the engine starts, so what shows it
+        /// needs no word of the start.
+        var aboutCredits: String? { ChromiumComposition.chromiumEngine?.version.map { "Chromium \($0)" } }
         var importedExtensionInstaller: (any BrowserImportedExtensionInstalling)? { ChromiumComposition.extensions }
+        var extensionMenuAnswers: (any BrowserExtensionMenuAnswering)? { ChromiumComposition.extensions }
 
         // MARK: - Actions - Windows
 

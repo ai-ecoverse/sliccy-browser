@@ -10,7 +10,6 @@ import SwiftUI
 struct BrowserRootPageSurface: View, @MainActor Equatable {
     @Environment(\.spaceContentPresentation) private var contentPresentation
     @Environment(\.browserMacWindows) private var windows
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let model: BrowserRootModel
     let space: SpaceModel
     let isSelectedSpace: Bool
@@ -61,27 +60,11 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
         !isSelectedSpace && model.pages.requiresStartPageOnEntry(to: space)
     }
 
-    /// Whether the address bar is on top, where a lone page's card stands
-    /// below the window's top section.
-    private var isAddressBarOnTop: Bool { model.showsPageCardBars }
-
     private var pageSurfacePresentation: BrowserPageSurfacePresentation {
         if previewsStartPage, !model.spaceAccess.isLocked(space) {
             return .single(space: space, cardTabID: nil)
         }
-        return BrowserPageSurfacePresentation(
-            space: space,
-            isLocked: model.spaceAccess.isLocked(space),
-            cards: model.browser.cards(in: space),
-            hasEnteredSplitContent:
-                isSelectedSpace && model.sidebarInteraction.sidebarReorderState.hasEnteredSplitContent,
-            resolvedTarget: isSelectedSpace ? model.sidebarInteraction.sidebarReorderState.splitInsertionTarget : nil,
-            presentsTrailingPanel: isSelectedSpace && model.extensionSidePanel.panel != nil,
-            // A lone page is a row of one card, so a card joining or leaving
-            // it, or the address bar moving into the cards, only resizes and
-            // moves what is already there.
-            presentsCardsInRow: true
-        )
+        return model.pageSurface(of: space, isSelected: isSelectedSpace)
     }
 
     var body: some View {
@@ -89,13 +72,13 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
         return surface(presentation)
             // Every edge of the window's frame around this Space's pages moves
             // the window.
-            .overlay { BrowserPageFrameTitleBarSurface(docked: model.sidebarPresentation.reservesSidebarWidth) }
+            .overlay { BrowserPageFrameTitleBarSurface(docked: model.sidebarDocksBesidePage) }
             .overlay {
                 BrowserRootPeekLayer(
                     model: model,
                     transientBrowsing: transientBrowsing,
                     space: space,
-                    docked: model.sidebarPresentation.reservesSidebarWidth
+                    docked: model.sidebarDocksBesidePage
                 )
             }
             // A page of the window whose tab is not on screen asks to share
@@ -108,6 +91,7 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
             .environment(\.browserPagePresentationWindowID, model.windowState?.id)
             .environment(\.spaceContentIsInteractive, isInteractive)
             .environment(\.browserPagePresentation, pagePresentation)
+            .modifier(BrowserPagesAskForThemselves(model: model))
             .allowsHitTesting(isInteractive)
             .accessibilityHidden(!isInteractive)
             .browserSplitContentDropZone(
@@ -137,33 +121,22 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
                 members: members,
                 placeholderIndex: placeholderIndex,
                 tabPromotionNamespace: tabPromotionNamespace,
-                shortcuts: shortcuts,
-                bandsLoneCard: isAddressBarOnTop
+                shortcuts: shortcuts
             )
         } else {
             BrowserRootDetailSurface(
-                adjoinsLeadingSidebar:
-                    model.sidebarPresentation.reservesSidebarWidth,
+                adjoinsLeadingSidebar: model.sidebarDocksBesidePage,
                 usesBorderlessFrame: BrowserDeviceAppearanceStore.shared.isBorderless,
                 isStartPage: previewsStartPage || shownTab?.surface == .startPage,
                 hasActivePage: surfacePage != nil,
                 completedNavigationCount: surfacePage?.completedNavigationCount ?? 0,
                 hasSelectedSpace: true,
                 handleWebContentInteraction: model.chrome.handleWebContentInteraction,
-                topSection: isAddressBarOnTop ? BrowserPageBarMetrics.topSectionHeight : 0,
                 content: Group {
                     if model.spaceAccess.isLocked(space) {
                         BrowserSpaceAccessView(
                             space: space,
-                            spaces: model.browser.availableSpaces,
                             accessController: model.spaceAccess,
-                            selectSpace: { assignment in
-                                guard
-                                    let candidate = model.browser.unlockedSpace(
-                                        matching: assignment, accessController: model.spaceAccess)
-                                else { return }
-                                model.browser.selectSpace(candidate.id)
-                            },
                             presentation: .contentOverlay
                         )
                         .background {
@@ -196,5 +169,15 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
                 state: model.sidebarInteraction.sidebarReorderState
             )
         }
+    }
+}
+
+/// Tells a window's pages whether they ask for themselves, reading the
+/// layout's plan here so the pages stay as they are while the window resizes.
+private struct BrowserPagesAskForThemselves: ViewModifier {
+    let model: BrowserRootModel
+
+    func body(content: Content) -> some View {
+        content.environment(\.pagesAskForThemselves, model.windowPlan.pagesAskForThemselves)
     }
 }

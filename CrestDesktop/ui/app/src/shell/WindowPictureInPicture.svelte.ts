@@ -1,18 +1,16 @@
 import { untrack } from "svelte";
 
 import {
-    ChangeResponder,
     EnterPictureInPicture,
     FocusPictureInPictureSource,
     PageMediaActivity,
     PictureInPictureOnTabDeparture,
-    type WindowBroughtForward,
 } from "@crest/contracts";
 
 import type { WindowSpaceState } from "./WindowSpaceState.svelte";
 
 /** Follows the cards leaving this window, as BrowserPagePool does on the Mac. */
-export class WindowPictureInPicture extends ChangeResponder {
+export class WindowPictureInPicture {
     // #region Static Variables
 
     /** Time for an accepted renderer request to create the native player. */
@@ -31,15 +29,7 @@ export class WindowPictureInPicture extends ChangeResponder {
     // #region Constructors
 
     public constructor(projection: WindowSpaceState) {
-        super();
         this.projection = projection;
-        $effect(() => {
-            const { session } = projection;
-            if (!session.shell) return;
-            return session.core.state.subscribe((changes) => {
-                for (const change of changes) this.respond(change);
-            });
-        });
         $effect(() => {
             const { session, shownTabId, shownCards, shownSpaceLocked, pagesByTab } = projection;
             if (!session.shell || session.closing.current) return;
@@ -73,12 +63,6 @@ export class WindowPictureInPicture extends ChangeResponder {
     // #endregion
 
     // #region Actions - Presentation
-
-    /** Gives focus to the window the core restored from the player. */
-    public override windowBroughtForward(change: WindowBroughtForward): void {
-        const { session } = this.projection;
-        if (change.windowId === session.windowId) void session.shell?.focusWindow().catch(() => false);
-    }
 
     private follow(shown: readonly string[]): void {
         const departed = this.shown.filter((pageId) => !shown.includes(pageId));

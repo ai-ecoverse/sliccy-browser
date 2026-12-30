@@ -7,12 +7,21 @@ using CrestCore.Domain;
 namespace CrestCore.Application;
 
 /// What a session file held when the core opened it: the session with each
-/// Space's history, the sync journal when one was written, and the selection
-/// an older release stored inside the session.
-internal sealed record StoredSession(SessionState? Session, NativeSyncJournal? Journal, JsonObject? LegacySelection) {
+/// Space's history, the sync journal when one was written, the selection an
+/// older release stored inside the session, and the synced fields the session
+/// could hold (see `StoredSessionCodec.SyncedFieldsVersion`).
+internal sealed record StoredSession(SessionState? Session, NativeSyncJournal? Journal, JsonObject? LegacySelection,
+    int SyncedFieldsVersion) {
+    #region Variables
+
+    /// What an older version changed in the copy it opens since the library
+    /// last wrote it, which `CrestApp.TakeBack` combines with this session.
+    public OlderVersionCopy.Change? Older { get; init; }
+
+    #endregion
+
     #region Static Variables
 
-    private const string SchemaVersionField = "schemaVersion";
     private const int JournalSchemaVersion = 1;
     private static readonly JsonDocumentOptions DocumentOptions = JsonDepth.Session.Options;
 
@@ -24,35 +33,9 @@ internal sealed record StoredSession(SessionState? Session, NativeSyncJournal? J
     /// does not decode or was written by a newer release.
     public static StoredSession Decode(IReadOnlyDictionary<string, byte[]> parts) {
         try {
-            return new(DecodeSession(parts, out var legacySelection), DecodeJournal(parts), legacySelection);
+            return new(DecodeSession(parts, out var legacySelection, out int syncedFields), DecodeJournal(parts), legacySelection, syncedFields);
         } catch (Exception error) when (IsUndecodable(error)) {
             throw new Rejected(new StorageUnreadable(StorageFailure.Damaged));
-        }
-    }
-
-    /// Decodes the parts of a session file that keeps each Space in a file of
-    /// its own, with what `spaces` reads of the Space at the revisions the core
-    /// part names. Throws `Rejected` when a part or a Space does not decode.
-    public static StoredSession Decode(IReadOnlyDictionary<string, byte[]> parts,
-        Func<Guid, SpaceStore.Revisions, SpaceStore.Contents> spaces) {
-        try {
-            return new(DecodeSpacedSession(parts, spaces), DecodeJournal(parts), LegacySelection: null);
-        } catch (StorageException error) {
-            throw new Rejected(new StorageUnreadable(error.Reason));
-        } catch (Exception error) when (IsUndecodable(error)) {
-            throw new Rejected(new StorageUnreadable(StorageFailure.Damaged));
-        }
-    }
-
-    /// The Spaces and revisions the core part of a session file that keeps each
-    /// Space in its own file names, in order. Throws `StorageException` when
-    /// the part does not decode.
-    public static IReadOnlyList<(Guid SpaceId, SpaceStore.Revisions Revisions)> References(byte[] core) {
-        try {
-            var document = JsonNode.Parse(core, documentOptions: DocumentOptions)!.AsObject();
-            return [.. (document[StoredSessionCodec.Key.Spaces] as JsonArray ?? throw new FormatException()).Select(SpaceStore.Referenced)];
-        } catch (Exception error) when (IsUndecodable(error)) {
-            throw new StorageException(StorageFailure.Damaged, "The session part does not decode.");
         }
     }
 
@@ -68,18 +51,21 @@ internal sealed record StoredSession(SessionState? Session, NativeSyncJournal? J
             if (journal.Length is 0 or > NativeSyncJournal.MaximumBytes) throw new Rejected(new StorageUnreadable(StorageFailure.Damaged));
             // The journal is read once: the version first, then the journal itself.
             var document = JsonNode.Parse(journal, documentOptions: DocumentOptions)!.AsObject();
-            if (document[SchemaVersionField]!.GetValue<int>() > JournalSchemaVersion) throw new Rejected(new StorageFromNewerApp());
+            if (document[NativeSyncJournal.Key.SchemaVersion]!.GetValue<int>() > JournalSchemaVersion) throw new Rejected(new StorageFromNewerApp());
             return new NativeSyncJournal(document);
         } catch (Exception error) when (IsUndecodable(error)) {
             throw new Rejected(new StorageUnreadable(StorageFailure.Damaged));
         }
     }
 
-    private static SessionState? DecodeSession(IReadOnlyDictionary<string, byte[]> parts, out JsonObject? legacySelection) {
+    private static SessionState? DecodeSession(IReadOnlyDictionary<string, byte[]> parts, out JsonObject? legacySelection,
+        out int syncedFieldsVersion) {
         legacySelection = null;
+        syncedFieldsVersion = 0;
         if (!parts.TryGetValue(StoragePart.Core.Name, out var core)) return null;
         var document = JsonNode.Parse(core, documentOptions: DocumentOptions)!.AsObject();
         legacySelection = DecodeLegacySelection(document);
+        syncedFieldsVersion = StoredSessionCodec.StoredSyncedFieldsVersion(document);
         var session = StoredSessionCodec.DecodeSession(document);
         return session with {
             Spaces = [.. session.Spaces.Select(space => space with { History = DecodeHistory(parts, space.Id) })]
@@ -97,33 +83,6 @@ internal sealed record StoredSession(SessionState? Session, NativeSyncJournal? J
 
     private static NativeSyncJournal? DecodeJournal(IReadOnlyDictionary<string, byte[]> parts) =>
         parts.TryGetValue(StoragePart.Journal.Name, out var journal) ? DecodeJournal(journal) : null;
-
-    /// The session whose core part names each Space by reference, with each
-    /// Space's record and history read from its own file.
-    private static SessionState? DecodeSpacedSession(IReadOnlyDictionary<string, byte[]> parts,
-        Func<Guid, SpaceStore.Revisions, SpaceStore.Contents> spaces) {
-        if (!parts.TryGetValue(StoragePart.Core.Name, out var core)) return null;
-        var document = JsonNode.Parse(core, documentOptions: DocumentOptions)!.AsObject();
-        var references = document[StoredSessionCodec.Key.Spaces] as JsonArray ?? throw new FormatException();
-        var histories = new Dictionary<Guid, byte[]>();
-        var records = new JsonArray();
-        foreach (var reference in references) {
-            var (spaceId, revisions) = SpaceStore.Referenced(reference);
-            var contents = spaces(spaceId, revisions);
-            var record = JsonNode.Parse(contents.Record, documentOptions: DocumentOptions)!.AsObject();
-            if (StoredSessionCodec.Identity(record[StoredSessionCodec.Key.Id]) != spaceId || !histories.TryAdd(spaceId, contents.History))
-                throw new StorageException(StorageFailure.Damaged, "A Space's file holds another Space.");
-            records.Add((JsonNode)record);
-        }
-        document[StoredSessionCodec.Key.Spaces] = records;
-        var session = StoredSessionCodec.DecodeSession(document);
-        return session with {
-            Spaces = [.. session.Spaces.Select(space => space with {
-                History = JsonNode.Parse(histories[space.Id], documentOptions: DocumentOptions)!.AsArray()
-                    .Select(StoredSessionCodec.DecodeHistoryEntry).ToArray()
-            })]
-        };
-    }
 
     /// The Space and per-Space tabs an older session part stored, kept so the
     /// first window without a record of its own can adopt them once.

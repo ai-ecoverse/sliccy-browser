@@ -2,7 +2,8 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// The centre of an open tab `TabId` to make a new folder around.
+/// The centre of a saved or open tab `TabId` to make a new folder around, in
+/// the tab's own section.
 public sealed record SidebarTabCentre(Guid TabId) : SidebarLandingPlace {
     #region Actions - Dropping
 

@@ -1,7 +1,8 @@
 namespace CrestCore.Contracts;
 
-/// What a page's engine shows now: the address of its document, the address
-/// a navigation that has not committed is heading to, its title, whether it
+/// What a page's engine shows now: the address of its document, which an
+/// engine may give as a navigation's before it commits, the address a
+/// navigation that has not committed is heading to, its title, whether it
 /// is loading, what it knows about its document's connection, which the core
 /// judges as the page's `PageSecurity`, and what media it runs. Its back and
 /// forward history is reported apart, as `PageHistoryReported`. A binding

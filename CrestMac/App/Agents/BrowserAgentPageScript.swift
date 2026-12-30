@@ -20,11 +20,15 @@ struct BrowserAgentPageScript {
         };
         """#
 
+    /// Reads a property of an element, as `BrowserPageTextScript` does.
+    private static let property = BrowserPageTextScript.property
+
     /// The page as an accessibility outline: each meaningful element's role,
     /// name and state with a uid, and the text between them, within a bound.
     /// A password field's value is never part of it.
     static let snapshot = Self(
-        source: state + #"""
+        source: state + "\n" + property + #"""
+
             const limit = 60000;
             const lines = [];
             let size = 0;
@@ -59,14 +63,16 @@ struct BrowserAgentPageScript {
               // A label's own words, not those of a control inside it, such as a menu's options.
               const own = (label) => [...label.childNodes].filter((child) => child.nodeType === Node.TEXT_NODE ||
                 (child.nodeType === Node.ELEMENT_NODE && !child.matches("input, select, textarea, button"))).map((child) => child.textContent).join(" ");
-              if (node.labels?.length) return clean([...node.labels].map(own).join(" "));
-              if (node.alt) return clean(node.alt);
+              const labels = property(node, "labels");
+              if (labels?.length) return clean([...labels].map(own).join(" "));
+              const alt = property(node, "alt");
+              if (alt) return clean(alt);
               if (["link", "button", "heading", "option", "tab", "menuitem", "cell", "columnheader", "listitem", "treeitem"].includes(role))
                 return clean(node.innerText ?? node.textContent);
-              return clean(node.title || node.placeholder || "");
+              return clean(property(node, "title") || property(node, "placeholder") || "");
             };
             const hidden = (node) => {
-              if (node.getAttribute("aria-hidden") === "true" || node.hidden) return true;
+              if (node.getAttribute("aria-hidden") === "true" || property(node, "hidden")) return true;
               if (node.checkVisibility) return !node.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
               const style = getComputedStyle(node);
               return style.display === "none" || style.visibility === "hidden";
@@ -92,10 +98,10 @@ struct BrowserAgentPageScript {
               if (name) parts.push(JSON.stringify(name));
               parts.push(`[uid=${uidOf(node)}]`);
               if (role === "heading") parts.push(`[level=${node.tagName.slice(1) || node.getAttribute("aria-level") || 2}]`);
-              if (node.disabled || node.getAttribute("aria-disabled") === "true") parts.push("[disabled]");
-              if (node.checked || node.getAttribute("aria-checked") === "true") parts.push("[checked]");
+              if (property(node, "disabled") || node.getAttribute("aria-disabled") === "true") parts.push("[disabled]");
+              if (property(node, "checked") || node.getAttribute("aria-checked") === "true") parts.push("[checked]");
               if (node.getAttribute("aria-expanded")) parts.push(`[expanded=${node.getAttribute("aria-expanded")}]`);
-              if (node.selected || node.getAttribute("aria-selected") === "true") parts.push("[selected]");
+              if (property(node, "selected") || node.getAttribute("aria-selected") === "true") parts.push("[selected]");
               if (node === document.activeElement) parts.push("[focused]");
               if (node.tagName === "A" && node.href) parts.push(`[href=${node.href.slice(0, 300)}]`);
               if (node.tagName === "INPUT" && node.type === "password") parts.push("[password]");
@@ -191,73 +197,10 @@ struct BrowserAgentPageScript {
                 """)
     }
 
-    /// The page's readable text as Markdown, within `limit` characters:
-    /// headings, paragraphs, list items, quotes, code and links, leaving out
-    /// what the page hides and every form field's value, a password's above
-    /// all.
+    /// The page's readable text as Markdown, within `limit` characters, as
+    /// `BrowserPageTextScript` reads it.
     static func readText(limit: Int) -> Self {
-        Self(
-            source: """
-                const limit = \(limit);
-                const skipped = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "SVG", "CANVAS", "IFRAME", "INPUT",
-                  "TEXTAREA", "SELECT", "OPTION"]);
-                const blocks = new Set(["P", "DIV", "SECTION", "ARTICLE", "MAIN", "HEADER", "FOOTER", "ASIDE", "NAV",
-                  "FIGURE", "FIGCAPTION", "TABLE", "TR", "UL", "OL", "DL", "DT", "DD", "FORM", "FIELDSET", "DETAILS", "SUMMARY"]);
-                const out = [];
-                let size = 0;
-                let truncated = false;
-                const push = (text) => {
-                  if (truncated) return;
-                  if (size + text.length > limit) { out.push(text.slice(0, limit - size)); truncated = true; size = limit; return; }
-                  out.push(text); size += text.length;
-                };
-                const hidden = (node) => {
-                  if (node.hidden || node.getAttribute("aria-hidden") === "true") return true;
-                  if (!node.checkVisibility) return false;
-                  // A display: contents wrapper has no box of its own, so only the visibility it
-                  // passes down, its own or an ancestor's, hides what it holds.
-                  const style = getComputedStyle(node);
-                  if (style.display === "contents") return style.visibility !== "visible";
-                  return !node.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true,
-                    visibilityProperty: true });
-                };
-                const inline = (node) => {
-                  if (node.nodeType === Node.TEXT_NODE) return node.textContent.replace(/\\s+/g, " ");
-                  if (node.nodeType !== Node.ELEMENT_NODE || skipped.has(node.tagName) || hidden(node)) return "";
-                  const text = [...node.childNodes].map(inline).join("");
-                  if (node.tagName === "A" && node.href && text.trim()) return `[${text.trim()}](${node.href})`;
-                  if (node.tagName === "IMG") return node.alt ? `![${node.alt}]` : "";
-                  if (node.tagName === "CODE") return text ? "`" + text + "`" : "";
-                  if (node.tagName === "BR") return "\\n";
-                  if (node.tagName === "STRONG" || node.tagName === "B") return text.trim() ? `**${text.trim()}**` : text;
-                  return text;
-                };
-                const walk = (node, depth) => {
-                  if (truncated || node.nodeType !== Node.ELEMENT_NODE || skipped.has(node.tagName) || hidden(node)) return;
-                  const tag = node.tagName;
-                  const heading = /^H([1-6])$/.exec(tag);
-                  if (heading) { const text = inline(node).trim(); if (text) push("#".repeat(+heading[1]) + " " + text + "\\n\\n"); return; }
-                  if (tag === "LI") {
-                    // A nested list follows its item, indented, rather than running into its text.
-                    const own = [...node.childNodes].filter((child) => !["UL", "OL"].includes(child.tagName)).map(inline).join("").trim();
-                    if (own) push("  ".repeat(Math.max(depth, 0)) + "- " + own + "\\n");
-                    for (const child of node.children) if (["UL", "OL"].includes(child.tagName)) walk(child, depth);
-                    return;
-                  }
-                  if (tag === "PRE") { push("```\\n" + node.innerText + "\\n```\\n\\n"); return; }
-                  if (tag === "BLOCKQUOTE") { const text = inline(node).trim(); if (text) push("> " + text + "\\n\\n"); return; }
-                  if (tag === "UL" || tag === "OL") { for (const child of node.children) walk(child, depth + 1); push("\\n"); return; }
-                  const hasBlocks = [...node.children].some((child) => blocks.has(child.tagName) || /^H[1-6]$/.test(child.tagName)
-                    || ["LI", "PRE", "BLOCKQUOTE", "UL", "OL"].includes(child.tagName));
-                  if (!hasBlocks) { const text = inline(node).trim(); if (text) push(text + "\\n\\n"); return; }
-                  for (const child of node.childNodes) {
-                    if (child.nodeType === Node.TEXT_NODE) { const text = child.textContent.trim(); if (text) push(text + "\\n\\n"); }
-                    else walk(child, depth);
-                  }
-                };
-                if (document.body) walk(document.body, -1);
-                return { url: location.href, title: document.title, text: out.join("").replace(/\\n{3,}/g, "\\n\\n").trim(), truncated };
-                """)
+        Self(source: BrowserPageTextScript.markdown(limit: limit))
     }
 
     /// Whether the page shows `text` now, or, without text, whether it has

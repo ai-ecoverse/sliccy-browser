@@ -20,6 +20,10 @@ final class DevToolsClient {
         let targetId: String
     }
 
+    private struct TargetQuestion: Decodable {
+        let targetId: String?
+    }
+
     private struct Attachment: Decodable {
         let targetId: String
         let flatten: Bool?
@@ -53,6 +57,13 @@ final class DevToolsClient {
     /// The one window a client sees: Crest decides how a page is shown.
     static let windowValue = DevToolsValue.object([
         "windowId": .number(1), "bounds": .object(["windowState": .string("normal")]),
+    ])
+
+    /// The browser itself as a target, which a client asks about without
+    /// naming one.
+    private static let browserInfo = DevToolsValue.object([
+        "targetId": .string("browser"), "type": .string("browser"), "title": .string(""), "url": .string(""),
+        "attached": .bool(true), "canAccessOpener": .bool(false),
     ])
 
     // MARK: - Variables
@@ -96,6 +107,13 @@ final class DevToolsClient {
         }
         guard let session = sessions[sessionID.parent] else {
             reply(id: request.id, sessionID: sessionID.raw, .failure(.noSession))
+            return
+        }
+        if sessionID.child == nil, request.method == "Target.getTargetInfo" {
+            let result = Result { try targetInfo(request.params ?? .object([:]), of: session.targetID) }
+            reply(
+                id: request.id, sessionID: sessionID.raw,
+                result.mapError { $0 as? DevToolsFailure ?? .invalidParameters(request.method) })
             return
         }
         if verifiesInput, !session.page.deliversTrustedInput, request.method.hasPrefix("Input.") {
@@ -144,10 +162,10 @@ final class DevToolsClient {
 
     // MARK: - Actions - Browser domain
 
-    fileprivate func version() -> DevToolsValue {
+    fileprivate func version() async -> DevToolsValue {
         .object([
             "protocolVersion": .string(DevToolsServer.protocolVersion), "product": .string(browser.product),
-            "revision": .string(""), "userAgent": .string(browser.userAgent), "jsVersion": .string(""),
+            "revision": .string(""), "userAgent": .string(await browser.userAgent()), "jsVersion": .string(""),
         ])
     }
 
@@ -155,8 +173,12 @@ final class DevToolsClient {
         .object(["targetInfos": .array(browser.targets().map { $0.value(attached: isAttached($0.id)) })])
     }
 
-    fileprivate func targetInfo(_ parameters: DevToolsValue) throws -> DevToolsValue {
-        let id = try parameters.decoded(as: TargetReference.self).targetId
+    /// Without a target in `parameters`, a page's session asks about
+    /// `sessionTarget`, its own, and any other caller about the browser.
+    fileprivate func targetInfo(_ parameters: DevToolsValue, of sessionTarget: String? = nil) throws -> DevToolsValue {
+        guard let id = try parameters.decoded(as: TargetQuestion.self).targetId ?? sessionTarget else {
+            return .object(["targetInfo": Self.browserInfo])
+        }
         guard let target = browser.targets().first(where: { $0.id == id }) else { throw DevToolsFailure.noTarget }
         return .object(["targetInfo": target.value(attached: isAttached(id))])
     }
@@ -353,7 +375,7 @@ private struct Request: Decodable {
 /// The commands the browser target answers itself, which know what they do.
 private struct BrowserMethod {
     private static let all: [String: @MainActor (DevToolsClient, DevToolsValue) async throws -> DevToolsValue] = [
-        "Browser.getVersion": { client, _ in client.version() },
+        "Browser.getVersion": { client, _ in await client.version() },
         "Slicc.action": { client, _ in
             client.verifiesInput = true
             return .object([:])

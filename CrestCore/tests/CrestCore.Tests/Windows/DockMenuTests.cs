@@ -3,6 +3,9 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+
 namespace CrestCore.Tests;
 
 /// The Dock icon's menu: the core lists the persistent session's Spaces in
@@ -10,7 +13,7 @@ namespace CrestCore.Tests;
 /// and where a chosen Space goes, and a private window never takes one. An
 /// engine's own browser window goes to the window the person uses the same
 /// way.
-public sealed partial class BrowserContractsTests {
+public sealed class DockMenuTests {
     [Fact]
     public void TaskbarListsOnlyWindowCommandsWhilePrivateBrowsingIsOpen() {
         using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
@@ -19,9 +22,9 @@ public sealed partial class BrowserContractsTests {
         var privateWindow = Guid.NewGuid();
         app.Send(new OpenWindow(privateWindow, privateWorkspace, Saved: false, null, privateSpace.Id, [], RestoresTabs: true));
         app.Send(new OpenTab(privateWorkspace, privateWindow, privateSpace.Id, Guid.NewGuid(),
-            new TabContent("https://private.example/", null, "Private page"), TabPlacement.Current, AfterTabId: null, Shows: true));
+            new TabContent("https://private.example/", null, "Private page"), TabPlacement.Current, AfterTabId: null, Shows: true, TabOpening.Beside));
 
-        Assert.Equal([ShortcutCommand.NewWindow, ShortcutCommand.NewQuickWindow, ShortcutCommand.NewPrivateWindow],
+        Assert.Equal([BrowserCommand.NewWindow, BrowserCommand.NewQuickWindow, BrowserCommand.NewPrivateWindow],
             app.Query(new TaskbarCommands()).Select(choice => choice.Command));
     }
 

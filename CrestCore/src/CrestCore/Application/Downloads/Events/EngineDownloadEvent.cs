@@ -9,16 +9,16 @@ public abstract record EngineDownloadEvent(EngineDownload Download) : EngineEven
     /// Applies what `engine` reported about the download to the ledger,
     /// publishing what it changed and handing the engine commands it causes
     /// to the turn.
-    internal abstract void Apply(EngineDownloads engineDownloads, Engine engine, EngineDownloadTurn turn);
+    internal abstract void Apply(EngineDownloads engineDownloads, Engine engine, CoreTurn turn);
 
     #endregion
 
     #region Actions - Routing
 
     /// A quit waiting on the downloads may go once the report leaves none live.
-    internal sealed override void Route(CrestApp app, Engine engine, ChangeFeed changes) {
-        app.EngineDownloads.Report(this, engine, new EngineDownloadTurn(changes, app.Issue, app.Clock.Now));
-        app.ClosePreparations.DownloadsChanged(changes);
+    internal sealed override void Run(CoreTurn turn, Engine engine) {
+        turn.App.EngineDownloads.Report(this, engine, turn);
+        turn.App.ClosePreparations.DownloadsChanged(turn);
     }
 
     #endregion

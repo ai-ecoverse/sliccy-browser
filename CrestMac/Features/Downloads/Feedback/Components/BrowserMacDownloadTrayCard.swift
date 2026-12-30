@@ -18,8 +18,11 @@ struct BrowserMacDownloadTrayCard: View {
 
     // MARK: - Variables
 
-    /// The download's record, as the core last published it.
-    let download: DownloadState
+    /// The download's row, as the core last published it.
+    let row: DownloadRowPresentation
+    /// The Space's colour, which the progress ring wears as the Library's
+    /// badge does.
+    let accent: Color
     /// Takes the card out of the tray.
     let dismiss: () -> Void
 
@@ -28,6 +31,8 @@ struct BrowserMacDownloadTrayCard: View {
     /// Whether an assistive technology such as VoiceOver is on the card,
     /// which keeps it in place as the pointer does.
     @AccessibilityFocusState private var isAccessibilityFocused: Bool
+
+    private var download: DownloadState { row.download }
 
     // MARK: - Actions - Drawing
 
@@ -52,7 +57,7 @@ struct BrowserMacDownloadTrayCard: View {
     /// to.
     @ViewBuilder
     private var content: some View {
-        if let destination, let fileURL = download.destinationURL {
+        if let destination = row.primaryDestination, let fileURL = download.destinationURL {
             Button {
                 destination.send(fileURL, to: BrowserWorkspaceFileOpener())
                 dismiss()
@@ -100,12 +105,12 @@ struct BrowserMacDownloadTrayCard: View {
                 .foregroundStyle(.tint)
         } else {
             ZStack {
-                Image(systemName: BrowserDownloadFileKind(filename: download.filename).symbol)
+                Image(systemName: row.fileKind.symbol)
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                 if download.phase.isLive {
                     BrowserDownloadProgressRing(
-                        fraction: [download].notificationProgress, tint: .accentColor,
+                        fraction: [download].notificationProgress, tint: [download].badgeTint(otherwise: accent),
                         lineWidth: Self.progressLineWidth)
                 }
             }
@@ -116,26 +121,9 @@ struct BrowserMacDownloadTrayCard: View {
     /// downloads list and the window's notice use.
     private var detail: Text {
         if download.phase.isComplete { return Text("Downloaded").foregroundStyle(.secondary) }
-        let presentation = BrowserDownloadRowPresentation.resolve(item: download)
-        if presentation.statusNeedsAttention {
-            return presentation.statusText.view.foregroundStyle(CrestColor.danger)
-        }
-        guard download.phase.isTransferring, presentation.showsTransferMetrics else {
-            return presentation.statusText.view.foregroundStyle(.secondary)
-        }
-        guard let totalBytes = presentation.totalBytes else {
-            return Text("\(presentation.bytesReceived, format: .byteCount(style: .file)) downloaded")
-                .foregroundStyle(.secondary)
-        }
-        return Text(
-            "\(presentation.bytesReceived, format: .byteCount(style: .file)) of \(totalBytes, format: .byteCount(style: .file)) · \(presentation.progress, format: .percent.precision(.fractionLength(0)))"
-        )
-        .foregroundStyle(.secondary)
-    }
-
-    /// Where pressing the card takes a finished file.
-    private var destination: BrowserUtilityDownloadDestination? {
-        BrowserUtilityDownloadDestination.primary(for: download.phase, among: [.open, .revealInFinder])
+        return Text(verbatim: download.phase.isTransferring ? row.primaryText : row.statusText)
+            .foregroundStyle(
+                download.phase.needsAttention ? AnyShapeStyle(CrestColor.danger) : AnyShapeStyle(.secondary))
     }
 
     /// A card stays while its download runs, while the pointer rests on it

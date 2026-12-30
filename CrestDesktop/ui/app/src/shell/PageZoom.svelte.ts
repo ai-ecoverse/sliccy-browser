@@ -1,11 +1,11 @@
 import { SvelteMap } from "svelte/reactivity";
 
 import {
+    BrowserCommand,
     type CommandContext,
     type PagePhase,
     PerformCommand,
     SavedSiteZoom,
-    ShortcutCommand,
     ZoomPage,
 } from "@crest/contracts";
 import type { CoreState, ShellTransport } from "@crest/core-client";
@@ -101,7 +101,7 @@ export class PageZoom {
 
     /** Waits for each wheel step to reach the page before reading the factor for the next step. */
     public step(pageId: string, zoomIn: boolean, context: () => CommandContext): void {
-        const command = zoomIn ? ShortcutCommand.zoomIn : ShortcutCommand.zoomOut;
+        const command = zoomIn ? BrowserCommand.zoomIn : BrowserCommand.zoomOut;
         const step = (this.steps.get(pageId) ?? Promise.resolve())
             .then(async () => {
                 await this.applying.get(pageId);

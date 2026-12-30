@@ -24,9 +24,6 @@ final class BrowserSearchCatalog {
     /// What a private window's Space that follows the default searches with.
     var privateDefaultProvider: SearchProvider? { published?.privateDefault }
 
-    /// Whether the default search suggests searches as a person types.
-    var suggestionsEnabled: Bool { published?.catalog.suggestionsEnabled ?? false }
-
     /// The providers Settings and setup offer as a default, as the core
     /// lists them.
     var defaultChoices: [SearchProvider] { published?.defaultChoices ?? [] }
@@ -94,14 +91,6 @@ final class BrowserSearchCatalog {
 
     func setDefault(_ provider: SearchProvider) throws {
         try core.send(SetDefaultSearch(provider: provider.seed))
-    }
-
-    func setPrivateDefault(_ provider: SearchProvider) throws {
-        try core.send(SetPrivateSearch(provider: provider.seed))
-    }
-
-    func setSuggestionsEnabled(_ enabled: Bool) {
-        _ = try? core.send(SetSearchSuggestions(enabled: enabled))
     }
 
     func setEnabled(_ provider: BuiltInSearchProvider, _ enabled: Bool) {

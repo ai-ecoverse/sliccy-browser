@@ -10,7 +10,8 @@ struct BrowserSiteExtensionsSection: View {
     // MARK: - Types
 
     /// A tile the person is dragging: its extension, where the pointer holds
-    /// it, and the place it would land, in the grid's own space.
+    /// it, from its middle, and the place the core lands it in, in the grid's
+    /// own space.
     private struct Lift: Equatable {
         let id: String
         let grab: CGSize
@@ -26,6 +27,8 @@ struct BrowserSiteExtensionsSection: View {
 
     // MARK: - Variables
 
+    /// The core that says where a dragged tile would land.
+    let core: CrestCore?
     let actions: [BrowserExtensionActionPresentation]
     let perform: (BrowserExtensionActionPresentation, BrowserExtensionPopupAnchor?) -> Void
     let togglePinned: (BrowserExtensionActionPresentation) -> Void
@@ -39,10 +42,10 @@ struct BrowserSiteExtensionsSection: View {
 
     @Environment(\.siteControlsMetrics) private var metrics
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var layoutDirection
     @State private var lift: Lift?
     @State private var gridSize = CGSize.zero
-    /// Set as a tile lands, so the click that let it go runs nothing.
-    @State private var suppressesActivation = false
+    @State private var click = BrowserDragClick()
     /// Whether a drag is under way, which falls back when it ends or is cut
     /// off; one cut off drops its tile where it came from.
     @GestureState private var isDragging = false
@@ -101,21 +104,28 @@ struct BrowserSiteExtensionsSection: View {
     }
 
     /// Lifts the tile under `start` once the pointer moves, then carries it
-    /// to `location`, its place following the tile's center.
+    /// to `location`, into the place the core lands it in.
     private func moved(start: CGPoint, location: CGPoint) {
+        let places = places
         if var lifted = lift {
             lifted.location = location
-            lifted.index = place(
-                at: CGPoint(x: location.x - lifted.grab.width, y: location.y - lifted.grab.height), clamped: true)
+            let grid = StripScene(
+                .siteExtensions, slots: places, readsRightToLeft: layoutDirection == .rightToLeft)
+            let aim = core.flatMap {
+                grid.aim(
+                    lifted: actions.firstIndex { $0.id == lifted.id }, at: location, holding: lifted.grab,
+                    previous: lifted.index, by: $0)
+            }
+            lifted.index = aim?.index ?? lifted.index
             lift = lifted
             return
         }
-        guard actions.count > 1, gridSize.width > 0 else { return }
-        let index = place(at: start, clamped: false)
-        guard actions.indices.contains(index) else { return }
-        let center = center(of: index)
+        guard actions.count > 1, gridSize.width > 0,
+            let index = places.firstIndex(where: { reach(of: $0).contains(start) })
+        else { return }
+        let place = places[index]
         lift = Lift(
-            id: actions[index].id, grab: CGSize(width: start.x - center.x, height: start.y - center.y),
+            id: actions[index].id, grab: CGSize(width: start.x - place.midX, height: start.y - place.midY),
             location: location, index: index)
     }
 
@@ -125,11 +135,8 @@ struct BrowserSiteExtensionsSection: View {
         guard lift != nil else { return }
         let order = shownActions.map(\.id)
         lift = nil
-        suppressesActivation = true
-        Task { @MainActor in
-            await Task.yield()
-            suppressesActivation = false
-        }
+        click.ignore()
+        click.released()
         if order != actions.map(\.id) { arrange(order) }
     }
 
@@ -148,20 +155,24 @@ struct BrowserSiteExtensionsSection: View {
         max((gridSize.width - metrics.tileSpacing * CGFloat(columns - 1)) / CGFloat(columns), 0)
     }
 
-    /// The place of the tile at `point`, counting along the rows; `clamped`
-    /// keeps it among the page's extensions.
-    private func place(at point: CGPoint, clamped: Bool) -> Int {
-        let column = min(max(Int(point.x / (tileWidth + metrics.tileSpacing)), 0), columns - 1)
-        let row = max(Int(point.y / (metrics.extensionTileHeight + metrics.tileSpacing)), 0)
-        let place = point.x < 0 || point.y < 0 ? -1 : row * columns + column
-        return clamped ? min(max(place, 0), actions.count - 1) : place
+    /// Where the page's extensions stand, along the rows, counted from the
+    /// left as the pointer is.
+    private var places: [CGRect] {
+        actions.indices.map { place in
+            CGRect(
+                x: CGFloat(place % columns) * (tileWidth + metrics.tileSpacing),
+                y: CGFloat(place / columns) * (metrics.extensionTileHeight + metrics.tileSpacing),
+                width: tileWidth, height: metrics.extensionTileHeight
+            ).mirrored(in: gridSize.width, reading: layoutDirection)
+        }
     }
 
-    private func center(of place: Int) -> CGPoint {
-        CGPoint(
-            x: CGFloat(place % columns) * (tileWidth + metrics.tileSpacing) + tileWidth / 2,
-            y: CGFloat(place / columns) * (metrics.extensionTileHeight + metrics.tileSpacing)
-                + metrics.extensionTileHeight / 2)
+    /// Where a press takes hold of the tile at `place`: on it, or in the gap
+    /// after it or under it.
+    private func reach(of place: CGRect) -> CGRect {
+        CGRect(
+            x: layoutDirection == .rightToLeft ? place.minX - metrics.tileSpacing : place.minX, y: place.minY,
+            width: place.width + metrics.tileSpacing, height: place.height + metrics.tileSpacing)
     }
 
     // MARK: - Actions - Drawing
@@ -170,7 +181,7 @@ struct BrowserSiteExtensionsSection: View {
         BrowserSiteExtensionActionButton(
             action: action,
             perform: { anchor in
-                guard lift == nil, !suppressesActivation else { return }
+                guard lift == nil, !click.isIgnored else { return }
                 perform(action, anchor)
             },
             togglePinned: { togglePinned(action) },
@@ -182,7 +193,7 @@ struct BrowserSiteExtensionsSection: View {
     /// The place a lifted tile would land in.
     private var gap: some View {
         RoundedRectangle(cornerRadius: metrics.cardRadius, style: .continuous)
-            .fill(CrestColor.chromeSurface.opacity(0.5))
+            .fill(CrestColor.quietChromeSurface)
             .frame(maxWidth: .infinity)
             .frame(height: metrics.extensionTileHeight)
             .accessibilityHidden(true)
@@ -200,7 +211,10 @@ struct BrowserSiteExtensionsSection: View {
             }
             .crestElevation(.lifted)
             .scaleEffect(1.05)
+            .environment(\.layoutDirection, layoutDirection)
             .position(x: lift.location.x - lift.grab.width, y: lift.location.y - lift.grab.height)
+            // The pointer counts from the left in every language.
+            .environment(\.layoutDirection, .leftToRight)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

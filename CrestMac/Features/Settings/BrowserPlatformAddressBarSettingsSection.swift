@@ -7,23 +7,23 @@ import SwiftUI
 struct BrowserPlatformAddressBarSettingsSection: View {
     // MARK: - Variables
 
-    @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let appearance = BrowserDeviceAppearanceStore.shared
 
     var body: some View {
         let placement = CrestSettingValue(
-            $appearance.addressBarPlacement, default: BrowserLookAndFeelDefaults.addressBarPlacement)
+            appearance.binding(appearance.addressBarPlacement) { ChooseAddressBarPlacement(placement: $0) },
+            default: DeviceAppearance.default.addressBarPlacement)
         let resettable = CrestResettableSetting(title: "Address bar", isDefault: placement.isDefault) {
-            choose(BrowserLookAndFeelDefaults.addressBarPlacement)
+            choose(DeviceAppearance.default.addressBarPlacement)
         }
         CrestSettingsGroup("Address bar", settings: [resettable]) {
             HStack(alignment: .top, spacing: BrowserAppearancePreviewMetrics.spacing) {
-                ForEach(BrowserAddressBarPlacement.all) { candidate in
+                ForEach(AddressBarPlacement.all, id: \.self) { candidate in
                     CrestPreviewButton(
                         title: Text(candidate.title), isSelected: candidate == appearance.addressBarPlacement,
                         previewSize: BrowserAppearancePreviewMetrics.previewSize,
                         snapshotKey: AnyHashable([
-                            "address-bar", String(describing: candidate), appearance.spaceIcons.name,
+                            "address-bar", candidate.name, appearance.shownSpaceIcons.name,
                         ])
                     ) {
                         choose(candidate)
@@ -31,7 +31,7 @@ struct BrowserPlatformAddressBarSettingsSection: View {
                         BrowserOnboardingWindowPreview(
                             branding: look.previewBranding, symbol: look.previewSymbol,
                             name: String(localized: "Personal"),
-                            spaceIcons: appearance.spaceIcons,
+                            spaceIcons: appearance.shownSpaceIcons,
                             companionLook: look,
                             addressBarPlacement: candidate
                         ) {
@@ -51,7 +51,7 @@ struct BrowserPlatformAddressBarSettingsSection: View {
 
     // MARK: - Actions - Choice
 
-    private func choose(_ placement: BrowserAddressBarPlacement) {
-        appearance.addressBarPlacement = placement
+    private func choose(_ placement: AddressBarPlacement) {
+        appearance.send(ChooseAddressBarPlacement(placement: placement))
     }
 }

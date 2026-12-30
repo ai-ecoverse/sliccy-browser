@@ -21,7 +21,7 @@ struct BrowserTranslationLanguagePickers: View {
         } label: {
             Label("From", systemImage: "text.magnifyingglass")
         }
-        .crestMenuActionLabelStyle()
+        .labelStyle(.titleAndIcon)
         .disabled(translation.isWorking)
     }
 
@@ -36,7 +36,7 @@ struct BrowserTranslationLanguagePickers: View {
         } label: {
             Label("To", systemImage: "translate")
         }
-        .crestMenuActionLabelStyle()
+        .labelStyle(.titleAndIcon)
         .disabled(translation.isWorking)
     }
 

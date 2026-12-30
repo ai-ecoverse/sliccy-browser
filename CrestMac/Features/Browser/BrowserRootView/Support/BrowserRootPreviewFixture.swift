@@ -42,32 +42,6 @@ import Foundation
             ]
         )
 
-        static let splitGroupID = uuid(0x61)
-
-        /// Two grouped current tabs, for previewing the split content area. Kept
-        /// beside the fixture Space rather than inside it so every existing preview
-        /// keeps rendering the single-page path it was written for.
-        static let splitMembers: [TabState.Seed] = [
-            TabState.Seed(
-                id: uuid(0x62),
-                title: "WebKit Notes",
-                url: URL(fileURLWithPath: "/preview/webkit-notes"),
-                symbol: "safari.fill",
-                placement: .current,
-                splitGroupID: splitGroupID,
-                lastActivatedAt: Date(timeIntervalSince1970: 0)
-            ),
-            TabState.Seed(
-                id: uuid(0x63),
-                title: "Layout Research",
-                url: URL(fileURLWithPath: "/preview/layout-research"),
-                symbol: "ruler.fill",
-                placement: .current,
-                splitGroupID: splitGroupID,
-                lastActivatedAt: Date(timeIntervalSince1970: 0)
-            ),
-        ]
-
         @MainActor
         static func makeBrowser() -> BrowserStore {
             BrowserStore(
@@ -84,22 +58,6 @@ import Foundation
                 chrome.presentCommandPalette()
             }
             return chrome
-        }
-
-        @MainActor
-        static func makeModel(
-            state: BrowserRootPreviewState = .docked
-        ) -> BrowserRootModel {
-            let browser = makeBrowser()
-            return BrowserRootModel(
-                browser: browser,
-                pages: BrowserPagePool(browser: browser),
-                chrome: makeChrome(state: state),
-                spaceAccess: BrowserSpaceAccessController(),
-                windowState: makeWindowState(browser: browser),
-                startupBehavior: .showStartPage,
-                persistedSidebarWidth: BrowserChromeLayout.sidebarIdealWidth
-            )
         }
 
         @MainActor

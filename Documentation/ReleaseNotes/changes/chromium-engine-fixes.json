@@ -1,0 +1,38 @@
+{
+  "entries": [
+    {
+      "id": "page-drags-macos-27-3",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Dragging items on Chromium pages, such as messages in Outlook and recipients in Gmail, works again on macOS 27.3 and later."
+    },
+    {
+      "id": "ad-blocking-embedded-players",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "windows"
+      ],
+      "message": "Built-in ad blocking no longer stops some embedded video players from loading in Chromium."
+    },
+    {
+      "id": "certificate-picker-in-front",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "When a site asks for a client certificate in Chromium, the certificate picker always appears, in front of the Crest window that asked."
+    },
+    {
+      "id": "web-store-button-languages",
+      "category": "fixed",
+      "platforms": [
+        "mac",
+        "windows"
+      ],
+      "message": "The Chrome Web Store's install button now reads Add to Crest, and installs, in German and other languages when you open an extension from inside the store."
+    }
+  ]
+}

@@ -33,6 +33,15 @@ internal abstract class SyncPayloadType {
     /// null for a type that holds no tab another type also holds.
     public virtual SyncPayloadType? Counterpart => null;
 
+    /// The flags a later build added to a value of this type; see
+    /// `SyncPayload.AddedField`.
+    public virtual IReadOnlyList<SyncPayload.AddedField> Added => [];
+
+    /// Whether `value` holds a field that a session of the synced fields
+    /// `version` could not; see `StoredSessionCodec.SyncedFieldsVersion`.
+    public virtual bool HoldsAdded(JsonObject value, int version) =>
+        Added.Any(field => field.Since > version && value[field.Name] is not null);
+
     #endregion
 
     #region Constructors
@@ -111,7 +120,31 @@ internal abstract class SyncPayloadType {
 
     #endregion
 
+    #region Actions - Projecting
+
+    /// `value`, a value this build stages, with each added flag it leaves out
+    /// spelled false, so a merge tells this build's clear from an earlier
+    /// build leaving the flag out; see `SyncPayload.AddedField`.
+    public JsonObject SpellingAdded(JsonObject value) {
+        foreach (var field in Added) value[field.Name] ??= false;
+        return value;
+    }
+
+    #endregion
+
     #region Actions - Merging
+
+    /// Keeps in `result`, a copy of the winning value, each added flag that
+    /// copy left out and the other side of a conflict between `first` and
+    /// `second` holds: a copy without one comes from a build before the flag
+    /// and says nothing of it, while a build that cleared it wrote false; see
+    /// `SyncPayload.AddedField`. `winner` is 0 when `first` won.
+    public void KeepAdded(JsonObject result, JsonObject first, JsonObject second, int winner) {
+        var other = winner == 0 ? second : first;
+        foreach (var field in Added) {
+            if (result[field.Name] is null && other[field.Name] is { } kept) result[field.Name] = kept.DeepClone();
+        }
+    }
 
     private static void Copy(JsonObject to, JsonObject from, params string[] fields) {
         foreach (string field in fields) {
@@ -134,9 +167,16 @@ internal abstract class SyncPayloadType {
     /// `result` from whichever of `first` and `second` changed them last,
     /// leaving the rest of that object as `result` holds it.
     private static void LatestNestedFields(JsonObject result, JsonObject first, JsonObject second, string timestamp, string member,
+        params string[] fields) =>
+        NestedFields(result, first, second, SyncRecordStamp.Later(NativeSyncEvaluator.Date(first, timestamp), NativeSyncEvaluator.Date(second, timestamp)),
+            timestamp, member, fields);
+
+    /// Copies `fields` of the object at `member`, and `timestamp`, into
+    /// `result` from `first` when `later` is 0 and from `second` when it is 1;
+    /// `result` keeps its own when it is null.
+    private static void NestedFields(JsonObject result, JsonObject first, JsonObject second, int? later, string timestamp, string member,
         params string[] fields) {
-        if (SyncRecordStamp.Later(NativeSyncEvaluator.Date(first, timestamp), NativeSyncEvaluator.Date(second, timestamp)) is not { } winner)
-            return;
+        if (later is not { } winner) return;
         var source = winner == 0 ? first : second;
         if (source[member] is JsonObject from) {
             if (result[member] is JsonObject to) Copy(to, from, fields);
@@ -152,19 +192,11 @@ internal abstract class SyncPayloadType {
             .ToDictionary(n => SyncJson.Identity(n![StoredSessionCodec.Key.Id]), n => n!.AsObject());
         return new JsonArray(preferred.Select(n => {
             var group = n!.DeepClone().AsObject();
-            if (fallback.TryGetValue(SyncJson.Identity(group[StoredSessionCodec.Key.Id]), out var older)) {
-                LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.TitleModifiedAt, StoredSessionCodec.Key.CustomTitle);
-                LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.IconModifiedAt, StoredSessionCodec.Key.CustomIconSymbol);
-                LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.TintModifiedAt, StoredSessionCodec.Key.Tint);
-                LatestFields(group, n.AsObject(), older, StoredSessionCodec.Key.CollapseModifiedAt, StoredSessionCodec.Key.IsCollapsed);
-            }
+            if (fallback.TryGetValue(SyncJson.Identity(group[StoredSessionCodec.Key.Id]), out var older))
+                foreach (var choice in SplitChoice.All) LatestFields(group, n.AsObject(), older, choice.ClockKey, choice.ValueKey);
             return (JsonNode)group;
         }).ToArray());
     }
-
-    /// Whether every device can take a tab that `tab`, a tab's value, holds.
-    private static bool PortableTab(JsonNode tab) => SyncedAddress.IncludesTab(tab[StoredSessionCodec.Key.Url]?.GetValue<string>(),
-        tab[StoredSessionCodec.Key.NativeContent] is not null, tab[StoredSessionCodec.Key.SavedUrl]?.GetValue<string>());
 
     /// Whether `preferences` syncs a value placed where `value[member]` says:
     /// the current tabs, or the saved structure.
@@ -179,6 +211,9 @@ internal abstract class SyncPayloadType {
     private sealed class SpaceType() : SyncPayloadType(SyncRecordKind.Space, SpacePayload.Read) {
         public override bool SyncsUnder(JsonNode preferences, JsonObject value) => true;
 
+        public override bool HoldsAdded(JsonObject value, int version) => value[StoredSessionCodec.Key.SplitGroups] is JsonArray groups
+            && groups.Any(group => group is not null && SplitGroupPayload.HoldsAdded(group, version));
+
         /// A Space merges each choice someone made with a clock to its later
         /// side, and its splits' metadata field by field.
         public override void MergeFields(JsonObject result, JsonObject first, JsonObject second, int winner) {
@@ -190,17 +225,30 @@ internal abstract class SyncPayloadType {
             LatestFields(result, first, second, StoredSessionCodec.Key.SeparatesPinnedTabsModifiedAt, StoredSessionCodec.Key.SeparatesPinnedTabs);
             LatestNestedFields(result, first, second, StoredSessionCodec.Key.ProtectionModifiedAt, StoredSessionCodec.Key.BrowsingPreferences,
                 StoredSessionCodec.Key.ContentBlockingPolicy, StoredSessionCodec.Key.DataRetention);
+            NestedFields(result, first, second, SyncRecordStamp.Later(CleanupChosenAt(first), CleanupChosenAt(second)),
+                SyncPayload.Key.CurrentTabCleanupModifiedAt, StoredSessionCodec.Key.BrowsingPreferences, StoredSessionCodec.Key.CurrentTabCleanupPolicy);
             const string groups = StoredSessionCodec.Key.SplitGroups;
             result[groups] = MergeGroups(first[groups] as JsonArray, second[groups] as JsonArray, winner);
         }
 
         public override SyncDeletionReason? DeletionReason(JsonObject value, ArchiveReason? archiveReason, bool owningSpaceRemains,
             SyncDeletionReason removal) => removal.ForStructure;
+
+        /// When someone last chose when `space` cleans up its open tabs, in
+        /// seconds since 2001. Earlier builds don't date the choice: theirs
+        /// counts as made before any dated one, or as none made, null, while
+        /// the Space has the cleanup every Space starts with.
+        private static double? CleanupChosenAt(JsonObject space) =>
+            NativeSyncEvaluator.Date(space, SyncPayload.Key.CurrentTabCleanupModifiedAt)
+                ?? (StoredSessionCodec.DecodeCurrentTabCleanup(space[StoredSessionCodec.Key.BrowsingPreferences])
+                    == StoredSessionCodec.DefaultBrowsingPreferences.CurrentTabCleanup ? null : double.NegativeInfinity);
     }
 
     private sealed class FolderType() : SyncPayloadType(SyncRecordKind.Folder, FolderPayload.Read) {
         public override bool SyncsUnder(JsonNode preferences, JsonObject value) =>
             SyncsPlaced(preferences, value, StoredSessionCodec.Key.Location);
+
+        public override IReadOnlyList<SyncPayload.AddedField> Added => FolderPayload.Added;
 
         public override JsonNode? ParentFolder(JsonObject value) => value[StoredSessionCodec.Key.ParentId];
 
@@ -245,7 +293,7 @@ internal abstract class SyncPayloadType {
         public override bool SyncsUnder(JsonNode preferences, JsonObject value) =>
             SyncsPlaced(preferences, value, StoredSessionCodec.Key.Placement);
 
-        public override bool IsPortable(JsonObject value) => PortableTab(value);
+        public override bool IsPortable(JsonObject value) => NativeSyncProjection.PortableTab(value);
 
         public override JsonNode? ParentFolder(JsonObject value) =>
             TabPlacement.Named(value[StoredSessionCodec.Key.Placement]!.GetValue<string>())?.HoldsFolders != false
@@ -301,7 +349,7 @@ internal abstract class SyncPayloadType {
 
         public override JsonObject Subject(JsonObject value) => value[StoredSessionCodec.Key.Tab]!.AsObject();
 
-        public override bool IsPortable(JsonObject value) => PortableTab(Subject(value));
+        public override bool IsPortable(JsonObject value) => NativeSyncProjection.PortableTab(Subject(value));
 
         public override JsonObject Holding(JsonNode tab) => new() { [StoredSessionCodec.Key.Tab] = tab.DeepClone() };
     }

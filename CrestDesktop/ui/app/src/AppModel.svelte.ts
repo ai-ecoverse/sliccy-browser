@@ -1,6 +1,8 @@
 import { MediaQuery } from "svelte/reactivity";
 
 import { BrowserBoot } from "./BrowserBoot";
+import { CommandKeys } from "./keys/CommandKeys.svelte";
+import { LibraryPreparation } from "./recovery/LibraryPreparation.svelte";
 import { type SessionLaunch, SessionRecoveryModel } from "./recovery/SessionRecoveryModel.svelte";
 import { SessionStartupFailure } from "./recovery/SessionStartupFailure";
 import type { Session } from "./Session";
@@ -15,19 +17,9 @@ import { WindowTaskbar } from "./shell/WindowTaskbar.svelte";
  * session's once it has one and the system's before.
  */
 export class AppModel implements SessionLaunch {
-    // #region Static Variables
-
-    /** The bridge a development window boots over when its address names none. */
-    private static readonly defaultBridge = "ws://127.0.0.1:8787/core";
-
-    // #endregion
-
     // #region Variables
 
     private readonly systemDark: MediaQuery;
-
-    /** The bridge the window boots over. */
-    private readonly bridge: string;
 
     /**
      * The session once the window has booted. Raw: the session's cells
@@ -38,6 +30,9 @@ export class AppModel implements SessionLaunch {
 
     /** Why the window could not boot, once it could not. */
     public failure: string | null;
+
+    /** What the window says while its library takes long to open. */
+    public readonly preparation: LibraryPreparation;
 
     /** What a launch whose core couldn't open its session offers, while it shows. */
     public recovery: SessionRecoveryModel | null;
@@ -59,11 +54,12 @@ export class AppModel implements SessionLaunch {
 
     // #region Constructors
 
-    /** Boots the window over the bridge its address names, and keeps the document's appearance. Make it during the app's initialization. */
+    /** Boots the window, and keeps the document's appearance. Make it during the app's initialization. */
     public constructor() {
         this.systemDark = new MediaQuery("(prefers-color-scheme: dark)");
         this.session = $state.raw<Session | null>(null);
         this.failure = $state<string | null>(null);
+        this.preparation = new LibraryPreparation();
         this.recovery = $state.raw<SessionRecoveryModel | null>(null);
         this.launcher = SetupLauncher.shared;
         this.menuLayer = new MenuLayer();
@@ -74,7 +70,6 @@ export class AppModel implements SessionLaunch {
                 new WindowTaskbar(this.session);
             }
         });
-        this.bridge = new URLSearchParams(location.search).get("bridge") ?? AppModel.defaultBridge;
         this.boot();
     }
 
@@ -88,7 +83,7 @@ export class AppModel implements SessionLaunch {
     }
 
     private boot(): void {
-        new BrowserBoot(this.bridge).start().then(
+        new BrowserBoot(this.preparation).start().then(
             (started) => this.started(started),
             (error: unknown) => this.failed(error),
         );
@@ -102,6 +97,7 @@ export class AppModel implements SessionLaunch {
         this.launcher.holdLaunch(session.setup.current?.entry ?? null);
         this.recovery = null;
         this.session = session;
+        CommandKeys.shared.follow(session);
         void session.catalogs.catch((error: unknown) => this.failed(error));
     }
 

@@ -51,7 +51,7 @@ public sealed partial record SetupImportReview {
             reviews.Add(SetupReviewSpace.Started(space, match, included, passwords.GetValueOrDefault(space.Id),
                 insecurePasswords.GetValueOrDefault(space.Id), offers.GetValueOrDefault(space.Id) ?? [], look));
         }
-        return new SetupImportReview(source, reviews, [], spaces.FirstOrDefault()?.Id, leftOut, room).Analyzed(session);
+        return new SetupImportReview(source, reviews, [], spaces.FirstOrDefault()?.Id, leftOut).Analyzed(session);
     }
 
     #endregion
@@ -199,9 +199,8 @@ public sealed partial record SetupImportReview {
 
     /// The review with what its choices mean against `session`: each Space's
     /// tabs its destination already holds and the destination's tabs it
-    /// matches, the group of the workspace each Space comes into, the pinned
-    /// tabs past each destination's limit, and the room the workspace has for
-    /// new Spaces.
+    /// matches, the group of the workspace each Space comes into, and the
+    /// pinned tabs past each destination's limit.
     internal SetupImportReview Analyzed(SessionState session) {
         ArgumentNullException.ThrowIfNull(session);
         var byId = session.ImportDestinations.ToDictionary(space => space.Id);
@@ -226,7 +225,7 @@ public sealed partial record SetupImportReview {
             }
             return analyzed;
         }).ToArray();
-        return this with { Spaces = spaces, OverflowTabIds = overflow, SpaceRoom = session.ImportRoom };
+        return this with { Spaces = spaces, OverflowTabIds = overflow };
     }
 
     /// The Space of the workspace that the Spaces `space` shared a session
