@@ -21,6 +21,7 @@ import { LinkPreferencesModel } from "../settings/LinkPreferencesModel.svelte";
 import { PageStills } from "../spaces/PageStills";
 import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
 import { PageFullscreen } from "./PageFullscreen";
+import { PageInUse } from "./PageInUse.svelte";
 import { PeekMotion } from "./PeekMotion";
 import { PageAddressLoads } from "./Sidebar/PageAddressLoads.svelte";
 import type { LinkHoverSnapshot, WindowLinkHover } from "./WindowLinkHover.svelte";
@@ -219,6 +220,16 @@ export class PeekLayerModel {
             };
         });
         $effect(() => this.findSurface());
+        const model = this;
+        new PageInUse(layer.session, {
+            get pageId() {
+                const inFront = !!model.content && model.canReveal && !model.layer.hidden && !model.isPromoting;
+                return inFront ? model.pageId : null;
+            },
+            get element() {
+                return model.element;
+            },
+        });
         $effect(() => {
             if (this.stack) this.motion.followPull(this.stack);
         });

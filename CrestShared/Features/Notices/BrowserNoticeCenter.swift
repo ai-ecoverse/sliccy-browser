@@ -23,6 +23,9 @@ final class BrowserNoticeCenter {
     // MARK: - Variables
 
     private var receivers: [Receiver] = []
+    /// What the core said while no window could show it, such as while the first
+    /// window opened. The next window to show says it.
+    private var waiting: [BrowserNotice] = []
 
     // MARK: - Actions - Receivers
 
@@ -37,7 +40,21 @@ final class BrowserNoticeCenter {
         receivers.append(Receiver(notices: notices, windowID: windowID, isFocused: isFocused))
     }
 
+    /// A window that registered its notices is on screen, so it says what
+    /// waited for one.
+    func windowDidShow() {
+        let notices = waiting
+        waiting = []
+        for notice in notices { post(notice) }
+    }
+
     // MARK: - Actions - Posting
+
+    /// Shows `notice` in the window the person is looking at, or in the next
+    /// one that shows while there is none.
+    func postOnceShown(_ notice: BrowserNotice) {
+        if post(notice) == nil { waiting.append(notice) }
+    }
 
     /// Shows `notice` in the window the person is looking at, and answers
     /// that window's notices, which can put it away early.

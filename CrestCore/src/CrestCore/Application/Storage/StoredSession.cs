@@ -12,6 +12,14 @@ namespace CrestCore.Application;
 /// could hold (see `StoredSessionCodec.SyncedFieldsVersion`).
 internal sealed record StoredSession(SessionState? Session, NativeSyncJournal? Journal, JsonObject? LegacySelection,
     int SyncedFieldsVersion) {
+    #region Variables
+
+    /// What an older version changed in the copy it opens since the library
+    /// last wrote it, which `CrestApp.TakeBack` combines with this session.
+    public OlderVersionCopy.Change? Older { get; init; }
+
+    #endregion
+
     #region Static Variables
 
     private const int JournalSchemaVersion = 1;

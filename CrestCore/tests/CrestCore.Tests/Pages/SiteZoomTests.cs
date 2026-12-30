@@ -103,7 +103,7 @@ public sealed class SiteZoomTests {
             Assert.Equal(1.25, app.Query(new SavedSiteZoom(page, "https://example.com/")).Factor);
             app.Send(new CloseWorkspace(privateWorkspace));
         }
-        using var connection = SqliteConnection.Open(directory.File, Sqlite.OpenReadOnly);
+        using var connection = SqliteConnection.Open(directory.InLibrary(LibraryFile.Device), Sqlite.OpenReadOnly);
         var choices = connection.ReadDevice(WindowButtonsRule.Leading).SiteZoom;
         Assert.DoesNotContain(choices, choice => choice.ProfileId == privateProfile);
         Assert.Equal(2, choices.Count);
@@ -138,7 +138,7 @@ public sealed class SiteZoomTests {
             Assert.Equal(new SpaceDataNotErased(leaving), Refusal(app, new FinishDeletingSpace(workspace, window, leaving, operation)));
             Assert.Contains(app.Workspace(workspace).Current.Spaces, space => space.Id == leaving);
         }
-        using (var connection = SqliteConnection.Open(directory.File, Sqlite.OpenReadOnly))
+        using (var connection = SqliteConnection.Open(directory.InLibrary(LibraryFile.Device), Sqlite.OpenReadOnly))
             Assert.Equal(0.9, Assert.Single(connection.ReadDevice(WindowButtonsRule.Leading).SiteZoom, choice => choice.ProfileId == profile).Factor);
         {
             var (app, workspace, _) = DeviceApp(directory);
@@ -155,7 +155,7 @@ public sealed class SiteZoomTests {
             app.Send(new FinishDeletingSpace(workspace, Guid.NewGuid(), leaving, operation));
             Assert.DoesNotContain(app.Workspace(workspace).Current.Spaces, space => space.Id == leaving);
         }
-        using var finalConnection = SqliteConnection.Open(directory.File, Sqlite.OpenReadOnly);
+        using var finalConnection = SqliteConnection.Open(directory.InLibrary(LibraryFile.Device), Sqlite.OpenReadOnly);
         var choice = Assert.Single(finalConnection.ReadDevice(WindowButtonsRule.Leading).SiteZoom);
         Assert.NotEqual(profile, choice.ProfileId);
         Assert.Equal(1.25, choice.Factor);
@@ -212,7 +212,7 @@ public sealed class SiteZoomTests {
             var (_, successorPage) = LiveTab(app, engines.WebKit, workspace, window, joining);
             Assert.Equal(1.5, app.Query(new SavedSiteZoom(successorPage, "https://example.com/")).Factor);
         }
-        using var connection = SqliteConnection.Open(directory.File, Sqlite.OpenReadOnly);
+        using var connection = SqliteConnection.Open(directory.InLibrary(LibraryFile.Device), Sqlite.OpenReadOnly);
         Assert.Equal(new[] { 0.9, 1.5 }, connection.ReadDevice(WindowButtonsRule.Leading).SiteZoom.Select(choice => choice.Factor).Order());
     }
 

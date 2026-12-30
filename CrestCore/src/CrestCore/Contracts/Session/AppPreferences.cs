@@ -13,8 +13,9 @@ namespace CrestCore.Contracts;
 /// and whether a tab opened from a tab in a folder opens in that folder
 /// instead, whether quitting from the
 /// keyboard or the Quit menu item asks first, how the command palette ranks
-/// and arranges what it offers, and whether the sidebar offers Tidy or shows
-/// Now Playing. Translation rules are in
+/// and arranges what it offers, whether the sidebar offers Tidy or shows
+/// Now Playing, and whether a launch loads again the tabs that were loaded when
+/// Crest ended and returns to the one the person was on. Translation rules are in
 /// ordinal order of their source language. They stay on this device and never
 /// become sync records.
 public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslation, bool AutomaticallyTranslates,
@@ -24,7 +25,9 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
     NewTabPosition NewTabPosition, bool NewTabsJoinFolder, bool ConfirmsQuit,
     PalettePreferences Palette, bool FloatsVideoOnAppSwitch, bool FloatsVideoOnDesktopSwitch,
     bool RedocksVideoOnFocus, bool OffersTabTidying = false, bool FloatsMutedVideo = false, bool HidesNowPlaying = false,
-    NewTabPosition? LinkTabPosition = null) {
+    NewTabPosition? LinkTabPosition = null,
+    bool PausesVideoOnPictureInPictureClose = true,
+    bool ReopensLoadedTabs = true) {
     #region Static Variables
 
     /// The documented defaults for a person who never chose, which a platform
@@ -89,7 +92,9 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
         && OffersTabTidying == other.OffersTabTidying
         && FloatsMutedVideo == other.FloatsMutedVideo
         && HidesNowPlaying == other.HidesNowPlaying
-        && LinkTabPosition == other.LinkTabPosition;
+        && LinkTabPosition == other.LinkTabPosition
+        && PausesVideoOnPictureInPictureClose == other.PausesVideoOnPictureInPictureClose
+        && ReopensLoadedTabs == other.ReopensLoadedTabs;
 
     public override int GetHashCode() => HashCode.Combine(Startup, OffersTranslation, AutomaticallyTranslates,
         TranslationRules.Count, ChecksSpelling, AutomaticallyEntersPictureInPicture,
@@ -97,7 +102,8 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
         HashCode.Combine(SavedTabFaviconReturnsToSavedUrl, UnloadedSavedTabsStay, SplitFocusFollowsMouse,
             AutomaticallyShowsDeveloperToolbar, ShowsRecentTabs, NewTabPosition, NewTabsJoinFolder,
             HashCode.Combine(ConfirmsQuit, Palette, FloatsVideoOnAppSwitch, FloatsVideoOnDesktopSwitch,
-                RedocksVideoOnFocus, FloatsMutedVideo, HashCode.Combine(HidesNowPlaying, LinkTabPosition))));
+                RedocksVideoOnFocus, FloatsMutedVideo, HashCode.Combine(HidesNowPlaying, LinkTabPosition,
+                    PausesVideoOnPictureInPictureClose, ReopensLoadedTabs))));
 
     #endregion
 }

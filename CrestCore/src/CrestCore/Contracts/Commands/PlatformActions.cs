@@ -119,6 +119,10 @@ public sealed record CopyPlainText(string Text) : PlatformAction;
 /// Shows a non-modal notice describing `Rejection`.
 public sealed record ShowRejectionNotice(Rejection Rejection) : PlatformAction;
 
+/// Says how clearing `Category` for the site of `PageId` went: `Cleared` when
+/// no engine keeps any of it.
+public sealed record ShowSiteDataNotice(Guid PageId, BrowsingDataCategory Category, bool Cleared) : PlatformAction;
+
 /// Offers to take back `ClearId`, open tabs of `SpaceId` that were just
 /// cleared or archived together, from the window's notice, which says
 /// `Message`, as the Mac's `BrowserRootModel+ClearUndo` does. `ArchivedBy` is
@@ -137,6 +141,11 @@ public sealed record ReloadHostPage(Guid PageId) : PlatformAction;
 /// Reloads the host page identified by `PageId`, bypassing cached resources.
 public sealed record ReloadHostPageFromOrigin(Guid PageId) : PlatformAction;
 
+/// Loads the page of the tab `TabId` in `SpaceId` again, which the window
+/// shows without one since it was unloaded. Only a platform that keeps its
+/// tabs' pages itself hears it.
+public sealed record ReloadHostTab(Guid SpaceId, Guid TabId) : PlatformAction;
+
 /// Stops loading the host page identified by `PageId`.
 public sealed record StopHostPage(Guid PageId) : PlatformAction;
 
@@ -144,12 +153,12 @@ public sealed record StopHostPage(Guid PageId) : PlatformAction;
 /// Page for `PageId`.
 public sealed record PresentFindInPage(Guid? PageId) : PlatformAction;
 
-/// Advances to the next Find match on `PageId`, matching
-/// `BrowserMacCommand.findNext`.
+/// Advances to the next Find match on `PageId`, keeping
+/// what the person searched for.
 public sealed record FindNextInPage(Guid? PageId) : PlatformAction;
 
-/// Steps to the previous Find match on `PageId`, matching
-/// `BrowserMacCommand.findPrevious`.
+/// Steps to the previous Find match on `PageId`, keeping
+/// what the person searched for.
 public sealed record FindPreviousInPage(Guid? PageId) : PlatformAction;
 
 /// Applies zoom `Factor` to `PageId` and displays `Percent` in the zoom
@@ -165,7 +174,7 @@ public sealed record ToggleReaderMode(Guid PageId) : PlatformAction;
 public sealed record StartElementBlocking(Guid PageId, bool FromContextMenu) : PlatformAction;
 
 /// Shows the web inspector for `PageId` on whichever panel was open last,
-/// matching `BrowserMacCommand.showWebInspector` and `OpenInspector(pageId, null)`.
+/// matching `OpenInspector(pageId, null)`.
 public sealed record ShowWebInspector(Guid PageId) : PlatformAction;
 
 /// Shows the web inspector for `PageId` opened directly to `Panel`, matching
@@ -232,6 +241,11 @@ public sealed record StopHostTabSharing(Guid TabId) : PlatformAction;
 /// Unloads the live host pages for the open tabs `TabIds` of `SpaceId`,
 /// keeping their tabs, once the Peeks over them agreed to go with them.
 public sealed record UnloadHostTabs(Guid SpaceId, IReadOnlyList<Guid> TabIds) : PlatformAction;
+
+/// Loads the page of the unloaded tab `TabId` of `SpaceId` without showing
+/// it, on a platform that hosts its pages itself, as a launch loads again the
+/// tabs that were loaded when Crest ended.
+public sealed record LoadHostTab(Guid SpaceId, Guid TabId) : PlatformAction;
 
 /// Returns `TabId` in `SpaceId` to its saved address and shows it, on a
 /// platform that hosts its pages itself.
@@ -353,9 +367,16 @@ public sealed record CloseSidebarSelection() : PlatformAction;
 /// collapsed folder brings the folder's row.
 public sealed record RevealSidebarTab(Guid SpaceId, Guid TabId) : PlatformAction;
 
+/// Brings on screen the tab `TabId` that a menu took out of the archive.
+public sealed record ShowRestoredTab(Guid SpaceId, Guid TabId) : PlatformAction;
+
 /// Shows a hidden sidebar for a moment after a Space shortcut moved the window
 /// to `SpaceId`, where the person's appearance settings ask for it.
 public sealed record ShowSpaceForShortcut(Guid SpaceId) : PlatformAction;
+
+/// Starts picking items of `SpaceId` in the sidebar by tapping, with none
+/// picked yet.
+public sealed record BeginSidebarPicking(Guid SpaceId) : PlatformAction;
 
 /// Adds `TabId` to the sidebar selection in `SpaceId`.
 public sealed record AddTabToSidebarSelection(Guid SpaceId, Guid TabId) : PlatformAction;

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "older-version-changes-come-back",
+      "category": "fixed",
+      "platforms": ["mac", "ios"],
+      "message": "If you go back to an earlier version within a day of an update, the tabs you open and the changes you make there now come back when you update again."
+    }
+  ]
+}

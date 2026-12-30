@@ -47,7 +47,7 @@
     {
       "identity": "dotnet-runtime",
       "name": ".NET runtime (Native AOT)",
-      "version": "10.0.5",
+      "version": "11.0.1",
       "license": "MIT, with bundled third-party notices",
       "notice": "ThirdParty/DotNet-LICENSE.txt",
       "source": "https://github.com/dotnet/runtime",

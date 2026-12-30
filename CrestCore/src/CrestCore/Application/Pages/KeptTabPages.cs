@@ -4,8 +4,9 @@ namespace CrestCore.Application;
 
 /// What each tab's last page kept when it closed keeping its state, for the
 /// tab's next page to take on: the history it held, and the state its engine
-/// handed back once it closed. Memory only, never saved or synced; a tab that
-/// closes, is archived or loses its Space or workspace loses it.
+/// handed back once it closed. Memory only: what outlives a relaunch is in the
+/// tab's file (see `TabHistories`). A tab that closes, is archived or loses its
+/// Space or workspace loses it.
 internal sealed class KeptTabPages {
     #region Types
 
@@ -14,21 +15,25 @@ internal sealed class KeptTabPages {
     /// only the engine that handed it back can restore it.
     private sealed record KeptPage(Guid SpaceId, KeptState? State = null, KeptHistory? History = null);
 
-    private sealed record KeptState(EngineKind Engine, PageRestoreState State);
+    /// What the engine of kind `Engine` handed back.
+    internal sealed record KeptState(EngineKind Engine, PageRestoreState State);
 
     /// The history a page held, with that page, whose engines may still hand
-    /// back what they kept, or an empty identity for one the tab's archive
-    /// brought back across a relaunch, and the tab that opened the tab, which
-    /// a relaunch forgets.
-    internal sealed record KeptHistory(Guid PageId, PageHistory History, Guid? OpenerTabId) {
+    /// back what they kept, or an empty identity for one that came back across
+    /// a relaunch, and the tab that opened the tab, which a relaunch forgets.
+    /// `PlatformRestores` says the platform's own archive kept the history of
+    /// the engine it shows, which the platform restores itself.
+    internal sealed record KeptHistory(Guid PageId, PageHistory History, Guid? OpenerTabId, bool PlatformRestores = false) {
         #region Variables
 
-        /// Whether it came from the tab's archive, whose engine history the
-        /// platform restores itself.
-        internal bool IsArchived => PageId == Guid.Empty;
+        /// Whether it came from the tab's file.
+        internal bool IsStored => PageId == Guid.Empty && !PlatformRestores;
 
         #endregion
     }
+
+    /// What a closed page left its tab.
+    internal sealed record ClosedPage(Guid WorkspaceId, Guid SpaceId, Guid TabId, PageHistory History, KeptState? State);
 
     #endregion
 
@@ -73,8 +78,13 @@ internal sealed class KeptTabPages {
     internal void KeepArchived(Guid workspaceId, Guid spaceId, Guid tabId, PageHistory history) {
         var key = (workspaceId, tabId);
         if (tabs.TryGetValue(key, out var held) && held.History is not null) return;
-        Keep(key, spaceId, kept => kept with { History = new(Guid.Empty, history, OpenerTabId: null) });
+        Keep(key, spaceId, kept => kept with { History = new(Guid.Empty, history, OpenerTabId: null, PlatformRestores: true) });
     }
+
+    /// Keeps what the tab's file kept across a relaunch. The core restores the
+    /// engine's history itself, from the state the file holds.
+    internal void KeepStored(Guid workspaceId, Guid spaceId, Guid tabId, StoredTabHistory stored) =>
+        Keep((workspaceId, tabId), spaceId, _ => new(spaceId, stored.State, new(Guid.Empty, stored.History, OpenerTabId: null)));
 
     private void Keep((Guid WorkspaceId, Guid TabId) key, Guid spaceId, Func<KeptPage, KeptPage> adding) {
         tabs.Remove(key, out var held);
@@ -103,22 +113,32 @@ internal sealed class KeptTabPages {
 
     /// The history the tab's last page held, taken once, when the tab still
     /// lives in the Space that page did and shows the entry the history
-    /// shows. A history for another Space or address is dropped.
+    /// shows. A history for another Space or address is dropped, but one from
+    /// the tab's file follows the tab to the address it shows.
     internal KeptHistory? TakeHistory(Guid workspaceId, SpaceState space, Guid tabId) {
         var key = (workspaceId, tabId);
         if (!tabs.TryGetValue(key, out var held) || held.History is not { } kept) return null;
         Replace(key, held with { History = null });
-        return held.SpaceId == space.Id && kept.History.Shown is { } shown && Shows(space, tabId, shown.Url) ? kept : null;
+        if (held.SpaceId != space.Id || kept.History.Shown is not { } shown) return null;
+        if (Shows(space, tabId, shown.Url)) return kept;
+        if (!kept.IsStored || space.Tabs.FirstOrDefault(tab => tab.Id == tabId)?.Url is not { } address) return null;
+        kept.History.CatchUp(address);
+        return kept;
     }
 
     private static bool Shows(SpaceState space, Guid tabId, string address) =>
         space.Tabs.FirstOrDefault(tab => tab.Id == tabId)?.Url is { } url && new WebAddress(url).IsSamePage(new WebAddress(address));
 
-    /// The history the closed page `pageId` names held, with its workspace, or
-    /// null when no tab keeps one of it.
-    internal (Guid WorkspaceId, PageHistory History)? HistoryOf(Guid pageId) =>
-        tabs.FirstOrDefault(tab => tab.Value.History?.PageId == pageId) is { Value.History: { } kept } tab
-            ? (tab.Key.WorkspaceId, kept.History) : null;
+    /// What the closed page `pageId` names left its tab, or null when no tab
+    /// keeps a history of it.
+    internal ClosedPage? Closed(Guid pageId) =>
+        tabs.FirstOrDefault(tab => tab.Value.History?.PageId == pageId) is { Value: { History: { } kept } page } tab
+            ? new(tab.Key.WorkspaceId, page.SpaceId, tab.Key.TabId, kept.History, page.State) : null;
+
+    /// Whether the tab's last page kept a history its next one has not taken.
+    /// A page that closed before it showed anything kept none.
+    internal bool Holds(Guid workspaceId, Guid tabId) =>
+        tabs.TryGetValue((workspaceId, tabId), out var held) && held.History?.History.Shown is not null;
 
     #endregion
 

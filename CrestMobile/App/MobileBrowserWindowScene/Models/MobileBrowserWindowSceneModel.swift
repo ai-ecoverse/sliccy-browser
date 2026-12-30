@@ -88,13 +88,15 @@ final class MobileBrowserWindowSceneModel {
         downloads: MobileBrowserDownloads? = nil,
         privateDownloads: MobileBrowserDownloads? = nil
     ) {
-        // A scene restores the Space it showed and starts without a tab.
-        let browser = rootBrowser.makeWindowStore(BrowserWindowOpening(id: id, saved: true, restoresTabs: false))
+        // A scene restores the Space it showed, and the tab it was on when the
+        // launch returns to it.
+        let browser = rootBrowser.makeWindowStore(
+            BrowserWindowOpening(id: id, saved: true, restoresTabs: startupBehavior.activatesRestoredTab))
         let windowState = BrowserWindowStateStore(id: id, browser: browser, layouts: windowLayouts)
         let sidebarIsPresented = windowState.sidebarIsPresented ?? true
         let navigation = MobileBrowserNavigationState(
             regularSidebarIsPresented: sidebarIsPresented,
-            initiallyShowsCompactPage: !sidebarIsPresented,
+            initiallyShowsCompactPage: !sidebarIsPresented || browser.shownTab != nil,
             allowsCompactFloatingSidebar: BrowserDeviceAppearanceStore.shared.allowsFloatingSidebar
         )
         let transientBrowsing = BrowserTransientBrowsingCoordinator()
@@ -158,6 +160,8 @@ final class MobileBrowserWindowSceneModel {
     }
 
     func prepareForInactiveScene() {
+        // The system may end the app from here on, which is no fault of a page.
+        _ = try? browser.core.send(FinishReopeningPages())
         spaceAccess.lockAllForInactiveScene()
         flushPendingPersistence()
     }

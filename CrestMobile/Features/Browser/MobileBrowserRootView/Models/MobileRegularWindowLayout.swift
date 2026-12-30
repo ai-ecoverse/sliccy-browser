@@ -236,9 +236,10 @@ struct MobileRegularWindowLayout: Equatable, Sendable {
         presentation(of: chosen) == .docked && reservesSidebarWidth
     }
 
-    /// How far under the window's top the page starts while the person has the
-    /// sidebar at `chosen`, which leaves the window's own buttons their room.
-    func pageTopInset(at chosen: BrowserSidebarPresentation) -> CGFloat {
+    /// How far under its top a page starts what it shows while the person has
+    /// the sidebar at `chosen`, which leaves the window's own buttons their
+    /// room. The page's color runs up under them.
+    func pageButtonsRoom(at chosen: BrowserSidebarPresentation) -> CGFloat {
         docksSidebar(at: chosen) ? buttonsRoom.overPageBesideSidebar : buttonsRoom.overPage
     }
 }

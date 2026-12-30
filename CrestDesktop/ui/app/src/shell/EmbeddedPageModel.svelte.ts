@@ -5,8 +5,10 @@ import { PagePhase } from "@crest/contracts";
 import type { Session } from "../Session";
 import { EmbeddedPageSurfaces } from "./EmbeddedPageSurfaces";
 import { PageFullscreen } from "./PageFullscreen";
+import { PageInUse } from "./PageInUse.svelte";
 import { ShownPage } from "./ShownPage";
 import { PageAddressLoads } from "./Sidebar/PageAddressLoads.svelte";
+import { WindowFrameState } from "./WindowFrameState";
 
 /** Reactive inputs supplied to an embedded page surface. */
 export interface EmbeddedPageSource {
@@ -22,7 +24,9 @@ export interface EmbeddedSurface {
 
 /**
  * Resolves the embedded Chromium surface for a live page and transfers keyboard
- * focus to the embed when the page becomes shown or focused in a Split View.
+ * focus to the embed when the page becomes shown or focused in a Split View,
+ * once its window is the active one: an embed that takes focus brings its
+ * window forward.
  */
 export class EmbeddedPageModel {
     // #region Variables
@@ -30,6 +34,9 @@ export class EmbeddedPageModel {
     private readonly session: Session;
     private readonly source: EmbeddedPageSource;
     private readonly loads: PageAddressLoads | undefined;
+
+    /** The embed that focus was already handed to while its page stays shown. */
+    private settled: HTMLEmbedElement | null = null;
 
     /** The mounted `<embed>` element for the current page surface. */
     public element = $state<HTMLEmbedElement | undefined>(undefined);
@@ -69,6 +76,12 @@ export class EmbeddedPageModel {
         return surface && this.revealed && !this.source.passive ? surface.page : null;
     });
 
+    /** Whether the page's window is the one in use. */
+    private get isWindowActive(): boolean {
+        const { shell } = this.session;
+        return !shell || WindowFrameState.frameOf(shell).active;
+    }
+
     // #endregion
 
     // #region Constructors
@@ -87,6 +100,15 @@ export class EmbeddedPageModel {
         this.embedded = initial;
 
         $effect(() => this.resolveSurface());
+        const model = this;
+        new PageInUse(session, {
+            get pageId() {
+                return model.shownPageId;
+            },
+            get element() {
+                return model.element;
+            },
+        });
         $effect(() => this.syncFocus());
     }
 
@@ -118,12 +140,19 @@ export class EmbeddedPageModel {
 
     private syncFocus(): void {
         const embed = this.element;
-        if (!this.shownPageId) return;
+        if (!this.shownPageId) {
+            this.settled = null;
+            return;
+        }
+        // A page that settled keeps the focus where the person left it when the window comes back.
+        if (!this.isWindowActive || !embed || embed === this.settled) return;
+        this.settled = embed;
         untrack(() => {
             const active = document.activeElement;
             if (!active || active === document.body) {
                 requestAnimationFrame(() => {
-                    if (this.shownPageId && document.activeElement === document.body) ShownPage.focus();
+                    if (this.shownPageId && this.isWindowActive && document.activeElement === document.body)
+                        ShownPage.focus();
                 });
                 return;
             }

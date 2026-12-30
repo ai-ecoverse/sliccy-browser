@@ -51,8 +51,10 @@ public sealed partial class CrestApp {
     /// saved holding the synced fields of `syncedFieldsVersion` first takes
     /// from `journal` each field added since, which it could not hold, before
     /// anything stages it; 0 is a session saved before sessions named theirs,
-    /// as an installed release's is.
-    internal void Establish(SessionState stored, NativeSyncJournal? journal, JsonObject? legacySelection, int syncedFieldsVersion = 0) {
+    /// as an installed release's is. What an older version left in `older` is
+    /// taken back once the session is repaired.
+    internal void Establish(SessionState stored, NativeSyncJournal? journal, JsonObject? legacySelection, int syncedFieldsVersion = 0,
+        OlderVersionCopy.Change? older = null) {
         var target = storage!;
         try {
             target.SaveRecoveryCheckpoint();
@@ -60,17 +62,18 @@ public sealed partial class CrestApp {
             // A launch that cannot preserve a copy still opens the session it read.
         }
         SessionState repaired;
-        IReadOnlyList<NativeSessionMaintenance.TabOrigin> origins;
         try {
             var adopted = journal?.Adopting(stored, syncedFieldsVersion) ?? stored;
-            repaired = NativeSessionMaintenance.Repair(adopted, clock.Now, null, new SystemIdSource(), out origins);
+            repaired = NativeSessionMaintenance.Repair(adopted, clock.Now, null, new SystemIdSource(), out var origins);
+            // The origins say where each tab stands in this session, not in the one an older version's changes make of it.
+            repairedCopies = NativeSessionMaintenance.Copies(repaired, origins);
+            if (older is not null && journal is not null) (repaired, journal) = TakeBack(older, repaired, journal);
         } catch (BrowserRuleException) {
             throw new Rejected(new StorageUnreadable(StorageFailure.Damaged));
         }
         storedSession = new NativeSessionAuthority(repaired, target);
         storedSync = new NativeSyncAuthority(journal ?? NativeSyncJournal.Fresh(Guid.NewGuid()), clock);
         storedSelection = legacySelection;
-        repairedCopies = NativeSessionMaintenance.Copies(repaired, origins);
     }
 
     #endregion

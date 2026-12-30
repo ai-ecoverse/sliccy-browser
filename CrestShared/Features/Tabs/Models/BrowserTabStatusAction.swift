@@ -7,6 +7,10 @@ import SwiftUI
 struct BrowserTabStatusAction {
     // MARK: - Static Variables
 
+    static let showPeek = Self(
+        title: LocalizedStringResource("Show Peek", comment: "Selects a tab to reveal its open Peek."),
+        symbol: "eye.fill", role: nil
+    ) { tab in { tab.showPeek() } }
     #if os(macOS)
         static let stopAgent = Self(
             title: LocalizedStringResource(

@@ -162,7 +162,7 @@ final class SidebarListSelection {
 
     /// Lets go of everything under way.
     func disconnect() {
-        lead(nil)
+        leadTiles(false)
         endTransitions()
         stage.forgetRenaming()
         selector.withdraw()
@@ -174,11 +174,11 @@ final class SidebarListSelection {
         hasPlaced = false
     }
 
-    /// Leads the pinned tiles, but for those `shownElsewhere`, or lets them
-    /// go for nil, while the stage is this list's.
-    private func lead(_ shownElsewhere: Set<UUID>?) {
+    /// Leads the pinned tiles, or lets them go, while the stage is this
+    /// list's.
+    private func leadTiles(_ leads: Bool) {
         guard stage.isHeld(by: self) else { return }
-        stage.leadTiles(shownElsewhere: shownElsewhere)
+        if leads { stage.leadTiles() } else { stage.releaseTiles() }
     }
 
     /// Whether the Space's pinned tiles stand outside the list's side, in a
@@ -198,12 +198,12 @@ final class SidebarListSelection {
     func follow(animated: Bool) {
         guard let list, let configuration = list.configuration, !list.bounds.isEmpty else {
             // Without room for the list, no one moves the selection to a tile.
-            return lead(nil)
+            return leadTiles(false)
         }
         // Each row shown draws its own.
         guard !list.showsSeveralSelected else { return disconnect() }
         // Once each tile that the list leads knows what it draws.
-        defer { lead(list.pinsShownElsewhere) }
+        defer { leadTiles(true) }
         selector.risesToTiles = tilesStandElsewhere
         let animates = animated && hasPlaced && list.window != nil && !reducesMotion
         hasPlaced = true

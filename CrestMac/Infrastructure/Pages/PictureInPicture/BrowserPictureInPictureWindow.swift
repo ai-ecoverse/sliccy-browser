@@ -156,7 +156,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
     private let backdrop = NSHostingView(rootView: BrowserWindowAtmosphere(space: nil))
     /// Where the video is, which the engine reports and the controls draw.
     let playback = BrowserPictureInPicturePlayback()
-    private var top: NSView?
+    private var top: ControlHost<BrowserPictureInPictureControls.Top>?
     private var transport: NSView?
     private var timeline: NSView?
     private var controls: [NSView] { [top, transport, timeline].compactMap(\.self) }
@@ -176,7 +176,9 @@ final class BrowserPictureInPictureWindow: NSPanel {
     var onPlayback: (Bool) -> Void = { _ in }
     /// Moves within the video by an interval in seconds, back when negative.
     var onSkip: (TimeInterval) -> Void = { _ in }
+    var onMinimize: () -> Void = {}
     var onRestore: () -> Void = {}
+    var onToggleMute: () -> Void = {}
     var onSettings: () -> Void = {}
     var onClose: () -> Void = {}
 
@@ -245,7 +247,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
         contentView = surface
 
         let actions = controlActions
-        top = ControlHost(rootView: BrowserPictureInPictureControls.Top(actions: actions))
+        top = ControlHost(rootView: BrowserPictureInPictureControls.Top(playback: playback, actions: actions))
         transport = ControlHost(
             rootView: BrowserPictureInPictureControls.Transport(playback: playback, actions: actions))
         timeline = ControlHost(rootView: BrowserPictureInPictureControls.Timeline(playback: playback, actions: actions))
@@ -434,7 +436,9 @@ final class BrowserPictureInPictureWindow: NSPanel {
                 playback.moved(to: time)
                 onSkip(interval)
             },
+            minimize: { [weak self] in self?.onMinimize() },
             restore: { [weak self] in self?.onRestore() },
+            toggleMute: { [weak self] in self?.onToggleMute() },
             settings: { [weak self] in self?.onSettings() },
             close: { [weak self] in self?.onClose() })
     }
@@ -458,6 +462,11 @@ final class BrowserPictureInPictureWindow: NSPanel {
             let frame = frame.integral
             guard frame.minX.isFinite, frame.minY.isFinite, frame.width.isFinite, frame.height.isFinite else { return }
             if control.frame != frame { control.frame = frame }
+        }
+        let allowedTopButtons = BrowserPictureInPictureControls.Top.maxButtons(fitting: area.width)
+        if top.rootView.maxButtons != allowedTopButtons {
+            top.rootView = BrowserPictureInPictureControls.Top(
+                playback: playback, actions: controlActions, maxButtons: allowedTopButtons)
         }
         let upper = top.fittingSize
         let middle = transport.fittingSize
@@ -487,10 +496,12 @@ final class BrowserPictureInPictureWindow: NSPanel {
     }
 
     /// Lays the controls out again when the video starts or stops offering a
-    /// timeline or skipping.
+    /// timeline, mute or minimize button.
     private func observePlayback() {
         withObservationTracking {
             _ = BrowserPictureInPictureControls.Timeline.shows(playback)
+            _ = playback.canMute
+            _ = BrowserAppPreferenceStore.shared.pausesVideoOnPictureInPictureClose
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.layoutContent()

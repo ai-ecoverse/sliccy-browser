@@ -168,6 +168,10 @@ final class MobileBrowserPageStore:
             transientBrowsing: transientBrowsing, windowAnchor: windowAnchor)
     }
 
+    func tabPeek(matching assignment: BrowserTabRuntimeAssignment) -> BrowserTabPeek? {
+        transientBrowsing?.tabPeek(for: assignment)
+    }
+
     // MARK: - Actions - Ready page
 
     /// Has WebKit build a page ahead for the next tab the shown Space opens,
@@ -520,37 +524,6 @@ final class MobileBrowserPageStore:
         return true
     }
 
-    func zoomIn() {
-        guard activePage?.zoomIn() == true else { return }
-        notices.show(.pageZoom(pageZoomLabel))
-    }
-
-    func zoomOut() {
-        guard activePage?.zoomOut() == true else { return }
-        notices.show(.pageZoom(pageZoomLabel))
-    }
-
-    func resetZoom() {
-        guard activePage?.resetZoom() == true else { return }
-        notices.show(.pageZoom(pageZoomLabel))
-    }
-
-    @discardableResult
-    func copyPageLink() -> Bool {
-        guard activePage?.copyPageLink() == true else { return false }
-        notices.show(.urlCopied)
-        return true
-    }
-
-    /// Copies the active page's title, saying so.
-    @discardableResult
-    func copyPageTitle() -> Bool {
-        guard let title = activePage?.live.title, !title.isEmpty else { return false }
-        UIPasteboard.general.string = title
-        notices.show(.copied)
-        return true
-    }
-
     /// Hands the finished download `itemID` to `destination`: Quick Look,
     /// the share sheet or the Files picker.
     func openDownload(_ itemID: UUID, in destination: DownloadDestination) {
@@ -604,6 +577,13 @@ final class MobileBrowserPageStore:
             page.corePage.load(url)
         }
         return page
+    }
+
+    func loadPage(for tab: TabStateModel, in space: SpaceModel) {
+        guard let page = makeResidentPage(for: BrowserPageTab(tab, images: browser.core.state.favicons), in: space)
+        else { return }
+        host.retain(page, for: tab.id)
+        reconcileCredentialAccess()
     }
 
     /// Hosts `opened`, a page an engine opened by itself that the core

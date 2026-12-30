@@ -18,7 +18,6 @@ final class BrowserMacSiteControls: SiteControlsPlatform {
     var core: CrestCore { actions.browser.core }
     var space: SpaceModel? { configuration.space }
     var tab: TabStateModel? { configuration.selectedTabID.flatMap(configuration.space.shownTab) }
-    var otherSpaceGroups: [[SpaceModel]] { configuration.page.otherSpaceGroups }
     var offersCertificates: Bool { true }
     var requestsDesktopSite: Bool? { nil }
 
@@ -64,7 +63,8 @@ final class BrowserMacSiteControls: SiteControlsPlatform {
     func state(of action: SiteControlAction) -> SiteControlActionState {
         if let control = BrowserMacSiteControlAction.of(action) { return control.state(self) }
         guard let command = action.command else { return .notOffered }
-        return SiteControlActionState(isAvailable: actions.canPerform(command), isOn: actions.isOn(command) ?? false)
+        let reading = actions.reading(of: command)
+        return SiteControlActionState(isAvailable: reading?.canPerform == true, isOn: reading?.isMarked == true)
     }
 
     func run(_ action: SiteControlAction) {
@@ -91,10 +91,7 @@ final class BrowserMacSiteControls: SiteControlsPlatform {
 
     // MARK: - Actions - Page
 
-    func openPage(in space: SpaceModel) {
-        guard let url = configuration.page.live.documentURL, ExternalWebLink.accepts(url) else { return }
-        configuration.page.openInQuickWindow(url, in: space)
-    }
+    func space(_ id: UUID) -> SpaceModel? { actions.browser.spaceModel(id) }
 
     func toggleDesktopSite() {}
 
@@ -106,6 +103,11 @@ final class BrowserMacSiteControls: SiteControlsPlatform {
 
     func dismiss() {
         close()
+    }
+
+    func dismiss(then work: @escaping @MainActor () -> Void) {
+        close()
+        work()
     }
 }
 

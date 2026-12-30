@@ -23,10 +23,6 @@ public sealed record LayoutGrid(int Count, double Column, double Gap) {
     /// How many columns the standard side holds.
     public const int StandardCount = 6;
 
-    /// How many columns the narrowest sidebar holds: the window's buttons,
-    /// the sidebar's own, and the group of back, forward and reload.
-    public const int LeastSidebarCount = 5;
-
     #endregion
 
     #region Variables

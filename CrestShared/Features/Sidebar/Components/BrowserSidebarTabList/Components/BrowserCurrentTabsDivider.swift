@@ -37,9 +37,9 @@ struct BrowserCurrentTabsDivider: View {
     var tidy: () -> Void = {}
     /// Readies the model once Tidy shows, so pressing it starts sooner.
     var prepareTidy: () -> Void = {}
-    /// What the Space's title offers, where the tabs stand without it.
-    var titleActions: BrowserSpaceHeaderActions?
-    var isPrivateBrowsing = false
+    /// What the menu of the Space's title acts through, where the tabs stand
+    /// without the title and the line offers its menu.
+    var titleMenuActions: BrowserSidebarTabActions?
     /// Whether the sidebar picks now, which leaves the line alone: nothing on
     /// it acts on what is picked.
     var isPicking = false
@@ -96,19 +96,18 @@ struct BrowserCurrentTabsDivider: View {
         HStack(spacing: metrics.clearActionGap) {
             if showsTidyButton { tidyButton }
             clearButton
-            if let titleActions { titleMenu(titleActions) }
+            if let titleMenuActions { titleMenu(titleMenuActions) }
         }
     }
 
     /// The menu of the Space's title, which the pointer reveals as it does
     /// Clear. It takes no height, so the line stands where it does without.
-    private func titleMenu(_ actions: BrowserSpaceHeaderActions) -> some View {
+    private func titleMenu(_ actions: BrowserSidebarTabActions) -> some View {
         Color.clear
             .frame(width: capabilities.spaceHeaderMetrics.actionsControlSize, height: 1)
             .overlay {
                 BrowserSpaceHeaderActionsMenu(
-                    isPrivateBrowsing: isPrivateBrowsing, metrics: capabilities.spaceHeaderMetrics, actions: actions,
-                    ink: .secondary
+                    tabActions: actions, metrics: capabilities.spaceHeaderMetrics, ink: .secondary
                 )
                 .opacity(showsTitleMenu ? 1 : 0)
                 .allowsHitTesting(showsTitleMenu)
@@ -208,7 +207,7 @@ struct BrowserCurrentTabsDivider: View {
     /// The title's menu shows where Clear does, and all the while VoiceOver
     /// is on, which has no pointer to reveal it with.
     private var showsTitleMenu: Bool {
-        titleActions != nil && (!revealsOnHoverOnly || showsClearAction || isVoiceOverEnabled)
+        titleMenuActions != nil && (!revealsOnHoverOnly || showsClearAction || isVoiceOverEnabled)
     }
 
     /// Tidy shows where Clear does, and stays while it works or says it

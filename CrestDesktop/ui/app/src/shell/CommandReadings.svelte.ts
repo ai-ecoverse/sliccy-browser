@@ -28,7 +28,7 @@ export class CommandReadings {
 
     /** Reads the commands where `context` says, which is asked again as what it read changes. */
     public constructor(session: CoreConnection, context: () => CommandContext) {
-        this.answer = new CoreAnswer(session, () => CommandReadingsQuestion({ context: context() }));
+        this.answer = new CoreAnswer(session, () => CommandReadingsQuestion({ context: context(), only: null }));
     }
 
     // #endregion

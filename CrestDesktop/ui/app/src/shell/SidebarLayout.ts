@@ -1,4 +1,4 @@
-import { DesignLayout } from "@crest/contracts";
+import { DesignLayout, LayoutEdge } from "@crest/contracts";
 
 /**
  * Sidebar geometry and layout calculations, matching the Mac's
@@ -10,9 +10,13 @@ export class SidebarLayout {
 
     /**
      * How wide the sidebar may be and the width a window opens with when it
-     * keeps none of its own, as the Mac's `BrowserChromeLayout` sets them.
+     * keeps none of its own, as the core sets them.
      */
-    public static readonly widths = { minimum: 164, ideal: 289, maximum: 380 } as const;
+    public static readonly widths = {
+        minimum: LayoutEdge.sidebarMinimumWidth,
+        ideal: LayoutEdge.standardSideWidth,
+        maximum: LayoutEdge.sidebarMaximumWidth,
+    } as const;
 
     /** A row's favicon box, as the Mac's `TabFaviconMetrics.defaultSize`. */
     public static readonly rowIconSize = DesignLayout.sidebarFaviconSize;
@@ -75,17 +79,24 @@ export class SidebarLayout {
         return Math.max(SidebarLayout.minimumTileWidth, SidebarLayout.baseTileWidth * scale);
     }
 
+    /** The most pinned tiles a row of `width` holds at the tab size `scale`, no more than are `preferred` where the person chose. */
+    public static pinCapacity(width: number, scale: number, spacing: number, preferred: number): number {
+        const minimumWidth = SidebarLayout.minimumPinWidth(scale);
+        const fitting = Math.max(1, Math.floor((width + spacing) / (minimumWidth + spacing)));
+        return Math.min(fitting, SidebarLayout.requestedPinColumns(scale, preferred));
+    }
+
+    /** How many pinned tiles a row asks for before its width limits it: as many as are `preferred`, or what suits the tab size `scale`. */
+    public static requestedPinColumns(scale: number, preferred: number): number {
+        return preferred || Math.min(SidebarLayout.maximumAutoColumns, Math.round(SidebarLayout.baseColumns / scale));
+    }
+
     /**
      * Computes balanced pinned-tile columns for the available `width`, matching
      * the Mac's `BrowserPinnedTabReorderLayout`.
      */
     public static pinColumns(count: number, width: number, scale: number, spacing: number, preferred: number): number {
-        const minimumWidth = SidebarLayout.minimumPinWidth(scale);
-        const fitting = Math.max(1, Math.floor((width + spacing) / (minimumWidth + spacing)));
-        const capacity = Math.min(
-            fitting,
-            preferred || Math.min(SidebarLayout.maximumAutoColumns, Math.round(SidebarLayout.baseColumns / scale)),
-        );
+        const capacity = SidebarLayout.pinCapacity(width, scale, spacing, preferred);
         const tiles = Math.max(1, count);
         if (preferred) return Math.min(tiles, capacity);
         return Math.ceil(tiles / Math.ceil(tiles / capacity));

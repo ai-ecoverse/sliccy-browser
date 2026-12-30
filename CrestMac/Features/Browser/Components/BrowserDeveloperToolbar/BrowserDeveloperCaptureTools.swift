@@ -153,7 +153,7 @@ private struct BrowserDeveloperCaptureOptions: View {
                 "Capture in Portrait Mode",
                 systemImage: "rectangle.portrait.on.rectangle.portrait"
             ) {
-                page.savePortraitCapture()
+                page.savePortraitCapture(width: 720)
             }
             .buttonStyle(.borderedProminent)
             .frame(maxWidth: .infinity)

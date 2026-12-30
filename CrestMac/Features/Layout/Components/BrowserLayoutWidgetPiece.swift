@@ -29,19 +29,22 @@ struct BrowserLayoutWidgetPiece: View {
     /// The two-row card's controls.
     private static let cardControlSize = CGSize(width: 26, height: 24)
 
+    /// The controls the piece shows with no card to take them from.
+    private static let sampleTransport: [SidebarWidgetAction] = [.previousTrack, .play, .nextTrack]
+
     // MARK: - Variables
 
     let kind: LayoutPieceKind
     let form: BrowserLayoutPieceForm
-    /// The widget in front of the deck, the editor's sample while it shows
+    /// The card in front of the deck, the editor's sample while it shows
     /// nothing.
-    let instance: BrowserSidebarWidgetInstance?
+    let card: SidebarWidgetCard?
     let tabs: BrowserSidebarWidgetTabs
     let controlSize: CGSize
     /// Whether the piece takes both rows of a two-row bar.
     var spansRows = false
 
-    @Environment(\.browserSidebarWidgetRuntime) private var runtime
+    @Environment(\.browserSidebarWidgets) private var widgets
     @Environment(\.browserApplicationIcon) private var applicationIcon
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsCard = false
@@ -49,10 +52,8 @@ struct BrowserLayoutWidgetPiece: View {
     /// window's free room.
     @State private var opening = BrowserLayoutAnchor()
 
-    private var session: BrowserMediaSessionSnapshot? {
-        guard case .nowPlaying(let session) = instance?.presentation else { return nil }
-        return session
-    }
+    private var media: NowPlayingWidgetCard? { card?.media }
+    private var source: BrowserSidebarWidgetSource { tabs.source(of: widgets) }
 
     private var capsuleShape: RoundedRectangle {
         RoundedRectangle(cornerRadius: BrowserChromeLayout.addressCornerRadius, style: .continuous)
@@ -64,14 +65,14 @@ struct BrowserLayoutWidgetPiece: View {
         Group {
             if form.isAcross, spansRows {
                 spanningCard
-            } else if form.isAcross, session != nil {
+            } else if form.isAcross, media != nil {
                 capsule
             } else {
                 cell
             }
         }
         // The card goes with the widget, as the deck's does.
-        .onChange(of: instance == nil) { _, isGone in
+        .onChange(of: card == nil) { _, isGone in
             if isGone { showsCard = false }
         }
     }
@@ -81,11 +82,11 @@ struct BrowserLayoutWidgetPiece: View {
     private var capsule: some View {
         HStack(spacing: CrestSpacing.small) {
             Button {
-                if let session { tabs.activate(session.owner) }
+                perform(.showTab)
             } label: {
                 HStack(spacing: CrestSpacing.small) {
                     artwork(size: Self.artworkSize)
-                    (session.map { Text($0.displayTitle) } ?? Text(name))
+                    Text(verbatim: media?.shortTitle ?? name)
                         .font(.callout.weight(.medium))
                         .lineLimit(1)
                     Spacer(minLength: 0)
@@ -93,7 +94,7 @@ struct BrowserLayoutWidgetPiece: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .help(session.map { Text($0.ownerDisplayTitle) } ?? Text(name))
+            .help(Text(verbatim: media?.ownerTitle ?? name))
             playback
         }
         .padding(.leading, Self.capsuleInset)
@@ -109,14 +110,14 @@ struct BrowserLayoutWidgetPiece: View {
     /// which shows its tab; or another widget, which opens its card.
     private var spanningCard: some View {
         HStack(spacing: CrestSpacing.small) {
-            if session != nil {
+            if media != nil {
                 Button {
-                    if let session { tabs.activate(session.owner) }
+                    perform(.showTab)
                 } label: {
                     cardFace
                 }
                 .buttonStyle(.plain)
-                .help(session.map { Text($0.ownerDisplayTitle) } ?? Text(name))
+                .help(Text(verbatim: media?.ownerTitle ?? name))
             } else {
                 Button {
                     showsCard.toggle()
@@ -126,9 +127,9 @@ struct BrowserLayoutWidgetPiece: View {
                 .buttonStyle(.plain)
                 .help(Text(name))
                 .background { BrowserLayoutAnchorHost(anchor: opening) }
-                .crestPopover(isPresented: $showsCard, arrowEdge: opening.openingEdge) { card }
+                .crestPopover(isPresented: $showsCard, arrowEdge: opening.openingEdge) { flyout }
             }
-            if session != nil {
+            if media != nil {
                 VStack(alignment: .trailing, spacing: 0) {
                     nextWidget
                     Spacer(minLength: 0)
@@ -147,11 +148,8 @@ struct BrowserLayoutWidgetPiece: View {
 
     /// The card's second line: who plays it, or the update's version.
     private var detail: String? {
-        switch instance?.presentation {
-        case .nowPlaying(let session): session.secondaryMetadata ?? session.ownerDisplayTitle
-        case .softwareUpdate(let update): update.version.map { String(localized: "Version \($0)") }
-        case nil: nil
-        }
+        if let media { return media.detail ?? media.ownerTitle }
+        return card?.update?.version.map { String(localized: "Version \($0)") }
     }
 
     private var cardShape: RoundedRectangle {
@@ -162,9 +160,9 @@ struct BrowserLayoutWidgetPiece: View {
     /// plays' controls.
     private var cardFace: some View {
         HStack(spacing: CrestSpacing.small) {
-            if session != nil {
+            if media != nil {
                 artwork(size: Self.cardArtworkSize)
-            } else if case .softwareUpdate = instance?.presentation, let applicationIcon {
+            } else if card?.update != nil, let applicationIcon {
                 applicationIcon
                     .resizable()
                     .scaledToFit()
@@ -172,13 +170,13 @@ struct BrowserLayoutWidgetPiece: View {
                     .accessibilityHidden(true)
             } else {
                 CrestIconTile(
-                    systemImage: instance?.presentation.symbol ?? kind.symbol, color: CrestBrandTheme.accent,
+                    systemImage: card?.kind.symbol ?? kind.symbol, color: CrestBrandTheme.accent,
                     size: Self.cardArtworkSize, symbolSize: Self.cardArtworkSize * 0.42
                 )
                 .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: instance?.faceTitle ?? name)
+                Text(verbatim: card?.title ?? name)
                     .font(.callout.weight(.semibold))
                 if let detail {
                     Text(verbatim: detail)
@@ -186,19 +184,10 @@ struct BrowserLayoutWidgetPiece: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
-                if session != nil || instance == nil {
+                if media != nil || card == nil {
                     controls
-                } else if let step = instance?.updateStep, let button = step.cardButton, let instance {
-                    Button {
-                        runtime?.perform(step, on: instance.id)
-                    } label: {
-                        Text(button.title)
-                    }
-                    .buttonStyle(.crestPrimary)
-                    .controlSize(.small)
-                    .fixedSize()
-                    .accessibilityLabel(Text(button.accessibilityLabel ?? button.title))
-                    .help(Text(button.accessibilityLabel ?? button.title))
+                } else if let card, let step = card.update?.mainAction {
+                    BrowserSidebarWidgetStepButton(card: card, step: step, source: source)
                 }
             }
             .lineLimit(1)
@@ -213,36 +202,37 @@ struct BrowserLayoutWidgetPiece: View {
     /// from left to right whichever way the interface reads.
     private var controls: some View {
         HStack(spacing: 2) {
-            control(.previousTrack, symbol: "backward.fill", label: "Previous")
-            playback(controlSize: Self.cardControlSize)
-            control(.nextTrack, symbol: "forward.fill", label: "Next")
+            ForEach(media?.transport ?? Self.sampleTransport, id: \.transportPlace) { action in
+                control(action, controlSize: Self.cardControlSize)
+            }
         }
         .environment(\.layoutDirection, .leftToRight)
     }
 
-    @ViewBuilder
-    private func control(_ action: BrowserSidebarWidgetAction, symbol: String, label: LocalizedStringKey) -> some View {
-        if instance == nil || instance?.availableActions.contains(action) == true {
-            Button {
-                if let instance { runtime?.perform(action, on: instance.id) }
-            } label: {
-                Image(systemName: symbol)
-            }
-            .buttonStyle(CrestChromeButtonStyle(controlSize: Self.cardControlSize))
-            .accessibilityLabel(Text(label))
-            .help(Text(label))
+    private func control(_ action: SidebarWidgetAction, controlSize: CGSize) -> some View {
+        Button {
+            perform(action)
+        } label: {
+            Image(systemName: action.symbol)
+                .contentTransition(.symbolEffect(.replace))
+                .animation(CrestMotion.press.unlessReducingMotion(reduceMotion), value: action)
         }
+        .buttonStyle(CrestChromeButtonStyle(controlSize: controlSize))
+        .accessibilityLabel(Text(action.accessibilityLabel))
+        .help(Text(action.help))
+    }
+
+    private func perform(_ action: SidebarWidgetAction) {
+        if let card { source.perform(action, on: card) }
     }
 
     /// Turns the card to the next widget, while there is more than one.
     @ViewBuilder private var nextWidget: some View {
-        let instances = runtime?.instances(capabilities: BrowserSidebarWidgetTabs.capabilities) ?? []
-        if instances.count > 1, let instance, let index = instances.firstIndex(where: { $0.id == instance.id }) {
+        if let widgets, widgets.deck.cards.count > 1,
+            let next = BrowserSidebarWidgetCarouselDirection.next.adjacentID(in: widgets.deck)
+        {
             Button {
-                let next = instances[(index + 1) % instances.count]
-                withAnimation(CrestMotion.press.unlessReducingMotion(reduceMotion)) {
-                    runtime?.selectCarouselInstance(next.id, visibleInstances: instances)
-                }
+                withAnimation(CrestMotion.press.unlessReducingMotion(reduceMotion)) { widgets.select(next) }
             } label: {
                 Image(systemName: "chevron.forward")
             }
@@ -254,28 +244,13 @@ struct BrowserLayoutWidgetPiece: View {
 
     /// What the front widget is called, or the piece's name with none.
     private var name: String {
-        instance?.presentation.title ?? String(localized: kind.title)
+        String(localized: card?.kind.title ?? kind.title)
     }
 
     /// Play or pause, as the card offers it, or play in the editor's sample.
-    private var playback: some View {
-        playback(controlSize: CGSize(width: Self.artworkSize, height: Self.artworkSize))
-    }
-
-    @ViewBuilder private func playback(controlSize: CGSize) -> some View {
-        let isPlaying = session?.playbackState == .playing && instance?.availableActions.contains(.pause) == true
-        let action: BrowserSidebarWidgetAction = isPlaying ? .pause : .play
-        if instance == nil || instance?.availableActions.contains(action) == true {
-            Button {
-                if let instance { runtime?.perform(action, on: instance.id) }
-            } label: {
-                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                    .contentTransition(.symbolEffect(.replace))
-                    .animation(CrestMotion.press.unlessReducingMotion(reduceMotion), value: isPlaying)
-            }
-            .buttonStyle(CrestChromeButtonStyle(controlSize: controlSize))
-            .accessibilityLabel(isPlaying ? "Pause" : "Play")
-            .help(isPlaying ? "Pause" : "Play")
+    @ViewBuilder private var playback: some View {
+        if let action = card == nil ? .play : media?.playback {
+            control(action, controlSize: CGSize(width: Self.artworkSize, height: Self.artworkSize))
         }
     }
 
@@ -286,7 +261,7 @@ struct BrowserLayoutWidgetPiece: View {
         } label: {
             cellFace
                 .overlay(alignment: .topTrailing) {
-                    if case .softwareUpdate = instance?.presentation {
+                    if card?.update != nil {
                         Circle()
                             .fill(CrestBrandTheme.accent)
                             .frame(width: Self.dotDiameter, height: Self.dotDiameter)
@@ -299,29 +274,24 @@ struct BrowserLayoutWidgetPiece: View {
         .help(Text(name))
         .accessibilityLabel(Text(name))
         .background { BrowserLayoutAnchorHost(anchor: opening) }
-        .crestPopover(isPresented: $showsCard, arrowEdge: opening.openingEdge) { card }
+        .crestPopover(isPresented: $showsCard, arrowEdge: opening.openingEdge) { flyout }
     }
 
     /// What plays, as its artwork, or the widget's symbol.
     @ViewBuilder private var cellFace: some View {
-        if session?.artworkData != nil {
+        if card.flatMap(source.artwork) != nil {
             artwork(size: controlSize.height - 2 * Self.capsuleInset)
         } else {
-            Image(systemName: instance?.presentation.symbol ?? kind.symbol)
+            Image(systemName: card?.kind.symbol ?? kind.symbol)
         }
     }
 
     /// The card the widget shows down a wide side.
-    @ViewBuilder private var card: some View {
-        if let instance {
-            BrowserSidebarWidgetCardContent(
-                instance: instance,
-                perform: { action, id in runtime?.perform(action, on: id) },
-                activateMediaSession: tabs.activate,
-                ownerFaviconData: tabs.faviconData
-            )
-            .padding(CrestSpacing.medium)
-            .frame(width: Self.cardWidth)
+    @ViewBuilder private var flyout: some View {
+        if let card {
+            BrowserSidebarWidgetCardContent(card: card, source: source)
+                .padding(CrestSpacing.medium)
+                .frame(width: Self.cardWidth)
         }
     }
 
@@ -329,7 +299,7 @@ struct BrowserLayoutWidgetPiece: View {
     @ViewBuilder private func artwork(size: CGFloat) -> some View {
         let shape = RoundedRectangle(
             cornerRadius: BrowserSidebarWidgetDeckStyle.artworkCornerRadius, style: .continuous)
-        if let data = session?.artworkData, let image = BrowserSidebarWidgetArtwork.image(from: data) {
+        if let image = card.flatMap(source.artwork) {
             image
                 .resizable()
                 .interpolation(.high)

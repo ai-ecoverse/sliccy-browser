@@ -8,12 +8,11 @@ enum BrowserChromeLayout {
     static let addressEditingRingWidth: CGFloat = 0.5
     static let addressHeight: CGFloat = 36
     static let addressCornerRadius = CrestRadius.compact
-    /// As narrow as a vertical sidebar usefully goes: just wide enough for the
-    /// navigation strip's narrowed back, forward and reload beside the
-    /// window's own controls.
-    static let sidebarMinimumWidth: CGFloat = 164
-    static let sidebarIdealWidth: CGFloat = 289
-    static let sidebarMaximumWidth: CGFloat = 380
+    /// How narrow and how wide a window keeps its sidebar, and the width it
+    /// starts at, as the core sets them.
+    static let sidebarMinimumWidth = CGFloat(LayoutEdge.sidebarMinimumWidth)
+    static let sidebarIdealWidth = CGFloat(LayoutEdge.standardSideWidth)
+    static let sidebarMaximumWidth = CGFloat(LayoutEdge.sidebarMaximumWidth)
     static let pageFrameInset = CrestSpacing.small
     /// A page's corner where there is no window corner to follow: full screen,
     /// iPhone and iPad.

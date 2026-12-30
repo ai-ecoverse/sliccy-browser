@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 @Observable
@@ -11,6 +12,9 @@ final class BrowserPeekModel {
     @ObservationIgnored let pages: BrowserPagePool?
     @ObservationIgnored let spaceAccess: BrowserSpaceAccessController
     @ObservationIgnored private let coordinator: BrowserTransientBrowsingCoordinator
+    /// Finds the icon the tab the Peek opened from shows for it.
+    @ObservationIgnored private(set) lazy var iconFollower = BrowserPeekIconFollower(
+        request: request, browser: browser, coordinator: coordinator, page: { [weak self] in self?.page?.corePage })
 
     init(
         request: BrowserPeekRequest,
@@ -43,12 +47,6 @@ final class BrowserPeekModel {
     /// The Space the Peek browses, as the read model holds it.
     var spaceModel: SpaceModel? {
         browser.spaceModel(matching: request.assignment)
-    }
-
-    /// The Spaces the Peek may move to or unlock: none being deleted, and
-    /// none locked but its own.
-    var availableSpaceModels: [SpaceModel] {
-        browser.transientSpaces(forRequestIn: request.spaceID, isLocked: spaceAccess.isLocked)
     }
 
     var page: BrowserPage? {

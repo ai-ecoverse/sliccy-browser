@@ -114,13 +114,14 @@ extension MobileBrowserRootContent {
 
     /// Shows the tab the address bar's swipe landed on, which the core chose
     /// from the shown Space. Keyboard Space switching (⌥⌘←/→) goes through
-    /// `MobileBrowserCommandController`, not through here, and the swipe never
-    /// switches Spaces.
+    /// the core's commands, not through here, and the swipe never switches
+    /// Spaces.
     func showSwipedTab(_ tabID: UUID) {
         model.showSwipedTab(tabID)
     }
 
-    func toggleSidebarFromCommand() {
+    /// Shows or hides the sidebar, where the window keeps one.
+    func toggleSidebar() {
         guard !pageHasSideColumn else { return toggleSideTabs() }
         // A layout with no sidebar has none to hide, now or once it has one.
         if !presentation.presentsPageOverTabViewer, let layout = model.windowLayout.current, layout.sidebar == nil {

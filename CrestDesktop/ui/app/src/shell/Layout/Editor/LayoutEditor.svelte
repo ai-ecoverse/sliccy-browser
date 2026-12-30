@@ -52,7 +52,7 @@
     <div class="layout-editor-ground" role="presentation" onclick={() => editor.letGo()}></div>
     {#if standing}
         {#each editor.regions as region (region.edge.name)}
-            {@const { x, y, width, height } = region.placed.frame}
+            {@const { x, y, width, height } = region.frame}
             <div
                 class={["layout-editor-section", editor.carry.along === region.edge && "aimed"]}
                 style:left="{x}px"
@@ -72,7 +72,7 @@
             ></div>
         {/each}
         <LayoutTray {editor} frame={standing.tray} />
-        {#each standing.openings.filter((candidate) => !editor.isOpen(candidate.edge)) as opening (opening.edge.name)}
+        {#each standing.openings.filter((candidate) => !editor.stands(candidate.edge)) as opening (opening.edge.name)}
             <LayoutOpeningGrip {editor} {opening} />
         {/each}
         {#each standing.pieces as stood (stood.id)}

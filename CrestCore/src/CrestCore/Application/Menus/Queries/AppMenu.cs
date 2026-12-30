@@ -14,7 +14,8 @@ namespace CrestCore.Contracts;
 /// menu's Getting Started ends it. `IsFullScreen` and `IsMaximized` say what
 /// the window is in, which names its rows, and whether the device can check
 /// for updates now (`CanCheckForUpdates`) is the platform's to say. A platform
-/// with a menu bar answers no rows, since it lays out its own.
+/// with a menu bar answers no rows, since it lays out its own, as
+/// `AppMenuReadings` says.
 public sealed record AppMenu(CommandContext Context, bool CanCheckForUpdates = true, bool IsFullScreen = false,
     bool IsMaximized = false) : Query<MenuAnswer> {
     #region Actions - Answering

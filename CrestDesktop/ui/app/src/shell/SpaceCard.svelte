@@ -67,6 +67,7 @@
         <SettingsView
             session={host.session}
             menus={host.menus}
+            commands={host.commands}
             {tabId}
             spaces={host.spaces}
             shownSpace={space}

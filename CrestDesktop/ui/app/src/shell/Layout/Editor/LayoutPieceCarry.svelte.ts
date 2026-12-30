@@ -101,10 +101,7 @@ export class LayoutPieceCarry implements PointerDragSource {
         const { lifted, problem, target } = this;
         if (!lifted) return null;
         if (problem) return problem;
-        if (!target)
-            return lifted.isPlaced && lifted.mayRemove
-                ? "Drop it here to remove it"
-                : "Drop it on an edge, or between pieces";
+        if (!target) return lifted.isPlaced && lifted.mayRemove ? LayoutEditorText.dropHere : LayoutEditorText.aim;
         return LayoutLanding.at(target).removes ? `Release to remove ${LayoutEditorText.name(lifted.piece)}` : null;
     }
 

@@ -334,6 +334,7 @@ button {
         .address-field,
         .pinned-tile,
         .extension-strip,
+        .layout-material,
         .widget-surface,
         .sidebar-more-tabs-bubble,
         .split-card:hover,
@@ -352,7 +353,7 @@ button {
     --fg-secondary: var(--crest-secondary-ink);
 }
 
-.main-chrome :is(.address-field, .pinned-tile, .extension-strip) {
+.main-chrome :is(.address-field, .pinned-tile, .extension-strip, .layout-material) {
     --field: var(--window-material-fill);
 }
 
@@ -826,12 +827,14 @@ button {
 }
 
 /* A Peek, as the Mac's pointer arrangement draws it: the page area dimmed,
-   and over it, 24 in, the action bar above the card. */
+   and over it, 24 in, the action bar above the card. Under a top bar that
+   hides it stands clear of the room the bar takes when it comes out. */
 .peek-layer {
     position: relative;
     min-width: 0;
     min-height: 0;
     --peek-margin: var(--crest-space-extraExtraLarge);
+    --peek-top: max(var(--peek-margin), calc(var(--hiding-bar-cover, 0px) + var(--crest-space-medium)));
     --peek-control-height: var(--crest-layout-peek-control-height);
     --peek-gap: var(--crest-layout-peek-control-gap);
     --peek-glass: var(--crest-material-glass);
@@ -860,11 +863,13 @@ button {
 
 .peek-stack {
     position: absolute;
-    inset: calc(
-            var(--peek-margin) + (100% - 2 * var(--peek-margin) - var(--peek-control-height) - var(--peek-gap)) *
-                (1 - var(--peek-share, 1)) / 2
-        )
-        calc(var(--peek-margin) + (100% - 2 * var(--peek-margin)) * (1 - var(--peek-share, 1)) / 2);
+    --peek-spare: calc(
+        (100% - var(--peek-top) - var(--peek-margin) - var(--peek-control-height) - var(--peek-gap)) *
+            (1 - var(--peek-share, 1)) / 2
+    );
+    inset: calc(var(--peek-top) + var(--peek-spare))
+        calc(var(--peek-margin) + (100% - 2 * var(--peek-margin)) * (1 - var(--peek-share, 1)) / 2)
+        calc(var(--peek-margin) + var(--peek-spare));
     display: flex;
     flex-direction: column;
     align-items: flex-end;
@@ -1570,7 +1575,7 @@ button.settings-icon-button:hover {
     height: var(--crest-layout-address-field-height);
     padding-inline: var(--crest-layout-address-field-inset);
     border: 0;
-    border-radius: calc(var(--crest-radius-control) + var(--crest-space-extraExtraSmall));
+    border-radius: var(--sidebar-layer-radius, calc(var(--crest-radius-control) + var(--crest-space-extraExtraSmall)));
     background: var(--field);
     color: var(--fg);
 }
@@ -1790,7 +1795,7 @@ button.settings-icon-button:hover {
 }
 
 /* The moving selection passes between a tile's surface and its icon. */
-.pinned-tile > .tab-icon {
+.pinned-tile > .tab-icon-stage {
     position: relative;
     z-index: 1;
 }
@@ -2131,6 +2136,13 @@ button.settings-icon-button:hover {
    its header, which is shorter than a row by the container's padding and
    spacing (29 for a 40 row), and room under its last row before what follows,
    as measured on the Mac: 7 after a folder or group, 5 after a split. */
+/* The surface round a folder, a group or a split lights up for its header,
+   which draws no hover of its own, as CrestDisclosureButtonStyle. Its buttons
+   still light up. */
+.sidebar-row.folder-row::after {
+    --crest-control-hover: 0;
+}
+
 .sidebar-row.folder-row {
     --folder-padding-bottom: max(
         0px,
@@ -2177,7 +2189,7 @@ button.settings-icon-button:hover {
     color: var(--fg);
 }
 
-:is(.sidebar, .library-panel, .look-preview-window) {
+:is(.browser-window, .sidebar, .library-panel, .look-preview-window, .layout-face) {
     --sidebar-row-height: max(
         var(--crest-sidebar-row-minimum),
         calc(var(--crest-layout-sidebar-row-height) * var(--tab-scale, 1))
@@ -2390,7 +2402,7 @@ button.settings-icon-button:hover {
 }
 
 /* A tab whose page isn't loaded, as the Mac's residency dims it. */
-.dim-unloaded .tab-row.unloaded > .tab-icon,
+.dim-unloaded .tab-row.unloaded > .tab-icon-stage .tab-icon,
 .dim-unloaded .tab-row.unloaded > .row-title {
     opacity: var(--crest-opacity-unloaded-tab);
     filter: saturate(0.3);
@@ -2665,7 +2677,7 @@ button.settings-icon-button:hover {
     border-radius: 4px;
 }
 
-:is(.tab-row, .pinned-tile) > img.tab-icon {
+.tab-icon-stage img.tab-icon {
     border-radius: max(
         var(--crest-sidebar-favicon-minimum-radius),
         calc(var(--favicon-size) * var(--crest-sidebar-favicon-radius-ratio))
@@ -4112,6 +4124,10 @@ button.site-control-row:disabled {
     border-radius: var(--page-inner-corner, var(--page-corner));
     overflow: hidden;
     isolation: isolate;
+}
+
+.page-card,
+.page-edge {
     /* The Mac's frame around the page: a faint 0.5-point edge on the frame's
      outer line, past the seam, and a light shadow beneath it. */
     outline: 0.5px solid rgb(0 0 0 / 0.12);
@@ -4120,16 +4136,16 @@ button.site-control-row:disabled {
     transition: outline-color 100ms ease-in-out;
 }
 
-.browser-window.borderless .page-card {
+.browser-window.borderless :is(.page-card, .page-edge) {
     box-shadow: none;
 }
 
-.browser-window.borderless .page-columns:not(.several) .page-card {
+.browser-window.borderless :is(.page-columns:not(.several) .page-card, .page-edge:not(.several)) {
     outline: none;
 }
 
 @media (prefers-reduced-transparency: reduce) {
-    .browser-window .page-card,
+    .browser-window :is(.page-card, .page-edge),
     .sidebar-card-shadow {
         box-shadow: none;
     }
@@ -4142,12 +4158,14 @@ button.site-control-row:disabled {
 /* In a Split View the card the window's chrome speaks for wears a 2-point
    ring in the Space's colour on that outer line, over the seam, as the Mac's
    BrowserSplitCardFocusIndicator does. */
-.page-columns.several > .page-column > .page-card {
+.page-columns.several > .page-column > .page-card,
+.page-edge.several {
     outline: 2px solid transparent;
     outline-offset: -0.5px;
 }
 
-.page-columns.several > .page-column.focused > .page-card {
+.page-columns.several > .page-column.focused > .page-card,
+.page-edge.several.focused {
     outline-color: var(--split-accent);
 }
 

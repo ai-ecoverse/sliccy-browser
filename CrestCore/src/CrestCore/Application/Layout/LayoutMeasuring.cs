@@ -64,12 +64,14 @@ internal sealed class LayoutMeasuring(DeviceLayout layout, LayoutColumns grid, d
     /// The narrowest a person drags a wide side: as narrow as keeps every
     /// piece of its widest row on its columns, room that holds nothing
     /// aside. Beside the window's own buttons, what no longer fits folds into
-    /// the row's More menu instead.
+    /// the row's More menu instead. The sidebar stays within what a window
+    /// keeps for one.
     public double DragFloor(LayoutRegion region) {
         var columns = region.Items.OfType<LayoutRow>()
             .Select(row => row.Pieces().Where(piece => !piece.Kind.Role.IsEmptyRoom).Sum(piece => piece.Component.LeastColumns(grid)))
             .DefaultIfEmpty(0).Max();
-        return Math.Max(LeastWideWidth(region), grid.Floor(columns));
+        var floor = Math.Max(LeastWideWidth(region), grid.Floor(columns));
+        return region.Edge == layout.Sidebar?.Edge ? Math.Clamp(floor, LayoutEdge.SidebarMinimumWidth, LayoutEdge.SidebarMaximumWidth) : floor;
     }
 
     /// The columns the window's own buttons take of `row` in `region`: some

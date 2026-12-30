@@ -142,10 +142,6 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
         return this.neverOffered(SettingsSurface.tabTidying);
     }
 
-    public sidebarWidgets(): SettingsControlView {
-        return this.neverOffered(SettingsSurface.sidebarWidgets);
-    }
-
     public linkRoutes(): SettingsControlView {
         return SettingsControlView.row(LinkRoutesSurface, { routes: this.routes });
     }

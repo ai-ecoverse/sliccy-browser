@@ -20,9 +20,9 @@ url = "https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.z
 url_api = "https://api.github.com/repos/yonaskolb/XcodeGen/releases/assets/478866069"
 
 [[tools.dotnet]]
-version = "10.0.403"
+version = "11.0.101"
 backend = "core:dotnet"
-specifiers = ["10.0.403"]
+specifiers = ["11.0.101"]
 
 [[tools.node]]
 version = "24.23.0"

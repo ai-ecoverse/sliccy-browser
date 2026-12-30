@@ -3,11 +3,11 @@ import SwiftUI
 
 /// The scroll wheel over the widget deck flips it one card at a time. The
 /// wheel handler owns no selection state of its own: it asks the shared cycle
-/// policy for the next card and hands it to the runtime the deck observes.
+/// policy for the next card and brings it to the front of the deck.
 struct BrowserSidebarWidgetDeckWheel: ViewModifier {
     // MARK: - Variables
 
-    @Environment(\.browserSidebarWidgetRuntime) private var widgetRuntime
+    @Environment(\.browserSidebarWidgets) private var widgets
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // MARK: - Actions - Drawing
@@ -21,13 +21,10 @@ struct BrowserSidebarWidgetDeckWheel: ViewModifier {
     // MARK: - Actions - Cycling
 
     private func cycle(_ direction: BrowserSidebarWidgetCarouselDirection) {
-        guard let widgetRuntime else { return }
-        let instances = widgetRuntime.instances(capabilities: BrowserSidebarWidgetTabs.capabilities)
-        guard instances.count > 1,
-            let nextID = direction.adjacentID(to: widgetRuntime.carouselSelection, in: instances)
+        guard let widgets, widgets.deck.cards.count > 1, let nextID = direction.adjacentID(in: widgets.deck)
         else { return }
         withAnimation(CrestMotion.spaceSwipe.unlessReducingMotion(reduceMotion)) {
-            widgetRuntime.selectCarouselInstance(nextID, visibleInstances: instances)
+            widgets.select(nextID)
         }
     }
 }

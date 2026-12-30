@@ -88,6 +88,9 @@ public sealed class UtilitySurface {
     /// The lists the Library button's menu opens on their own, in its order.
     internal static IReadOnlyList<UtilitySurface> Lists { get; } = [.. All.Where(surface => !surface.GathersLists)];
 
+    /// The Library and then its lists, in the order its picker offers them.
+    internal static IReadOnlyList<UtilitySurface> Views { get; } = [.. All.OrderBy(surface => surface.LibraryViewRank)];
+
     #endregion
 
     #region Variables
@@ -192,10 +195,14 @@ public sealed class UtilitySurface {
     #region Actions - Menus
 
     /// The row of the Library button's menu in `scope`'s Space that opens
-    /// this surface on its own, as the Mac's `BrowserSidebarLibraryButton`
-    /// offers it.
-    internal MenuRow LibraryMenuRow(MenuSpace scope) => new MenuActionRow(new MenuUtilitySurfaceTitle(this),
-        new SymbolMenuIcon(Symbol), new LibraryListMenuChoice(scope.WorkspaceId, scope.Space.Id, this));
+    /// this surface on its own, by its title.
+    internal MenuRow LibraryMenuRow(MenuSpace scope) => LibraryMenuRow(scope, new MenuUtilitySurfaceTitle(this));
+
+    /// The same row, called what the Library's picker calls this view.
+    internal MenuRow LibraryViewRow(MenuSpace scope) => LibraryMenuRow(scope, new MenuLibraryViewTitle(this));
+
+    private MenuActionRow LibraryMenuRow(MenuSpace scope, MenuTitle title) => new(title, new SymbolMenuIcon(Symbol),
+        new LibraryListMenuChoice(scope.WorkspaceId, scope.Space.Id, this));
 
     /// Asks the platform to open this surface on its own.
     internal void Present(CommandTurn turn) => turn.Request(new PresentUtility(this));

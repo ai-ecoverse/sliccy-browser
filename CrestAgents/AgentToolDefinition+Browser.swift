@@ -52,6 +52,20 @@ extension AgentToolDefinition {
             .boolean("accept", "Accept the dialog, or dismiss it.", required: true),
             .string("text", "What to enter in a prompt.", required: false),
         ], readOnly: false, destructive: false, idempotent: false, openWorld: false)
+    static let listCommands = Self(
+        name: "list_commands", title: "List commands",
+        description:
+            "Lists every Crest command you may run on a tab with run_command, such as pinning, saving, duplicating or archiving it: each with its name, title, whether the person is asked each time, and why it can't run now when it can't.",
+        arguments: [.string("tab", "The tab's id, from list_tabs or open_tab.")],
+        readOnly: true, destructive: false, idempotent: true, openWorld: false)
+    static let runCommand = Self(
+        name: "run_command", title: "Run a command",
+        description:
+            "Runs one of Crest's own commands on a tab, as the person's keys and menus run it, whether or not a window shows the tab. Some ask the person to agree first.",
+        arguments: [
+            .string("tab", "The tab's id, from list_tabs or open_tab."),
+            .string("command", "The command's name, from list_commands."),
+        ], readOnly: false, destructive: true, idempotent: false, openWorld: true)
     static let openWindow = Self(
         name: "open_window", title: "Open a window",
         description:

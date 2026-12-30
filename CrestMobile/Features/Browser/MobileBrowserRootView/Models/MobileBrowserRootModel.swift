@@ -25,6 +25,10 @@ final class MobileBrowserRootModel {
     /// The layout of a wide window.
     let windowLayout: MobileWindowLayoutModel
     let windowGeometry = MobileWindowGeometry()
+    /// Does what the core asks of the window.
+    let performer: MobileActionPerformer
+    /// What the core last said of the window's commands.
+    @ObservationIgnored let commandReadings = MobileCommandReadingsCache()
 
     var showsSettings: Bool {
         get { settings.showsSheet }
@@ -43,6 +47,8 @@ final class MobileBrowserRootModel {
     @ObservationIgnored var offeredUndo: (clearID: UUID, notice: BrowserNotice)?
     /// Whether the window already follows the clears it can take back.
     @ObservationIgnored private var followsClears = false
+    /// Whether the window already does what the core asks of it.
+    @ObservationIgnored var takesRequests = false
 
     // MARK: - Initializers
 
@@ -58,6 +64,7 @@ final class MobileBrowserRootModel {
         self.browser = browser
         sidebarInteraction = BrowserSidebarInteractionState.connected(to: browser)
         self.pages = pages
+        performer = MobileActionPerformer(browser: browser, pages: pages)
         self.navigation = navigation
         settings = MobileBrowserSettingsPresentation(
             browser: browser, pages: pages, navigation: navigation, spaceAccess: spaceAccess)
@@ -102,6 +109,14 @@ extension MobileBrowserRootModel {
     @discardableResult
     func prepareBrowser() async -> Bool {
         guard !hasPreparedBrowser else { return false }
+        // A scene the system readies in the background may end with the app at
+        // any moment, which is no fault of a page.
+        if !browser.isPrivateBrowsing, UIApplication.shared.applicationState != .background {
+            _ = try? browser.core.send(BeginReopeningPages(reopens: true))
+        }
+        defer { browser.reopenTabs() }
+        // The page waits for the content rules, and its address stands meanwhile.
+        if !selectedSpaceIsLocked, let url = browser.shownTab?.url { address = url }
         await pages.prepareContentBlocking()
         hasPreparedBrowser = true
         // Pages opened while the rules compiled were built without them.
@@ -118,7 +133,7 @@ extension MobileBrowserRootModel {
         if startupBehavior.opensNewTab {
             return showDefaultSpaceForNewTab()
         }
-        guard startupBehavior.activatesRestoredTab,
+        guard startupBehavior.activatesRestoredTab || browser.shownTab != nil,
             !navigation.defersPageActivation
         else { return false }
         synchronizeSelection()
@@ -163,6 +178,7 @@ extension MobileBrowserRootModel {
     /// Undo connects here rather than as the model is made, since SwiftUI
     /// makes models it never keeps.
     func sceneDidChange(to phase: ScenePhase) {
+        takeRequests()
         if !followsClears {
             followsClears = true
             browser.followClears(owner: self) { [weak self] offer in self?.offerUndo(offer) }
@@ -172,6 +188,7 @@ extension MobileBrowserRootModel {
         BrowserNoticeCenter.shared.register(pages.notices, windowID: browser.windowID) { [weak self] in
             self?.isSceneActive == true
         }
+        BrowserNoticeCenter.shared.windowDidShow()
     }
 }
 

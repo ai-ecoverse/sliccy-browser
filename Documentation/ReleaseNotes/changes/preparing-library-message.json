@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "preparing-library-message",
+      "category": "improved",
+      "message": "When an update has a large library to prepare, Crest now says so while it works instead of showing nothing.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

@@ -40,10 +40,10 @@ public sealed class DeviceStoreTests {
             Assert.Equal([new WindowClosed(window)], Own(app.Send(new CloseWindow(window))));
         }
 
-        var parts = StoredParts(directory.File);
+        var parts = StoredParts(directory);
         Assert.DoesNotContain("selectedTabID", Encoding.UTF8.GetString(parts["core"]), StringComparison.Ordinal);
-        using var connection = SqliteConnection.Open(directory.File, Sqlite.OpenReadOnly);
-        Assert.Equal(1, connection.ReadUserVersion());
+        using var connection = SqliteConnection.Open(directory.InLibrary(LibraryFile.Device), Sqlite.OpenReadOnly);
+        Assert.Equal(Library.Version, connection.ReadUserVersion());
 
         var (relaunched, persistent, _) = DeviceApp(directory);
         using var relaunchedDisposal = relaunched;
@@ -300,7 +300,7 @@ public sealed class DeviceStoreTests {
             // A workspace that closes takes its windows with it.
             app.Send(new CloseWorkspace(memoryWorkspace));
         }
-        using var connection = SqliteConnection.Open(directory.File, Sqlite.OpenReadOnly);
+        using var connection = SqliteConnection.Open(directory.InLibrary(LibraryFile.Device), Sqlite.OpenReadOnly);
         var stored = connection.ReadDevice(WindowButtonsRule.Leading).Windows.Select(record => record.Id).ToHashSet();
         Assert.Equal(Device.MaximumSavedWindows, stored.Count);
         Assert.Contains(windows[0], stored);
@@ -318,7 +318,7 @@ public sealed class DeviceStoreTests {
         var revision = app.Workspace(workspace).Revision;
 
         // Another writer holds the file, so the device store cannot write behind yet.
-        using var holder = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite);
+        using var holder = SqliteConnection.Open(directory.InLibrary(LibraryFile.Device), Sqlite.OpenReadWrite);
         holder.Execute("BEGIN IMMEDIATE");
         Assert.Equal(second, Shown(app.Send(new ShowSpace(window, second))).ShownSpaceId);
         Assert.Equal(revision, app.Workspace(workspace).Revision);
@@ -470,7 +470,7 @@ public sealed class DeviceStoreTests {
             var (app, _, _) = DeviceApp(directory);
             app.Dispose();
         }
-        using (var older = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite)) older.Execute("DROP TABLE device_said_notice");
+        using (var older = SqliteConnection.Open(directory.InLibrary(LibraryFile.Device), Sqlite.OpenReadWrite)) older.Execute("DROP TABLE device_said_notice");
         {
             var (app, _, _) = DeviceApp(directory);
             using var disposal = app;

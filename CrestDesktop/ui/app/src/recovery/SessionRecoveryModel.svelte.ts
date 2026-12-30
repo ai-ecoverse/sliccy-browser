@@ -25,6 +25,8 @@ export class SessionRecoveryModel {
     private static readonly textFormat = TextFormat.shared;
     private static readonly restoreTimeout = 30_000;
     private static readonly dates = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+    private static readonly megabyte = 1_000_000;
+    private static readonly space = new Intl.NumberFormat(undefined, { style: "unit", unit: "megabyte" });
 
     // #endregion
 
@@ -59,14 +61,20 @@ export class SessionRecoveryModel {
         return this.failure.shell;
     }
 
-    /** Whether a recovery checkpoint can be restored: one was found, and no newer Crest wrote the session. */
+    /** Whether a recovery checkpoint can be restored: one was found for a session this Crest could not read. */
     public get offersRestore(): boolean {
-        return !this.failure.requiresNewerApp && this.checkpoint !== null;
+        return this.checkpoint !== null;
     }
 
-    /** What the view says about recovering: a newer Crest wrote it, a checkpoint is available, or none is. */
+    /** What the view says about recovering: a newer Crest wrote it, the disk is full, a checkpoint is available, or none is. */
     public get recoveryNote(): string {
         if (this.failure.requiresNewerApp) return WindowChromeLabel.sessionFromNewerApp.text;
+        if (this.failure.neededSpace !== null)
+            return SessionRecoveryModel.textFormat.format(WindowChromeLabel.sessionNeedsSpace.text, [
+                SessionRecoveryModel.space.format(
+                    Math.ceil(Number(this.failure.neededSpace) / SessionRecoveryModel.megabyte),
+                ),
+            ]);
         if (!this.checkpoint) return WindowChromeLabel.noRecoveryCheckpoint.text;
         return SessionRecoveryModel.textFormat.format(WindowChromeLabel.recoveryCheckpointAvailable.text, [
             SessionRecoveryModel.dates.format(this.checkpoint),
@@ -81,7 +89,7 @@ export class SessionRecoveryModel {
     public constructor(failure: SessionStartupFailure, launch: SessionLaunch) {
         this.failure = failure;
         this.launch = launch;
-        if (!failure.requiresNewerApp) void this.readCheckpoint();
+        if (!failure.requiresNewerApp && failure.neededSpace === null) void this.readCheckpoint();
     }
 
     // #endregion

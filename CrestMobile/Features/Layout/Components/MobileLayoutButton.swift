@@ -13,7 +13,7 @@ struct MobileLayoutButton: View {
     let form: MobileLayoutPieceForm
     let context: MobileLayoutPieceContext
 
-    @Environment(\.mobileBrowserCommandContext) private var commands
+    @Environment(\.mobileCommands) private var commands
     /// Where the button lies in the window, which the share sheet points at.
     @State private var frame: CGRect?
 
@@ -54,7 +54,7 @@ struct MobileLayoutButton: View {
                 label(action)
             }
             .modifier(MobileLayoutButtonLook(form: form))
-            .commandHelp(command, titled: String(localized: action.title))
+            .commandHelp(command, titled: action.title)
             .contextMenu { if !context.isArranging { MobileLayoutMenuEnding(context: context) } }
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: .global)
@@ -66,7 +66,7 @@ struct MobileLayoutButton: View {
 
     private func label(_ action: MobileLayoutAction) -> some View {
         Label {
-            Text(action.title)
+            Text(verbatim: action.title)
         } icon: {
             // Only a button that is on takes a color of its own: any style set
             // here would stand over the one that dims a button out of use.

@@ -3,9 +3,9 @@ import SwiftUI
 struct BrowserSoftwareUpdateSidebarWidget: View {
     // MARK: - Variables
 
-    let instance: BrowserSidebarWidgetInstance
-    let update: BrowserSoftwareUpdateWidgetSnapshot
-    let perform: (BrowserSidebarWidgetAction, BrowserSidebarWidgetID) -> Void
+    let card: SidebarWidgetCard
+    let update: SoftwareUpdateWidgetCard
+    let source: BrowserSidebarWidgetSource
 
     @Environment(\.browserSoftwareUpdateReleasePage) private var openReleasePage
 
@@ -22,18 +22,7 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Crest software update")
-    }
-
-    private var canHide: Bool {
-        instance.availableActions.contains(.hideSoftwareUpdate)
-    }
-
-    /// The card's own buttons, in the order their actions stand, without the
-    /// corner control that hides it.
-    private var buttonActions: [BrowserSidebarWidgetAction] {
-        instance.availableActions.filter { $0.cardButton != nil }
-            .sorted { ($0.cardButton?.priority ?? 0) < ($1.cardButton?.priority ?? 0) }
+        .accessibilityLabel(Text(card.kind.cardLabel))
     }
 
     // MARK: - Actions - Layout
@@ -45,13 +34,17 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
 
             VStack(alignment: .leading, spacing: CrestSpacing.extraExtraSmall) {
                 titleLines
-                if let version = update.version, let openReleasePage {
-                    Button("What's New") { openReleasePage(version: version) }
-                        .buttonStyle(.plain)
-                        .font(CrestTypography.metadata.weight(.medium))
-                        .foregroundStyle(CrestBrandTheme.accent)
-                        .accessibilityLabel("Open the update's release notes")
-                        .help("Open the update's release notes")
+                if let notes = update.releaseNotes, let version = update.version, let openReleasePage {
+                    Button {
+                        openReleasePage(version: version)
+                    } label: {
+                        Text(notes.title)
+                    }
+                    .buttonStyle(.plain)
+                    .font(CrestTypography.metadata.weight(.medium))
+                    .foregroundStyle(CrestBrandTheme.accent)
+                    .accessibilityLabel(Text(notes.accessibilityLabel))
+                    .help(Text(notes.help))
                 }
             }
             .layoutPriority(1)
@@ -64,9 +57,9 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
     private var titleLines: some View {
         VStack(alignment: .leading, spacing: CrestSpacing.extraExtraSmall) {
             HStack(spacing: CrestSpacing.extraSmall) {
-                headerTitle
+                Text(verbatim: update.title)
                     .font(.subheadline.weight(.semibold))
-                if update.isFixture {
+                if update.isTest {
                     Text("TEST")
                         .font(CrestTypography.badge)
                         .padding(.horizontal, CrestSpacing.extraSmall)
@@ -83,7 +76,7 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
             }
             .lineLimit(1)
 
-            if let versionLine {
+            if let versionLine = update.versionLine {
                 Text(verbatim: versionLine)
                     .font(CrestTypography.metadata)
                     .foregroundStyle(.secondary)
@@ -93,47 +86,47 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(
             .trailing,
-            canHide ? BrowserSidebarWidgetDeckStyle.quietControlDiameter + CrestSpacing.extraSmall : 0
+            card.corner != nil ? BrowserSidebarWidgetDeckStyle.quietControlDiameter + CrestSpacing.extraSmall : 0
         )
-        .modifier(BrowserSidebarWidgetLookChevronClearance(hasHide: canHide))
+        .modifier(BrowserSidebarWidgetLookChevronClearance(hasHide: card.corner != nil))
     }
 
     @ViewBuilder
     private var hideButton: some View {
-        if canHide {
+        if let corner = card.corner {
             Button {
-                perform(.hideSoftwareUpdate, instance.id)
+                source.perform(corner, on: card)
             } label: {
-                Image(systemName: "xmark")
+                Image(systemName: corner.symbol)
             }
             .buttonStyle(BrowserSidebarWidgetQuietControlStyle(alignment: .topTrailing))
-            .accessibilityLabel("Hide Update")
-            .help("Hide until you check for updates")
+            .accessibilityLabel(Text(corner.accessibilityLabel))
+            .help(Text(corner.help))
         }
     }
 
     @ViewBuilder
     private var progressZone: some View {
-        if let progress = update.progress, update.phase.isTransferring {
+        if let progress = update.progress {
             ProgressView(value: progress)
                 .progressViewStyle(.linear)
                 .tint(CrestBrandTheme.accent)
-                .accessibilityLabel(Text(statusLabel))
-        } else if update.phase.isWorking {
+                .accessibilityLabel(Text(verbatim: update.status))
+        } else if update.isWorking {
             HStack(spacing: CrestSpacing.small) {
                 ProgressView()
                     .controlSize(.small)
-                Text(statusLabel)
+                Text(verbatim: update.status)
                     .font(CrestTypography.metadata)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel(Text(statusLabel))
+            .accessibilityLabel(Text(verbatim: update.status))
         }
 
-        if let message = update.message, update.phase.showsMessage {
-            Text(verbatim: String(localized: message))
+        if let message = update.message {
+            Text(verbatim: message)
                 .font(CrestTypography.metadata)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
@@ -145,7 +138,7 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
     /// where a name would break.
     @ViewBuilder
     private var actions: some View {
-        if !buttonActions.isEmpty {
+        if !update.actions.isEmpty {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: CrestSpacing.small) {
                     actionButtons(alike: true)
@@ -162,81 +155,53 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
     /// where they stand `alike`.
     @ViewBuilder
     private func actionButtons(alike: Bool) -> some View {
-        let primary = buttonActions.first { $0.cardButton?.isProminent == true }
-        ForEach(buttonActions, id: \.self) { action in
-            if let button = action.cardButton {
-                actionButton(action, button, alike: alike, style: action == primary ? .crestPrimary : .crestSecondary)
-            }
+        let primary = update.actions.first(where: \.isProminent)
+        ForEach(update.actions, id: \.self) { action in
+            actionButton(action, alike: alike, style: action == primary ? .crestPrimary : .crestSecondary)
         }
         // The design system's buttons at the card's compact size.
         .controlSize(.small)
     }
 
-    /// The card's button for `action`, as `button` shows it: a link to the
-    /// update's release page, or a button that performs it.
+    /// The card's button for `action`: a link to the update's release page, or
+    /// a button that performs it.
     @ViewBuilder
     private func actionButton(
-        _ action: BrowserSidebarWidgetAction,
-        _ button: BrowserSidebarWidgetAction.CardButton,
+        _ action: SidebarWidgetAction,
         alike: Bool,
         style: CrestButtonStyle
     ) -> some View {
         let label = ZStack {
             if alike {
-                ForEach(buttonActions, id: \.self) { other in
-                    if let other = other.cardButton { buttonLabel(other).hidden() }
-                }
+                ForEach(update.actions, id: \.self) { buttonLabel($0).hidden() }
             }
-            buttonLabel(button)
+            buttonLabel(action)
         }
         .frame(maxWidth: .infinity)
-        if button.opensReleasePage {
-            if let informationURL = update.informationURL {
-                Link(destination: informationURL) { label }
-                    .buttonStyle(style)
-            }
+        if action == .viewRelease, let page = update.informationURL.flatMap(URL.init(string:)) {
+            Link(destination: page) { label }
+                .buttonStyle(style)
         } else {
             Button {
-                perform(action, instance.id)
+                source.perform(action, on: card)
             } label: {
                 label
             }
             .buttonStyle(style)
-            .accessibilityLabel(Text(button.accessibilityLabel ?? button.title))
-            .help(Text(button.accessibilityLabel ?? button.title))
+            .accessibilityLabel(Text(action.accessibilityLabel))
+            .help(Text(action.help))
         }
     }
 
-    private func buttonLabel(_ button: BrowserSidebarWidgetAction.CardButton) -> some View {
+    private func buttonLabel(_ action: SidebarWidgetAction) -> some View {
         Label {
-            Text(button.title)
+            Text(action.title)
         } icon: {
-            Image(systemName: button.symbol)
+            Image(systemName: action.symbol)
         }
         .labelStyle(.titleAndIcon)
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var headerTitle: Text {
-        update.phase.isTitledByUpdate ? Text(verbatim: update.title) : Text(update.phase.title)
-    }
-
-    private var versionLine: String? {
-        switch (update.version, update.build) {
-        case (let version?, let build?) where version != build:
-            "Version \(version) · Build \(build)"
-        case (let version?, _):
-            "Version \(version)"
-        case (_, let build?):
-            "Build \(build)"
-        default:
-            nil
-        }
-    }
-
-    private var statusLabel: LocalizedStringResource {
-        (update.isInformationOnly ? update.phase.informationOnlyStatusLabel : nil) ?? update.phase.statusLabel
     }
 }
 

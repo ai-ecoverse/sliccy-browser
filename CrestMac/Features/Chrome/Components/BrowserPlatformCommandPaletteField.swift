@@ -89,6 +89,12 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
             takeKeyboardIfNeeded()
         }
 
+        /// Whether a field that may have the keyboard is being typed in.
+        static func holdsKeyboard(in window: NSWindow?) -> Bool {
+            let editor = window?.firstResponder as? NSTextView
+            return (editor?.delegate as? Field)?.wantsKeyboard == true
+        }
+
         private func takeKeyboardIfNeeded() {
             guard wantsKeyboard, let window else { return }
             if currentEditor() == nil || window.firstResponder !== currentEditor() {
@@ -248,6 +254,15 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
 
         func replaceText(_ text: String) {
             guard let field else { return }
+            if let editor = field.currentEditor() as? NSTextView {
+                let fullRange = NSRange(location: 0, length: editor.string.utf16.count)
+                editor.breakUndoCoalescing()
+                editor.insertText(text, replacementRange: fullRange)
+                editor.breakUndoCoalescing()
+                editor.setSelectedRange(NSRange(location: text.utf16.count, length: 0))
+                editingChanged()
+                return
+            }
             field.stringValue = text
             field.window?.makeFirstResponder(field)
             if let editor = field.currentEditor() as? NSTextView {
@@ -279,8 +294,11 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
                 model.pressBacktab()
                 refreshSuffix()
                 return true
-            case #selector(NSResponder.moveRight(_:)), #selector(NSResponder.moveToEndOfLine(_:)),
-                #selector(NSResponder.moveToEndOfDocument(_:)):
+            case #selector(NSResponder.moveRight(_:)):
+                let handled = model.acceptURLCompletion() || model.fillSelectedRowAddress()
+                if handled { refreshSuffix() }
+                return handled
+            case #selector(NSResponder.moveToEndOfLine(_:)), #selector(NSResponder.moveToEndOfDocument(_:)):
                 return model.acceptURLCompletion()
             case #selector(NSResponder.deleteBackward(_:)), #selector(NSResponder.deleteForward(_:)):
                 if shifted, model.forgetSelectedRow() { return true }

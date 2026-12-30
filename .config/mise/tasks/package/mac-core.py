@@ -7,6 +7,7 @@ architecture, combined into one library that holds them all. A release, the
 local install and the review targets run this; the Xcode build's core phase
 publishes only the architectures its build asks for."""
 import argparse
+import os
 from pathlib import Path
 import platform
 import shutil
@@ -25,7 +26,8 @@ def main():
     args = parser.parse_args()
     if platform.system() != "Darwin":
         sys.exit("package:mac-core needs macOS.")
-    dotnet = shutil.which("dotnet")
+    # A shell can put its own dotnet ahead of the pinned one; mise names the pinned one here.
+    dotnet = shutil.which("dotnet", path=os.environ.get("DOTNET_ROOT")) or shutil.which("dotnet")
     if dotnet is None:
         sys.exit("Install the SDK global.json pins: run `mise install`")
     library = publish(dotnet, args.output.resolve(), tuple(args.architectures))

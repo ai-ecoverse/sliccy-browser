@@ -119,6 +119,7 @@ export class DesignStylesheet {
         const line = DesignBrandTheme.line;
         const light = DesignColor.channels(DesignBrandTheme.surface.light);
         const dark = DesignColor.channels(DesignBrandTheme.surface.dark);
+        result["--crest-brand-surface"] = `light-dark(rgb(${light}), rgb(${dark}))`;
         result["--crest-line-light"] = `rgb(${DesignColor.channels(line.light)} / ${line.lightAlpha})`;
         result["--crest-line-dark"] = `rgb(${DesignColor.channels(line.dark)} / ${line.darkAlpha})`;
         result["--crest-line"] = "light-dark(var(--crest-line-light), var(--crest-line-dark))";

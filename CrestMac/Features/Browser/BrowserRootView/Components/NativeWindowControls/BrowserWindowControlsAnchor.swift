@@ -30,6 +30,9 @@ final class BrowserWindowControlsAnchor {
     /// Whether the card is tucked away off the window, as a bar that hides
     /// is, so the buttons hide until it shows again.
     private(set) var isTucked = false
+    /// How far above its place the card stands, as the window's top bar does
+    /// on its way out or back.
+    private(set) var rise: CGFloat = 0
 
     /// The card's top edge, from its left end to its right, in its window's
     /// coordinates. The buttons ride at whichever end AppKit puts them at
@@ -51,6 +54,15 @@ final class BrowserWindowControlsAnchor {
     /// buttons with it, or brings it back.
     func tuck(_ tucked: Bool) {
         guard tucked != isTucked else { return }
+        isTucked = tucked
+        markerMoved()
+    }
+
+    /// Stands the card that carries the buttons `rise` above its place, the
+    /// buttons with it, or tucks it away once none of it shows.
+    func raise(by rise: CGFloat, tucked: Bool) {
+        guard rise != self.rise || tucked != isTucked else { return }
+        self.rise = rise
         isTucked = tucked
         markerMoved()
     }

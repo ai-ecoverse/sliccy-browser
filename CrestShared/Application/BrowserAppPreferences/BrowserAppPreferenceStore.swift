@@ -48,6 +48,10 @@ final class BrowserAppPreferenceStore {
 
     var redocksVideoOnFocus: Bool { preferences.redocksVideoOnFocus }
 
+    /// Whether closing the Picture in Picture window pauses the video instead
+    /// of leaving it playing in its tab.
+    var pausesVideoOnPictureInPictureClose: Bool { preferences.pausesVideoOnPictureInPictureClose }
+
     var returnsToSavedURLOnFaviconClick: Bool { preferences.savedTabFaviconReturnsToSavedURL }
 
     /// Whether a saved tab stays as it is once its page is unloaded. Off,

@@ -116,7 +116,14 @@ export class SidebarMenus {
         const context = this.presenter.commandContext;
         this.presenter.openBelow(
             anchor,
-            SpaceHeaderMenu({ workspaceId, spaceId, context, tidyIsReady: false, canTidy: false }),
+            SpaceHeaderMenu({
+                workspaceId,
+                spaceId,
+                context,
+                tidyIsReady: false,
+                canTidy: false,
+                surface: null,
+            }),
         );
     }
 
@@ -131,7 +138,7 @@ export class SidebarMenus {
         if (event.target !== event.currentTarget) return;
         const { workspaceId } = this.session;
         const context = this.presenter.commandContext;
-        this.presenter.openAt(event, SidebarBackgroundMenu({ workspaceId, spaceId, context }));
+        this.presenter.openAt(event, SidebarBackgroundMenu({ workspaceId, spaceId, context, surface: null }));
     }
 
     /**

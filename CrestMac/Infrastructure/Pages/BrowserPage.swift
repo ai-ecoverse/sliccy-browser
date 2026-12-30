@@ -307,8 +307,16 @@ final class BrowserPage: NSObject {
     // Session-only presentation state belongs to the live page, including in splits.
     private var developerToolbarVisibilityOverride: Bool?
     var developerViewport: BrowserDeveloperViewport? {
-        didSet { enginePage.zoom(to: renderedPageZoom) }
+        didSet {
+            enginePage.zoom(to: renderedPageZoom)
+            choosesCustomViewport = developerViewport?.isCustom == true
+        }
     }
+    /// Whether Custom is the chosen viewport, which shows no size of its own
+    /// until the person applies one.
+    private(set) var choosesCustomViewport = false
+    /// Whether the fields of a custom viewport's size are open.
+    var isCustomViewportEditorPresented = false
 
     var renderedPageZoom: CGFloat { developerViewport == nil ? pageZoom : 1 }
 
@@ -707,6 +715,17 @@ final class BrowserPage: NSObject {
         if !visible { developerViewport = nil }
     }
 
+    /// Previews the page at the size `preset` names, at its own for one that
+    /// names none, or opens the fields of one the person sizes.
+    func showViewport(_ preset: DeveloperViewportPreset) {
+        if preset.editsSize {
+            choosesCustomViewport = true
+            isCustomViewportEditorPresented = true
+        } else {
+            developerViewport = BrowserDeveloperViewport(preset)
+        }
+    }
+
     func presentFind() {
         findSession.present(hasLoadedPage: live.url != nil)
     }
@@ -797,11 +816,13 @@ final class BrowserPage: NSObject {
         }
     }
 
-    func savePortraitCapture() {
+    /// Pictures the page `width` points wide in a frame of its own and asks
+    /// where to save it.
+    func savePortraitCapture(width: Double) {
         Task { [weak self] in
             guard let self, let window = nativeView.window else { return }
             do {
-                let snapshot = try await fullPageSnapshot(snapshotWidth: 720)
+                let snapshot = try await fullPageSnapshot(snapshotWidth: width)
                 let portrait = Self.portraitImage(from: snapshot)
                 guard let data = Self.pngData(from: portrait) else {
                     throw BrowserDeveloperCaptureError.encodingFailed
@@ -1403,7 +1424,8 @@ final class BrowserPage: NSObject {
     // MARK: - Actions - Title and favicon
 
     func refreshFavicon() {
-        guard navigationContext?.iconMode.followsPage == true, pageEngine.currentURL != nil else { return }
+        // A page without a tab, such as a Peek's, always wears its site's icon.
+        guard navigationContext?.iconMode.followsPage != false, pageEngine.currentURL != nil else { return }
         if let faviconSession {
             faviconSession.refresh()
         } else {

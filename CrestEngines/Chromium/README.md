@@ -665,8 +665,8 @@ does not validate those host integrations. Keep the Help Center's Safe Browsing,
 Web Push and protected video limits accurate when publishing.
 
 Desktop releases check for the engine matching their selected commit.
-If missing, `Ensure Chromium engine` builds it on the registered Apple Silicon
-Mac. `Maintain Chromium fork` can also build engines and upstream update PRs.
+If missing, `Ensure Chromium engine` builds it on hosted macOS runners.
+`Maintain Chromium fork` builds engines and upstream update PRs there too.
 App signing jobs download the published engine and build Crest's UI.
 `.config/mise/lib/chromium_engine.py` names it by a key over every engine
 input: the source lock, the host patch and its input hashes, the overlay, the
@@ -691,7 +691,7 @@ uploads succeed. Published artifacts are never overwritten.
 
 A scheduled upstream update leaves its engine in the draft `chromium-engine-candidate-<key>` beside its draft pull request. Merging that pull request publishes the candidate: `publish:engine --promote` runs on the push to main in `Ensure Chromium engine`, and again before a release looks for its engine. It publishes only a candidate whose commit is on main and whose archive, checksum and provenance match the merged key, renaming the draft to `chromium-engine-<key>` without rebuilding it. Testing the candidate before the merge stays the maintainer's step.
 
-`Build Chromium engine on hosted runners` builds the same universal engine on hosted macOS runners, without the registered Mac: Blacksmith's 12-core runners by default, whose minutes Blacksmith sponsors, or GitHub's standard three-core ones. A job compiles for at most five hours, so `engine:hosted` splits the build into a chain: one job prepares the source, installs the host and configures both architectures; each architecture compiles on its own runners at the same time, every job stopping Ninja before its limit and handing its packed output to the next; the last job merges the universal engine, smoke-tests it, and checks it with `publish:engine`. The archives keep every timestamp, and the macOS SDK is copied into the workspace once and travels with the source, so a job on another runner image carries on instead of recompiling. Run it by hand; it uploads nothing unless asked to leave a draft candidate, which merging its commit publishes as the engine.
+`Build Chromium engine on hosted runners` builds the same universal engine on hosted macOS runners: Blacksmith's 12-core runners by default, whose minutes Blacksmith sponsors, or GitHub's standard three-core ones. A job compiles for at most five hours, so `engine:hosted` splits the build into a chain: one job prepares the source, installs the host and configures both architectures; each architecture compiles on its own runners at the same time, every job stopping Ninja before its limit and handing its packed output to the next; the last job merges the universal engine, smoke-tests it, and checks it with `publish:engine`. The archives keep every timestamp, and the macOS SDK is copied into the workspace once and travels with the source, so a job on another runner image carries on instead of recompiling. `Ensure Chromium engine` and `Maintain Chromium fork` call it. Run by hand, it uploads nothing unless asked to leave a draft candidate, which merging its commit publishes as the engine.
 
 The Windows engine has its own key, over the shared inputs, `Hosts/win-x64.json`
 and the layers it names (`Layers/Desktop` and `Layers/Windows`), so a change

@@ -35,7 +35,7 @@ struct MobilePageActionsMenu: View {
     /// Where the menu's control sits in the window.
     @State private var frame: CGRect?
     @State private var showsSiteControls = false
-    @Environment(\.mobileBrowserCommandContext) private var commands
+    @Environment(\.mobileCommands) private var commands
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     var body: some View {

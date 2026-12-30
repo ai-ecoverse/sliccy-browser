@@ -38,7 +38,7 @@ struct BrowserUtilityGridTile: View {
             .accessibilityLabel("Restore \(archived.tab.shownTitle)")
             .accessibilityValue(visit == nil ? Text("") : Text(BrowserUtilitySurface.history.title))
             .accessibilityIdentifier(BrowserTabAccessibilityID.archivedRow(archived.tab.id))
-            .modifier(BrowserArchiveRestoreMenu(item: item, assignment: assignment, actions: actions))
+            .modifier(BrowserLibraryRowMenu(item: item))
 
         case .history(let entry):
             Button {
@@ -60,11 +60,11 @@ struct BrowserUtilityGridTile: View {
             .buttonStyle(Self.tileStyle)
             .accessibilityLabel("Open \(entry.title)")
             .accessibilityIdentifier(BrowserUtilityAccessibilityID.historyRow(entry.id))
-            .modifier(BrowserArchiveRestoreMenu(item: item, assignment: assignment, actions: actions))
+            .modifier(BrowserLibraryRowMenu(item: item))
 
         case .download(let row):
             BrowserUtilityDownloadTile(row: row, assignment: assignment, actions: actions)
-                .modifier(BrowserArchiveRestoreMenu(item: item, assignment: assignment, actions: actions))
+                .modifier(BrowserLibraryRowMenu(item: item))
         }
     }
 

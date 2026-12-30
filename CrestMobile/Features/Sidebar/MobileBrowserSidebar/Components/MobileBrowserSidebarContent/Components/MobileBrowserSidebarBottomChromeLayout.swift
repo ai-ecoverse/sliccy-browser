@@ -31,14 +31,7 @@ struct MobileBrowserSidebarBottomChromeLayout<Content: View>: View {
                                     .isPrivateBrowsing
                             )
                         {
-                            BrowserSidebarWidgetHost(
-                                capabilities: [
-                                    .persistentSidebar,
-                                    .mediaSessions,
-                                ],
-                                activateMediaSession: activateMediaSession,
-                                ownerFaviconData: ownerFaviconData
-                            )
+                            BrowserSidebarWidgetHost(showTab: activateMediaSession, faviconData: ownerFaviconData)
                         }
 
                         MobileBrowserSidebarBottomChrome(

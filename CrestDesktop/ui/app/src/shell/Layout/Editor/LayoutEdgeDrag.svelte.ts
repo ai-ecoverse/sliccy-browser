@@ -12,7 +12,6 @@ import {
 
 import { LiftDistance } from "../../../core/LiftDistance";
 import { PointerDrag, type PointerDragSource, type PointerPlace } from "../../../core/PointerDrag.svelte";
-import { SidebarLayout } from "../../SidebarLayout";
 import type { LayoutEditorSession } from "./LayoutEditorSession.svelte";
 
 /**
@@ -136,7 +135,7 @@ export class LayoutEdgeDrag implements PointerDragSource {
         if (!edge || !editor.element) return null;
         this.start = start;
         this.opens = !this.isOpen(edge);
-        this.from = this.opens ? LayoutEdgeDrag.gripDepth : this.depth(edge);
+        this.from = this.opens ? this.openingDepth(edge) : this.depth(edge);
         this.reach = this.from;
         this.stops = [];
         this.edge = edge;
@@ -223,22 +222,18 @@ export class LayoutEdgeDrag implements PointerDragSource {
 
     // #region Actions - Measuring
 
-    /** Where `edge` may settle: a wide sidebar as wide as a window lets it be, any other side as wide as the core does. */
+    /** Where `edge` may settle. */
     private measured(edge: LayoutEdge): Promise<LayoutEdgeStops> {
         const { editor } = this;
         const { shown } = editor;
         if (!shown) return Promise.resolve({ stops: [], refused: null, keepers: [] });
-        const { minimum, maximum } = SidebarLayout.widths;
-        const isSidebar = edge === editor.sidebar;
-        return editor.session.core.query(
-            MeasureEdgeStops({
-                layout: shown,
-                edge,
-                facts: editor.facts.edit,
-                least: isSidebar ? minimum : LayoutEdge.wideMinimumWidth,
-                most: isSidebar ? maximum : LayoutEdge.wideMaximumWidth,
-            }),
-        );
+        return editor.session.core.query(MeasureEdgeStops({ layout: shown, edge, facts: editor.facts.edit }));
+    }
+
+    /** How deep a pull on a closed `edge` starts: at the title bar's own edge where one stands there, or at the opening grip. */
+    private openingDepth(edge: LayoutEdge): number {
+        const titleBar = this.editor.regions.find((region) => region.edge === edge);
+        return titleBar?.frame.height ?? LayoutEdgeDrag.gripDepth;
     }
 
     private depth(edge: LayoutEdge): number {

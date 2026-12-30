@@ -6,22 +6,20 @@ import SwiftUI
 ///
 /// A badge counts downloads nobody has looked at, ringed while any runs, and
 /// stays up with a download's arrow while one runs that has been seen. The
-/// button bounces as a download lands. Held, it lists
-/// the Library's views in its picker's order and opens the one chosen, as a
-/// bar's back button lists history: a menu with a primary action, since a
-/// bar item would turn a context menu into the menu a tap opens. All leads
+/// button bounces as a download lands. Held, it lists the Library's views, as
+/// the core lays them out for the device, the way a bar's back button lists
+/// history: a menu with a primary action, since a bar item would turn a context menu into the menu a tap opens. All leads
 /// the list, so a bar that folds the button into its overflow menu, where
 /// only the list is left, still opens the Library on everything.
 struct MobileSpaceLibraryButton: View {
     // MARK: - Variables
 
+    let browser: BrowserStore
     let isOpen: Bool
     let downloads: [DownloadState]
     let newDownloads: [DownloadState]
     let badgeColor: Color
     let toggle: () -> Void
-    /// Opens the Library on one of its views.
-    let open: (BrowserUtilitySurface) -> Void
     /// Reports where the button lies, so a finished download flies to it.
     let recordFrame: (CGRect) -> Void
     /// The rows the menu ends with where the button is a piece of the window's
@@ -33,10 +31,8 @@ struct MobileSpaceLibraryButton: View {
     var body: some View {
         Menu {
             Group {
-                ForEach(BrowserUtilitySurface.libraryViews) { view in
-                    Button(String(localized: view.libraryViewTitle), systemImage: view.systemImage) {
-                        open(view)
-                    }
+                if let space = browser.shownSpace {
+                    BrowserLibraryMenuRows(browser: browser, assignment: BrowserSpaceRuntimeAssignment(space: space))
                 }
                 if let ending { ending } else { MobileWindowCustomizeMenuRow() }
             }
@@ -90,9 +86,9 @@ struct MobileSpaceLibraryButton: View {
             ForEach(states.indices, id: \.self) { index in
                 let state = states[index]
                 MobileSpaceLibraryButton(
-                    isOpen: isOpen, downloads: state.downloads, newDownloads: state.new,
+                    browser: .preview(), isOpen: isOpen, downloads: state.downloads, newDownloads: state.new,
                     badgeColor: state.downloads.badgeTint(otherwise: SpaceBranding.fallbackColor.color),
-                    toggle: { isOpen.toggle() }, open: { _ in }, recordFrame: { _ in }
+                    toggle: { isOpen.toggle() }, recordFrame: { _ in }
                 )
             }
         }

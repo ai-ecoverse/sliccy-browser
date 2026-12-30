@@ -15,10 +15,50 @@ struct CoreMenuRows: View {
 
     var body: some View {
         // Rows have no identity of their own: an answer is drawn whole, in the core's order.
+        ForEach(Array(CoreMenuSection.sections(of: rows).enumerated()), id: \.offset) { _, section in
+            if let title = section.title {
+                Section(title) { controls(section.rows) }
+            } else {
+                controls(section.rows)
+            }
+        }
+        .crestMenuActionLabelStyle()
+    }
+
+    private func controls(_ rows: [MenuRow]) -> some View {
         ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
             CoreMenuRowControl(row: row, space: space, choose: choose)
         }
-        .crestMenuActionLabelStyle()
+    }
+}
+
+/// A run of a menu's rows: those under one heading, or those before the first.
+/// A native menu puts its own divider on both sides of a section with a
+/// heading, so the ones the core lays there are left out.
+private struct CoreMenuSection {
+    // MARK: - Variables
+
+    var title: String?
+    var rows: [MenuRow] = []
+
+    // MARK: - Static Actions
+
+    static func sections(of rows: [MenuRow]) -> [CoreMenuSection] {
+        var sections = [CoreMenuSection()]
+        for row in rows {
+            switch row {
+            case .menuSectionHeaderRow(let header):
+                if case .menuSeparatorRow = sections[sections.count - 1].rows.last {
+                    sections[sections.count - 1].rows.removeLast()
+                }
+                sections.append(CoreMenuSection(title: header.title))
+            case .menuSeparatorRow where sections[sections.count - 1].title != nil:
+                sections.append(CoreMenuSection())
+            default:
+                sections[sections.count - 1].rows.append(row)
+            }
+        }
+        return sections.filter { $0.title != nil || !$0.rows.isEmpty }
     }
 }
 

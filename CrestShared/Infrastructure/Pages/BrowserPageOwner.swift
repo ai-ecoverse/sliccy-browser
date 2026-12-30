@@ -40,6 +40,9 @@ protocol BrowserPageOwner: AnyObject, BrowserTabCopying, BrowserSpaceDataDeletin
     func prepareRelock(of space: SpaceModel)
     /// Releases platform-owned caches under memory pressure.
     func relievePlatformMemoryPressure(_ level: MemoryPressureLevel)
+    /// Loads the page of `tab` in `space` in the background, without
+    /// presenting it, unless it has one.
+    func loadPage(for tab: TabStateModel, in space: SpaceModel)
     /// Whether another window still presents the same resident page.
     func isPresentedElsewhere(_ tabID: UUID) -> Bool
     /// Takes away the window's Peeks over the tab in its unloading Space.
@@ -62,6 +65,13 @@ protocol BrowserPageOwner: AnyObject, BrowserTabCopying, BrowserSpaceDataDeletin
     /// Hosts `opened`, a page the core opened itself for `tab` in `space`, as
     /// the tab's resident page, and brings the tab forward when `shows`.
     func hostAdoptedPage(_ opened: Engines.OpenedPage, as tab: BrowserPageTab, in space: SpaceModel, shows: Bool)
+
+    /// The Peek the tab `assignment` names shows on its icon in this window.
+    func tabPeek(matching assignment: BrowserTabRuntimeAssignment) -> BrowserTabPeek?
+}
+
+extension BrowserPageOwner {
+    func tabPeek(matching assignment: BrowserTabRuntimeAssignment) -> BrowserTabPeek? { nil }
 }
 
 // MARK: - Types
@@ -90,17 +100,27 @@ extension BrowserPageOwner {
     /// window asked while it is open, keeping what brings it back unless the
     /// tab returned to its saved address, which drops what it kept. Then lets
     /// go of the open tabs' pages the core unloads for the window, whose cards
-    /// stay.
+    /// stay, and loads those it loads again after a launch.
     func followPutAwayPages() {
         browser.core.follow(TabPagePutAway.self, owner: self) { [weak self] in self?.pagePutAway($0) }
         browser.core.follow(PlatformActionRequested.self, owner: self) { [weak self] requested in
-            guard let self, let windowID = requested.windowID, browser.isOpen(as: windowID),
-                case .unloadHostTabs(let unloading) = requested.action,
-                let space = browser.spaceModel(unloading.spaceID)
-            else { return }
-            let assignment = BrowserSpaceRuntimeAssignment(space: space)
-            for tabID in unloading.tabIDs { unloadPage(for: tabID, matching: assignment) }
+            guard let self, let windowID = requested.windowID, browser.isOpen(as: windowID) else { return }
+            if case .unloadHostTabs(let unloading) = requested.action { unloadTabs(unloading) }
+            if case .loadHostTab(let loading) = requested.action { loadTab(loading) }
         }
+    }
+
+    private func unloadTabs(_ unloading: UnloadHostTabs) {
+        guard let space = browser.spaceModel(unloading.spaceID) else { return }
+        let assignment = BrowserSpaceRuntimeAssignment(space: space)
+        for tabID in unloading.tabIDs { unloadPage(for: tabID, matching: assignment) }
+    }
+
+    private func loadTab(_ loading: LoadHostTab) {
+        guard let space = browser.spaceModel(loading.spaceID), let tab = space.shownTab(loading.tabID),
+            host.page(for: tab.id) == nil
+        else { return }
+        loadPage(for: tab, in: space)
     }
 
     private func pagePutAway(_ putAway: TabPagePutAway) {
@@ -195,6 +215,7 @@ extension BrowserPageOwner {
     /// workspace, reloading presented pages only when their Space's
     /// protection level changes.
     func reconcileContentBlocking() async {
+        contentBlocking.take(browser.core.state)
         let update = await contentBlocking.reconcile(
             in: browser.workspaceModel, policy: browser.core.state.contentBlockingPolicy)
         let presented = presentedTabIDsAcrossWindows
@@ -366,21 +387,9 @@ extension BrowserPageOwner {
 extension BrowserPageOwner {
     var canGoBack: Bool { activePage?.live.canGoBack == true }
     var canGoForward: Bool { activePage?.live.canGoForward == true }
-    var backHistory: [BrowserNavigationHistoryItem] { activePage?.backHistory ?? [] }
-    var forwardHistory: [BrowserNavigationHistoryItem] { activePage?.forwardHistory ?? [] }
 
     var pageZoomLabel: String {
         (activePage?.pageZoom ?? 1).pageZoomPercentage
-    }
-
-    func goBack() { activePage?.goBack() }
-    func goForward() { activePage?.goForward() }
-    func goBack(to item: BrowserNavigationHistoryItem) { activePage?.goToHistory(item) }
-    func goForward(to item: BrowserNavigationHistoryItem) { activePage?.goToHistory(item) }
-
-    @discardableResult
-    func copyPageLinkAsMarkdown() -> Bool {
-        activePage?.copyPageLinkAsMarkdown() == true
     }
 
     /// Gives every page the host keeps the new default zoom.

@@ -203,6 +203,8 @@
                                 canActivate={(event) => host.activatesRow(event)}
                                 onPress={(event) => host.pressTab(tab.id, renamesTab, event)}
                                 onSelect={(event) => host.activateTab(tab.id, event)}
+                                spaceId={space.id}
+                                onShowPeek={() => host.showTab(tab.id)}
                                 onContextMenu={(event) => host.tabContextMenu(tab.id, event)}
                                 onRenamed={(title) => host.owner.finishRename(title)}
                             />
@@ -295,7 +297,7 @@
                     {@attach host.owner.elements.mount(SidebarItem.tab(tab.id))}
                     aria-label={tab.displayTitle}
                     aria-busy={host.tabLoading(pageId) || undefined}
-                    {...{ "aria-description": host.pinnedDescription(loaded, pageId) }}
+                    {...{ "aria-description": host.pinnedDescription(loaded, pageId, tab.id) }}
                     aria-current={tab.id === view.shownTabId ? "page" : undefined}
                     aria-selected={view.announcedSelected(SidebarItem.tab(tab.id), tab.id === view.shownTabId)}
                     onkeydown={(event) => host.pressPinnedKey(event)}
@@ -309,7 +311,13 @@
                         title: view.showsLocked ? undefined : host.tileTitle(tab),
                     }))}
                 >
-                    <PinnedTileFace {session} {tab} {pageId} />
+                    <PinnedTileFace
+                        {session}
+                        {tab}
+                        {pageId}
+                        spaceId={space.id}
+                        onShowPeek={() => host.showTab(tab.id)}
+                    />
                 </div>
             {/each}
             {#if takesFirst}

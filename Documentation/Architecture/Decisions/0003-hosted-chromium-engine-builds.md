@@ -4,7 +4,7 @@ Status: Accepted
 
 ## Context
 
-The Mac engine is normally built on a registered Mac, but it can also be built on hosted macOS runners: Blacksmith's, whose minutes Blacksmith sponsors, or GitHub's standard ones. A hosted job runs for at most six hours on a runner with limited disk, while a Chromium compile can take longer and its source, outputs and archives do not fit on the disk together. Engines built anywhere must also reach releases safely: checked before publishing, published only from reviewed commits, and never cancelled halfway through a day-long build.
+GitHub Actions builds the Mac engine on hosted macOS runners: Blacksmith's, whose minutes Blacksmith sponsors, or GitHub's standard ones. A hosted job runs for at most six hours on a runner with limited disk, while a Chromium compile can take longer and its source, outputs and archives do not fit on the disk together. Engines built anywhere must also reach releases safely: checked before publishing, published only from reviewed commits, and never cancelled halfway through a day-long build.
 
 ## Decisions
 
@@ -30,11 +30,15 @@ Runner preparation keeps one Xcode and deletes what Chromium never uses, but kee
 
 ### Engine builds queue instead of cancelling
 
-Engine builds never cancel a run in progress: a newer run waits rather than kill a build that may be a day in. Code: `.github/workflows/chromium-engine-hosted.yml` (`concurrency`), `.github/workflows/chromium-engine.yml` and `.github/workflows/windows-engine.yml` (`cancel-in-progress: false`).
+Engine builds never cancel a run in progress: a newer run waits rather than kill a build that may be a day in. A release's calls share the `crest-chromium-engine-build` group with `queue: max`, so of two releases that miss one engine, the second finds it published instead of building it again. A called build's own group is its run, because its caller already queues it. Code: `.github/workflows/chromium-engine-hosted.yml` (`concurrency`), `.github/workflows/chromium-engine.yml` (`build`) and `.github/workflows/windows-engine.yml` (`cancel-in-progress: false`).
 
-### Hosted builds publish only draft candidates
+### An update's pins travel with its source
 
-The hosted workflow publishes nothing unless asked to leave a draft candidate, which is the only reason its `merge` job holds `contents: write`. Only a commit on main publishes a candidate as the engine; a branch's candidate stays a draft. Ensure Chromium engine promotes a merged candidate both on the push to main and again before a release looks for its engine, whichever runs first. Code: `.github/workflows/chromium-engine-hosted.yml` (`merge`), `.github/workflows/chromium-engine.yml` (`promote`), `.config/mise/tasks/publish/engine.py` (`promote`).
+An upstream update builds pins that no commit holds yet, since its draft opens only once its engine is built. The first job pins the release in its checkout and leaves the new lock, the host hashes, the plan and a receipt in the workspace's `update` folder, which is packed with the source; unpacking the source puts the pins into that job's checkout, so every job computes the same preparation and engine keys. The draft is opened by a separate job that compiles nothing and reads the same folder as an artifact. Code: `.config/mise/tasks/engine/hosted.py` (`pin_release`, `unpack`), `.github/workflows/chromium.yml` (`update`, `propose`).
+
+### Only a call for a reviewed commit publishes an engine directly
+
+Run by hand, the hosted workflow publishes nothing unless asked to leave a draft candidate. A release that misses its engine, and a manual run of Maintain Chromium fork for main's own pins, call it to publish the engine at once. Those are the only reasons its `merge` job holds `contents: write`. Only a commit on main publishes a candidate as the engine; a branch's candidate stays a draft. Ensure Chromium engine promotes a merged candidate both on the push to main and again before a release looks for its engine, whichever runs first. Code: `.github/workflows/chromium-engine-hosted.yml` (`merge`), `.github/workflows/chromium-engine.yml` (`promote`), `.config/mise/tasks/publish/engine.py` (`promote`).
 
 ### Promotions take turns
 

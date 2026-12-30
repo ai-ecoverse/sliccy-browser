@@ -23,7 +23,7 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage: 
 
     let state: BrowserTransientPresentationState
     let pageStatus: BrowserTransientPageStatus
-    let spaces: [BrowserSpaceIdentity]
+    let browser: BrowserStore
     let selectedSpaceID: UUID
     let vocabulary: BrowserTransientOverlayVocabulary
     let availableSize: CGSize
@@ -75,7 +75,11 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage: 
             reportFrame($0)
         }
         // The page's frame is the part of the overlay the scrim dims.
-        .padding(arrangement.contentInsets(safeAreaInsets: safeAreaInsets, pageInsets: state.scrimInsets))
+        .padding(
+            arrangement.contentInsets(
+                safeAreaInsets: safeAreaInsets, pageInsets: state.scrimInsets,
+                reservedTopHeight: state.reservedTopHeight)
+        )
         .modifier(BrowserTransientContentRegion(region: contentRegion))
         .coordinateSpace(.named(Self.layoutSpaceName))
         .scaleEffect(
@@ -92,7 +96,7 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage: 
 
     private var actionBar: some View {
         BrowserPeekActionBar(
-            spaces: spaces,
+            browser: browser,
             selectedSpaceID: selectedSpaceID,
             closeAccessibilityLabel: vocabulary.closeAccessibilityLabel,
             dismiss: actions.dismiss,

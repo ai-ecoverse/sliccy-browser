@@ -13,6 +13,7 @@
     import NavigationButtons from "../shell/NavigationButtons.svelte";
     import Notices from "../shell/Notices.svelte";
     import { NoticesModel } from "../shell/NoticesModel.svelte";
+    import PagePermission from "../shell/prompts/PagePermission.svelte";
     import QuestionSheets from "../shell/questions/QuestionSheets.svelte";
     import ShareSourcePicker from "../shell/ScreenSharing/ShareSourcePicker.svelte";
     import AddressField from "../shell/Sidebar/AddressField.svelte";
@@ -158,6 +159,9 @@
                     {/snippet}
                 </DeveloperPage>
             {/key}
+        {/if}
+        {#if model.pageId && !model.isLocked}
+            <PagePermission {session} pageId={model.pageId} isCovered={Boolean(palette)} />
         {/if}
         {#if model.still.image && !model.isLocked}
             <img class="quick-still" src={model.still.image.url} alt="" draggable={false} />

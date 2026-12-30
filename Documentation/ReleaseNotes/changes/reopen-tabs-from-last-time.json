@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "reopen-tabs-from-last-time",
+      "category": "new",
+      "message": "When Crest opens again, the tabs you had loaded load again and you return to the one you were on. To start fresh instead, turn off Reopen tabs from last time in Settings, General."
+    }
+  ]
+}

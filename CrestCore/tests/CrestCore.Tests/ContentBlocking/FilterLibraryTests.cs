@@ -197,8 +197,10 @@ public sealed partial class FilterLibraryTests {
             Directory.Delete(copy + ".pending");
             library.Clock.Now += TimeSpan.FromMinutes(31);
             Assert.Contains(library.Filters.Due(), fetch => fetch.Id == easyList);
+            using var refusals = new DeviceRefusals();
             Assert.True(library.Filters.Fetched(easyList, "||second.example^", null, null));
-            Assert.False(library.Filters.States().Lists.Single(state => state.List == FilterList.EasyList).IsFailing);
+            Assert.False(library.Filters.States().Lists.Single(state => state.List == FilterList.EasyList).IsFailing,
+                $"The new copy was not kept. {refusals}");
             Assert.Equal("||second.example^", File.ReadAllText(copy));
         } finally {
             library.Filters.Stop();
@@ -319,6 +321,27 @@ public sealed partial class FilterLibraryTests {
              new PageResource(PageResourceKind.Image, "https://ads.example/allowed/pixel.png"),
              new PageResource(PageResourceKind.Image, "https://cdn.example/photo.jpg")]);
         Assert.Equal(["https://ads.example/frame.html"], collapsed.Collapse);
+    }
+
+    [Fact]
+    public void WorkersThatReadEveryListRunOneAtATime() {
+        var gate = new Lock();
+        var workers = new FilterWorkers(gate);
+        int running = 0, most = 0;
+        lock (gate) {
+            for (int index = 0; index < 3; index++) {
+                workers.Start(() => {
+                    most = Math.Max(most, Interlocked.Increment(ref running));
+                    Thread.Sleep(20);
+                    Interlocked.Decrement(ref running);
+                    throw new InvalidOperationException("One that fails holds up none after it.");
+                });
+            }
+        }
+        workers.Stop();
+
+        Assert.Equal(1, most);
+        Assert.Equal(0, running);
     }
 
     [Fact]

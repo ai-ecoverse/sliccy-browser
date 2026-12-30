@@ -13,7 +13,9 @@ public sealed class SidebarWidgetTests {
         var first = new SidebarWidgetMedia(Guid.NewGuid(), "first", 1, "First", "Track 1", null, null,
             MediaPlaybackState.Playing, false, [MediaSessionAction.Play, MediaSessionAction.Pause], false);
         var second = first with { PageId = Guid.NewGuid(), Document = "second", Ordinal = 2, OwnerTitle = "Second" };
-        var update = new SidebarWidgetUpdate(UpdateStep.Available, "New release", "2.0", "30", null, null, false, true);
+        var update = new SidebarWidgetUpdate(UpdateStep.Available, "New release", "2.0", "30", null, null, Hidden: false, CanSkip: true,
+            CanDownload: true, CanCancel: false, CanRestart: false, CanRetry: false, IsInformationOnly: false, InformationUrl: null,
+            IsTest: false);
         var query = new SidebarWidgets(DevicePlatform.Windows, false, AppPreferences.Default, [first], update, [], null, null);
         var context = new StandaloneContext(DateTimeOffset.UnixEpoch);
         var initial = query.Answer(context);

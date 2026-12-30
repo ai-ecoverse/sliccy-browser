@@ -1,16 +1,17 @@
 import { PageIcon, PagePhase } from "@crest/contracts";
 
-import { TabIconImages } from "./TabIconImages";
+import { TabIconImages, type TabIconSource } from "./TabIconImages";
 import type { TabIconInput } from "./TabIconPresentation.svelte";
 import { TabIconStore } from "./TabIconStore";
 
 /**
  * The icon a view of a tab shows: the image its page's engine decoded from
  * the site, asked again whenever the core records a new icon address for the
- * tab. Until its page draws one, a tab shows the image it last wore for that
- * address, from before a relaunch too. The interface never loads a site's
- * image itself; the engine loads it in the page's own profile. Make it during
- * the view's initialization.
+ * tab, or the engine finds another icon for the same one, as when the site's
+ * own replaces the globe that stood in for it. Until its page draws one, a tab
+ * shows the image it last wore for that address, from before a relaunch too.
+ * The interface never loads a site's image itself; the engine loads it in the
+ * page's own profile. Make it during the view's initialization.
  */
 export class TabIconImage {
     // #region Variables
@@ -27,6 +28,9 @@ export class TabIconImage {
      */
     private readonly settled: boolean;
 
+    /** How many icons the engine has found for the tab's page. */
+    private readonly found: number;
+
     /** The icon as an object URL, or null while there is none. */
     public current: string | null;
 
@@ -41,6 +45,7 @@ export class TabIconImage {
         this.store = TabIconStore.shared;
         this.current = $state(this.images.drawnFor(input.tab.id)?.url ?? null);
         this.settled = $derived.by(() => this.pageSettled());
+        this.found = $derived.by(() => this.iconsFound());
         // A tab the window hasn't drawn an icon for yet wears the one it kept; a
         // view of a tab another view already drew takes that view's.
         $effect(() => this.wearKept());
@@ -59,6 +64,12 @@ export class TabIconImage {
         return page?.phase === PagePhase.live && !page.live.isLoading;
     }
 
+    private iconsFound(): number {
+        const { session, pageId } = this.input;
+        void session.coreVersion;
+        return pageId ? (session.core.state.pageIcons.get(pageId) ?? 0) : 0;
+    }
+
     /**
      * Wears the image another view drew, or the one the store kept for the
      * icon's address, looking again as the tab's page comes or goes.
@@ -75,7 +86,7 @@ export class TabIconImage {
         }
         if (!session.shell || !iconAddress) return;
         let current = true;
-        void this.store.stored(tabId, iconAddress).then((image) => {
+        void this.kept(tabId, iconAddress).then((image) => {
             if (current) this.wearStored(tabId, iconAddress, image);
         });
         return (): void => {
@@ -90,16 +101,40 @@ export class TabIconImage {
             this.current = drawn.url;
             return;
         }
-        if (image) this.current = this.images.adopt(tabId, `stored|${iconAddress}`, image);
+        if (image)
+            this.current = this.images.adopt(tabId, { key: `stored|${iconAddress}`, address: iconAddress }, image);
     }
 
-    /** Asks the tab's page's engine for the icon at its address, once for each page and address. */
+    /** The image the store kept for the tab, unless it only stood in for the site's own. */
+    private async kept(tabId: string, iconAddress: string): Promise<Uint8Array | null> {
+        const image = await this.store.stored(tabId, iconAddress);
+        return image && !(await TabIconImages.standsIn(image)) ? image : null;
+    }
+
+    /**
+     * Wears the `image` its page's engine holds, and keeps it across launches. What
+     * stands in for the site's own icon is never kept, and never replaces an icon
+     * the tab wears for the same address, as while its page reloads.
+     */
+    private async wearFound(
+        tabId: string,
+        source: TabIconSource,
+        image: Uint8Array,
+        isCurrent: () => boolean,
+    ): Promise<void> {
+        const standsIn = await TabIconImages.standsIn(image);
+        if (!isCurrent() || (standsIn && this.images.drawnFor(tabId)?.address === source.address)) return;
+        this.current = this.images.adopt(tabId, source, image);
+        if (!standsIn) await this.store.keep(tabId, source.address, image);
+    }
+
+    /** Asks the tab's page's engine for the icon at its address, once for each page, address and icon found. */
     private askPage(): (() => void) | undefined {
         const { session, tab, pageId } = this.input;
         const tabId = tab.id;
         const iconAddress = tab.faviconUrl;
         void this.settled;
-        const key = pageId && iconAddress ? `${pageId}|${iconAddress}` : null;
+        const key = pageId && iconAddress ? `${pageId}|${iconAddress}|${this.found}` : null;
         // The page's engine answers: Chromium's binding inside Crest, or the development engine outside it.
         if (!(session.shell || session.engine) || !key || !pageId || !iconAddress) return;
         if (this.images.drawnFor(tabId)?.key === key) return;
@@ -108,8 +143,7 @@ export class TabIconImage {
             .request(PageIcon({ pageId }))
             .then((answer) => {
                 if (!current || !answer.image || answer.image.length === 0) return;
-                this.current = this.images.adopt(tabId, key, answer.image);
-                void this.store.keep(tabId, iconAddress, answer.image);
+                return this.wearFound(tabId, { key, address: iconAddress }, answer.image, () => current);
             })
             .catch(() => {});
         return (): void => {

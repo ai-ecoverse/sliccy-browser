@@ -193,6 +193,15 @@ final class BrowserNativeWindowInputTests: XCTestCase {
         XCTAssertTrue(front.firstResponder === editor)
         editor.insertText("last")
         XCTAssertEqual(editor.string, "firstlast")
+
+        // The field of the Start Page a window arrives at keeps the keys.
+        let arrived = BrowserPlatformCommandPaletteField.Field(string: "")
+        arrived.wantsKeyboard = true
+        background.contentView?.addSubview(arrived)
+        XCTAssertNotNil(arrived.currentEditor())
+        browser.selectSpace(first.id)
+        model.synchronizeAfterSpaceChange()
+        XCTAssertNotNil(arrived.currentEditor())
     }
 
     func testAReplayedLocationShortcutReachesTheMenuBeforeTypeahead() throws {

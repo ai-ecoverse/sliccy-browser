@@ -13,6 +13,7 @@ struct MobileBrowserTransientUnlockedContent: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.browserInteractionCapabilities) private var capabilities
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var isCardVisible = false
@@ -26,7 +27,7 @@ struct MobileBrowserTransientUnlockedContent: View {
         BrowserTransientSurface(
             state: presentationState,
             pageStatus: pageStatus,
-            spaces: model.availableSpaceModels.map(\.identity),
+            browser: model.browser,
             selectedSpaceID: model.request.spaceID,
             vocabulary: model.request.overlayVocabulary,
             actions: actions
@@ -44,6 +45,10 @@ struct MobileBrowserTransientUnlockedContent: View {
         }
         .onChange(of: model.motionState) { _, state in
             if let state { retainedMotionState = state }
+        }
+        .task(id: model.iconFollower?.moment) {
+            guard let follower = model.iconFollower else { return }
+            await follower.follow(follower.moment)
         }
         .task(id: model.archiveTimer) {
             await model.autoArchiveAfterInactivity()
@@ -74,6 +79,18 @@ struct MobileBrowserTransientUnlockedContent: View {
         if let page = model.page {
             MobileBrowserWebView(page: page)
                 .id(page.tabID)
+                .overlay(alignment: .topTrailing) {
+                    if page.isFindPresented {
+                        BrowserFindBar(
+                            port: BrowserFindPort(page: page), capabilities: capabilities, isPageActive: true
+                        )
+                        .frame(maxWidth: MobileBrowserChromeLayout.regularFindMaximumWidth)
+                        .padding(.horizontal, MobileBrowserChromeLayout.regularFindHorizontalPadding)
+                        .padding(.top, MobileBrowserChromeLayout.regularFindTopPadding)
+                        .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                    }
+                }
+                .animation(CrestMotion.toolbar.unlessReducingMotion(reduceMotion), value: page.isFindPresented)
         }
     }
 
@@ -168,6 +185,7 @@ struct MobileBrowserTransientUnlockedContent: View {
             return
         }
         isCollapsing = true
+        model.beginDismissal()
         withAnimation(CrestMotion.peekDismissal, completionCriteria: .logicallyComplete) {
             isCardVisible = false
             isCardExpanded = false

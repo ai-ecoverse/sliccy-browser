@@ -12,7 +12,7 @@ struct BrowserLayoutPieceView: View {
     let form: BrowserLayoutPieceForm
     let context: BrowserLayoutPieceContext
 
-    @Environment(\.browserSidebarWidgetRuntime) private var widgetRuntime
+    @Environment(\.browserSidebarWidgets) private var widgets
     @Environment(\.browserLayoutGrid) private var grid
     @Environment(\.browserLayoutColumns) private var columns
     @Environment(\.browserLayoutSpansRows) private var spansRows
@@ -62,10 +62,8 @@ struct BrowserLayoutPieceView: View {
     /// leaves out. None for a piece that is no button, or one a field holds.
     private func places(by facts: LayoutSizingFacts) -> [LayoutActionPlace] {
         guard piece.actions != nil, !form.isHeld else { return [] }
-        let hidden = context.isInEditor ? [] : hiddenButtons?.ids ?? []
-        let query = PlaceActions(
-            piece: piece, facts: facts, hidden: piece.buttons.map(\.id).filter(hidden.contains),
-            band: Double(band.depth))
+        let hidden = context.isInEditor ? [] : hiddenButtons?.hidden(in: piece) ?? []
+        let query = PlaceActions(piece: piece, facts: facts, hidden: hidden, band: Double(band.depth))
         return buttonPlaces.answer(to: query, from: model.browser.core)?.places ?? []
     }
 
@@ -73,7 +71,7 @@ struct BrowserLayoutPieceView: View {
     /// nothing to show, outside the editor, which draws it always.
     private var isAbsentWidget: Bool {
         kind.isConditional && form != .column && !context.isInEditor
-            && context.frontWidget(of: kind, in: widgetRuntime) == nil
+            && context.frontWidget(of: kind, in: widgets) == nil
     }
 
     // MARK: - Actions - Size

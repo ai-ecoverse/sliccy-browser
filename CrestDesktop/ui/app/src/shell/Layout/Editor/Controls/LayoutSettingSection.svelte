@@ -12,7 +12,7 @@
 
 <section class="layout-setting">
     <h4>
-        {title}{#if readout}<span>{readout}</span>{/if}
+        <span>{title}</span>{#if readout}<b>{readout}</b>{/if}
     </h4>
     {@render children?.()}
     {#if note}<p class="layout-note">{note}</p>{/if}

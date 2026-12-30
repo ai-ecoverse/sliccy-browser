@@ -64,20 +64,7 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
         if previewsStartPage, !model.spaceAccess.isLocked(space) {
             return .single(space: space, cardTabID: nil)
         }
-        return BrowserPageSurfacePresentation(
-            space: space,
-            isLocked: model.spaceAccess.isLocked(space),
-            cards: model.browser.cards(in: space),
-            hasEnteredSplitContent:
-                isSelectedSpace && model.sidebarInteraction.sidebarReorderState.picture.hasEnteredSplitContent,
-            resolvedTarget: isSelectedSpace
-                ? model.sidebarInteraction.sidebarReorderState.picture.splitInsertionTarget : nil,
-            presentsTrailingPanel: isSelectedSpace && model.extensionSidePanel.panel != nil,
-            // A lone page is a row of one card, so a card joining or leaving
-            // it, or the address bar moving into the cards, only resizes and
-            // moves what is already there.
-            presentsCardsInRow: true
-        )
+        return model.pageSurface(of: space, isSelected: isSelectedSpace)
     }
 
     var body: some View {
@@ -149,15 +136,7 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
                     if model.spaceAccess.isLocked(space) {
                         BrowserSpaceAccessView(
                             space: space,
-                            spaces: model.browser.availableSpaces,
                             accessController: model.spaceAccess,
-                            selectSpace: { assignment in
-                                guard
-                                    let candidate = model.browser.unlockedSpace(
-                                        matching: assignment, accessController: model.spaceAccess)
-                                else { return }
-                                model.browser.selectSpace(candidate.id)
-                            },
                             presentation: .contentOverlay
                         )
                         .background {

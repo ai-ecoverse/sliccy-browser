@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "site-controls-menus-from-the-core",
+      "category": "internal",
+      "message": "The menus in Site Controls come from the shared core on every platform.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

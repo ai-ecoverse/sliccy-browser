@@ -65,53 +65,25 @@ jobs:
           BUILD_ENABLED: ${{ vars.CHROMIUM_CI_ENABLED }}
         run: |
           if [[ "$BUILD_ENABLED" != true ]]; then
-            echo 'The required engine is missing. Enable CHROMIUM_CI_ENABLED to build it on the registered Mac.' >&2
+            echo 'The required engine is missing. Enable CHROMIUM_CI_ENABLED to build it.' >&2
             exit 1
           fi
 
   build:
-    name: Build missing engine on the Mac
+    name: Build missing engine
     needs: inspect
     if: needs.inspect.outputs.ready != 'true'
-    runs-on: [self-hosted, macOS, ARM64, crest-chromium]
-    timeout-minutes: 1440
+    # Two releases that miss one engine take turns; the second finds it published.
     concurrency:
-      group: crest-chromium-maintenance
-      cancel-in-progress: false
+      group: crest-chromium-engine-build
+      queue: max
     permissions:
       contents: write
-    env:
-      CREST_CHROMIUM_WORKSPACE: ${{ vars.CHROMIUM_WORKSPACE }}
-      CHROMIUM_SDK: ${{ vars.CHROMIUM_SDK }}
-    steps:
-      # Called only by the release workflows, which never run a pull request's own code.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.source_sha }}
-          persist-credentials: false
-      - name: Check managed build tools
-        run: |
-          test -n "$CREST_CHROMIUM_WORKSPACE"
-          test -d "$CHROMIUM_SDK"
-          test -x "$CREST_CHROMIUM_WORKSPACE/tools/bin/python"
-          echo '/opt/homebrew/bin' >> "$GITHUB_PATH"
-          echo "$CREST_CHROMIUM_WORKSPACE/tools/bin" >> "$GITHUB_PATH"
-      - name: Test fork and release contracts
-        run: python -m unittest discover -s .config/mise/tests
-      - name: Prepare and compile the engine
-        id: build
-        env:
-          GH_TOKEN: ${{ github.token }}
-          JOBS: ${{ vars.CHROMIUM_BUILD_JOBS || '8' }}
-        run: python .config/mise/tasks/engine/fork.py build --sdk "$CHROMIUM_SDK" --jobs "$JOBS"
-      - name: Publish the engine
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ENGINE_SOURCE: ${{ steps.build.outputs.source }}
-        run: |
-          python .config/mise/tasks/publish/engine.py \
-            --source "$ENGINE_SOURCE" --ninja "$CREST_CHROMIUM_WORKSPACE/tools/bin/ninja" \
-            --repository "$GITHUB_REPOSITORY"
+    # Called only by the release workflows, which never run a pull request's own code.
+    uses: ./.github/workflows/chromium-engine-hosted.yml
+    with:
+      source_sha: ${{ inputs.source_sha }}
+      upload: published engine
 
   ready:
     name: Require the published engine

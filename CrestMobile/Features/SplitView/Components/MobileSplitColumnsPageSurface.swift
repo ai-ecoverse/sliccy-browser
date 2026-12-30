@@ -77,6 +77,7 @@ struct MobileSplitColumnsPageSurface: View {
                     },
                     requestFocus: { if !isCovered { model.focusSplitCard(member.id) } }
                 )
+                .clearsWindowButtons()
                 // Where this card sits, in the space a drag resolves in, so a
                 // tab dropped on the row lands in the slot the finger is
                 // actually over. The Space rides along because the registry

@@ -9,6 +9,7 @@ import type { CrestCore, ShellCloseReason, ShellTransport } from "@crest/core-cl
 
 import type { Session } from "./Session";
 import { Quitting } from "./shell/Quitting";
+import { WindowCloseGate } from "./shell/WindowCloseGate";
 import { WindowPagePlacement } from "./shell/WindowPagePlacement.svelte";
 
 /**
@@ -70,17 +71,19 @@ export class WindowClosing {
 
     private async releaseWindow(remember: boolean, stack: readonly string[], pages: readonly string[]): Promise<void> {
         const windowIds = stack.map((id) => id.toLowerCase());
+        // The core keeps which tabs are loaded for the next launch before their pages go.
+        if (remember) await this.session.core.send(RememberWindowsForLaunch({ windowIds })).catch(() => undefined);
         const cleanup = this.releasePages(pages, remember ? [] : windowIds);
         const deadline = AbortSignal.timeout(WindowClosing.pageCleanupBudget);
         const elapsed = new Promise<void>((resolve) =>
             deadline.addEventListener("abort", () => resolve(), { once: true }),
         );
         await Promise.race([cleanup, elapsed]);
-        const record = this.session.core.send(
-            remember ? RememberWindowsForLaunch({ windowIds }) : CloseWindow({ windowId: this.session.windowId }),
-        );
+        const closed = remember
+            ? Promise.resolve()
+            : this.session.core.send(CloseWindow({ windowId: this.session.windowId }));
         // An in-flight handoff still has until the native frame's close deadline to finish.
-        await Promise.allSettled([cleanup, record]);
+        await Promise.allSettled([cleanup, closed]);
     }
 
     // #endregion
@@ -164,7 +167,8 @@ export class WindowClosing {
     /**
      * The host's stack contains saved browser windows only. For a person's
      * close, ask the core about every full browsing window before quitting.
-     * The closes that follow an allowed quit never ask again.
+     * A page that goes with another window, as a private one's, may ask. The
+     * closes that follow an allowed quit never ask again.
      */
     private async closeRequested(reason: ShellCloseReason, close: () => Promise<unknown>): Promise<void> {
         const { closing, core, windowId } = this.session;
@@ -174,6 +178,7 @@ export class WindowClosing {
                 if (!closing.current) await Quitting.of(this.session).closeLastWindow();
                 return;
             }
+            if (reason.asksPerson && !(await WindowCloseGate.windowMayClose(this.session))) return;
         } catch (error) {
             await this.shell.cancelClose().catch(() => undefined);
             console.error(error);

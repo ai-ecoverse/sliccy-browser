@@ -85,6 +85,10 @@ internal sealed partial class PageHistory {
     /// engine held then, waiting for it to hand back what it kept.
     private readonly Dictionary<EngineKind, (List<Run> Runs, List<Guid> Native)> leaving = [];
 
+    /// Rises each time an engine reports the history or hands back what it
+    /// kept, so whoever saves the history knows when it changed.
+    public int Revision { get; private set; }
+
     /// Every entry, oldest first.
     public IReadOnlyList<PageHistoryEntry> Entries => [.. runs.SelectMany(run => run.Entries)];
 
@@ -130,6 +134,7 @@ internal sealed partial class PageHistory {
             native = [];
             return null;
         }
+        Revision++;
         if (live < 0 || runs[live].Engine != engine) {
             runs.Add(new Run(engine));
             live = runs.Count - 1;
@@ -422,6 +427,7 @@ internal sealed partial class PageHistory {
     /// it. Runs whose engine handed back nothing load their entries afresh.
     public void Keep(EngineKind engine, PageRestoreState? state) {
         if (!leaving.Remove(engine, out var left)) return;
+        Revision++;
         foreach (var run in left.Runs) run.Saved = state is null ? null : new Kept(state, left.Native);
     }
 

@@ -24,6 +24,7 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
     @Environment(\.browserShortcuts) private var shortcuts
     @Environment(\.commandKeysActHere) private var showsCommandKeys
     @Environment(\.mobileOpenInPrivateBrowsing) var openInPrivateBrowsing
+    @Environment(\.openWindow) var openWindow
     @Environment(\.mobileBrowserControlPlacement) var controlPlacement
     @Environment(\.mobileBrowserIsOnClosedDisplay) var isOnClosedDisplay
     /// This browser's window, which holds keys typed for its new tabs.
@@ -40,6 +41,8 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
     @State var addressFocusRequest = 0
     @State var commandPaletteMode: BrowserCommandPaletteMode?
     @State var presentedListSheet: MobileBrowserSidebarSpaceSheet?
+    /// Site Controls a command opened, rather than their own button.
+    @State var presentedSiteControls: MobileSiteControlsRequest?
     @State var storedRegularSidebarWidth: Double
     @State var availableRootSize = CGSize.zero
     /// The size the window's layout goes by: the window's own, held while its
@@ -137,7 +140,7 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
     @ViewBuilder private var window: some View {
         // One reading of the window's commands serves the scene's menu, both
         // Start Page paths and the palette.
-        let commandContext = mobileBrowserCommandContext
+        let commands = model.commandReadings.commands(of: self)
         MobileBrowserRootSurface(
             presentation: presentation,
             browser: browser,
@@ -152,8 +155,8 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
             showsNotices: !model.showsSettings,
             reduceMotion: reduceMotion,
             didPromoteTransientPage: model.activateSelectedTab,
-            compact: compactSurface(commandContext),
-            regular: { regularSurface($0, commandContext) },
+            compact: compactSurface(commands),
+            regular: { regularSurface($0, commands) },
             palette: { contentInsets in
                 MobileBrowserCommandPaletteLayer(
                     mode: commandPaletteMode,
@@ -161,7 +164,7 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                     space: browser.shownSpace,
                     selectedTabID: browser.shownTab?.id,
                     didCommit: model.paletteDidCommit,
-                    commands: commandContext.paletteRegistry(shortcuts: shownShortcuts),
+                    commands: commands.paletteRegistry(shortcuts: shownShortcuts),
                     isSourceAvailable: model.isPaletteSourceAvailable,
                     dismiss: dismissCommandPalette,
                     morphNamespace: compactChromeNamespace,
@@ -170,14 +173,13 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
             }
         )
         .environment(\.spacePagerPresentation, spacePagerPresentation)
-        .focusedSceneValue(
-            \.mobileBrowserCommandContext,
-            commandContext
-        )
-        .environment(\.mobileBrowserCommandContext, commandContext)
+        .focusedSceneValue(\.mobileCommands, commands)
+        .environment(\.mobileCommands, commands)
+        .onAppear { model.performer.work(in: self) }
+        .onDisappear { model.leaveCommands() }
         // The sidebar stays in reach beside a Peek or a Quick Window, which
         // Close Tab's keys close first.
-        .environment(\.closeTabKeysCloseShownTab, commandContext.canPerform(.closeTabOrWindow))
+        .environment(\.closeTabKeysCloseShownTab, commands.closesShownTab)
         .sheet(isPresented: settingsSheet(overPage: false)) { settingsSheetContent }
         .onChange(of: model.selectionSnapshot, initial: true) { _, _ in
             model.settings.reconcile()
@@ -190,7 +192,10 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
             model.settings.reconcile()
         }
         .sheet(item: listSheet(overPage: false)) { listSheetContent($0) }
-        // Below the sheets, which get it too: Settings opens the editor.
+        .sheet(item: siteControlsSheet(overPage: false)) { siteControlsSheetContent($0) }
+        // Below the sheets, which get these too: a list's rows have menus, and
+        // Settings opens the editor.
+        .environment(\.browserCommandRunner, commands)
         .environment(
             \.customizeLayout,
             MobileCustomizeLayoutAction(

@@ -8,8 +8,9 @@ namespace CrestCore.Application;
 /// question while its Space is accessible and the window shows the question's
 /// page or Space. A tab's page is shown while the window shows its
 /// Space and its content shows the tab, alone or as one card of a split. A
-/// Quick Window's or Peek's page, which has no tab, is shown while the window
-/// hosts it, as `Pages.IsShown` reads it. A question that belongs to the
+/// Peek's page, which has no tab, is shown while the window hosts it, as
+/// `Pages.IsShown` reads it. A Quick Window with a frame of its own lists what
+/// its page asks, and the browser window it opened beside does not. A question that belongs to the
 /// window, such as a download's or a review begun from Settings, is shown
 /// while the window shows its Space. Windows also lists its extension reviews
 /// across Spaces and the question from a page that is preparing to close. Other
@@ -38,12 +39,15 @@ internal sealed class PromptWindow {
     /// The page the core is asking before closing, when this platform answers through a window.
     private readonly Guid? preparingPage;
 
+    /// The one page a Quick Window's own frame shows; null for a browser window.
+    private readonly Guid? framedPage;
+
     #endregion
 
     #region Constructors
 
     private PromptWindow(Device device, Pages pages, Guid id, Guid workspaceId, Guid shownSpaceId, IReadOnlySet<Guid> onScreen,
-        Guid? preparingPage) {
+        Guid? preparingPage, Guid? framedPage) {
         this.device = device;
         this.pages = pages;
         Id = id;
@@ -51,14 +55,18 @@ internal sealed class PromptWindow {
         this.shownSpaceId = shownSpaceId;
         this.onScreen = onScreen;
         this.preparingPage = preparingPage;
+        this.framedPage = framedPage;
     }
 
-    /// The open window `windowId` names as `app` holds it now. Refused with
-    /// `WindowNotOpen` for a window that is not open.
+    /// The open window `windowId` names as `app` holds it now, a browser
+    /// window or a Quick Window's own frame. Refused with `WindowNotOpen` for
+    /// a window that is not open.
     public static PromptWindow Of(CrestApp app, Guid windowId) {
-        var (workspace, space, tabs) = app.Device.OnScreen(windowId) ?? throw new Rejected(new WindowNotOpen(windowId));
         var preparing = app.Device.Platform.Prompts.AnswersOnlyThroughWindows ? app.ClosePreparations.Underway?.Awaiting : null;
-        return new(app.Device, app.Pages, windowId, workspace, space, tabs.ToHashSet(), preparing);
+        if (app.Device.OnScreen(windowId) is var (workspace, space, tabs))
+            return new(app.Device, app.Pages, windowId, workspace, space, tabs.ToHashSet(), preparing, framedPage: null);
+        var page = app.Pages.Framed(windowId) ?? throw new Rejected(new WindowNotOpen(windowId));
+        return new(app.Device, app.Pages, windowId, page.WorkspaceId, page.SpaceId, new HashSet<Guid>(), preparing, page.Id);
     }
 
     #endregion
@@ -78,27 +86,36 @@ internal sealed class PromptWindow {
             && owner.PageId == pageId && pages.Hosted(pageId) is { } page && owner.StillHolds(page) && Owns(owner)));
 
     /// Whether the question belongs to this window in an accessible Space
-    /// of its workspace.
+    /// of its workspace. What a Quick Window's page asks belongs to its frame,
+    /// whichever window the page opened beside, and so does what a download
+    /// that began on it asks, which names the frame and no page.
     internal bool Owns(PromptOwner owner) =>
-        IsReviewWindow(owner) && Space(owner.SpaceId) is not null;
+        (framedPage is { } framed ? !owner.IsExtensionReview && (owner.PageId == framed || owner.PageId is null && IsReviewWindow(owner))
+            : IsReviewWindow(owner) && !IsFramed(owner))
+        && Space(owner.SpaceId) is not null;
+
+    /// Whether a Quick Window's own frame shows the page that asked.
+    private bool IsFramed(PromptOwner owner) =>
+        !owner.IsExtensionReview && owner.PageId is { } pageId && pages.Hosted(pageId) is { QuickWindowFrameId: not null };
 
     /// Whether a review began in this window over its workspace, even if the Space has since gone.
     internal bool IsReviewWindow(PromptOwner owner) => owner.WindowId == Id && owner.WorkspaceId == workspaceId;
 
     /// Whether the window shows the page `pageId` names now.
     private bool Shows(Guid pageId) =>
-        pages.Hosted(pageId) is { } page && page.WindowId == Id
+        pageId == framedPage || pages.Hosted(pageId) is { } page && page.WindowId == Id
             && (page.TabId is not { } tabId || page.SpaceId == shownSpaceId && onScreen.Contains(tabId));
 
     /// The question `promptId` names, which `owner` holds, as this window
     /// routes it, described by `describe` for the page address `address`.
     public RoutedPrompt Route(Guid promptId, PromptOwner owner, string? address, Func<PromptContext, PromptSurface> describe) =>
-        new(promptId, owner.WindowId, owner.SpaceId, owner.PageId, describe(Context(promptId, owner, address)));
+        new(promptId, Id, owner.SpaceId, owner.PageId, describe(Context(promptId, owner, address)));
 
     /// What describing the question `promptId` names, which `owner` holds,
-    /// reads in this window, for the page address `address`.
+    /// reads in this window, for the page address `address`. Its answers go
+    /// out from this window.
     public PromptContext Context(Guid promptId, PromptOwner owner, string? address) =>
-        new(promptId, owner, Space(owner.SpaceId)?.Settings.Name ?? "", address, device.Platform);
+        new(promptId, owner with { WindowId = Id }, Space(owner.SpaceId)?.Settings.Name ?? "", address, device.Platform);
 
     /// The Space `spaceId` names while the person may see it in this window's
     /// workspace, or null.

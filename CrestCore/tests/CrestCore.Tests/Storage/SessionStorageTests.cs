@@ -44,16 +44,20 @@ public sealed unsafe class SessionStorageTests {
             Assert.Equal(27, journal["pendingRecordIDs"]!.AsArray().Count);
         }
 
-        // The launch save found nothing to change but the synced fields the session holds, which it names now, and
-        // recovery kept the file as it was.
-        var saved = StoredParts(directory.File);
+        // The launch save found nothing to change but the synced fields the session holds, which it names now, and the
+        // library's own device identity: the file it was moved from stays as it was, for the versions that open it.
+        var saved = StoredParts(directory);
         var core = JsonNode.Parse(saved["core"])!.AsObject();
         Assert.Equal(StoredSessionCodec.SyncedFieldsVersion, StoredSessionCodec.StoredSyncedFieldsVersion(core));
         core.Remove(StoredSessionCodec.Key.SyncedFieldsVersion);
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(original["core"]), core), "core changed");
-        saved["core"] = original["core"];
+        AssertSameParts(original, StoredParts(directory.File));
+        var (left, moved) = (JsonNode.Parse(original["journal"])!, JsonNode.Parse(saved["journal"])!);
+        Assert.NotEqual(left["deviceID"]!.GetValue<string>(), moved["deviceID"]!.GetValue<string>());
+        moved["deviceID"] = left["deviceID"]!.DeepClone();
+        saved["journal"] = Bytes(moved);
+        (saved["core"], original["journal"]) = (original["core"], Bytes(left));
         AssertSameParts(original, saved);
-        AssertSameParts(original, StoredParts(directory.Recovery));
     }
 
     [Fact]
@@ -87,15 +91,15 @@ public sealed unsafe class SessionStorageTests {
 
         // The worker's write fails and leaves the edit unwritten, with no
         // later edit to wake it again.
-        RefuseWrites(directory.File, "core");
+        RefuseWrites(directory, "core");
         app.Send(Renaming(workspace, document, "Kept"));
         _ = DrainUntil(app, changes => changes.OfType<StorageFailed>().Any());
-        AcceptWrites(directory.File);
+        AcceptWrites(directory);
 
         // A caller about to wait for the edit, as quitting does, has it written.
         Flush(app);
         Assert.Null(app.Query(new PendingSave()).Revision);
-        var stored = JsonNode.Parse(StoredParts(directory.File)["core"])!;
+        var stored = JsonNode.Parse(StoredParts(directory)["core"])!;
         Assert.Equal("Kept", stored["spaces"]![0]!["tabs"]![0]!["customTitle"]!.GetValue<string>());
     }
 
@@ -135,7 +139,7 @@ public sealed unsafe class SessionStorageTests {
 
         // Quitting starts a save before waiting for staging, which may outlast the quit's limit or, as here, fail.
         Move(app, engine, page, "https://news.example/more", "More news");
-        RefuseWrites(directory.File, "journal");
+        RefuseWrites(directory, "journal");
         _ = app.Query(new PendingSave());
         app.SettleSync();
         Assert.True(IsStored("More news"));
@@ -145,7 +149,7 @@ public sealed unsafe class SessionStorageTests {
         Assert.True(IsStored("Last news"));
 
         bool HoldsTitle(string title) =>
-            StoredCore(StoredParts(directory.File))["spaces"]![0]!["tabs"]![0]!["title"]!.GetValue<string>() == title;
+            StoredCore(StoredParts(directory))["spaces"]![0]!["tabs"]![0]!["title"]!.GetValue<string>() == title;
 
         // Well within the time a page report alone may wait.
         bool IsStored(string title) {
@@ -161,18 +165,24 @@ public sealed unsafe class SessionStorageTests {
         var document = SavedSession().Document["session"]!.AsObject();
         using var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop));
         _ = DrainUntil(app, changes => changes.OfType<Saved>().Any(), app.Send(Adoption(document)));
-        // Every write the core makes from here on leaves a `log.` row naming its part.
-        using (var connection = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite)) {
+        // Every write the core makes from here on leaves a row in its file's log.
+        var files = LibraryFile.All.Where(file => file.HoldsSession).ToArray();
+        foreach (var file in files) {
+            using var connection = SqliteConnection.Open(directory.InLibrary(file), Sqlite.OpenReadWrite);
+            connection.Execute("CREATE TABLE written (part TEXT NOT NULL)");
             foreach (var operation in new[] { "INSERT", "UPDATE" })
-                connection.Execute($"CREATE TRIGGER log_{operation} AFTER {operation} ON checkpoint WHEN NEW.part NOT LIKE 'log.%' "
-                    + "BEGIN INSERT INTO checkpoint(part, data) VALUES ('log.' || NEW.part || '.' || hex(randomblob(8)), x'01'); END");
+                connection.Execute($"CREATE TRIGGER log_{operation} AFTER {operation} ON library_entry "
+                    + $"BEGIN INSERT INTO written(part) VALUES ('{file.Name}.' || NEW.kind); END");
         }
         app.Send(Renaming(TestWorkspaces.OpenStored(app).Workspace, document, "Only the title"));
         _ = DrainUntil(app, changes => changes.OfType<Saved>().Any(saved => saved.Revision == 2));
 
-        var written = StoredParts(directory.File).Keys.Where(part => part.StartsWith("log.", StringComparison.Ordinal))
-            .Select(part => part["log.".Length..part.LastIndexOf('.')]).ToArray();
-        Assert.Equal(["core"], written);
+        var written = new List<string>();
+        foreach (var file in files) {
+            using var connection = SqliteConnection.OpenStored(directory.InLibrary(file));
+            connection.Rows("SELECT part FROM written", statement => written.Add(Sqlite.ColumnText(statement, 0)));
+        }
+        Assert.Equal(["spaces.tab"], written);
     }
 
     [Fact]
@@ -194,24 +204,24 @@ public sealed unsafe class SessionStorageTests {
         var operation = Guid.NewGuid();
         app.Send(new BeginDeletingSpace(workspace, Guid.NewGuid(), deleting, operation));
         // The deletion is on disk before the platform erases the profile's data.
-        Assert.NotNull(JsonNode.Parse(StoredParts(directory.File)["core"])!["spaceDeletions"]);
+        Assert.NotNull(JsonNode.Parse(StoredParts(directory)["core"])!["spaceDeletions"]);
         app.Send(new DeleteProfileData(Guid.NewGuid(), Guid.Parse(second["profile"]!["id"]!.GetValue<string>()), Ephemeral: false));
         var staged = sync.Snapshot;
-        var before = StoredParts(directory.File);
+        var before = StoredParts(directory);
 
         // The platform erased the profile's data; the removal is on disk with
         // its journal when the intent returns, or neither changes.
-        RefuseWrites(directory.File, "journal");
+        RefuseWrites(directory, "journal");
         Assert.IsType<SaveFailed>(Assert.Throws<Rejected>(() =>
             app.Send(new FinishDeletingSpace(workspace, Guid.NewGuid(), deleting, operation))).Rejection);
         Assert.Equal(2UL, session.Revision);
         Assert.Same(staged, sync.Snapshot);
-        AssertSameParts(before, StoredParts(directory.File));
+        AssertSameParts(before, StoredParts(directory));
 
-        AcceptWrites(directory.File);
+        AcceptWrites(directory);
         app.Send(new FinishDeletingSpace(workspace, Guid.NewGuid(), deleting, operation));
         Assert.Equal(3UL, session.Revision);
-        var after = StoredParts(directory.File);
+        var after = StoredParts(directory);
         Assert.True(after["core"].AsSpan().SequenceEqual(session.Checkpoint().Read("core")));
         Assert.True(after["journal"].AsSpan().SequenceEqual(sync.Snapshot.Read()));
         var tombstone = JsonNode.Parse(sync.Snapshot.Read())!["records"]!.AsArray().Single(record =>
@@ -230,7 +240,7 @@ public sealed unsafe class SessionStorageTests {
             var (_, opened) = TestWorkspaces.OpenStored(app);
             var sync = app.StoredSync!;
             _ = DrainLaunch(app, [.. answered, .. opened]);
-            before = StoredParts(directory.File);
+            before = StoredParts(directory);
             var staged = sync.Snapshot;
 
             // It opens with the one private Space a private window starts with.
@@ -253,7 +263,7 @@ public sealed unsafe class SessionStorageTests {
             Assert.DoesNotContain(app.Drain(), change => change is Saved or SyncJournalChanged);
         }
         // Closing the core saves whatever is still pending, and none of it was private.
-        AssertSameParts(before, StoredParts(directory.File));
+        AssertSameParts(before, StoredParts(directory));
     }
 
     [Fact]
@@ -271,7 +281,7 @@ public sealed unsafe class SessionStorageTests {
         app.Send(new AcknowledgeUploads([new(new(SyncRecordKind.Tab, fixture.Tab), new SyncVersion(10, device))]));
 
         // Whichever write came first, the journal is on disk with the session it followed.
-        var stored = StoredParts(directory.File);
+        var stored = StoredParts(directory);
         Assert.True(stored["journal"].AsSpan().SequenceEqual(app.StoredSync!.Snapshot.Read()));
         Assert.True(SyncVersionOf(JsonNode.Parse(stored["journal"])!["records"]!.AsArray()
             .Single(record => Guid.Parse(record!["id"]!["value"]!.GetValue<string>()) == fixture.Tab)!["version"]!).Clock > 9);
@@ -309,11 +319,11 @@ public sealed unsafe class SessionStorageTests {
         Assert.Null(app.Query(new PendingSave()).Revision);
 
         // A failed one leaves it for the next, and tells the caller that waits.
-        RefuseWrites(directory.File, "journal");
+        RefuseWrites(directory, "journal");
         app.Send(new AcknowledgeUploads([uploads[2]]));
         Assert.NotNull(app.Query(new PendingSave()).Revision);
         _ = DrainUntil(app, changes => changes.OfType<StorageFailed>().Any());
-        AcceptWrites(directory.File);
+        AcceptWrites(directory);
         Flush(app);
         Assert.Equal(uploads.Count - 3, StoredPending());
 
@@ -323,7 +333,7 @@ public sealed unsafe class SessionStorageTests {
         while (StoredPending() > uploads.Count - 4 && asked.Elapsed < Durability.Deferred.Delay) Thread.Sleep(20);
         Assert.Equal(uploads.Count - 4, StoredPending());
 
-        int StoredPending() => JsonNode.Parse(StoredParts(directory.File)["journal"])!["pendingRecordIDs"]!.AsArray().Count;
+        int StoredPending() => JsonNode.Parse(StoredParts(directory)["journal"])!["pendingRecordIDs"]!.AsArray().Count;
     }
 
     [Fact]
@@ -335,7 +345,7 @@ public sealed unsafe class SessionStorageTests {
         stored.App.Send(new AcknowledgeUploads(uploads));
         Assert.Empty(stored.App.Query(new PendingUploads()).Records);
         // What the disk holds as the process ends without another write.
-        foreach (string file in Directory.GetFiles(directory.Path)) File.Copy(file, Path.Combine(crashed.Path, Path.GetFileName(file)));
+        CopyFolder(directory.Path, crashed.Path);
 
         using var relaunched = new CrestApp(new AppConfiguration(crashed.Path, DevicePlatform.Desktop));
         _ = TestWorkspaces.OpenStored(relaunched);
@@ -345,7 +355,7 @@ public sealed unsafe class SessionStorageTests {
         Flush(relaunched);
 
         Assert.Empty(relaunched.Query(new PendingUploads()).Records);
-        Assert.Equal(stored.Sync.Snapshot.Read(), StoredParts(crashed.File)["journal"]);
+        Assert.Equal(stored.Sync.Snapshot.Read(), StoredParts(crashed)["journal"]);
     }
 
     /// Every record of `app` that waits to upload, at the version the cloud
@@ -373,9 +383,12 @@ public sealed unsafe class SessionStorageTests {
         document["spaces"]!.AsArray().Add(twin);
         WriteStoredFile(directory.File, document, JournalDocument(SyncTabRecord(fixture.Tab, fixture.Space, 1, Guid.NewGuid())));
         var written = StoredParts(directory.File);
+        byte[] kept;
 
         using (var app = new CrestApp(new AppConfiguration(directory.Path, DevicePlatform.Desktop))) {
-            AssertSameParts(written, StoredParts(directory.Recovery));
+            // The move takes what the file held as it is, so what the repair changes is saved with it.
+            Assert.Single(StoredCore(StoredParts(directory))["spaces"]!.AsArray().Select(space => space!["profile"]!["id"]!.GetValue<string>()).Distinct());
+            kept = File.ReadAllBytes(directory.Recovery);
             var (workspace, opened) = TestWorkspaces.OpenStored(app);
             var spaces = app.Workspace(workspace).Current.Spaces;
             Assert.Equal(spaces, Assert.IsType<WorkspaceOpened>(opened.Single(change => change is WorkspaceOpened)).Session.Spaces);
@@ -386,10 +399,11 @@ public sealed unsafe class SessionStorageTests {
             Assert.Equal(new TabCopied(workspace, fixture.Tab, repaired), Assert.Single(opened.OfType<TabCopied>()));
         }
 
-        var saved = StoredCore(StoredParts(directory.File));
+        var saved = StoredCore(StoredParts(directory));
         var profiles = saved["spaces"]!.AsArray().Select(space => space!["profile"]!["id"]!.GetValue<string>()).ToArray();
         Assert.Equal(2, profiles.Distinct().Count());
-        AssertSameParts(written, StoredParts(directory.Recovery));
+        Assert.Equal(kept, File.ReadAllBytes(directory.Recovery));
+        AssertSameParts(written, StoredParts(directory.File));
     }
 
     [Fact]

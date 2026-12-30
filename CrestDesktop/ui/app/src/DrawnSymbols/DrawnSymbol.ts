@@ -76,6 +76,12 @@ export class DrawnSymbol {
     private static readonly window =
         "M2 1.5h8a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H2A1.5 1.5 0 0 1 .5 9V3A1.5 1.5 0 0 1 2 1.5Zm0 .9a.6.6 0 0 0-.6.6v6a.6.6 0 0 0 .6.6h8a.6.6 0 0 0 .6-.6V3a.6.6 0 0 0-.6-.6Z";
 
+    /** A layout's pieces: a wide one over another beside a tall one. */
+    private static readonly layoutOutline =
+        "M1.4 2h4a.9.9 0 0 1 .9.9v1.6a.9.9 0 0 1-.9.9h-4a.9.9 0 0 1-.9-.9V2.9a.9.9 0 0 1 .9-.9ZM2.4 7h3a.9.9 0 0 1 .9.9v1.4a.9.9 0 0 1-.9.9h-3a.9.9 0 0 1-.9-.9V7.9a.9.9 0 0 1 .9-.9ZM8.7 3h1.9a.9.9 0 0 1 .9.9v5a.9.9 0 0 1-.9.9H8.7a.9.9 0 0 1-.9-.9v-5a.9.9 0 0 1 .9-.9Z";
+    private static readonly layoutFill =
+        "M1.4 1.5h4a1.4 1.4 0 0 1 1.4 1.4v1.6a1.4 1.4 0 0 1-1.4 1.4h-4A1.4 1.4 0 0 1 0 4.5V2.9a1.4 1.4 0 0 1 1.4-1.4ZM2.4 6.5h3a1.4 1.4 0 0 1 1.4 1.4v1.4a1.4 1.4 0 0 1-1.4 1.4h-3A1.4 1.4 0 0 1 1 9.3V7.9a1.4 1.4 0 0 1 1.4-1.4ZM9 2.5h1.6A1.4 1.4 0 0 1 12 3.9v5a1.4 1.4 0 0 1-1.4 1.4H9a1.4 1.4 0 0 1-1.4-1.4v-5A1.4 1.4 0 0 1 9 2.5Z";
+
     public static readonly all: readonly DrawnSymbol[] = [
         DrawnSymbol.windowFilled("rectangle.inset.topleft.filled", "M2 3h3.2v2.4H2Z"),
         DrawnSymbol.windowFilled("rectangle.inset.topright.filled", "M6.8 3H10v2.4H6.8Z"),
@@ -83,6 +89,12 @@ export class DrawnSymbol {
         DrawnSymbol.windowFilled("rectangle.inset.bottomright.filled", "M6.8 6.6H10V9H6.8Z"),
         DrawnSymbol.windowFilled("rectangle.bottomthird.inset.filled", "M2 7h8v2H2Z"),
         DrawnSymbol.windowFilled("sidebar.squares.left", "M2 3h1.6v1.6H2Zm0 2.2h1.6v1.6H2Zm0 2.2h1.6V9H2Z"),
+        DrawnSymbol.outline("rectangle.3.group", DrawnSymbol.layoutOutline),
+        DrawnSymbol.filled("rectangle.3.group.fill", DrawnSymbol.layoutFill),
+        DrawnSymbol.outline(
+            "tray.and.arrow.down",
+            "M1 7.2v2.3A1.5 1.5 0 0 0 2.5 11h7A1.5 1.5 0 0 0 11 9.5V7.2H8.3a2.3 2.3 0 0 1-4.6 0ZM6 1v4.6M4.3 4 6 5.7 7.7 4",
+        ),
         DrawnSymbol.lockFill,
         DrawnSymbol.lockOpenFill,
         DrawnSymbol.sliders,

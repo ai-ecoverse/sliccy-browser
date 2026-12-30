@@ -182,11 +182,15 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
     /// tab, or else the tab, which the pool brings back when its page went.
     private var navigationPort: BrowserSidebarNavigationPort {
         let pages = model.pages
+        let commands = windowCommands?.actions
         let showHistory = { model.chrome.presentUtility(.history) }
         guard pages.peekPage == nil else {
-            return BrowserSidebarNavigationPort(page: { pages.peekPage }, showHistory: showHistory)
+            return BrowserSidebarNavigationPort(
+                page: { pages.peekPage }, commands: { commands }, browser: model.browser,
+                windowID: model.browser.windowID, showHistory: showHistory)
         }
-        return BrowserSidebarNavigationPort(pages: pages, browser: model.browser, showHistory: showHistory)
+        return BrowserSidebarNavigationPort(
+            pages: pages, commands: commands, browser: model.browser, showHistory: showHistory)
     }
 
     private var metrics: BrowserSidebarNavigationControlMetrics {
@@ -242,9 +246,7 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
         return BrowserReloadControl(
             isLoading: port.isLoading(),
             isDeveloperMode: hasMenu,
-            reloadOrStop: port.reloadOrStop,
-            reload: port.reload,
-            reloadFromOrigin: port.reloadFromOrigin,
+            perform: port.perform,
             clearCookiesAndReload: port.clearCookiesAndReload,
             isEnabled: port.hasActivePage(),
             reloadControlSize: hasMenu && !slot.isInGroup

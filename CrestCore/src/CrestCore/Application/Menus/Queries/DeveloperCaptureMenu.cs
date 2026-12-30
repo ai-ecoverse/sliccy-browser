@@ -13,7 +13,7 @@ public sealed record DeveloperCaptureControl(string Title, string Symbol);
 public sealed record DeveloperCaptureMenu(CommandContext Context, bool OffersImageClipboard) : Query<MenuAnswer> {
     #region Static Variables
 
-    private static readonly DeveloperCaptureControl Window = new("Capture Window", "rectangle.inset.filled");
+    private static readonly DeveloperCaptureControl Window = new(MenuLabel.CaptureWindow.Text, "rectangle.inset.filled");
 
     #endregion
 
@@ -28,7 +28,7 @@ public sealed record DeveloperCaptureMenu(CommandContext Context, bool OffersIma
     internal static MenuSubmenuRow? Submenu(CommandPlace place, bool offersImageClipboard) {
         if (Control(place.App.Device.Platform) is not { } control) return null;
         var rows = Rows(place, offersImageClipboard);
-        return new(new MenuLiteralTitle(control.Title), new SymbolMenuIcon(control.Symbol), rows,
+        return new(MenuLabel.CaptureWindow.Plain(), new SymbolMenuIcon(control.Symbol), rows,
             IsEnabled: rows.Any(row => row.IsEnabled));
     }
 

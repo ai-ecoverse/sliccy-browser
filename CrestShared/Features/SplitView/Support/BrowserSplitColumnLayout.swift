@@ -122,6 +122,23 @@ enum BrowserSplitColumnLayout {
         return distributingResidual(widths, across: available)
     }
 
+    /// The width of each slot of a row: a card for each of `fractions`, a drop
+    /// placeholder's among them, and an extension's panel after them where one
+    /// asks for `panelWidth`.
+    static func slotWidths(
+        containerWidth: CGFloat,
+        fractions: [Double],
+        panelWidth: CGFloat?,
+        gap: CGFloat = BrowserSplitLayoutMetrics.interCardGap
+    ) -> [CGFloat] {
+        guard let panelWidth else { return widths(containerWidth: containerWidth, fractions: fractions, gap: gap) }
+        let panel = BrowserSplitPanelLayout.resolvedWidth(
+            requestedWidth: panelWidth, containerWidth: containerWidth, memberCount: fractions.count, gap: gap)
+        let cards = BrowserSplitPanelLayout.memberContainerWidth(
+            containerWidth: containerWidth, panelWidth: panel, gap: gap)
+        return widths(containerWidth: cards, fractions: fractions, gap: gap) + [panel]
+    }
+
     /// Whether `cardCount` cards stand one under another in a row that may
     /// stack them: where the container can't seat each at `minimum` side by
     /// side, and would cut the last one off.

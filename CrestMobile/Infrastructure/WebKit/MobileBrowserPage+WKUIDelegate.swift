@@ -154,8 +154,7 @@ extension MobileBrowserPage: WKUIDelegate {
         let opener = BrowserVaultOpener(origin: webView.url?.devToolsOrigin, profileID: profileID)
         return popupCoordinator.resolveOpen(for: navigationAction, currentURL: webView.url) { _ in
             let popup = webKitPage.offer(
-                WebKitPopup(configuration: configuration), for: request, foreground: foreground)?
-                .webView
+                WebKitPopup(configuration: configuration), for: request, foreground: foreground)
             if let popup { BrowserVaultOpeners.shared.record(popup, openedBy: opener) }
             return popup
         }

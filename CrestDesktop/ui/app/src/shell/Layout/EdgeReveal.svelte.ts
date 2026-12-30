@@ -107,11 +107,28 @@ export class EdgeReveal {
         );
     }
 
+    /**
+     * Whether the page keeps the retreat margin past the bar, as it does past a floating sidebar, so a press lands
+     * there. A bar the person asked for takes the whole page, whose first press puts it away.
+     */
+    public get sparesMargin(): boolean {
+        return this.tracksRetreat && !this.isHeld;
+    }
+
     /** The bar's slide, on the sidebar's springs and at its pace. */
     public get transition(): string {
+        return this.timing.transition("translate");
+    }
+
+    /** The slide's duration and easing, for what makes room for the bar with it. */
+    public get pace(): string {
+        return this.hides ? this.timing.pace : "0ms";
+    }
+
+    private get timing(): Timed {
         const spring = this.isConcealed ? tokens.sidebarRetreat : tokens.sidebarReveal;
         const visualDuration = spring.visualDuration * this.source.appearance.sidebarMotionFactor;
-        return Timed.transitionStyle("translate", { ...spring, visualDuration });
+        return Timed.of({ ...spring, visualDuration });
     }
 
     /** Where the bar stands from its place: off its edge by its own depth while it is concealed. */
@@ -410,7 +427,9 @@ export class EdgeReveal {
         const isTaken = this.pointer !== null && this.captionPointer() === null && EdgeReveal.isInWindow(point);
         this.pointer = isTaken ? point : null;
         this.isPast = depth < 0 && this.isAlong(point);
-        if (!this.isAtEdge()) this.forgetReach();
+        // Leaving the page for the bar's edge is heard here too, after the edge heard the pointer come.
+        const isInEdge = EdgeReveal.isInWindow(point) && depth <= this.reachDepth;
+        if (!isInEdge && !this.isAtEdge()) this.forgetReach();
         if (this.tracksCaption && (point.x < 0 || point.x >= innerWidth)) this.awaitCorner();
         if (this.isPast && this.isActive()) this.show();
         else this.retreatSoon();

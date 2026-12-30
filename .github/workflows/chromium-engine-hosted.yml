@@ -1,6 +1,35 @@
 name: Build Chromium engine on hosted runners
 
 on:
+  # Ensure Chromium engine and Maintain Chromium fork build through this call.
+  workflow_call:
+    inputs:
+      source_sha:
+        description: Exact Crest commit whose engine is built
+        required: true
+        type: string
+      upload:
+        description: Where the checked engine goes, `published engine` or `draft candidate`
+        required: true
+        type: string
+      version:
+        description: An upstream release to pin before building; empty builds the commit's own pins
+        type: string
+        default: ""
+      allow_major:
+        description: Let `version` start a new milestone
+        type: boolean
+        default: false
+      force:
+        type: boolean
+        default: false
+      runner:
+        type: string
+        default: blacksmith-12vcpu-macos-26
+    outputs:
+      candidate:
+        description: The draft release holding the built engine
+        value: ${{ jobs.merge.outputs.candidate }}
   workflow_dispatch:
     inputs:
       upload:
@@ -21,9 +50,9 @@ on:
 permissions:
   contents: read
 
-# ADR 0003: a newer run waits instead of cancelling one a day in
+# ADR 0003: a newer run waits instead of cancelling one; callers queue their own call
 concurrency:
-  group: chromium-engine-hosted-${{ github.ref }}
+  group: chromium-engine-hosted-${{ inputs.source_sha && github.run_id || github.ref }}
   cancel-in-progress: false
 
 env:
@@ -40,6 +69,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.source_sha || github.sha }}
           persist-credentials: false
       - name: Look for this commit's engine
         id: engine
@@ -50,12 +80,14 @@ jobs:
   fetch:
     name: Prepare and configure the source
     needs: inspect
-    if: needs.inspect.outputs.ready != 'true' || inputs.force
+    # An update's engine is keyed on pins this commit doesn't have yet.
+    if: needs.inspect.outputs.ready != 'true' || inputs.force || inputs.version
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.source_sha || github.sha }}
           persist-credentials: false
 
       - uses: ./.github/actions/prepare-engine-runner
@@ -63,7 +95,22 @@ jobs:
           xcode: ${{ env.XCODE }}
 
       - name: Prepare the source, install the host, configure every architecture
-        run: mise run --skip-tools engine:hosted fetch --xcode "$XCODE"
+        env:
+          UPSTREAM_VERSION: ${{ inputs.version }}
+          ALLOW_MAJOR: ${{ inputs.allow_major }}
+        run: |
+          args=(--xcode "$XCODE")
+          if [[ -n "$UPSTREAM_VERSION" ]]; then args+=(--version "$UPSTREAM_VERSION"); fi
+          if [[ "$ALLOW_MAJOR" == true ]]; then args+=(--allow-major); fi
+          mise run --skip-tools engine:hosted fetch "${args[@]}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.version
+        with:
+          name: engine-update
+          path: ${{ env.CREST_CHROMIUM_WORKSPACE }}/update/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Pack each architecture's output
         run: |
@@ -103,6 +150,7 @@ jobs:
     needs: fetch
     uses: ./.github/workflows/chromium-engine-hosted-chain.yml
     with:
+      source_sha: ${{ inputs.source_sha || github.sha }}
       cpu: arm64
       runner: ${{ inputs.runner }}
 
@@ -111,6 +159,7 @@ jobs:
     needs: fetch
     uses: ./.github/workflows/chromium-engine-hosted-chain.yml
     with:
+      source_sha: ${{ inputs.source_sha || github.sha }}
       cpu: x64
       runner: ${{ inputs.runner }}
 
@@ -121,9 +170,12 @@ jobs:
     timeout-minutes: 360
     permissions:
       contents: write
+    outputs:
+      candidate: ${{ steps.publish.outputs.candidate }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.source_sha || github.sha }}
           persist-credentials: false
 
       - uses: ./.github/actions/prepare-engine-runner
@@ -158,12 +210,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: mise run --skip-tools engine:hosted merge
 
-      - name: Check the engine as publishing does
+      - name: Check the engine as publishing does, and upload it when asked
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           UPLOAD: ${{ inputs.upload }}
         run: |
-          mode=--dry-run
-          if [[ "$UPLOAD" == "draft candidate" ]]; then mode=--candidate; fi
+          case "$UPLOAD" in
+            nowhere) mode=(--dry-run) ;;
+            "draft candidate") mode=(--candidate) ;;
+            "published engine") mode=() ;;
+            *) echo "Unknown upload: $UPLOAD" >&2; exit 1 ;;
+          esac
           mise run --skip-tools publish:engine --source "$(mise run --quiet --skip-tools engine:hosted source)" \
-            --ninja "$(command -v ninja)" --repository "$GITHUB_REPOSITORY" "$mode"
+            --ninja "$(command -v ninja)" --repository "$GITHUB_REPOSITORY" ${mode[@]+"${mode[@]}"}

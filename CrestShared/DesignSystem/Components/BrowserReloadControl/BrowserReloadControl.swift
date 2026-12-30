@@ -6,9 +6,8 @@ import SwiftUI
 struct BrowserReloadControl: View {
     let isLoading: Bool
     let isDeveloperMode: Bool
-    let reloadOrStop: () -> Void
-    let reload: () -> Void
-    let reloadFromOrigin: () -> Void
+    /// Runs a command on the page, as its keys do.
+    let perform: (BrowserCommand) -> Void
     let clearCookiesAndReload: () async -> Void
     var isEnabled = true
     var reloadControlSize = CGSize(
@@ -68,14 +67,14 @@ struct BrowserReloadControl: View {
                 Menu {
                     Group {
                         Button("Reload", systemImage: "arrow.clockwise") {
-                            performAnimatedReload(reload)
+                            reload(.reloadPage)
                         }
                         .menuKeys(of: .reloadPage)
                         Button(
                             "Reload (Ignore Cache)",
                             systemImage: "arrow.trianglehead.2.clockwise.rotate.90"
                         ) {
-                            performAnimatedReload(reloadFromOrigin)
+                            reload(.reloadFromOrigin)
                         }
                         .menuKeys(of: .reloadFromOrigin)
                         Divider()
@@ -160,15 +159,16 @@ struct BrowserReloadControl: View {
     private func performPrimaryAction() {
         guard !restsFromTurning else { return }
         guard !isLoading else {
-            reloadOrStop()
+            perform(.reloadOrStop)
             return
         }
-        performAnimatedReload(reloadOrStop)
+        reload(.reloadOrStop)
     }
 
-    private func performAnimatedReload(_ action: () -> Void) {
+    /// Runs `command`, which reloads the page, and turns the icon.
+    private func reload(_ command: BrowserCommand) {
         beginReloadFeedback()
-        action()
+        perform(command)
     }
 
     private func clearAndReload() {
@@ -197,8 +197,8 @@ struct BrowserReloadControl: View {
         @Previewable @State var loading = false
         VStack {
             BrowserReloadControl(
-                isLoading: loading, isDeveloperMode: true, reloadOrStop: { loading.toggle() },
-                reload: { loading = true }, reloadFromOrigin: { loading = true }, clearCookiesAndReload: {})
+                isLoading: loading, isDeveloperMode: true, perform: { _ in loading.toggle() },
+                clearCookiesAndReload: {})
             Toggle("Loading", isOn: $loading)
         }.padding().frame(width: 240)
     }

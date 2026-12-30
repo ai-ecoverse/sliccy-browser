@@ -49,6 +49,25 @@ public sealed class NativeTransientTests {
     }
 
     [Fact]
+    public void AKeptPagesTabWearsTheIconItsPageAlreadyFound() {
+        var session = TwoSpaceSession();
+        using var device = new TestDevice(session);
+        device.Register(EngineCapability.WorkspaceTransfer);
+        var space = SpaceId(session["spaces"]![0]!);
+        var window = device.Open(space, (space, TabId(session["spaces"]![0]!, 0)));
+        const string address = "https://peek.example/read";
+        var page = TransientPage(device, space, window, address);
+
+        var found = Assert.Single(device.Report(new PageIconChanged(page, address, Accent: null)).OfType<TransientPageIconFound>());
+        Assert.Equal((page, device.Workspace), (found.PageId, found.WorkspaceId));
+
+        var promoted = Assert.Single(device.Send(new PromoteTransientPage(device.Workspace, window, page, space,
+            TabPlacement.Current)).OfType<TransientPagePromoted>());
+        var tab = device.Authority.Current.Spaces[0].Tabs.Single(candidate => candidate.Id == promoted.TabId);
+        Assert.Equal(address, tab.FaviconUrl);
+    }
+
+    [Fact]
     public void ATabRestoresOnlyWhenItsPromotedPageIsGone() {
         var session = TwoSpaceSession();
         using var device = new TestDevice(session);

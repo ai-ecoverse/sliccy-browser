@@ -64,7 +64,7 @@ public sealed class SiteControlAction {
     // Each platform names the engine the page would move to.
     public static readonly SiteControlAction OpenInOtherEngine = new(name: "openInOtherEngine", SiteControlActionGroup.Page,
         title: "Open Page in Other Engine", shortTitle: "Other Engine", symbol: "arrow.triangle.swap",
-        supportedOn: platform => platform.SupportsMultipleEngines,
+        supportedOn: platform => platform.SupportsMultipleEngines, needsAnotherEngine: true,
         perform: OpenShownPageInOtherEngine);
     public static readonly SiteControlAction ShowTranslationControls = new(name: "showTranslationControls",
         SiteControlActionGroup.Page, title: "Show Translation Controls", shortTitle: "Translate Bar", symbol: "translate",
@@ -197,6 +197,9 @@ public sealed class SiteControlAction {
 
     internal InspectorPanel? InspectorPanelToOpen { get; }
 
+    /// Whether the action is offered only while another engine is registered
+    /// to move the page to.
+    private readonly bool needsAnotherEngine;
     private readonly Func<DevicePlatform, bool> supportedOn;
     private readonly Action<CommandTurn> perform;
     private readonly Func<CommandPlace, bool> isAvailable;
@@ -210,7 +213,7 @@ public sealed class SiteControlAction {
         TabPlacement? onWhileTabIs = null, EngineCapability? requiredCapability = null,
         Func<DevicePlatform, bool>? supportedOn = null, Action<CommandTurn>? perform = null,
         bool keepsSiteControlsOpen = false, bool showsOnlyWhenAvailable = false, Func<CommandPlace, bool>? isAvailable = null,
-        InspectorPanel? inspectorPanel = null) {
+        InspectorPanel? inspectorPanel = null, bool needsAnotherEngine = false) {
         Name = name;
         Group = group;
         Title = title;
@@ -227,6 +230,7 @@ public sealed class SiteControlAction {
         Platforms = [.. DevicePlatform.All.Where(this.supportedOn)];
         KeepsSiteControlsOpen = keepsSiteControlsOpen;
         ShowsOnlyWhenAvailable = showsOnlyWhenAvailable;
+        this.needsAnotherEngine = needsAnotherEngine;
         this.isAvailable = isAvailable ?? (place => place.CommandPage is { HasDocument: true });
         this.perform = perform ?? (command is not null ? turn => turn.Perform(new CommandCall(command))
             : inspectorPanel is { } panel ? turn => ShowInspector(turn, panel)
@@ -253,6 +257,10 @@ public sealed class SiteControlAction {
             && (RequiredCapability is not { } required || supports(required));
     }
 
+    /// Whether the device offers the action for `page` as its engines stand now.
+    internal bool IsOffered(CrestApp app, Page page) => IsOffered(app.Device.Platform, page.Engine.Supports)
+        && (!needsAnotherEngine || OtherEngine(app, page) is not null);
+
     internal bool IsAvailable(CommandPlace place) => isAvailable(place);
 
     /// Performs the action in `turn`.
@@ -268,12 +276,14 @@ public sealed class SiteControlAction {
             || turn.App.ClosePreparations.Underway is not null) {
             return;
         }
-        var other = EngineKind.All
-            .Select(kind => turn.App.Engines.Registered(kind))
-            .FirstOrDefault(engine => engine is not null && !ReferenceEquals(engine, page.Engine));
-        if (other is null) return;
+        if (OtherEngine(turn.App, page.Page) is not { } other) return;
         turn.Commit(new RehostPage(page.Id, other.Kind, RemembersSite: false));
     }
+
+    /// The first registered engine other than `page`'s own, or null.
+    private static Engine? OtherEngine(CrestApp app, Page page) => EngineKind.All
+        .Select(kind => app.Engines.Registered(kind))
+        .FirstOrDefault(engine => engine is not null && !ReferenceEquals(engine, page.Engine));
 
     /// Requests opening or toggling the web inspector on `panel` for the shown
     /// page.

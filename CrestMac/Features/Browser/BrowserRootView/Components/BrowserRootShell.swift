@@ -234,9 +234,9 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
             presentation: sidebarPresentation,
             width: plan.primaryWidth(keeping: model.sidebarWidth),
             edge: sidebarEdge)
-        let insets = plan.stageInsets {
-            model.chrome.reveal(along: $0).isRevealed
-        }
+        let insets = plan.stageInsets(
+            isRevealed: { model.chrome.reveal(along: $0).isRevealed },
+            clearance: { model.chrome.reveal(along: $0).clearance })
         return ZStack(alignment: .leading) {
             BrowserShellStagePageBounds(placement: placement, insets: insets)
             BrowserShellStage(
@@ -544,7 +544,8 @@ private struct BrowserNativeWindowControlsHost: View {
             isVisible: (presentation.showsWindowControls || !isCarried) && model.chrome.layoutEditor == nil,
             anchor: anchor,
             carriesControls: isCarried,
-            leavingFullScreenChanged: { [chrome = model.chrome] in chrome.isLeavingFullScreen = $0 }
+            leavingFullScreenChanged: { [chrome = model.chrome] in chrome.isLeavingFullScreen = $0 },
+            titleBarCoverChanged: { [chrome = model.chrome] in chrome.reveal(along: .top).cover(depth: $0) }
         )
         .frame(maxWidth: .infinity)
         .frame(height: 0)

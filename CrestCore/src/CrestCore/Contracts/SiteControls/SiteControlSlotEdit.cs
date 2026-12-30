@@ -21,7 +21,7 @@ public sealed class SiteControlSlotEdit {
         symbol: "minus.circle", apply: (turn, choice) =>
             new RemoveSiteControlTopAction(choice.Expected).Apply(turn.App.Device, turn.Turn));
 
-    public static readonly SiteControlSlotEdit Edit = new(name: "edit", label: SiteControlLabel.EditActions,
+    public static readonly SiteControlSlotEdit Edit = new(name: "edit", label: SiteControlLabel.OpenActionsEditor,
         symbol: "pencil", opensEditor: true, apply: (_, _) => { });
 
     public static readonly SiteControlSlotEdit Reset = new(name: "reset", label: SiteControlLabel.ResetActions,

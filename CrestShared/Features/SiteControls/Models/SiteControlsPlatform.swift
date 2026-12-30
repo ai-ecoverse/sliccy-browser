@@ -62,9 +62,8 @@ protocol SiteControlsPlatform: AnyObject {
     /// The page's tab, whose icon leads the header; nil for a page no tab
     /// holds, such as a Quick Window's.
     var tab: TabStateModel? { get }
-    /// The window's other Spaces the page can open in, in the groups the menu
-    /// separates.
-    var otherSpaceGroups: [[SpaceModel]] { get }
+    /// The Space `id` names, whose crest a menu that leads there draws.
+    func space(_ id: UUID) -> SpaceModel?
 
     /// How `action` stands for the page now.
     func state(of action: SiteControlAction) -> SiteControlActionState
@@ -75,8 +74,6 @@ protocol SiteControlsPlatform: AnyObject {
     /// Runs `command` on the page, as its menu item or keys do.
     func run(_ command: BrowserCommand)
 
-    /// Opens the page's address in `space`, as a Quick Window there.
-    func openPage(in space: SpaceModel)
     /// Whether the platform shows a secure page's certificate, so a secure
     /// page without one to show is not called secure.
     var offersCertificates: Bool { get }
@@ -100,6 +97,8 @@ protocol SiteControlsPlatform: AnyObject {
     func openSettings(_ destination: BrowserSettingsDestination)
     /// Puts Site Controls away.
     func dismiss()
+    /// Puts Site Controls away and then runs `work`, which leads elsewhere.
+    func dismiss(then work: @escaping @MainActor () -> Void)
     /// Shows the device's own downloads list in place of the Downloads page,
     /// where the platform has one that also marks new downloads seen; nil for
     /// the page.

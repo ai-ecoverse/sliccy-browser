@@ -154,6 +154,12 @@ export class CoreState {
     public deletionsEnded = 0;
     /** The transient pages, a Peek's or a Quick Window's, kept as tabs, by page. */
     public promotedTransientPages = new Map<string, TransientPagePromoted>();
+    /**
+     * How many icons the engine found for each page, which whatever shows the
+     * page asks it for again: the engine first stands in a globe for a site's
+     * own icon, and may find a sharper copy later, all for one address.
+     */
+    public pageIcons = new Map<string, number>();
     /** The transient pages their page or engine closed. */
     public closedTransientPages = new Set<string>();
     /**

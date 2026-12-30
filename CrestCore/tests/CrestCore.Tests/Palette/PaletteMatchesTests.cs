@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 using CrestCore.Application;
 using CrestCore.Contracts;
 using CrestCore.Domain;
@@ -705,6 +707,72 @@ public sealed class PaletteMatchesTests {
         device.Send(new LoadAddress(pickedPage, target.Address));
         device.Report(new NavigationFailed(pickedPage, failure));
         Assert.Equal(new LoadPage(pickedPage, target.HttpFallback), binding.Commands[^1]);
+    }
+
+    /// URL-bearing palette rows carry the full address to fill into the field for editing;
+    /// pinned and saved tabs use their current page before their saved home, and non-page rows carry none.
+    [Fact]
+    public void PaletteRankedRowsCarryEditableAddressesOnlyForPageRows() {
+        var shown = Guid.NewGuid();
+        var pinned = OpenTab(Guid.NewGuid(), "Docs Issue", "https://docs.example/issues/703?view=raw");
+        pinned["placement"] = "pinned";
+        pinned["savedURL"] = "https://docs.example/";
+
+        var savedUnloaded = OpenTab(Guid.NewGuid(), "Guide", "https://guide.example/start");
+        savedUnloaded["placement"] = "saved";
+        savedUnloaded["savedURL"] = "https://guide.example/start";
+        savedUnloaded.AsObject().Remove("url");
+
+        var nativeTabId = Guid.NewGuid();
+        var nativeTab = OpenTab(nativeTabId, "Settings", "https://unused.example/");
+        nativeTab.AsObject().Remove("url");
+        nativeTab["nativeContent"] = new JsonObject { ["kind"] = "settings" };
+
+        var toArchive = Guid.NewGuid();
+        var (session, spaceId) = PaletteSession([
+            OpenTab(shown, "Home", "https://home.example/"),
+            pinned,
+            savedUnloaded,
+            nativeTab
+        ], ("https://history.example/path?q=1#top", "History Match", 3, 2, 1));
+        session["spaces"]![0]!["archivedTabs"] = new JsonArray(new JsonObject {
+            ["archivedAt"] = (DateTimeOffset.UtcNow - StoredSessionCodec.ReferenceEpoch).TotalSeconds - 60,
+            ["reason"] = "closed",
+            ["tab"] = OpenTab(toArchive, "Archived Match", "https://archived.example/old")
+        });
+
+        using var device = new TestDevice(session);
+        var sources = AppPreferences.Default.Palette.Sources
+            .Select(source => source.Source == PaletteSource.ArchivedTabs ? source with { IsEnabled = true } : source)
+            .ToArray();
+        device.Send(new SetAppPreferences(device.Workspace, AppPreferences.Default with {
+            Palette = AppPreferences.Default.Palette with { Sources = sources }
+        }));
+        var window = device.Open(spaceId, (spaceId, shown));
+        var origin = new PaletteOrigin(window, spaceId, shown, null, PaletteSurface.NewTab);
+
+        var historyRow = Assert.Single(Ranked(device.Query(Matching(origin, "history.example"))),
+            row => row.Row.Kind == PaletteRowKind.History);
+        Assert.Equal("https://history.example/path?q=1#top", historyRow.EditableAddress);
+
+        var pinnedRow = Assert.Single(Ranked(device.Query(Matching(origin, "Docs Issue"))),
+            row => row.Row.Kind == PaletteRowKind.PinnedTab);
+        Assert.Equal("https://docs.example/issues/703?view=raw", pinnedRow.EditableAddress);
+
+        var savedRow = Assert.Single(Ranked(device.Query(Matching(origin, "Guide"))),
+            row => row.Row.Kind == PaletteRowKind.SavedTab);
+        Assert.Equal("https://guide.example/start", savedRow.EditableAddress);
+
+        var archivedRow = Assert.Single(Ranked(device.Query(Matching(origin, "Archived Match"))),
+            row => row.Row.Kind == PaletteRowKind.ArchivedTab);
+        Assert.Equal("https://archived.example/old", archivedRow.EditableAddress);
+
+        var searchRows = Ranked(device.Query(Matching(origin, "plain query")));
+        Assert.Contains(searchRows, row => row.Row.Kind == PaletteRowKind.Search && row.EditableAddress is null);
+
+        var resting = Ranked(device.Query(Matching(origin, "")));
+        var nativeRow = resting.FirstOrDefault(row => row.Row.TabId == nativeTabId);
+        if (nativeRow is not null) Assert.Null(nativeRow.EditableAddress);
     }
 
     #endregion

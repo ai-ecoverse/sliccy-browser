@@ -57,7 +57,8 @@ public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial Surfa
         new AddressAppearance(AppearanceNumber.AddressFill.Standard, AppearanceNumber.AddressBorder.Standard,
             AppearanceSwitch.UsesAccentWhenEditing.Standard, AppearanceSwitch.AnimatesIntoCommandPalette.Standard,
             AppearanceSwitch.TintsPaletteWithSpaceAccent.Standard, AppearanceSwitch.ShowsCopyUrlButton.Standard,
-            AppearanceSwitch.OpensNewTabAtField.Standard, AddressDisplay.TwoLines, Color: null),
+            AppearanceSwitch.OpensNewTabAtField.Standard, AppearanceSwitch.OpensAddressCentered.Standard, AddressDisplay.TwoLines,
+            Color: null),
         new FolderAppearance(AppearanceSwitch.FoldersAlwaysVisible.Standard, AppearanceSwitch.FoldersShowTabCounts.Standard,
             AppearanceSwitch.FoldersShowBorders.Standard, AppearanceSwitch.FoldersIconOnly.Standard,
             AppearanceSwitch.FoldersTintTitle.Standard),
@@ -95,6 +96,11 @@ public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial Surfa
     /// `dimsSpaceColors` does in a dark window: whenever the dimming is above none.
     [Resolved]
     public bool DimsSpaceColorsInDark => DarkSpaceDimming > 0;
+
+    /// The palettes that open at the address field where it stands along the
+    /// window's top or bottom. The others open over the window's middle.
+    [Resolved]
+    public IReadOnlyList<PaletteSurface> PalettesAtField => [.. PaletteSurface.All.Where(surface => surface.OpensAtField(this))];
 
     #endregion
 

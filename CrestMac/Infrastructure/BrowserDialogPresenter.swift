@@ -543,6 +543,26 @@ final class BrowserDialogPresenter {
         }
     }
 
+    /// Whether the agent may run a command that asks every time. Not running it
+    /// is the default, and Crest comes forward, since the person is likely in
+    /// the agent's terminal when it asks.
+    func approveCommand(_ use: BrowserAgentCommandUse, dismissal: BrowserPromptDismissal? = nil) async -> Bool {
+        await withCheckedContinuation { continuation in
+            let alert = NSAlert()
+            let (agent, title) = (Self.shown(use.agentName), String(localized: use.command.title))
+            alert.messageText = String(localized: "Let “\(agent)” use “\(title)”?")
+            alert.informativeText = String(
+                localized: "It uses it from “\(Self.shown(use.tabTitle))” in the \(Self.shown(use.spaceName)) Space.")
+            alert.alertStyle = .warning
+            alert.addButton(withTitle: String(localized: "Don’t Allow"))
+            alert.addButton(withTitle: String(localized: "Allow"))
+            if !NSApp.isActive { NSApp.requestUserAttention(.criticalRequest) }
+            present(alert, comesForward: true, dismissal: dismissal) { response in
+                continuation.resume(returning: response == .alertSecondButtonReturn)
+            }
+        }
+    }
+
     /// `name` as a question may show it: without control or formatting
     /// characters, such as the ones that reverse text, and at most 64
     /// characters.

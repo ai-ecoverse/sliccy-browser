@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "reload-keeps-the-engine",
+      "category": "fixed",
+      "message": "Reloading a page keeps you signed in when a redirect opened it in a different engine from the one chosen for its site."
+    }
+  ]
+}

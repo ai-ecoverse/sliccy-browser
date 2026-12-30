@@ -3,6 +3,7 @@ import SwiftUI
 struct MobileBrowserSidebarTopChrome: View {
     @Environment(\.mobileBrowserControlPlacement) private var controlPlacement
     @Environment(\.mobileCardsHalf) private var cardsHalf
+    @Environment(\.mobileCommands) private var commands
     let configuration: MobileBrowserSidebarContentConfiguration
 
     var body: some View {
@@ -73,18 +74,16 @@ struct MobileBrowserSidebarTopChrome: View {
             // reload control is a custom view the bar keeps horizontal.
             Button(
                 navigationPort.isLoading() ? "Stop" : "Reload",
-                systemImage: navigationPort.isLoading() ? "xmark" : "arrow.clockwise",
-                action: navigationPort.reloadOrStop
-            )
+                systemImage: navigationPort.isLoading() ? "xmark" : "arrow.clockwise"
+            ) { navigationPort.perform(.reloadOrStop) }
             .disabled(!navigationPort.hasActivePage())
             .contextMenu {
                 if navigationPort.activeURL()?.isLocalDevelopmentAddress == true {
                     Group {
                         Button(
                             "Reload (Ignore Cache)",
-                            systemImage: "arrow.trianglehead.2.clockwise.rotate.90",
-                            action: navigationPort.reloadFromOrigin
-                        )
+                            systemImage: "arrow.trianglehead.2.clockwise.rotate.90"
+                        ) { navigationPort.perform(.reloadFromOrigin) }
                         Button(
                             "Clear Cookies and Reload", systemImage: BrowsingDataCategory.siteData.symbol ?? "trash"
                         ) {
@@ -138,10 +137,11 @@ struct MobileBrowserSidebarTopChrome: View {
 
     private var navigationPort: BrowserSidebarNavigationPort {
         BrowserSidebarNavigationPort(
-            pageActions: selectedPageActions,
+            commands: commands,
+            browser: configuration.context.browser,
             showHistory: { [context = configuration.context] in
                 guard let space = context.browser.shownSpace else { return }
-                context.chromeActions.presentHistory(BrowserSpaceRuntimeAssignment(space: space))
+                context.chromeActions.presentHistory?(BrowserSpaceRuntimeAssignment(space: space))
             }
         )
     }

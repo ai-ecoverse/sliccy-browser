@@ -2,6 +2,7 @@ import { MediaQuery } from "svelte/reactivity";
 
 import { BrowserBoot } from "./BrowserBoot";
 import { CommandKeys } from "./keys/CommandKeys.svelte";
+import { LibraryPreparation } from "./recovery/LibraryPreparation.svelte";
 import { type SessionLaunch, SessionRecoveryModel } from "./recovery/SessionRecoveryModel.svelte";
 import { SessionStartupFailure } from "./recovery/SessionStartupFailure";
 import type { Session } from "./Session";
@@ -30,6 +31,9 @@ export class AppModel implements SessionLaunch {
     /** Why the window could not boot, once it could not. */
     public failure: string | null;
 
+    /** What the window says while its library takes long to open. */
+    public readonly preparation: LibraryPreparation;
+
     /** What a launch whose core couldn't open its session offers, while it shows. */
     public recovery: SessionRecoveryModel | null;
 
@@ -55,6 +59,7 @@ export class AppModel implements SessionLaunch {
         this.systemDark = new MediaQuery("(prefers-color-scheme: dark)");
         this.session = $state.raw<Session | null>(null);
         this.failure = $state<string | null>(null);
+        this.preparation = new LibraryPreparation();
         this.recovery = $state.raw<SessionRecoveryModel | null>(null);
         this.launcher = SetupLauncher.shared;
         this.menuLayer = new MenuLayer();
@@ -78,7 +83,7 @@ export class AppModel implements SessionLaunch {
     }
 
     private boot(): void {
-        new BrowserBoot().start().then(
+        new BrowserBoot(this.preparation).start().then(
             (started) => this.started(started),
             (error: unknown) => this.failed(error),
         );

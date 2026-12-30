@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "space-menu-dims-clear",
+      "category": "improved",
+      "message": "The menu beside a Space’s name dims Clear Other Tabs and Clear All Tabs when there are no tabs to clear.",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    }
+  ]
+}

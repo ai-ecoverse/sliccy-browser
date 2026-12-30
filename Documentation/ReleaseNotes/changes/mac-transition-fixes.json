@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "mac-peek-promotion-no-previous-tab-flash",
+      "category": "fixed",
+      "platforms": ["mac"],
+      "message": "Promoting a Peek into a full tab no longer flashes the previous tab underneath. Thanks to Juhan Jin (@BigBrotherJu)."
+    },
+    {
+      "id": "mac-floating-sidebar-shadow-clearance",
+      "category": "fixed",
+      "platforms": ["mac"],
+      "message": "Hiding the floating sidebar slides its shadow completely off the page instead of leaving a shadow along the edge until the animation ends. Thanks to Juhan Jin (@BigBrotherJu)."
+    },
+    {
+      "id": "mac-recent-tab-preview-delay",
+      "category": "improved",
+      "platforms": ["mac"],
+      "message": "Quick Control-Tab switches are less likely to flash the recent tabs panel. Pressing Tab again while holding Control still shows the panel immediately. Thanks to Juhan Jin (@BigBrotherJu)."
+    }
+  ]
+}

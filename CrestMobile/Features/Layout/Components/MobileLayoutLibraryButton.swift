@@ -15,10 +15,9 @@ struct MobileLayoutLibraryButton: View {
             let profileID = context.browser.shownSpace?.profileID
             let downloads = profileID.map { context.pages.downloadCenter.items(for: $0) } ?? []
             MobileSpaceLibraryButton(
-                isOpen: context.libraryIsOpen, downloads: downloads,
+                browser: context.browser, isOpen: context.libraryIsOpen, downloads: downloads,
                 newDownloads: profileID.map { context.pages.downloadCenter.unacknowledgedItems(for: $0) } ?? [],
                 badgeColor: downloads.badgeTint(otherwise: context.accent), toggle: context.toggleLibrary,
-                open: context.openLibraryList,
                 recordFrame: context.model.navigation.utilityPresentation.recordTriggerFrame,
                 ending: MobileLayoutMenuEnding(context: context)
             )

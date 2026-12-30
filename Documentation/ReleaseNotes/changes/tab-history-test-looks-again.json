@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "tab-history-test-looks-again",
+      "category": "internal",
+      "message": "The tab history tests no longer fail when Windows refuses a look into a folder that is being removed."
+    }
+  ]
+}

@@ -43,7 +43,7 @@ final class BrowserSitePermissionCenter {
 
     // MARK: - Variables
 
-    private let core: CrestCore
+    let core: CrestCore
     private var observers: [Observer] = []
 
     // MARK: - Initializers
@@ -147,10 +147,6 @@ final class BrowserSitePermissionCenter {
             DecideSitePermission(
                 spaceID: spaceID, origin: origin, permission: permission, detail: detail,
                 decision: decision))
-    }
-
-    func reset(recordID: UUID) {
-        send(ResetSitePermission(recordID: recordID))
     }
 
     func reset(spaceID: UUID) {

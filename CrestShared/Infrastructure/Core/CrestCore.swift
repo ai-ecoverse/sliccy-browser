@@ -68,13 +68,20 @@ final class CrestCore {
         }
     }
 
+    /// A core that opened its library and that no `CrestCore` has taken yet.
+    /// Exactly one takes it.
+    struct Opened: Sendable {
+        fileprivate let handle: UInt64
+        fileprivate let storageDirectory: URL?
+    }
+
     // MARK: - Variables
 
     /// The read model. Only the changes the core returns update it.
     let state = CoreState()
     /// The engines this core hosts pages on, which the composition registers.
     @ObservationIgnored private(set) lazy var engines = Engines(core: self)
-    /// Where the core keeps `session.sqlite`; nil when it keeps everything in
+    /// Where the core keeps its library; nil when it keeps everything in
     /// memory.
     let storageDirectory: URL?
     /// Called for each save the core started itself and could not finish.
@@ -115,27 +122,14 @@ final class CrestCore {
     /// A core configured once, at creation. With a storage directory the core
     /// opens the session file there; it throws the rejection naming why that
     /// file cannot be used.
-    init(configuration: AppConfiguration) throws(Rejection) {
-        var writer = WireWriter()
-        configuration.encode(into: &writer)
-        var handle: UInt64 = 0
-        var refusal = crest_buffer_t()
-        let status = CoreCodec.fingerprint.withUnsafeBufferPointer { fingerprint in
-            writer.bytes.withUnsafeBufferPointer { settings in
-                crest_app_create(
-                    fingerprint.baseAddress, fingerprint.count, settings.baseAddress, settings.count, &handle, &refusal)
-            }
-        }
-        defer { crest_buffer_free(&refusal) }
-        switch status {
-        case CREST_OK:
-            self.handle = handle
-        case CREST_REJECTED:
-            throw Self.rejection(in: refusal)
-        default:
-            Self.buildBug(status, "create the core")
-        }
-        storageDirectory = configuration.storageDirectory.map { URL(fileURLWithPath: $0, isDirectory: true) }
+    convenience init(configuration: AppConfiguration) throws(Rejection) {
+        try self.init(Self.open(configuration))
+    }
+
+    /// Takes the core `open` answered with.
+    init(_ opened: Opened) throws(Rejection) {
+        handle = opened.handle
+        storageDirectory = opened.storageDirectory
         wake.core = self
         state.favicons.takePageImage = { [weak self] in self?.engines.takeIcon(of: $0) }
         let installed = crest_app_set_wake(handle, relayCoreWake, Unmanaged.passUnretained(wake).toOpaque())
@@ -151,6 +145,34 @@ final class CrestCore {
                 refreshed != self.state.settingsCatalog
             else { return }
             self.state.settingsCatalog = refreshed
+        }
+    }
+
+    /// Opens a core configured once, on any thread. With a storage directory
+    /// it opens the library there, moving an older session file into it when
+    /// there is one; it throws the rejection naming why that library cannot be
+    /// used.
+    nonisolated static func open(_ configuration: AppConfiguration) throws(Rejection) -> Opened {
+        var writer = WireWriter()
+        configuration.encode(into: &writer)
+        var handle: UInt64 = 0
+        var refusal = crest_buffer_t()
+        let status = CoreCodec.fingerprint.withUnsafeBufferPointer { fingerprint in
+            writer.bytes.withUnsafeBufferPointer { settings in
+                crest_app_create(
+                    fingerprint.baseAddress, fingerprint.count, settings.baseAddress, settings.count, &handle, &refusal)
+            }
+        }
+        defer { crest_buffer_free(&refusal) }
+        switch status {
+        case CREST_OK:
+            return Opened(
+                handle: handle,
+                storageDirectory: configuration.storageDirectory.map { URL(fileURLWithPath: $0, isDirectory: true) })
+        case CREST_REJECTED:
+            throw Self.rejection(in: refusal)
+        default:
+            Self.buildBug(status, "create the core")
         }
     }
 
@@ -275,15 +297,23 @@ final class CrestCore {
 
     /// Runs one intent from the cloud transport about its own state on this
     /// device, on the calling thread, which the app keeps off the main thread.
-    /// It is on disk when this returns. Answers the state it left, and the
-    /// merge `BeginCloudMerge` began; neither changes `state`. Throws the rule
+    /// It is on disk when this returns. Answers the state it left, the merge
+    /// `BeginCloudMerge` began and what the session took of the records that
+    /// waited; none of them changes `state`. What the session took reaches it as
+    /// a cloud delivery does; see `deliver`. Throws the rule
     /// that refused it or the save that failed; either changed nothing.
     @discardableResult
     nonisolated func transport(_ intent: some CloudTransportIntent) throws(Rejection) -> [Change] {
         var writer = WireWriter()
         intent.encodeIntent(into: &writer)
         var reader = try call(crest_app_dispatch, writer, "send \(type(of: intent))")
-        return Self.decodeChanges(from: &reader, "\(type(of: intent))")
+        let receipts = Self.decodeChanges(from: &reader, "\(type(of: intent))")
+        if CloudTransportReceipts(receipts).taken != nil {
+            DispatchQueue.main.async { [self] in
+                MainActor.assumeIsolated { tell([CloudIntentDelivered()]) }
+            }
+        }
+        return receipts
     }
 
     /// Returns once every sync stage the core queued before the call has
@@ -412,6 +442,7 @@ final class CrestCore {
         if !batch.pageRecords.isEmpty { tell([batch.pageRecords]) }
         tell(batch.take(SitePermissionsChanged.self))
         tell(batch.take(SiteZoomChanged.self))
+        tell(batch.take(AppPreferencesChanged.self))
         tell(batch.take((any CorePromptChange).self))
         tell(batch.take(DownloadUpdated.self))
         tell(batch.take(DownloadStarted.self))
@@ -427,6 +458,7 @@ final class CrestCore {
         tell(batch.take(TabsOpened.self))
         tell(batch.take(WindowBroughtForward.self))
         tell(batch.take(OfferedWindowAdopted.self))
+        tell(batch.take(TransientPageIconFound.self))
         tell(batch.take(TransientPageClosed.self))
         tell(batch.take(PlatformActionRequested.self))
         if let appearance = batch.deviceAppearance { tell([appearance]) }

@@ -358,6 +358,15 @@ final class BrowserQuickWindowModel {
         }
     }
 
+    /// The commands as they run in this Quick Window, on the page it shows,
+    /// or nil while it shows none.
+    func commands(chrome: BrowserChromeState?, windows: BrowserMacWindows?) -> BrowserCommandActions? {
+        guard let chrome, let pages, let page else { return nil }
+        return BrowserCommandActions(
+            browser: browser, pages: pages, chrome: chrome, windows: windows, isInBrowserWindow: false,
+            targetWindowID: presentedRequest.targetWindowID, quickWindowPage: page, windowsInFront: [.quickWindow])
+    }
+
     func recordUserActivity() {
         activityClock.recordActivity()
     }

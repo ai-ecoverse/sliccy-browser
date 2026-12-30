@@ -160,6 +160,17 @@ final class BrowserCommandPaletteModel {
         return completionProposal?.continued(to: query)
     }
 
+    /// The selected row's full address when Right Arrow at the end of the field
+    /// can fill it for editing, or nil when it cannot.
+    var selectedEditableAddress: String? {
+        guard isCurrent, completionEditing.isAtEnd, items.indices.contains(selectedResultIndex),
+            let address = items[selectedResultIndex].ranked.editableAddress,
+            !address.isEmpty,
+            !address.utf16.elementsEqual(query.utf16)
+        else { return nil }
+        return address
+    }
+
     var fieldPlaceholder: String {
         if let provider = activeProvider, field.leaveSearchLabel != nil { return "\(provider.actionTitle)…" }
         if let scope = activeScope, field.leaveSearchLabel != nil {
@@ -317,6 +328,26 @@ final class BrowserCommandPaletteModel {
             selectedResultIndex = 0
             answerSynchronously()
         }
+        return true
+    }
+
+    /// Fills the selected row's full URL into the field for editing, leaving
+    /// any active search provider or scope so Return opens the edited address.
+    @discardableResult
+    func fillSelectedRowAddress() -> Bool {
+        guard let address = selectedEditableAddress, let replaceText else { return false }
+        activeProvider = nil
+        activeScope = nil
+        dropWaitingKey()
+        invalidateURLCompletion()
+        query = address
+        selectedResultIndex = 0
+        let wasInstalling = installsRankedEntry
+        installsRankedEntry = true
+        replaceText(address)
+        installsRankedEntry = wasInstalling
+        completionEditing.reject()
+        requestAnswer()
         return true
     }
 

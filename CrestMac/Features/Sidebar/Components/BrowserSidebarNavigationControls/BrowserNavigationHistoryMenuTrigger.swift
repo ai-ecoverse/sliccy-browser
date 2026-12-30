@@ -4,10 +4,8 @@ import SwiftUI
 /// keeps it reading the control's current history and actions.
 struct BrowserNavigationHistoryMenuTrigger: NSViewRepresentable {
     let anchor: BrowserNavigationHistoryMenuAnchor
-    let items: () -> [BrowserNavigationHistoryItem]
-    let emptyTitle: LocalizedStringResource
-    let choose: (BrowserNavigationHistoryItem) -> Void
-    let showFullHistory: () -> Void
+    let direction: BrowserSidebarNavigationControl
+    let port: BrowserSidebarNavigationPort
 
     func makeNSView(context: Context) -> BrowserNavigationHistoryMenuTriggerView {
         let view = BrowserNavigationHistoryMenuTriggerView()
@@ -20,10 +18,8 @@ struct BrowserNavigationHistoryMenuTrigger: NSViewRepresentable {
     }
 
     private func attach(to view: BrowserNavigationHistoryMenuTriggerView, in context: Context) {
-        view.items = items
-        view.emptyTitle = emptyTitle
-        view.choose = choose
-        view.showFullHistory = showFullHistory
+        view.rows = { port.historyMenu(direction.menu) }
+        view.choose = port.choose
         view.windowCommands =
             context.environment.commandKeysActHere ? context.environment.browserWindowCommands : nil
         anchor.view = view

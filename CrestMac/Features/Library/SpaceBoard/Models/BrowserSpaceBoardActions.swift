@@ -124,3 +124,29 @@ struct BrowserSpaceBoardActions {
         model.spaceBoardDrag?.pendingGroupChange = change
     }
 }
+
+extension BrowserSpaceBoardActions: BrowserCommandRunner {
+    // MARK: - Variables
+
+    /// The window's commands, which a card runs on its own Space. No window
+    /// opens from a card, so they are given none to open.
+    private var commands: BrowserCommandActions {
+        BrowserCommandActions(
+            browser: browser, pages: model.pages, chrome: model.chrome, windows: nil, spaceAccess: model.spaceAccess,
+            targetWindowID: browser.windowID)
+    }
+
+    var context: CommandContext { commands.context }
+
+    // MARK: - Actions - Commands
+
+    /// History shows beside the Space's tabs, so it closes the Space manager
+    /// onto them. Everything else happens on the card.
+    func perform(_ command: BrowserCommand, inSpace spaceID: UUID) {
+        if command == .showHistory {
+            showHistory(of: spaceID)
+        } else {
+            commands.perform(command, inSpace: spaceID)
+        }
+    }
+}

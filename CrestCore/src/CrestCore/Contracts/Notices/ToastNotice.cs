@@ -71,11 +71,17 @@ public sealed class ToastNotice {
     public static readonly ToastNotice PasswordsLeftToExtension = new(name: "passwordsLeftToExtension",
         text: "Your password manager extension handles passwords here", symbol: "puzzlepiece.extension.fill", shellFeature: null);
 
+    /// A file of the library was damaged, so its last good copy stands in for
+    /// it. Said in the first window that opens.
+    public static readonly ToastNotice LibraryRestored = new(name: "libraryRestored",
+        text: "Some of your library was damaged, so Crest restored an earlier copy of it", symbol: "externaldrive.badge.exclamationmark",
+        shellFeature: null);
+
     public static IReadOnlyList<ToastNotice> All { get; } = [
         CopiedUrl, Copied, Unavailable, UnavailableAutofill, UnavailablePaymentAutofill, UnavailableAddressAutofill,
         UnavailableAutofillAI, UnavailableProfiles, UnavailableEyeDropper, UnavailableCaretBrowsing,
         UnavailablePrivateBrowsing, UnavailableExperiments, UnavailableTranslation, UpdateAvailable,
-        PasswordsLeftToExtension,
+        PasswordsLeftToExtension, LibraryRestored,
     ];
 
     #endregion

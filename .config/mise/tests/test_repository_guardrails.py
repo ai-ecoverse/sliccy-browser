@@ -139,7 +139,7 @@ extension Compatibility where Body == TupleView<(Text, Text)> {}
 class CacheHygieneTests(unittest.TestCase):
     CORE_SYMBOLS = "CrestCore.Native.dylib.dSYM"
     MAC_CORE = "CrestCore/artifacts/mac-core"
-    CORE_RELEASE = "CrestCore/src/CrestCore.Native/bin/Release/net10.0"
+    CORE_RELEASE = "CrestCore/src/CrestCore.Native/bin/Release/net11.0"
 
     def setUp(self) -> None:
         temporary_directory = tempfile.TemporaryDirectory()

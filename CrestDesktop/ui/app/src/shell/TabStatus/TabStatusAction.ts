@@ -24,6 +24,10 @@ export class TabStatusAction {
         tab.stopSharing(),
     );
 
+    public static readonly showPeek = new TabStatusAction(SidebarChromeLabel.showPeek.text, "eye.fill", (tab) =>
+        tab.showPeek(),
+    );
+
     // #endregion
 
     // #region Variables

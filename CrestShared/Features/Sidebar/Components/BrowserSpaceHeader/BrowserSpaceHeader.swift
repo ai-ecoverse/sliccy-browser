@@ -6,13 +6,16 @@ import SwiftUI
 /// One header for both shells. What used to be two files differing in a
 /// handful of sizes is now one anatomy resolved from
 /// `BrowserInteractionCapabilities`: the geometry comes from a metrics profile
-/// and the menu from the closures the shell handed down.
+/// and the menu from the core.
 struct BrowserSpaceHeader: View {
     let space: BrowserSpaceIdentity
-    let isPrivateBrowsing: Bool
     @Binding var isSavedTabsExpanded: Bool
     let capabilities: BrowserInteractionCapabilities
-    let actions: BrowserSpaceHeaderActions
+    let tabActions: BrowserSidebarTabActions
+    /// Toggles live expansion when the header renders a retained page value.
+    let toggleSavedTabsLive: (() -> Void)?
+    /// Opens saved passwords over the sidebar, where the shell shows them so.
+    let showPasswords: (() -> Void)?
     /// What takes the title's place while the Space's rows are picked in a mode
     /// of their own, or nil while they open.
     let picking: BrowserSpaceHeaderPicking?
@@ -22,15 +25,17 @@ struct BrowserSpaceHeader: View {
     @Environment(\.spaceIconTakesTextColor) private var iconTakesTextColor
 
     init(
-        space: some BrowserSpaceIdentifying, isPrivateBrowsing: Bool, isSavedTabsExpanded: Binding<Bool>,
-        capabilities: BrowserInteractionCapabilities, actions: BrowserSpaceHeaderActions,
+        space: some BrowserSpaceIdentifying, isSavedTabsExpanded: Binding<Bool>,
+        capabilities: BrowserInteractionCapabilities, tabActions: BrowserSidebarTabActions,
+        toggleSavedTabsLive: (() -> Void)? = nil, showPasswords: (() -> Void)? = nil,
         picking: BrowserSpaceHeaderPicking? = nil
     ) {
         self.space = space.identity
-        self.isPrivateBrowsing = isPrivateBrowsing
         _isSavedTabsExpanded = isSavedTabsExpanded
         self.capabilities = capabilities
-        self.actions = actions
+        self.tabActions = tabActions
+        self.toggleSavedTabsLive = toggleSavedTabsLive
+        self.showPasswords = showPasswords
         self.picking = picking
     }
 
@@ -47,10 +52,7 @@ struct BrowserSpaceHeader: View {
                     title
 
                     BrowserSpaceHeaderActionsMenu(
-                        isPrivateBrowsing: isPrivateBrowsing,
-                        metrics: metrics,
-                        actions: actions
-                    )
+                        tabActions: tabActions, metrics: metrics, showPasswords: showPasswords)
                 }
             }
             .padding(.leading, leadingInset)
@@ -172,8 +174,8 @@ struct BrowserSpaceHeader: View {
         withAnimation(
             CrestMotion.disclosure.unlessReducingMotion(reduceMotion)
         ) {
-            if let toggle = actions.toggleSavedTabs {
-                toggle()
+            if let toggleSavedTabsLive {
+                toggleSavedTabsLive()
             } else {
                 isSavedTabsExpanded.toggle()
             }
@@ -184,13 +186,12 @@ struct BrowserSpaceHeader: View {
 #if DEBUG
     #Preview("Saved tabs header") {
         @Previewable @State var expanded = true
-        BrowserSpaceHeader(
-            space: BrowserSpaceBrandingPreviewFixture.simpleSpace, isPrivateBrowsing: false,
-            isSavedTabsExpanded: $expanded, capabilities: BrowserInteractionCapabilities(),
-            actions: BrowserSpaceHeaderActions(
-                openNewTab: {}, reopenClosedTab: {}, canReopenClosedTab: { true }, createFolder: {}, showHistory: {},
-                clearOtherTabs: {}, clearAllTabs: {})
-        )
-        .padding().frame(width: 320)
+        if let context = BrowserTabPreviewFixture.context {
+            BrowserSpaceHeader(
+                space: BrowserSpaceBrandingPreviewFixture.simpleSpace, isSavedTabsExpanded: $expanded,
+                capabilities: context.capabilities, tabActions: context.tabActions
+            )
+            .padding().frame(width: 320)
+        }
     }
 #endif

@@ -58,6 +58,18 @@ struct BrowserTabFaviconSubject: Equatable {
         image = nil
     }
 
+    /// The site a Peek shows, wearing `peekedIcon`. It names no page, so
+    /// nothing is fetched to draw it.
+    init(peek requestID: UUID, peekedIcon: FaviconAssets.Image) {
+        tabID = requestID
+        pageURL = nil
+        iconMode = .automatic
+        symbol = TabIconMode.webSymbol
+        nativeContent = nil
+        isStartPage = false
+        image = peekedIcon
+    }
+
     // MARK: - Actions - Rendering
 
     /// The identity of the task that renders this icon at up to

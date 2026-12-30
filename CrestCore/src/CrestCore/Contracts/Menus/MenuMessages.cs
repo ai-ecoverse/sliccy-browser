@@ -17,6 +17,9 @@ public sealed record PageContentMenuAnswer(IReadOnlyList<MenuRow> Leading, IRead
 /// act.
 public sealed record SelectionBarAnswer(MenuTitle Title, int Count, IReadOnlyList<MenuRow> Rows);
 
+/// What the menu bar's row `Action` does now, and whether it can be chosen.
+public sealed record AppMenuReading(AppMenuAction Action, bool CanChoose);
+
 #region Rows
 
 /// One row of a `MenuAnswer`: an action, toggle, submenu, informational note,
@@ -24,7 +27,8 @@ public sealed record SelectionBarAnswer(MenuTitle Title, int Count, IReadOnlyLis
 [ContractUnion(HasVisitor = true)]
 public abstract record MenuRow;
 
-/// An actionable menu row that performs `Choice` when selected.
+/// An actionable menu row that performs `Choice` when selected. `Hint` says
+/// more where the pointer rests on the row, such as a page's whole address.
 public sealed record MenuActionRow(
     MenuTitle Title,
     MenuIcon Icon,
@@ -32,7 +36,8 @@ public sealed record MenuActionRow(
     bool IsEnabled = true,
     bool IsDestructive = false,
     KeyCombination? Keys = null,
-    bool IsOptionAlternate = false) : MenuRow;
+    bool IsOptionAlternate = false,
+    string? Hint = null) : MenuRow;
 
 /// A checkable menu row whose state is `IsChecked` and that performs `Choice`
 /// when toggled.
@@ -140,6 +145,29 @@ public sealed record MenuShortcutPreferenceTitle(ShortcutPreference Preference) 
 [LocalizedSource(nameof(SitePermission.AskChoiceTitle))]
 public sealed record MenuSitePermissionAskTitle(SitePermission Permission) : MenuTitle;
 
+/// A title taken from a `SiteControlLabel`.
+public sealed record MenuSiteControlLabelTitle(SiteControlLabel Label) : MenuTitle;
+
+/// A title naming a Site Controls action, `SiteControlAction.Title`.
+[LocalizedSource(nameof(SiteControlAction.Title))]
+public sealed record MenuSiteControlActionTitle(SiteControlAction Action) : MenuTitle;
+
+/// A title naming a Site Controls action where there is little room,
+/// `SiteControlAction.ShortTitle`.
+[LocalizedSource(nameof(SiteControlAction.ShortTitle))]
+public sealed record MenuSiteControlActionShortTitle(SiteControlAction Action) : MenuTitle;
+
+/// A title naming a group of Site Controls actions.
+public sealed record MenuSiteControlGroupTitle(SiteControlActionGroup Group) : MenuTitle;
+
+/// A title naming a full-page developer capture, `DeveloperCaptureAction.Title`.
+[LocalizedSource(nameof(DeveloperCaptureAction.Title))]
+public sealed record MenuDeveloperCaptureTitle(DeveloperCaptureAction Action) : MenuTitle;
+
+/// A title naming a viewport preview, `DeveloperViewportPreset.Title`.
+[LocalizedSource(nameof(DeveloperViewportPreset.Title))]
+public sealed record MenuDeveloperViewportTitle(DeveloperViewportPreset Preset) : MenuTitle;
+
 /// A title naming what a download's row does, `DownloadRowAction.Title`.
 [LocalizedSource(nameof(DownloadRowAction.Title))]
 public sealed record MenuDownloadActionTitle(DownloadRowAction Action) : MenuTitle;
@@ -152,6 +180,10 @@ public sealed record MenuDownloadDestinationTitle(DownloadDestination Destinatio
 /// A title naming a utility list, `UtilitySurface.Title`.
 [LocalizedSource(nameof(UtilitySurface.Title))]
 public sealed record MenuUtilitySurfaceTitle(UtilitySurface Surface) : MenuTitle;
+
+/// A title naming a view of the Library, `UtilitySurface.LibraryViewTitle`.
+[LocalizedSource(nameof(UtilitySurface.LibraryViewTitle))]
+public sealed record MenuLibraryViewTitle(UtilitySurface Surface) : MenuTitle;
 
 #endregion
 

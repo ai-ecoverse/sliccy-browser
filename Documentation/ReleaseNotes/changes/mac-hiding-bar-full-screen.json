@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "mac-hiding-bar-full-screen",
+      "category": "fixed",
+      "message": "In full screen, a top bar that hides now comes out below the title bar, where its buttons can be reached, and goes again when the pointer returns to the page.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

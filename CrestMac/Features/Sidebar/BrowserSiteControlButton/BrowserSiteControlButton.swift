@@ -197,7 +197,7 @@ struct BrowserSiteControlButton: View {
     private func focusCard() {
         guard let tabID = configuration.selectedTabID, let actions = commands?.actions,
             actions.browser.shownTab?.id != tabID,
-            actions.presentedSplitMembers.contains(where: { $0.id == tabID })
+            actions.browser.shownCards.contains(where: { $0.id == tabID })
         else { return }
         actions.browser.selectTab(tabID)
         actions.pages.select()

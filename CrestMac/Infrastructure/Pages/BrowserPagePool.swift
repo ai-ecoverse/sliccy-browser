@@ -527,6 +527,10 @@ final class BrowserPagePool:
         return page
     }
 
+    func loadPage(for tab: TabStateModel, in space: SpaceModel) {
+        _ = agentPage(for: tab, in: space)
+    }
+
     /// Opens the link a person followed with a modifier in page `opener` as a
     /// new tab of Space `spaceID`, whose page runs on its opener's engine.
     private func openModifiedLink(
@@ -766,6 +770,10 @@ final class BrowserPagePool:
         activeTabID.flatMap { host.peekRequest(over: $0, where: isPeekOpen) }
     }
 
+    func tabPeek(matching assignment: BrowserTabRuntimeAssignment) -> BrowserTabPeek? {
+        transientBrowsing?.tabPeek(for: assignment)
+    }
+
     /// Closes the Peek open over the active tab, which Close Tab closes
     /// before the tab under it; false when no Peek is open.
     func closePeek() -> Bool {
@@ -957,15 +965,6 @@ final class BrowserPagePool:
     func reload(_ mode: BrowserPageReloadMode) {
         guard canReloadShownPage() else { return }
         activePage?.performReload(mode)
-    }
-
-    func forceReload() {
-        guard canReloadShownPage() else { return }
-        activePage?.reload()
-    }
-
-    func reloadFromOrigin() {
-        reload(.fromOrigin)
     }
 
     /// Hosts `opened`, a page an engine opened by itself that the core

@@ -35,6 +35,11 @@ public sealed record AgentSpace(Guid SpaceId, string Name, bool IsLocked, IReadO
 /// one of Crest's own views is never one.
 public sealed record AgentTab(Guid TabId, string Title, string? Url, TabPlacement Placement, bool Claimed);
 
+/// A command an agent may run on a tab: whether the person agrees each time
+/// before it does, and why it would do nothing there now, or null while it can
+/// run.
+public sealed record AgentCommand(BrowserCommand Command, bool AsksPerson, Rejection? Obstacle);
+
 /// The tabs automations, such as shortcuts, may use now, in the session's
 /// order of Spaces and each Space's sidebar order.
 public sealed record AutomationTabList(IReadOnlyList<AutomationTab> Tabs) {
@@ -195,6 +200,28 @@ public sealed record AgentTabStopped(Guid TabId) : Rejection {
     /// What the person is told.
     [Localized]
     public string Message => "The person stopped agents from using this tab.";
+
+    #endregion
+}
+
+/// `Command` is not one an agent may run on this device.
+public sealed record AgentCommandUnavailable(BrowserCommand Command) : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "Agents can’t use that command.";
+
+    #endregion
+}
+
+/// `Command` runs for an agent only once the person agrees to it.
+public sealed record AgentCommandNeedsPerson(BrowserCommand Command) : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "The person hasn’t agreed to this command.";
 
     #endregion
 }

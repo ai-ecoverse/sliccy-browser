@@ -10,9 +10,19 @@ namespace CrestCore.Application;
 /// still open is one to reopen. Setup stands in front of them on a device that
 /// has not completed it, or in a launch that forces it, until it finishes. A
 /// quit waits for the Spaces being deleted whose data the engines still erase.
-/// While a launch reopens its windows' pages, the device store says so, so
-/// the next launch knows when one ended before they settled.
+/// While a launch reopens its windows' pages, the device store counts it as
+/// one that ended early, so the next launch knows when it did, and how many in
+/// a row.
 internal sealed partial class Device {
+    #region Static Variables
+
+    /// How many launches in a row end early before the next one loads no page.
+    /// One may be a power cut; a second, which loaded only the tab each window
+    /// shows, points at one of those pages.
+    private const int EarlyEndsBeforeStartPage = 2;
+
+    #endregion
+
     #region Variables
 
     /// The saved windows the next launch reopens, back to front.
@@ -27,9 +37,31 @@ internal sealed partial class Device {
     /// A launch is reopening its windows' pages: from when the platform starts
     /// showing them until they settle or the person agrees to quit.
     private bool reopeningPages;
+    /// How many launches in a row ended while they reopened their windows'
+    /// pages, should this one end now.
+    private int earlyEnds;
+    /// How many in a row ended so before this launch.
+    private readonly int previousEarlyEnds;
+    /// This launch's pages settled, so it did not end early.
+    private bool pagesSettled;
     /// The previous launch ended while it was reopening its windows' pages.
-    private readonly bool quitWhileReopening;
-    internal bool QuitWhileReopening => quitWhileReopening;
+    internal bool QuitWhileReopening => previousEarlyEnds > 0;
+    /// Every window opens on the Start Page rather than the tab it showed,
+    /// because the launches before this one kept ending early, on a platform
+    /// that doesn't ask. It holds until this launch settles.
+    internal bool HoldsBackEveryPage {
+        get {
+            lock (gate)
+                return !pagesSettled && previousEarlyEnds >= EarlyEndsBeforeStartPage && !Platform.Tabs.AsksToReopenPages;
+        }
+    }
+    /// The tabs of the persistent session loaded now, or still to load again.
+    private IReadOnlyList<LoadedTab> loadedTabs;
+    internal IReadOnlyList<LoadedTab> LoadedTabs => loadedTabs;
+    /// Crest is ending, so the pages its closing windows let go of are still
+    /// the ones the next launch loads.
+    private bool keepsLoadedTabs;
+    internal bool KeepsLoadedTabs => keepsLoadedTabs;
 
     #endregion
 
@@ -38,6 +70,7 @@ internal sealed partial class Device {
     /// The saved window `windowId` opened, so the next launch reopens it in
     /// front of the others. The caller holds the device lock.
     internal void Reopen(Guid windowId) {
+        keepsLoadedTabs = false;
         if (reopening.Count > 0 && reopening[^1] == windowId) return;
         reopening.Remove(windowId);
         reopening.Add(windowId);
@@ -62,6 +95,7 @@ internal sealed partial class Device {
     internal void BeginReopeningPages() {
         lock (gate) {
             reopeningPages = true;
+            earlyEnds = pagesSettled ? 1 : previousEarlyEnds + 1;
             storage?.SaveDevice(Records());
         }
     }
@@ -71,8 +105,32 @@ internal sealed partial class Device {
         lock (gate) {
             if (!reopeningPages) return;
             reopeningPages = false;
+            pagesSettled = true;
+            earlyEnds = 0;
             storage?.EnqueueDevice(Records());
         }
+    }
+
+    /// Keeps `tabs` as the ones the next launch loads again, saved when they
+    /// changed, unless Crest is ending.
+    internal void KeepLoadedTabs(IReadOnlyList<LoadedTab> tabs) {
+        lock (gate) {
+            if (keepsLoadedTabs || loadedTabs.SequenceEqual(tabs)) return;
+            loadedTabs = tabs;
+            storage?.EnqueueDevice(Records());
+        }
+    }
+
+    /// The last windows are going: the tabs loaded now are the ones the next
+    /// launch loads again, and this one did not end while its pages opened.
+    /// Answers whether they were still opening. The caller holds the device
+    /// lock, and saves the records.
+    internal bool EndLoading() {
+        keepsLoadedTabs = true;
+        bool opening = earlyEnds > 0;
+        reopeningPages = false;
+        earlyEnds = 0;
+        return opening;
     }
 
     #endregion
@@ -87,8 +145,7 @@ internal sealed partial class Device {
     internal void AcceptQuit() {
         lock (gate) {
             quitAccepted = true;
-            if (!reopeningPages) return;
-            reopeningPages = false;
+            if (!EndLoading()) return;
             var records = Records();
             try {
                 storage?.SaveDevice(records);

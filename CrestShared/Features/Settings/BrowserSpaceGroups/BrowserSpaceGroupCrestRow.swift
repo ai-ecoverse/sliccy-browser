@@ -14,7 +14,7 @@ import UniformTypeIdentifiers
 struct BrowserSpaceGroupCrestRow: View {
     // MARK: - Variables
 
-    let browser: BrowserStore
+    let follower: BrowserSpaceMenuFollower
     /// The Space the page edits.
     let space: SpaceModel
     var style: CrestSpaceIconPickerStyle = .compact
@@ -23,12 +23,11 @@ struct BrowserSpaceGroupCrestRow: View {
     @Binding var draggedSpaceID: UUID?
     let select: (UUID) -> Void
     let addSubSpace: (UUID) -> Void
-    let requestGroupChange: (BrowserSpaceGroupChange) -> Void
-    let requestDeletion: (BrowserSpaceDeletionRequest) -> Void
 
     @State private var dropTargetID: UUID?
     @Environment(\.colorScheme) private var colorScheme
 
+    private var browser: BrowserStore { follower.browser }
     private var tone: CrestSpaceIconPickerTone { .over(colorScheme) }
 
     /// The row's style with corners as round as the tabs' and pins'.
@@ -86,7 +85,11 @@ struct BrowserSpaceGroupCrestRow: View {
         .accessibilityLabel(Text(verbatim: member.settings.name))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("space-group-crest-\(member.id)")
-        .contextMenu { menu(member).crestMenuActionLabelStyle() }
+        .contextMenu {
+            BrowserSpaceSettingsMenuRows(space: member, follower: follower) {
+                SpaceGroupCrestMenu(workspaceID: $0, windowID: $1, spaceID: $2)
+            }
+        }
         #if os(macOS)
             .onDrag {
                 draggedSpaceID = member.id
@@ -96,23 +99,8 @@ struct BrowserSpaceGroupCrestRow: View {
                 of: [.plainText],
                 delegate: CrestDrop(
                     target: member, browser: browser, draggedSpaceID: $draggedSpaceID, dropTargetID: $dropTargetID,
-                    requestGroupChange: requestGroupChange))
+                    requestGroupChange: follower.requestGroupChange))
         #endif
-    }
-
-    @ViewBuilder
-    private func menu(_ member: SpaceModel) -> some View {
-        // The primary leads its group; a Sub-Space moves among the others.
-        if browser.isSubSpace(member) {
-            let order = BrowserSpaceOrderActions(browser: browser, spaceID: member.id)
-            Button("Move Left", systemImage: "arrow.left", action: order.moveUp).disabled(!order.canMoveUp)
-            Button("Move Right", systemImage: "arrow.right", action: order.moveDown).disabled(!order.canMoveDown)
-            Divider()
-        }
-        BrowserSpaceGroupMenuItems(
-            browser: browser, space: member, requestGroupChange: requestGroupChange, addSubSpace: addSubSpace)
-        Divider()
-        BrowserSpaceDeletionMenuItems(browser: browser, space: member, requestDeletion: requestDeletion)
     }
 }
 

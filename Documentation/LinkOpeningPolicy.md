@@ -18,6 +18,7 @@ preferences (`LinkBehavior.FocusesNewTabs`); preferences without it use `false`.
 | Form with `target=_blank` | Selected tab where links open on WebKit, after the current tab on Chromium | Selected tab where links open on WebKit, after the current tab on Chromium |
 | `window.open` asking for a popup window, on the Mac | Quick Window over the opener's window | Quick Window over the opener's window |
 | Any new window from a Quick Window or Peek | Loads in that Quick Window or Peek | Loads in that Quick Window or Peek |
+| New window with no address from a Quick Window or Peek | Opens nothing; on WebKit, a file it is then pointed at downloads and a page loads in that Quick Window or Peek | Opens nothing; on WebKit, a file it is then pointed at downloads and a page loads in that Quick Window or Peek |
 | Explicit window, download, Peek, Quick Window, or Space destination action | Existing action semantics | Existing action semantics |
 
 **Open links at** in the tab settings says where among the open tabs a link's

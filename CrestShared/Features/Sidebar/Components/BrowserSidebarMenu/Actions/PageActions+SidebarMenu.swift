@@ -6,13 +6,12 @@ extension CopyLinkUrls {
     /// One link goes to the pasteboard as an address, several as their text.
     @MainActor func perform(on turn: BrowserSidebarMenuTurn) { copy() }
 
-    @MainActor func copy() {
+    /// Answers whether the pasteboard took them.
+    @discardableResult
+    @MainActor func copy() -> Bool {
         let prepared = copiedLinks
-        if prepared.count == 1 {
-            BrowserPageLinkClipboard.copy(prepared[0])
-        } else {
-            BrowserPageLinkClipboard.copy(prepared)
-        }
+        return prepared.count == 1
+            ? BrowserPageLinkClipboard.copy(prepared[0]) : BrowserPageLinkClipboard.copy(prepared)
     }
 }
 

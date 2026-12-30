@@ -55,6 +55,11 @@ struct MobileBrowserRootSurface<Compact: View, Regular: View, Palette: View>:
                     // is the layout a person arranges.
                     let fold = windowLayout.editing.isActive ? nil : divided
                     let layout = regularLayout(in: proxy, across: fold)
+                    // The palette keeps clear of the window's own buttons, which
+                    // the page runs up under.
+                    let buttonsInsets = UIEdgeInsets(
+                        top: layout.pageButtonsRoom(at: navigation.visibleRegularSidebarPresentation), left: 0,
+                        bottom: 0, right: 0)
                     regular(layout)
                         .environment(\.mobileBrowserFold, fold)
                         .environment(\.mobileCardsHalf, layout.cardsHalf)
@@ -70,7 +75,8 @@ struct MobileBrowserRootSurface<Compact: View, Regular: View, Palette: View>:
                                 let rect = anchor.map { pageProxy[$0] } ?? CGRect(origin: .zero, size: pageProxy.size)
                                 palette(
                                     BrowserChromeAppearance.contentInsets(
-                                        for: rect, in: pageProxy.size, direction: layoutDirection))
+                                        for: rect.inset(by: buttonsInsets), in: pageProxy.size,
+                                        direction: layoutDirection))
                             }
                         }
                 }

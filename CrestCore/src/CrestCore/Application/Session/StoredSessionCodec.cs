@@ -133,6 +133,7 @@ internal static partial class StoredSessionCodec {
         public const string Palette = "palette";
         public const string PaletteGradients = "paletteGradients";
         public const string ParentId = "parentID";
+        public const string PausesVideoOnPictureInPictureClose = "pausesVideoOnPictureInPictureClose";
         public const string PinnedTabsAfterClosing = "pinnedTabsAfterClosing";
         public const string Placement = "placement";
         public const string PositionModifiedAt = "positionModifiedAt";
@@ -148,6 +149,7 @@ internal static partial class StoredSessionCodec {
         public const string Reason = "reason";
         public const string Red = "red";
         public const string RenderingVersion = "renderingVersion";
+        public const string ReopensLoadedTabs = "reopensLoadedTabs";
         public const string ResourceId = "resourceID";
         public const string SavedTabFaviconReturnsToSavedUrl = "savedTabFaviconReturnsToSavedURL";
         public const string SavedTabsAfterClosing = "savedTabsAfterClosing";

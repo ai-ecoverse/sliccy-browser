@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "desktop-closing-asks-first",
+      "category": "fixed",
+      "message": "Closing a Quick Window or the private window lets a page with unsaved changes ask first.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "desktop-window-buttons-keep-typing",
+      "category": "fixed",
+      "message": "Typing goes on where you were after you press a window's Maximize button, or press Close and choose to stay.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

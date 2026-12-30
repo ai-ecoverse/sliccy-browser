@@ -33,22 +33,9 @@ struct SiteControlsPermissionsPage: View {
             ?? Text(permission.title(for: decision))
         return SiteControlsRowLabel(title: Text(permission.title), symbol: permission.symbol) {
             Menu {
-                Group {
-                    Button(String(localized: permission.askChoiceTitle), systemImage: "questionmark.circle") {
-                        model.setDecision(.ask, for: permission)
-                    }
-                    // The system asks each time for some capabilities, so
-                    // nothing allows a site ahead of that question.
-                    if !permission.isAskedBySystem {
-                        Button("Allow", systemImage: "checkmark.circle") {
-                            model.setDecision(.grantPersistently, for: permission)
-                        }
-                    }
-                    Button("Block", systemImage: "nosign") {
-                        model.setDecision(.denyPersistently, for: permission)
-                    }
+                SiteControlsMenuRows(model: model) {
+                    SiteControlsPermissionMenu(target: $0, permission: permission)
                 }
-                .crestMenuActionLabelStyle()
             } label: {
                 HStack(spacing: 4) {
                     selection

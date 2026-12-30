@@ -32,7 +32,7 @@ final class BrowserMacApplication {
     private let catalogWords: BrowserCatalogWords
     let spaceSettingsPresentation: BrowserSpaceSettingsPresentationState
     let softwareUpdates: BrowserSoftwareUpdateService
-    let sidebarWidgets: BrowserSidebarWidgetRuntime
+    let sidebarWidgets: BrowserSidebarWidgets
     let pagePoolRegistry: BrowserPagePoolRegistry
     /// Asks the core whether the app may quit, and the person about downloads
     /// in progress.
@@ -79,21 +79,11 @@ final class BrowserMacApplication {
         return stacked + windows.map(\.id).filter { !stacked.contains($0) }
     }
 
-    /// - Parameters:
-    ///   - defaultEngine: The engine new pages open on; nil makes it WebKit,
-    ///     which every composition registers.
-    ///   - siteControlAnchor: A view an engine anchors its popups to behind
-    ///     each window's Site Controls button.
-    ///   - reviewPersistenceID: The isolated store a review build of this
-    ///     composition keeps, so each engine's review app has its own. A test
-    ///     run the review build hosts keeps nothing, as in every other host.
-    init(
-        defaultEngine: (any NativeEngineBinding)? = nil,
-        siteControlAnchor: BrowserSiteControlAnchor? = nil,
-        reviewPersistenceID: String = "core-native-ui-review"
-    ) throws {
-        self.siteControlAnchor = siteControlAnchor
-        _ = BrowserPictureInPicturePresenter.installed
+    /// The library this launch opens, which it opens before anything else.
+    /// `reviewPersistenceID` names the isolated store a review build of this
+    /// composition keeps, so each engine's review app has its own. A test run
+    /// the review build hosts keeps nothing, as in every other host.
+    static func library(reviewPersistenceID: String = "core-native-ui-review") -> BrowserLaunchLibrary {
         #if CREST_REVIEW_BUILD
             // Tests and paired desktop comparisons each supply their own
             // isolated session. Ordinary review launches reopen the named one.
@@ -102,6 +92,21 @@ final class BrowserMacApplication {
                 BrowserLaunchEnvironment.applyReviewBuildDefaults(persistenceID: reviewPersistenceID)
             }
         #endif
+        return BrowserLaunchLibrary(launchEnvironment: BrowserLaunchEnvironment.current)
+    }
+
+    /// - Parameters:
+    ///   - opened: The core over the library this launch opened.
+    ///   - defaultEngine: The engine new pages open on; nil makes it WebKit,
+    ///     which every composition registers.
+    ///   - siteControlAnchor: A view an engine anchors its popups to behind
+    ///     each window's Site Controls button.
+    init(
+        opened: CrestCore.Opened, defaultEngine: (any NativeEngineBinding)? = nil,
+        siteControlAnchor: BrowserSiteControlAnchor? = nil
+    ) throws {
+        self.siteControlAnchor = siteControlAnchor
+        _ = BrowserPictureInPicturePresenter.installed
         let launchEnvironment = BrowserLaunchEnvironment.current
         let usesIsolatedLaunch = launchEnvironment.requiresIsolation
         let usesEphemeralProfileStorage =
@@ -118,7 +123,7 @@ final class BrowserMacApplication {
         // One core per process. It keeps the session file, every window of
         // both browsing modes shares it, and standard and private windows each
         // share one download center over it.
-        let core = try BrowserStore.launchCore(for: launchEnvironment)
+        let core = try CrestCore(opened)
         let webKit = WebKitEngineBinding(keepsProfilesInMemory: usesEphemeralProfileStorage)
         core.engines.register(webKit, isDefault: defaultEngine == nil)
         if let defaultEngine { core.engines.register(defaultEngine, isDefault: true) }
@@ -146,6 +151,7 @@ final class BrowserMacApplication {
         BrowserSearchCatalog.restore(into: core)
         BrowserAppPreferenceStore.shared.bind(
             to: browser, legacy: LegacyAppPreferences.read(for: launchEnvironment))
+        BrowserLegacyNowPlayingChoice.move(for: launchEnvironment, into: browser)
         BrowserAppPreferenceStore.shared.reconcileWebKitSpellChecking()
         TabTidying.shared.follow(BrowserAppPreferenceStore.shared)
         let privateBrowser = BrowserStore.privateBrowsing(core: core)
@@ -202,14 +208,7 @@ final class BrowserMacApplication {
         {
             softwareUpdates.presentIsolatedSidebarWidgetFixture(fixture)
         }
-        let sidebarWidgetPreferences = BrowserSidebarWidgetPreferenceStore.launch(
-            environment: launchEnvironment
-        )
-        let sidebarWidgets = BrowserSidebarWidgetRuntime(
-            registrations: [.softwareUpdate, .nowPlaying],
-            sources: [softwareUpdates.widgetSource, mediaSessions],
-            preferences: sidebarWidgetPreferences
-        )
+        let sidebarWidgets = BrowserSidebarWidgets(core: core, media: mediaSessions, updater: softwareUpdates.model)
         if launchEnvironment.presentsShowcaseSession, let profileID = browser.shownSpace?.profileID {
             core.addShowcaseDownloads(profileID: profileID)
         }
@@ -375,7 +374,7 @@ final class BrowserMacApplication {
             spaceSettingsPresentation: spaceSettingsPresentation,
             startupBehavior: startPageWindowIDs.contains(model.id)
                 ? .showStartPage : model.id == startupWindowID && !showsItsTab ? startupBehavior : .lastActiveTab,
-            shortcuts: shortcuts, sidebarWidgets: sidebarWidgets, softwareUpdates: softwareUpdates
+            shortcuts: shortcuts, softwareUpdates: softwareUpdates
         )
         .environment(
             \.browserSettingsTabContent,
@@ -388,7 +387,7 @@ final class BrowserMacApplication {
         .environment(devTools)
         .environment(browser.core)
         .environment(browser.core.engines)
-        .environment(\.browserSidebarWidgetRuntime, sidebarWidgets)
+        .environment(\.browserSidebarWidgets, sidebarWidgets)
         .environment(\.browserSiteControlAnchor, siteControlAnchor)
         .environment(\.filterListUpdater, filterLists)
         .environment(
@@ -415,7 +414,7 @@ final class BrowserMacApplication {
         .environment(privateBrowser.core)
         .environment(privateBrowser.core.engines)
         .environment(
-            \.browserSidebarWidgetRuntime,
+            \.browserSidebarWidgets,
             sidebarWidgets
         )
         .frame(

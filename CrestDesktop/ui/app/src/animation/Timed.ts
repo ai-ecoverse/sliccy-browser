@@ -26,6 +26,11 @@ export class Timed {
     /** The same easing as CSS, for `element.animate` and CSS transitions. */
     public readonly css: string;
 
+    /** What a CSS transition of any property takes of this timing: no time when the person asked for less motion. */
+    public get pace(): string {
+        return `${Timed.reducesMotion() ? 0 : this.duration}ms ${this.css} ${this.delay}ms`;
+    }
+
     // #endregion
 
     // #region Constructors
@@ -71,7 +76,7 @@ export class Timed {
 
     /** This timing as a CSS transition of `property`, which takes no time when the person asked for less motion. */
     public transition(property: string): string {
-        return `${property} ${Timed.reducesMotion() ? 0 : this.duration}ms ${this.css} ${this.delay}ms`;
+        return `${property} ${this.pace}`;
     }
 
     // #endregion

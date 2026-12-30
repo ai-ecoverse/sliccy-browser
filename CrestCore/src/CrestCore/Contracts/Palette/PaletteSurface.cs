@@ -7,12 +7,12 @@ public sealed class PaletteSurface {
     /// A window overlay that opens a new tab or fills a shown Start Page.
     public static readonly PaletteSurface NewTab = new(name: "newTab", startsNewTab: true, offersCommands: true,
         offersRestingCommands: true, offersSettings: true, offersAlternateOpenings: true, followsWindow: true, requiresStartPage: false,
-        opensNatively: false, usesRememberedTabAsStandIn: false);
+        opensNatively: false, usesRememberedTabAsStandIn: false, opensAtField: appearance => appearance.Address.OpensNewTabAtField);
 
     /// A window overlay that edits the location of its source.
     public static readonly PaletteSurface Location = new(name: "location", startsNewTab: false, offersCommands: true,
         offersRestingCommands: true, offersSettings: true, offersAlternateOpenings: true, followsWindow: true, requiresStartPage: false,
-        opensNatively: false, usesRememberedTabAsStandIn: false);
+        opensNatively: false, usesRememberedTabAsStandIn: false, opensAtField: appearance => !appearance.Address.OpensAddressCentered);
 
     /// The field in a particular Start Page card.
     public static readonly PaletteSurface Embedded = new(name: "embedded", startsNewTab: false, offersCommands: true,
@@ -22,7 +22,7 @@ public sealed class PaletteSurface {
     /// A Quick Window field whose address opens in the same native destination.
     public static readonly PaletteSurface Detached = new(name: "detached", startsNewTab: false, offersCommands: false,
         offersRestingCommands: false, offersSettings: false, offersAlternateOpenings: false, followsWindow: false, requiresStartPage: false,
-        opensNatively: true, usesRememberedTabAsStandIn: false);
+        opensNatively: true, usesRememberedTabAsStandIn: false, opensAtField: _ => true);
 
     /// A compact overlay whose opener uses the source tab for all address picks.
     public static readonly PaletteSurface Compact = new(name: "compact", startsNewTab: false, offersCommands: true,
@@ -72,13 +72,18 @@ public sealed class PaletteSurface {
     /// The source is the tab the window shows on entering the Space, for a read-only Start Page preview.
     internal bool UsesRememberedTabAsStandIn { get; }
 
+    /// Whether the palette opens at an address field along the window's top
+    /// or bottom, as the person chose.
+    internal Func<DeviceAppearance, bool> OpensAtField { get; }
+
     #endregion
 
     #region Constructors
 
     /// Creates one surface with its navigation and host facts.
     private PaletteSurface(string name, bool startsNewTab, bool offersCommands, bool offersRestingCommands, bool offersSettings,
-        bool offersAlternateOpenings, bool followsWindow, bool requiresStartPage, bool opensNatively, bool usesRememberedTabAsStandIn) {
+        bool offersAlternateOpenings, bool followsWindow, bool requiresStartPage, bool opensNatively, bool usesRememberedTabAsStandIn,
+        Func<DeviceAppearance, bool>? opensAtField = null) {
         Name = name;
         StartsNewTab = startsNewTab;
         OffersCommands = offersCommands;
@@ -89,6 +94,7 @@ public sealed class PaletteSurface {
         RequiresStartPage = requiresStartPage;
         OpensNatively = opensNatively;
         UsesRememberedTabAsStandIn = usesRememberedTabAsStandIn;
+        OpensAtField = opensAtField ?? (_ => false);
     }
 
     #endregion

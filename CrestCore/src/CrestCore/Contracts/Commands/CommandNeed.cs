@@ -41,7 +41,7 @@ internal sealed class CommandNeed {
 
     /// Room to pin the shown tab, which one already pinned has.
     internal static readonly CommandNeed PinnedRoom = InWindow(facts => facts.ShownTab?.IsPinned == true || facts.HasPinnedRoom,
-        facts => new PinnedTabsFull(facts.PinnedCapacity, InLayout: facts.PinnedCapacity < TabPlacement.PinnedCapacity));
+        facts => new PinnedTabsFull(facts.PinnedCapacity, InLayout: facts.PinnedCapacity < TabPlacement.PinnedCapacity), tells: true);
 
     internal static readonly CommandNeed OtherTabsToClear = InWindow(facts => facts.ClearsOtherTabs,
         facts => new NoCurrentTabs(facts.ShownSpaceId));
@@ -76,6 +76,8 @@ internal sealed class CommandNeed {
 
     internal static readonly CommandNeed ReaderClosed = OnPage(page => !page.IsReaderModeActive, new ReaderOpen());
 
+    internal static readonly CommandNeed ToolbarRoom = OnPage(page => !page.LacksToolbarRoom, new NoToolbarRoom());
+
     internal static readonly CommandNeed Capture = OnPage(page => page.CanCapture, new PageNotCapturable());
 
     internal static readonly CommandNeed NextExtension = OnPage(page => page.CanOpenNextExtension, new NoExtensionToOpen());
@@ -83,6 +85,29 @@ internal sealed class CommandNeed {
     #endregion
 
     #region Static Variables - Places
+
+    /// A page with an address, whether or not it could load it, a Peek's over
+    /// any tab included.
+    internal static readonly CommandNeed Address = new(
+        conditions => conditions.Place is { } place ? place.CommandPage is { SiteAddress: not null } : ShowsPage(conditions),
+        _ => new NoPageShown());
+
+    /// Something to load again: a page with an address, or the shown tab's own
+    /// even while it has none, since it was unloaded.
+    internal static readonly CommandNeed Reloadable = new(
+        conditions => conditions.Place is { } place ? place.CommandPage is { SiteAddress: not null } || place.ShowsTabsPage : ShowsPage(conditions),
+        _ => new NoPageShown());
+
+    /// Something to close: what stands in front of the tab, the tab itself, or
+    /// the window where the platform closes one with its last tab.
+    internal static readonly CommandNeed Closable = AtPlace(
+        place => place.App.Device.Platform.Tabs.ClosesWindowWithLastTab || place.InFront.Any(front => front.Closing is not null)
+            || !place.ClosingLeavesOnlyTheWindow, _ => new NoPageShown());
+
+    /// The window's layout has a sidebar to show or hide, where the platform
+    /// draws one.
+    internal static readonly CommandNeed SidebarInLayout = AtPlace(
+        place => !place.App.Device.Platform.DrawsWindowLayout || place.App.Device.Layout.Sidebar is not null, _ => new NoSidebarInLayout());
 
     /// A page with a document, or the Library's search in front, which finds
     /// among its own rows.
@@ -140,18 +165,23 @@ internal sealed class CommandNeed {
     private readonly Func<CommandConditions, bool> isMet;
     private readonly Func<CommandConditions, Rejection> obstacle;
 
+    /// Whether a person who asks for the command anyway is told why it does
+    /// nothing, since nothing on screen says so.
+    internal bool Tells { get; }
+
     #endregion
 
     #region Constructors
 
-    private CommandNeed(Func<CommandConditions, bool> isMet, Func<CommandConditions, Rejection> obstacle) {
+    private CommandNeed(Func<CommandConditions, bool> isMet, Func<CommandConditions, Rejection> obstacle, bool tells = false) {
         this.isMet = isMet;
         this.obstacle = obstacle;
+        Tells = tells;
     }
 
     /// A need the window's own facts meet.
-    private static CommandNeed InWindow(Func<WindowCommandFacts, bool> isMet, Func<WindowCommandFacts, Rejection> obstacle) =>
-        new(conditions => isMet(conditions.Window), conditions => obstacle(conditions.Window));
+    private static CommandNeed InWindow(Func<WindowCommandFacts, bool> isMet, Func<WindowCommandFacts, Rejection> obstacle, bool tells = false) =>
+        new(conditions => isMet(conditions.Window), conditions => obstacle(conditions.Window), tells);
 
     /// A need the facts a shell gives about its page meet.
     private static CommandNeed OnPage(Func<CommandPageFacts, bool> isMet, Rejection obstacle) =>
@@ -172,14 +202,16 @@ internal sealed class CommandNeed {
     #region Actions - Making
 
     /// The sidebar shows a tab at the 1-based `number`, and not only the one
-    /// the window shows.
-    internal static CommandNeed TabAt(int number) =>
-        InWindow(facts => facts.NumbersReachTab && facts.TabCount >= number, _ => new NoOtherTab());
+    /// the window shows, unless picking that one leads out of the tab viewer.
+    internal static CommandNeed TabAt(int number) => new(
+        conditions => conditions.Window.TabCount >= number && (conditions.Window.NumbersReachTab || ShowsTabViewer(conditions)),
+        _ => new NoOtherTab());
 
     /// The window can show a Space at the 1-based `number`, and not only the
-    /// one it shows.
-    internal static CommandNeed SpaceAt(int number) =>
-        InWindow(facts => facts.SpaceCount > 1 && facts.SpaceCount >= number, _ => new NoOtherSpace());
+    /// one it shows, unless picking that one leads out of the tab viewer.
+    internal static CommandNeed SpaceAt(int number) => new(
+        conditions => conditions.Window.SpaceCount >= number && (conditions.Window.SpaceCount > 1 || ShowsTabViewer(conditions)),
+        _ => new NoOtherSpace());
 
     /// The engine of the page a page's command acts on does `capability`.
     internal static CommandNeed Engine(EngineCapability capability) => Supporting(capability, place => place.CommandPage?.Engine);
@@ -208,6 +240,11 @@ internal sealed class CommandNeed {
 
     /// What a person is told while `conditions`, which name a place, don't.
     internal Rejection Obstacle(CommandConditions conditions) => obstacle(conditions);
+
+    private static bool ShowsTabViewer(CommandConditions conditions) => conditions.Place?.InFront.Contains(CommandFront.TabViewer) == true;
+
+    /// Whether the shown tab shows a page, as far as the window's own facts say.
+    private static bool ShowsPage(CommandConditions conditions) => conditions.Window.ShownTab?.Surface.ShowsPage == true;
 
     #endregion
 }

@@ -2,6 +2,8 @@
   <PropertyGroup>
     <PublishAot>true</PublishAot>
     <NativeLib>Shared</NativeLib>
+    <!-- .NET 11 names a library lib* outside Windows. Every host loads it as CrestCore.Native. -->
+    <UseNativeLibPrefix>false</UseNativeLibPrefix>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsAotCompatible>true</IsAotCompatible>
     <!-- Favor compact memory residency over throughput-oriented heap retention inside a desktop/mobile browser host. -->

@@ -5,7 +5,7 @@ import Foundation
 ///
 /// The two shells reach different things — one drives a pool of windowed pages
 /// through a session, the other a single compact page through its selected-page port
-/// — but the back, forward, and reload controls only ever ask the same eleven
+/// — but the back, forward, and reload controls only ever ask the same few
 /// questions. Those live here as closures rather than behind a protocol, for the
 /// same reason `BrowserSidebarPageAccess` does: there is no third implementation
 /// to swap in, only two concrete surfaces each shell binds in its own
@@ -28,22 +28,14 @@ struct BrowserSidebarNavigationPort {
     /// Whether there is anywhere to go forward to.
     let canGoForward: () -> Bool
 
-    /// The pages behind the current one, nearest first.
-    let backHistory: () -> [BrowserNavigationHistoryItem]
+    /// The core's menu of the pages one way from the current one.
+    let historyMenu: (HistoryMenuDirection) -> [MenuRow]
 
-    /// The pages ahead of the current one, nearest first.
-    let forwardHistory: () -> [BrowserNavigationHistoryItem]
+    /// Runs a command on the page, as its keys and the menu bar do.
+    let perform: (BrowserCommand) -> Void
 
-    let goBack: () -> Void
-
-    let goForward: () -> Void
-
-    /// Jumps straight to one entry behind the current page. Spelled apart from
-    /// `goBack` because a stored closure cannot be overloaded on its argument
-    /// the way the two methods it binds are.
-    let goBackToHistoryItem: (BrowserNavigationHistoryItem) -> Void
-
-    let goForwardToHistoryItem: (BrowserNavigationHistoryItem) -> Void
+    /// Goes to the page a history menu's row names.
+    let goToHistoryEntry: (HistoryEntryChoice) -> Void
 
     /// Opens History, which keeps every visit the history menus leave out.
     let showHistory: () -> Void
@@ -60,15 +52,14 @@ struct BrowserSidebarNavigationPort {
     /// developer reload menu belongs beside the reload control.
     let activeURL: () -> URL?
 
-    /// Reloads, or stops a load already in flight.
-    let reloadOrStop: () -> Void
-
-    /// Reloads unconditionally, ignoring a load in flight.
-    let reload: () -> Void
-
-    /// Reloads ignoring every cached response.
-    let reloadFromOrigin: () -> Void
-
     /// Clears the site's cookies and storage, reloads it, and says how it went.
     let clearCookiesAndReload: () async -> Void
+
+    // MARK: - Actions - History
+
+    /// Does what a history menu's row says: goes to its page, or opens
+    /// History, where this place shows it.
+    func choose(_ choice: MenuChoice) {
+        if case .historyEntryChoice(let entry) = choice { goToHistoryEntry(entry) } else { showHistory() }
+    }
 }

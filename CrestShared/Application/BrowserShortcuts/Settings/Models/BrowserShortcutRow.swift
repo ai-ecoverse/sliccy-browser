@@ -99,16 +99,3 @@ struct BrowserShortcutRecording: Sendable {
     let rowID: BrowserShortcutRow.ID
     let subject: any BrowserShortcutSubject
 }
-
-/// What a row's menu shows of its commands besides their keys.
-struct BrowserShortcutRowOptions {
-    /// Whether holding the keys repeats every one of them.
-    let repeatsWhileHeld: Bool
-    /// Whether a person may choose who answers the keys on a page that uses
-    /// them too.
-    let choosesPreference: Bool
-    /// Who answers them there, or nil where the numbers of a row disagree.
-    let preference: ShortcutPreference?
-    /// Each number of a row that stands for several, with its own keys.
-    let numbers: [ShortcutBinding]
-}

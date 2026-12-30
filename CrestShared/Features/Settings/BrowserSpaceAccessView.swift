@@ -2,24 +2,24 @@ import SwiftUI
 
 struct BrowserSpaceAccessView: View {
     let space: BrowserSpaceIdentity
-    let spaces: [BrowserSpaceIdentity]
     let accessController: BrowserSpaceAccessController
-    let selectSpace: (BrowserSpaceRuntimeAssignment) -> Void
-    var presentation: BrowserSpaceAccessPresentation = .standalone
+    let presentation: BrowserSpaceAccessPresentation
+    /// The other Spaces a Peek or Quick Window may go to, or nil in a window,
+    /// whose sidebar switches Spaces.
+    let otherSpaces: BrowserTransientSpaceMenuRows?
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(
-        space: SpaceModel, spaces: [SpaceModel], accessController: BrowserSpaceAccessController,
-        selectSpace: @escaping (BrowserSpaceRuntimeAssignment) -> Void,
-        presentation: BrowserSpaceAccessPresentation = .standalone
+        space: SpaceModel, accessController: BrowserSpaceAccessController,
+        presentation: BrowserSpaceAccessPresentation = .standalone,
+        otherSpaces: BrowserTransientSpaceMenuRows? = nil
     ) {
         self.space = BrowserSpaceIdentity(space: space)
-        self.spaces = spaces.map(BrowserSpaceIdentity.init(space:))
         self.accessController = accessController
-        self.selectSpace = selectSpace
         self.presentation = presentation
+        self.otherSpaces = otherSpaces
     }
 
     var body: some View {
@@ -105,16 +105,9 @@ struct BrowserSpaceAccessView: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
-                if presentation.showsSpaceMenu, spaces.count > 1 {
+                if let otherSpaces, !otherSpaces.rows.isEmpty {
                     Menu {
-                        ForEach(spaces.filter { $0.id != space.id }) { candidate in
-                            Button {
-                                selectSpace(candidate.assignment)
-                            } label: {
-                                BrowserSpaceIdentityLabel(identity: candidate)
-                            }
-                        }
-                        .crestMenuActionLabelStyle()
+                        otherSpaces
                     } label: {
                         Label("Switch Space", systemImage: "square.grid.2x2")
                     }

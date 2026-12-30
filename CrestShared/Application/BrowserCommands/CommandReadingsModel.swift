@@ -38,7 +38,7 @@ final class CommandReadingsModel {
     init(core: CrestCore, context: @escaping @MainActor () -> CommandContext) {
         self.core = core
         self.context = context
-        question = CommandReadings(context: context())
+        question = CommandReadings(context: context(), only: nil)
         ask()
         core.follow(question, owner: self) { [weak self] in self?.ask() }
         followContext()
@@ -64,7 +64,7 @@ final class CommandReadingsModel {
     /// changes one turn made to it.
     private func followContext() {
         let next = withObservationTracking {
-            CommandReadings(context: context())
+            CommandReadings(context: context(), only: nil)
         } onChange: { [weak self] in
             Task { @MainActor in self?.followContext() }
         }

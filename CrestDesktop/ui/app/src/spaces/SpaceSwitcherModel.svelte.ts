@@ -121,7 +121,9 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
     );
 
     /** The metrics of a segment and its surrounding track. */
-    public readonly style = $derived.by(() => new SpacePickerMetrics(this.base, this.scale));
+    public readonly style = $derived.by(
+        () => new SpacePickerMetrics(this.base, this.scale, this.props.appearance.current.cornerRadius),
+    );
 
     /** Whether to reserve room beside the lane for scrolling controls. */
     public readonly overflows = $derived.by(() => this.contentWidth > this.viewport);
@@ -293,7 +295,11 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
             return appearance.current.spaceIconScale;
         let narrowest = { scale: 1, width: Infinity };
         for (let percent = 100; percent >= 50; percent -= 5) {
-            const candidate = new SpacePickerMetrics(baseWidth, percent / 100).contentWidth(count);
+            const candidate = new SpacePickerMetrics(
+                baseWidth,
+                percent / 100,
+                appearance.current.cornerRadius,
+            ).contentWidth(count);
             if (candidate <= width) return percent / 100;
             if (candidate < narrowest.width) narrowest = { scale: percent / 100, width: candidate };
         }

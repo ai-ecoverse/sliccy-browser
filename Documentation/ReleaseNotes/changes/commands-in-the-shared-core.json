@@ -1,0 +1,61 @@
+{
+  "entries": [
+    {
+      "id": "mac-commands-run-in-the-shared-core",
+      "category": "improved",
+      "message": "Menus, keyboard shortcuts, buttons and the command palette on the Mac now always agree on whether a command can run and what it does.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "new-quick-window-without-a-window",
+      "category": "improved",
+      "message": "New Quick Window works even when no Crest window is open.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "clear-site-data-says-how-it-went",
+      "category": "improved",
+      "message": "Clearing a site's cookies or cache reloads the page once the data is gone and says whether it worked.",
+      "platforms": [
+        "windows",
+        "linux"
+      ]
+    },
+    {
+      "id": "iphone-ipad-commands-run-in-the-shared-core",
+      "category": "improved",
+      "message": "Menus, keyboard shortcuts, buttons and the command palette on iPhone and iPad now always agree on whether a command can run and what it does.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "iphone-ipad-more-commands-work",
+      "category": "improved",
+      "message": "Share, Export as PDF, Save Web Archive, Show QR Code, Find Next, Find Previous and Open File now work from the command palette on iPhone and iPad.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "iphone-no-window-commands",
+      "category": "fixed",
+      "message": "iPhone no longer offers commands that need more than one window, and iPhone and iPad no longer offer New Quick Window, which did nothing.",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "ipad-keyboard-menus-from-core",
+      "category": "improved",
+      "message": "The menus for a hardware keyboard on iPad now have Save Tab, Copy Page Title, Open in Private Browsing and clearing a site's cookies or cache",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

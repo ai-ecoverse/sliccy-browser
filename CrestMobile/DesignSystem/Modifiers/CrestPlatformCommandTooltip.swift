@@ -12,7 +12,7 @@ struct CrestPlatformCommandTooltip: ViewModifier {
     @Environment(\.locale) private var locale
 
     private var text: String {
-        guard let command, MobileBrowserCommand.bindsKeys(of: command), !tooltip.caps.isEmpty else {
+        guard command != nil, !tooltip.caps.isEmpty else {
             return tooltip.title
         }
         return "\(tooltip.title) (\(tooltip.caps.displayString(locale: locale)))"

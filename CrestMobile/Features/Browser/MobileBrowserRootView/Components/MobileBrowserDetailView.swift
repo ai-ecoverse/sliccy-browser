@@ -918,6 +918,9 @@ struct MobileBrowserDetailView: View {
         // The floating detail remains mounted behind the sidebar's lock view.
         // Relocking deactivates its page; that must never trigger auto-restore.
         guard let space = browser.shownSpace, !spaceAccess.isLocked(space) else { return }
+        // The launch shows a web page once the content rules are ready, so it
+        // loads once.
+        guard browser.shownTab?.nativeContent != nil || !pages.contentBlocking.isAwaitingFirstLists else { return }
         pages.select()
     }
 

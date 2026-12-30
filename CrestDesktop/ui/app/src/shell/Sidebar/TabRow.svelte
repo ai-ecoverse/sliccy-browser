@@ -13,6 +13,8 @@
         readonly sidebar?: SidebarModel;
         readonly tab: TabState;
         readonly pageId: string | null;
+        readonly spaceId?: string;
+        readonly onShowPeek?: () => void;
         /** Whether the tab is resident without a page: one of Crest's own views holds it, or it is the practice's. */
         readonly resident: boolean;
         readonly depth: number;
@@ -52,6 +54,7 @@
     import { glyphs } from "@crest/design";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
+    import TabPeekStage from "../TabStatus/TabPeekStage.svelte";
     import TabStatusBadge from "../TabStatus/TabStatusBadge.svelte";
     import { TabStatusPresentation } from "../TabStatus/TabStatusPresentation.svelte";
     import TabStatusSurfaces from "../TabStatus/TabStatusSurfaces.svelte";
@@ -67,6 +70,8 @@
         sidebar,
         tab,
         pageId,
+        spaceId,
+        onShowPeek,
         resident,
         depth,
         inSplit,
@@ -94,6 +99,15 @@
         },
         get pageId() {
             return pageId;
+        },
+        get spaceId() {
+            return spaceId;
+        },
+        get tabId() {
+            return tab.id;
+        },
+        get onShowPeek() {
+            return onShowPeek;
         },
     });
     const model = new TabRowModel(
@@ -151,7 +165,9 @@
 >
     <span class="row-selection" aria-hidden="true"></span>
     <TabStatusSurfaces {status} />
-    <TabIcon {session} {tab} {pageId} size={model.iconSize} hidden={status.replacesIcon} />
+    <TabPeekStage {session} {status} size={model.iconSize}>
+        <TabIcon {session} {tab} {pageId} size={model.iconSize} hidden={status.replacesIcon} />
+    </TabPeekStage>
     {#if model.showsSavedLocation}
         <span
             class="saved-location-indicator"
@@ -210,7 +226,7 @@
         color: var(--fg-secondary);
     }
 
-    .favicon-returns > :global(.tab-icon) {
+    .favicon-returns > :global(.tab-icon-stage .tab-icon) {
         cursor: pointer;
     }
 </style>

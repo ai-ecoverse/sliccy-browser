@@ -4,6 +4,7 @@ using CrestCore.Contracts;
 using Xunit;
 
 using static CrestCore.Tests.LayoutFixtures;
+using static CrestCore.Tests.SessionFixtures;
 
 namespace CrestCore.Tests;
 
@@ -76,10 +77,11 @@ public sealed class PinRoomTests {
 
         foreach (var pinning in new SessionIntent[] { Toggling(window), Moving(f.Last, null, window), Filing(window, f.Last), Opening(window), Dropping(window) })
             AssertFull(Room, Assert.Throws<Rejected>(() => device.Send(pinning)).Rejection);
-        // The command has nothing to do there, so it is dimmed and does nothing.
+        // The command is dimmed there, and its keys pin nothing and say why.
         Assert.Contains(BrowserCommand.ToggleSelectedTabPinned, device.Shown(window).UnavailableCommands);
         Assert.DoesNotContain(BrowserCommand.ToggleSelectedTabPinned, device.Shown(unreported).UnavailableCommands);
-        Assert.Empty(device.Send(new PerformCommand(BrowserCommand.ToggleSelectedTabPinned, Asking(window))));
+        Assert.Equal([new ShowRejectionNotice(new PinnedTabsFull(Room, InLayout: true))],
+            PlatformActionsIn(device.Send(new PerformCommand(BrowserCommand.ToggleSelectedTabPinned, Asking(window)))));
         Assert.False(PinRow(window).IsEnabled);
         Assert.Equal(TabMenuAction.PinnedTabsFull, PinAction(window));
         // The row a menu showed before the room went pins nothing either.

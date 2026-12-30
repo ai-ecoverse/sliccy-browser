@@ -76,7 +76,7 @@ public sealed partial class NativeSessionAuthority {
         try {
             staged = StageWithSave(previous, reserved.Session, staging);
             if (staged is not null) reserved.BindSync(staged);
-            storage?.Save(reserved.Session, reserved.Revision, staged?.Journal, reserved.Checkpoint);
+            storage?.Save(reserved.Session, reserved.Revision, staged?.Journal);
             return staged;
         } catch {
             reserved.Dispose();
@@ -110,9 +110,7 @@ public sealed partial class NativeSessionAuthority {
     /// once it commits. The caller holds the gate.
     private NativeSessionReplacement Reserve(SessionState next, Guid? completes, WindowFollowUp? followUp, SessionTabEvents? events,
         ClearMark? clear = null) {
-        var checkpoint = new NativeSessionCheckpoint(next);
-        _ = checkpoint.Read(NativeSessionCheckpoint.CorePart);
-        var reserved = new NativeSessionReplacement(this, next, checked(Revision + 1), checkpoint, completes, followUp, events, clear);
+        var reserved = new NativeSessionReplacement(this, next, checked(Revision + 1), completes, followUp, events, clear);
         replacement = reserved;
         return reserved;
     }

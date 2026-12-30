@@ -24,11 +24,8 @@ struct SpaceSidebarBrowsingContent: View {
     @Binding var isSavedTabsExpanded: Bool
     let toggleSavedTabs: () -> Void
     let openNewTab: () -> Void
-    let beginCreatingFolder: () -> Void
-    let showHistory: () -> Void
     let tabPromotionNamespace: Namespace.ID
-    let editSpace: () -> Void
-    let createSpace: (() -> Void)?
+    let chromeActions: BrowserSidebarChromeActions
 
     /// The clear-current-tabs control appears while a pointer rests anywhere
     /// over the list. Kept in an observable leaf box so pointer entry/exit
@@ -187,29 +184,10 @@ struct SpaceSidebarBrowsingContent: View {
     private var header: some View {
         BrowserSpaceHeader(
             space: space,
-            isPrivateBrowsing: browser.isPrivateBrowsing,
             isSavedTabsExpanded: $isSavedTabsExpanded,
             capabilities: capabilities,
-            actions: titleActions
-        )
-    }
-
-    /// What the Space's title offers, or the seam over its open tabs where
-    /// the title is hidden.
-    private var titleActions: BrowserSpaceHeaderActions {
-        BrowserSpaceHeaderActions(
-            openNewTab: openNewTab,
-            reopenClosedTab: { if let tabID = tabActions.reopenClosedTab() { activate(tabID) } },
-            canReopenClosedTab: { tabActions.canReopenClosedTab },
-            createFolder: beginCreatingFolder,
-            collapseAllFolders: { _ = tabActions.collapseAllFolders() },
-            canCollapseAllFolders: { tabActions.canCollapseAllFolders },
-            tidyOpenTabs: { tabActions.startTidying() },
-            canTidyOpenTabs: { tabActions.canTidy },
-            showHistory: showHistory,
-            clearOtherTabs: { _ = tabActions.clearCurrentTabs(keepingShownTab: true) },
-            clearAllTabs: { _ = tabActions.clearCurrentTabs(keepingShownTab: false) },
-            toggleSavedTabs: toggleSavedTabs
+            tabActions: tabActions,
+            toggleSavedTabsLive: toggleSavedTabs
         )
     }
 
@@ -219,20 +197,7 @@ struct SpaceSidebarBrowsingContent: View {
             context: listContext, tabListHover: tabListHover, openNewTab: openNewTab, selectionStage: selectionStage
         ) {
             BrowserSidebarBackgroundInteractionView(
-                editSpace: editSpace,
-                collapseAllFolders: { _ = tabActions.collapseAllFolders() },
-                canCollapseAllFolders: { tabActions.canCollapseAllFolders },
-                createSpace: createSpace,
-                createSubSpace: browser.isPrivateBrowsing
-                    ? nil
-                    : { [space = listContext.space.id] in
-                        do throws(Rejection) {
-                            try browser.addSubSpace(after: space)
-                            BrowserSpaceGroupUpdateNotice.showIfDue()
-                        } catch {
-                            BrowserNoticeCenter.shared.post(.failure(error.explanation))
-                        }
-                    }
+                browser: browser, assignment: tabActions.assignment, chromeActions: chromeActions
             )
             .modifier(
                 BrowserSidebarEmptySpaceNewTabGesture(
@@ -279,7 +244,7 @@ struct SpaceSidebarBrowsingContent: View {
             spaceAccess: spaceAccess, pageAccess: pageAccess, tabActions: tabActions, capabilities: capabilities,
             promotionNamespaces: [.current: tabPromotionNamespace], select: activate,
             restoreSavedLocation: restoreSavedLocation, actsAsShown: actsAsShown, alwaysShowsSavedTabs: !showsTitle,
-            titleActions: showsTitle ? nil : titleActions)
+            offersTitleMenu: !showsTitle)
     }
 
     private var pageAccess: BrowserSidebarPageAccess {

@@ -38,19 +38,19 @@ public sealed class MoveIntentTests {
             [new ShownTab(fixture.Space, fixture.Tab)], RestoresTabs: true)));
         Record(app.Send(new OpenWindow(elsewhere, borrowing, Saved: false, CopyingWindowId: null, fixture.Space, [], RestoresTabs: true)));
         var leaving = new MoveTabToWindow(workspace, window, fixture.Space, fixture.Tab, elsewhere);
-        var (stored, staged, kept, lent) = (StoredParts(directory.File), sync.Snapshot, owner.Current, borrowed.Current);
+        var (stored, staged, kept, lent) = (StoredParts(directory), sync.Snapshot, owner.Current, borrowed.Current);
 
         // The owner's save fails, so neither workspace changes.
-        RefuseWrites(directory.File, "core");
+        RefuseWrites(directory, "core");
         Assert.IsType<SaveFailed>(Assert.Throws<Rejected>(() => app.Send(leaving)).Rejection);
         Assert.Same(kept, owner.Current);
         Assert.Same(lent, borrowed.Current);
         Assert.Same(staged, sync.Snapshot);
-        AssertSameParts(stored, StoredParts(directory.File));
+        AssertSameParts(stored, StoredParts(directory));
 
-        AcceptWrites(directory.File);
+        AcceptWrites(directory);
         Record(app.Send(leaving));
-        var parts = StoredParts(directory.File);
+        var parts = StoredParts(directory);
         Assert.True(parts["core"].AsSpan().SequenceEqual(owner.Checkpoint().Read("core")));
         Assert.True(parts["journal"].AsSpan().SequenceEqual(sync.Snapshot.Read()));
         Assert.DoesNotContain(owner.Current.Spaces[0].Tabs, tab => tab.Id == fixture.Tab);
@@ -66,7 +66,7 @@ public sealed class MoveIntentTests {
         Record(app.Send(new MoveTabToWindow(borrowing, elsewhere, fixture.Space, fixture.Tab, window)));
         Assert.Empty(borrowed.Current.Spaces[0].Tabs);
         Assert.Contains(owner.Current.Spaces[0].Tabs, tab => tab.Id == fixture.Tab);
-        Assert.True(StoredParts(directory.File)["core"].AsSpan().SequenceEqual(owner.Checkpoint().Read("core")));
+        Assert.True(StoredParts(directory)["core"].AsSpan().SequenceEqual(owner.Checkpoint().Read("core")));
         Assert.Equal(fixture.Tab, windows[window].ShownTabs.Single(tab => tab.SpaceId == fixture.Space).TabId);
     }
 

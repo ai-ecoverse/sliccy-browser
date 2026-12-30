@@ -29,8 +29,10 @@ public sealed record LanguageMatches(IReadOnlyList<bool> Matches);
 /// `UsesEphemeralProfileStorage` keeps page and extension web storage in the
 /// same privacy class: both forget, unless a named isolated profile persists
 /// both. `PresentsInstalledApplicationUI` is false only under the test runtime.
+/// `HoldsBackEveryPage` says every window opens on the Start Page, not only the
+/// first, because the launches before this one kept ending early.
 public sealed record LaunchDecision(bool RequiresIsolation, bool UsesEphemeralProfileStorage, bool PresentsInstalledApplicationUI,
-    StartupBehavior Startup);
+    StartupBehavior Startup, bool HoldsBackEveryPage);
 
 /// The rule that applies to a source language, or null, the language its
 /// pages are translated into, or null when they are not, and whether its pages

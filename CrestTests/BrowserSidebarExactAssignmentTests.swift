@@ -117,6 +117,26 @@ final class BrowserSidebarExactAssignmentTests: XCTestCase {
         XCTAssertEqual(monitor.handle(try mouse(.leftMouseDown, 2))?.clickCount, 2)
     }
 
+    func testSharedPinShowsOnlyInTheSpaceWhoseWindowSlotShowsIt() throws {
+        let seed = SessionState.Seed.subSpaces
+        let work = try XCTUnwrap(seed.spaces.first)
+        let child = try XCTUnwrap(seed.spaces.first { $0.membership?.primaryID == work.id })
+        let sharedPin = try XCTUnwrap(work.tabs.first { $0.placement == .pinned })
+        let childTab = try XCTUnwrap(child.tabs.first { $0.placement == .current })
+        let browser = BrowserStore.hostingPages(
+            seed,
+            showing: child.id,
+            tabs: [work.id: sharedPin.id, child.id: childTab.id]
+        )
+
+        let childContext = try XCTUnwrap(browser.sidebarListContext(for: child.id))
+        let workContext = try XCTUnwrap(browser.sidebarListContext(for: work.id))
+
+        XCTAssertFalse(childContext.shows(sharedPin.id))
+        XCTAssertTrue(childContext.shows(childTab.id))
+        XCTAssertTrue(workContext.shows(sharedPin.id))
+    }
+
     func testSpaceManagerClosesTheInactiveSubSpaceTabWithoutChangingTheShownTab() throws {
         let seed = SessionState.Seed.subSpaces
         let work = try XCTUnwrap(seed.spaces.first)

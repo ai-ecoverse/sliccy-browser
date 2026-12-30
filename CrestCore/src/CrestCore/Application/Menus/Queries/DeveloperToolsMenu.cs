@@ -12,15 +12,14 @@ public sealed record DeveloperToolsMenu(CommandContext Context, bool OffersImage
         var place = subject.Place;
         if (!platform.SupportsDeveloperToolbar || place.CommandPage is not { } page) return new([]);
 
-        var menu = new MenuBuilder().Add(subject.Row(BrowserCommand.CopyPageLink,
-            new MenuLiteralTitle(SiteControlAction.CopyLink.Title)));
+        var menu = new MenuBuilder().Add(subject.Row(BrowserCommand.CopyPageLink));
         menu.Add(DeveloperCaptureMenu.Submenu(place, OffersImageClipboard));
         if (OffersImageClipboard) menu.Add(subject.Row(BrowserCommand.CapturePage,
-            new MenuLiteralTitle(SiteControlAction.CapturePage.ShortTitle)));
+            new MenuSiteControlActionShortTitle(SiteControlAction.CapturePage)));
 
         menu.Separator().Add(InspectorControls(platform).Select(control => control.Action)
             .Where(action => action.IsOffered(platform, page.Supports))
-            .Select(action => new MenuActionRow(new MenuLiteralTitle(action.Title),
+            .Select(action => new MenuActionRow(new MenuSiteControlActionTitle(action),
                 new SymbolMenuIcon(action.Symbol), new DeveloperInspectorChoice(action), place.Allows(action))));
         return menu.Build();
     }

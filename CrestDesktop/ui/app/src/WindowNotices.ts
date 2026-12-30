@@ -1,3 +1,5 @@
+import type { BrowsingDataCategory } from "@crest/contracts";
+
 // #region Types
 
 /** The one action a notice may offer, as the Mac's BrowserNoticeAction. */
@@ -75,6 +77,14 @@ export class WindowNotices {
         return () => {
             this.listeners.delete(listener);
         };
+    }
+
+    /** How clearing a site's share of `category` went. */
+    public postSiteData(category: BrowsingDataCategory, cleared: boolean): void {
+        this.post({
+            message: (cleared ? category.clearedTitle : category.failedTitle) ?? category.title,
+            symbol: cleared ? "checkmark.circle.fill" : "exclamationmark.triangle.fill",
+        });
     }
 
     /** An action that could not run, with `reason` saying why. */

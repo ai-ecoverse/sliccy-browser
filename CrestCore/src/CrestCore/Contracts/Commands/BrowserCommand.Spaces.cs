@@ -13,6 +13,7 @@ public sealed partial class BrowserCommand {
         searchTerms: "switch cycle spaces left right arrow", whenPageUsesKeys: ShortcutPreference.PreferCrest,
         spaceDirection: AdjacentDirection.Previous, repeatsWhileHeld: true,
         needs: [CommandNeed.OtherSpace],
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.WindowId is { } windowId) MoveSpace(turn, new ShowAdjacentSpace(windowId, AdjacentDirection.Previous));
         });
@@ -23,6 +24,7 @@ public sealed partial class BrowserCommand {
         searchTerms: "switch cycle spaces left right arrow", whenPageUsesKeys: ShortcutPreference.PreferCrest,
         spaceDirection: AdjacentDirection.Next, repeatsWhileHeld: true,
         needs: [CommandNeed.OtherSpace],
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.WindowId is { } windowId) MoveSpace(turn, new ShowAdjacentSpace(windowId, AdjacentDirection.Next));
         });
@@ -36,6 +38,7 @@ public sealed partial class BrowserCommand {
         supportedOn: platform => platform.SupportsSpaceManager, needs: [CommandNeed.Space],
         shortTitle: "Space Manager", summary: "Lays every Space out over the window.", formerNames: ["spaceManager"],
         tags: [CommandTag.Organizing],
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.Window is { } window) turn.Commit(new PresentSpaceManager(window.Id, !window.ShowsSpaceManager));
         });
@@ -71,6 +74,7 @@ public sealed partial class BrowserCommand {
     private static BrowserCommand SelectingSpace(string name, int number) => new(Kinds.SelectNumbered, name,
         CommandSection.Spaces, title: "Select Space %lld", symbol: "rectangle.3.group",
         needs: [CommandNeed.SpaceAt(number)],
+        agents: AgentAccess.NotOffered,
         perform: turn => NumberedSelectionTarget.Space.Select(turn, number),
         shortcuts: ElseOnWindows(Character(Digit(number), Control), Character(Digit(number), Option)),
         selects: NumberedSelectionTarget.Space, number: number,

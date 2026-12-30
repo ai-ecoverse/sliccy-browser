@@ -240,8 +240,8 @@ export class SpaceBoardCardSidebar implements SidebarPageOwner, SidebarPageHost 
         return pageId !== null && this.session.state.pages.get(pageId)?.live.isLoading === true;
     }
 
-    public pinnedDescription(loaded: boolean, pageId: string | null): string {
-        return TabStatusPresentation.pinnedDescription(this.session, pageId, loaded);
+    public pinnedDescription(loaded: boolean, pageId: string | null, tabId: string): string {
+        return TabStatusPresentation.pinnedDescription(this.session, pageId, loaded, this.space.id, tabId);
     }
 
     // #endregion
@@ -322,6 +322,11 @@ export class SpaceBoardCardSidebar implements SidebarPageOwner, SidebarPageHost 
     /** Shows the tab in its Space, which closes the Space manager onto it, as the Mac's `showTab(_:in:)`. */
     public activateTab(tabId: string, event: MouseEvent | KeyboardEvent): void {
         if (this.input.activates(event)) this.show(tabId);
+    }
+
+    /** Shows the tab in this card's Space, as a status badge's action asks. */
+    public showTab(tabId: string): void {
+        this.show(tabId);
     }
 
     public tabContextMenu(tabId: string, event: MouseEvent): void {

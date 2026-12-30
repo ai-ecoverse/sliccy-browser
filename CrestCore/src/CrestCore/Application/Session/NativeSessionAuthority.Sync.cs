@@ -242,7 +242,7 @@ public sealed partial class NativeSessionAuthority {
         var transaction = accepted.Transaction;
         try {
             try {
-                storage?.SaveAccepted(accepted.Session, accepted.Revision, transaction.Journal, new NativeSessionCheckpoint(accepted.Session));
+                storage?.SaveAccepted(accepted.Session, accepted.Revision, transaction.Journal);
             } catch (Exception error) {
                 Reverting(sync, accepted, transaction.Abandon(), commitGate);
                 throw Refusal(error);

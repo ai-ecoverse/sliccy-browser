@@ -40,9 +40,9 @@ struct BrowserSidebarListContext {
     /// the list stands without the Space's title, the one thing that unfolds
     /// them.
     var alwaysShowsSavedTabs = false
-    /// What the Space's title offers, where the list stands without it and
-    /// the seam over the open tabs offers it instead.
-    var titleActions: BrowserSpaceHeaderActions?
+    /// Whether the seam over the open tabs offers the menu of the Space's
+    /// title, where the list stands without the title.
+    var offersTitleMenu = false
 
     /// The Space as the actions name it. A Space keeps its profile while it is
     /// on screen; a new profile is a new page.
@@ -79,6 +79,12 @@ struct BrowserSidebarListContext {
     /// page's sharing.
     @MainActor func isSharingTab(_ tabID: UUID) -> Bool {
         pageAccess.isSharingTab(runtimeAssignment(of: tabID))
+    }
+
+    /// The Peek the tab shows on its icon in this window: an open one, or one
+    /// whose icon is still leaving. Reading it observes the window's Peeks.
+    @MainActor func tabPeek(of tabID: UUID) -> BrowserTabPeek? {
+        pageAccess.tabPeek(runtimeAssignment(of: tabID))
     }
 
     /// Whether the tab's page takes part in tab sharing: shared by another
@@ -138,12 +144,13 @@ struct BrowserSidebarListContext {
         }
     }
 
-    /// Whether the rows show the tab as the one on show: the window shows it,
-    /// or, for rows that act as though the window showed their Space, it is
-    /// the tab the Space would show, or with it in a split. Reading it
-    /// observes the window's slot for the tab, as rows always did.
+    /// Whether the rows show the tab as the one on show: the window shows it
+    /// in this Space, or, for rows that act as though the window showed their
+    /// Space, it is the tab the Space would show, or with it in a split.
+    /// Reading it observes the window's slot for the tab in this Space, as
+    /// rows always did.
     @MainActor func shows(_ tabID: UUID) -> Bool {
-        if window.shownTabIDs.contains(tabID) { return true }
+        if window.showsTab(tabID, in: space.id) { return true }
         guard actsAsShown, window.shownSpaceID != space.id, let selected = browser.selectedTabID(in: space.id)
         else { return false }
         if selected == tabID { return true }
@@ -219,6 +226,6 @@ extension BrowserSidebarListContext: Equatable {
             && lhs.capabilities == rhs.capabilities && lhs.promotionNamespaces == rhs.promotionNamespaces
             && (lhs.restoreSavedLocation == nil) == (rhs.restoreSavedLocation == nil)
             && lhs.actsAsShown == rhs.actsAsShown && lhs.alwaysShowsSavedTabs == rhs.alwaysShowsSavedTabs
-            && (lhs.titleActions == nil) == (rhs.titleActions == nil)
+            && lhs.offersTitleMenu == rhs.offersTitleMenu
     }
 }

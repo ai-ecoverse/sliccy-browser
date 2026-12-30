@@ -22,6 +22,12 @@ struct BrowserPeekPace: Equatable, Sendable {
         BrowserPeekPace(milliseconds: BrowserDeviceAppearanceStore.shared.peekOpenLength)
     }
 
+    /// The pace a peeked site's icon comes over its tab's at, which follows
+    /// the card's.
+    @MainActor static var tabIcon: BrowserPeekPace {
+        BrowserPeekPace(springDuration: chosen.springDuration * DesignTabPeekPose.springFactor)
+    }
+
     // MARK: - Variables
 
     /// The length of the spring a card grows on, in seconds; zero snaps.
@@ -42,5 +48,9 @@ struct BrowserPeekPace: Equatable, Sendable {
     /// core allows. A stale or hand-edited length never stalls a card.
     init(milliseconds: Double) {
         springDuration = AppearanceNumber.peekOpenLength.bounded(milliseconds) / 1000
+    }
+
+    private init(springDuration: TimeInterval) {
+        self.springDuration = springDuration
     }
 }

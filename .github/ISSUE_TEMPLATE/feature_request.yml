@@ -24,4 +24,4 @@ body:
     id: boundaries
     attributes:
       label: Platform and Space boundaries
-      description: Note whether this applies to Mac, iPhone, iPad, extensions, private browsing, or a particular Space workflow.
+      description: Note whether this applies to Mac, iPhone, iPad, Windows, Linux, extensions, private browsing, or a particular Space workflow.

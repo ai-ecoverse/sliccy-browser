@@ -9,6 +9,7 @@ public sealed partial class BrowserCommand {
         title: "Find in Page", symbol: "text.magnifyingglass", shortcuts: Everywhere(Character("f", Command)),
         whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
         needs: [CommandNeed.Findable],
+        agents: AgentAccess.NotOffered,
         perform: turn => turn.Request(new PresentFindInPage(turn.Place.CommandPageId)));
 
     // The Mac steps through matches from its menus, and Windows with F3, as its
@@ -21,6 +22,7 @@ public sealed partial class BrowserCommand {
         ],
         needs: [CommandNeed.WebPage, CommandNeed.Engine(EngineCapability.Find), CommandNeed.Finding],
         actsOnPage: true, waitsInPaletteUntilAvailable: true, repeatsWhileHeld: true,
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.CommandPage is { } page) turn.Request(new FindNextInPage(page.Id));
         });
@@ -33,6 +35,7 @@ public sealed partial class BrowserCommand {
         ],
         needs: [CommandNeed.WebPage, CommandNeed.Engine(EngineCapability.Find), CommandNeed.Finding],
         actsOnPage: true, waitsInPaletteUntilAvailable: true, repeatsWhileHeld: true,
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.CommandPage is { } page) turn.Request(new FindPreviousInPage(page.Id));
         });
@@ -50,6 +53,7 @@ public sealed partial class BrowserCommand {
         needs: [CommandNeed.Document, CommandNeed.Engine(EngineCapability.Zoom), CommandNeed.OwnZoom,
             CommandNeed.ZoomRoom(PageZoomStep.In)],
         repeatsWhileHeld: true,
+        agents: AgentAccess.NotOffered,
         perform: PageZoomStep.In.Apply);
 
     public static readonly BrowserCommand ZoomOut = new(Kinds.ZoomOut, name: "zoomOut", CommandSection.Page,
@@ -59,6 +63,7 @@ public sealed partial class BrowserCommand {
         needs: [CommandNeed.Document, CommandNeed.Engine(EngineCapability.Zoom), CommandNeed.OwnZoom,
             CommandNeed.ZoomRoom(PageZoomStep.Out)],
         repeatsWhileHeld: true,
+        agents: AgentAccess.NotOffered,
         perform: PageZoomStep.Out.Apply);
 
     public static readonly BrowserCommand ActualSize = new(Kinds.ActualSize, name: "actualSize", CommandSection.Page,
@@ -66,6 +71,7 @@ public sealed partial class BrowserCommand {
         alternates: [new(DevicePlatform.Windows, Special(ShortcutSpecialKey.KeypadZero, Command))],
         searchTerms: "reset zoom zero", actsOnPage: true,
         needs: [CommandNeed.Document, CommandNeed.Engine(EngineCapability.Zoom), CommandNeed.OwnZoom],
+        agents: AgentAccess.NotOffered,
         perform: PageZoomStep.Reset.Apply);
 
     public static readonly BrowserCommand ToggleReaderMode = new(Kinds.ToggleReaderMode, name: "toggleReaderMode",
@@ -73,10 +79,11 @@ public sealed partial class BrowserCommand {
         requiredCapability: EngineCapability.Reader, actsOnPage: true,
         needs: [CommandNeed.ShownEngine(EngineCapability.Reader), CommandNeed.Reader],
         pageToggle: (platform, page, _) => {
-            if (!platform.Pages.RequiresReaderFacts) return null;
+            if (page is null && !platform.Pages.RequiresReaderFacts) return null;
             var state = ReaderModeState.Of(page);
-            return new(state.ActionTitle, state.Symbol, state.IsActive, page?.CanToggleReaderMode == true);
+            return new(state.ActionLabel, state.Symbol, state.IsActive, page?.CanToggleReaderMode == true);
         },
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.ShownPage is { HasDocument: true } page) turn.Request(new ToggleReaderMode(page.Id));
         });
@@ -86,8 +93,10 @@ public sealed partial class BrowserCommand {
         shortcuts: Everywhere(Character("l", Command | Shift)), searchTerms: "translate translation language toolbar show hide",
         menuTitle: "Show Translation Toolbar", requiredCapability: EngineCapability.Translation,
         whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
-        needs: [CommandNeed.Document, CommandNeed.ShownEngine(EngineCapability.Translation), CommandNeed.ReaderClosed],
+        needs: [CommandNeed.Document, CommandNeed.ShownEngine(EngineCapability.Translation), CommandNeed.ReaderClosed, CommandNeed.ToolbarRoom],
+        turns: CommandSwitch.TranslationToolbar,
         formerNames: ["showTranslationControls"],
+        agents: AgentAccess.NotOffered,
         perform: turn => turn.Request(new ToggleTranslationToolbar()));
 
     public static readonly BrowserCommand PrintPage = new(Kinds.PrintPage, name: "printPage", CommandSection.Page,
@@ -95,6 +104,7 @@ public sealed partial class BrowserCommand {
         whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
         needs: [CommandNeed.Document, CommandNeed.Engine(EngineCapability.Print)],
         formerNames: ["print"],
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.CommandPage is { } page) turn.Request(new PrintHostPage(page.Id));
         });
@@ -102,9 +112,10 @@ public sealed partial class BrowserCommand {
     // Shows what the page's site may do and what it keeps.
     public static readonly BrowserCommand ShowSiteControls = new(Kinds.ShowSiteControls, name: "showSiteControls",
         CommandSection.Page, title: "Site Controls", symbol: "slider.horizontal.3", offersInPalette: false,
-        offersInShortcuts: false, supportedOn: platform => platform.DrawsWindowLayout, needs: [CommandNeed.WebPage],
+        offersInShortcuts: false, supportedOn: platform => platform.DrawsWindowLayout, needs: [CommandNeed.Address],
         actsOnPage: true, summary: "The site’s permissions, identity and passwords.",
         button: new(CommandButtonView.SiteControls, FoldPriority: 0, ShowsWithSite: true), formerNames: ["siteControls"],
+        agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.CommandPageId is { } pageId) turn.Request(new PresentSiteControls(pageId));
         });

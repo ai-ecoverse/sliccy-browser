@@ -31,7 +31,8 @@ export class LoginPrompts {
     // #region Constructors
 
     public constructor(session: Session) {
-        const shell = session.shell;
+        // A Quick Window draws no offer, so it takes none, nor the keys that would answer one unseen.
+        const shell = session.quick ? null : session.shell;
         this.session = session;
         this.shell = shell;
         this.offersSettings = shell?.supportsPasswordManagement === true;

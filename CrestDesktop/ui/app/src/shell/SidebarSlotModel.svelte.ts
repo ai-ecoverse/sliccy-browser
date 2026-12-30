@@ -102,6 +102,9 @@ export class SidebarSlotModel {
 
     private outside = false;
 
+    /** Whether the pointer was last seen off the floating card. */
+    private isPastCard = $state(false);
+
     private resting: Point | null = null;
 
     private running: SidebarMorph | null = null;
@@ -140,17 +143,27 @@ export class SidebarSlotModel {
         return this.running?.step.docks ?? this.props.layout.sidebar.isDocked;
     }
 
+    /** Whether a drag, or a drop that settles, keeps the card out. */
     private get gestureHoldsSidebar(): boolean {
         return PointerHold.shared.isHeld || PointerHold.sidebarDrop.isHeld;
     }
 
-    /** Whether the pointer going past the float is worth knowing, as a page that fills the screen covers a preview too. */
+    /** Whether a gesture or an extension's popup keeps the card out. */
+    private get holdsSidebar(): boolean {
+        return this.gestureHoldsSidebar || PointerHold.extensionPopup.isHeld;
+    }
+
+    /**
+     * Whether the pointer going past the float is worth knowing, as a page that fills the screen covers a preview too.
+     * Under an extension's popup only the first move past it is, so the card goes once the popup closes.
+     */
     public get awaitsRetreat(): boolean {
         return (
             this.isFloating &&
             !this.morphing &&
             this.spaceHold === undefined &&
             !this.gestureHoldsSidebar &&
+            !(PointerHold.extensionPopup.isHeld && this.isPastCard) &&
             !this.props.menuLayer.isOpen
         );
     }
@@ -204,7 +217,7 @@ export class SidebarSlotModel {
         });
 
         $effect(() => {
-            if (!this.gestureHoldsSidebar && !PreviewState.shared.shown && !this.props.menuLayer.isOpen)
+            if (!this.holdsSidebar && !PreviewState.shared.shown && !this.props.menuLayer.isOpen)
                 untrack(() => this.retreat());
         });
 
@@ -214,6 +227,7 @@ export class SidebarSlotModel {
                 const moved = (event: MouseEvent): void => {
                     this.pointer = { x: event.clientX, y: event.clientY };
                     this.outside = false;
+                    this.isPastCard = this.isFloating && !this.onCard();
                     this.retreat();
                 };
                 const released = (event: PointerEvent): void => {
@@ -317,7 +331,7 @@ export class SidebarSlotModel {
     private held(): boolean {
         const active = document.activeElement;
         return (
-            this.gestureHoldsSidebar ||
+            this.holdsSidebar ||
             PreviewState.shared.shown !== null ||
             this.props.menuLayer.isOpen ||
             this.grip?.classList.contains("active") === true ||

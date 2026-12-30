@@ -1,4 +1,5 @@
 using CrestCore.Contracts;
+using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
@@ -13,6 +14,10 @@ internal sealed class CommandPlace {
 
     /// The window, page and reading direction the platform named.
     internal CommandContext Context { get; }
+
+    /// The tab an agent's command acts on, whatever the window shows, or null
+    /// where the command acts on the tab the window shows.
+    private readonly AgentTarget? target;
 
     /// The window the context names, while it is open.
     internal Window? Window { get; }
@@ -30,6 +35,15 @@ internal sealed class CommandPlace {
     /// such as Reader, translation, the inspector and content blocking still
     /// act on the tab's page underneath it.
     internal CommandPage? ShownPage { get; }
+
+    /// Whether the shown tab shows a page, which a locked Space's doesn't, with
+    /// one loaded or not.
+    internal bool ShowsTabsPage => !hidesPage && ShownTab?.Surface.ShowsPage == true;
+
+    /// Whether closing the shown tab, or there being none, leaves nothing to
+    /// close but the window.
+    internal bool ClosingLeavesOnlyTheWindow => ShownSpace is not { } space || ShownTab is not { } tab
+        || TabDismissalAction.Of(tab.Placement, tab.IsStartPage, space.Tabs.Count).ClosesWindow;
 
     /// What stands in front of the tab, front to back.
     internal IReadOnlyList<CommandFront> InFront { get; }
@@ -50,14 +64,26 @@ internal sealed class CommandPlace {
 
     /// The place `context` names in `app` as it stands. The caller holds the
     /// app's lock.
-    internal CommandPlace(CrestApp app, CommandContext context) {
+    internal CommandPlace(CrestApp app, CommandContext context) : this(app, context, target: null) { }
+
+    /// The tab `target` names, as an agent acts on it: its own Space, tab and
+    /// page, whether or not a window shows them. `context` names the window
+    /// that hears what the platform does for it.
+    internal CommandPlace(CrestApp app, CommandContext context, AgentTarget? target) {
         App = app;
         Context = context;
+        this.target = target;
         InFront = context.InFront is { Count: > 0 } standing ? [.. CommandFront.All.Where(standing.Contains)] : [];
         Window = context.WindowId is { } windowId ? app.Device.OpenWindow(windowId) : null;
         var named = context.PageId is { } pageId ? app.Pages.Hosted(pageId) : null;
-        Workspace = (Window?.WorkspaceId ?? named?.WorkspaceId) is { } workspaceId ? app.Device.Attached(workspaceId) : null;
-        if (Window is not null && Workspace is not null) {
+        if (target is not null) {
+            if (Window?.WorkspaceId != target.WorkspaceId) Window = null;
+            if (named?.TabId != target.Tab.Id) named = null;
+        }
+        Workspace = (target?.WorkspaceId ?? Window?.WorkspaceId ?? named?.WorkspaceId) is { } workspaceId ? app.Device.Attached(workspaceId) : null;
+        if (target is not null) {
+            (ShownSpace, ShownTab) = (target.Space, target.Tab);
+        } else if (Window is not null && Workspace is not null) {
             var session = Workspace.Current;
             Guid spaceId;
             Guid? tabId;
@@ -94,23 +120,33 @@ internal sealed class CommandPlace {
     /// running, or the first thing it needs is missing. Null while it can run.
     internal Rejection? Obstacle(BrowserCommand command) {
         if (InFront.Select(front => front.Obstacle(command)).OfType<Rejection>().FirstOrDefault() is { } covered) return covered;
-        if (Conditions(command) is not { } conditions) return command.RunsWithoutWindow ? null : new NoWindowOpen();
+        if (Conditions(command) is not { } conditions) return command.WithoutWindow?.Includes(InFront, App.Device.Platform) == true ? null : new NoWindowOpen();
         return command.Missing(conditions)?.Obstacle(conditions)
             ?? (command.ToggleAt(this) is { CanRun: false } ? new NoPageShown() : null);
     }
 
+    /// Whether asking for `command` here while it can't run tells the person
+    /// why, which what stands in front never does.
+    internal bool TellsObstacle(BrowserCommand command) =>
+        InFront.All(front => front.Obstacle(command) is null) && Conditions(command) is { } conditions && command.Missing(conditions)?.Tells == true;
+
+    /// Whether what `of` names is on in the window, or null where the platform
+    /// doesn't say.
+    internal bool? IsOn(CommandSwitch of) => Context.On?.Contains(of);
+
     /// What `call` would do here now, and how what shows it draws it.
     internal CommandReading Reading(CommandCall call) {
         var (face, obstacle) = (call.Command.FaceAt(this), Obstacle(call.Command));
-        return new(call, face?.IsOn, obstacle, ObstacleLasts: obstacle is EngineLacksCapability, face?.Title,
-            face is null || face.Symbol == call.Command.Symbol ? null : new SymbolMenuIcon(face.Symbol));
+        return new(call, face?.IsOn ?? (call.Command.Turns is { } turned ? IsOn(turned) : null), obstacle, ObstacleLasts: obstacle is EngineLacksCapability,
+            TellsObstacle: obstacle is not null && TellsObstacle(call.Command), face?.Title,
+            face is null || face.Symbol == call.Command.Symbol ? null : new SymbolMenuIcon(face.Symbol), face?.Runs);
     }
 
     /// What `command` reads to know whether it can run here, or null where no
     /// window is open for it. A page outside any window, such as a Quick
     /// Window's, still has the commands that act on it.
     private CommandConditions? Conditions(BrowserCommand command) =>
-        (windowFacts ?? (CommandPage is not null && command.ActsOnPage ? BarePage : null)) is { } window
+        (windowFacts ?? target?.Facts(IsPrivate) ?? (CommandPage is not null && command.ActsOnPage ? BarePage : null)) is { } window
             ? new(window, PageFacts, this) : null;
 
     /// A page alone, with no tab, split or folder about it.

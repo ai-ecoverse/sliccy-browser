@@ -2,10 +2,9 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// A row the menu bar offers beside Crest's commands, as the Mac's
-/// `BrowserMacApplicationAction` lists them: the application's own, under the
-/// application's and the Help menus, and translating the whole page, which
-/// no shortcut names. `All` is append-only, since a row travels as its index.
+/// A row the menu bar offers beside Crest's commands: the application's own,
+/// under the application's and the Help menus, and translating the whole
+/// page, which no shortcut names. `All` is append-only, since a row travels as its index.
 public sealed class AppMenuAction {
     #region Static Variables
 
@@ -98,6 +97,11 @@ public sealed class AppMenuAction {
         ? new MenuActionRow(Label.Plain(), new SymbolMenuIcon(Symbol), new AppMenuChoice(this), isReady && allows(subject),
             IsDestructive: false, Keys)
         : null;
+
+    /// What the row does now for `subject`, choosable only while `isReady`
+    /// holds too, or null when the menu bar does not hold it.
+    internal AppMenuReading? Reading(CommandMenuSubject subject, bool isReady) =>
+        offers(subject) ? new(this, isReady && allows(subject)) : null;
 
     /// Does what choosing the row asks, when the menu bar still holds it
     /// enabled. The shown page is read in the turn the row was chosen in.

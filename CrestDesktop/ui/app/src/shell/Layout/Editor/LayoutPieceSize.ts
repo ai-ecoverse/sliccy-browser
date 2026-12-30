@@ -59,6 +59,15 @@ export class LayoutPieceSize {
         };
     }
 
+    /** Whether `frame` is smaller than the piece goes, along its run where `runs` and across the side's columns where `crosses`. */
+    public isPastLeast(frame: LayoutFrame, runs: boolean, crosses: boolean): boolean {
+        const { grid, resizing } = this.stood;
+        const { gap, leastColumns, margin, pitch, span } = resizing;
+        const units = (this.length(frame) - margin + gap) / pitch;
+        const columns = (frame.width + grid.gap) / (grid.column + grid.gap);
+        return (runs && units < (span?.minimum ?? 1) - 0.5) || (crosses && columns < (leastColumns ?? 1) - 0.5);
+    }
+
     /** The columns nearest those `frame` stands over, the edge not dragged staying where it is. */
     public across(frame: LayoutFrame, leads: boolean): Pick<PieceSize, "breadth" | "lead"> {
         const { stood } = this;

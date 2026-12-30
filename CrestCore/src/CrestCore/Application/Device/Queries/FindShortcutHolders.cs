@@ -8,7 +8,7 @@ public sealed record FindShortcutHolders(KeyCombination Keys) : Query<ShortcutHo
     #region Actions - Answering
 
     internal override ShortcutHolders Answer(CrestApp app) =>
-        app.Device.ShortcutHolders(Keys, Engines.OfferedCommands(app.RegisteredEngines(), app.Device.Platform));
+        app.Device.ShortcutHolders(Keys, Engines.OfferedCommands(app.RegisteredEngines(), app.Device));
 
     #endregion
 }

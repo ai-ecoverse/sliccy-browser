@@ -16,6 +16,7 @@
 </script>
 
 <div class="site-permission-request" role="group" aria-label={waiting.title} data-prompt-id={waiting.promptId}>
+    <div class="spoken-status" role="alert" {@attach (element) => waiting.speak(element)}></div>
     <div class="site-permission-row">
         <div class="site-permission-copy">
             <span class="symbol" aria-hidden="true">

@@ -1,0 +1,28 @@
+{
+  "entries": [
+    {
+      "id": "agents-run-crest-commands",
+      "category": "new",
+      "message": "Agents you allow can run Crest's own commands on a tab they use, such as pinning or duplicating it, and Crest asks you each time before one that clears or closes a lot.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "mac-app-menu-in-the-shared-core",
+      "category": "internal",
+      "message": "The Mac's application menu, Getting Started and Translate Page rows, and its Back, Forward, Reload and Copy Page Link buttons run through the core",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "keyboard-commands-act-on-the-peek",
+      "category": "fixed",
+      "message": "On iPhone and iPad, Close Tab's keys close an open Peek again, and the Back, Forward and Reload buttons, their keys and Find in Page act on the Peek instead of the page behind it.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

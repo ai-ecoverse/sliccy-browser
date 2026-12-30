@@ -15,8 +15,8 @@ final class BrowserDurableTabCloseTests: XCTestCase {
         let browser = BrowserStore.hostingPages(
             SessionState.Seed(spaces: [space]), showing: space.id, tabs: [space.id: shown.id])
         let chrome = BrowserChromeState()
-        let actions = BrowserCommandActions(
-            browser: browser, pages: BrowserPagePool(browser: browser), chrome: chrome, windows: nil)
+        let (actions, performer) = commands(in: browser, chrome: chrome)
+        defer { withExtendedLifetime(performer) {} }
         chrome.presentCommandPalette()
 
         actions.perform(.closeTabOrWindow)
@@ -32,12 +32,13 @@ final class BrowserDurableTabCloseTests: XCTestCase {
         XCTAssertTrue(closed.archive.contains(tabID: shown.id))
     }
 
-    /// Clear Other Tabs keeps the shown tab open and Clear All Tabs takes it too.
-    func testOnlyClearAllTabsTakesTheShownTab() throws {
+    /// Clear Other Tabs keeps the shown tab open and Clear All Tabs takes it too,
+    /// once its page agreed to close.
+    func testOnlyClearAllTabsTakesTheShownTab() async throws {
         let context = try makeContext(placement: .current)
         let browser = context.browser
-        let actions = BrowserCommandActions(
-            browser: browser, pages: BrowserPagePool(browser: browser), chrome: BrowserChromeState(), windows: nil)
+        let (actions, performer) = commands(in: browser, chrome: BrowserChromeState())
+        defer { withExtendedLifetime(performer) {} }
 
         actions.perform(.clearOtherTabs)
 
@@ -47,7 +48,19 @@ final class BrowserDurableTabCloseTests: XCTestCase {
 
         actions.perform(.clearAllTabs)
 
-        XCTAssertTrue(try XCTUnwrap(browser.shownSpace).archive.contains(tabID: context.tab.id))
+        try await waitUntil { browser.shownSpace?.archive.contains(tabID: context.tab.id) == true }
+    }
+
+    /// The window's commands, and what does what the core asks for them.
+    private func commands(
+        in browser: BrowserStore, chrome: BrowserChromeState
+    ) -> (BrowserCommandActions, BrowserMacActionPerformer) {
+        let pages = BrowserPagePool(browser: browser)
+        let performer = BrowserMacActionPerformer(
+            browser: browser, pages: pages, chrome: chrome, windows: nil,
+            spaceAccess: BrowserSpaceAccessController())
+        performer.follow()
+        return (BrowserCommandActions(browser: browser, pages: pages, chrome: chrome, windows: nil), performer)
     }
 
     private func makeContext(placement: TabPlacement) throws -> Context {

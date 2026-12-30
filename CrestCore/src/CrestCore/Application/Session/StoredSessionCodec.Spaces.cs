@@ -123,10 +123,11 @@ internal static partial class StoredSessionCodec {
     }
 
     /// `session` as the session file stores it: `Encode`'s session, naming the
-    /// synced fields it can hold.
-    internal static JsonObject EncodeStored(SessionState session) {
+    /// version of the synced fields it can hold, this build's unless an
+    /// earlier one saved it.
+    internal static JsonObject EncodeStored(SessionState session, int syncedFields = SyncedFieldsVersion) {
         var value = Encode(session);
-        value[Key.SyncedFieldsVersion] = SyncedFieldsVersion;
+        value[Key.SyncedFieldsVersion] = syncedFields;
         return value;
     }
 

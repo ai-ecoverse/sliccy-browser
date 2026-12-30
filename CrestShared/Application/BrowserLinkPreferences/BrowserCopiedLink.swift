@@ -38,3 +38,8 @@ extension CopyLinkUrls {
     /// The links the core prepared for a menu row, as the pasteboard takes them.
     var copiedLinks: [BrowserCopiedLink] { links.map { BrowserCopiedLink($0) } }
 }
+
+extension CopyLinkMarkdown {
+    /// The link the core prepared for a command, as the pasteboard takes it.
+    var copiedLink: BrowserCopiedLink { BrowserCopiedLink(link) }
+}

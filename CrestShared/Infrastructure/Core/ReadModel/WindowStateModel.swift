@@ -2,16 +2,24 @@ import Foundation
 import Observation
 
 /// What one open window shows, as the read model keeps it: each field of the
-/// core's `WindowState` observed on its own, and the tabs it shows as a set
-/// observed tab by tab, so a sidebar row reads only whether its own tab is
-/// shown and showing another tab redraws two rows and no list. Written by
-/// hand for those slots; `CoreReadModelTests` fails when `WindowState` gains
-/// a field this model does not carry. Each value is stored before it is
-/// announced; see `BrowserStoreFirstObservable`.
+/// core's `WindowState` observed on its own, and the tabs it shows observed
+/// as Space and tab pairs, so a sidebar row reads only whether its own tab is
+/// shown in its own Space and showing another tab redraws two rows and no
+/// list. Written by hand for those slots; `CoreReadModelTests` fails when
+/// `WindowState` gains a field this model does not carry. Each value is stored
+/// before it is announced; see `BrowserStoreFirstObservable`.
 @MainActor
 @Observable
 final class WindowStateModel: ObservedModel, Identifiable {
     // MARK: - Types
+
+    /// One tab in the Space whose slot of the window holds it. A pinned tab a
+    /// Sub-Space group shares can be remembered in several Spaces, so the tab
+    /// alone does not say which Space shows it.
+    private struct ShownTabKey: Hashable {
+        let spaceID: UUID
+        let tabID: UUID
+    }
 
     /// Each retained Space observes its own presentation, so changing a tab
     /// never invalidates the content trees of neighboring Spaces.
@@ -60,7 +68,7 @@ final class WindowStateModel: ObservedModel, Identifiable {
     }
     @ObservationIgnored private var shownSpaceIDStorage: UUID
     /// The tab the window shows in each Space it has shown. Reading it
-    /// observes every Space's; a row reads `shownTabIDs` instead.
+    /// observes every Space's; a row reads `showsTab(_:in:)` instead.
     private(set) var shownTabs: [ShownTab] {
         get { observed(\.shownTabsStorage, as: \.shownTabs) }
         set { publish(newValue, into: \.shownTabsStorage, as: \.shownTabs) }
@@ -79,10 +87,14 @@ final class WindowStateModel: ObservedModel, Identifiable {
     }
     @ObservationIgnored private var cardsStorage: [ShownCards]
     @ObservationIgnored private var spacePresentations: [UUID: SpacePresentation] = [:]
-    /// The tabs the window shows, one per Space it has shown, each observed
-    /// on its own. A tab lives in one Space, so a row of any Space's sidebar
-    /// is shown exactly when its tab is here.
+    /// The tabs the window shows in any Space, one per Space it has shown,
+    /// each observed on its own. A sidebar row reads `showsTab(_:in:)`
+    /// instead because a shared pin can be remembered in several Spaces.
     let shownTabIDs: ObservedSet<UUID>
+    /// The Space in which the window shows each tab, observed pair by pair.
+    /// Shared pinned tabs can appear in several Spaces' sidebars, so a row
+    /// reads its own pair rather than the tab alone.
+    private let shownTabKeys: ObservedSet<ShownTabKey>
     /// The commands the window cannot run now, each observed on its own, so a
     /// menu item redraws only when its own command changes.
     let unavailableCommands: ObservedSet<BrowserCommand>
@@ -126,6 +138,7 @@ final class WindowStateModel: ObservedModel, Identifiable {
         splitColumnSharesStorage = value.splitColumnShares
         cardsStorage = value.cards
         shownTabIDs = ObservedSet(Set(value.shownTabs.compactMap(\.tabID)))
+        shownTabKeys = ObservedSet(Set(value.shownTabs.compactMap(Self.shownTabKey)))
         unavailableCommands = ObservedSet(Set(value.unavailableCommands))
         showsSpaceManagerStorage = value.showsSpaceManager
         cameForTabStorage = value.cameForTab
@@ -148,11 +161,22 @@ final class WindowStateModel: ObservedModel, Identifiable {
         return cardsStorage.first { $0.spaceID == spaceID }?.canClearOthers ?? true
     }
 
+    /// Whether the window shows `tabID` in `spaceID`, observed by that tab
+    /// and Space pair, so showing another tab redraws only the rows it joins
+    /// or leaves.
+    func showsTab(_ tabID: UUID, in spaceID: UUID) -> Bool {
+        shownTabKeys.contains(ShownTabKey(spaceID: spaceID, tabID: tabID))
+    }
+
     /// The tab shown in one Space, observed independently of every other
     /// Space, split arrangement, and command availability.
     func shownTabID(in spaceID: UUID) -> UUID? {
         _ = presentation(in: spaceID).tabID
         return shownTabsStorage.first { $0.spaceID == spaceID }?.tabID
+    }
+
+    private static func shownTabKey(of shown: ShownTab) -> ShownTabKey? {
+        shown.tabID.map { ShownTabKey(spaceID: shown.spaceID, tabID: $0) }
     }
 
     private func presentation(in spaceID: UUID) -> SpacePresentation {
@@ -178,6 +202,7 @@ final class WindowStateModel: ObservedModel, Identifiable {
         splitColumnShares = value.splitColumnShares
         cards = value.cards
         shownTabIDs.replace(with: Set(value.shownTabs.compactMap(\.tabID)))
+        shownTabKeys.replace(with: Set(value.shownTabs.compactMap(Self.shownTabKey)))
         unavailableCommands.replace(with: Set(value.unavailableCommands))
         showsSpaceManager = value.showsSpaceManager
         pinnedRoom = value.pinnedRoom

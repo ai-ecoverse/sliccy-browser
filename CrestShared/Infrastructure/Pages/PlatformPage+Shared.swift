@@ -31,11 +31,6 @@ extension BrowserPlatformPage {
         BrowserPageLinkClipboard.copy(linkToCopy)
     }
 
-    @discardableResult
-    func copyPageLinkAsMarkdown() -> Bool {
-        BrowserPageLinkClipboard.copyMarkdown(linkToCopy)
-    }
-
     // MARK: - Actions - Zoom
 
     /// Zooms the page in a step, which its site keeps in the page's profile.

@@ -14,7 +14,8 @@ public sealed class PaletteRowKind {
 
     public static readonly PaletteRowKind OpenAddress = new(name: "openAddress", PaletteActivation.OpensAddress,
         symbol: "globe", action: null, label: "Website", isPrimary: true, forgetsFromHistory: false,
-        destination: (row, _) => PaletteDestination.Address(row.Address));
+        destination: (row, _) => PaletteDestination.Address(row.Address),
+        editableAddress: (row, _) => NonEmpty(row.Address));
     public static readonly PaletteRowKind Search = new(name: "search", PaletteActivation.Searches,
         symbol: "magnifyingglass", action: null, label: "Search", isPrimary: true, forgetsFromHistory: false,
         destination: (_, _) => null, subject: row => row.Provider?.Name ?? "");
@@ -23,13 +24,16 @@ public sealed class PaletteRowKind {
         destination: (_, _) => null);
     public static readonly PaletteRowKind Tab = new(name: "tab", PaletteActivation.SwitchesToTab,
         symbol: null, action: "Switch to Tab", label: "Open Tab", isPrimary: false, forgetsFromHistory: false,
-        destination: (row, tabs) => PaletteDestination.Address(row.TabId is { } tab ? tabs(tab) : null));
+        destination: (row, tabs) => PaletteDestination.Address(row.TabId is { } tab ? tabs(tab) : null),
+        editableAddress: LiveTabAddress);
     public static readonly PaletteRowKind PinnedTab = new(name: "pinnedTab", PaletteActivation.SwitchesToTab,
         symbol: null, action: "Switch to Tab", label: "Pinned", isPrimary: false, forgetsFromHistory: false,
-        destination: (row, tabs) => PaletteDestination.Address(row.TabId is { } tab ? tabs(tab) : null));
+        destination: (row, tabs) => PaletteDestination.Address(row.TabId is { } tab ? tabs(tab) : null),
+        editableAddress: LiveTabAddress);
     public static readonly PaletteRowKind SavedTab = new(name: "savedTab", PaletteActivation.SwitchesToTab,
         symbol: null, action: "Switch to Tab", label: "Saved", isPrimary: false, forgetsFromHistory: false,
-        destination: (row, tabs) => PaletteDestination.Address(row.TabId is { } tab ? tabs(tab) : null));
+        destination: (row, tabs) => PaletteDestination.Address(row.TabId is { } tab ? tabs(tab) : null),
+        editableAddress: LiveTabAddress);
     public static readonly PaletteRowKind Folder = new(name: "folder", PaletteActivation.SwitchesToTab,
         symbol: FolderState.DefaultSymbol, action: "Open First Tab", label: "Folder", isPrimary: false, forgetsFromHistory: false,
         destination: (row, _) => row.SubjectId is { } folder
@@ -40,14 +44,15 @@ public sealed class PaletteRowKind {
             ? PaletteDestination.Named(PaletteDestinationKind.Command, command.Name) : null);
     public static readonly PaletteRowKind History = new(name: "history", PaletteActivation.OpensAddress,
         symbol: "clock", action: "Open", label: "History", isPrimary: false, forgetsFromHistory: true,
-        destination: (row, _) => PaletteDestination.Address(row.Address));
+        destination: (row, _) => PaletteDestination.Address(row.Address),
+        editableAddress: (row, _) => NonEmpty(row.Address));
     public static readonly PaletteRowKind Space = new(name: "space", PaletteActivation.ShowsSpace,
         symbol: "square.stack", action: "Switch to Space", label: "Space", isPrimary: false, forgetsFromHistory: false,
         destination: (row, _) => row.SubjectId is { } space
             ? PaletteDestination.Named(PaletteDestinationKind.Space, space.ToString("D")) : null);
     public static readonly PaletteRowKind ArchivedTab = new(name: "archivedTab", PaletteActivation.ReopensArchivedTab,
         symbol: "archivebox", action: "Reopen", label: "Archived", isPrimary: false, forgetsFromHistory: false,
-        destination: (_, _) => null);
+        destination: (_, _) => null, editableAddress: ArchivedTabAddress);
     public static readonly PaletteRowKind SettingsPage = new(name: "settingsPage", PaletteActivation.OpensSettingsPage,
         symbol: "gearshape", action: "Open Settings", label: "Settings", isPrimary: false, forgetsFromHistory: false,
         destination: (row, _) => row.SettingsPage is { } page ? PaletteDestination.Named(PaletteDestinationKind.SettingsPage, page) : null);
@@ -56,7 +61,8 @@ public sealed class PaletteRowKind {
         destination: (_, _) => null);
     public static readonly PaletteRowKind PasteAndGo = new(name: "pasteAndGo", PaletteActivation.OpensAddress,
         symbol: "doc.on.clipboard", action: null, label: "Clipboard", isPrimary: true, forgetsFromHistory: false,
-        destination: (row, _) => PaletteDestination.Address(row.Address));
+        destination: (row, _) => PaletteDestination.Address(row.Address),
+        editableAddress: (row, _) => NonEmpty(row.Address));
     public static readonly PaletteRowKind Scope = new(name: "scope", PaletteActivation.EntersScope,
         symbol: "line.3.horizontal.decrease", action: "Search", label: "Scope", isPrimary: false, forgetsFromHistory: false,
         destination: (row, _) => row.Scope is { } scope ? PaletteDestination.Named(PaletteDestinationKind.Scope, scope.Name) : null);
@@ -101,6 +107,8 @@ public sealed class PaletteRowKind {
     /// search.
     private readonly Func<PaletteRow, Func<Guid, string?>, PaletteDestination?> destination;
 
+    private readonly Func<PaletteRow, SpaceState?, string?>? editableAddress;
+
     private readonly Func<PaletteRow, string>? subject;
 
     /// The kind's own symbol, or null for a tab's row, which wears its
@@ -114,6 +122,7 @@ public sealed class PaletteRowKind {
 
     private PaletteRowKind(string name, PaletteActivation activation, string? symbol, string? action, string label, bool isPrimary,
         bool forgetsFromHistory, Func<PaletteRow, Func<Guid, string?>, PaletteDestination?> destination,
+        Func<PaletteRow, SpaceState?, string?>? editableAddress = null,
         Func<PaletteRow, string>? subject = null) {
         Name = name;
         Activation = activation;
@@ -123,6 +132,7 @@ public sealed class PaletteRowKind {
         Label = label;
         IsPrimary = isPrimary;
         this.destination = destination;
+        this.editableAddress = editableAddress;
         this.subject = subject;
     }
 
@@ -149,6 +159,23 @@ public sealed class PaletteRowKind {
 
     /// Where `row`, of this kind, leads, reading a tab's address from `tabAddress`.
     internal PaletteDestination? Destination(PaletteRow row, Func<Guid, string?> tabAddress) => destination(row, tabAddress);
+
+    /// The full address this row fills into the palette field for editing, or
+    /// null for a row that has no page address.
+    internal string? EditableAddress(PaletteRow row, SpaceState? space) => editableAddress?.Invoke(row, space);
+
+    private static string? NonEmpty(string? address) => string.IsNullOrWhiteSpace(address) ? null : address;
+
+    private static string? TabEditableAddress(TabState? tab) =>
+        tab is null || tab.NativeContent is not null ? null : NonEmpty(tab.Url ?? tab.SavedAddress);
+
+    private static string? LiveTabAddress(PaletteRow row, SpaceState? space) =>
+        row.TabId is { } id && space is not null ? TabEditableAddress(space.Tabs.FirstOrDefault(tab => tab.Id == id)) : null;
+
+    private static string? ArchivedTabAddress(PaletteRow row, SpaceState? space) =>
+        row.SubjectId is { } id && space is not null
+            ? TabEditableAddress(space.ArchivedTabs.FirstOrDefault(archived => archived.Tab.Id == id)?.Tab)
+            : null;
 
     #endregion
 }

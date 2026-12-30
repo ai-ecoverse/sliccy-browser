@@ -40,6 +40,17 @@ public sealed record NoPageShown : Rejection {
     #endregion
 }
 
+/// The page fills the window's edges, which leaves its toolbars no room.
+public sealed record NoToolbarRoom : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "This window has no room for page toolbars.";
+
+    #endregion
+}
+
 /// The page shown belongs to no site, such as a file on this device.
 public sealed record NoSiteShown : Rejection {
     #region Variables
@@ -70,6 +81,28 @@ public sealed record UnavailableInQuickWindow : Rejection {
     /// What the person is told.
     [Localized]
     public string Message => "This doesn’t work in a Quick Window.";
+
+    #endregion
+}
+
+/// An extension's popup has the keyboard, which keeps its own keys.
+public sealed record UnavailableInExtensionPopup : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "Close the extension first.";
+
+    #endregion
+}
+
+/// The person's layout has no side for a sidebar to stand on.
+public sealed record NoSidebarInLayout : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "This layout has no sidebar.";
 
     #endregion
 }

@@ -144,11 +144,10 @@ final class WebKitEnginePage: EngineHostedPage {
     }
 
     /// Offers the core `popup`, the page WebKit made for this page's
-    /// document to load `request`, and answers the page the core adopted it
-    /// as, which its owner already hosts, or nil when the core refused it or
-    /// kept it in this page. The core decides where it shows; it runs on
-    /// WebKit, as its opener does.
-    func offer(_ popup: WebKitPopup, for request: URLRequest, foreground: Bool) -> WebKitEnginePage? {
+    /// document to load `request`, and answers the web view WebKit loads it in,
+    /// or nil when the core refused it or kept it in this page. The core
+    /// decides where it shows; it runs on WebKit, as its opener does.
+    func offer(_ popup: WebKitPopup, for request: URLRequest, foreground: Bool) -> WKWebView? {
         binding?.offer(popup, from: self, for: request, foreground: foreground)
     }
 

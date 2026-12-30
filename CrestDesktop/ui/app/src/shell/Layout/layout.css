@@ -312,9 +312,14 @@
 }
 
 .layout-piece .app-menu-button {
-    gap: 3px;
+    gap: 2px;
     padding: 0;
     justify-content: center;
+}
+
+/* The chevron's glyph stands inside its box, whose empty edge is left out of the button's even room. */
+:is(.layout-piece, .layout-face) .app-menu-chevron {
+    margin-inline-end: -1.5px;
 }
 
 /* The Space's tabs across a bar: the sidebar's list, its rows side by side. */
@@ -509,6 +514,110 @@
     box-shadow: var(--crest-elevation-panel);
 }
 
+/* One along the top stands in the window's own border, which grows for it. It
+   slides by a property the main thread animates, as the cut below does: a
+   slide on the compositor could be a frame ahead of the page's edge. */
+@property --bar-room {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+.main-chrome > .title-bar.hiding-bar {
+    --bar-room: var(--top-bar-room);
+    translate: 0 calc(var(--bar-room) - 100%);
+    box-shadow: none;
+    transition: --bar-room var(--top-bar-pace);
+}
+
+/* The border grows over the pages, which stay where they are, so what the
+   pointer is about to press never moves. Each card's top edge is cut lower as
+   the bar comes down, corners and all. */
+@property --top-cut {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content {
+    /* Ends on a whole pixel, where a page's edge stands beside a bar that always shows. */
+    --cut-room: calc(round(up, var(--top-bar-room) + var(--page-seam), 1px) - var(--page-top) - var(--page-seam));
+    /* How much of the pages all of the bar covers, out or not. */
+    --hiding-bar-cover: round(up, var(--hiding-bar-depth) - var(--page-top) - var(--page-seam), 1px);
+}
+
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-columns,
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-column > .page-card,
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-column > .page-card::before,
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-edge,
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content > .space-content-overlay,
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .peek-scrim {
+    /* Past every side, for the shadows, until there is something to cut. */
+    --uncut: min(0px, calc(var(--top-cut) * 1e5 - 100vh));
+    /* A page may end between two pixels, which the cut would draw half through, so it reaches the next. */
+    --past-edge: calc(var(--uncut) - 0.5px);
+    --top-cut: max(0px, calc(var(--cut-room) - var(--card-strip, 0px)));
+    transition:
+        --top-cut var(--top-bar-pace),
+        outline-color 100ms ease-in-out;
+}
+
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-columns,
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content > .space-content-overlay {
+    clip-path: inset(calc(var(--top-cut) + var(--uncut)) -100vw -100vh);
+}
+
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-column > .page-card {
+    clip-path: inset(
+        calc(var(--top-cut) + var(--uncut)) var(--past-edge) var(--past-edge) round
+            var(--page-inner-corner, var(--page-corner))
+    );
+}
+
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .peek-scrim {
+    clip-path: inset(calc(var(--top-cut) + var(--uncut)) var(--past-edge) var(--past-edge) round var(--page-corner));
+}
+
+.split-card-reorderable > .page-column,
+.page-edge.under-grip {
+    --card-strip: var(--crest-space-large);
+}
+
+/* The white behind a page stays a pixel in from the cut too. */
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-column > .page-card::before {
+    top: calc(var(--top-cut) + 1px);
+}
+
+/* A cut card's ring and shadow, which the cut takes from the card itself. */
+.space-content-page {
+    anchor-scope: all;
+}
+
+.page-column > .page-card {
+    anchor-name: inherit;
+}
+
+.page-edge {
+    display: none;
+    position: absolute;
+    inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+    border-radius: var(--page-inner-corner, var(--page-corner));
+    pointer-events: none;
+}
+
+.main-chrome:not(.page-fullscreen):has(> .title-bar.hiding-bar) > .space-content .page-edge {
+    display: block;
+    margin-top: var(--top-cut);
+    clip-path: inset(calc(-100vh - var(--uncut) * 4) -100vw -100vh);
+}
+
+/* What floats beside the page or at its edge makes room as well. */
+.main-chrome > :is(.sidebar-slot, .sidebar-card-shadow).floating,
+.main-chrome > .sidebar-edge-host > :is(.sidebar-resize-handle, .sidebar-resize-region).floating {
+    top: max(var(--sidebar-card-top), var(--top-bar-room));
+    transition: top var(--top-bar-pace);
+}
+
 .main-chrome > .hiding-bar[inert] {
     box-shadow: none;
     -webkit-app-region: initial;
@@ -573,6 +682,14 @@
     right: 0;
 }
 
+/* The page's first rows past the bar, where the bar still holds, take presses. */
+.main-chrome:has(> .title-bar.spares-margin):not(:has(> .hiding-bar.tracking-retreat:not(.title-bar))) {
+    --retreat-top: max(
+        0px,
+        calc(var(--top-bar-room) + var(--sidebar-retreat-margin) - var(--page-top) - var(--page-seam))
+    );
+}
+
 /* A page gets the pointer's moves in its own renderer, so the interface takes them until the pointer leaves the bar. */
 .main-chrome:has(> .hiding-bar.tracking-retreat)
     > .space-content:not(.moving)
@@ -581,7 +698,19 @@
     content: "";
     position: absolute;
     z-index: 2;
-    inset: 0;
+    inset: var(--retreat-top, 0px) 0 0;
+    -webkit-app-region: initial;
+}
+
+/* A Peek's page keeps them the same way. */
+.main-chrome:has(> .title-bar.tracking-retreat)
+    > .space-content
+    > .space-content-overlay:has(.peek-layer:not(.hidden) embed)::after {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset: var(--retreat-top, 0px) 0 0;
+    pointer-events: auto;
     -webkit-app-region: initial;
 }
 

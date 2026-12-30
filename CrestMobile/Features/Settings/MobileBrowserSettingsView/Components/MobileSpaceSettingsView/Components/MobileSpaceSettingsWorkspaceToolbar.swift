@@ -10,9 +10,7 @@ struct MobileSpaceSettingsWorkspaceToolbar: View {
     let browser: BrowserStore
     @Binding var selectedSpaceID: UUID?
     @Binding var section: BrowserSpaceEditorSection
-    let addSubSpace: (UUID) -> Void
-    let requestGroupChange: (BrowserSpaceGroupChange) -> Void
-    let requestDeletion: (BrowserSpaceDeletionRequest) -> Void
+    let follower: BrowserSpaceMenuFollower
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -104,19 +102,14 @@ struct MobileSpaceSettingsWorkspaceToolbar: View {
         .accessibilityIdentifier(BrowserMobileAccessibilityID.spaceSettingsSectionPicker)
     }
 
-    /// What can be done to the selected Space's group: a new Sub-Space,
-    /// joining or leaving a group, and deleting it.
+    /// Everything that can be done to the selected Space, as its row in the
+    /// list of a compact window offers it.
     private var spaceActions: some View {
         Menu {
             if let space = selectedSpaceID.flatMap({ browser.spaceModel($0) }) {
-                Group {
-                    BrowserSpaceGroupMenuItems(
-                        browser: browser, space: space, requestGroupChange: requestGroupChange,
-                        addSubSpace: addSubSpace)
-                    Divider()
-                    BrowserSpaceDeletionMenuItems(browser: browser, space: space, requestDeletion: requestDeletion)
+                BrowserSpaceSettingsMenuRows(space: space, follower: follower) {
+                    SpaceSettingsMenu(workspaceID: $0, windowID: $1, spaceID: $2)
                 }
-                .crestMenuActionLabelStyle()
             }
         } label: {
             Label("Space Actions", systemImage: "ellipsis")

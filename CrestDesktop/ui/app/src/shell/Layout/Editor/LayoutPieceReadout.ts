@@ -1,8 +1,9 @@
 import type { LayoutPiece, StandingPiece } from "@crest/contracts";
 
 import { LayoutEditorText } from "./LayoutEditorText";
+import { LayoutPieceUnits } from "./LayoutPieceUnits";
 
-/** How large the picked piece stands, as its size chip says it. */
+/** How large the picked piece stands, as its size chip says it (`BrowserLayoutEditorSizeChip`). */
 export class LayoutPieceReadout {
     // #region Variables
 
@@ -14,19 +15,18 @@ export class LayoutPieceReadout {
     // #region Constructors
 
     public constructor(piece: LayoutPiece, stood: StandingPiece) {
-        const { form, resizing } = stood;
+        const { form, lines, resizing } = stood;
         const { leastColumns, mostColumns, span } = resizing;
+        const { units } = new LayoutPieceUnits(stood);
         const crosses = !form.isAcross && leastColumns !== null && (mostColumns ?? 0) > leastColumns;
-        const length = form.isAcross ? stood.frame.width : stood.frame.height;
-        const units = Math.max(1, Math.round((length - resizing.margin + resizing.gap) / resizing.pitch));
-        const runs = span !== null && (span.maximum > span.minimum || span.grows);
-        const across = crosses ? LayoutEditorText.count(stood.columns, "column") : null;
+        const counts = span !== null && span.maximum > span.minimum && !(span.grows && piece.grows);
+        const byRows = form.isAcross && lines > 1 && counts;
+        const columns = byRows ? units : crosses ? stood.columns : null;
+        const down = byRows ? lines : units;
         const along = LayoutEditorText.count(units, form.isAcross ? "column" : "row");
-        const down = runs ? (piece.grows ? "Grows" : along) : null;
-        this.text =
-            across && down && !piece.grows
-                ? `${stood.columns} × ${units}`
-                : [across, down].filter(Boolean).join(" · ") || null;
+        const across = columns !== null ? LayoutEditorText.count(columns, "column") : null;
+        const both = counts && columns !== null ? `${columns} × ${down}` : null;
+        this.text = both ?? (counts ? along : across);
     }
 
     // #endregion

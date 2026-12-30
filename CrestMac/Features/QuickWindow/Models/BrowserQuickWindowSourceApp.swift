@@ -67,14 +67,23 @@ struct BrowserQuickWindowSourceApp {
         return (front, windowScreen ?? pointerScreen)
     }
 
-    /// Orders `windows`, Crest's own, listed front to back, behind the app's
-    /// window in front, in the order they have. Bringing Crest forward for the
-    /// app's link brings every Crest window over that window, and only the
-    /// Quick Window opens there.
+    /// Orders those of `windows`, Crest's own, listed front to back, that are
+    /// over the app's window in front behind it, in the order they have.
+    /// Bringing Crest forward for the app's link can bring a Crest window over
+    /// that window, and only the Quick Window opens there. A window already
+    /// behind it stays where it is: moving it would bring it over every other
+    /// app's windows, such as those on another display.
     func keepBehind(_ windows: [NSWindow]) {
-        guard let front = frontWindow(among: Self.windowsOnScreen()) else { return }
-        for window in windows.reversed() {
-            window.order(.below, relativeTo: front.number)
+        let listed = Self.windowsOnScreen()
+        guard let front = frontWindow(among: listed) else { return }
+        let over = Set(listed.prefix { $0.number != front.number }.map(\.number))
+        // Each goes below the one before it. While macOS is still bringing
+        // back the windows of a hidden Crest, several placed below the app's
+        // own window come out in reverse.
+        var above = front.number
+        for window in windows where over.contains(window.windowNumber) {
+            window.order(.below, relativeTo: above)
+            above = window.windowNumber
         }
     }
 

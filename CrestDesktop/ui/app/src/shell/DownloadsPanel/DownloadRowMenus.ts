@@ -7,6 +7,7 @@ import {
     DownloadRowMenu,
     type DownloadState,
     type SpaceState,
+    type UtilitySurface,
 } from "@crest/contracts";
 
 import type { Session } from "../../Session";
@@ -26,14 +27,23 @@ export class DownloadRowMenus {
     private readonly space: SpaceState;
     private readonly menus: CoreMenuPresenter;
 
+    /** The Library's list the rows stand in, whose section a menu can narrow, or null in the downloads corner. */
+    private readonly list: { readonly surface: UtilitySurface } | null;
+
     // #endregion
 
     // #region Constructors
 
-    public constructor(session: Session, space: SpaceState, menus: CoreMenuPresenter) {
+    public constructor(
+        session: Session,
+        space: SpaceState,
+        menus: CoreMenuPresenter,
+        list: { readonly surface: UtilitySurface } | null = null,
+    ) {
         this.session = session;
         this.space = space;
         this.menus = menus;
+        this.list = list;
     }
 
     // #endregion
@@ -45,7 +55,13 @@ export class DownloadRowMenus {
         const { workspaceId, windowId } = this.session;
         this.menus.openAt(
             event,
-            DownloadRowMenu({ workspaceId, windowId, spaceId: this.space.id, downloadId: download.id }),
+            DownloadRowMenu({
+                workspaceId,
+                windowId,
+                spaceId: this.space.id,
+                downloadId: download.id,
+                surface: this.list?.surface ?? null,
+            }),
         );
     }
 

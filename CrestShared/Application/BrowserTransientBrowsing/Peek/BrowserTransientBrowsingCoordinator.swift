@@ -8,13 +8,29 @@ final class BrowserTransientBrowsingCoordinator {
         let request: BrowserPeekRequest
         var phase: BrowserPeekPresentationPhase
         var motion: BrowserPeekMotionState?
+        /// The peeked site's icon, which may be known before the Peek is let
+        /// go and its tab shows it.
+        var icon: FaviconAssets.Image?
+        /// Whether the peeked page came to rest without an icon.
+        var lacksIcon = false
     }
 
     private var peeks: [PeekPresentation] {
         get { observed(\.peeksStorage, as: \.peeks) }
-        set { publish(newValue, into: \.peeksStorage, as: \.peeks) }
+        set {
+            publish(newValue, into: \.peeksStorage, as: \.peeks)
+            followPeeks()
+        }
     }
     @ObservationIgnored private var peeksStorage = [PeekPresentation]()
+    /// The Peek each tab shows on its icon: a committed one, or one whose icon
+    /// is still leaving. Observed separately from `peeks` so link-drag motion
+    /// updates do not redraw sidebar rows.
+    private var tabPeeks: [BrowserTabRuntimeAssignment: BrowserTabPeek] {
+        get { observed(\.tabPeeksStorage, as: \.tabPeeks) }
+        set { publish(newValue, into: \.tabPeeksStorage, as: \.tabPeeks) }
+    }
+    @ObservationIgnored private var tabPeeksStorage = [BrowserTabRuntimeAssignment: BrowserTabPeek]()
     var peekRequests: [BrowserPeekRequest] { peeks.map(\.request) }
     var peekRequest: BrowserPeekRequest? { peeks.last?.request }
     private(set) var quickWindowRequest: BrowserQuickWindowRequest?
@@ -91,6 +107,68 @@ final class BrowserTransientBrowsingCoordinator {
 
     func isPresentingPeek(_ request: BrowserPeekRequest) -> Bool {
         peeks.contains { $0.request == request }
+    }
+
+    // MARK: - Actions - Tab icons
+
+    /// The Peek the tab `assignment` names shows on its icon, or nil.
+    func tabPeek(for assignment: BrowserTabRuntimeAssignment) -> BrowserTabPeek? {
+        tabPeeks[assignment]
+    }
+
+    /// Shows `icon` as the site `request` peeks at, or that it has none.
+    func showIcon(_ icon: FaviconAssets.Image?, for request: BrowserPeekRequest) {
+        guard let index = peeksStorage.firstIndex(where: { $0.request.id == request.id }) else { return }
+        var peek = peeksStorage[index]
+        peek.icon = icon
+        peek.lacksIcon = icon == nil
+        peeks[index] = peek
+    }
+
+    /// Turns `request`'s icon back while its card is still on its way out, for
+    /// a shell that dismisses the Peek only once the card has gone.
+    func turnBackIcon(of request: BrowserPeekRequest) {
+        let tab = BrowserTabRuntimeAssignment(tabID: request.sourceTabID, in: request.assignment)
+        guard let peek = tabPeeksStorage[tab], peek.requestID == request.id, !peek.isClosing else { return }
+        turnBack(tab, of: peek.requestID)
+    }
+
+    /// Brings each tab's Peek up to date with the Peeks there are now: one let
+    /// go of sets off, and one closing or gone turns back.
+    private func followPeeks() {
+        let pace = BrowserPeekPace.tabIcon
+        var next = tabPeeksStorage
+        var open = Set<UUID>()
+        for peek in peeksStorage where peek.phase == .committed && peek.motion?.returnsToSource != true {
+            let tab = BrowserTabRuntimeAssignment(tabID: peek.request.sourceTabID, in: peek.request.assignment)
+            open.insert(peek.request.id)
+            if next[tab]?.requestID != peek.request.id {
+                next[tab] = BrowserTabPeek(requestID: peek.request.id, startedAt: peek.motion?.releasedAt ?? .now)
+            }
+            next[tab]?.icon = peek.icon
+            next[tab]?.lacksIcon = peek.lacksIcon
+        }
+        for (tab, peek) in next where !open.contains(peek.requestID) && !peek.isClosing {
+            next[tab]?.close(at: .now, pace: pace)
+            forgetTabPeek(peek.requestID, of: tab, after: pace.settlingDuration)
+        }
+        guard next != tabPeeksStorage else { return }
+        tabPeeks = next
+    }
+
+    private func turnBack(_ tab: BrowserTabRuntimeAssignment, of requestID: UUID) {
+        let pace = BrowserPeekPace.tabIcon
+        tabPeeks[tab]?.close(at: .now, pace: pace)
+        forgetTabPeek(requestID, of: tab, after: pace.settlingDuration)
+    }
+
+    /// Lets go of a Peek's icon once it has left.
+    private func forgetTabPeek(_ requestID: UUID, of tab: BrowserTabRuntimeAssignment, after delay: TimeInterval) {
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard self?.tabPeeksStorage[tab]?.requestID == requestID else { return }
+            self?.tabPeeks[tab] = nil
+        }
     }
 
     @discardableResult

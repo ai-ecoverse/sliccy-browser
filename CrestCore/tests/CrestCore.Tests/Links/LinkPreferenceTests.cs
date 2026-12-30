@@ -97,7 +97,7 @@ public sealed class LinkPreferenceTests {
         }
 
         // A release without the toggle writes the base table alone.
-        using (var olderStore = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite))
+        using (var olderStore = SqliteConnection.Open(directory.InLibrary(LibraryFile.Device), Sqlite.OpenReadWrite))
             olderStore.Execute("UPDATE device_link_route SET pattern = 'changed.example' WHERE pattern = 'old.example'");
 
         var (relaunched, _, _) = DeviceApp(directory);

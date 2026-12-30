@@ -20,6 +20,15 @@ struct BrowserAgentWindowOpening: Equatable, Sendable {
     let address: String?
 }
 
+/// An agent asking to run `command` on the tab named `tabTitle` of the Space
+/// named `spaceName`, as the person is asked.
+struct BrowserAgentCommandUse: Equatable, Sendable {
+    let agentName: String
+    let command: BrowserCommand
+    let tabTitle: String
+    let spaceName: String
+}
+
 /// How the person answered an agent's question: no, yes this once, or yes
 /// for as long as that connection lasts.
 struct BrowserAgentAnswer: Equatable, Sendable {
@@ -42,6 +51,7 @@ protocol BrowserAgentAsking: AnyObject {
         -> Bool
     func approveWindow(_ opening: BrowserAgentWindowOpening, dismissal: BrowserPromptDismissal?) async
         -> BrowserAgentAnswer
+    func approveCommand(_ use: BrowserAgentCommandUse, dismissal: BrowserPromptDismissal?) async -> Bool
 }
 
 extension BrowserDialogPresenter: BrowserAgentAsking {}

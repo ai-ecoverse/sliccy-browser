@@ -23,26 +23,10 @@ struct BrowserSitePermissionRecordRow: View {
             Spacer(minLength: CrestSpacing.small)
 
             Menu(record.decision.title) {
-                Group {
-                    if !record.permission.isAskedBySystem && record.permission != .automaticPictureInPicture {
-                        Button("Allow", systemImage: "checkmark.circle") {
-                            set(.grantPersistently)
-                        }
-                    }
-                    Button("Block", systemImage: "nosign") {
-                        set(.denyPersistently)
-                    }
-                    Divider()
-                    Button(
-                        record.permission == .automaticPictureInPicture
-                            ? LocalizedStringKey("Use App Settings") : LocalizedStringKey("Ask Again"),
-                        systemImage: "arrow.counterclockwise",
-                        role: .destructive
-                    ) {
-                        permissionCenter.reset(recordID: record.id)
-                    }
-                }
-                .crestMenuActionLabelStyle()
+                CoreMenuAnswerRows(
+                    core: permissionCenter.core,
+                    question: SitePermissionRecordMenu(spaceID: record.spaceID, recordID: record.id),
+                    choose: { permissionCenter.core.choose($0) })
             }
             .labelStyle(.titleAndIcon)
             #if os(macOS)
@@ -55,15 +39,5 @@ struct BrowserSitePermissionRecordRow: View {
             .accessibilityValue(Text(record.decision.title))
         }
         .frame(minHeight: CrestFormRowMetrics.minimumHeight)
-    }
-
-    private func set(_ decision: SitePermissionDecision) {
-        permissionCenter.setDecision(
-            decision,
-            for: record.permission,
-            origin: record.origin,
-            detail: record.detail,
-            in: record.spaceID
-        )
     }
 }

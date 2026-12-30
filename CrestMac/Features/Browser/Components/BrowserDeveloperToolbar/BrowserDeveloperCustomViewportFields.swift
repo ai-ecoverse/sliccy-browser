@@ -3,6 +3,8 @@ import SwiftUI
 struct BrowserDeveloperCustomViewportFields: View {
     @Binding var width: String
     @Binding var height: String
+    /// Whether what the fields say is a size a page can be shown at.
+    let isValid: Bool
     let apply: @MainActor () -> Void
 
     var body: some View {
@@ -21,7 +23,7 @@ struct BrowserDeveloperCustomViewportFields: View {
                 systemImage: "checkmark",
                 action: apply
             )
-            .disabled(BrowserDeveloperViewport.customSize(width: width, height: height) == nil)
+            .disabled(!isValid)
             .accessibilityIdentifier("developer-viewport-apply")
         }
         .textFieldStyle(.roundedBorder)

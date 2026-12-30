@@ -9,6 +9,7 @@ import {
     type LayoutCornerOwner,
     type LayoutCornerPlacement,
     LayoutEdge,
+    type LayoutPiece,
     SetLayoutBarRows,
     SetLayoutEdgeAutoHides,
     SetLayoutEdgeHidesWithSidebar,
@@ -123,6 +124,11 @@ export class LayoutSettingsModel {
         all: readonly LayoutCornerOwner[],
     ): readonly Choice<LayoutCornerOwner>[] {
         return all.map((value) => ({ value, label: LayoutEditorText.owner(value, placed.corner) }));
+    }
+
+    /** What `piece` is known by: a group by its buttons together, anything else by its kind. */
+    public symbol(piece: LayoutPiece): string {
+        return (piece.actions?.cells.length ?? 0) > 1 ? "square.grid.2x2" : piece.kind.symbol;
     }
 
     private question(): DescribeLayoutPiece | null {

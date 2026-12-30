@@ -52,7 +52,8 @@
 
         /// Nil for a launch that keeps nothing on disk.
         convenience init?(for launch: BrowserLaunchEnvironment) {
-            guard !launch.usesEphemeralProfileStorage, let session = try? BrowserStore.sessionDirectory(for: launch)
+            guard !launch.usesEphemeralProfileStorage,
+                let session = try? BrowserLaunchLibrary(launchEnvironment: launch).directory()
             else { return nil }
             self.init(directory: session.appendingPathComponent("SessionCookies", isDirectory: true)) {
                 launch.websiteDataStoreIdentifier(forProfileID: $0)

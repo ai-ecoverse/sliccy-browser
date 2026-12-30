@@ -12,8 +12,9 @@ public sealed record NewFolderTitles(string Folder, string Group);
 /// core names it in English without them. `SpaceId` names the Space it is
 /// asked in, for one other than the window shows; a Space that is gone is no
 /// Space, never another. `InFront` names what stands in front of the tab, in
-/// any order. `FromKeys` says a person pressed keys for it, rather than
-/// picking it in a menu or the palette.
+/// any order, and `On` what the window has turned on, or null where the
+/// platform doesn't say. `FromKeys` says a person pressed keys for it, rather
+/// than picking it in a menu or the palette.
 public sealed record CommandContext(
     Guid? WindowId,
     Guid? PageId,
@@ -23,7 +24,8 @@ public sealed record CommandContext(
     NewFolderTitles? FolderTitles = null,
     Guid? SpaceId = null,
     IReadOnlyList<CommandFront>? InFront = null,
-    bool FromKeys = false);
+    bool FromKeys = false,
+    IReadOnlyList<CommandSwitch>? On = null);
 
 /// Live page and chrome facts owned by the host window that the core does not
 /// store itself, used to judge availability and step page zoom when a command
@@ -39,14 +41,17 @@ public sealed record CommandPageFacts(
     bool CanCapture = false,
     bool CanOpenNextExtension = false,
     bool CanAddToHomeScreen = false,
-    bool CanHideToolbar = false);
+    bool CanHideToolbar = false,
+    bool LacksToolbarRoom = false);
 
 #endregion
 
 #region Changes
 
 /// The core asks a host window (or the application when `WindowId` is null) to
-/// perform `Action`.
-public sealed record PlatformActionRequested(Guid? WindowId, PlatformAction Action) : Change;
+/// perform `Action`. `PageId` names the page it was asked on outside any
+/// window the core knows, such as a Quick Window's, so the platform asks the
+/// window that shows it.
+public sealed record PlatformActionRequested(Guid? WindowId, PlatformAction Action, Guid? PageId = null) : Change;
 
 #endregion

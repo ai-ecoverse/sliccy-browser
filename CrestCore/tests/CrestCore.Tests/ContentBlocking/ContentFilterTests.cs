@@ -90,8 +90,8 @@ public sealed class ContentFilterTests {
 
     [Fact]
     public void ContentRulesKeepExceptionsApartFromTheRulesTheyUndo() {
-        var rules = ContentRulesFor(["||track.example^\nnews.example##.sponsored", "@@||track.example/ok^"]);
-        static string Action(string rule) => JsonNode.Parse(rule)!["action"]!["type"]!.GetValue<string>();
+        var rules = ContentRulesFor(["||track.example^\nnews.example##.sponsored"u8.ToArray(), "@@||track.example/ok^"u8.ToArray()]);
+        static string Action(ReadOnlyMemory<byte> rule) => JsonNode.Parse(rule.Span)!["action"]!["type"]!.GetValue<string>();
 
         Assert.Contains(rules.Rules, rule => Action(rule) == "block");
         Assert.Contains(rules.Rules, rule => Action(rule) == "css-display-none");

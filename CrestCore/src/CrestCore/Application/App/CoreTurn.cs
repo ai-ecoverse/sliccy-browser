@@ -21,7 +21,7 @@ internal sealed class CoreTurn(CrestApp app, ChangeFeed changes) {
     internal Pages Pages => app.Pages;
 
     /// The commands this device offers now, which its shortcuts are read over.
-    internal IReadOnlyList<BrowserCommand> Offered => Engines.OfferedCommands(app.RegisteredEngines(), app.Device.Platform);
+    internal IReadOnlyList<BrowserCommand> Offered => Engines.OfferedCommands(app.RegisteredEngines(), app.Device);
 
     /// Where the turn asks pages whether they may go.
     internal ClosePreparations Closing => app.ClosePreparations;

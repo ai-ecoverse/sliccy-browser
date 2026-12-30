@@ -13,7 +13,7 @@ struct MobileLayoutButtonGroup: View {
     let form: MobileLayoutPieceForm
     let context: MobileLayoutPieceContext
 
-    @Environment(\.mobileBrowserCommandContext) private var commands
+    @Environment(\.mobileCommands) private var commands
 
     // MARK: - Actions - Drawing
 

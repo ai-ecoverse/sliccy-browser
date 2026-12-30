@@ -14,7 +14,9 @@ public sealed record NavigationStarted(Guid PageId, string Url, bool SameDocumen
     /// another page opened stays on its opener's engine: moving it would cut
     /// it off from the page that opened it, as a sign-in window's redirects
     /// would. A navigation that replays the page's history stays on the
-    /// engine that holds it: going back or forward is not a new navigation. A
+    /// engine that holds it: going back or forward is not a new navigation. So
+    /// does a reload: a page a redirect left on another engine than its site's
+    /// keeps the sign-in made there, which the chosen engine doesn't have. A
     /// Start Page that keeps the page behind it takes the address its palette
     /// pick started loading there, and only that address, at the page's first
     /// start: a page that starts loading anything else first leaves the Start
@@ -27,8 +29,8 @@ public sealed record NavigationStarted(Guid PageId, string Url, bool SameDocumen
             if (picked && page.TabId is { } tabId)
                 pages.Edit(page, new StartPageAddressRecord(page.Id, page.SpaceId, pages.Clock.Now, tabId, Url), turn.Changes);
         }
-        if (!SameDocument && !page.OpenedByPage && !page.History.Replays(Url) && pages.Shown(page) is { } space && pages.Chosen(space, Url) is { } chosen
-            && !ReferenceEquals(chosen, page.Engine))
+        if (!SameDocument && !page.OpenedByPage && !page.History.Replays(Url) && !page.Shows(Url) && pages.Shown(page) is { } space
+            && pages.Chosen(space, Url) is { } chosen && !ReferenceEquals(chosen, page.Engine))
             pages.Rehost(page, chosen, Url, RehostReason.SiteChoice, turn);
     }
 

@@ -1,20 +1,18 @@
 import SwiftUI
 
 struct BrowserSidebarWidgetCard: View {
-    let instance: BrowserSidebarWidgetInstance
+    let card: SidebarWidgetCard
     /// Zero identifies the active card; rear-card content fades with depth.
     let depth: Int
     /// Rear cards use the active card's height.
     let fixedHeight: CGFloat?
-    let perform: (BrowserSidebarWidgetAction, BrowserSidebarWidgetID) -> Void
-    let activateMediaSession: (BrowserTabRuntimeAssignment) -> Void
-    let ownerFaviconData: (BrowserTabRuntimeAssignment) -> Data?
+    let source: BrowserSidebarWidgetSource
 
     @Environment(\.browserInteractionCapabilities) private var interaction
     @State private var isHovering = false
 
     var body: some View {
-        presentation
+        BrowserSidebarWidgetCardContent(card: card, source: source)
             .environment(
                 \.browserSidebarWidgetShowsCardControls,
                 depth == 0 && interaction.widgetMetrics.showsControls(isHovering: isHovering)
@@ -29,12 +27,6 @@ struct BrowserSidebarWidgetCard: View {
             .contentShape(BrowserSidebarWidgetDeckStyle.cardShape)
             .onHover { isHovering = $0 }
             .accessibilityElement(children: .contain)
-    }
-
-    private var presentation: some View {
-        BrowserSidebarWidgetCardContent(
-            instance: instance, perform: perform, activateMediaSession: activateMediaSession,
-            ownerFaviconData: ownerFaviconData)
     }
 }
 

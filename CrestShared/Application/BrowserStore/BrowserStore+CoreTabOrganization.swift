@@ -30,9 +30,17 @@ extension BrowserStore {
     @discardableResult
     func sendCopying(_ intent: some Intent, in spaceID: UUID) -> [TabCopied]? {
         guard let space = spaceModel(spaceID) else { return nil }
+        return try? commitCopying(intent, in: space)
+    }
+
+    /// Runs an intent as `sendCopying` does in `space`, and answers the copies
+    /// or throws the rule that refused it.
+    @discardableResult
+    func commitCopying(_ intent: some Intent, in space: SpaceModel) throws(Rejection) -> [TabCopied] {
         let sources = BrowserTabCopySources(space)
-        guard let sent = family.perform(intent, from: self) else { return nil }
-        let copies = sent.changes.compactMap(\.tabCopied).filter { $0.workspaceID == family.workspaceID }
+        let copies = try family.commit(intent, from: self).compactMap(\.tabCopied).filter {
+            $0.workspaceID == family.workspaceID
+        }
         prepareAcceptedCopies(copies, from: sources)
         return copies
     }

@@ -10,8 +10,7 @@
     final class BrowserSoftwareUpdateService {
         // MARK: - Variables
 
-        let model: BrowserSoftwareUpdateModel
-        let widgetSource: BrowserSoftwareUpdateWidgetSource
+        let model = BrowserSoftwareUpdateModel()
         let isEnabled = false
         let channel = BrowserSoftwareUpdateChannel.stable
 
@@ -20,11 +19,7 @@
         init(
             isEnabled: Bool, preferences: UserDefaults? = nil, defaultChannel: BrowserSoftwareUpdateChannel? = nil,
             feedURLOverride: URL? = nil
-        ) {
-            let widgetSource = BrowserSoftwareUpdateWidgetSource()
-            self.widgetSource = widgetSource
-            model = BrowserSoftwareUpdateModel(widgetSource: widgetSource)
-        }
+        ) {}
 
         // MARK: - Actions - Checking
 

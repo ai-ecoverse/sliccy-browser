@@ -56,6 +56,33 @@ public sealed class SitePermissionStoreTests {
     private static SitePermissionDecision Decided(CrestApp app, Guid space, SitePermission permission, SiteOrigin? origin = null,
         string? detail = null) => app.Query(new SiteDecision(space, origin ?? Conference, permission, detail)).Decision;
 
+    /// An engine is told exactly what the Space chose for each capability it
+    /// enforces, and to ask where the Space chose nothing.
+    [Fact]
+    public void AnEngineEnforcesWhatTheSpaceChose() {
+        using var directory = new StorageDirectory();
+        var (app, _, spaces) = DeviceApp(directory);
+        using var disposal = app;
+        var (first, second) = (SpaceId(spaces[0]!), SpaceId(spaces[1]!));
+        Dictionary<SitePermission, bool?> Enforced(Guid space) =>
+            app.Query(new EnforcedSitePermissions(space, Conference)).ToDictionary(entry => entry.Permission, entry => entry.Allowed);
+
+        app.Send(new DecideSitePermission(first, Conference, SitePermission.CameraAndMicrophone, null, SitePermissionDecision.GrantPersistently));
+        app.Send(new DecideSitePermission(first, Conference, SitePermission.Microphone, null, SitePermissionDecision.DenyPersistently));
+        app.Send(new DecideSitePermission(first, Conference, SitePermission.Notifications, null, SitePermissionDecision.GrantPersistently));
+
+        Assert.Equal(new Dictionary<SitePermission, bool?> {
+            [SitePermission.Camera] = true,
+            [SitePermission.Microphone] = false,
+            [SitePermission.Location] = null,
+            [SitePermission.Notifications] = true
+        }, Enforced(first));
+        Assert.All(Enforced(second).Values, Assert.Null);
+
+        app.Send(new DecideSitePermission(first, Conference, SitePermission.Notifications, null, SitePermissionDecision.Ask));
+        Assert.Null(Enforced(first)[SitePermission.Notifications]);
+    }
+
     [Fact]
     public void TheSitePermissionsAnInstalledReleaseKeptAreAdoptedOnceExactlyAsStored() {
         using var directory = new StorageDirectory();
@@ -106,7 +133,7 @@ public sealed class SitePermissionStoreTests {
         Assert.Equal(kept.Select(entry => new StoredPermissionRow(entry.Id.ToString().ToUpperInvariant(),
                 spacesByIndex[entry.Space].ToString().ToUpperInvariant(), "https", entry.Host, 443, entry.Permission, entry.Detail,
                 entry.Decision, BitConverter.DoubleToInt64Bits(double.Parse(entry.At, CultureInfo.InvariantCulture)))),
-            StoredPermissionRows(directory.File));
+            StoredPermissionRows(directory.InLibrary(LibraryFile.Device)));
 
         var (relaunched, _, _) = DeviceApp(directory);
         using var relaunchedDisposal = relaunched;
@@ -115,7 +142,7 @@ public sealed class SitePermissionStoreTests {
         relaunched.Send(new AdoptSitePermissions(Encoding.UTF8.GetBytes(
             "[" + LegacyPermission(Guid.NewGuid(), second, "late.example", "camera", "grantPersistently", "1") + "]")));
         Assert.Equal(SitePermissionDecision.Ask, Decided(relaunched, second, SitePermission.Camera, new("https", "late.example", 443)));
-        Assert.Equal(kept.Length, StoredPermissionRows(directory.File).Count);
+        Assert.Equal(kept.Length, StoredPermissionRows(directory.InLibrary(LibraryFile.Device)).Count);
     }
 
     [Fact]
@@ -168,7 +195,7 @@ public sealed class SitePermissionStoreTests {
 
         // Only the persistent session's persistent choices reached the store.
         Assert.Equal([(open.ToString().ToUpperInvariant(), "location")],
-            StoredPermissionRows(directory.File).Select(row => (row.Space, row.Permission)));
+            StoredPermissionRows(directory.InLibrary(LibraryFile.Device)).Select(row => (row.Space, row.Permission)));
         var (relaunched, _, _) = DeviceApp(directory);
         using var relaunchedDisposal = relaunched;
         Assert.Equal(SitePermissionDecision.DenyPersistently, Decided(relaunched, open, SitePermission.Location));

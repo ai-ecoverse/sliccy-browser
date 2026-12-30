@@ -7,26 +7,22 @@ import SwiftUI
 struct BrowserLayoutEditorWidgets: View {
     // MARK: - Static Variables
 
-    /// The card the editor draws while no widget has anything to show.
-    static let sample = BrowserSidebarWidgetInstance(
-        id: BrowserSidebarWidgetID(kindID: .nowPlaying, instanceID: "layout-editor-sample"),
-        orderingOrdinal: 0,
-        presentation: .nowPlaying(
-            BrowserMediaSessionSnapshot(
-                id: BrowserMediaSessionID(pageID: sampleTab.tabID, documentIdentifier: "layout-editor-sample"),
-                owner: sampleTab,
-                ownerTitle: String(localized: "Focus playlist"),
-                title: String(localized: "Deep Work, Side A"),
-                artist: String(localized: "Lo-fi Radio"),
-                album: nil,
-                artworkData: nil,
-                playbackState: .playing,
-                isAudible: true,
-                isMuted: false,
-                availableActions: [.pause, .previousTrack, .nextTrack],
-                orderingOrdinal: 0)),
-        availableActions: [.activateOwner, .dismissMediaSession, .toggleMute, .pause, .previousTrack, .nextTrack])
-    private static let sampleTab = BrowserTabRuntimeAssignment(tabID: UUID(), spaceID: UUID(), profileID: UUID())
+    /// The deck the editor draws while no widget has anything to show, as the
+    /// core lays out a page that plays.
+    static let sample =
+        (try? CrestCore.answer(
+            SidebarWidgets(
+                platform: .current, isPrivate: false, preferences: .default,
+                media: [
+                    SidebarWidgetMedia(
+                        pageID: UUID(), document: "layout-editor-sample", ordinal: 0,
+                        ownerTitle: String(localized: "Focus playlist"),
+                        title: String(localized: "Deep Work, Side A"), artist: String(localized: "Lo-fi Radio"),
+                        album: nil, playback: .playing, muted: false,
+                        actions: [.pause, .previousTrack, .nextTrack], dismissed: false)
+                ],
+                update: nil, previousInsertions: [], selectedID: nil, requestedID: nil)))
+        ?? SidebarWidgetDeck(cards: [], insertions: [], selectedID: nil)
     /// How much of the sample shows through.
     private static let sampleOpacity = 0.55
 
@@ -34,25 +30,28 @@ struct BrowserLayoutEditorWidgets: View {
 
     let tabs: BrowserSidebarWidgetTabs
 
-    @Environment(\.browserSidebarWidgetRuntime) private var runtime
+    @Environment(\.browserSidebarWidgets) private var widgets
 
-    private var live: [BrowserSidebarWidgetInstance] {
-        runtime?.instances(capabilities: BrowserSidebarWidgetTabs.capabilities) ?? []
+    /// What the window shows now, or nil while it shows nothing.
+    private var live: SidebarWidgetDeck? { widgets.map(\.deck).flatMap { $0.cards.isEmpty ? nil : $0 } }
+
+    private var source: BrowserSidebarWidgetSource {
+        var source = tabs.source(of: widgets)
+        source.acts = false
+        return source
     }
 
     // MARK: - Actions - Presentation
 
     var body: some View {
         let live = live
-        let shown = live.isEmpty ? [Self.sample] : live
-        let selected = live.isEmpty ? Self.sample.id : runtime?.carouselSelection ?? shown.first?.id
         let showsCards = BrowserDeviceAppearanceStore.shared.widgetLook.showsCards
-        if !showsCards, live.isEmpty {
+        if !showsCards, live == nil {
             // A field-tall face has no room for the note beside a sample, so
             // the field says it in place of one.
             emptyFace
         } else {
-            deck(shown: shown, selected: selected, showsCards: showsCards, isSample: live.isEmpty)
+            deck(live ?? Self.sample, showsCards: showsCards, isSample: live == nil)
         }
     }
 
@@ -74,21 +73,12 @@ struct BrowserLayoutEditorWidgets: View {
             .accessibilityLabel(Text(LayoutPieceKind.widgets.title))
     }
 
-    private func deck(
-        shown: [BrowserSidebarWidgetInstance], selected: BrowserSidebarWidgetID?, showsCards: Bool, isSample: Bool
-    ) -> some View {
+    private func deck(_ deck: SidebarWidgetDeck, showsCards: Bool, isSample: Bool) -> some View {
         Group {
             if showsCards {
-                BrowserSidebarWidgetDeck(
-                    instances: shown,
-                    selectedInstanceID: selected,
-                    perform: { _, _ in },
-                    activateMediaSession: { _ in },
-                    ownerFaviconData: tabs.faviconData,
-                    cycle: { _ in }
-                )
-            } else if let front = shown.first(where: { $0.id == selected }) ?? shown.first {
-                BrowserSidebarWidgetCompactFace(instance: front, perform: { _, _ in }, activateMediaSession: { _ in })
+                BrowserSidebarWidgetDeck(deck: deck, source: source, cycle: { _ in })
+            } else if let front = deck.cards.first(where: { $0.id == deck.selectedID }) {
+                BrowserSidebarWidgetCompactFace(card: front, source: source)
             }
         }
         .opacity(isSample ? Self.sampleOpacity : 1)

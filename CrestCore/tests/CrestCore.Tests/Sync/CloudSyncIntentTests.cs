@@ -38,7 +38,7 @@ public sealed class CloudSyncIntentTests {
         Assert.Contains(stored.Session.Current.Spaces.Single().Tabs, held => held.Id == tab);
         Assert.Contains(drained, change => change is TabsChanged changed && changed.Updated.Any(updated => updated.Id == tab));
         Assert.IsType<SyncJournalChanged>(drained[^1]);
-        var parts = StoredParts(directory.File);
+        var parts = StoredParts(directory);
         Assert.True(parts["core"].AsSpan().SequenceEqual(stored.Session.Checkpoint().Read("core")));
         Assert.True(parts["journal"].AsSpan().SequenceEqual(stored.Sync.Snapshot.Read()));
         Assert.Contains(JsonNode.Parse(parts["journal"])!["records"]!.AsArray(),
@@ -50,15 +50,15 @@ public sealed class CloudSyncIntentTests {
         using var directory = new StorageDirectory();
         var fixture = SavedSession();
         using var stored = StoredSyncing(directory, fixture.Document);
-        var (session, journal, parts) = (stored.Session.Current, stored.Sync.Snapshot, StoredParts(directory.File));
-        RefuseWrites(directory.File, "journal");
+        var (session, journal, parts) = (stored.Session.Current, stored.Sync.Snapshot, StoredParts(directory));
+        RefuseWrites(directory, "journal");
 
         var refused = Assert.Throws<Rejected>(() => stored.App.Send(new MergeSyncRecords([CloudTab(Guid.NewGuid(), fixture.Space, clock: 5)])));
 
         Assert.IsType<SaveFailed>(refused.Rejection);
         Assert.Same(session, stored.Session.Current);
         Assert.Same(journal, stored.Sync.Snapshot);
-        AssertSameParts(parts, StoredParts(directory.File));
+        AssertSameParts(parts, StoredParts(directory));
     }
 
     /// A merge computes holding nothing the host's intents wait for, so an
@@ -188,7 +188,7 @@ public sealed class CloudSyncIntentTests {
         using var stored = StoredSyncing(directory, fixture.Document);
         var tab = Guid.NewGuid();
         Task merging;
-        using (var holding = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite)) {
+        using (var holding = SqliteConnection.Open(directory.InLibrary(LibraryFile.Spaces), Sqlite.OpenReadWrite)) {
             // The file stays locked, so the merge waits to save once it published what it accepted, for as long as
             // storage's busy timeout.
             holding.Execute("BEGIN IMMEDIATE");
@@ -196,7 +196,7 @@ public sealed class CloudSyncIntentTests {
             Assert.True(HoldsSoon(() => stored.Session.Current.Spaces.Single().Tabs.Any(held => held.Id == tab)),
                 "The merge never published what it accepted.");
             stored.App.Send(new RenameTab(stored.Workspace, fixture.Space, fixture.Tab, "Renamed"));
-            RefuseWrites(holding, "core");
+            RefuseWrites(holding, SessionRows);
             holding.Execute("COMMIT");
         }
 
@@ -204,7 +204,7 @@ public sealed class CloudSyncIntentTests {
         var tabs = stored.Session.Current.Spaces.Single().Tabs;
         Assert.Contains(tabs, held => held.Id == tab);
         Assert.Equal("Renamed", tabs.Single(held => held.Id == fixture.Tab).CustomTitle);
-        AcceptWrites(directory.File);
+        AcceptWrites(directory, LibraryFile.Spaces);
         stored.Sync.Flush();
         Assert.True(Recorded(JsonNode.Parse(stored.Sync.Snapshot.Read())!, tab), "No stage recorded what the merge brought.");
     }
@@ -218,7 +218,7 @@ public sealed class CloudSyncIntentTests {
         using var stored = StoredSyncing(directory, fixture.Document);
         var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
         Task merging, following;
-        using (var holding = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite)) {
+        using (var holding = SqliteConnection.Open(directory.InLibrary(LibraryFile.Spaces), Sqlite.OpenReadWrite)) {
             // The file stays locked, so the first merge waits to save once it published what it accepted, for as long
             // as storage's busy timeout.
             holding.Execute("BEGIN IMMEDIATE");
@@ -236,7 +236,7 @@ public sealed class CloudSyncIntentTests {
         var tabs = stored.Session.Current.Spaces.Single().Tabs;
         Assert.Contains(tabs, held => held.Id == first);
         Assert.Contains(tabs, held => held.Id == second);
-        var parts = StoredParts(directory.File);
+        var parts = StoredParts(directory);
         Assert.True(parts["core"].AsSpan().SequenceEqual(stored.Session.Checkpoint().Read("core")));
         Assert.True(parts["journal"].AsSpan().SequenceEqual(stored.Sync.Snapshot.Read()));
         var journal = JsonNode.Parse(parts["journal"])!;
@@ -257,21 +257,21 @@ public sealed class CloudSyncIntentTests {
         bool PublishesDeletion(IReadOnlyList<Change> changes) => changes.OfType<WorkspaceChanged>()
             .Any(changed => changed.WorkspaceId == stored.Workspace && changed.SpaceDeletions.Any(deletion => deletion.SpaceId == Fixed(200)));
         Task merging;
-        using (var holding = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite)) {
+        using (var holding = SqliteConnection.Open(directory.InLibrary(LibraryFile.Spaces), Sqlite.OpenReadWrite)) {
             // The file stays locked, so the merge publishes the deletion, then waits to save. The feed keeps what it
             // published even once its save gives up on the locked file and takes the deletion back.
             holding.Execute("BEGIN IMMEDIATE");
             merging = Deleting();
             _ = DrainUntil(stored.App, PublishesDeletion);
             Assert.False(borrower.IsReleased, "The borrower closed before the merge was saved.");
-            RefuseWrites(holding, "core");
+            RefuseWrites(holding, SessionRows);
             holding.Execute("COMMIT");
         }
 
         Assert.IsType<SaveFailed>((await Assert.ThrowsAsync<Rejected>(() => merging)).Rejection);
         Assert.False(Deleted());
         Assert.False(borrower.IsReleased, "A merge that was taken back closed the borrower.");
-        AcceptWrites(directory.File);
+        AcceptWrites(directory, LibraryFile.Spaces);
         await Deleting();
         Assert.True(borrower.IsReleased, "The borrower stayed open once the deletion was saved.");
     }
@@ -292,35 +292,37 @@ public sealed class CloudSyncIntentTests {
             return record with { Body = Bytes(body) };
         }
         var cases = new Dictionary<string, (SyncRecord Record, SyncRecordsSkipped Receipt)> {
-            ["a body that is no JSON"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Body = "not json"u8.ToArray() }, new(1, 0)),
-            ["a body that is no object"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Body = "[1,2]"u8.ToArray() }, new(1, 0)),
-            ["a payload of another kind"] = (With(CloudTab(Guid.NewGuid(), fixture.Space, 5), body => body["type"] = "folder"), new(1, 0)),
+            ["a body that is no JSON"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Body = "not json"u8.ToArray() }, new(1, 0, [])),
+            ["a body that is no object"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Body = "[1,2]"u8.ToArray() }, new(1, 0, [])),
+            ["a payload of another kind"] = (With(CloudTab(Guid.NewGuid(), fixture.Space, 5), body => body["type"] = "folder"), new(1, 0, [])),
             ["a payload naming another tab"] = (With(CloudTab(Guid.NewGuid(), fixture.Space, 5),
-                body => body["value"]!["id"] = SwiftId(Guid.NewGuid())), new(1, 0)),
+                body => body["value"]!["id"] = SwiftId(Guid.NewGuid())), new(1, 0, [])),
             ["a payload with no identity"] = (With(CloudTab(Guid.NewGuid(), fixture.Space, 5),
-                body => body["value"]!.AsObject().Remove("id")), new(1, 0)),
-            ["a Space record naming another Space"] = (CloudSpace(Guid.NewGuid(), Guid.NewGuid(), 5) with { SpaceId = Guid.NewGuid() }, new(1, 0)),
-            ["an empty identity"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Id = Guid.Empty }, new(1, 0)),
-            ["a tombstone for no known reason"] = (Tombstone(SyncRecordKind.Tab, Guid.NewGuid(), fixture.Space, 5, reason: "forgotten"), new(1, 0)),
-            ["a tombstone deleted at no date"] = (Tombstone(SyncRecordKind.Tab, Guid.NewGuid(), fixture.Space, 5, deletedAt: "soon"), new(1, 0)),
+                body => body["value"]!.AsObject().Remove("id")), new(1, 0, [])),
+            ["a Space record naming another Space"] = (CloudSpace(Guid.NewGuid(), Guid.NewGuid(), 5) with { SpaceId = Guid.NewGuid() }, new(1, 0, [])),
+            ["an empty identity"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Id = Guid.Empty }, new(1, 0, [])),
+            ["a tombstone for no known reason"] = (Tombstone(SyncRecordKind.Tab, Guid.NewGuid(), fixture.Space, 5, reason: "forgotten"), new(1, 0, [])),
+            ["a tombstone deleted at no date"] = (Tombstone(SyncRecordKind.Tab, Guid.NewGuid(), fixture.Space, 5, deletedAt: "soon"), new(1, 0, [])),
             ["a placement no build knows"] = (With(CloudTab(Guid.NewGuid(), fixture.Space, 5), body => body["value"]!["placement"] = "sideways"),
-                new(1, 0)),
+                new(1, 0, [])),
             ["an order token no client reads"] = (With(CloudTab(Guid.NewGuid(), fixture.Space, 5), body => body["value"]!["orderToken"] = "zz"),
-                new(1, 0)),
-            ["a schema before the first"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Schema = 0 }, new(1, 0)),
-            ["a schema a newer build wrote"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Schema = 4 }, new(0, 1)),
+                new(1, 0, [])),
+            ["a schema before the first"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Schema = 0 }, new(1, 0, [])),
+            ["a schema a newer build wrote"] = (CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Schema = 4 }, new(0, 1, [])),
         };
         foreach (var (name, (record, receipt)) in cases) {
-            var (session, journal, parts) = (stored.Session.Current, stored.Sync.Snapshot, StoredParts(directory.File));
+            var (session, journal, parts) = (stored.Session.Current, stored.Sync.Snapshot, StoredParts(directory));
 
             var answer = stored.App.Send(new MergeSyncRecords([record]));
             var refused = Assert.Throws<Rejected>(() => stored.App.Send(new MergeCloudSnapshot([record, CloudTab(Guid.NewGuid(), fixture.Space, 5)])));
 
-            Assert.Equal([receipt], answer);
+            var skipped = Assert.IsType<SyncRecordsSkipped>(Assert.Single(answer));
+            Assert.Equal((receipt.Unreadable, receipt.FromNewerBuild), (skipped.Unreadable, skipped.FromNewerBuild));
+            Assert.Equal([new SyncRecordReference(record.Kind, record.Id)], skipped.Records);
             Assert.True(Same(Invalid(SyncRecordFlaw.UnreadablePayload), refused.Rejection), $"{name}: {refused.Rejection}");
             Assert.Same(session, stored.Session.Current);
             Assert.Same(journal, stored.Sync.Snapshot);
-            AssertSameParts(parts, StoredParts(directory.File));
+            AssertSameParts(parts, StoredParts(directory));
         }
     }
 
@@ -334,10 +336,10 @@ public sealed class CloudSyncIntentTests {
         using var stored = StoredSyncing(directory, fixture.Document);
         var (first, last) = (Guid.NewGuid(), Guid.NewGuid());
 
-        var answer = stored.App.Send(new MergeSyncRecords([CloudTab(first, fixture.Space, 5),
-            CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Body = "not json"u8.ToArray() }, CloudTab(last, fixture.Space, 5)]));
+        var unreadable = CloudTab(Guid.NewGuid(), fixture.Space, 5) with { Body = "not json"u8.ToArray() };
+        var answer = stored.App.Send(new MergeSyncRecords([CloudTab(first, fixture.Space, 5), unreadable, CloudTab(last, fixture.Space, 5)]));
 
-        Assert.Equal([new SyncRecordsSkipped(1, 0)], answer);
+        Assert.Equal([new SyncRecordReference(SyncRecordKind.Tab, unreadable.Id)], Assert.IsType<SyncRecordsSkipped>(Assert.Single(answer)).Records);
         Assert.Contains(stored.Session.Current.Spaces.Single().Tabs, tab => tab.Id == first);
         Assert.Contains(stored.Session.Current.Spaces.Single().Tabs, tab => tab.Id == last);
     }
@@ -409,14 +411,14 @@ public sealed class CloudSyncIntentTests {
                 new SyncStagingRefused(SyncStagingFailure.ClockExhausted)),
         };
         foreach (var (name, (records, expected)) in cases) {
-            var (session, journal, parts) = (stored.Session.Current, stored.Sync.Snapshot, StoredParts(directory.File));
+            var (session, journal, parts) = (stored.Session.Current, stored.Sync.Snapshot, StoredParts(directory));
 
             var refused = Record.Exception(() => stored.App.Send(new MergeSyncRecords(records)));
 
             Assert.True(refused is Rejected rejected && Same(expected, rejected.Rejection), $"{name}: {refused}");
             Assert.Same(session, stored.Session.Current);
             Assert.Same(journal, stored.Sync.Snapshot);
-            AssertSameParts(parts, StoredParts(directory.File));
+            AssertSameParts(parts, StoredParts(directory));
         }
     }
 

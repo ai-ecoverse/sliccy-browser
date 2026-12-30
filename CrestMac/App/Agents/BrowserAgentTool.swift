@@ -36,6 +36,8 @@ struct BrowserAgentTool {
     static let openBlankWindow = Self(.openBlankWindow, BrowserMacAgents.openBlankWindow)
     static let openQuickWindow = Self(.openQuickWindow, BrowserMacAgents.openQuickWindow)
     static let openPrivateWindow = Self(.openPrivateWindow, BrowserMacAgents.openPrivateWindow)
+    static let listCommands = Self(.listCommands, BrowserMacAgents.listCommands)
+    static let runCommand = Self(.runCommand, BrowserMacAgents.runCommand)
     static let listPageTools = Self(.listPageTools, BrowserMacAgents.listPageTools)
     static let callPageTool = Self(.callPageTool, BrowserMacAgents.callPageTool)
 
@@ -43,7 +45,8 @@ struct BrowserAgentTool {
         identify, listSpaces, listTabs, openTab, navigate, showTab, closeTab, takeSnapshot, screenshot, click, hover,
         fill, typeText, pressKey, scroll, waitFor, listConsoleMessages, listNetworkRequests, getNetworkRequest,
         evaluateScript, readPageText, handleDialog, openPrivateWindow, searchHistory, deleteHistory,
-        listSearchProviders, openWindow, openBlankWindow, openQuickWindow, listPageTools, callPageTool,
+        listSearchProviders, openWindow, openBlankWindow, openQuickWindow, listCommands, runCommand, listPageTools,
+        callPageTool,
     ]
 
     // MARK: - Variables

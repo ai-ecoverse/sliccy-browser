@@ -56,19 +56,12 @@ struct MobileSidebarSelectionGlideLayer: View {
         let space = context.space
         glide.forgetHolds(beyond: space.tabs.models.count) { space.shownTab($0) != nil }
         guard let animation = CrestMotion.selectionGlide.unlessReducingMotion(reduceMotion), moves,
-            let previous, let current, !showsElsewhere(previous), !showsElsewhere(current),
-            let source = stop(leaving: previous), let destination = stop(reaching: current)
+            let previous, let current, let source = stop(leaving: previous), let destination = stop(reaching: current)
         else { return glide.land() }
         glide.move(
             from: source, to: destination,
             destinationDrawsItself: context.capabilities.usesNativeNavigationTransition && !destination.pose.isPinned,
             animation: animation)
-    }
-
-    /// Whether the window shows the tab in another Space too, as the Spaces
-    /// of a group share their pins, so its tile keeps its selection.
-    private func showsElsewhere(_ tabID: UUID) -> Bool {
-        context.window.shownTabs.contains { $0.tabID == tabID && $0.spaceID != context.space.id }
     }
 
     /// Where a glide leaves the tab it goes from, or nil where the sidebar has

@@ -6,16 +6,18 @@
 //! the caller passes are borrowed for the call; buffers the library returns
 //! are released with `crest_content_filter_buffer_free`.
 
+use std::borrow::Cow;
+use std::collections::HashSet;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, RwLock};
 
 use adblock::Engine;
-use adblock::content_blocking::{CbRule, CbType};
+use adblock::content_blocking::{CbRule, CbRuleEquivalent, CbType, ignore_previous_fp_documents};
 use adblock::filters::network::NetworkFilterMaskHelper;
-use adblock::lists::{FilterSet, ParseOptions, ParsedLine, parse_filter};
+use adblock::lists::{FilterSet, ParseOptions, ParsedLine, RuleTypes, parse_filter};
 use adblock::request::Request;
 use adblock::resources::{PermissionMask, Resource};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 // MARK: - Interface
 
@@ -90,7 +92,7 @@ impl Filter {
     /// trusted scriptlets require. With `resources`, scriptlets and redirects
     /// can use them, so a filter that blocks to serve a replacement stays in;
     /// without, it is left out and the request is allowed.
-    fn build(lists: &[String], trusted: usize, resources: Option<Vec<Resource>>) -> Filter {
+    fn build(lists: &[impl AsRef<str>], trusted: usize, resources: Option<Vec<Resource>>) -> Filter {
         let mut set = FilterSet::new(false);
         for (index, list) in lists.iter().enumerate() {
             let options = ParseOptions {
@@ -98,8 +100,8 @@ impl Filter {
                 ..ParseOptions::default()
             };
             match resources {
-                Some(_) => set.add_filter_list(list.clone(), options),
-                None => set.add_filter_list(admitted(list), options),
+                Some(_) => set.add_filter_list(list.as_ref().to_owned(), options),
+                None => set.add_filter_list(admitted(list.as_ref()), options),
             };
         }
         let mut engine = Engine::new_with_filter_set(set);
@@ -156,27 +158,103 @@ struct SelectorQuery {
     exceptions: Vec<String>,
 }
 
-/// Lists converted to WebKit content rules: the rules that block or hide, and
-/// the `ignore-previous-rules` exceptions that must follow every one of them
-/// in the same compiled list.
-#[derive(Serialize)]
+/// Lists converted to WebKit content rules, as the JSON the library answers:
+/// `rules`, the rules that block or hide, and `exceptions`, the
+/// `ignore-previous-rules` entries that must follow every one of them in the
+/// same compiled list. Each filter is written out as it converts and then
+/// dropped, since a phone has no room for a big set of lists parsed whole.
 struct ContentRules {
-    rules: Vec<CbRule>,
-    exceptions: Vec<CbRule>,
+    rules: Vec<u8>,
+    exceptions: Vec<u8>,
 }
 
 impl ContentRules {
-    fn convert(lists: &[String]) -> Result<ContentRules, i32> {
-        let mut set = FilterSet::new(true);
-        for list in lists {
-            set.add_filter_list(admitted(list), ParseOptions::default());
+    /// The rules in the order `FilterSet::into_content_blocking` gives them:
+    /// what blocks, what hides, then the exceptions.
+    fn convert(lists: &[Cow<str>]) -> Result<Vec<u8>, i32> {
+        let cancelled = cancelled_filters(lists);
+        let mut converted = ContentRules {
+            rules: br#"{"rules":["#.to_vec(),
+            exceptions: Vec::new(),
+        };
+        for line in admitted_lines(lists) {
+            if let Ok(ParsedLine::Network(filter)) = parse_filter(line, true, options(RuleTypes::NetworkOnly))
+                && !filter.is_badfilter()
+                && !cancelled.contains(&filter.get_id())
+            {
+                converted.add(ParsedLine::Network(filter))?;
+            }
         }
-        let (converted, _) = set.into_content_blocking().map_err(|_| FAILED)?;
-        let (exceptions, rules) = converted
-            .into_iter()
-            .partition(|rule| matches!(rule.action.typ, CbType::IgnorePreviousRules));
-        Ok(ContentRules { rules, exceptions })
+        let has_network_rules = converted.rules.last() != Some(&b'[') || !converted.exceptions.is_empty();
+        for line in admitted_lines(lists) {
+            if let Ok(filter) = parse_filter(line, true, options(RuleTypes::CosmeticOnly)) {
+                converted.add(filter)?;
+            }
+        }
+        if has_network_rules {
+            append(&mut converted.exceptions, &ignore_previous_fp_documents())?;
+        }
+        let ContentRules { mut rules, exceptions } = converted;
+        let between = br#"],"exceptions":["#;
+        let end = b"]}";
+        rules
+            .try_reserve_exact(between.len() + exceptions.len() + end.len())
+            .map_err(|_| FAILED)?;
+        rules.extend_from_slice(between);
+        rules.extend_from_slice(&exceptions);
+        rules.extend_from_slice(end);
+        Ok(rules)
     }
+
+    /// Writes what `filter` converts to; one WebKit has no rule for is left out.
+    fn add(&mut self, filter: ParsedLine) -> Result<(), i32> {
+        let Ok(equivalent) = CbRuleEquivalent::try_from(filter) else {
+            return Ok(());
+        };
+        for rule in equivalent {
+            let excepts = matches!(rule.action.typ, CbType::IgnorePreviousRules);
+            append(if excepts { &mut self.exceptions } else { &mut self.rules }, &rule)?;
+        }
+        Ok(())
+    }
+}
+
+/// Appends `rule` to the JSON array elements in `json`, the one buffer that
+/// grows with the lists: without room for it the conversion fails, where an
+/// ordinary allocation would end the app.
+fn append(json: &mut Vec<u8>, rule: &CbRule) -> Result<(), i32> {
+    let rule = serde_json::to_vec(rule).map_err(|_| FAILED)?;
+    json.try_reserve(rule.len() + 1).map_err(|_| FAILED)?;
+    if json.last().is_some_and(|&last| last != b'[') {
+        json.push(b',');
+    }
+    json.extend_from_slice(&rule);
+    Ok(())
+}
+
+fn options(rule_types: RuleTypes) -> ParseOptions {
+    ParseOptions {
+        rule_types,
+        ..ParseOptions::default()
+    }
+}
+
+/// The filters any list's `$badfilter` cancels in all of them.
+fn cancelled_filters(lists: &[Cow<str>]) -> HashSet<u64> {
+    admitted_lines(lists)
+        .filter(|line| line.contains("badfilter"))
+        .filter_map(|line| match parse_filter(line, true, options(RuleTypes::NetworkOnly)) {
+            Ok(ParsedLine::Network(filter)) if filter.is_badfilter() => Some(filter.get_id()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn admitted_lines<'a>(lists: &'a [Cow<str>]) -> impl Iterator<Item = &'a str> {
+    lists
+        .iter()
+        .flat_map(|list| list.lines())
+        .filter(|line| !blocks_for_redirect(line))
 }
 
 /// A list without the filters that block in order to serve a replacement
@@ -256,7 +334,7 @@ fn text(text: &Text) -> Result<&str, i32> {
 }
 
 /// Each list's text; a list that is not valid UTF-8 keeps what it can.
-fn lists(lists: *const Text, count: usize) -> Result<Vec<String>, i32> {
+fn lists<'a>(lists: *const Text, count: usize) -> Result<Vec<Cow<'a, str>>, i32> {
     if count == 0 {
         return Ok(Vec::new());
     }
@@ -267,7 +345,7 @@ fn lists(lists: *const Text, count: usize) -> Result<Vec<String>, i32> {
     let lists = unsafe { std::slice::from_raw_parts(lists, count) };
     lists
         .iter()
-        .map(|list| Ok(String::from_utf8_lossy(bytes(list)?).into_owned()))
+        .map(|list| Ok(String::from_utf8_lossy(bytes(list)?)))
         .collect()
 }
 
@@ -532,8 +610,7 @@ pub unsafe extern "C" fn crest_content_filter_content_rules(lists: *const Text, 
             if out.is_null() {
                 return Err(INVALID_ARGUMENT);
             }
-            let rules = ContentRules::convert(&self::lists(lists, count)?)?;
-            hand_over(serde_json::to_vec(&rules).map_err(|_| FAILED)?, out);
+            hand_over(ContentRules::convert(&self::lists(lists, count)?)?, out);
             Ok(())
         })())
     })
@@ -708,6 +785,10 @@ pub unsafe extern "C" fn crest_content_filter_slot_destroy(slot: *mut Slot) {
 
 #[cfg(test)]
 mod tests {
+    use std::alloc::{GlobalAlloc, Layout, System};
+    use std::cell::Cell;
+    use std::fmt::Write;
+
     use super::*;
 
     fn request(url: &'static str, source: &'static str, kind: u8) -> RequestInfo {
@@ -815,21 +896,93 @@ mod tests {
         );
     }
 
+    /// The rules the engine's own conversion gives for the same lists, which
+    /// holds every filter and every rule at once.
+    fn converted_whole(lists: &[&str]) -> serde_json::Value {
+        let mut set = FilterSet::new(true);
+        for list in lists {
+            set.add_filter_list(admitted(list), ParseOptions::default());
+        }
+        let (converted, _) = set.into_content_blocking().unwrap();
+        let (exceptions, rules): (Vec<_>, Vec<_>) = converted
+            .into_iter()
+            .partition(|rule| matches!(rule.action.typ, CbType::IgnorePreviousRules));
+        serde_json::json!({ "rules": rules, "exceptions": exceptions })
+    }
+
     #[test]
-    fn content_rules_keep_exceptions_apart() {
-        let rules = ContentRules::convert(&["||track.example^\n@@||track.example/ok^".to_owned()]).unwrap();
-        assert!(!rules.rules.is_empty());
-        assert!(
-            rules
-                .exceptions
-                .iter()
-                .all(|rule| matches!(rule.action.typ, CbType::IgnorePreviousRules))
-        );
-        assert!(
-            rules
-                .rules
-                .iter()
-                .all(|rule| !matches!(rule.action.typ, CbType::IgnorePreviousRules))
-        );
+    fn content_rules_convert_one_filter_at_a_time_to_what_the_engine_gives_for_all() {
+        let ads = "||ads.example^\n@@||ads.example/ok^\nnews.example##.sponsored\n||tags.example^$script,redirect=noopjs\n\
+                   ||pixel.example^$image\n##.ad-box\n/ad[0-9]+/\nnews.example##+js(set, a, 1)\n||both.example^$document,script";
+        let fixes = "||pixel.example^$image,badfilter\n@@||ads.example/ok^$badfilter\n@@||cdn.example^$domain=news.example\n\
+                     blog.example#@#.ad-box\n||last.example^$third-party";
+        for lists in [
+            &[ads, fixes][..],
+            &[fixes, ads],
+            &["news.example##.sponsored"],
+            &["! nothing"],
+            &[],
+        ] {
+            let texts: Vec<Cow<str>> = lists.iter().map(|&list| list.into()).collect();
+            let rules: serde_json::Value = serde_json::from_slice(&ContentRules::convert(&texts).unwrap()).unwrap();
+            assert_eq!(rules, converted_whole(lists));
+        }
+    }
+
+    /// Counts what the current test's thread holds, and the most it held.
+    struct Counting;
+
+    thread_local! {
+        static HELD: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
+    }
+
+    fn count(taken: usize, freed: usize) {
+        // A thread that is ending no longer counts.
+        let _ = HELD.try_with(|held| {
+            let (now, most) = held.get();
+            let now = (now + taken).saturating_sub(freed);
+            held.set((now, most.max(now)));
+        });
+    }
+
+    // SAFETY: every call goes to the system allocator unchanged.
+    unsafe impl GlobalAlloc for Counting {
+        unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+            count(layout.size(), 0);
+            unsafe { System.alloc(layout) }
+        }
+
+        unsafe fn dealloc(&self, memory: *mut u8, layout: Layout) {
+            count(0, layout.size());
+            unsafe { System.dealloc(memory, layout) }
+        }
+
+        unsafe fn realloc(&self, memory: *mut u8, layout: Layout, size: usize) -> *mut u8 {
+            count(size, layout.size());
+            unsafe { System.realloc(memory, layout, size) }
+        }
+    }
+
+    #[global_allocator]
+    static ALLOCATOR: Counting = Counting;
+
+    /// The engine's own conversion holds several times what it answers, which
+    /// ended the app on phones.
+    #[test]
+    fn content_rules_take_little_more_memory_than_their_text() {
+        let mut list = String::new();
+        for index in 0..20_000 {
+            writeln!(
+                list,
+                "||host{index}.example^$third-party\nsite{index}.example##.box{index}"
+            )
+            .unwrap();
+        }
+        let lists = [Cow::from(list)];
+        let held = HELD.get().0;
+        HELD.set((held, held));
+        let rules = ContentRules::convert(&lists).unwrap();
+        let most = HELD.get().1 - held;
+        assert!(most < 3 * rules.len(), "held {most} bytes for {} of rules", rules.len());
     }
 }

@@ -3,7 +3,6 @@
     import type { ShellTransport } from "@crest/core-client";
 
     import WindowControls from "../WindowControls.svelte";
-    import BarGround from "./BarGround.svelte";
     import EdgeReach from "./EdgeReach.svelte";
     import type { EdgeReveal } from "./EdgeReveal.svelte";
     import LayoutBarContent from "./LayoutBarContent.svelte";
@@ -16,7 +15,7 @@
      * buttons clear of the page and leads with what the sidebar put away lends
      * it. It moves the window and ends in the window's buttons, flush with the
      * corner as every Windows window's are. One that hides takes the buttons
-     * with it, and slides in over the page.
+     * with it, and comes down as the window's border grows over the page.
      */
     let { shell, pieces, reveal }: { shell: ShellTransport | null; pieces: LayoutPieces; reveal: EdgeReveal } =
         $props();
@@ -27,21 +26,23 @@
 <EdgeReach edge={LayoutEdge.top} {reveal} />
 <div
     bind:this={reveal.element}
-    class={["title-bar", reveal.hides && "hiding-bar", reveal.tracksRetreat && "tracking-retreat"]}
+    class={[
+        "title-bar",
+        reveal.hides && "hiding-bar",
+        reveal.tracksRetreat && "tracking-retreat",
+        reveal.sparesMargin && "spares-margin",
+    ]}
     role="toolbar"
     tabindex="-1"
     aria-label={LayoutEdge.top.title}
     style:left="{layout.titleBarStart}px"
     style:right="{layout.titleBarEnd}px"
     style:height="{layout.titleBarDepth}px"
-    style:translate={reveal.hides ? reveal.translate : null}
-    style:transition={reveal.hides ? reveal.transition : null}
     inert={reveal.isConcealed}
     onfocusin={() => reveal.focusMoved()}
     onfocusout={() => reveal.focusMoved()}
     onkeydown={(event) => reveal.keyDown(event)}
 >
-    {#if reveal.hides}<BarGround {pieces} />{/if}
     {#if layout.top}
         <div class="layout-bar" style:margin-inline-end="{layout.titleBarClearance}px">
             <LayoutBarContent bar={layout.top} {pieces} />

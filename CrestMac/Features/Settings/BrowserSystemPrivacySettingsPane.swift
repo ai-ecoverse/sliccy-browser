@@ -31,6 +31,26 @@ struct BrowserSettingsOpenSpaceAction {
     }
 }
 
+extension BrowserSpaceMenuFollower {
+    // MARK: - Initializers
+
+    /// What a menu leaves to a page that opens a Space's settings as
+    /// `openSpace` does.
+    init(
+        browser: BrowserStore, spaceAccess: BrowserSpaceAccessController, openSpace: BrowserSettingsOpenSpaceAction,
+        requestGroupChange: @escaping (BrowserSpaceGroupChange) -> Void,
+        requestDeletion: @escaping (BrowserSpaceDeletionRequest) -> Void,
+        showArtworkCredits: @escaping () -> Void = {}
+    ) {
+        self.init(
+            browser: browser, spaceAccess: spaceAccess, rename: { openSpace($0, intent: .rename) },
+            editAppearance: { openSpace($0, tab: .appearance) },
+            showAddedSubSpace: { openSpace($0, tab: .appearance, intent: .newSpace) },
+            requestGroupChange: requestGroupChange, requestDeletion: requestDeletion,
+            showArtworkCredits: showArtworkCredits)
+    }
+}
+
 private struct BrowserSettingsOpenSpaceKey: EnvironmentKey {
     static let defaultValue: BrowserSettingsOpenSpaceAction? = nil
 }

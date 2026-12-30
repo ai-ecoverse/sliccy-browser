@@ -48,7 +48,7 @@ public sealed class AddedFieldSyncTests {
         app.SettleSync();
         app.Send(new MergeSyncRecords([.. Pending(peer.Journal).Select(Cloud)]));
 
-        var stored = StoredSessionCodec.DecodeSession(StoredCore(StoredParts(directory.File))).Spaces.Single();
+        var stored = StoredSessionCodec.DecodeSession(StoredCore(StoredParts(directory))).Spaces.Single();
         var restored = Assert.Single(stored.Folders);
         Assert.Equal((folder, "Reading list", true, true), (restored.Id, restored.Title, restored.IsCollapsed, restored.MadeByTidy));
         Assert.Equal([first, second], stored.Tabs.Where(tab => tab.FolderId == folder).Select(tab => tab.Id));

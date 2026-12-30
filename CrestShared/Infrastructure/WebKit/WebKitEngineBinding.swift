@@ -235,8 +235,11 @@ final class WebKitEngineBinding: EngineBinding {
     // MARK: - Actions - Offered pages
 
     /// Offers the core `popup`, the page WebKit made for `opener`'s document
-    /// to load `request`, as `PageOffered` from its opener, and answers the
-    /// page the core adopted it as, or nil when the core refused it. The core
+    /// to load `request`, as `PageOffered` from its opener, and answers the web
+    /// view WebKit loads it in: the page's the core adopted it as, or nil when
+    /// the core refused it. A window with no address from a Quick Window or
+    /// Peek, which gets no page, may still be about to download a file, so it
+    /// waits for that out of sight (see `WebKitDownloadWindow`). The core
     /// decides where the page shows, and it runs on WebKit, its opener's
     /// engine; one the core keeps in the opener instead, as a Quick Window or
     /// Peek keeps what it opens, loads `request` there. A window asked for
@@ -249,7 +252,7 @@ final class WebKitEngineBinding: EngineBinding {
     /// navigations, before WebKit starts the first one.
     func offer(
         _ popup: WebKitPopup, from opener: WebKitEnginePage, for request: URLRequest, foreground: Bool
-    ) -> WebKitEnginePage? {
+    ) -> WKWebView? {
         guard let engines else { return nil }
         let offerID = UUID()
         let source = engines.core.state.pages[opener.id]
@@ -269,13 +272,38 @@ final class WebKitEngineBinding: EngineBinding {
                 offerID: offerID, profileID: opener.profileID, sourcePageID: opener.id, windowID: nil, spaceID: window,
                 url: url, foreground: foreground, placesAsNewTab: false))
         guard let page = adoptedOffers.removeValue(forKey: offerID) else {
+            if url == "about:blank", window == nil, let source, source.tabID == nil, let space, !space.isLocked {
+                return downloads.openWindow(
+                    popup, from: opener,
+                    showsPage: { [weak self, weak opener] request in
+                        guard let self, let opener else { return }
+                        offerAddress(of: popup, from: opener, for: request)
+                    })
+            }
             DiagnosticLog.popups.notice(
                 "The core gave the window page \(opener.id) asked for no page of its own "
                     + "(window: \(popup.wantsWindow))")
             return nil
         }
         engines.core.drain()
-        return page
+        return page.webView
+    }
+
+    /// Offers the core the address `popup`, a window it gave `opener` no page
+    /// for, went on to, which the core has `opener` load itself, as it does for
+    /// a window that opens on its address. One the person kept as a tab since
+    /// keeps the page it shows.
+    private func offerAddress(of popup: WebKitPopup, from opener: WebKitEnginePage, for request: URLRequest) {
+        guard let source = engines?.core.state.pages[opener.id], source.tabID == nil, let url = request.url else {
+            return
+        }
+        let offerID = UUID()
+        offers[offerID] = Offer(popup: popup, space: nil, sourcePageID: opener.id, request: request)
+        defer { offers[offerID] = nil }
+        report(
+            PageOffered(
+                offerID: offerID, profileID: opener.profileID, sourcePageID: opener.id, windowID: nil, spaceID: nil,
+                url: url.absoluteString, foreground: true, placesAsNewTab: false))
     }
 
     // MARK: - Actions - Pages

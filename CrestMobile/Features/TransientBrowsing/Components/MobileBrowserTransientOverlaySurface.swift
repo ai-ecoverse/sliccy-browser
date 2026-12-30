@@ -9,7 +9,7 @@ struct MobileBrowserTransientOverlaySurface: View {
         BrowserTransientOverlayContent(
             requestID: model.request.id,
             space: model.spaceModel,
-            spaces: model.availableSpaceModels,
+            browser: model.browser,
             spaceAccess: spaceAccess,
             // The overlay is the whole screen here, so a Space disappearing
             // under it leaves nothing to explain the loss against.

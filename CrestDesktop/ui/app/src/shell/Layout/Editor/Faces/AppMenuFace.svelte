@@ -7,7 +7,7 @@
     let { form }: LayoutFaceProps = $props();
 </script>
 
-<span class="layout-face-line">
+<span class="layout-face-line app-menu">
     <CrestMark size={18} />
-    {#if !form.isRail}<SymbolIcon name="chevron.down" size={11} strokeWidth={2.25} />{/if}
+    {#if !form.isRail}<SymbolIcon name="chevron.down" size={9} strokeWidth={2.25} class="app-menu-chevron" />{/if}
 </span>

@@ -7,9 +7,8 @@ import SwiftUI
 struct BrowserSidebarWidgetCompactFace: View {
     // MARK: - Variables
 
-    let instance: BrowserSidebarWidgetInstance
-    let perform: (BrowserSidebarWidgetAction, BrowserSidebarWidgetID) -> Void
-    let activateMediaSession: (BrowserTabRuntimeAssignment) -> Void
+    let card: SidebarWidgetCard
+    let source: BrowserSidebarWidgetSource
     /// Switches the deck to its full cards, or nil where the deck has one
     /// look.
     var showFull: (() -> Void)?
@@ -48,19 +47,19 @@ struct BrowserSidebarWidgetCompactFace: View {
         .onHover { isHovering = $0 }
         .animation(CrestMotion.press.unlessReducingMotion(reduceMotion), value: isHovering)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(verbatim: instance.presentation.title))
+        .accessibilityLabel(Text(card.kind.title))
     }
 
     /// The artwork and the title, which show the playing tab. They take a
     /// press anywhere from the face's leading edge to its controls.
     private var identity: some View {
         Button {
-            if case .nowPlaying(let session) = instance.presentation { activateMediaSession(session.owner) }
+            source.perform(.showTab, on: card)
         } label: {
             HStack(spacing: metrics.artworkSpacing) {
                 artwork
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(verbatim: title)
+                    Text(verbatim: card.title)
                         .font(metrics.titleFont)
                         .lineLimit(1)
                     if let detail {
@@ -77,33 +76,21 @@ struct BrowserSidebarWidgetCompactFace: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(identityLabel)
+        .accessibilityLabel(Text(verbatim: identityLabel))
         .accessibilityValue(Text(verbatim: detail ?? ""))
-        .help(Text(verbatim: title))
+        .help(Text(verbatim: card.title))
     }
 
     /// The widget's controls: the player's, while they show, and an update's
     /// next step always; then the chevron to the card.
     @ViewBuilder private var controls: some View {
-        switch instance.presentation {
-        case .nowPlaying(let session):
+        if let media = card.media {
             if showsControls {
-                transport(session)
+                transport(media)
                     .transition(.opacity)
             }
-        case .softwareUpdate:
-            if let step = updateStep, let button = step.cardButton {
-                Button {
-                    perform(step, instance.id)
-                } label: {
-                    Text(button.title)
-                }
-                .buttonStyle(.crestPrimary)
-                .controlSize(.small)
-                .fixedSize()
-                .accessibilityLabel(Text(button.accessibilityLabel ?? button.title))
-                .help(Text(button.accessibilityLabel ?? button.title))
-            }
+        } else if let step = card.update?.mainAction {
+            BrowserSidebarWidgetStepButton(card: card, step: step, source: source)
         }
         if showsControls, let showFull {
             Button(action: showFull) {
@@ -120,65 +107,40 @@ struct BrowserSidebarWidgetCompactFace: View {
     /// Play or pause, with back and forward either side where the face has
     /// room for them, each where the page offers it, from left to right
     /// whichever way the interface reads.
-    private func transport(_ session: BrowserMediaSessionSnapshot) -> some View {
-        let isPlaying = session.playbackState == .playing && instance.availableActions.contains(.pause)
-        let toggle: BrowserSidebarWidgetAction = isPlaying ? .pause : .play
-        return HStack(spacing: 0) {
-            if metrics.offersTrackSteps { control(.previousTrack, symbol: "backward.fill", title: "Previous") }
-            control(toggle, symbol: isPlaying ? "pause.fill" : "play.fill", title: isPlaying ? "Pause" : "Play")
-            if metrics.offersTrackSteps { control(.nextTrack, symbol: "forward.fill", title: "Next") }
+    private func transport(_ media: NowPlayingWidgetCard) -> some View {
+        HStack(spacing: 0) {
+            ForEach(media.transport.filter { $0.isProminent || metrics.offersTrackSteps }, id: \.transportPlace) {
+                action in
+                Button {
+                    source.perform(action, on: card)
+                } label: {
+                    Image(systemName: action.symbol)
+                        .font(metrics.controlFont)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .buttonStyle(CrestChromeButtonStyle(controlSize: metrics.controlSize))
+                .accessibilityLabel(Text(action.accessibilityLabel))
+                .help(Text(action.help))
+            }
         }
         .environment(\.layoutDirection, .leftToRight)
     }
 
-    @ViewBuilder
-    private func control(
-        _ action: BrowserSidebarWidgetAction, symbol: String, title: LocalizedStringResource
-    ) -> some View {
-        if instance.availableActions.contains(action) {
-            Button {
-                perform(action, instance.id)
-            } label: {
-                Image(systemName: symbol)
-                    .font(metrics.controlFont)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .buttonStyle(CrestChromeButtonStyle(controlSize: metrics.controlSize))
-            .accessibilityLabel(Text(title))
-            .help(Text(title))
-        }
-    }
-
     // MARK: - Actions - Reading
 
-    private var title: String {
-        instance.faceTitle
-    }
-
     /// The playing tab's title, or nothing for an update.
-    private var detail: String? {
-        guard case .nowPlaying(let session) = instance.presentation else { return nil }
-        return session.ownerDisplayTitle
-    }
+    private var detail: String? { card.media?.ownerTitle }
 
     /// What the artwork and the title say to VoiceOver: for something
     /// playing, where a press goes. The tab's own title follows as the value.
-    private var identityLabel: Text {
-        guard case .nowPlaying(let session) = instance.presentation else { return Text(verbatim: title) }
-        return Text("Show tab playing \(session.displayTitle)")
-    }
-
-    private var updateStep: BrowserSidebarWidgetAction? {
-        instance.updateStep
-    }
+    private var identityLabel: String { card.media?.mediaLabel ?? card.title }
 
     /// The playing tab's artwork or the placeholder its card shows, or
     /// Crest's icon for an update.
     @ViewBuilder private var artwork: some View {
         let size = metrics.artworkSize
-        switch instance.presentation {
-        case .nowPlaying(let session):
-            if let data = session.artworkData, let image = BrowserSidebarWidgetArtwork.image(from: data) {
+        if card.media != nil {
+            if let image = source.artwork(of: card) {
                 image
                     .resizable()
                     .interpolation(.high)
@@ -189,20 +151,17 @@ struct BrowserSidebarWidgetCompactFace: View {
             } else {
                 BrowserSidebarWidgetArtworkPlaceholder(size: size)
             }
-        case .softwareUpdate:
-            if let applicationIcon {
-                applicationIcon
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: size, height: size)
-                    .accessibilityHidden(true)
-            } else {
-                CrestIconTile(
-                    systemImage: instance.presentation.symbol, color: CrestBrandTheme.accent, size: size,
-                    symbolSize: size * 0.45
-                )
+        } else if let applicationIcon {
+            applicationIcon
+                .resizable()
+                .scaledToFit()
+                .frame(width: size, height: size)
                 .accessibilityHidden(true)
-            }
+        } else {
+            CrestIconTile(
+                systemImage: card.kind.symbol, color: CrestBrandTheme.accent, size: size, symbolSize: size * 0.45
+            )
+            .accessibilityHidden(true)
         }
     }
 }

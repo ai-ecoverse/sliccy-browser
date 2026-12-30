@@ -21,7 +21,6 @@ internal sealed class NativeSessionReplacement : IDisposable {
     /// The clear of a Space's open tabs the command made, which the session
     /// remembers once the state commits.
     internal NativeSessionAuthority.ClearMark? Clear { get; }
-    internal NativeSessionCheckpoint Checkpoint { get; }
     internal NativeSyncTransaction? SyncTransaction { get; private set; }
 
     #endregion
@@ -29,9 +28,9 @@ internal sealed class NativeSessionReplacement : IDisposable {
     #region Constructors
 
     internal NativeSessionReplacement(NativeSessionAuthority owner, SessionState session,
-        ulong revision, NativeSessionCheckpoint checkpoint, Guid? transientCompletion = null,
+        ulong revision, Guid? transientCompletion = null,
         WindowFollowUp? followUp = null, SessionTabEvents? events = null, NativeSessionAuthority.ClearMark? clear = null) {
-        this.owner = owner; Session = session; Revision = revision; Checkpoint = checkpoint;
+        this.owner = owner; Session = session; Revision = revision;
         TransientCompletion = transientCompletion;
         FollowUp = followUp;
         Events = events ?? SessionTabEvents.None;

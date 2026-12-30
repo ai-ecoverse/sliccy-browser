@@ -32,7 +32,7 @@
     bind:this={model.button}
     bind:clientWidth={model.width}
     type="button"
-    class={["space-selector", model.showsName && "named", model.anchor && "open"]}
+    class={["space-selector", model.showsName && "named layout-material", model.anchor && "open"]}
     aria-label={title}
     {...{ "aria-description": shown.name }}
     aria-haspopup="dialog"
@@ -103,7 +103,7 @@
         height: var(--crest-layout-address-field-height);
         gap: var(--crest-space-small);
         padding-inline: 10px 11px;
-        border-radius: calc(var(--crest-radius-control) + var(--crest-space-extraExtraSmall));
+        border-radius: var(--sidebar-layer-radius);
         background: var(--field);
     }
 

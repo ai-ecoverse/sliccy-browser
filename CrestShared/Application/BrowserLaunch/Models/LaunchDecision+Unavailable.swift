@@ -8,5 +8,5 @@ extension LaunchDecision {
     /// default destination.
     static let unavailable = LaunchDecision(
         requiresIsolation: true, usesEphemeralProfileStorage: true, presentsInstalledApplicationUI: false,
-        startup: .showStartPage)
+        startup: .showStartPage, holdsBackEveryPage: false)
 }

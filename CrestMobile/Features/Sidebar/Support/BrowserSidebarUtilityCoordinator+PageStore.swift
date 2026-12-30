@@ -5,8 +5,7 @@ extension BrowserSidebarUtilityCoordinator {
     ///
     /// The compact shell has one page and a navigation stack around it, so a
     /// history entry is routed rather than opened in place and a restored tab
-    /// goes through the shell's own selection. Finished files open in Quick
-    /// Look or leave through the share sheet or the Files picker.
+    /// goes through the shell's own selection.
     init(
         browser: BrowserStore,
         pages: MobileBrowserPageStore,
@@ -20,10 +19,7 @@ extension BrowserSidebarUtilityCoordinator {
             spaceAccess: spaceAccess,
             platformActions: BrowserSidebarUtilityPlatformActions(
                 openHistoryEntry: { url, _ in openURL(url) },
-                selectRestoredTab: selectTab,
-                openFinishedDownload: { item, destination in
-                    pages.openDownload(item.id, in: destination)
-                }
+                selectRestoredTab: selectTab
             )
         )
     }

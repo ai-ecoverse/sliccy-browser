@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "quick-window-keeps-windows-back",
+      "category": "fixed",
+      "platforms": ["mac"],
+      "message": "Opening a link from another app in a Quick Window no longer brings a Crest window on another display in front of your other apps. Thanks to Vincent Dugard (@VincentDugard)."
+    }
+  ]
+}

@@ -18,6 +18,13 @@ import Foundation
 struct BrowserFaviconPayloadIdentity: Hashable, Sendable {
     private let digest: SHA256Digest
 
+    /// Whether the image is one an engine shows for a page until its site's
+    /// own icon arrives.
+    var isEngineStandIn: Bool {
+        let name = digest.map { String(format: "%02x", $0) }.joined()
+        return EngineStandInIcon.all.contains { $0.digest == name }
+    }
+
     init(hashing payload: Data) {
         digest = SHA256.hash(data: payload)
     }

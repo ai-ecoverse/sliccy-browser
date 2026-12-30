@@ -25,7 +25,7 @@ internal static class LayoutFixtures {
 
     /// The layout document the store holds.
     internal static string StoredLayout(StorageDirectory directory) {
-        using var store = SqliteConnection.Open(directory.File, Sqlite.OpenReadOnly);
+        using var store = SqliteConnection.Open(directory.InLibrary(LibraryFile.Device), Sqlite.OpenReadOnly);
         return store.KeptLayout()!;
     }
 
@@ -55,7 +55,7 @@ internal static class LayoutFixtures {
 
     /// Puts `document` in the store in place of its layout.
     internal static void StoreLayout(StorageDirectory directory, string document) {
-        using var store = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite);
+        using var store = SqliteConnection.Open(directory.InLibrary(LibraryFile.Device), Sqlite.OpenReadWrite);
         store.Execute($"INSERT OR REPLACE INTO device_layout(id, document) VALUES(0, '{document.Replace("'", "''", StringComparison.Ordinal)}')");
     }
 

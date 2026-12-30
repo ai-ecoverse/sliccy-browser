@@ -1656,6 +1656,9 @@
     "Address Only" : {
 
     },
+    "Address Palette" : {
+
+    },
     "Address Saved" : {
 
     },
@@ -1790,6 +1793,9 @@
 
     },
     "Agents can’t use Crest on this device." : {
+
+    },
+    "Agents can’t use that command." : {
 
     },
     "Agents never reach into a private window." : {
@@ -2496,16 +2502,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "رجوع"
-          }
-        }
-      }
-    },
-    "Back (Arrow)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "رجوع (السهم)"
           }
         }
       }
@@ -3636,6 +3632,9 @@
     "Close Tabs" : {
 
     },
+    "Close the extension first." : {
+
+    },
     "Close Window" : {
       "localizations" : {
         "ar" : {
@@ -3795,6 +3794,9 @@
 
     },
     "Combine in Split View" : {
+
+    },
+    "Comes down as the window’s top border grows over the page." : {
 
     },
     "Comfortable" : {
@@ -4667,6 +4669,9 @@
 
     },
     "Crest Menu" : {
+
+    },
+    "Crest needs %@ of free disk space to open your library in this version. Free some space, then retry." : {
 
     },
     "Crest needs at least one Space." : {
@@ -6915,16 +6920,6 @@
         }
       }
     },
-    "Forward (Arrow)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تقدم (السهم)"
-          }
-        }
-      }
-    },
     "forward delete" : {
       "localizations" : {
         "ar" : {
@@ -7906,6 +7901,16 @@
         }
       }
     },
+    "It uses it from “%@” in the %@ Space." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "It uses it from “%1$@” in the %2$@ Space."
+          }
+        }
+      }
+    },
     "Its content is still saved. Update Crest to open it." : {
 
     },
@@ -8224,6 +8229,16 @@
     },
     "Let agents run scripts in pages" : {
 
+    },
+    "Let “%@” use “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Let “%1$@” use “%2$@”?"
+          }
+        }
+      }
     },
     "Letter style" : {
 
@@ -9158,16 +9173,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "علامة التبويب التالية"
-          }
-        }
-      }
-    },
-    "Next Tab (Bracket)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "علامة التبويب التالية (القوس)"
           }
         }
       }
@@ -10993,6 +10998,9 @@
     "Preparing Update" : {
 
     },
+    "Preparing your library…" : {
+
+    },
     "Preparing…" : {
       "localizations" : {
         "ar" : {
@@ -11109,16 +11117,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "علامة التبويب السابقة"
-          }
-        }
-      }
-    },
-    "Previous Tab (Bracket)" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "علامة التبويب السابقة (القوس)"
           }
         }
       }
@@ -11971,6 +11969,9 @@
           }
         }
       }
+    },
+    "Reopen tabs from last time" : {
+
     },
     "Repeat While Held" : {
 
@@ -14066,6 +14067,9 @@
     "Some of this browsing session can’t be synced." : {
 
     },
+    "Some of your library was damaged, so Crest restored an earlier copy of it" : {
+
+    },
     "Some sites may be missing." : {
 
     },
@@ -15417,6 +15421,9 @@
     "The PDF couldn’t be read." : {
 
     },
+    "The person hasn’t agreed to this command." : {
+
+    },
     "The person hasn’t allowed this agent to use Crest." : {
 
     },
@@ -16098,6 +16105,9 @@
 
     },
     "This website doesn’t use an encrypted connection." : {
+
+    },
+    "This window has no room for page toolbars." : {
 
     },
     "Those tabs are no longer in the Archive." : {
@@ -17096,6 +17106,9 @@
 
     },
     "used %@" : {
+
+    },
+    "Used a command" : {
 
     },
     "Used by %@" : {

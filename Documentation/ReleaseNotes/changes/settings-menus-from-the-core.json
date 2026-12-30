@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mobile-space-settings-menu",
+      "category": "improved",
+      "message": "On iPhone and iPad, the menu of a Space in Settings also renames it, edits its crest and locks it.",
+      "platforms": ["ios"]
+    }
+  ]
+}

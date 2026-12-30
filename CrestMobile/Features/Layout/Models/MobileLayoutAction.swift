@@ -7,17 +7,27 @@ import SwiftUI
 struct MobileLayoutAction {
     // MARK: - Static Variables
 
-    /// The commands the window runs itself. The rest go through its command
-    /// list, as the palette's rows do.
-    private static let own: [BrowserCommand: @MainActor (MobileLayoutPieceContext) -> MobileLayoutAction] = [
-        .toggleSidebar: sidebar, .sharePage: share, .newPrivateWindow: privateBrowsing, .openSettings: settings,
-        .newTab: newTab, .openLocation: location, .toggleLibrary: library, .reloadOrStop: reload,
-        .showSiteControls: siteControls,
+    /// The buttons whose look or place the window decides. What each does goes
+    /// through the window's commands, but for Site Controls, which open from
+    /// what holds the button.
+    private static let own:
+        [BrowserCommand: @MainActor (MobileLayoutPieceContext, MobileCommandActions?) -> MobileLayoutAction] = [
+            .toggleSidebar: sidebar, .newPrivateWindow: privateBrowsing, .showSiteControls: siteControls,
+        ]
+
+    /// The buttons that wait for a locked Space to open, since what they show
+    /// is its own.
+    private static let waitingForUnlock: Set<BrowserCommand> = [.newTab, .openLocation, .toggleLibrary]
+
+    /// What tests find the buttons by.
+    private static let identifiers: [BrowserCommand: String] = [
+        .openSettings: BrowserMobileAccessibilityID.spaceSettingsButton,
+        .reloadOrStop: BrowserMobileAccessibilityID.reloadControl,
     ]
 
     // MARK: - Variables
 
-    let title: LocalizedStringResource
+    let title: String
     let symbol: String
     /// Whether a button that turns something on has it on now, or nil for one
     /// that only does something.
@@ -30,10 +40,10 @@ struct MobileLayoutAction {
     // MARK: - Initializers
 
     init(
-        _ command: BrowserCommand, title: LocalizedStringResource? = nil, symbol: String? = nil, isOn: Bool? = nil,
+        _ command: BrowserCommand, title: String? = nil, symbol: String? = nil, isOn: Bool? = nil,
         isAvailable: Bool = true, identifier: String? = nil, run: @escaping @MainActor (CGRect?) -> Void
     ) {
-        self.title = title ?? command.shortTitle ?? command.title
+        self.title = title ?? String(localized: command.shortTitle ?? command.title)
         self.symbol = symbol ?? command.symbol
         self.isOn = isOn
         self.isAvailable = isAvailable
@@ -46,71 +56,48 @@ struct MobileLayoutAction {
     /// What the button of `command` does in the window of `context`, whose
     /// command list `commands` is.
     static func of(
-        _ command: BrowserCommand, in context: MobileLayoutPieceContext, commands: MobileBrowserCommandContext?
+        _ command: BrowserCommand, in context: MobileLayoutPieceContext, commands: MobileCommandActions?
     ) -> MobileLayoutAction {
-        if let own = own[command] { return own(context) }
+        if let own = own[command] { return own(context, commands) }
+        let reading = commands?.reading(of: command)
+        // One that stands for several, such as Reload or Stop, is named and
+        // drawn as the one it runs now.
         return MobileLayoutAction(
-            command, title: MobileBrowserCommand.of(command)?.menuTitle(commands),
-            isAvailable: commands?.canPerform(command) == true
-        ) { _ in commands?.perform(command) }
+            command, title: reading?.title ?? reading?.runs.map { String(localized: $0.shortTitle ?? $0.title) },
+            symbol: reading?.runs?.symbol,
+            isAvailable: reading?.canPerform == true
+                && !(context.spaceIsLocked && waitingForUnlock.contains(command)),
+            identifier: identifiers[command]
+        ) { commands?.perform(command, from: $0) }
     }
 
     // MARK: - Actions - The window's own
 
-    private static func sidebar(in context: MobileLayoutPieceContext) -> MobileLayoutAction {
+    private static func sidebar(
+        in context: MobileLayoutPieceContext, commands: MobileCommandActions?
+    ) -> MobileLayoutAction {
         let sidebar = context.model.windowLayout.current?.sidebar
         return MobileLayoutAction(
-            .toggleSidebar, title: context.model.navigation.regularSidebarToggleAction.title,
+            .toggleSidebar, title: String(localized: context.model.navigation.regularSidebarToggleAction.title),
             symbol: sidebar?.edge == .trailing ? "sidebar.right" : "sidebar.left", isAvailable: sidebar != nil,
             identifier: BrowserMobileAccessibilityID.sidebarToggle
-        ) { _ in context.toggleSidebar() }
+        ) { _ in commands?.perform(.toggleSidebar) }
     }
 
-    private static func share(in context: MobileLayoutPieceContext) -> MobileLayoutAction {
-        MobileLayoutAction(.sharePage, isAvailable: context.pageActions?.activeURL != nil) {
-            context.pageActions?.sharePage(from: $0)
-        }
-    }
-
-    private static func privateBrowsing(in context: MobileLayoutPieceContext) -> MobileLayoutAction {
-        let isOn = context.browser.isPrivateBrowsing
-        return MobileLayoutAction(
-            .newPrivateWindow, title: isOn ? "Leave Private Browsing" : "Private Browsing", isOn: isOn,
-            identifier: BrowserMobileAccessibilityID.privateBrowsingToggle
-        ) { _ in context.togglePrivateBrowsing() }
-    }
-
-    private static func settings(in context: MobileLayoutPieceContext) -> MobileLayoutAction {
-        MobileLayoutAction(.openSettings, identifier: BrowserMobileAccessibilityID.spaceSettingsButton) { _ in
-            context.model.openSettings()
-        }
-    }
-
-    private static func newTab(in context: MobileLayoutPieceContext) -> MobileLayoutAction {
-        MobileLayoutAction(.newTab, isAvailable: !context.spaceIsLocked) { _ in context.openNewTab() }
-    }
-
-    /// What the address does as a rail's search button.
-    private static func location(in context: MobileLayoutPieceContext) -> MobileLayoutAction {
-        MobileLayoutAction(.openLocation, isAvailable: !context.spaceIsLocked) { _ in context.openLocation() }
-    }
-
-    private static func library(in context: MobileLayoutPieceContext) -> MobileLayoutAction {
-        MobileLayoutAction(.toggleLibrary, isAvailable: !context.spaceIsLocked) { _ in context.toggleLibrary() }
-    }
-
-    private static func reload(in context: MobileLayoutPieceContext) -> MobileLayoutAction {
-        let port = context.navigationPort
-        let isLoading = port.isLoading()
-        return MobileLayoutAction(
-            .reloadOrStop, title: isLoading ? "Stop" : "Reload", symbol: isLoading ? "xmark" : nil,
-            isAvailable: port.hasActivePage(), identifier: BrowserMobileAccessibilityID.reloadControl
-        ) { _ in port.reloadOrStop() }
+    private static func privateBrowsing(
+        in context: MobileLayoutPieceContext, commands: MobileCommandActions?
+    ) -> MobileLayoutAction {
+        MobileLayoutAction(
+            .newPrivateWindow, title: commands?.reading(of: .newPrivateWindow)?.title,
+            isOn: context.browser.isPrivateBrowsing, identifier: BrowserMobileAccessibilityID.privateBrowsingToggle
+        ) { _ in commands?.perform(.newPrivateWindow) }
     }
 
     /// Site Controls open from what holds the row, since a menu that closes
     /// takes its rows with it.
-    private static func siteControls(in context: MobileLayoutPieceContext) -> MobileLayoutAction {
+    private static func siteControls(
+        in context: MobileLayoutPieceContext, commands: MobileCommandActions?
+    ) -> MobileLayoutAction {
         MobileLayoutAction(
             .showSiteControls,
             isAvailable: context.openSiteControls != nil && context.pageActions?.activePage != nil

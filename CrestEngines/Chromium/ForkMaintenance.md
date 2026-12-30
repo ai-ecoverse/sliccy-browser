@@ -369,30 +369,22 @@ Disney+, Max and Prime Video, whose sites open in WebKit from the start.
 
 ## GitHub Actions
 
-Install the runner on the build Mac:
+Every Mac engine job runs on Blacksmith's hosted macOS runners, through
+`Build Chromium engine on hosted runners` (`chromium-engine-hosted.yml`). They
+start from nothing each time, so a build prepares a fresh source and compiles
+both architectures at once, and nothing is left behind on a person's Mac. The
+maintenance workflow has no pull-request trigger; keep it that way, since its
+jobs can write to the repository. Signing keys stay in the release environment.
 
-```sh
-gh auth refresh -h github.com -s admin:org
-mise run engine:install-runner
-```
-
-This verifies GitHub's runner archive checksum and installs a user LaunchAgent
-with the `crest-chromium` label. The runner registers with the `crest-browser`
-organization in the `chromium-builders` runner group, which admits only Crest
-and only `chromium.yml` and `chromium-engine.yml` on `main`. A job from any
-other workflow or ref, including a pull request, can't reach the Mac. It starts at login; the Mac must remain awake and
-online to accept builds. Use `~/Dev/CrestChromium/runner/svc.sh stop` and `start`
-from that directory to control it. Signing keys stay in the existing release
-environment. The maintenance workflow has no pull-request trigger; never run
-untrusted pull-request code on this persistent personal Mac.
+No workflow uses a registered Mac. `mise run engine:install-runner` still
+installs a runner with the `crest-chromium` label in a Mac's Chromium
+workspace, for a workflow that needs one.
 
 Configure these repository variables:
 
 | Variable | Purpose |
 | --- | --- |
-| `CHROMIUM_WORKSPACE` | Absolute persistent workspace path on the Mac |
-| `CHROMIUM_SDK` | Absolute path to the SDK pinned by the source lock |
-| `CHROMIUM_BUILD_JOBS` | Compiler parallelism, default 8 |
+| `CHROMIUM_BUILD_JOBS` | The Windows builder's compiler parallelism, default 8 |
 | `CHROMIUM_CI_ENABLED` | `true` allows manual and scheduled engine builds |
 | `CHROMIUM_UPSTREAM_ENABLED` | `true` checks every six hours, builds each new full stable release and opens a draft PR for it, and checks Crest's patches against each early stable milestone |
 | `CHROMIUM_UPDATE_REVIEWER` | The maintainer's GitHub login. Each draft is assigned to them with a review request, and a fix exploited in the wild mentions them |
@@ -409,17 +401,17 @@ create pull requests.
 
 An update PR contains the new pins, host hashes, a release-note fragment, and
 the plan's summary; it takes its version from git when it merges. Its engine
-is built in the workspace and not published. It waits in a draft release,
+is built and not published. It waits in a draft release,
 `chromium-engine-candidate-<key>`, which no release workflow or install script
 reads, since they ask only for `chromium-engine-<key>`. A maintainer tests it and merges; the merge publishes
 the candidate as `chromium-engine-<key>` (`publish:engine --promote`, run on the push to main and
-before a release looks for its engine), so the release finds it instead of building one on the Mac. App release jobs
+before a release looks for its engine), so the release finds it instead of building one. App release jobs
 consume only the artifact whose engine key matches their own source. No signing
 job reads a mutable local build directory.
 
 ## Publishing experimental builds
 
-Enable `CHROMIUM_CI_ENABLED=true` after registering the Mac, then publish the
+Set `CHROMIUM_CI_ENABLED=true`, then publish the
 experimental branch with its own workflow definition:
 
 ```sh
@@ -429,8 +421,8 @@ gh workflow run experimental-release.yml --ref chromium-control-plane \
 
 The release resolves the branch to one commit. The reusable `Ensure Chromium
 engine` workflow checks for its published engine, including the full input key,
-archive, and checksum. If missing, it builds and publishes that engine on the
-Mac. An existing artifact skips the Mac entirely. Meanwhile a build job
+archive, and checksum. If missing, it builds and publishes that engine on
+hosted runners. An existing artifact skips that. Meanwhile a build job
 compiles Crest's native core and UI from the same commit, without signing
 secrets. The signing job then checks that build's digest, downloads the engine,
 verifies its checksum, and signs and notarizes the installer. It publishes the
@@ -443,14 +435,11 @@ still build a candidate for review. The six-hour schedule runs from `chromium.ym
 on the default branch, checks the integration branch named in `fork.json`, and
 reports the newest release with its release-note summary. With the variable on:
 
-- **A full stable release**, a fix or a new milestone, is planned on the build
-  Mac first. When every patch applies, the Mac builds it and opens a draft PR
-  with the plan, the release notes and how long each step took. When the plan
-  stops on Crest's patches, the Mac builds nothing and opens a draft that
-  carries the patches as the plan rebased them and lists what a session must
-  resolve. A milestone whose fresh source doesn't fit beside the pinned one
-  removes the pinned source first, once its engine is published; otherwise the
-  run stops and says how much space it needs.
+- **A full stable release**, a fix or a new milestone, is planned
+  first. When every patch applies, hosted runners build it and a draft PR opens
+  with the plan, the release notes and a link to the run. When the plan stops
+  on Crest's patches, nothing is built and a draft opens that carries the
+  patches as the plan rebased them and lists what a session must resolve.
 - **An early stable release** of a newer milestone is planned once, and a draft
   lists the patches a session must rebase and the requests to review, or says
   every patch applies. Nothing is built for it. The milestone's update closes it.
@@ -459,11 +448,9 @@ reports the newest release with its release-note summary. With the variable on:
   the wild, the draft's title and label say so, it mentions the reviewer, and the
   run fails so that Actions emails about it.
 
-While a session or another engine build holds the workspace lock or runs Ninja,
-a build leaves a notice and the next check tries again; planning changes no
-source and runs anyway. A release gets one PR, and a closed PR stays closed;
-while one is open, including a pull request a session opened for the release,
-the schedule waits for it. Until Google publishes a release's source archive,
+A release gets one PR, and a closed PR stays closed; while one is open,
+including a pull request a session opened for the release, the schedule waits
+for it. Until Google publishes a release's source archive,
 a few hours after the release, the run notes it and the next check plans it.
 
 Nothing the schedule builds is published or merged without a maintainer. Turn

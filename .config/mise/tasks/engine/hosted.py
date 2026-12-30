@@ -12,7 +12,8 @@ job merges and checks the universal engine. Every job uses the same
 workspace path, $CREST_CHROMIUM_WORKSPACE, because the build files name it.
 
   runner --xcode X        keep only Xcode X, free the disk, install the Metal toolchain
-  fetch --xcode X         prepare the source, install the host, configure every architecture
+  fetch --xcode X         prepare the source, install the host, configure every architecture;
+                          --version V pins that upstream release first
   build --cpu C --until T compile C's output until the epoch second T
   pack WHAT DIRECTORY     pack the source, or one architecture's output, into DIRECTORY
   unpack DIRECTORY        unpack what `pack` made
@@ -23,9 +24,11 @@ Ninja stops cleanly on SIGTERM and removes what it was writing, so a stopped
 build carries on where it stopped once its output is unpacked with its
 timestamps. Those must stay the same in every job: the archives keep them,
 and the SDK the build compiles against is copied into the workspace once and
-travels with the source, since each runner image installs Xcode afresh.
+travels with the source, since each runner image installs Xcode afresh. An
+upstream update's new pins travel with it too, since no commit has them yet.
 """
 import argparse
+import importlib.util
 import os
 from pathlib import Path
 import platform
@@ -37,13 +40,15 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
 import chromium_engine  # noqa: E402
-from chromium_fork import (REPO, Workspace, previous_engine, read_json, require_crest_launch, run,  # noqa: E402
-                           sha256, smoke_engine, universal_engine)
+from chromium_fork import (ENGINE, REPO, Workspace, previous_engine, read_json, require_crest_launch, run,  # noqa: E402
+                           sha256, smoke_engine, universal_engine, write_json)
 
 PART_SIZE = "1024m"
 CHECKSUMS = "SHA256SUMS"
 MINIMUM_BUILD_SECONDS = 600
 UNPACKED = ("downloads", "scratch", "engines")
+UPDATE = "update"
+PINS = ("source.lock.json", "host-inputs.json")
 
 
 def workspace():
@@ -121,9 +126,31 @@ def prepare_runner(args):
     disk("After")
 
 
+def pin_release(tree, version, allow_major):
+    """Pin `version` in this checkout and leave what the update's draft and later jobs need in the workspace."""
+    specification = importlib.util.spec_from_file_location("chromium_fork_tasks", Path(__file__).with_name("fork.py"))
+    fork = importlib.util.module_from_spec(specification)
+    specification.loader.exec_module(fork)
+    timings = {}
+    tree, plan = fork.prepare_update(REPO, tree.root, version, allow_major, timings)
+    update = tree.root / UPDATE
+    update.mkdir()
+    for name in PINS:
+        shutil.copyfile(REPO / ENGINE / name, update / name)
+    # A hosted runner has no pinned source to advance.
+    write_json(update / "plan.json", plan | {"path": "fresh"})
+    write_json(update / "receipt.json", {
+        "engineKey": chromium_engine.engine_key(REPO), "chromium": version,
+        "commit": run("git", "-C", REPO, "rev-parse", "HEAD", capture=True).strip(),
+        "secondsPerStep": timings, "plan": "."})
+    return tree
+
+
 def fetch(args):
     tree = workspace()
     tree.root.mkdir(parents=True, exist_ok=True)
+    if args.version:
+        tree = pin_release(tree, args.version, args.allow_major)
     installed = engine_sdk(args.xcode.resolve(), tree.lock)
     sdk = tree.root / "sdk" / installed.name
     if not sdk.exists():
@@ -225,6 +252,10 @@ def unpack(args):
     zstd.stdin.close()
     if zstd.wait() or tar.wait():
         raise SystemExit(f"Unpacking {directory} failed")
+    # ADR 0003: an update's pins are in no commit, so they travel with its source
+    if (update := tree.root / UPDATE).is_dir():
+        for name in PINS:
+            shutil.copyfile(update / name, REPO / ENGINE / name)
     disk(f"Unpacked {directory.name}")
 
 
@@ -242,7 +273,10 @@ def main():
     runner = commands.add_parser("runner")
     runner.add_argument("--xcode", type=Path, required=True)
     runner.add_argument("--rosetta", action="store_true", help="Install Rosetta for the smoke test")
-    commands.add_parser("fetch").add_argument("--xcode", type=Path, required=True)
+    fetching = commands.add_parser("fetch")
+    fetching.add_argument("--xcode", type=Path, required=True)
+    fetching.add_argument("--version", help="Pin this upstream release first, for an update")
+    fetching.add_argument("--allow-major", action="store_true", help="Let --version start a new milestone")
     compiling = commands.add_parser("build")
     compiling.add_argument("--cpu", required=True)
     compiling.add_argument("--until", type=int, required=True, help="Epoch second the build stops at")

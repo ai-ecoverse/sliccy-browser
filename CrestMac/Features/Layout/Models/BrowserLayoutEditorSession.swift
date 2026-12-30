@@ -634,18 +634,9 @@ final class BrowserLayoutEditorSession {
         }
     }
 
-    /// The depths the edge along `edge` of `layout` may settle at: a wide
-    /// sidebar as wide as a window lets it go, any other wide side as wide as
-    /// the core does.
+    /// The depths the edge along `edge` of `layout` may settle at.
     private func stops(of edge: LayoutEdge, in layout: DeviceLayout) -> LayoutEdgeStops? {
-        let range =
-            isSidebar(edge, in: layout)
-            ? BrowserChromeLayout.sidebarMinimumWidth...BrowserChromeLayout.sidebarMaximumWidth
-            : CGFloat(LayoutEdge.wideMinimumWidth)...CGFloat(LayoutEdge.wideMaximumWidth)
-        return try? core.query(
-            MeasureEdgeStops(
-                layout: layout, edge: edge, facts: facts, least: Double(range.lowerBound),
-                most: Double(range.upperBound)))
+        try? core.query(MeasureEdgeStops(layout: layout, edge: edge, facts: facts))
     }
 
     private func isSidebar(_ edge: LayoutEdge, in layout: DeviceLayout) -> Bool {

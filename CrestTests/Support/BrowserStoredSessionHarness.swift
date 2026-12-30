@@ -1,27 +1,19 @@
 import Foundation
-import SQLite3
 import XCTest
 
 @testable import Crest
 
-/// A session the core keeps in its own file in a temporary directory, opened
+/// A session the core keeps in its library in a temporary directory, opened
 /// the way a launch opens it, and read back the way the next launch would.
 @MainActor
 final class BrowserStoredSessionHarness {
-    // MARK: - Types
-
-    enum HarnessError: Error {
-        case sqlite(Int32)
-        case missingPart(String)
-    }
-
     // MARK: - Variables
 
     let directory: URL
     let favicons: InMemoryBrowserFaviconStore
     let core: CrestCore
     let store: BrowserStore
-    var url: URL { directory.appendingPathComponent("session.sqlite") }
+    private var library: BrowserStoredLibrary { BrowserStoredLibrary(directory: directory) }
 
     // MARK: - Initializers
 
@@ -101,17 +93,8 @@ final class BrowserStoredSessionHarness {
     func relaunch() async throws -> BrowserStoredSessionHarness {
         await store.flushPendingSyncPersistence()
         let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try copyFile(to: copy)
+        try library.copy(to: copy)
         return try BrowserStoredSessionHarness(copying: copy, favicons: favicons)
-    }
-
-    /// Copies the file as it stands now into `copy`, a new directory.
-    private func copyFile(to copy: URL) throws {
-        try FileManager.default.createDirectory(at: copy, withIntermediateDirectories: true)
-        for suffix in ["", "-wal", "-shm"] where FileManager.default.fileExists(atPath: url.path + suffix) {
-            try FileManager.default.copyItem(
-                atPath: url.path + suffix, toPath: copy.appendingPathComponent(url.lastPathComponent).path + suffix)
-        }
     }
 
     // MARK: - Actions - Reading the file
@@ -123,7 +106,7 @@ final class BrowserStoredSessionHarness {
     func stored() throws -> (session: SessionState.Seed, journal: StoredSyncJournal?) {
         let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: copy) }
-        try copyFile(to: copy)
+        try library.copy(to: copy)
         let reader = try CrestCore(configuration: AppConfiguration(storageDirectory: copy.path))
         var session: SessionState?
         for case .workspaceOpened(let opened) in try reader.send(OpenWorkspace(kind: .persistent, seed: nil)) {
@@ -131,13 +114,13 @@ final class BrowserStoredSessionHarness {
         }
         var seed = try XCTUnwrap(session).seed
         seed.disposableSeedMarker = nil
-        let journal = try withConnection { try Self.read("journal", in: $0) }.map(StoredSyncJournal.init)
+        let journal = try library.journal().map(StoredSyncJournal.init)
         return (seed, journal)
     }
 
-    /// One stored part's bytes, exactly as the file holds them.
-    func storedPart(_ part: String) throws -> Data? {
-        try withConnection { try Self.read(part, in: $0) }
+    /// The sync journal's bytes, as an installed release would keep it.
+    func storedJournalData() throws -> Data? {
+        try library.journal()
     }
 
     /// The sync journal the file holds: every record the core accepted, since
@@ -147,11 +130,9 @@ final class BrowserStoredSessionHarness {
         try Self.storedJournal(in: directory)
     }
 
-    /// The sync journal the session file in `directory` holds.
+    /// The sync journal the library in `directory` holds.
     static func storedJournal(in directory: URL) throws -> StoredSyncJournal {
-        let url = directory.appendingPathComponent("session.sqlite")
-        let data = try withConnection(at: url, writable: false) { try read("journal", in: $0) }
-        return try StoredSyncJournal(try XCTUnwrap(data))
+        try StoredSyncJournal(try XCTUnwrap(try BrowserStoredLibrary(directory: directory).journal()))
     }
 
     // MARK: - Actions - Cloud sync
@@ -231,83 +212,6 @@ final class BrowserStoredSessionHarness {
     /// The Space the device table the file holds records `window` showing,
     /// or nil when it keeps no record of that window.
     func storedShownSpace(of window: UUID) throws -> UUID? {
-        try withConnection { connection in
-            var statement: OpaquePointer?
-            let prepared = sqlite3_prepare_v2(
-                connection, "SELECT shown_space FROM device_window WHERE id=?", -1, &statement, nil)
-            guard prepared == SQLITE_OK, let statement else { throw HarnessError.sqlite(prepared) }
-            defer { sqlite3_finalize(statement) }
-            sqlite3_bind_text(
-                statement, 1, window.uuidString, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-            let result = sqlite3_step(statement)
-            if result == SQLITE_DONE { return nil }
-            guard result == SQLITE_ROW, let shown = sqlite3_column_text(statement, 0) else {
-                throw HarnessError.sqlite(result)
-            }
-            return UUID(uuidString: String(cString: shown))
-        }
-    }
-
-    // MARK: - Actions - Faults
-
-    // MARK: - Actions - SQLite
-
-    private func withConnection<T>(writable: Bool = false, _ body: (OpaquePointer) throws -> T) throws -> T {
-        try Self.withConnection(at: url, writable: writable, body)
-    }
-
-    private static func withConnection<T>(at url: URL, writable: Bool, _ body: (OpaquePointer) throws -> T) throws -> T
-    {
-        var connection: OpaquePointer?
-        let flags = writable ? SQLITE_OPEN_READWRITE : SQLITE_OPEN_READONLY
-        let opened = sqlite3_open_v2(url.path, &connection, flags, nil)
-        guard opened == SQLITE_OK, let connection else {
-            if let connection { sqlite3_close(connection) }
-            throw HarnessError.sqlite(opened)
-        }
-        defer { sqlite3_close(connection) }
-        sqlite3_busy_timeout(connection, 2000)
-        return try body(connection)
-    }
-
-    private static func execute(_ sql: String, in connection: OpaquePointer) throws {
-        let result = sqlite3_exec(connection, sql, nil, nil, nil)
-        guard result == SQLITE_OK else { throw HarnessError.sqlite(result) }
-    }
-
-    /// Every stored part the session file in `directory` holds, by part.
-    static func parts(in directory: URL) throws -> [String: Data] {
-        let url = directory.appendingPathComponent("session.sqlite")
-        return try withConnection(at: url, writable: false) { connection in
-            var statement: OpaquePointer?
-            let prepared = sqlite3_prepare_v2(connection, "SELECT part, data FROM checkpoint", -1, &statement, nil)
-            guard prepared == SQLITE_OK, let statement else { throw HarnessError.sqlite(prepared) }
-            defer { sqlite3_finalize(statement) }
-            var parts: [String: Data] = [:]
-            while true {
-                let result = sqlite3_step(statement)
-                if result == SQLITE_DONE { return parts }
-                guard result == SQLITE_ROW, let part = sqlite3_column_text(statement, 0) else {
-                    throw HarnessError.sqlite(result)
-                }
-                let bytes = sqlite3_column_blob(statement, 1)
-                parts[String(cString: part)] =
-                    bytes.map { Data(bytes: $0, count: Int(sqlite3_column_bytes(statement, 1))) } ?? Data()
-            }
-        }
-    }
-
-    private static func read(_ part: String, in connection: OpaquePointer) throws -> Data? {
-        var statement: OpaquePointer?
-        let prepared = sqlite3_prepare_v2(connection, "SELECT data FROM checkpoint WHERE part=?", -1, &statement, nil)
-        guard prepared == SQLITE_OK, let statement else { throw HarnessError.sqlite(prepared) }
-        defer { sqlite3_finalize(statement) }
-        sqlite3_bind_text(statement, 1, part, -1, unsafeBitCast(-1, to: sqlite3_destructor_type.self))
-        let result = sqlite3_step(statement)
-        if result == SQLITE_DONE { return nil }
-        guard result == SQLITE_ROW, let bytes = sqlite3_column_blob(statement, 0) else {
-            throw HarnessError.sqlite(result)
-        }
-        return Data(bytes: bytes, count: Int(sqlite3_column_bytes(statement, 0)))
+        try library.shownSpace(of: window)
     }
 }

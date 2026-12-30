@@ -42,19 +42,10 @@ struct BrowserSidebarWidgetCarouselDirection: Equatable, Sendable {
 
     /// Wrapping adjacency: the deck is a loop the reader flips through, so the
     /// last card hands back to the first rather than dead-ending.
-    func adjacentID(
-        to selectedID: BrowserSidebarWidgetID?,
-        in instances: [BrowserSidebarWidgetInstance]
-    ) -> BrowserSidebarWidgetID? {
-        guard !instances.isEmpty else { return nil }
-        guard
-            let selectedID,
-            let selectedIndex = instances.firstIndex(where: { $0.id == selectedID })
-        else {
-            return instances.first?.id
-        }
-        let count = instances.count
-        return instances[(selectedIndex + step(count)) % count].id
+    func adjacentID(in deck: SidebarWidgetDeck) -> String? {
+        let cards = deck.cards
+        guard let selectedIndex = cards.firstIndex(where: { $0.id == deck.selectedID }) else { return cards.first?.id }
+        return cards[(selectedIndex + step(cards.count)) % cards.count].id
     }
 
     // MARK: - Actions - Identity

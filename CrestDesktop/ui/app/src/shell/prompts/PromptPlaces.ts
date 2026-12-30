@@ -17,6 +17,8 @@ import type { WindowPrompts } from "./WindowPrompts.svelte";
 /** A download's question where its file goes, which the shell's chooser answers. */
 export interface DestinationQuestion {
     readonly promptId: string;
+    /** The Space the download belongs to, whose folder takes the file. */
+    readonly spaceId: string;
     readonly surface: FileDestinationPrompt;
 }
 
@@ -62,7 +64,7 @@ export class PromptPlaces {
         const destinations: DestinationQuestion[] = [];
         const consents = new Map<string, ConsentQuestion>();
         for (const routed of waiting)
-            new PromptPlacement(prompts, routed.promptId, routed.surface, {
+            new PromptPlacement(prompts, routed, {
                 sheets,
                 permissions,
                 destinations,

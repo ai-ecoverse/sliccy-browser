@@ -14,6 +14,10 @@ struct BrowserSessionRecoveryView<Value>: View {
                 )
                 if launch.failure?.requiresNewerApp == true {
                     Text("This session was saved by a newer version of Crest. Update Crest before opening it.")
+                } else if let space = launch.failure?.neededSpace {
+                    Text(
+                        "Crest needs \(space.formatted(.byteCount(style: .file))) of free disk space to open your library in this version. Free some space, then retry."
+                    )
                 } else if let date = launch.failure?.checkpointDate {
                     Text(
                         "A recovery checkpoint is available from \(date.formatted(date: .abbreviated, time: .shortened))."

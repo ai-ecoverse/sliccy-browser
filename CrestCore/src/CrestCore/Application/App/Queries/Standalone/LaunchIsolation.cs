@@ -12,7 +12,7 @@ public sealed record LaunchIsolation(DevicePlatform Platform, LaunchEnvironment 
     #region Actions - Answering
 
     internal override LaunchDecision Answer(StandaloneContext context) =>
-        Environment.Plan(Platform, storedStartup: null, hasActiveLaunchGate: false);
+        Environment.Plan(Platform, preferences: null, hasActiveLaunchGate: false, holdsBackEveryPage: false);
 
     #endregion
 }

@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "preparing-library-message-windows",
+      "category": "improved",
+      "message": "When Crest takes a moment to open a large library, its window now says so instead of staying empty.",
+      "platforms": ["windows"]
+    }
+  ]
+}

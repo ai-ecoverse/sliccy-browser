@@ -10,7 +10,7 @@ body:
     id: version
     attributes:
       label: Crest version
-      placeholder: "For example: 0.4.0 (42), stable or nightly"
+      placeholder: "For example: 0.14.17 (2076), Stable, Nightly or Development"
     validations:
       required: true
   - type: dropdown
@@ -21,6 +21,8 @@ body:
         - macOS
         - iPhone
         - iPad
+        - Windows (alpha)
+        - Linux (early development, built from source)
     validations:
       required: true
   - type: textarea

@@ -106,7 +106,7 @@ export class ExtensionRemoval {
         const worded = this.answer.answeredQuestion;
         if (!asked || !surface || this.answer.refusal || worded?.extensionId !== asked.removal.extensionId) return null;
         const places: PromptPlaceLists = { sheets: [], permissions: new Map(), destinations: [], consents: new Map() };
-        new PromptPlacement(this.prompts, asked.key, surface, places);
+        new PromptPlacement(this.prompts, { promptId: asked.key, spaceId: asked.removal.spaceId, surface }, places);
         return places.sheets[0] ?? null;
     }
 

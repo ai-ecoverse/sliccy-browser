@@ -11,6 +11,7 @@
         /// needs no word of the start.
         var aboutCredits: String? { ChromiumComposition.chromiumEngine?.version.map { "Chromium \($0)" } }
         var importedExtensionInstaller: (any BrowserImportedExtensionInstalling)? { ChromiumComposition.extensions }
+        var extensionMenuAnswers: (any BrowserExtensionMenuAnswering)? { ChromiumComposition.extensions }
 
         // MARK: - Actions - Windows
 

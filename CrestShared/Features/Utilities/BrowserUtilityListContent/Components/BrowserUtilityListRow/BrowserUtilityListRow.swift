@@ -19,7 +19,7 @@ struct BrowserUtilityListRow: View {
                     assignment: assignment,
                     actions: actions
                 )
-                .modifier(BrowserArchiveRestoreMenu(item: item, assignment: assignment, actions: actions))
+                .modifier(BrowserLibraryRowMenu(item: item))
             } else if let page = PageRowItem(item) {
                 pageRow(for: page)
             }
@@ -104,7 +104,7 @@ struct BrowserUtilityListRow: View {
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityIdentifier(accessibilityID)
-        .modifier(BrowserArchiveRestoreMenu(item: item, assignment: assignment, actions: actions))
+        .modifier(BrowserLibraryRowMenu(item: item))
     }
 
     /// Why the tab was archived, in the row's own ink so it reads on every

@@ -3,6 +3,7 @@ import { type ExtensionAction, ExtensionChange, SiteControlLabel, type SpaceStat
 import { ExtensionStore } from "../../ExtensionStore";
 import type { Session } from "../../Session";
 import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
+import { PointerHold } from "../PointerHold";
 import { ExtensionActionMenus } from "./ExtensionActionMenus";
 import { type ActionPresentation, type ExtensionActionContext, ExtensionActions } from "./ExtensionActions.svelte";
 import { SiteExtensionDrag } from "./SiteExtensionDrag.svelte";
@@ -117,7 +118,9 @@ export class SiteExtensions {
         if (!this.drag.strip.pointer.activates(event)) return;
         const bounds = event.currentTarget.getBoundingClientRect();
         const { pageId } = this.input;
-        this.input.onRun(() => void this.actions.run(action, pageId, bounds));
+        // The sidebar stays while the panel gives way to the popup.
+        const release = PointerHold.extensionPopup.take();
+        this.input.onRun(() => void this.actions.run(action, pageId, bounds).finally(release));
     }
 
     // #endregion

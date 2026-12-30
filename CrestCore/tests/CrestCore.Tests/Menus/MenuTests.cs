@@ -190,6 +190,8 @@ public sealed class MenuTests {
         ("preparing download", fixture => new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Preparing)),
         ("blocked download", fixture => new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Blocked)),
         ("finished download", fixture => new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished)),
+        ("listed download", fixture => new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished,
+            UtilitySurface.Downloads)),
         ("finished file", fixture => new DownloadFileMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished)),
         ("library", fixture => new LibraryMenu(fixture.Workspace, fixture.Window, fixture.Space))
     ];
@@ -978,6 +980,41 @@ public sealed class MenuTests {
         Assert.Empty(fixture.Choose(select));
         Assert.Equal([new AddTabToSidebarSelection(fixture.Space, fixture.Shown)],
             PlatformActionsIn(fixture.Device.Send(new ChooseMenuEntry(select, fixture.Context(), touch))));
+
+        IReadOnlyList<SpaceMenuAction> Header(SidebarMenuSurface? surface) => Actions<SpaceMenuChoice, SpaceMenuAction>(
+            fixture.Answer(new SpaceHeaderMenu(fixture.Workspace, fixture.Space, fixture.Context(), Surface: surface)),
+            choice => choice.Action);
+        Assert.Equal(SpaceMenuAction.SelectTabs, Header(touch)[0]);
+        Assert.DoesNotContain(SpaceMenuAction.SelectTabs, Header(surface: null));
+
+        var pick = new SpaceMenuChoice(fixture.Workspace, fixture.Space, SpaceMenuAction.SelectTabs);
+        Assert.Empty(fixture.Choose(pick));
+        Assert.Equal([new BeginSidebarPicking(fixture.Space)],
+            PlatformActionsIn(fixture.Device.Send(new ChooseMenuEntry(pick, fixture.Context(), touch))));
+    }
+
+    /// The Mac's Space manager shows the header's menu of every Space. The menu
+    /// of one the window doesn't show gives no keys, which would act on the one
+    /// it does, dims what would leave the Space manager, and makes its folder
+    /// there, named in the person's language.
+    [Fact]
+    public void AHeaderMenuActsOnItsOwnSpace() {
+        using var fixture = MenuFixture.Build();
+        MenuActionRow NewTab(Guid spaceId, SidebarMenuSurface? surface = null) => fixture.Answer(new SpaceHeaderMenu(fixture.Workspace,
+            spaceId, fixture.Context() with { SpaceId = spaceId }, Surface: surface)).Rows.OfType<MenuActionRow>()
+            .Single(row => row.Choice == new MenuCommandChoice(BrowserCommand.NewTab));
+        Assert.NotNull(NewTab(fixture.Space).Keys);
+        Assert.True(NewTab(fixture.Space).IsEnabled);
+        Assert.Null(NewTab(fixture.OtherSpace).Keys);
+        Assert.False(NewTab(fixture.OtherSpace, new(OpensTabs: false)).IsEnabled);
+
+        var shown = fixture.Device.Authority.Current.Space(fixture.Space);
+        var asked = fixture.Context() with { SpaceId = fixture.OtherSpace, FolderTitles = new("Neuer Ordner", "Neue Gruppe") };
+        var made = Assert.IsType<BeginFolderRename>(Assert.Single(PlatformActionsIn(fixture.Device.Send(new ChooseMenuEntry(
+            new SpaceMenuChoice(fixture.Workspace, fixture.OtherSpace, SpaceMenuAction.NewSavedFolder), asked)))));
+        Assert.Equal(fixture.OtherSpace, made.SpaceId);
+        Assert.Equal("Neuer Ordner", fixture.Device.Authority.Current.Space(fixture.OtherSpace)!.Folders.Single(folder => folder.Id == made.FolderId).Title);
+        Assert.Equal(shown, fixture.Device.Authority.Current.Space(fixture.Space));
     }
 
     /// The bar over the picks holds its five buttons whatever is picked. All
@@ -1284,6 +1321,13 @@ public sealed class MenuTests {
         using (var mac = MenuFixture.Build()) {
             Assert.Empty(mac.Answer(new AppMenu(mac.Context())).Rows);
             Assert.Empty(mac.Choose(new StandardMenuChoice(StandardMenuAction.Copy)));
+
+            var rows = mac.Device.Query(new AppMenuReadings(mac.Context(), CanCheckForUpdates: false));
+            Assert.Equal(AppMenuAction.All.Where(action => action != AppMenuAction.TranslatePage), rows.Select(row => row.Action));
+            Assert.False(rows.Single(row => row.Action == AppMenuAction.CheckForUpdates).CanChoose);
+            Assert.False(rows.Single(row => row.Action == AppMenuAction.StopAllAgents).CanChoose);
+            var settings = Assert.IsType<PlatformActionRequested>(Assert.Single(mac.Choose(new AppMenuChoice(AppMenuAction.Settings))));
+            Assert.Equal(new OpenSettings(), settings.Action);
         }
     }
     #endregion

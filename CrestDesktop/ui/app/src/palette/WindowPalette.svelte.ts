@@ -76,6 +76,11 @@ export class WindowPalette implements PaletteHost {
         return this.model !== null;
     }
 
+    /** Whether the open palette stands at the address field of a bar. */
+    public get standsAtField(): boolean {
+        return this.model !== null && this.morph.standsAtField(this.model.origin.surface);
+    }
+
     /** The exact opening mask supplied by the window's held keys. */
     public get held(): ShortcutModifiers {
         return this.modifiers.mask;

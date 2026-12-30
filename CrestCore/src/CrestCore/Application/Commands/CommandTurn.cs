@@ -52,16 +52,23 @@ internal sealed class CommandTurn {
     internal CommandTurn(CoreTurn turn, ChooseMenuEntry entry)
         : this(turn, new CommandCaller(entry), new(turn.App, entry.Context)) { }
 
+    /// The turn a command an agent named runs in, on the tab `target` names.
+    internal CommandTurn(CoreTurn turn, CommandContext context, AgentTarget target)
+        : this(turn, CommandCaller.Agent, new(turn.App, context, target)) { }
+
     #endregion
 
     #region Actions - Performing
 
     /// Runs the command `call` names when this platform and its engines offer
-    /// it and the place allows it.
+    /// it and the place allows it, or tells the person why it doesn't where
+    /// nothing on screen says so. An agent is always told.
     internal void Perform(CommandCall call) {
         var command = call.Command;
-        if (command.IsOffered(App.Device.Platform, App.RegisteredEngines().Offered.Contains) && Place.Allows(command))
-            command.Perform(Directly());
+        if (!command.IsOffered(App.Device, App.RegisteredEngines().Offered.Contains)) return;
+        if (Place.Obstacle(command) is not { } obstacle) command.Perform(Directly());
+        else if (Caller.IsAgent) throw new Rejected(obstacle);
+        else if (Place.TellsObstacle(command)) Announce(obstacle);
     }
 
     /// Runs `action` when this platform and its engines offer it.
@@ -102,8 +109,9 @@ internal sealed class CommandTurn {
     }
 
     /// Whether `refusal` stops what the turn was asked for, announced when
-    /// `announces`.
+    /// `announces`. An agent hears it in place of the person.
     private bool Refuses(Rejection? refusal, bool announces) {
+        if (refusal is not null && Caller.IsAgent) throw new Rejected(refusal);
         if (refusal is not null && announces) Announce(refusal);
         return refusal is not null;
     }
@@ -161,7 +169,28 @@ internal sealed class CommandTurn {
 
     /// Asks the window that hears the turn, or the application when none does,
     /// to perform `action`.
-    internal void Request(PlatformAction action) => Changes.Publish(new PlatformActionRequested(WindowId, action));
+    internal void Request(PlatformAction action) => Changes.Publish(Asking(action));
+
+    /// What asks the window that hears the turn, or the application when none
+    /// does, to perform `action`, for one that waits for an engine first.
+    internal PlatformActionRequested Asking(PlatformAction action) =>
+        new(Caller.WindowAsked(Place), action, Caller.WindowAsked(Place) is null ? Place.CommandPage?.Id : null);
+
+    /// Loads the page a command acts on again, as `reload` asks for it, or
+    /// from its address when it never got there. The
+    /// shown tab's page comes back where the tab has none since it was
+    /// unloaded, from the core or from a platform that keeps its tabs' pages
+    /// itself.
+    internal void Reload(Func<Guid, PlatformAction> reload) {
+        if (Place.CommandPage is { } page) {
+            var tabAddress = Place.ShownTab is { } shown && shown.Id == page.TabId ? shown.Url : null;
+            if (page.UnreachedAddress(tabAddress) is { } address) Commit(new LoadAddress(page.Id, address));
+            else Request(reload(page.Id));
+        } else if (Place.ShowsTabsPage && WindowId is { } windowId && Place.ShownSpace is { } space && Place.ShownTab is { } tab) {
+            if (App.Device.Platform.Tabs.ManagesTabPageResidency) Commit(new ShowTab(windowId, space.Id, tab.Id));
+            else Request(new ReloadHostTab(space.Id, tab.Id));
+        }
+    }
 
     /// Tells the person why `refusal` changed nothing, through the window
     /// that hears the turn.

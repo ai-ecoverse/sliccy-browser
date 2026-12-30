@@ -3,11 +3,13 @@ import type { Attachment } from "svelte/attachments";
 
 import { MenuLabel, SettingsDestination, SettingsLabel, type SpaceState, UpdateLabel } from "@crest/contracts";
 
-import { SpaceBoardState } from "../library/SpaceBoard/SpaceBoardState.svelte";
-import { SpaceBoardText } from "../library/SpaceBoard/SpaceBoardText";
 import type { Session, SessionCatalogs } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
+import type { WindowCommands } from "../shell/WindowCommands";
 import { SettingsScrollPosition } from "./controls/SettingsScrollPosition";
+import { SettingsLayoutRow } from "./OverWindow/SettingsLayoutRow";
+import type { SettingsOverWindowRow } from "./OverWindow/SettingsOverWindowRow";
+import { SettingsSpacesRow } from "./OverWindow/SettingsSpacesRow";
 import { SettingsEngineCredit } from "./SettingsEngineCredit.svelte";
 import { SettingsGlyphTint } from "./SettingsGlyphTint";
 import { SettingsNavigation } from "./SettingsNavigation.svelte";
@@ -21,6 +23,7 @@ import { SettingsTabMemory, type SettingsTabState } from "./SettingsTabMemory";
 export interface SettingsViewSource {
     readonly session: Session;
     readonly menus: CoreMenuPresenter;
+    readonly commands: WindowCommands;
     readonly tabId: string;
     readonly spaces: readonly SpaceState[];
     readonly shownSpace: SpaceState;
@@ -31,8 +34,9 @@ export interface SettingsViewSource {
 
 /**
  * The Mac's BrowserSettingsView: the current page and the sidebar's search in
- * one Settings tab, with the row between the catalog's groups that opens the
- * Space manager, where the Spaces are arranged and each one's settings open.
+ * one Settings tab, with the rows between the catalog's groups that open
+ * something over the window: the Space manager, where the Spaces are arranged
+ * and each one's settings open, and the layout editor.
  */
 export class SettingsViewModel {
     // #region Variables
@@ -69,8 +73,10 @@ export class SettingsViewModel {
     /** The catalog pages shown below the Spaces. */
     public readonly trailing = $derived.by(() => this.destinations.trailing(this.query));
 
-    /** Whether the row that opens the Space manager shows: while the search finds its name. */
-    public readonly showsSpacesRow = $derived(this.query.isEmpty || this.query.findsSpace(SpaceBoardText.spaces));
+    /** The rows that open something over the window rather than a page, each while the search finds its name. */
+    public readonly overWindow = $derived.by(() =>
+        this.overWindowRows.filter((row) => this.query.isEmpty || row.isFoundBy(this.query)),
+    );
 
     /** A top-level Settings page or subpage currently shown. */
     public readonly destination = $derived.by(() => {
@@ -109,9 +115,8 @@ export class SettingsViewModel {
     /** The accessible title of the sidebar. */
     public readonly settingsTitle = MenuLabel.settings.text;
 
-    /** The name of the row that opens the Space manager, and its help. */
-    public readonly spacesTitle = SpaceBoardText.spaces;
-    public readonly spacesHelp = SpaceBoardText.opensBoard;
+    /** Every row that opens something over the window, in the Mac's order. */
+    private readonly overWindowRows: readonly SettingsOverWindowRow[];
 
     /** The app's build version as printed below its name. */
     public get version(): string {
@@ -138,6 +143,7 @@ export class SettingsViewModel {
         this.memory = SettingsTabMemory.shared;
         this.kept = this.memory.place(source.tabId);
         this.destinations = source.session.presentedCatalogs.settings;
+        this.overWindowRows = [new SettingsSpacesRow(source.session), new SettingsLayoutRow(source.commands)];
         this.navigation = new SettingsNavigation(source.session, source.tabId, this.kept);
         this.credit = new SettingsEngineCredit(navigator);
         $effect(() => this.memory.markResident(this.source.tabId));
@@ -219,15 +225,6 @@ export class SettingsViewModel {
     private leaveMissingSpace(): void {
         if ("spaceId" in this.navigation.selection && !this.selectedSpace)
             untrack(() => this.navigation.showPage(SettingsDestination.general));
-    }
-
-    // #endregion
-
-    // #region Actions - Spaces
-
-    /** Opens the Space manager over the window, as the Mac's Spaces row does. */
-    public openSpaceBoard(): void {
-        SpaceBoardState.of(this.source.session)?.present();
     }
 
     // #endregion

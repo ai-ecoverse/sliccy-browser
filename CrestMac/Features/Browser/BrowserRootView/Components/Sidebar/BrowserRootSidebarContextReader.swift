@@ -45,12 +45,12 @@ struct BrowserRootSidebarContextReader<Content: View>: View {
     }
 
     private var chromeActions: BrowserSidebarChromeActions {
-        let create: (() -> Void)? = model.browser.isTemporaryWorkspace ? nil : { createSpace() }
-        return BrowserSidebarChromeActions(
+        BrowserSidebarChromeActions(
             presentSpaceSettings: { presentSpaceSettings(for: $0) },
-            // The window's sidebar offers the history of the Space it shows.
-            presentHistory: { _ in model.chrome.presentUtility(.history) },
-            createSpace: create
+            presentNewSpace: {
+                model.pages.select()
+                presentSpaceSettings(for: $0, intent: .newSpace)
+            }
         )
     }
 
@@ -62,17 +62,5 @@ struct BrowserRootSidebarContextReader<Content: View>: View {
     ) {
         model.spaceManager.edit(assignment.spaceID, intent: intent)
         model.browser.presentSpaceManager(true)
-    }
-
-    private func createSpace() {
-        do throws(Rejection) {
-            try model.browser.addSpace()
-        } catch {
-            BrowserNoticeCenter.shared.post(.failure(error.explanation))
-            return
-        }
-        guard let space = model.browser.shownSpace else { return }
-        model.pages.select()
-        presentSpaceSettings(for: BrowserSpaceRuntimeAssignment(space: space), intent: .newSpace)
     }
 }

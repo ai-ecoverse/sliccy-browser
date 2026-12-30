@@ -13,9 +13,9 @@ public sealed record DeveloperViewportMenu(Guid PageId, DeveloperViewportPreset 
     }
 
     private MenuRow Row(DeveloperViewportPreset preset) {
-        var size = preset.Size;
-        string title = size is null ? preset.Title : $"{preset.Title} — {size.Width} × {size.Height}";
-        return new MenuToggleRow(new MenuLiteralTitle(title), new SymbolMenuIcon(preset.Symbol),
+        var name = new MenuDeveloperViewportTitle(preset);
+        var title = preset.Size is { } size ? MenuLabel.ViewportWithSize.WithPair(name, $"{size.Width} × {size.Height}") : name;
+        return new MenuToggleRow(title, new SymbolMenuIcon(preset.Symbol),
             new DeveloperViewportChoice(PageId, preset), IsChecked: preset == Selected);
     }
 

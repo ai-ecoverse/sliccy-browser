@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "hosted-mac-engine-builds",
+      "category": "internal",
+      "message": "Releases and Chromium updates build the Mac engine on hosted runners.",
+      "platforms": ["mac"]
+    }
+  ]
+}

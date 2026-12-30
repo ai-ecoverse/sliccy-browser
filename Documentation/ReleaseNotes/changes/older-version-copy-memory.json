@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "older-version-copy-memory",
+      "category": "fixed",
+      "message": "Crest no longer closes a few seconds after it opens when a large library leaves the device short of memory."
+    }
+  ]
+}

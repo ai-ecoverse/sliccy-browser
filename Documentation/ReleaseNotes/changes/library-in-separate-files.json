@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "library-in-separate-files",
+      "category": "improved",
+      "message": "Crest keeps your Spaces, history and closed tabs in separate files and saves only what changed, so browsing with a large history writes far less to your disk. The first launch moves your library, which can take a few seconds."
+    },
+    {
+      "id": "library-file-damage-stays-contained",
+      "category": "improved",
+      "message": "A damaged history or closed tabs file no longer keeps Crest from opening. Crest puts its last good copy back and keeps your Spaces and tabs as they are."
+    },
+    {
+      "id": "older-version-opens-daily-copy",
+      "category": "improved",
+      "message": "If you go back to an earlier version of Crest, it opens a copy of your library from the last day, and what you change there comes back when you update again. A later release removes this copy."
+    }
+  ]
+}

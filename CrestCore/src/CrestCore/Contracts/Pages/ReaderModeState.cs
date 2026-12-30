@@ -24,6 +24,9 @@ public sealed class ReaderModeState {
     [Localized]
     public string ActionTitle => IsActive ? "Hide Reader" : "Show Reader";
 
+    /// The same words as a menu's row takes them.
+    internal MenuLabel ActionLabel => IsActive ? MenuLabel.HideReader : MenuLabel.ShowReader;
+
     public string Symbol => IsActive ? "doc.plaintext.fill" : "doc.plaintext";
 
     [Localized]

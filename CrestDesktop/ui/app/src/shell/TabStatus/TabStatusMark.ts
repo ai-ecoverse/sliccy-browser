@@ -14,6 +14,7 @@ export class TabStatusMark {
     /** The tints the marks' badges are filled with. */
     private static readonly soundTint = "rgb(var(--crest-accent-light))";
     private static readonly sharingTint = "rgb(175 82 222)";
+    private static readonly peekTint = "rgb(88 86 214)";
 
     /** The page plays sound someone can hear. */
     public static readonly playing = new TabStatusMark({
@@ -51,6 +52,16 @@ export class TabStatusMark {
         tint: TabStatusMark.sharingTint,
         title: SidebarChromeLabel.sharingTab.text,
         action: TabStatusAction.stopSharing,
+        drawsEqualizer: false,
+        outlines: false,
+    });
+
+    /** The tab has an open Peek. */
+    public static readonly peek = new TabStatusMark({
+        symbol: "eye.fill",
+        tint: TabStatusMark.peekTint,
+        title: SidebarChromeLabel.peekOpen.text,
+        action: TabStatusAction.showPeek,
         drawsEqualizer: false,
         outlines: false,
     });

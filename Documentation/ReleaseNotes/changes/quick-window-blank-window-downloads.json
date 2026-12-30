@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "quick-window-blank-window-downloads",
+      "category": "fixed",
+      "message": "Buttons that open an empty window first, as some downloads do, now work in a Quick Window or a Peek on WebKit pages: a file downloads, and a page opens there. Thanks to Jordan Arnold (@Jordanarnold).",
+      "platforms": [
+        "mac",
+        "ios"
+      ]
+    }
+  ]
+}

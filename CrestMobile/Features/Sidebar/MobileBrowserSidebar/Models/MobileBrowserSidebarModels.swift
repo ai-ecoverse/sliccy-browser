@@ -32,7 +32,6 @@ struct MobileBrowserSidebarContentConfiguration {
     /// Whether the person sees the tab list now. See
     /// `MobileBrowserSidebarSurface.listIsOnScreen`.
     let listIsOnScreen: Bool
-    let closePrivateBrowsing: () -> Void
     let toggleSidebar: () -> Void
     let showsSidebarToggle: Bool
     let sidebarIsPresented: Bool

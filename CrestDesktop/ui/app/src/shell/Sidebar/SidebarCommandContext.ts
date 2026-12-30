@@ -41,6 +41,7 @@ export class SidebarCommandContext implements MenuCommandContext {
             spaceId: null,
             inFront: null,
             fromKeys: false,
+            on: null,
         };
     }
 

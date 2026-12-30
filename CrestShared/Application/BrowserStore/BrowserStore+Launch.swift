@@ -13,4 +13,10 @@ extension BrowserStore {
             workspaceID: family.workspaceID, platform: .current, environment: environment.coreEnvironment)
         return ((try? core.query(plan)) ?? LaunchDecision.unavailable).startup
     }
+
+    /// The window shows what it opened with, so the core loads again behind it
+    /// the tabs it had loaded when Crest ended.
+    func reopenTabs() {
+        _ = try? core.send(ReopenTabs(windowID: windowID))
+    }
 }

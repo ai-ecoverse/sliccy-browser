@@ -32,6 +32,9 @@ struct BrowserTransientCardArrangement: Hashable, Identifiable, Sendable {
     /// The room a pointer card keeps from the page it floats over.
     static let pointerMargin = CrestSpacing.extraExtraLarge
 
+    /// The room a card keeps from chrome that may come out over it.
+    static let reservedMargin = CrestSpacing.medium
+
     /// The room a card on a large touch screen keeps from the overlay's edges.
     static let canvasMargin: CGFloat = 28
 
@@ -199,9 +202,14 @@ struct BrowserTransientCardArrangement: Hashable, Identifiable, Sendable {
     }
 
     /// The stack's insets in a container with `safeAreaInsets`, over a page
-    /// framed `pageInsets` in from it.
-    func contentInsets(safeAreaInsets: EdgeInsets, pageInsets: EdgeInsets) -> EdgeInsets {
-        insetsContent(safeAreaInsets, pageInsets)
+    /// framed `pageInsets` in from it, and clear of chrome that may come out
+    /// `reservedTopHeight` down it.
+    func contentInsets(
+        safeAreaInsets: EdgeInsets, pageInsets: EdgeInsets, reservedTopHeight: CGFloat
+    ) -> EdgeInsets {
+        var insets = insetsContent(safeAreaInsets, pageInsets)
+        if reservedTopHeight > 0 { insets.top = max(insets.top, reservedTopHeight + Self.reservedMargin) }
+        return insets
     }
 
     /// The size a pointer card or Quick Window takes of `containerSize`.

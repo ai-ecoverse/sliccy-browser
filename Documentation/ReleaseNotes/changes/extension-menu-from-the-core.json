@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "extension-menu-from-the-core",
+      "category": "improved",
+      "message": "Pages opened from an extension's menu follow where Settings puts tabs opened from links.",
+      "platforms": ["mac"]
+    }
+  ]
+}

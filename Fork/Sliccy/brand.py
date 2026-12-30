@@ -117,13 +117,13 @@ REPLACED = {
     "CrestMac/Features/Settings/BrowserPlatformAppIconSettingsSection.swift":
         "0eba387dc333b4f0ea7bbc356dd7e0e9ec0975f3544aad2b1d9a9b91af1c6715",
     "CrestMac/Features/SoftwareUpdates/Services/BrowserSoftwareUpdateService.swift":
-        "3d37ecb5be17bf23d6d2a2b918faa1ae27337c59839635c68e07d76168a40395",
+        "5bae2cf8344c69f5687d32877b8422a4fdc6cc8c5e47a3298e883d8e412c39a5",
     "CrestMac/Features/Settings/Components/BrowserSoftwareUpdateSettingsSection.swift":
         "eaf31796109d65ec887e5bca307ac370143e3f8e99ace135d141725c096deaed",
     "CrestMac/Features/SoftwareUpdates/Models/BrowserPlatformReleaseChannel.swift":
         "990ccd536a643be82f6ce9adc5f8373f23f7b0e09ab7942c762f6f0726c537cf",
     "CrestMac/Infrastructure/Pages/PictureInPicture/BrowserPictureInPicturePresenter.swift":
-        "a0046b3ac910b5f60af202e986bb1a7bc89e02675522758e3032d787e368cb8f",
+        "c726bbfde55444aa4ee71f77109193fc9fdcfa79147fd999134bf5a09b0bf127",
     "CrestMobile/Infrastructure/BrowserReleases/BrowserPlatformReleaseChannel.swift":
         "445cf676ecbcc3147f6f1efd623d03432cd8d08c21f325f78a4f2e5ebed028fb",
 }

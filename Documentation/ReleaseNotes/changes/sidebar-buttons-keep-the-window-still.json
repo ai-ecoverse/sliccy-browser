@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "sidebar-buttons-keep-the-window-still",
+      "category": "fixed",
+      "message": "Dragging from Back, Forward or another button at the top of the sidebar no longer moves the window, so you can drag straight to a page in the Back or Forward menu.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

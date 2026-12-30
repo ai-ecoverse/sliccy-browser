@@ -114,7 +114,7 @@ public sealed class DeviceAppearanceTests {
                 app.Send(new AdoptDeviceAppearance(Legacy: null));
                 app.Send(new SetAppearanceNumber(AppearanceNumber.CornerRadius, 20));
             }
-            using (var older = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite)) {
+            using (var older = SqliteConnection.Open(directory.InLibrary(LibraryFile.Device), Sqlite.OpenReadWrite)) {
                 older.Execute("UPDATE device_appearance SET document = json_set(document, '$.widgetLook', 'full')");
                 older.Execute("DELETE FROM device_adoption WHERE name = 'widget-look'");
             }

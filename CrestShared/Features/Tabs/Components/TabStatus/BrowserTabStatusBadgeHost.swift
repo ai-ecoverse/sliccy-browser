@@ -24,6 +24,9 @@ extension EnvironmentValues {
     /// Whether the enclosing status host actually needs the favicon's anchor
     /// bounds (true only while a tab carries an active status mark).
     @Entry var tabFaviconNeedsBounds = false
+
+    /// How a tab's favicon shows the tab's Peek, or nil while it shows none.
+    @Entry var tabFaviconPeek: BrowserTabPeekLook? = nil
 }
 
 /// Shows the first status a tab's page is in, in the order the statuses list
@@ -54,16 +57,27 @@ struct BrowserTabStatusBadgeHost: ViewModifier {
             } else {
                 tab.flatMap { BrowserTabStatus.marks(of: $0).first }
             }
-        let hasActiveBadge = mark != nil && tab != nil
+        // A status ahead of the Peek's keeps its badge, and the Peek shows none.
+        let peek = mark == nil || mark == .peek ? tab?.peek : nil
+        let hasActiveBadge = (mark != nil || peek != nil) && tab != nil
         let replacesIcon = hasActiveBadge && BrowserDeviceAppearanceStore.shared.tabs.statusStyle.replacesIcon
         content
             .environment(\.tabFaviconBadgeIsTaken, hasActiveBadge && !replacesIcon && anchor.takesFaviconCorner)
-            .environment(\.tabFaviconIsReplaced, replacesIcon)
+            .environment(\.tabFaviconIsReplaced, replacesIcon && peek == nil)
+            .environment(
+                \.tabFaviconPeek,
+                peek.map {
+                    BrowserTabPeekLook(
+                        peek: $0, arrangement: .shown(replacingIcon: replacesIcon),
+                        tint: tab?.context.space.settings.paint.primary.color ?? .accentColor)
+                }
+            )
             .environment(\.tabFaviconNeedsBounds, hasActiveBadge)
             .modifier(
                 BrowserTabStatusBadgeOverlay(
                     mark: mark,
                     tab: tab,
+                    peek: peek,
                     anchor: anchor,
                     replacesIcon: replacesIcon,
                     iconScale: iconScale
@@ -77,22 +91,28 @@ struct BrowserTabStatusBadgeHost: ViewModifier {
 private struct BrowserTabStatusBadgeOverlay: ViewModifier {
     let mark: BrowserTabStatusMark?
     let tab: BrowserTabStatusSource?
+    let peek: BrowserTabPeek?
     let anchor: BrowserTabStatusBadgeAnchor
     let replacesIcon: Bool
     let iconScale: Double
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if let mark, let tab {
+        if let tab, mark != nil || peek != nil {
             content.overlayPreferenceValue(TabFaviconBoundsKey.self) { iconBounds in
                 if let iconBounds {
                     GeometryReader { proxy in
                         let icon = proxy[iconBounds]
                         let scale = BrowserSidebarDensity(iconScale).contentScale
-                        if replacesIcon {
+                        if peek != nil {
+                            if let mark {
+                                BrowserTabPeekControl(
+                                    mark: mark, tab: tab, icon: icon, arrangement: .shown(replacingIcon: replacesIcon))
+                            }
+                        } else if let mark, replacesIcon {
                             BrowserTabStatusBadge(mark: mark, tab: tab, diameter: min(icon.width, icon.height))
                                 .position(x: icon.midX, y: icon.midY)
-                        } else {
+                        } else if let mark {
                             let diameter = BrowserTabStatusBadge.diameter * scale
                             BrowserTabStatusBadge(mark: mark, tab: tab, diameter: diameter)
                                 .position(

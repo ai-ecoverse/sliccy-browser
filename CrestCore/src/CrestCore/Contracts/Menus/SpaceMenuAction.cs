@@ -5,10 +5,7 @@ namespace CrestCore.Contracts;
 
 /// A row of a menu that acts on a whole Space: its header's actions, the
 /// sidebar's empty area, its row and page in Settings, and its crest in a
-/// group's row, as the Mac's `BrowserSpaceHeaderActionsMenu`,
-/// `BrowserSidebarBackgroundAction`, `BrowserSettingsSpaceMenu`,
-/// `BrowserSpaceGroupMenuItems` and `BrowserSpaceDeletionMenuItems` offer
-/// them. Each row carries its label and symbol, whether it destroys what it
+/// group's row. Each row carries its label and symbol, whether it destroys what it
 /// acts on, when the Space offers it, when it can run, its title, and what
 /// choosing it does; a row that commits an intent is enabled exactly when the
 /// session would take it. `All` is append-only, since a row travels as its
@@ -60,7 +57,8 @@ public sealed partial class SpaceMenuAction {
         All = [
             NewSavedFolder, TidyOpenTabs, ShowPasswords, ClosePrivateTabs, OpenSettings, EditSpace, NewSpace, NewSubSpaceHere,
             Rename, EditCrest, MoveUp, MoveDown, MoveLeft, MoveRight, NewSubSpace, SeparateFromPrimary, TurnLockOn, TurnLockOff,
-            Delete, DeleteWithSubSpaces, ResetAppearance, ArtworkCredits, MovePickerLeft, MovePickerRight
+            Delete, DeleteWithSubSpaces, ResetAppearance, ArtworkCredits, MovePickerLeft, MovePickerRight,
+            SelectTabs
         ];
     }
 

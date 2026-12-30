@@ -65,7 +65,7 @@ public sealed partial class CrestApp {
     /// touch, those its editor has a piece for. The caller holds the lock.
     internal IEnumerable<BrowserCommand> OfferedButtons() {
         var offered = RegisteredEngines().Offered;
-        return BrowserCommand.All.Where(command => command.Button is not null && (command.IsOffered(device.Platform, offered.Contains)
+        return BrowserCommand.All.Where(command => command.Button is not null && (command.IsOffered(device, offered.Contains)
             || (device.Platform.ArrangesByTouch && TouchLayoutPiece.All.Any(piece => piece.Command == command))));
     }
 
@@ -77,10 +77,10 @@ public sealed partial class CrestApp {
     internal void PublishEngines(Action<Change> publish) {
         var current = RegisteredEngines();
         if (current.SameAs(publishedEngines)) return;
-        var before = Engines.OfferedCommands(publishedEngines, device.Platform);
+        var before = Engines.OfferedCommands(publishedEngines, device);
         publishedEngines = current;
         publish(new EnginesChanged(current));
-        if (device.ShortcutsAfter(before, Engines.OfferedCommands(current, device.Platform)) is { } changed) publish(changed);
+        if (device.ShortcutsAfter(before, Engines.OfferedCommands(current, device)) is { } changed) publish(changed);
     }
 
     /// Applies what an engine saw happen to one of its pages. A report is
@@ -104,6 +104,7 @@ public sealed partial class CrestApp {
     internal void AfterPageReport(CoreTurn turn) {
         var changes = turn.Changes;
         pages.PruneQuickWindowHandoffs(turn);
+        pages.Reopening.Continue(turn);
         pages.ReconcileGroups(turn);
         PublishEngines(changes.Publish);
         prompts.Prune(turn);

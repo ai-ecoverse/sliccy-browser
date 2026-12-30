@@ -3,8 +3,7 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// The rows a Space's header and the sidebar's empty area offer beside the
-/// commands they show, as `BrowserSpaceHeaderActionsMenu` and
-/// `BrowserSidebarBackgroundAction` offer them. A compact shell's header
+/// commands they show. A compact shell's header
 /// carries its own window, password, private-tabs and settings entries,
 /// which a desktop's shell offers elsewhere.
 public sealed partial class SpaceMenuAction {
@@ -12,15 +11,21 @@ public sealed partial class SpaceMenuAction {
 
     /// Makes a folder at the top of the saved tabs, opens the saved tabs so
     /// it shows, and starts renaming it.
-    public static readonly SpaceMenuAction NewSavedFolder = Committing(name: "newSavedFolder", MenuLabel.NewFolder,
-        symbol: "folder.badge.plus",
-        (scope, ids) => new CreateFolder(scope.WorkspaceId, scope.Space.Id, ids.Next(), TabPlacement.Saved, ParentId: null,
-            FolderKind.Folder.NewTitle, FolderState.DefaultColor, FolderState.DefaultSymbol, [], LeavesSplits: false),
-        offers: Shows,
-        then: (scope, turn, committed) => {
+    public static readonly SpaceMenuAction NewSavedFolder = new(name: "newSavedFolder", MenuLabel.NewFolder,
+        symbol: "folder.badge.plus", offers: Shows,
+        allows: scope => scope.Allows(MakingSavedFolder(scope, MenuSpace.CheckIds.Next(), titles: null)),
+        perform: (scope, turn) => {
+            var folderId = turn.App.Ids.Next();
+            if (!turn.TryCommit(MakingSavedFolder(scope, folderId, turn.Place.Context.FolderTitles), announces: false)) return;
             turn.TryCommit(new ExpandSavedTabs(scope.WorkspaceId, scope.Space.Id, IsExpanded: true), announces: false);
-            turn.Request(new BeginFolderRename(scope.Space.Id, committed.FolderId));
+            turn.Request(new BeginFolderRename(scope.Space.Id, folderId));
         });
+
+    /// Starts picking the Space's tabs by tapping, where the surface that shows
+    /// the menu picks them so.
+    public static readonly SpaceMenuAction SelectTabs = Requesting(name: "selectTabs", MenuLabel.StartSelectingTabs,
+        symbol: "checkmark.circle", scope => new BeginSidebarPicking(scope.Space.Id),
+        offers: scope => Shows(scope) && scope.Surface.StartsPicking);
 
     /// Sorts the Space's loose open tabs into groups by topic, where the
     /// platform tidies on the device. Whether Tidy is ready and has enough
@@ -48,10 +53,11 @@ public sealed partial class SpaceMenuAction {
         scope => new OpenSpaceAppearance(scope.Space.Id), offers: Shows);
 
     /// Makes a Space at the end, which the window shows, and opens its
-    /// settings with its name ready to type.
+    /// settings with its name ready to type. A window that borrows its Space
+    /// makes none.
     public static readonly SpaceMenuAction NewSpace = Committing(name: "newSpace", MenuLabel.NewSpace, symbol: "plus",
         (scope, ids) => new CreateSpace(scope.WorkspaceId, scope.WindowId ?? Guid.Empty, ids.Next()),
-        offers: scope => Shows(scope) && scope.WindowId is not null,
+        offers: scope => MakesSpaces(scope),
         then: (_, turn, committed) => Opening(turn, committed.SpaceId), announces: true);
 
     /// Makes a Sub-Space after this Space, sharing its sign-ins, which the
@@ -59,11 +65,24 @@ public sealed partial class SpaceMenuAction {
     public static readonly SpaceMenuAction NewSubSpaceHere = Committing(name: "newSubSpaceHere", MenuLabel.NewSubSpace,
         symbol: "plus.square.on.square",
         (scope, ids) => new AddSubSpace(scope.WorkspaceId, scope.WindowId ?? Guid.Empty, ids.Next(), scope.Space.Id),
-        offers: scope => Shows(scope) && !scope.IsPrivate && scope.WindowId is not null, announces: true);
+        offers: scope => MakesSpaces(scope) && !scope.IsPrivate, announces: true);
+
+    #endregion
+
+    #region Actions - Folders
+
+    private static CreateFolder MakingSavedFolder(MenuSpace scope, Guid folderId, NewFolderTitles? titles) => new(scope.WorkspaceId,
+        scope.Space.Id, folderId, TabPlacement.Saved, ParentId: null, FolderKind.Folder.NewTitleIn(titles), FolderState.DefaultColor,
+        FolderState.DefaultSymbol, [], LeavesSplits: false);
 
     #endregion
 
     #region Actions - Spaces
+
+    /// Whether the window that asked can add a Space beside this one, which a
+    /// workspace that borrows its Space can't.
+    private static bool MakesSpaces(MenuSpace scope) =>
+        Shows(scope) && scope.WindowId is not null && scope.Workspace.Kind.OwnsSpaces;
 
     /// Opens the settings of the Space `spaceId` a row just made, on its
     /// appearance page with its name ready to type.

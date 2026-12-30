@@ -18,12 +18,21 @@
 
 {#snippet header(symbol: string, title: string, detail: string, goesBack = true)}
     <header class="layout-setting-header">
+        {#if goesBack}
+            <ChromeButton
+                symbol="chevron.backward"
+                label={LayoutEditorText.thisLayout}
+                size={18}
+                onClick={() => editor.letGo()}
+            />
+        {/if}
         <span class="layout-setting-symbol"><SymbolIcon name={symbol} size={20} /></span>
         <span class="layout-setting-title"><b>{title}</b><span>{detail}</span></span>
-        {#if goesBack}
-            <ChromeButton symbol="xmark" label={LayoutEditorText.thisLayout} onClick={() => editor.letGo()} />
-        {/if}
     </header>
+{/snippet}
+
+{#snippet fact(symbol: string, text: string)}
+    <p class="layout-note layout-fact"><SymbolIcon name={symbol} size={14} /><span>{text}</span></p>
 {/snippet}
 
 {#if editor.selected}
@@ -32,7 +41,7 @@
     {@render header(
         piece.actions?.cells.length === 1 && piece.actions.cells[0]?.command
             ? editor.contents.symbol(piece.actions.cells[0].command)
-            : piece.kind.symbol,
+            : model.symbol(piece),
         LayoutEditorText.name(piece),
         holder,
     )}
@@ -44,20 +53,18 @@
     {#if held || piece.kind.traits.length > 0}
         <LayoutSettingSection title="About">
             {#if held}
-                <p class="layout-note">
-                    Holds {LayoutEditorText.count(held.count, "pin")}.{held.holdsMoreLarger
-                        ? " Make it bigger to pin more."
-                        : ""}
-                </p>
+                {@render fact(
+                    "pin",
+                    `Holds ${LayoutEditorText.count(held.count, "pin")}.${held.holdsMoreLarger ? " Make it bigger to pin more." : ""}`,
+                )}
             {/if}
-            {#each piece.kind.traits as trait (trait.name)}
-                <p class="layout-note layout-fact"><SymbolIcon name={trait.symbol} size={13} />{trait.title}</p>
-            {/each}
+            {#each piece.kind.traits as trait (trait.name)}{@render fact(trait.symbol, trait.title)}{/each}
         </LayoutSettingSection>
     {/if}
     {#if !piece.kind.isRequired}
         <div>
-            <Button destructive onClick={() => void editor.removeWhole()}>
+            <Button classes="crest-capsule-button danger" onClick={() => void editor.removeWhole()}>
+                <SymbolIcon name="minus.circle" size={16} />
                 {(piece.actions?.cells.length ?? 0) > 1 ? "Remove Group" : "Remove from Layout"}
             </Button>
         </div>
@@ -70,12 +77,24 @@
     {#if edge.isSide}
         <LayoutSettingSection
             title="Width"
-            readout={region.readout}
             note="Or drag its handle. Its columns follow the width; narrow enough, it becomes a rail."
         >
-            <div class="layout-setting-group">
-                <ChromeButton symbol="minus" label="Narrower" onClick={() => void editor.edges.step(edge, true)} />
-                <ChromeButton symbol="plus" label="Wider" onClick={() => void editor.edges.step(edge, false)} />
+            <div class="layout-setting-stepper">
+                <b>{region.readout}</b>
+                <span>
+                    <ChromeButton
+                        symbol="chevron.up"
+                        label="Wider"
+                        size={12}
+                        onClick={() => void editor.edges.step(edge, false)}
+                    />
+                    <ChromeButton
+                        symbol="chevron.down"
+                        label="Narrower"
+                        size={12}
+                        onClick={() => void editor.edges.step(edge, true)}
+                    />
+                </span>
             </div>
         </LayoutSettingSection>
         <LayoutSettingSection title="Edge">
@@ -86,6 +105,8 @@
                 onChange={(side) => model.chooseSide(region, side)}
             />
         </LayoutSettingSection>
+    {:else if region.isTitleBar}
+        <p class="layout-note">{LayoutEditorText.titleBarNote}</p>
     {:else}
         <LayoutSettingSection
             title="Rows"
@@ -103,7 +124,7 @@
     {/if}
     <LayoutSettingSwitch
         title={LayoutEditorText.hides}
-        note={staysShown ? LayoutEditorText.keptShown : LayoutEditorText.hidesNote}
+        note={staysShown ? LayoutEditorText.keptShown : LayoutEditorText.hidesNote(edge)}
         isOn={region.region.autoHides}
         disabled={staysShown}
         onChange={(hides) => model.setHides(region, hides)}
@@ -160,7 +181,11 @@
         note="Drag a component onto an edge of the window to open another side or a bar."
     >
         {#each editor.regions as region (region.edge.name)}
-            <button type="button" class="layout-region-row" onclick={() => editor.pickRegion(region.edge)}>
+            <button
+                type="button"
+                class="layout-region-row layout-material"
+                onclick={() => editor.pickRegion(region.edge)}
+            >
                 <SymbolIcon name={region.edge.symbol} size={16} />
                 <b>{region.edge.title}</b>
                 <span>{region.readout}</span>
@@ -168,5 +193,6 @@
             </button>
         {/each}
     </LayoutSettingSection>
+    <hr />
     <p class="layout-note">Click a piece, a side or a bar to size it and change how it looks.</p>
 {/if}

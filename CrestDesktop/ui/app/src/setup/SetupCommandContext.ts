@@ -37,6 +37,7 @@ export class SetupCommandContext implements MenuCommandContext {
             spaceId: null,
             inFront: null,
             fromKeys: false,
+            on: null,
         };
     }
 

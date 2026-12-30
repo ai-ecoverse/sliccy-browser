@@ -32,6 +32,7 @@ public sealed class DevicePlatform {
         offersSplitInSiteControls: true,
         supportsMenuBar: true,
         supportsCompactHeaderActions: false,
+        browsesPrivatelyInPlace: false,
         supportsDeveloperTools: true,
         supportsDeveloperToolbar: true,
         supportsPageCapture: true,
@@ -99,7 +100,6 @@ public sealed class DevicePlatform {
             changesAppIcon: true),
         sidebar: new SidebarRules(
             supportsCompactFloating: false,
-            usesCoreWidgetPreferences: false,
             revealsOnSpaceShortcut: true,
             shapesCorners: true,
             holdsToPreviewTabs: false,
@@ -109,7 +109,10 @@ public sealed class DevicePlatform {
             supportsSplitFocusFollowingPointer: true,
             supportsRecentTabSwitcher: true,
             managesTabPageResidency: false,
-            opensSpacesWithoutLoading: false),
+            opensSpacesWithoutLoading: false,
+            closesWindowWithLastTab: true,
+            tabsReopenedAtOnce: 3,
+            asksToReopenPages: true),
         peek: new PeekRules(
             supportsDraggingLinks: true,
             supportsBackgroundDimming: true,
@@ -158,6 +161,7 @@ public sealed class DevicePlatform {
         offersSplitInSiteControls: false,
         supportsMenuBar: false,
         supportsCompactHeaderActions: true,
+        browsesPrivatelyInPlace: true,
         supportsDeveloperTools: false,
         supportsDeveloperToolbar: false,
         supportsPageCapture: false,
@@ -225,7 +229,6 @@ public sealed class DevicePlatform {
             changesAppIcon: true),
         sidebar: new SidebarRules(
             supportsCompactFloating: true,
-            usesCoreWidgetPreferences: false,
             revealsOnSpaceShortcut: false,
             shapesCorners: true,
             holdsToPreviewTabs: true,
@@ -235,7 +238,10 @@ public sealed class DevicePlatform {
             supportsSplitFocusFollowingPointer: false,
             supportsRecentTabSwitcher: false,
             managesTabPageResidency: false,
-            opensSpacesWithoutLoading: true),
+            opensSpacesWithoutLoading: true,
+            closesWindowWithLastTab: false,
+            tabsReopenedAtOnce: 1,
+            asksToReopenPages: false),
         peek: new PeekRules(
             supportsDraggingLinks: false,
             supportsBackgroundDimming: false,
@@ -279,6 +285,7 @@ public sealed class DevicePlatform {
         offersSplitInSiteControls: true,
         supportsMenuBar: false,
         supportsCompactHeaderActions: false,
+        browsesPrivatelyInPlace: false,
         supportsDeveloperTools: true,
         supportsDeveloperToolbar: true,
         supportsPageCapture: true,
@@ -346,7 +353,6 @@ public sealed class DevicePlatform {
             changesAppIcon: false),
         sidebar: new SidebarRules(
             supportsCompactFloating: false,
-            usesCoreWidgetPreferences: true,
             revealsOnSpaceShortcut: true,
             shapesCorners: false,
             holdsToPreviewTabs: false,
@@ -356,7 +362,10 @@ public sealed class DevicePlatform {
             supportsSplitFocusFollowingPointer: true,
             supportsRecentTabSwitcher: true,
             managesTabPageResidency: true,
-            opensSpacesWithoutLoading: false),
+            opensSpacesWithoutLoading: false,
+            closesWindowWithLastTab: true,
+            tabsReopenedAtOnce: 3,
+            asksToReopenPages: false),
         peek: new PeekRules(
             supportsDraggingLinks: true,
             supportsBackgroundDimming: true,
@@ -456,6 +465,10 @@ public sealed class DevicePlatform {
     /// Whether the Space header menu carries compact actions such as New
     /// Window, Close Private Tabs, and Settings.
     internal bool SupportsCompactHeaderActions { get; }
+
+    /// Whether a window goes into private browsing and comes back, rather than
+    /// a window of its own opening for it.
+    internal bool BrowsesPrivatelyInPlace { get; }
 
     /// Whether the platform offers web inspector and developer-mode controls.
     internal bool SupportsDeveloperTools { get; }
@@ -631,7 +644,7 @@ public sealed class DevicePlatform {
         bool supportsBlankWindows, bool supportsTaskbarIntegration,
         bool supportsTabSharing,
         bool supportsTabTidying, bool offersSplitInSiteControls,
-        bool supportsMenuBar, bool supportsCompactHeaderActions, bool supportsDeveloperTools,
+        bool supportsMenuBar, bool supportsCompactHeaderActions, bool browsesPrivatelyInPlace, bool supportsDeveloperTools,
         bool supportsDeveloperToolbar, bool supportsPageCapture, bool supportsHardReload, bool supportsMultipleEngines,
         bool supportsHomeScreenShortcuts, bool supportsCollapsibleToolbar,
         bool supportsSpaceManager,
@@ -683,6 +696,7 @@ public sealed class DevicePlatform {
         OffersSplitInSiteControls = offersSplitInSiteControls;
         SupportsMenuBar = supportsMenuBar;
         SupportsCompactHeaderActions = supportsCompactHeaderActions;
+        BrowsesPrivatelyInPlace = browsesPrivatelyInPlace;
         SupportsDeveloperTools = supportsDeveloperTools;
         SupportsDeveloperToolbar = supportsDeveloperToolbar;
         SupportsPageCapture = supportsPageCapture;

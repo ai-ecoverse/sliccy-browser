@@ -75,6 +75,9 @@ public sealed class LayoutPieceSetting {
     /// Where New Tab opens the palette, for a field with room beside it.
     public static readonly LayoutPieceSetting NewTabPalette = new(name: "newTabPalette", title: "New Tab Palette", showsByTouch: false);
 
+    /// Where editing the address opens the palette, for a field with room beside it.
+    public static readonly LayoutPieceSetting AddressPalette = new(name: "addressPalette", title: "Address Palette", showsByTouch: false);
+
     public static readonly LayoutPieceSetting TintsPalette = new(name: "tintsPalette", title: "Tint the Palette",
         note: "The palette’s selected row takes the Space’s color.");
 
@@ -107,7 +110,7 @@ public sealed class LayoutPieceSetting {
     public static IReadOnlyList<LayoutPieceSetting> All { get; } = [
         Size, Grows, SpansRows, SpansRowsPastWindowButtons, Share, GroupButtons, HidesButton, HidesGroupButton, Arrangement,
         ArrangementInBarRow, ArrangementInRail, JoinsAction, FillsGroup, ButtonsAtStart, ButtonsAtEnd, AddressDisplay, AddressFill,
-        AddressBorder, UsesAccentWhenEditing, AnimatesIntoCommandPalette, NewTabPalette, TintsPalette, SpaceIcons, IconSize,
+        AddressBorder, UsesAccentWhenEditing, AnimatesIntoCommandPalette, NewTabPalette, AddressPalette, TintsPalette, SpaceIcons, IconSize,
         SpaceSizing, SpaceScale, PinsPerRow, PinsFillRow, KeepsRoom, Alignment, HidesTitle, WidgetLook
     ];
 

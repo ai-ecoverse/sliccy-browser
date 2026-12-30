@@ -45,7 +45,7 @@
             <div
                 class="widget-face widget-surface"
                 role="group"
-                aria-label={selected.label}
+                aria-label={selected.kind.cardLabel}
                 in:SidebarWidgetsModel.cardTransition
             >
                 {#snippet iconButton(action: SidebarWidgetAction, placement: string, label = action.accessibilityLabel)}

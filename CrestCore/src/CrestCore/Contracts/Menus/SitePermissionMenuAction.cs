@@ -21,7 +21,8 @@ public sealed class SitePermissionMenuAction {
     /// Returns the capability to Ask, titled as the capability names that
     /// choice, such as "Default (Block)" for automatic pop-ups.
     public static readonly SitePermissionMenuAction Ask = new(name: "ask", MenuLabel.Ask, symbol: "questionmark.circle",
-        SitePermissionDecision.Ask, offers: _ => true, title: subject => new MenuSitePermissionAskTitle(subject.Permission));
+        SitePermissionDecision.Ask, offers: _ => true, title: subject => new MenuSitePermissionAskTitle(subject.Permission),
+        appSettingsSymbol: "gearshape");
 
     public static readonly SitePermissionMenuAction Allow = new(name: "allow", MenuLabel.Allow, symbol: "checkmark.circle",
         SitePermissionDecision.GrantPersistently, offers: subject => !subject.Permission.IsAskedBySystem && !subject.Permission.FollowsAppSettings,
@@ -46,6 +47,10 @@ public sealed class SitePermissionMenuAction {
     /// The SF Symbol beside the row.
     public string Symbol { get; }
 
+    /// The SF Symbol beside the row where a capability follows the app's own
+    /// setting, or null when it keeps `Symbol`.
+    private readonly string? appSettingsSymbol;
+
     /// The decision choosing the row records.
     public SitePermissionDecision Decision { get; }
 
@@ -60,13 +65,15 @@ public sealed class SitePermissionMenuAction {
     #region Constructors
 
     private SitePermissionMenuAction(string name, MenuLabel label, string symbol, SitePermissionDecision decision,
-        Func<SitePermissionMenuSubject, bool> offers, Func<SitePermissionMenuSubject, MenuTitle> title) {
+        Func<SitePermissionMenuSubject, bool> offers, Func<SitePermissionMenuSubject, MenuTitle> title,
+        string? appSettingsSymbol = null) {
         Name = name;
         Label = label;
         Symbol = symbol;
         Decision = decision;
         this.offers = offers;
         this.title = title;
+        this.appSettingsSymbol = appSettingsSymbol;
     }
 
     #endregion
@@ -81,9 +88,12 @@ public sealed class SitePermissionMenuAction {
 
     /// The row for `subject`, or null when its menu does not hold it.
     internal MenuRow? Row(SitePermissionMenuSubject subject) => offers(subject)
-        ? new MenuActionRow(title(subject), new SymbolMenuIcon(Symbol),
+        ? new MenuActionRow(title(subject), new SymbolMenuIcon(SymbolFor(subject.Permission)),
             new SitePermissionChoice(subject.SpaceId, subject.Origin, subject.Permission, subject.Detail, this))
         : null;
+
+    private string SymbolFor(SitePermission permission) =>
+        permission.FollowsAppSettings ? appSettingsSymbol ?? Symbol : Symbol;
 
     /// Records the row's decision, when `subject`'s menu still holds it.
     internal void Run(SitePermissionMenuSubject subject, CommandTurn turn) {

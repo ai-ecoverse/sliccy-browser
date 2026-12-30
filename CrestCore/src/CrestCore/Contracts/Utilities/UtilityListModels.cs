@@ -10,7 +10,20 @@ namespace CrestCore.Contracts;
 public abstract record UtilityListRow(Guid Id, DateTimeOffset Date);
 
 /// What an Archive row can restore together, before searching or filtering.
-public sealed record SyncedTabRestore(Guid EventId, Guid TabId, int Count);
+public sealed record SyncedTabRestore(Guid EventId, Guid TabId, int Count) {
+    #region Actions - Reading
+
+    /// How many tabs of `space`'s archive each incoming merge closed.
+    internal static IReadOnlyDictionary<Guid, int> Counts(SpaceState space) =>
+        space.ArchivedTabs.Where(entry => entry.Closure is not null).CountBy(entry => entry.Closure!.EventId).ToDictionary();
+
+    /// What the row of `entry` restores together, or null for a tab closed on
+    /// its own. `counts` is its archive's `Counts`.
+    internal static SyncedTabRestore? Of(ArchivedTabState entry, IReadOnlyDictionary<Guid, int> counts) =>
+        entry.Closure is { } closure && counts[closure.EventId] is > 1 and var count ? new(closure.EventId, entry.Tab.Id, count) : null;
+
+    #endregion
+}
 
 /// An archived tab in the Archive list or the Library, which restores the
 /// tab: its title, why it was archived and from where, in the reason's symbol

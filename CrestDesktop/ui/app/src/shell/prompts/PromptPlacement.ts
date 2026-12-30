@@ -4,8 +4,8 @@ import {
     type ExtensionConsentPrompt,
     type FileDestinationPrompt,
     performPromptSurface,
-    type PromptSurface,
     type PromptSurfacePerformer,
+    type RoutedPrompt,
     type ScriptTextPrompt,
     type SignInPrompt,
 } from "@crest/contracts";
@@ -19,6 +19,9 @@ import { WaitingPermission } from "./WaitingPermission";
 import type { WindowPrompts } from "./WindowPrompts.svelte";
 
 // #region Types
+
+/** What placing a prompt reads of it. */
+export type PlacedPrompt = Pick<RoutedPrompt, "promptId" | "spaceId" | "surface">;
 
 /** The places one answer's prompts go to, which each placement adds to. */
 export interface PromptPlaceLists {
@@ -36,7 +39,7 @@ export interface PromptPlaceLists {
  * what draws it, so a kind the core gains fails to compile until it is
  * shown. A question with buttons, a script's text field and a sign-in go to
  * the window's question sheet; a permission request to its page's Site
- * Controls; a file's destination to the shell's chooser; an extension's
+ * Controls, or over the page itself where it has none; a file's destination to the shell's chooser; an extension's
  * consent to its install review.
  */
 export class PromptPlacement implements PromptSurfacePerformer {
@@ -44,18 +47,20 @@ export class PromptPlacement implements PromptSurfacePerformer {
 
     private readonly prompts: WindowPrompts;
     private readonly promptId: string;
+    private readonly spaceId: string;
     private readonly places: PromptPlaceLists;
 
     // #endregion
 
     // #region Constructors
 
-    /** Places the prompt `promptId` names, shown as `surface`, for the window's `prompts`, in `places`. */
-    public constructor(prompts: WindowPrompts, promptId: string, surface: PromptSurface, places: PromptPlaceLists) {
+    /** Places the prompt `routed`, where its surface shows it, for the window's `prompts`, in `places`. */
+    public constructor(prompts: WindowPrompts, routed: PlacedPrompt, places: PromptPlaceLists) {
         this.prompts = prompts;
-        this.promptId = promptId;
+        this.promptId = routed.promptId;
+        this.spaceId = routed.spaceId;
         this.places = places;
-        performPromptSurface(surface, this);
+        performPromptSurface(routed.surface, this);
     }
 
     // #endregion
@@ -91,7 +96,7 @@ export class PromptPlacement implements PromptSurfacePerformer {
     }
 
     public fileDestinationPrompt(surface: FileDestinationPrompt): void {
-        this.places.destinations.push({ promptId: this.promptId, surface });
+        this.places.destinations.push({ promptId: this.promptId, spaceId: this.spaceId, surface });
     }
 
     public extensionConsentPrompt(surface: ExtensionConsentPrompt): void {
