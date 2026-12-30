@@ -32,12 +32,12 @@ final class WebKitDevToolsDialogTests: XCTestCase {
         client.disconnect()
     }
 
-    func testAClientHearsOfTheLeaveQuestionButOnlyThePersonAnswersIt() async throws {
+    func testANavigationThePersonDeclinesIsReportedAsCancelled() async throws {
         let (page, inbox) = (AskingPage(asksToLeave: true), Inbox())
         let client = DevToolsClient(browser: page) { inbox.take($0) }
         let session = try await attach(client, to: page, inbox)
 
-        let question = try await pressKey(client, session, inbox)
+        let question = try await navigate(client, session, inbox)
         XCTAssertEqual(question["type"]?.string, "beforeunload")
         XCTAssertEqual(question["hasBrowserHandler"], .bool(true))
         XCTAssertEqual(question["frameId"]?.string, "tab")
@@ -48,13 +48,28 @@ final class WebKitDevToolsDialogTests: XCTestCase {
         try await waitUntil("the refusal") { inbox.reply(to: 4) != nil }
         XCTAssertEqual(inbox.reply(to: 4)?["data"]?.string, "person-answers")
         XCTAssertNil(inbox.event("Page.javascriptDialogClosed"))
+        XCTAssertNil(inbox.reply(to: 3))
 
         page.answerAsThePerson?(false, nil)
         XCTAssertEqual(inbox.event("Page.javascriptDialogClosed")?["result"], .bool(false))
-        client.receive(
-            #"{"id":5,"method":"Page.handleJavaScriptDialog","sessionId":"\#(session)","params":{"accept":true}}"#)
-        try await waitUntil("the late answer") { inbox.reply(to: 5) != nil }
-        XCTAssertNil(inbox.reply(to: 5)?["data"])
+        try await waitUntil("the navigation") { inbox.reply(to: 3) != nil }
+        XCTAssertEqual(
+            inbox.reply(to: 3), .object(["frameId": .string("tab"), "errorText": .string("net::ERR_ABORTED")]))
+        client.disconnect()
+    }
+
+    /// The wait is longer than a load has to start, after which one that never
+    /// did counts as a move within the document.
+    func testANavigationThePersonHasYetToAnswerIsNotReportedAsDone() async throws {
+        let (page, inbox) = (AskingPage(asksToLeave: true, personWait: .seconds(3)), Inbox())
+        let client = DevToolsClient(browser: page) { inbox.take($0) }
+        let session = try await attach(client, to: page, inbox)
+
+        _ = try await navigate(client, session, inbox)
+        try await waitUntil("the navigation") { inbox.reply(to: 3) != nil }
+        XCTAssertEqual(inbox.reply(to: 3)?["data"]?.string, "person-answers")
+        XCTAssertNil(inbox.event("Page.javascriptDialogClosed"))
+        page.answerAsThePerson?(false, nil)
         client.disconnect()
     }
 
@@ -76,6 +91,18 @@ final class WebKitDevToolsDialogTests: XCTestCase {
         client.receive(
             #"{"id":3,"method":"Input.dispatchKeyEvent","sessionId":"\#(session)","#
                 + #""params":{"type":"rawKeyDown","key":"a","code":"KeyA"}}"#)
+        return try await openedDialog(inbox)
+    }
+
+    /// Sends the page elsewhere, and answers with the question it asks first.
+    private func navigate(_ client: DevToolsClient, _ session: String, _ inbox: Inbox) async throws -> DevToolsValue {
+        client.receive(
+            #"{"id":3,"method":"Page.navigate","sessionId":"\#(session)","#
+                + #""params":{"url":"https://example.com/next"}}"#)
+        return try await openedDialog(inbox)
+    }
+
+    private func openedDialog(_ inbox: Inbox) async throws -> DevToolsValue {
         try await waitUntil("the dialog") { inbox.event("Page.javascriptDialogOpening") != nil }
         return try XCTUnwrap(inbox.event("Page.javascriptDialogOpening"))
     }
@@ -104,26 +131,30 @@ private final class Inbox {
     }
 }
 
-/// A browser with one tab, whose page asks something at each key press. As a
-/// leave question it asks the person, for whom the test answers.
+/// A browser with one tab, whose page asks something at each key press. One that
+/// `asksToLeave` asks the person before it goes on to `/next`, for whom the test
+/// answers.
 @MainActor
-private final class AskingPage: NSObject, DevToolsBrowsing, WKUIDelegate {
+private final class AskingPage: NSObject, DevToolsBrowsing, WKUIDelegate, WKNavigationDelegate {
     // MARK: - Variables
 
     let webView: WKWebView
     let product = "Crest (WebKit)"
     private let asksToLeave: Bool
+    private let personWait: Duration
     private(set) var answerAsThePerson: (@MainActor (Bool, String?) -> Void)?
 
     // MARK: - Initializers
 
-    init(asksToLeave: Bool) {
+    init(asksToLeave: Bool, personWait: Duration = .seconds(10)) {
         self.asksToLeave = asksToLeave
+        self.personWait = personWait
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 200, height: 200), configuration: configuration)
         super.init()
         webView.uiDelegate = self
+        webView.navigationDelegate = self
         webView.loadHTMLString(
             """
             <title>ready</title>
@@ -155,6 +186,14 @@ private final class AskingPage: NSObject, DevToolsBrowsing, WKUIDelegate {
         }
     }
 
+    func webView(
+        _ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction
+    ) async -> WKNavigationActionPolicy {
+        guard asksToLeave, navigationAction.request.url?.path == "/next" else { return .allow }
+        let leaves = try? await webView.evaluateJavaScript("confirm('Leave?')") as? Bool
+        return leaves == true ? .allow : .cancel
+    }
+
     // MARK: - Actions - Targets
 
     func userAgent() async -> String { "Crest" }
@@ -165,7 +204,8 @@ private final class AskingPage: NSObject, DevToolsBrowsing, WKUIDelegate {
         let document = WebKitDevToolsDocument.shared(
             for: webView, targetID: id, observesPage: false,
             host: WebKitDevToolsDocument.Host(
-                navigate: { _ in }, reload: {}, stepHistory: { _ in }, isProtected: { _ in false }))
+                navigate: { [weak self] url in self?.webView.load(URLRequest(url: url)) }, reload: {},
+                stepHistory: { _ in }, isProtected: { _ in false }), personWait: personWait)
         return WebKitDevToolsPage(document: document, events: events)
     }
     func openTarget(url: URL, inBackground: Bool) async -> String? { nil }

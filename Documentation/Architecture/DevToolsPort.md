@@ -102,9 +102,15 @@ which its navigation delegate refuses.
   the person answers them, in Crest's own UI. A leave-page question stays with the
   person. A client only hears of it, with `type: beforeunload` and
   `hasBrowserHandler: true`, and `Page.handleJavaScriptDialog` fails with
-  `error.data` of `person-answers` until the person has answered. Chromium sets
-  `hasBrowserHandler` for every dialog in a window, so a client can't tell from
-  that alone.
+  `error.data` of `person-answers` until the person has answered. That value is
+  Crest's own, not the protocol's: Chromium sets `hasBrowserHandler` for every
+  dialog in a window, so a client can't tell from that alone.
+- **A load the person holds up** isn't reported as done. If they stay,
+  `Page.navigate` answers `errorText: net::ERR_ABORTED`, as Chromium does, and
+  `Page.reload` and `Page.navigateToHistoryEntry`, whose replies have no such
+  field, fail. If they haven't answered after 10 seconds, all three fail with
+  `person-answers`, and the page may still load later. Clients stop listening
+  after 15 or 30 seconds, so a later answer would reach none.
 - **`Target.setAutoAttach`** answers *not found* on a page session, deliberately.
   `WKWebView` has no frame targets to attach to, and a client's guard reads that
   answer to fail closed on a page with iframes. Don't answer it as a no-op: that

@@ -3,7 +3,7 @@
     {
       "id": "devtools-leave-question-reported",
       "category": "improved",
-      "message": "An agent that leaves a page with unsaved text is told that the page is waiting for your answer",
+      "message": "An agent that leaves a page with unsaved text is told that the page is waiting for your answer, or that you chose to stay",
       "platforms": ["mac", "ios"]
     }
   ]

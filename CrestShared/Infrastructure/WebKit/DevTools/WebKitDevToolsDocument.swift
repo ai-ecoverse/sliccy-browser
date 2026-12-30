@@ -91,6 +91,9 @@ final class WebKitDevToolsDocument: NSObject {
     let host: Host
     private let targetID: String
     private let observesPage: Bool
+    /// How long a load waits for the person's answer before its client is told
+    /// so. Clients stop listening after 15 or 30 seconds.
+    private let personWait: Duration
     /// The name the runtime keeps itself under in a document.
     private let runtimeKey = "__crest_" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
     private let handlerName = "crestDevTools" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
@@ -116,7 +119,7 @@ final class WebKitDevToolsDocument: NSObject {
     /// loading again.
     private var isAwaitingLoad = false
     private var sawLoadStart = false
-    private var commitWaiters: [CheckedContinuation<Void, Never>] = []
+    private var commitWaiters: [CheckedContinuation<Void, any Error>] = []
     private var openDialog: CheckedContinuation<(accepted: Bool, text: String?), Never>?
     /// Whether the page waits for the person to say whether to leave it.
     private(set) var asksToLeave = false
@@ -137,11 +140,12 @@ final class WebKitDevToolsDocument: NSObject {
 
     // MARK: - Initializers
 
-    private init(webView: WKWebView, targetID: String, observesPage: Bool, host: Host) {
+    private init(webView: WKWebView, targetID: String, observesPage: Bool, host: Host, personWait: Duration) {
         self.webView = webView
         self.targetID = targetID
         self.observesPage = observesPage
         self.host = host
+        self.personWait = personWait
         super.init()
         lastURL = webView.url?.absoluteString
     }
@@ -149,9 +153,12 @@ final class WebKitDevToolsDocument: NSObject {
     /// The document of `webView`, shared with any session already attached.
     /// `observesPage` says whether the page owns its content controller,
     /// which console and network reports travel through.
-    static func shared(for webView: WKWebView, targetID: String, observesPage: Bool, host: Host) -> Self {
+    static func shared(
+        for webView: WKWebView, targetID: String, observesPage: Bool, host: Host, personWait: Duration = .seconds(10)
+    ) -> Self {
         if let document = attached.object(forKey: webView) as? Self { return document }
-        let document = Self(webView: webView, targetID: targetID, observesPage: observesPage, host: host)
+        let document = Self(
+            webView: webView, targetID: targetID, observesPage: observesPage, host: host, personWait: personWait)
         attached.setObject(document, forKey: webView)
         return document
     }
@@ -233,6 +240,7 @@ final class WebKitDevToolsDocument: NSObject {
         return { leaving, text in
             document.asksToLeave = false
             document.reportDialogClosed(accepted: leaving, text: text)
+            if !leaving { document.cancelLoad() }
             answer(leaving, text)
         }
     }
@@ -630,7 +638,7 @@ final class WebKitDevToolsDocument: NSObject {
         Task { @MainActor [weak self] in
             // A load to the same document, such as a fragment, never starts.
             try? await Task.sleep(for: Self.loadStartWait)
-            guard let self, self.isAwaitingLoad, !self.sawLoadStart else { return }
+            guard let self, self.isAwaitingLoad, !self.sawLoadStart, !self.asksToLeave else { return }
             self.isAwaitingLoad = false
             self.resumeCommitWaiters()
             self.syncDocument()
@@ -639,20 +647,35 @@ final class WebKitDevToolsDocument: NSObject {
 
     /// Returns once the load just asked for commits, fails or isn't coming.
     /// As in Chromium, a navigation answers only then: a client reads the
-    /// document right after, and must not find the one being replaced.
-    func awaitCommit() async {
+    /// document right after, and must not find the one being replaced. Throws
+    /// when the person kept the page, or has yet to say whether to leave it.
+    func awaitCommit() async throws {
         guard isAwaitingLoad else { return }
+        let (asked, personWait) = (loader, personWait)
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: Self.commitWait)
-            self?.resumeCommitWaiters()
+            try? await Task.sleep(for: personWait)
+            if let self, self.loader == asked, self.asksToLeave { self.resumeCommitWaiters(throwing: .waitsForPerson) }
+            try? await Task.sleep(for: Self.commitWait - personWait)
+            guard let self, self.loader == asked else { return }
+            self.resumeCommitWaiters(throwing: self.asksToLeave ? .waitsForPerson : nil)
         }
-        await withCheckedContinuation { commitWaiters.append($0) }
+        try await withCheckedThrowingContinuation { commitWaiters.append($0) }
     }
 
-    private func resumeCommitWaiters() {
+    /// The person kept the page, so the load a client asked for isn't coming,
+    /// and the next document takes a loader id of its own.
+    private func cancelLoad() {
+        isAwaitingLoad = false
+        isLoaderAhead = false
+        resumeCommitWaiters(throwing: .stayed)
+    }
+
+    private func resumeCommitWaiters(throwing failure: DevToolsFailure? = nil) {
         let waiters = commitWaiters
         commitWaiters = []
-        for waiter in waiters { waiter.resume() }
+        for waiter in waiters {
+            if let failure { waiter.resume(throwing: failure) } else { waiter.resume() }
+        }
     }
 
     // MARK: - Actions - Document
