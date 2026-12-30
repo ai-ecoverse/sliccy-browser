@@ -217,6 +217,30 @@ public sealed class LibraryTests {
         }
     }
 
+    /// A phone ends the app without closing the library, so going back to an
+    /// older version within a day opens the file as that version left it,
+    /// without the device tables this version added.
+    [Fact]
+    public void WhatAnOlderVersionChangedComesBackBeforeThisOneEverWroteTheCopy() {
+        using var directory = new StorageDirectory();
+        using var stopped = new StorageDirectory();
+        InstalledFile(directory);
+        using (var app = Launch(directory)) {
+            _ = TestWorkspaces.OpenStored(app);
+            CopyFolder(directory.Path, stopped.Path);
+        }
+        var opened = Guid.NewGuid();
+        Older(stopped, session => {
+            var space = session.Spaces[0];
+            return session with { Spaces = [space with { Tabs = [.. space.Tabs, space.Tabs[1] with { Id = opened, CustomTitle = "Opened there" }] }, .. session.Spaces.Skip(1)] };
+        });
+
+        using var again = Launch(stopped);
+
+        Assert.Equal("Opened there", Session(again).Spaces[0].Tabs.Single(tab => tab.Id == opened).CustomTitle);
+        Assert.Empty(Directory.GetDirectories(stopped.Path, "Recovery-*"));
+    }
+
     [Fact]
     public void WhatAnOlderVersionRemovedStaysRemovedAndTheSessionOpens() {
         // What the person does in the older version: closes the last tab, the first one, every one, or one after opening another, or deletes a Space.

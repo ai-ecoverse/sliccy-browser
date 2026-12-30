@@ -134,6 +134,8 @@ internal sealed class OlderVersionCopy {
             var stamp = Stamp(source, now, stored.Session, stored.Journal);
             DevicePart[] changed = [.. DevicePart.All.Where(part => before is not null && part.TableNames.Any(table =>
                 stamp.Parts.GetValueOrDefault(table) != before.Parts.GetValueOrDefault(table)))];
+            // Until this version first writes the copy, it has none of the tables this version added.
+            source.StandInForMissingDeviceTables();
             return (new(stored, source.ReadDevice(buttons), changed, before), stamp with { Owed = true });
         } catch (Exception error) when (error is StorageException or Rejected or IOException or UnauthorizedAccessException) {
             return (null, null);

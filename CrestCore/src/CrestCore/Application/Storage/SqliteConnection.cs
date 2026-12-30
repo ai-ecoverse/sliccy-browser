@@ -1086,6 +1086,15 @@ internal sealed partial class SqliteConnection : IDisposable {
         }
     }
 
+    /// Has each device table this file lacks, one a later version added, read
+    /// as an empty one. The stand-ins go with the connection, so the file stays
+    /// as it is, and a connection that only reads it may ask for them.
+    public void StandInForMissingDeviceTables() {
+        var held = DeviceTables("main").ToHashSet(StringComparer.Ordinal);
+        foreach (var (name, create) in DevicePart.All.SelectMany(part => part.TableNames.Zip(part.Tables)))
+            if (!held.Contains(name)) Execute(create.Replace("CREATE TABLE", "CREATE TEMP TABLE", StringComparison.Ordinal));
+    }
+
     /// The SHA-256 digest of everything `part` keeps, by the table it keeps it
     /// in; a table the file does not have reads as an empty one.
     public IEnumerable<KeyValuePair<string, string>> DigestDevice(DevicePart part) {
