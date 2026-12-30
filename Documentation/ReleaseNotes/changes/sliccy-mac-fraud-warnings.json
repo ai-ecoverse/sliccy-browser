@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-mac-fraud-warnings",
+      "category": "fixed",
+      "message": "Sliccy Browser for Mac warns before it opens a website known to be fraudulent, as it does on iPhone and iPad.",
+      "platforms": ["mac"]
+    }
+  ]
+}
