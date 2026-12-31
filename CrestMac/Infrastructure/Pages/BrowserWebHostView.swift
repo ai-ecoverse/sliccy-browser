@@ -212,6 +212,13 @@ final class BrowserWebHostView: NSView {
     /// view it is in is hidden.
     private var isDrawn: Bool { window != nil && !isHiddenOrHasHiddenAncestor }
 
+    /// Whether `window` draws a page at `point`, whatever lies over it.
+    static func isDrawn(at point: NSPoint, in window: NSWindow) -> Bool {
+        claimants.allObjects.contains {
+            $0.window === window && $0.isDrawn && $0.visibleRect.contains($0.convert(point, from: nil))
+        }
+    }
+
     /// The host in `window` that shows `webView` when the one showing it lets
     /// go or goes off screen: the newest claim the window draws, or else the
     /// newest claim.

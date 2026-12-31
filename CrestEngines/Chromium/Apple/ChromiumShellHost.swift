@@ -51,7 +51,8 @@
         // MARK: - Actions - Extensions
 
         func opensExtensions(in space: SpaceModel, page: BrowserPage?) -> Bool {
-            !ChromiumComposition.extensions.popupCycle(for: space.identity, page: page?.chromiumPage).isEmpty
+            ChromiumComposition.extensions.opensPopup(
+                in: space.identity, page: page?.chromiumPage, documentURL: page?.live.documentURL)
         }
 
         func openNextExtension(in space: SpaceModel, page: BrowserPage?, window: NSWindow?) {

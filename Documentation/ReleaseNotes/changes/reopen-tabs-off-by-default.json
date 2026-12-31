@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {
+      "id": "reopen-tabs-off-by-default",
+      "category": "improved",
+      "message": "Crest no longer loads all your tabs again when it opens, so it uses much less memory after a restart. Your tabs stay where they are and load when you select them. To load them all again, turn on Reopen tabs from last time in Settings, General."
+    }
+  ]
+}

@@ -23,8 +23,18 @@ export class PieceFlyout {
 
     // #region Constructors
 
-    /** While the popover is open, keeps the side or bar under it out and waits for a press on the page. */
-    public constructor() {
+    /**
+     * While the popover is open, keeps the side or bar under it out and waits for a press on the page. One that is
+     * about the shown Space closes once another is `shown`.
+     */
+    public constructor(shown?: () => string) {
+        $effect(() => {
+            if (!this.anchor || !shown) return;
+            const opened = untrack(shown);
+            $effect(() => {
+                if (shown() !== opened) untrack(() => this.close());
+            });
+        });
         $effect(() => {
             if (!this.anchor) return;
             return untrack(() => this.stayOpen());

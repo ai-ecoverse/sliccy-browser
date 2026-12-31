@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "space-selector-list-keys-and-more",
+      "category": "fixed",
+      "message": "The Space Selector’s list opens at the Space you’re in and follows the arrow keys at once. A click picks a Space from it inside a bar’s More menu too, and it closes when you switch Spaces.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

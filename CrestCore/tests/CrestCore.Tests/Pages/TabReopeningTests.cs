@@ -30,7 +30,7 @@ public sealed class TabReopeningTests : IDisposable {
     public void Dispose() => directory.Dispose();
 
     /// One run of Crest over the directory's library, on an engine that keeps
-    /// a tab's state.
+    /// a tab's state. The first one turns reopening on.
     private (CrestApp App, Engine Engine, RecordingEngine Binding, Guid Workspace) Run(DevicePlatform platform, JsonNode? session = null) {
         var app = new CrestApp(new AppConfiguration(directory.Path, platform), clock, new TestIds());
         var binding = new RecordingEngine();
@@ -41,7 +41,9 @@ public sealed class TabReopeningTests : IDisposable {
             app.Send(new AdoptLegacySession(installed with { Core = Bytes(session!) }, SeedSession()));
         }
         app.Send(new AdoptSetupCompletion(Completed: true));
-        return (app, engine, binding, TestWorkspaces.OpenStored(app).Workspace);
+        var workspace = TestWorkspaces.OpenStored(app).Workspace;
+        if (session is not null) app.Send(new SetAppPreferences(workspace, AppPreferences.Default with { ReopensLoadedTabs = true }));
+        return (app, engine, binding, workspace);
     }
 
     /// Starts the launch's window as an app does, on the Start Page of

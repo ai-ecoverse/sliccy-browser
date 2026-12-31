@@ -177,7 +177,6 @@
                         <div class="page-row-overlay">
                             {#if windowSidebar.dialog && !model.spaceBoard.isPresented}
                                 <SidebarDialogLayer
-                                    {session}
                                     dialog={windowSidebar.dialog}
                                     onDone={() => windowSidebar.answered()}
                                 />

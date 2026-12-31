@@ -130,6 +130,13 @@ Its pages' delegate also answers five private WebKit callbacks: saving a
 document's data, video entering or leaving Picture in Picture, leaving a page
 with unsaved changes, unused scrolling and leaving full screen.
 
+## Where the app opens
+
+SLICC runs in a tab and should come back with the app. So on iPhone, iPad and
+Apple Vision Pro each window opens on the tab it was on, where Crest opens on
+the Start Page, unless Start on new tab is on. On the Mac only a new install
+starts that way, and When Crest opens in Settings changes it.
+
 ## Session cookies
 
 Many sites sign people in with a cookie that has no date, which WebKit forgets

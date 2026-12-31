@@ -55,16 +55,17 @@ public sealed record LaunchEnvironment(
     /// The mobile showcase always opens on the Start Page. Setup and isolated
     /// launches restore the last active tab so a fixture opens where it was
     /// staged; everyone else returns to the tab they were on while Crest
-    /// reopens their tabs, or gets the startup they chose. Starting on a new
-    /// tab, which a person turns on, comes first, and the Start Page next while
-    /// the launch holds back every page.
+    /// reopens their tabs or on a platform that `ReturnsToLastTab`, or gets
+    /// the startup they chose. Starting on a new tab, which a person turns on,
+    /// comes first, and the Start Page next while the launch holds back every
+    /// page.
     private StartupBehavior Startup(DevicePlatform platform, bool isolated, AppPreferences preferences, bool hasActiveLaunchGate,
         bool holdsBackEveryPage) {
         if (platform.Setup.ShowcaseOpensStartPage && PresentsShowcase) return StartupBehavior.ShowStartPage;
         if (hasActiveLaunchGate || isolated) return StartupBehavior.LastActiveTab;
         if (preferences.Startup.OpensNewTab) return preferences.Startup;
         if (holdsBackEveryPage) return StartupBehavior.ShowStartPage;
-        return preferences.ReopensLoadedTabs ? StartupBehavior.LastActiveTab : preferences.Startup;
+        return preferences.ReopensLoadedTabs || platform.ReturnsToLastTab ? StartupBehavior.LastActiveTab : preferences.Startup;
     }
 
     #endregion

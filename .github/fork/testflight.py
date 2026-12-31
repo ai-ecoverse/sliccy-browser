@@ -100,6 +100,7 @@ MAC_LEFT_OUT = frozenset({
     "extension-notifications-ask-macos",
     "jiohotstar-opens-in-webkit",
     "reload-keeps-the-engine",
+    "shortcuts-with-extensions",
     # Crest's What's New page after an update.
     "open-whats-new-after-update-setting",
 })

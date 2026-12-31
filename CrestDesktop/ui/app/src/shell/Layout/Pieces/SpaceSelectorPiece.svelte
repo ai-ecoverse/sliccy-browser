@@ -55,7 +55,14 @@
     {/if}
 </button>
 {#if flyout.anchor}
-    <Popover anchor={flyout.anchor} label={title} edge="bottom" ignore={flyout.button} onClose={() => flyout.close()}>
+    <Popover
+        anchor={flyout.anchor}
+        label={title}
+        edge="bottom"
+        ignore={flyout.button}
+        initialFocus={SpaceSelectorModel.shownRow}
+        onClose={() => flyout.close()}
+    >
         <div
             class="space-selector-list"
             role="listbox"
@@ -73,7 +80,7 @@
                     tabindex="-1"
                     aria-selected={space.id === pieces.space.id}
                     onclick={() => model.pick(space)}
-                    {@attach space.id === pieces.space.id && ((row) => row.scrollIntoView({ block: "nearest" }))}
+                    {@attach space.id === pieces.space.id && model.reveal()}
                 >
                     <SpaceSymbolArtwork {symbol} branding={look} {paint} {locked} size={18} lockSize={5} />
                     <span class="space-selector-name">{name}</span>

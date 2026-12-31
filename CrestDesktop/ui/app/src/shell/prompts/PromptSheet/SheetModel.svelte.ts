@@ -69,6 +69,12 @@ export class SheetModel {
         return SurfaceFocus.hold(true, initial, invoker);
     }
 
+    /** Leaves the keyboard where it is for a press beside the sheet's field and buttons. */
+    public static keepKeyboard(event: MouseEvent): void {
+        const pressed = event.target;
+        if (pressed instanceof Element && !pressed.closest("input, button")) event.preventDefault();
+    }
+
     // #endregion
 
     // #region Actions - Answers

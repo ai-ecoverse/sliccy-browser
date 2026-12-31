@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "shortcuts-with-extensions",
+      "category": "fixed",
+      "message": "Shortcuts such as Command-T no longer lag when you use several extensions, and Crest does less work while pages load.",
+      "platforms": ["mac"]
+    }
+  ]
+}

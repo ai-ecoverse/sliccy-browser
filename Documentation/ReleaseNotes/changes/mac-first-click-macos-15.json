@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mac-first-click-macos-15",
+      "category": "fixed",
+      "message": "On macOS 15, the first click on the page while you edit the address now reaches it. A middle click there works too, on every Mac.",
+      "platforms": ["mac"]
+    }
+  ]
+}

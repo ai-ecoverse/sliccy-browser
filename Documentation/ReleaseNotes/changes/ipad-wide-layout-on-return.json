@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "ipad-wide-layout-on-return",
+      "category": "fixed",
+      "message": "On iPad, Crest keeps its wide layout as you come back to it, instead of taking a narrow window’s layout for a moment.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

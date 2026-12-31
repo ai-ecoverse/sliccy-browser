@@ -9,7 +9,7 @@ extension MobileBrowserRootContent {
     var address: String { model.address }
 
     var presentation: MobileBrowserPresentation {
-        MobileBrowserPresentation.fitting(settledRootSize, isPhone: Self.isPhone)
+        settledRootSize.presentation(isPhone: Self.isPhone)
     }
 
     var presentsSplitView: Bool {

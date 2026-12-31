@@ -87,6 +87,36 @@ struct MobileSoftwareKeyboard: Equatable, Sendable {
         return size == otherSize || size == CGSize(width: otherSize.height, height: otherSize.width)
     }
 
+    // MARK: - Actions - Traces
+
+    /// Whether a keyboard that ends at `endFrame` is off the screen but for a
+    /// trace: a sliver far thinner than a pixel, which rounding leaves as the
+    /// system places the keyboard for a window that is not full screen.
+    static func leavesTrace(_ endFrame: CGRect, on screenBounds: CGRect) -> Bool {
+        let covered = endFrame.intersection(screenBounds)
+        return !covered.isNull && covered.height > 0 && covered.height < 0.01
+    }
+
+    /// Reports a keyboard that left only a trace again, as one that is gone.
+    /// WebKit takes the trace for a keyboard over the page, and still does at
+    /// the same place once the window is taller: the page then moves what it
+    /// fixes to its top out of sight as it scrolls. It hears this report after
+    /// the one that `notification` is.
+    @MainActor
+    static func clearTrace(reportedBy notification: Notification) {
+        // visionOS has no screen for a keyboard to leave a trace on.
+        #if !os(visionOS)
+            guard let screen = notification.object as? UIScreen, var report = notification.userInfo,
+                let endFrame = report[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+                leavesTrace(endFrame, on: screen.bounds)
+            else { return }
+            report[UIResponder.keyboardFrameEndUserInfoKey] = CGRect(
+                x: endFrame.minX, y: screen.bounds.maxY, width: endFrame.width, height: 0)
+            let cleared = Notification(name: notification.name, object: screen, userInfo: report)
+            Task { @MainActor in NotificationCenter.default.post(cleared) }
+        #endif
+    }
+
     // MARK: - Actions - Layout
 
     /// Whether a window of `size` makes room for the keyboard: not for one
