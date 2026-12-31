@@ -165,7 +165,7 @@ final class WebKitDevToolsPage: NSObject, DevToolsPageSession {
         "Page.enable": { page, _ in page.setEnabled(\.isPageEnabled) },
         "Page.disable": { page, _ in page.setDisabled(\.isPageEnabled) },
         "Page.navigate": { page, parameters in try await page.navigate(parameters) },
-        "Page.reload": { page, _ in await page.reload() },
+        "Page.reload": { page, _ in try await page.reload() },
         "Page.stopLoading": { page, _ in page.stopLoading() },
         "Page.getFrameTree": { page, _ in try await page.frameTree() },
         "Page.getNavigationHistory": { page, _ in page.navigationHistory() },
@@ -453,6 +453,7 @@ final class WebKitDevToolsPage: NSObject, DevToolsPageSession {
     private func answerDialog(_ parameters: DevToolsValue) throws -> DevToolsValue {
         let answer = try parameters.decoded(as: DialogAnswer.self)
         guard document.answerDialog(accepted: answer.accept, text: answer.promptText) else {
+            if document.asksToLeave { throw DevToolsFailure.personAnswers }
             throw DevToolsFailure(message: "No dialog is showing")
         }
         return .object([:])
@@ -470,14 +471,19 @@ final class WebKitDevToolsPage: NSObject, DevToolsPageSession {
         document.willLoad()
         let loaderID = document.loaderID
         host.navigate(url)
-        await document.awaitCommit()
+        do {
+            try await document.awaitCommit()
+        } catch let failure as DevToolsFailure where failure == .stayed {
+            // As Chromium answers for a navigation that was cancelled.
+            return .object(["frameId": .string(frameID), "errorText": .string("net::ERR_ABORTED")])
+        }
         return .object(["frameId": .string(frameID), "loaderId": .string(loaderID)])
     }
 
-    private func reload() async -> DevToolsValue {
+    private func reload() async throws -> DevToolsValue {
         document.willLoad()
         host.reload()
-        await document.awaitCommit()
+        try await document.awaitCommit()
         return .object([:])
     }
 
@@ -509,7 +515,7 @@ final class WebKitDevToolsPage: NSObject, DevToolsPageSession {
         guard !host.isProtected(item.url) else { throw DevToolsFailure.refusedTarget }
         document.willLoad()
         host.stepHistory(offset)
-        await document.awaitCommit()
+        try await document.awaitCommit()
         return .object([:])
     }
 

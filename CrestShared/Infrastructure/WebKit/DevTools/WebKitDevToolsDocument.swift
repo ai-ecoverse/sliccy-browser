@@ -91,6 +91,9 @@ final class WebKitDevToolsDocument: NSObject {
     let host: Host
     private let targetID: String
     private let observesPage: Bool
+    /// How long a load waits for the person's answer before its client is told
+    /// so. Clients stop listening after 15 or 30 seconds.
+    private let personWait: Duration
     /// The name the runtime keeps itself under in a document.
     private let runtimeKey = "__crest_" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
     private let handlerName = "crestDevTools" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
@@ -116,8 +119,10 @@ final class WebKitDevToolsDocument: NSObject {
     /// loading again.
     private var isAwaitingLoad = false
     private var sawLoadStart = false
-    private var commitWaiters: [CheckedContinuation<Void, Never>] = []
+    private var commitWaiters: [CheckedContinuation<Void, any Error>] = []
     private var openDialog: CheckedContinuation<(accepted: Bool, text: String?), Never>?
+    /// Whether the page waits for the person to say whether to leave it.
+    private(set) var asksToLeave = false
     /// Navigations held for a client's answer, by request.
     private var paused: [String: (session: WebKitDevToolsPage, answer: CheckedContinuation<Bool, Never>)] = [:]
     private var nextPause = 1
@@ -135,11 +140,12 @@ final class WebKitDevToolsDocument: NSObject {
 
     // MARK: - Initializers
 
-    private init(webView: WKWebView, targetID: String, observesPage: Bool, host: Host) {
+    private init(webView: WKWebView, targetID: String, observesPage: Bool, host: Host, personWait: Duration) {
         self.webView = webView
         self.targetID = targetID
         self.observesPage = observesPage
         self.host = host
+        self.personWait = personWait
         super.init()
         lastURL = webView.url?.absoluteString
     }
@@ -147,9 +153,12 @@ final class WebKitDevToolsDocument: NSObject {
     /// The document of `webView`, shared with any session already attached.
     /// `observesPage` says whether the page owns its content controller,
     /// which console and network reports travel through.
-    static func shared(for webView: WKWebView, targetID: String, observesPage: Bool, host: Host) -> Self {
+    static func shared(
+        for webView: WKWebView, targetID: String, observesPage: Bool, host: Host, personWait: Duration = .seconds(10)
+    ) -> Self {
         if let document = attached.object(forKey: webView) as? Self { return document }
-        let document = Self(webView: webView, targetID: targetID, observesPage: observesPage, host: host)
+        let document = Self(
+            webView: webView, targetID: targetID, observesPage: observesPage, host: host, personWait: personWait)
         attached.setObject(document, forKey: webView)
         return document
     }
@@ -200,37 +209,67 @@ final class WebKitDevToolsDocument: NSObject {
 
     /// Asks the client to answer the dialog `frame` opened. One that doesn't
     /// answer in time has it dismissed, as Chromium's clients do by default.
-    /// Clients answer only for the page's own frame, so a child frame is never
-    /// named as that, and goes unnamed where the port has no id for it.
     static func askClient(
         type: String, message: String, defaultText: String?, frame: WKFrameInfo, in webView: WKWebView
     ) async -> (accepted: Bool, text: String?) {
         guard let document = attached.object(forKey: webView) else { return (false, nil) }
-        let url = (frame.isMainFrame ? webView.url : frame.request.url)?.absoluteString ?? ""
-        let frameID = frame.isMainFrame ? document.frameID : frameAddresses.object(forKey: webView)?.ids[url]
-        var opening: [String: DevToolsValue] = [
-            "url": .string(url), "message": .string(message), "type": .string(type),
-            "hasBrowserHandler": .bool(false), "defaultPrompt": .string(defaultText ?? ""),
-        ]
-        if let frameID { opening["frameId"] = .string(frameID) }
         let reply = await withCheckedContinuation { continuation in
             document.openDialog?.resume(returning: (false, nil))
             document.openDialog = continuation
-            for session in document.sessions {
-                session.report("Page.javascriptDialogOpening", opening, when: session.isPageEnabled)
-            }
+            document.reportDialogOpened(
+                type: type, message: message, defaultText: defaultText, frame: frame, personAnswers: false)
             Task { @MainActor [weak document] in
                 try? await Task.sleep(for: dialogWait)
                 document?.answerDialog(accepted: false, text: nil)
             }
         }
-        for session in document.sessions {
+        document.reportDialogClosed(accepted: reply.accepted, text: reply.text)
+        return reply
+    }
+
+    /// Tells clients that `frame` asks the person whether to leave the page.
+    /// Returns `answer`, which first tells them what the person chose.
+    static func reportingLeaveQuestion(
+        _ message: String, frame: WKFrameInfo, in webView: WKWebView,
+        answer: @escaping @MainActor (Bool, String?) -> Void
+    ) -> @MainActor (Bool, String?) -> Void {
+        guard let document = attached.object(forKey: webView) else { return answer }
+        document.asksToLeave = true
+        document.reportDialogOpened(
+            type: "beforeunload", message: message, defaultText: nil, frame: frame, personAnswers: true)
+        return { leaving, text in
+            document.asksToLeave = false
+            document.reportDialogClosed(accepted: leaving, text: text)
+            if !leaving { document.cancelLoad() }
+            answer(leaving, text)
+        }
+    }
+
+    /// Clients answer only for the page's own frame, so a child frame is never
+    /// named as that, and goes unnamed where the port has no id for it. The
+    /// address is the document's: `WKWebView` already names the one a page
+    /// that is being left heads to.
+    private func reportDialogOpened(
+        type: String, message: String, defaultText: String?, frame: WKFrameInfo, personAnswers: Bool
+    ) {
+        let url = (frame.request.url ?? webView?.url)?.absoluteString ?? ""
+        let childFrameID = webView.flatMap { Self.frameAddresses.object(forKey: $0)?.ids[url] }
+        var opening: [String: DevToolsValue] = [
+            "url": .string(url), "message": .string(message), "type": .string(type),
+            "hasBrowserHandler": .bool(personAnswers), "defaultPrompt": .string(defaultText ?? ""),
+        ]
+        if let id = frame.isMainFrame ? frameID : childFrameID { opening["frameId"] = .string(id) }
+        for session in sessions {
+            session.report("Page.javascriptDialogOpening", opening, when: session.isPageEnabled)
+        }
+    }
+
+    private func reportDialogClosed(accepted: Bool, text: String?) {
+        for session in sessions {
             session.report(
-                "Page.javascriptDialogClosed",
-                ["result": .bool(reply.accepted), "userInput": .string(reply.text ?? "")],
+                "Page.javascriptDialogClosed", ["result": .bool(accepted), "userInput": .string(text ?? "")],
                 when: session.isPageEnabled)
         }
-        return reply
     }
 
     /// Answers the open dialog, or false when none is open.
@@ -599,7 +638,7 @@ final class WebKitDevToolsDocument: NSObject {
         Task { @MainActor [weak self] in
             // A load to the same document, such as a fragment, never starts.
             try? await Task.sleep(for: Self.loadStartWait)
-            guard let self, self.isAwaitingLoad, !self.sawLoadStart else { return }
+            guard let self, self.isAwaitingLoad, !self.sawLoadStart, !self.asksToLeave else { return }
             self.isAwaitingLoad = false
             self.resumeCommitWaiters()
             self.syncDocument()
@@ -608,20 +647,35 @@ final class WebKitDevToolsDocument: NSObject {
 
     /// Returns once the load just asked for commits, fails or isn't coming.
     /// As in Chromium, a navigation answers only then: a client reads the
-    /// document right after, and must not find the one being replaced.
-    func awaitCommit() async {
+    /// document right after, and must not find the one being replaced. Throws
+    /// when the person kept the page, or has yet to say whether to leave it.
+    func awaitCommit() async throws {
         guard isAwaitingLoad else { return }
+        let (asked, personWait) = (loader, personWait)
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: Self.commitWait)
-            self?.resumeCommitWaiters()
+            try? await Task.sleep(for: personWait)
+            if let self, self.loader == asked, self.asksToLeave { self.resumeCommitWaiters(throwing: .waitsForPerson) }
+            try? await Task.sleep(for: Self.commitWait - personWait)
+            guard let self, self.loader == asked else { return }
+            self.resumeCommitWaiters(throwing: self.asksToLeave ? .waitsForPerson : nil)
         }
-        await withCheckedContinuation { commitWaiters.append($0) }
+        try await withCheckedThrowingContinuation { commitWaiters.append($0) }
     }
 
-    private func resumeCommitWaiters() {
+    /// The person kept the page, so the load a client asked for isn't coming,
+    /// and the next document takes a loader id of its own.
+    private func cancelLoad() {
+        isAwaitingLoad = false
+        isLoaderAhead = false
+        resumeCommitWaiters(throwing: .stayed)
+    }
+
+    private func resumeCommitWaiters(throwing failure: DevToolsFailure? = nil) {
         let waiters = commitWaiters
         commitWaiters = []
-        for waiter in waiters { waiter.resume() }
+        for waiter in waiters {
+            if let failure { waiter.resume(throwing: failure) } else { waiter.resume() }
+        }
     }
 
     // MARK: - Actions - Document
