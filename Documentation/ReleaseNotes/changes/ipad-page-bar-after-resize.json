@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "ipad-page-bar-after-resize",
+      "category": "fixed",
+      "message": "On iPad, a bar that a page keeps at its top no longer scrolls out of sight after you resize Crest’s window.",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ]
+}

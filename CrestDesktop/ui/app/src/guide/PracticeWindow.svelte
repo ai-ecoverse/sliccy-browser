@@ -241,11 +241,7 @@
             {/if}
         </div>
         {#if model.sidebar.dialog}
-            <SidebarDialogLayer
-                session={model.session}
-                dialog={model.sidebar.dialog}
-                onDone={() => model.finishDialog()}
-            />
+            <SidebarDialogLayer dialog={model.sidebar.dialog} onDone={() => model.finishDialog()} />
         {/if}
         <QuestionSheets questions={model.questions} />
     </div>

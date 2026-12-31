@@ -212,18 +212,10 @@
     {#if state.isPresented}
         <div class="page-row-overlay space-board-overlay" style:top="{SpaceBoardMetrics.barHeight}px">
             {#if host.windowSidebar.dialog}
-                <SidebarDialogLayer
-                    session={host.session}
-                    dialog={host.windowSidebar.dialog}
-                    onDone={() => host.windowSidebar.answered()}
-                />
+                <SidebarDialogLayer dialog={host.windowSidebar.dialog} onDone={() => host.windowSidebar.answered()} />
             {/if}
             {#if board.owner.dialog}
-                <SidebarDialogLayer
-                    session={host.session}
-                    dialog={board.owner.dialog}
-                    onDone={() => board.owner.answered()}
-                />
+                <SidebarDialogLayer dialog={board.owner.dialog} onDone={() => board.owner.answered()} />
             {/if}
             <ArtworkCreditsSheet questions={host.spaceQuestions} />
             <QuestionSheets questions={host.windowQuestions} />

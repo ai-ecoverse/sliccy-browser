@@ -211,7 +211,7 @@ internal static partial class StoredSessionCodec {
         if (preferences.HidesNowPlaying) value[Key.HidesNowPlaying] = true;
         Put(value, Key.LinkTabPosition, preferences.LinkTabPosition?.Name);
         if (!preferences.PausesVideoOnPictureInPictureClose) value[Key.PausesVideoOnPictureInPictureClose] = false;
-        if (!preferences.ReopensLoadedTabs) value[Key.ReopensLoadedTabs] = false;
+        if (preferences.ReopensLoadedTabs) value[Key.ReopensLoadedTabs] = true;
         if (!preferences.OpensReleaseNotesAfterUpdate) value[Key.OpensReleaseNotesAfterUpdate] = false;
         return value;
     }

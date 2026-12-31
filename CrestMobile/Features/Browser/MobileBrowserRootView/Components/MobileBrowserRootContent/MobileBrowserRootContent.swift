@@ -45,9 +45,8 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
     @State var presentedSiteControls: MobileSiteControlsRequest?
     @State var storedRegularSidebarWidth: Double
     @State var availableRootSize = CGSize.zero
-    /// The size the window's layout goes by: the window's own, held while its
-    /// edge is dragged, so the layout changes once.
-    @State var settledRootSize = CGSize.zero
+    /// The size the window's layout goes by.
+    @State var settledRootSize = MobileSettledWindowSize()
     @State var keyboard = MobileSoftwareKeyboard.hidden
     @Namespace var compactChromeNamespace
     @Namespace var tabPromotionNamespace
@@ -127,6 +126,13 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                 guard keyboard.changedDisplays else { return }
                 keyboard = .hidden
                 windowAnchor?.clearKeyboardRoom()
+            }
+            .onReceive(
+                NotificationCenter.default.publisher(
+                    for: UIResponder.keyboardDidChangeFrameNotification
+                )
+            ) { notification in
+                MobileSoftwareKeyboard.clearTrace(reportedBy: notification)
             }
             .onChange(of: navigation.outsideLinkCount) {
                 model.settings.dismissSheet()
@@ -236,21 +242,23 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
                 proxy.size
             } action: { size in
                 availableRootSize = size
-                if !model.windowGeometry.isResizing { settle(at: size) }
+                settle()
             }
-            .onChange(of: model.windowGeometry.isResizing) { _, isResizing in
-                if !isResizing { settle(at: availableRootSize) }
-            }
+            .onChange(of: model.windowGeometry.isResizing) { settle() }
+            .onChange(of: scenePhase) { settle() }
             .modifier(MobileWindowGeometryReader(geometry: model.windowGeometry))
             .ignoresSafeArea(.keyboard, edges: .bottom)
             .accessibilityHidden(true)
     }
 
-    /// Lays the window out for `size`.
-    private func settle(at size: CGSize) {
-        guard size != settledRootSize else { return }
-        settledRootSize = size
-        guard size.width > 0 else { return }
-        model.presentationChanged(to: MobileBrowserPresentation.fitting(size, isPhone: Self.isPhone))
+    /// Lays the window out for the size it has, once it may.
+    private func settle() {
+        var settled = settledRootSize
+        guard
+            settled.settle(
+                at: availableRootSize, isResizing: model.windowGeometry.isResizing, scenePhase: scenePhase)
+        else { return }
+        settledRootSize = settled
+        model.presentationChanged(to: settled.presentation(isPhone: Self.isPhone))
     }
 }

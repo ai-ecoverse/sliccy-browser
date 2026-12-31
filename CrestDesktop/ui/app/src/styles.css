@@ -39,6 +39,11 @@
     box-sizing: border-box;
 }
 
+/* The browser's own margin would put a checkbox 4 px past the text above it. The row it is in spaces it. */
+input[type="checkbox"] {
+    margin: 0;
+}
+
 html,
 body,
 #root {

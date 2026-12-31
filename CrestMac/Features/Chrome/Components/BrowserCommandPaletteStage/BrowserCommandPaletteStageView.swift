@@ -190,6 +190,7 @@ final class BrowserCommandPaletteStageView<Palette: View>: NSView {
         guard isShowing else {
             isShowing = true
             opening += 1
+            (window as? BrowserMacWindow)?.commandPaletteCard = card
             backdrop.fade(to: 1, at: time, along: spring)
             backdrop.playIfNeeded(from: time, step: frameStep)
             if spring == nil || card.shownOpacity(at: time) > 0 {

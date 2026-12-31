@@ -13,6 +13,9 @@ struct BrowserExtensionActionPresentation: Identifiable {
     /// or toggling a side panel.
     let hasPopup: Bool
 
+    /// Whether running the action now opens its popup.
+    var opensPopup: Bool { isEnabled && hasPopup && !isLoading }
+
     init(
         id: String,
         displayName: String,

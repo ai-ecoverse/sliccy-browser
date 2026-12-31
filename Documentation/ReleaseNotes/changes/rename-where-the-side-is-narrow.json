@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "rename-where-the-side-is-narrow",
+      "category": "fixed",
+      "message": "Renaming a tab, folder or Split View in the Icons sidebar asks for the name in a dialog, with room to type it.",
+      "platforms": ["windows", "linux"]
+    },
+    {
+      "id": "rename-in-a-hiding-sidebar",
+      "category": "fixed",
+      "message": "A sidebar that hides stays out while you rename a tab, folder or Split View from its menu.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

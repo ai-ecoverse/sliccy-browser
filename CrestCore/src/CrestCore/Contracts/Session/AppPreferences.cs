@@ -28,7 +28,7 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
     bool RedocksVideoOnFocus, bool OffersTabTidying = false, bool FloatsMutedVideo = false, bool HidesNowPlaying = false,
     NewTabPosition? LinkTabPosition = null,
     bool PausesVideoOnPictureInPictureClose = true,
-    bool ReopensLoadedTabs = true,
+    bool ReopensLoadedTabs = false,
     bool OpensReleaseNotesAfterUpdate = true) {
     #region Static Variables
 

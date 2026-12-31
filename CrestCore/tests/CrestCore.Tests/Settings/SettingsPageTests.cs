@@ -43,8 +43,10 @@ public sealed class SettingsPageTests {
         // Links open where new tabs do until they have a place of their own.
         device.Send(new ChooseLinkTabPosition(device.Workspace, NewTabPosition.Top));
         foreach (var destination in new[] { SettingsDestination.General, SettingsDestination.Tabs }) {
+            // Reopening tabs is turned on last, since it hides what Crest opens with.
             var rows = SettingsPage(device, destination).Sections.SelectMany(section => section.Rows)
-                .Where(row => row.Control is not SettingsSurfaceControl);
+                .Where(row => row.Control is not SettingsSurfaceControl)
+                .OrderBy(row => row.Item == SettingsItem.ReopensLoadedTabs);
             foreach (var row in rows) {
                 // A switch is turned the other way, and each option of a menu
                 // is chosen in turn, from the page as it stands each time.

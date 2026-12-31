@@ -1,0 +1,62 @@
+{
+  "release": {
+    "summary": "This release fixes a typing lag on the Mac. Since 0.14, letters on Chromium pages could appear late when you used several extensions or kept hundreds of saved tabs in a Space. It also asks before you leave a page with unsaved text for another site, and shows questions from several tabs one after the other.",
+    "changed": [
+      {
+        "text": "Press the keys for Open Location while the address is open, and it stays open with all of it selected, so what you type next replaces it. Escape still closes it.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Opening a link in a split from a page's menu now says why when it can't.",
+        "platforms": [
+          "mac"
+        ]
+      }
+    ],
+    "fixed": [
+      {
+        "text": "Typing on a Chromium page no longer lags when you use several extensions or have hundreds of saved tabs.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Leaving a page with unsaved text now asks first when you go to another site, too.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      {
+        "text": "When several tabs ask you something at once, their questions show one after the other. A later one no longer covers the one you are answering.",
+        "platforms": [
+          "mac",
+          "ios"
+        ]
+      },
+      {
+        "text": "A tab's question no longer disappears unanswered when another tab's question closes first.",
+        "platforms": [
+          "ios"
+        ]
+      },
+      {
+        "text": "Escape closes a page's message, stays on the page when Crest asks whether to leave it, and keeps Crest open when it asks whether to quit with downloads in progress.",
+        "platforms": [
+          "mac"
+        ]
+      },
+      {
+        "text": "Reload and Stop leave a question about sending a form again or leaving a page open, so its answer still works.",
+        "platforms": [
+          "ios"
+        ]
+      }
+    ],
+    "upgrading": [
+      "Mac still requires macOS 15 Sequoia or later, on Apple silicon or Intel. iPhone and iPad require iOS or iPadOS 26.1 or later."
+    ]
+  }
+}

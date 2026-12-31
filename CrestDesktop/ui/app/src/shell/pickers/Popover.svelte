@@ -16,7 +16,7 @@
     class={["crest-popover", props.className]}
     role="dialog"
     tabindex="-1"
-    {@attach SurfaceFocus.hold(false)}
+    {@attach SurfaceFocus.hold(false, props.initialFocus)}
     aria-label={props.label}
     style:left="{model.place.left}px"
     style:top="{model.place.top}px"

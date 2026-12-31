@@ -46,7 +46,7 @@ export class LayoutRowFolds {
     public width = $state(0);
 
     /** The popover that opens from the More button. */
-    public readonly flyout = new PieceFlyout();
+    public readonly flyout: PieceFlyout;
 
     /** The row's pieces, in order. */
     private readonly all: readonly LayoutPiece[] = $derived.by(() => LayoutItems.pieces(this.source.row.items));
@@ -72,6 +72,7 @@ export class LayoutRowFolds {
 
     public constructor(source: LayoutRowSource) {
         this.source = source;
+        this.flyout = new PieceFlyout(() => source.pieces.space.id);
         this.answer = new FrameAnswer(source.pieces.session, () => this.asked);
         $effect(() => this.follow(this.question()));
         $effect(() => () => this.answer.end());

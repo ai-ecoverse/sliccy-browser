@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "checkboxes-line-up",
+      "category": "fixed",
+      "message": "The checkbox that remembers your answer to a site’s request lines up with the text above it.",
+      "platforms": ["windows", "linux"]
+    }
+  ]
+}

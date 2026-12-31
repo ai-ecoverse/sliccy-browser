@@ -4,11 +4,14 @@ import {
     type BrandColor,
     ClearCurrentTabs,
     type FolderState,
+    MenuLabel,
     NameSplit,
     RenameFolder,
     RenameTab,
     SetSplitIcon,
+    SidebarChromeLabel,
     type SpaceState,
+    SplitGroupStateTexts,
     TabPlacement,
     type TabState,
     TintSplit,
@@ -33,11 +36,18 @@ export interface TabCover {
     readonly isShown: boolean;
 }
 
-/** A question the sidebar asks over the page, as the Mac's sidebar asks it in a dialog. */
+/**
+ * A rename the sidebar asks for over the page, as what it names has no room
+ * for a field of its own: a pinned tile, or a row down a rail.
+ */
 export interface SidebarDialog {
+    /** The Space of the tab, folder or split it renames, which another Space shown puts away. */
     readonly spaceId: string;
-    /** The pinned tab renamed in the dialog, which has no room for a field of its own. */
-    readonly tab: TabState;
+    readonly heading: string;
+    readonly fieldLabel: string;
+    /** The title it starts from. */
+    readonly title: string;
+    rename(title: string): void;
 }
 
 /** The sidebar's motion between docked, floating and hidden, which its slot runs. */
@@ -48,6 +58,8 @@ export interface SidebarMotion {
     toggle(): void;
     /** Reveals the sidebar independently of the pointer's reveal strip. */
     revealNow(): void;
+    /** Reveals the sidebar for a field about to take the keyboard, and keeps it out until the field has it. */
+    revealForField(): void;
     /** Shows the sidebar after switching Spaces with a keyboard shortcut. */
     revealForSpaceShortcut(): void;
 }
@@ -141,6 +153,9 @@ export class WindowSidebar {
 
     /** The split whose icon or colour is being chosen, or null. */
     public splitLook = $state.raw<SplitLookChoice | null>(null);
+
+    /** Whether the rows have room to rename in place, which a rail's icons don't. */
+    public hasRoomForFields = true;
 
     /** The question the sidebar asks over the page, or null. */
     public dialog = $state.raw<SidebarDialog | null>(null);
@@ -241,32 +256,72 @@ export class WindowSidebar {
 
     // #region Actions - Renaming
 
-    /** Starts renaming a tab where it stands; a pinned tile has no room for a field, so it asks in a dialog. */
+    /** Starts renaming a tab where it stands, or in a dialog where it has no room for a field, as a pinned tile. */
     public renameTab(spaceId: string, tabId: string): void {
         const tab = this.renamable(spaceId)?.tabs.find((candidate) => candidate.id === tabId);
         if (!tab) return;
-        if (tab.placement === TabPlacement.pinned) {
-            this.ask({ spaceId, tab });
+        if (tab.placement === TabPlacement.pinned || !this.hasRoomForFields) {
+            const { workspaceId } = this.session;
+            this.ask({
+                spaceId,
+                heading: SidebarChromeLabel.renameTab.text,
+                fieldLabel: SidebarChromeLabel.tabName.text,
+                title: tab.displayTitle,
+                rename: (title) => this.send(RenameTab({ workspaceId, spaceId, tabId, title })),
+            });
             return;
         }
-        this.endRename();
+        this.beginInPlace();
         this.renamedTab = tabId;
         this.renamedSpace = spaceId;
     }
 
-    /** Starts renaming a folder where it stands. */
+    /** Starts renaming a folder where it stands, or in a dialog where it has no room for a field. */
     public renameFolder(spaceId: string, folderId: string): void {
-        if (!this.renamable(spaceId)) return;
-        this.endRename();
+        const folder = this.renamable(spaceId)?.folders.find((candidate) => candidate.id === folderId);
+        if (!folder) return;
+        if (!this.hasRoomForFields) {
+            const { workspaceId } = this.session;
+            this.ask({
+                spaceId,
+                heading: folder.isGroup ? MenuLabel.renameGroup.text : MenuLabel.renameFolder.text,
+                fieldLabel: folder.isGroup ? SidebarChromeLabel.groupName.text : SidebarChromeLabel.folderName.text,
+                title: folder.title,
+                rename: (title) => this.send(RenameFolder({ workspaceId, spaceId, folderId, title })),
+            });
+            return;
+        }
+        this.beginInPlace();
         this.renamedFolder = folderId;
         this.renamedSpace = spaceId;
     }
 
-    /** Starts renaming a split in its header, as the Mac's BrowserSidebarSplitGroupHeader does. */
+    /**
+     * Starts renaming a split in its header, as the Mac's
+     * BrowserSidebarSplitGroupHeader does, or in a dialog where that has no
+     * room for a field.
+     */
     public renameSplitGroup(spaceId: string, groupId: string): void {
         if (!this.shows(spaceId)) return;
-        this.endRename();
+        if (!this.hasRoomForFields) {
+            const group = this.space?.splitGroups.find((candidate) => candidate.id === groupId);
+            this.ask({
+                spaceId,
+                heading: SidebarChromeLabel.splitViewName.text,
+                fieldLabel: SidebarChromeLabel.splitViewName.text,
+                title: group?.displayTitle ?? SplitGroupStateTexts.defaultTitle.text,
+                rename: (title) => this.nameSplit(spaceId, groupId, title),
+            });
+            return;
+        }
+        this.beginInPlace();
         this.renamedSplit = groupId;
+    }
+
+    /** Makes way for a field in a row, with a hiding sidebar out: its menu may have closed past the card, which lets it go. */
+    private beginInPlace(): void {
+        this.morph.current?.revealForField();
+        this.endRename();
     }
 
     /** Ends the split's rename, naming it `name`, or its default name when `name` is blank, unless the person let it go. */
@@ -275,9 +330,12 @@ export class WindowSidebar {
         const groupId = this.renamedSplit;
         this.renamedSplit = null;
         if (!space || groupId === null || name === null) return;
-        this.send(
-            NameSplit({ workspaceId: this.session.workspaceId, spaceId: space.id, groupId, name: name.trim() || null }),
-        );
+        this.nameSplit(space.id, groupId, name);
+    }
+
+    private nameSplit(spaceId: string, groupId: string, name: string): void {
+        const { workspaceId } = this.session;
+        this.send(NameSplit({ workspaceId, spaceId, groupId, name: name.trim() || null }));
     }
 
     /** Ends the rename under way, giving its tab or folder `title` unless the person let it go. */
@@ -292,7 +350,13 @@ export class WindowSidebar {
         if (folderId !== null) this.send(RenameFolder({ workspaceId, spaceId, folderId, title }));
     }
 
-    /** Lets a rename go without renaming, as showing another Space does. */
+    /** Lets a rename go as another Space than `spaceId` comes to show, in its row or its dialog. */
+    public showsSpace(spaceId: string): void {
+        this.endRename();
+        if (this.dialog && this.dialog.spaceId !== spaceId) this.answered();
+    }
+
+    /** Lets a rename in a row go without renaming. */
     public endRename(): void {
         this.renamedTab = null;
         this.renamedFolder = null;

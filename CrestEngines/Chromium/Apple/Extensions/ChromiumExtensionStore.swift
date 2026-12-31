@@ -62,11 +62,30 @@ final class ChromiumExtensionStore {
         }
     }
 
+    /// Where a kept answer about popups holds: until the extensions change, or
+    /// another page or document is in front.
+    private struct PopupPlace: Equatable {
+        let profileID: UUID
+        let pageID: UUID?
+        let documentURL: URL?
+        let revision: Int
+        let profileRevision: Int
+    }
+
+    private struct PopupReading {
+        let place: PopupPlace
+        let opensPopup: Bool
+    }
+
     // MARK: - Variables
 
     /// Advances for a change that reaches every Space's rows.
     var revision = 0
     @ObservationIgnored private var profileRevisions: [UUID: ProfileExtensionRevision] = [:]
+    /// Whether an extension's popup can open where the commands last acted, so
+    /// asking about a command doesn't ask the engine for every action and its
+    /// icon again.
+    @ObservationIgnored private var popupReading: PopupReading?
     /// Spaces whose extensions changed while a refresh was too recent,
     /// refreshed together when the interval ends.
     @ObservationIgnored private var pendingRefreshes: Set<UUID> = []
@@ -297,10 +316,26 @@ final class ChromiumExtensionStore {
     /// the page offers, each only while running it opens its popup. A pin a
     /// policy keeps is not in the strip, so it comes with the others.
     func popupCycle(for space: BrowserSpaceIdentity, page: ChromiumNativePage?) -> BrowserExtensionPopupCycle {
-        let opensPopup: (BrowserExtensionActionPresentation) -> Bool = { $0.isEnabled && $0.hasPopup && !$0.isLoading }
-        return BrowserExtensionPopupCycle(
-            pinned: pinnedActions(for: space, page: page).filter(opensPopup).map(\.id),
-            others: page.map { actions(for: $0).filter(opensPopup).map(\.id) } ?? [])
+        BrowserExtensionPopupCycle(
+            pinned: pinnedActions(for: space, page: page).filter(\.opensPopup).map(\.id),
+            others: page.map { actions(for: $0).filter(\.opensPopup).map(\.id) } ?? [])
+    }
+
+    /// Whether `popupCycle` has an extension to open. Every question about a
+    /// command asks it, so the engine is asked once until the extensions, the
+    /// page or its document change.
+    func opensPopup(in space: BrowserSpaceIdentity, page: ChromiumNativePage?, documentURL: URL?) -> Bool {
+        observeChanges(of: space.profileID)
+        let place = PopupPlace(
+            profileID: space.profileID, pageID: page?.pageID, documentURL: documentURL, revision: revision,
+            profileRevision: profileRevision(space.profileID).value)
+        if let popupReading, popupReading.place == place { return popupReading.opensPopup }
+        let offered = page.map { actions(for: $0) } ?? []
+        let opensPopup = offered.contains(where: \.opensPopup) || !popupCycle(for: space, page: page).isEmpty
+        // A page the engine hasn't created yet lists nothing, and says so
+        // nowhere once it does.
+        if page == nil || !offered.isEmpty { popupReading = PopupReading(place: place, opensPopup: opensPopup) }
+        return opensPopup
     }
 
     /// Opens the popup of the action after the one whose popup shows in
