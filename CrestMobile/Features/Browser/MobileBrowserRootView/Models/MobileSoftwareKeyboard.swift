@@ -104,14 +104,17 @@ struct MobileSoftwareKeyboard: Equatable, Sendable {
     /// the one that `notification` is.
     @MainActor
     static func clearTrace(reportedBy notification: Notification) {
-        guard let screen = notification.object as? UIScreen, var report = notification.userInfo,
-            let endFrame = report[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
-            leavesTrace(endFrame, on: screen.bounds)
-        else { return }
-        report[UIResponder.keyboardFrameEndUserInfoKey] = CGRect(
-            x: endFrame.minX, y: screen.bounds.maxY, width: endFrame.width, height: 0)
-        let cleared = Notification(name: notification.name, object: screen, userInfo: report)
-        Task { @MainActor in NotificationCenter.default.post(cleared) }
+        // visionOS has no screen for a keyboard to leave a trace on.
+        #if !os(visionOS)
+            guard let screen = notification.object as? UIScreen, var report = notification.userInfo,
+                let endFrame = report[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+                leavesTrace(endFrame, on: screen.bounds)
+            else { return }
+            report[UIResponder.keyboardFrameEndUserInfoKey] = CGRect(
+                x: endFrame.minX, y: screen.bounds.maxY, width: endFrame.width, height: 0)
+            let cleared = Notification(name: notification.name, object: screen, userInfo: report)
+            Task { @MainActor in NotificationCenter.default.post(cleared) }
+        #endif
     }
 
     // MARK: - Actions - Layout
