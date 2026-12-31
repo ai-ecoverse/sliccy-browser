@@ -269,7 +269,7 @@ public sealed class DevicePlatform {
             opensInspectorNetworkPanel: false,
             supportsFullPageCapture: false,
             supportsFailureCapture: false),
-        offersDevToolsPort: true, offersAutomations: true);
+        offersDevToolsPort: true, offersAutomations: true, returnsToLastTab: true);
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -436,6 +436,13 @@ public sealed class DevicePlatform {
     /// tools a tab's page offers. The core's own rule, which no platform
     /// reads.
     internal bool OffersAutomations { get; }
+
+    /// Whether a launch returns to the tab each window was on rather than to
+    /// the Start Page. Sliccy Browser's own rule: SLICC runs in a tab and comes
+    /// back with the app. It stands where a person chooses only whether to
+    /// start on a new tab, which still comes first, so it passes over no
+    /// choice.
+    internal bool ReturnsToLastTab { get; }
 
     /// The `!#if` tokens that hold on this platform in the filter lists the
     /// core prepares, beside its engine's own.
@@ -686,7 +693,7 @@ public sealed class DevicePlatform {
         PeekRules peek,
         PaletteRules palette,
         PageRules pages, bool verifiesSpaceProtection = false, bool honorsShortcutRepeat = false,
-        bool offersDevToolsPort = false, bool offersAutomations = false) {
+        bool offersDevToolsPort = false, bool offersAutomations = false, bool returnsToLastTab = false) {
         Name = name;
         VerifiesSpaceProtection = verifiesSpaceProtection;
         HonorsShortcutRepeat = honorsShortcutRepeat;
@@ -697,6 +704,7 @@ public sealed class DevicePlatform {
         OffersAgents = offersAgents;
         OffersDevToolsPort = offersDevToolsPort;
         OffersAutomations = offersAutomations;
+        ReturnsToLastTab = returnsToLastTab;
         FilterConditions = filterConditions;
         EngineConditions = engineConditions;
         DownloadDestinations = downloadDestinations;

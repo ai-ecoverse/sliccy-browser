@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "returns-to-last-tab",
+      "category": "improved",
+      "message": "The app returns to the tab you were on when it opens again. Your other tabs load when you select them.",
+      "platforms": ["ios"]
+    },
+    {
+      "id": "mac-new-install-returns-to-last-tab",
+      "category": "internal",
+      "message": "A new install of Sliccy Browser for Mac opens on the last active tab by default",
+      "platforms": ["mac"]
+    }
+  ]
+}
