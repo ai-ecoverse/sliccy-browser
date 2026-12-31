@@ -11,6 +11,16 @@ struct DevToolsFailure: Error, Equatable, Sendable {
     /// A target the person's Spaces or the connected client's own origin keep
     /// out of reach.
     static let refusedTarget = Self(code: -32000, message: "This target is out of reach")
+    /// A client can't answer whether to leave a page, which is about text the
+    /// person may have typed.
+    static let personAnswers = Self(
+        message: "The page is asking the person whether to leave it. Wait for them to answer.", data: "person-answers")
+    /// A load waits for that answer, and goes ahead if the person agrees.
+    static let waitsForPerson = Self(
+        message: "Still waiting for the person to say whether to leave the page. It loads once they agree.",
+        data: "person-answers")
+    /// The person kept the page a client asked to leave.
+    static let stayed = Self(message: "Cancelled, because the person chose to stay on the page")
 
     // MARK: - Variables
 
