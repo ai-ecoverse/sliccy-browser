@@ -133,16 +133,16 @@ static size_t session_seed(uint8_t* output, size_t capacity, uint8_t deleted) {
         0              /* nobody changed how it blocks content or keeps what it browses */
     };
     size_t at = 0;
-    assert(capacity >= 1 + 37 + sizeof(settings) + 5 + 50);
+    assert(capacity >= 1 + 38 + sizeof(settings) + 5 + 50);
     output[at++] = 1;
     memset(output + at, 0x44, 16);
     memset(output + at + 16, 0x55, 16);
     memcpy(output + at + 32, settings, sizeof(settings));
     at += 32 + sizeof(settings);
-    /* No folders, tabs, splits, archived tabs, history or group, then no
-     * default Space or seed marker. */
-    memset(output + at, 0, 8);
-    at += 8;
+    /* No folders, tabs, splits, archived tabs, history or group, and not the
+     * managed account's, then no default Space or seed marker. */
+    memset(output + at, 0, 9);
+    at += 9;
     /* The Space deletions: each its operation, Space and profile, with no
      * profiles it names to erase, so it erases that one, and no Space that
      * takes over a group from it. */

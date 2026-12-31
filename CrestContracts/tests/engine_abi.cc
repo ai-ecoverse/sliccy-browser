@@ -135,9 +135,11 @@ void Write(engine::WireWriter& writer, SessionSeed) {
   Write(writer, false);
   Write(writer, false);
   Write(writer, false);
-  // No folders, tabs, splits, archived tabs, history or group; no default
-  // Space, seed marker, Space deletion or app preferences.
+  // No folders, tabs, splits, archived tabs, history or group, and not the
+  // managed account's; no default Space, seed marker, Space deletion or app
+  // preferences.
   for (int list = 0; list < 5; list++) writer.WriteVarint(0);
+  Write(writer, false);
   Write(writer, false);
   Write(writer, false);
   Write(writer, false);
