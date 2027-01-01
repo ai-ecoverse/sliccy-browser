@@ -127,9 +127,10 @@ enum BrowserPageSurfacePresentation {
             || !hasActivePage
     }
 
-    /// Whether a page's web content shows yet: not before its first commit.
-    nonisolated static func revealsWebContent(committedNavigationCount: Int) -> Bool {
-        committedNavigationCount > 0
+    /// Whether a page's web content shows yet: not before its first commit,
+    /// unless its engine warns about a page it has yet to show.
+    nonisolated static func revealsWebContent(committedNavigationCount: Int, showsWarning: Bool) -> Bool {
+        committedNavigationCount > 0 || showsWarning
     }
 
     /// How far along the loading bar draws for a page's `estimatedProgress`.

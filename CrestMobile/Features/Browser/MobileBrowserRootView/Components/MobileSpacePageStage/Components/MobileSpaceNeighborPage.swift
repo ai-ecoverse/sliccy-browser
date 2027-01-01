@@ -132,7 +132,8 @@ struct MobileSpaceNeighborPage: View {
     private func livePage(of tab: TabStateModel) -> MobileBrowserPage? {
         guard !isLocked, let page = pages.spacePreviewPage(for: tab.id, in: space),
             PagePresentation.of(tab.surface, page: page) == .livePage,
-            BrowserPageSurfacePresentation.revealsWebContent(committedNavigationCount: page.committedNavigationCount)
+            BrowserPageSurfacePresentation.revealsWebContent(
+                committedNavigationCount: page.committedNavigationCount, showsWarning: page.showsFraudWarning)
         else { return nil }
         return page
     }

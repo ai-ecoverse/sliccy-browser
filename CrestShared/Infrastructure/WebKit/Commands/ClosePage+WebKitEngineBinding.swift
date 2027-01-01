@@ -9,6 +9,7 @@ extension ClosePage {
         binding.declinePrompts(of: pageID)
         page?.formResubmission.withdraw()
         page?.engine.departure.withdraw()
+        page?.engine.fraudWarning.withdraw()
         binding.stagedLinks = binding.stagedLinks.filter { $0.value.sourcePageID != pageID }
         engines.report(PageClosed(pageID: pageID, restoreState: keepsState ? page?.restoreState : nil), from: binding)
     }

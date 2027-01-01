@@ -613,7 +613,8 @@ struct MobileBrowserDetailView: View {
     /// for it.
     private func hasDrawn(_ page: MobileBrowserPage?) -> Bool {
         page.map {
-            BrowserPageSurfacePresentation.revealsWebContent(committedNavigationCount: $0.committedNavigationCount)
+            BrowserPageSurfacePresentation.revealsWebContent(
+                committedNavigationCount: $0.committedNavigationCount, showsWarning: $0.showsFraudWarning)
         } ?? false
     }
 

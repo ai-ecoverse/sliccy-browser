@@ -3,7 +3,7 @@ import Darwin
 import WebKit
 
 @MainActor
-final class BrowserDesktopWebView: WKWebView {
+final class BrowserDesktopWebView: WKWebView, WebKitWarnedWebView {
     // MARK: - Types
 
     private typealias WebKitPageReference = @convention(c) (WKWebView, Selector) -> OpaquePointer?
@@ -55,6 +55,7 @@ final class BrowserDesktopWebView: WKWebView {
     weak var focusRestoration: BrowserWebFocusRestorationController?
     weak var linkHover: BrowserLinkHoverController?
     weak var linkDrag: BrowserLinkDragController?
+    weak var fraudWarning: WebKitFraudWarning?
     private var wheelGestureStart: TimeInterval?
     private var backSwipeIndicator: BackSwipeIndicator?
     private var restoreBackSwipeEdge: (() -> Void)?
@@ -125,6 +126,18 @@ final class BrowserDesktopWebView: WKWebView {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
         true
+    }
+
+    // MARK: - Actions - Warnings
+
+    override func didAddSubview(_ subview: NSView) {
+        super.didAddSubview(subview)
+        fraudWarning?.added(subview)
+    }
+
+    override func willRemoveSubview(_ subview: NSView) {
+        super.willRemoveSubview(subview)
+        fraudWarning?.willRemove(subview)
     }
 
     // MARK: - Actions - Swipes

@@ -114,6 +114,13 @@ final class WebKitEnginePage: EngineHostedPage {
         engine.load(request)
     }
 
+    /// Closes the page on the engine's own authority, and whatever shows it
+    /// with it.
+    func closeItself() {
+        guard let binding else { return }
+        ClosePage(pageID: id, keepsState: false).perform(on: binding)
+    }
+
     // MARK: - Actions - Links
 
     /// What a person's activation of the link to `url` in the page does, as

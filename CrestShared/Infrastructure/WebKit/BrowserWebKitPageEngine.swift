@@ -73,6 +73,8 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
     @ObservationIgnored private var isConfirmingClose = false
     /// The page's leave for another site, which its document may question.
     @ObservationIgnored let departure = WebKitPageDeparture()
+    /// WebKit's warning over the page, which keeps the page back.
+    @ObservationIgnored private(set) var fraudWarning: WebKitFraudWarning!
     /// Whether the person has yet to answer the page's question before it is left.
     @ObservationIgnored private(set) var isAskingToLeave = false
 
@@ -82,7 +84,10 @@ final class BrowserWebKitPageEngine: BrowserPageEngine {
 
     // MARK: - Initializers
 
-    init(webView: WKWebView) { self.webView = webView }
+    init(webView: WKWebView) {
+        self.webView = webView
+        fraudWarning = WebKitFraudWarning(webView: webView) { [weak self] in self?.enginePage?.closeItself() }
+    }
 
     // MARK: - Actions - Navigation
 

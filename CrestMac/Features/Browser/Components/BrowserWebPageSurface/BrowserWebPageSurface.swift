@@ -39,9 +39,10 @@ struct BrowserWebPageSurface: View {
 
     /// Whether the page shows rather than its loading screen: once it has
     /// committed a document and painted, so a page opening in dark mode never
-    /// shows the engine's white background in between.
+    /// shows the engine's white background in between. A warning about a page
+    /// shows before the page does.
     private var revealsWebContent: Bool {
-        page.committedNavigationCount > 0 && page.hasPaintedContent
+        page.committedNavigationCount > 0 && page.hasPaintedContent || page.showsFraudWarning
     }
 
     var body: some View {
