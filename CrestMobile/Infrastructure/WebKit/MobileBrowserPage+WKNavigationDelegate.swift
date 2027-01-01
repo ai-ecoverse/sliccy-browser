@@ -33,6 +33,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation?) {
         webKitPage.engine.navigationDidStart(navigation)
+        webKitPage.engine.fraudWarning.started()
         invalidateFindDocument()
         translation.reset()
         sitePermissionSession.resetMediaGrants()
@@ -56,6 +57,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) {
         closeImmersiveSpace()
         guard isCurrentNavigation(navigation) else { return }
+        webKitPage.engine.fraudWarning.committed()
         (webView as? MobilePageWebView)?.documentDidCommit()
         invalidateFindDocument()
         if let reload = webKitPage.engine.reloadAfterRestoreIfNeeded() {
@@ -89,6 +91,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
         guard isCurrentNavigation(navigation),
             let redirectedURL = webView.url
         else { return }
+        webKitPage.engine.fraudWarning.redirected()
         reporter.redirected(to: redirectedURL)
     }
 
@@ -109,7 +112,9 @@ extension MobileBrowserPage: WKNavigationDelegate {
         decidePolicyFor navigationAction: WKNavigationAction,
         decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
     ) {
-        if WebKitDevToolsDocument.refuses(navigationAction.request.url, in: webView) {
+        if WebKitDevToolsDocument.refuses(navigationAction.request.url, in: webView)
+            || isRefusedByFraudWarning(navigationAction)
+        {
             decisionHandler(.cancel)
             return
         }
@@ -162,6 +167,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
         decidePolicyFor navigationResponse: WKNavigationResponse,
         decisionHandler: @escaping @MainActor @Sendable (WKNavigationResponsePolicy) -> Void
     ) {
+        if waitsForFraudWarning(navigationResponse, in: webView, decisionHandler: decisionHandler) { return }
         if navigationResponse.isForMainFrame {
             webKitPage.engine.noteRestoredResponse(navigationResponse.response)
             prepareNetworkBridge(for: navigationResponse.response.url)
@@ -249,6 +255,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         closeImmersiveSpace()
         webKitPage.engine.clearHistoryTraversal()
+        webKitPage.engine.fraudWarning.failed()
         webKitPage.engine.cancelPendingRestoreReload()
         faviconSession.invalidate()
         invalidateFindDocument()
@@ -279,6 +286,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
     ) {
         webKitPage.engine.cancelPendingRestoreReload()
         let isCurrent = isCurrentNavigation(navigation)
+        if isCurrent { webKitPage.engine.fraudWarning.failed() }
         httpAuthenticationSession.authenticationFailed()
         reportDownloadNavigationEnded(navigation, error: error)
         recordNavigationFailure(

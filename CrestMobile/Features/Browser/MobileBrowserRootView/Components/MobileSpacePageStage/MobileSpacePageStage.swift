@@ -96,7 +96,7 @@ struct MobileSpacePageStage<Shown: View>: View {
             guard let page = model.pages.residentPage(matching: assignment) else { return false }
             return page.live.failure != nil
                 || BrowserPageSurfacePresentation.revealsWebContent(
-                    committedNavigationCount: page.committedNavigationCount)
+                    committedNavigationCount: page.committedNavigationCount, showsWarning: page.showsFraudWarning)
         }
     }
 

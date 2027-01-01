@@ -8,6 +8,7 @@ import WebKit
 extension BrowserPage: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation?) {
         webKitEnginePage?.engine.navigationDidStart(navigation)
+        webKitEnginePage?.engine.fraudWarning.started()
         invalidateFindDocument()
         translation.reset()
         linkHover?.beginNavigation()
@@ -40,6 +41,7 @@ extension BrowserPage: WKNavigationDelegate {
             webView.evaluateJavaScript(script, completionHandler: nil)
         }
         guard isCurrentNavigation(navigation) else { return }
+        webKitEnginePage?.engine.fraudWarning.committed()
         invalidateFindDocument()
         if let reload = webKitAdapter?.webKitPage.engine.reloadAfterRestoreIfNeeded() {
             activeNavigation = reload
@@ -75,6 +77,7 @@ extension BrowserPage: WKNavigationDelegate {
         guard isCurrentNavigation(navigation),
             let redirectedURL = webView.url
         else { return }
+        webKitEnginePage?.engine.fraudWarning.redirected()
         webKitAdapter?.reporter?.redirected(to: redirectedURL)
     }
 
@@ -83,7 +86,9 @@ extension BrowserPage: WKNavigationDelegate {
         decidePolicyFor navigationAction: WKNavigationAction,
         decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
     ) {
-        if WebKitDevToolsDocument.refuses(navigationAction.request.url, in: webView) {
+        if WebKitDevToolsDocument.refuses(navigationAction.request.url, in: webView)
+            || isRefusedByFraudWarning(navigationAction)
+        {
             decisionHandler(.cancel)
             return
         }
@@ -187,6 +192,7 @@ extension BrowserPage: WKNavigationDelegate {
         decidePolicyFor navigationResponse: WKNavigationResponse,
         decisionHandler: @escaping @MainActor @Sendable (WKNavigationResponsePolicy) -> Void
     ) {
+        if waitsForFraudWarning(navigationResponse, in: webView, decisionHandler: decisionHandler) { return }
         if navigationResponse.isForMainFrame {
             webKitAdapter?.webKitPage.engine.noteRestoredResponse(navigationResponse.response)
             webKitAdapter?.networkBridge?.prepare(for: navigationResponse.response.url)
@@ -249,6 +255,7 @@ extension BrowserPage: WKNavigationDelegate {
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         webKitEnginePage?.engine.clearHistoryTraversal()
+        webKitEnginePage?.engine.fraudWarning.failed()
         webKitAdapter?.webKitPage.engine.cancelPendingRestoreReload()
         faviconSession?.invalidate()
         invalidateFindDocument()
@@ -332,6 +339,7 @@ extension BrowserPage: WKNavigationDelegate {
         webKitAdapter?.webKitPage.engine.cancelPendingRestoreReload()
         let isCurrent = isCurrentNavigation(navigation)
         if isCurrent {
+            webKitEnginePage?.engine.fraudWarning.failed()
             linkHover?.didFailNavigation()
             linkDrag?.didFinishNavigation()
             // A link that became a download leaves the page where it was.

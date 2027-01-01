@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "sliccy-fraud-warning-go-back",
+      "category": "fixed",
+      "message": "Go Back on a deceptive website warning now also works in a new tab or Quick Window, which closes.",
+      "platforms": ["mac", "ios"]
+    }
+  ]
+}

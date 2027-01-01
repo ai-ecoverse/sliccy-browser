@@ -3,7 +3,7 @@ import WebKit
 
 /// The web view a phone shows pages in. Above the keyboard it shows Crest's
 /// form strip, when the page gives it one, in place of WebKit's own bar.
-final class MobilePageWebView: WKWebView {
+final class MobilePageWebView: WKWebView, WebKitWarnedWebView {
     // MARK: - Static Variables
 
     /// Brings the focused field into what the page has left of the window, if
@@ -36,6 +36,8 @@ final class MobilePageWebView: WKWebView {
         }
     #endif
 
+    weak var fraudWarning: WebKitFraudWarning?
+
     /// Watches the document that just came for WebKit bringing it back to
     /// where it was left.
     private var returnObservation: NSKeyValueObservation?
@@ -61,6 +63,18 @@ final class MobilePageWebView: WKWebView {
     @objc private func keyboardDidShow() {
         guard window != nil else { return }
         callAsyncJavaScript(Self.revealFocusedField, in: nil, in: .defaultClient)
+    }
+
+    // MARK: - Actions - Warnings
+
+    override func didAddSubview(_ subview: UIView) {
+        super.didAddSubview(subview)
+        fraudWarning?.added(subview)
+    }
+
+    override func willRemoveSubview(_ subview: UIView) {
+        super.willRemoveSubview(subview)
+        fraudWarning?.willRemove(subview)
     }
 
     // MARK: - Actions - Returning

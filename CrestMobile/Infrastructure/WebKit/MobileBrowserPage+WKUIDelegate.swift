@@ -166,6 +166,8 @@ extension MobileBrowserPage: WKUIDelegate {
     /// engine: only a page another page opened closes what owns it.
     func webViewDidClose(_ webView: WKWebView) {
         if webKitEngine?.webViewDidClose() == true { return }
+        // Go Back in WebKit's fraud warning asks this too.
+        if webKitEngine?.fraudWarning.takesClose() == true { return }
         corePage.report(PageCloseRequested(pageID: corePage.id))
     }
 

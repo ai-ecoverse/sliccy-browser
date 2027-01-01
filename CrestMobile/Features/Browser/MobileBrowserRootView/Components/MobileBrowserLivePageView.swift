@@ -41,7 +41,7 @@ struct MobileBrowserLivePageView: View {
         .background(
             Color(
                 uiColor: BrowserPageSurfacePresentation.revealsWebContent(
-                    committedNavigationCount: page.committedNavigationCount
+                    committedNavigationCount: page.committedNavigationCount, showsWarning: page.showsFraudWarning
                 )
                     ? page.themeColor
                         ?? page.underPageColor
@@ -68,7 +68,7 @@ struct MobileBrowserLivePageView: View {
         .id(page.tabID)
         .opacity(
             BrowserPageSurfacePresentation.revealsWebContent(
-                committedNavigationCount: page.committedNavigationCount
+                committedNavigationCount: page.committedNavigationCount, showsWarning: page.showsFraudWarning
             ) ? 1 : 0
         )
         // Not the sides: the swipe stage already spans them, so the frame

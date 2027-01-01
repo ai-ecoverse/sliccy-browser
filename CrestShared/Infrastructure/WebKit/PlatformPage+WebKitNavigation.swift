@@ -5,6 +5,8 @@ import WebKit
 extension BrowserPlatformPage {
     /// The WebKit port behind this page, or nil when another engine hosts it.
     var webKitEngine: BrowserWebKitPageEngine? { (pageEngine as any BrowserPageEngine) as? BrowserWebKitPageEngine }
+    /// Whether WebKit's warning stands where the page would be.
+    var showsFraudWarning: Bool { webKitEngine?.fraudWarning.isShown == true }
     /// Whether the person has yet to answer a question that WebKit's
     /// navigation waits for: to send a form again, or to leave the page.
     var isAskingToNavigate: Bool {
@@ -137,6 +139,29 @@ extension BrowserPlatformPage {
                 decisionHandler(.cancel)
             }
         }
+    }
+
+    /// Whether `navigationResponse` waits for the person to answer WebKit's
+    /// warning about its page. It is then answered again, or refused.
+    func waitsForFraudWarning(
+        _ navigationResponse: WKNavigationResponse,
+        in webView: WKWebView,
+        decisionHandler: @escaping @MainActor @Sendable (WKNavigationResponsePolicy) -> Void
+    ) -> Bool {
+        guard navigationResponse.isForMainFrame, let engine = webKitEngine else { return false }
+        return engine.fraudWarning.holds(
+            proceed: { [weak self] in
+                guard let self else { return decisionHandler(.cancel) }
+                self.webView(webView, decidePolicyFor: navigationResponse, decisionHandler: decisionHandler)
+            },
+            cancel: { decisionHandler(.cancel) })
+    }
+
+    /// Whether the warning refuses `navigationAction`, a step back WebKit
+    /// takes from the wrong page.
+    func isRefusedByFraudWarning(_ navigationAction: WKNavigationAction) -> Bool {
+        guard navigationAction.targetFrame?.isMainFrame == true, let engine = webKitEngine else { return false }
+        return !engine.fraudWarning.allows(navigationAction.navigationType, to: navigationAction.request.url)
     }
 
     /// Answers WebKit for a navigation's response: a media file the page opened

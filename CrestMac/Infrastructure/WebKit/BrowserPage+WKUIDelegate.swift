@@ -112,6 +112,8 @@ extension BrowserPage: WKUIDelegate {
     func webViewDidClose(_ webView: WKWebView) {
         // A close Crest prepared reports its approval here, not a script close.
         if webKitEngine?.webViewDidClose() == true { return }
+        // Go Back in WebKit's fraud warning asks this too.
+        if webKitEngine?.fraudWarning.takesClose() == true { return }
         corePage.report(PageCloseRequested(pageID: corePage.id))
     }
 
