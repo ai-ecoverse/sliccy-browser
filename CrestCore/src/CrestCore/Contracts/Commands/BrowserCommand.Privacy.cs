@@ -57,7 +57,7 @@ public sealed partial class BrowserCommand {
     public static readonly BrowserCommand OpenPageInPrivateWindow = new(Kinds.OpenPageInPrivateWindow,
         name: "openPageInPrivateWindow", CommandSection.Privacy, title: "Open Page in Private Window", symbol: "eyeglasses",
         searchTerms: "incognito private browsing open again",
-        needs: [CommandNeed.WebPage, CommandNeed.NotPrivate], actsOnPage: true, faced: OpeningPrivatelyFace,
+        needs: [CommandNeed.WebPage, CommandNeed.NotPrivate, CommandNeed.PagesMayLeaveSpace], actsOnPage: true, faced: OpeningPrivatelyFace,
         formerNames: ["openInPrivateWindow"],
         agents: AgentAccess.NotOffered,
         perform: turn => {

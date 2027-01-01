@@ -287,7 +287,9 @@ final class BrowserDownloadCenter: NSObject {
         _ data: Data, itemID: UUID, destination: URL, originatingURL: URL
     ) async throws {
         let fileManager = FileManager.default
-        let stagingDirectory = try BrowserDownloadTransfer.stagingDirectory
+        let stagingDirectory =
+            try ManagedSpaceFolder.shared.staging(for: destination) ?? BrowserDownloadTransfer.stagingDirectory
+        try fileManager.createDirectory(at: stagingDirectory, withIntermediateDirectories: true)
         try fileManager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
         let staging = BrowserDownloadTransfer.stagingURL(
             itemID: itemID, suggestedFilename: destination.lastPathComponent, directory: stagingDirectory)

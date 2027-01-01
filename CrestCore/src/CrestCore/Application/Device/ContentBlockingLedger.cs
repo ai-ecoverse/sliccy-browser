@@ -193,6 +193,9 @@ internal sealed class ContentBlockingLedger {
     /// Forgets memory-only site overrides recorded for `spaceId`.
     public bool ForgetPassingSites(Guid spaceId) => passingBlockingSites.RemoveAll(site => site.SpaceId == spaceId) > 0;
 
+    /// Forgets the stored site overrides made in `spaceId`.
+    public bool ForgetKeptSites(Guid spaceId) => keptBlockingSites.RemoveAll(site => site.SpaceId == spaceId) > 0;
+
     /// Whether `origin` is exempted from blocking.
     public bool IsExempt(SiteOrigin origin) =>
         keptBlockingSites.Concat(passingBlockingSites).Any(site => site.Origin == origin);

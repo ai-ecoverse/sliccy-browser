@@ -81,7 +81,9 @@ internal sealed partial class Device {
         var session = workspace.Current;
         var space = Available(session, spaceId);
         if (space is not null && workspace.IsLocked(space)) space = null;
-        var others = session.Spaces.Where(other => other.Id != spaceId && Available(session, other.Id) is not null).ToList();
+        // The managed Space's palette and the others' know nothing of each other's tabs, so neither learns the other's addresses.
+        bool managed = session.Space(spaceId) is { IsManaged: true };
+        var others = session.Spaces.Where(other => other.Id != spaceId && other.IsManaged == managed && Available(session, other.Id) is not null).ToList();
         var preferences = PersistentPreferences() ?? session.AppPreferences ?? AppPreferences.Default;
         var memory = MemoryOf(space is null ? spaceId : session.RecordsOwner(space).Id);
         return new(space is null ? null : session.Searched(space), excludedTab, workspace.Kind.IsPrivate, allowsInternalPages,

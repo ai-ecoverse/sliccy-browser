@@ -167,6 +167,9 @@ private final class BrowserMobileApplication {
         _ = try? core.send(legacyDevice.preferences)
         BrowserDefaultPageZoomStore.configure(core: core)
         let browser = try BrowserStore.production(core: core, launchEnvironment: launchEnvironment)
+        #if SLICCY_INTUNE
+            SliccyIntune.shared.open(in: browser)
+        #endif
         #if SLICCY
             SliccySessionCookies.keep(for: webKit, opening: browser, in: launchEnvironment)
         #endif
@@ -324,6 +327,9 @@ private final class BrowserMobileApplication {
         .modifier(MobileCommandKeys(shortcuts: shortcuts))
         .task {
             self.browser.family.configureSpaceDataCleanup(self.pageStoreRegistry, from: self.browser)
+            #if SLICCY_INTUNE
+                SliccyIntune.shared.attach(dataDeleter: self.pageStoreRegistry)
+            #endif
             self.filterLists.start()
             #if SLICCY
                 SliccyTabSharing.shared.start(browser: self.browser, cloudSync: self.cloudSync)

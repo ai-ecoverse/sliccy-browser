@@ -26,7 +26,7 @@ public static class NativeSessionMaintenance {
     /// Gives every Space, its own profile and every tab its own identity,
     /// repairs folder trees, pin limits, split runs, split metadata and the
     /// Spaces' groups, keeps a Space that is being deleted exactly as it was,
-    /// and adds a Space when none would remain.
+    /// and adds a Space when none but the managed one would remain.
     internal static SessionState Repair(SessionState source, DateTimeOffset now, SpaceState? emptySpace, IIdSource ids,
         out IReadOnlyList<TabOrigin> origins) => Repair(source, now, emptySpace, ids, out origins, out _);
 
@@ -36,7 +36,7 @@ public static class NativeSessionMaintenance {
         out IReadOnlyList<TabOrigin> origins, out IReadOnlyList<int> places) {
         var pending = source.DeletingSpaceIds;
         var spaces = source.Spaces.ToList();
-        if (spaces.Count == 0 || spaces.All(space => pending.Contains(space.Id))) spaces.Add(SessionRepair.Empty(emptySpace, ids, now));
+        if (spaces.All(space => pending.Contains(space.Id) || space.IsManaged)) spaces.Add(SessionRepair.Empty(emptySpace, ids, now));
         var repair = new SessionRepair(ids, now);
         // Cleanup that is under way keeps the Space exactly as it was.
         IReadOnlyList<SpaceState> repaired = [.. spaces.Select((space, spaceIndex) =>
@@ -53,7 +53,7 @@ public static class NativeSessionMaintenance {
         // A launch Space that is gone falls back to the first Space that stays.
         var active = repaired.Select(space => space.Id).ToHashSet();
         var launch = source.DefaultSpaceId is { } chosen && active.Contains(chosen)
-            ? chosen : repaired.First(space => !pending.Contains(space.Id)).Id;
+            ? chosen : repaired.First(space => !pending.Contains(space.Id) && !space.IsManaged).Id;
         return source with { Spaces = repaired, DefaultSpaceId = launch };
     }
 

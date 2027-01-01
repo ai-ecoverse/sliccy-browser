@@ -1,0 +1,31 @@
+# Sliccy Browser with Microsoft Intune: Crest's project with the Intune App
+# SDK and MSAL linked into the iOS app and Fork/Sliccy/Intune/Sources compiled
+# into it under SLICCY_INTUNE. build-ios.sh generates it as SliccyIntune.xcodeproj
+# with the repository root as the project root, so every path here and in
+# Crest's spec is the repository's, and only when an Entra client ID is set.
+name: SliccyIntune
+include:
+  - path: project.yml
+    relativePaths: false
+packages:
+  # The SDK's repository holds every release's binaries in its history, so
+  # Fork/Sliccy/Intune/fetch-sdk.sh fetches the one release this links.
+  IntuneMAM:
+    path: Fork/Sliccy/.vendor/ms-intune-app-sdk-ios
+  MSAL:
+    url: https://github.com/AzureAD/microsoft-authentication-library-for-objc
+    exactVersion: 2.19.2
+targets:
+  CrestMobile:
+    sources:
+      - path: Fork/Sliccy/Intune/Sources
+        group: Fork/Sliccy/Intune
+    dependencies:
+      - package: IntuneMAM
+        product: IntuneMAMSwift
+      - package: MSAL
+    settings:
+      base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) SLICCY_INTUNE"
+        # The Intune App SDK reads Swift symbols at run time.
+        STRIP_SWIFT_SYMBOLS: NO

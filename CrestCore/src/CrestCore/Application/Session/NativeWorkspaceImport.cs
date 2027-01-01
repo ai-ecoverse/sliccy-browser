@@ -291,7 +291,7 @@ internal sealed class NativeWorkspaceImport {
     /// away.
     private void ReplaceSeed() {
         if (session.SpaceDeletions.Count > 0) throw new Rejected(new SpaceBeingDeleted(session.SpaceDeletions[0].SpaceId));
-        spaces.Clear();
+        spaces.RemoveAll(space => !space.State.IsManaged);
         defaultSpace = null;
     }
 

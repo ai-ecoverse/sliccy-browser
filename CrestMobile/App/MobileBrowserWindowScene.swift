@@ -113,6 +113,10 @@ struct MobileBrowserWindowScene: View {
             .onAppear(perform: activateWindow)
             .onDisappear(perform: closeWindowRuntime)
             .onOpenURL(perform: openExternalURL)
+            #if SLICCY_INTUNE
+                .sliccyIntuneWindow(
+                    showing: model.browser, isPrivate: workspaceKind.isPrivate, notices: model.pages.notices)
+            #endif
             // UIKit's warning supplements the kernel pressure source, and reaches a
             // foregrounded app only. Every scene hears it, and the app's one monitor
             // collapses those and the kernel's event for one squeeze into a single
@@ -327,8 +331,13 @@ struct MobileBrowserWindowScene: View {
         // The share sheet hands a link over as `crest://open`, which routes
         // as the web link it carries.
         let link = BrowserSharedLink(handOffURL: url)?.url ?? url
+        #if SLICCY_INTUNE
+            let managedSpace = SliccyIntune.shared.takeLinkSpace(for: model.browser)
+        #else
+            let managedSpace: UUID? = nil
+        #endif
         Task {
-            guard await model.routeExternalURL(link) else { return }
+            guard await model.routeExternalURL(link, inSpace: managedSpace) else { return }
             withAnimation(modeAnimation) {
                 workspaceKind = .persistent
             }

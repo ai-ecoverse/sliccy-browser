@@ -47,7 +47,10 @@ internal sealed partial class SessionStorage {
             logsDue = null;
         }
         try {
-            lock (writing) library.EmptyLogs();
+            lock (writing) {
+                library.EmptyLogs();
+                managed?.EmptyLogs();
+            }
         } catch (StorageException) {
             EmptyLogsWithin(FailedLogsDelay);
         }

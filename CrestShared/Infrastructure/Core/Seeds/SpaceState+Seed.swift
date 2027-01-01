@@ -40,7 +40,8 @@ extension SpaceState.Seed {
                 credentialPreferences: credentialPreferences, accessPolicy: accessPolicy,
                 isSavedTabsExpanded: isSavedTabsExpanded, savedTabsExpansionModifiedAt: savedTabsExpansionModifiedAt,
                 separatesPinnedTabs: false),
-            folders: folders, tabs: tabs, splitGroups: splitGroups, archivedTabs: archivedTabs, history: history)
+            folders: folders, tabs: tabs, splitGroups: splitGroups, archivedTabs: archivedTabs, history: history,
+            isManaged: false)
     }
 
     /// The `number`th blank Space of a session, counting from one: named for

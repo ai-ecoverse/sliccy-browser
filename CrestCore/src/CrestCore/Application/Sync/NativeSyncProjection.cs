@@ -77,7 +77,9 @@ public static class NativeSyncProjection {
                 existing.GetValueOrDefault(type.Kind.RecordName(Id(type.Subject(item.AsObject())[StoredSessionCodec.Key.Id]))))
                 .ToArray());
 
-        var spaces = Items(session, StoredSessionCodec.Key.Spaces).Select(n => n!).ToArray();
+        // The managed account's Space never leaves the device.
+        var spaces = Items(session, StoredSessionCodec.Key.Spaces).Select(n => n!)
+            .Where(space => space[StoredSessionCodec.Key.Managed] is null).ToArray();
         var spaceTokens = Tokens(SyncPayloadType.Space, spaces);
         for (int i = 0; i < spaces.Length; i++) {
             var space = spaces[i];

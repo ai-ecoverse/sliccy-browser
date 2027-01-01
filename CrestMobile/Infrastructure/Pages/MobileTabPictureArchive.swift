@@ -85,7 +85,7 @@ final class MobileTabPictureArchive: BrowserTabPictureArchiving {
     /// shares its group or its profile, which lock together.
     private func mayKeepPictures(of space: SpaceModel, in workspace: WorkspaceModel) -> Bool {
         let sharing = workspace.spaces.models.filter { $0.profileID == space.profileID } + space.groupMembers
-        return !space.isDeleting && sharing.allSatisfy { !$0.settings.requiresAuthentication }
+        return !space.isDeleting && !space.isManaged && sharing.allSatisfy { !$0.settings.requiresAuthentication }
     }
 
     /// Brings the files in line with `allowedTabs`, `sparingClosedTabs` until

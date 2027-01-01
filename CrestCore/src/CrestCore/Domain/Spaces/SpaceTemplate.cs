@@ -56,6 +56,14 @@ public sealed class SpaceTemplate {
             KeepsEverything),
         credentials: NoPasswords, tabs: StartPage);
 
+    /// The Space the device's managed account gets: Work, with a briefcase, the
+    /// next accent and its house look, one Start Page tab, and no passwords,
+    /// since its organization's data stays with its own apps. No Space a person
+    /// makes comes from it.
+    public static readonly SpaceTemplate Managed = new(isPrivate: false, name: _ => "Work", symbol: "briefcase.fill",
+        accent: number => SpaceAccent.All[(number - 1) % SpaceAccent.All.Count], look: accent => accent.House, browsing: OrdinaryBrowsing,
+        credentials: NoPasswords, tabs: StartPage);
+
     /// The templates a workspace's new Spaces come from, one for each privacy.
     public static IReadOnlyList<SpaceTemplate> All { get; } = [Ordinary, Private];
 

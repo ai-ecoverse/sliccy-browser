@@ -11,7 +11,9 @@ namespace CrestCore.Contracts;
 /// browses with <see cref="ProfileId"/>: its own, unless its
 /// <see cref="Membership"/> makes it a Sub-Space of another Space's session, while its
 /// own profile waits unused. <see cref="Membership"/> is null for a Space that never
-/// joined a group.
+/// joined a group. A Space that <see cref="IsManaged"/> holds an organization's data for
+/// the account the device's management enrolled: it stays on this device, never syncs,
+/// never joins a group, and nothing it holds moves to another Space or comes from one.
 public sealed record SpaceState(
     Guid Id,
     Guid OwnProfileId,
@@ -21,7 +23,8 @@ public sealed record SpaceState(
     IReadOnlyList<SplitGroupState> SplitGroups,
     IReadOnlyList<ArchivedTabState> ArchivedTabs,
     IReadOnlyList<HistoryEntryState> History,
-    SpaceMembership? Membership = null) {
+    SpaceMembership? Membership = null,
+    bool IsManaged = false) {
     #region Types
 
     /// An outline with the lists it was resolved from.

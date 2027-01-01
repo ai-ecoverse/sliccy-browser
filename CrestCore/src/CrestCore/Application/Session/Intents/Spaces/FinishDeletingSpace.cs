@@ -21,7 +21,7 @@ public sealed record FinishDeletingSpace(Guid WorkspaceId, Guid WindowId, Guid S
         // The predecessor must finish handing over before this link can leave the chain.
         if (turn.Basis.PendingHandoverDestinations().Contains(space.Id))
             throw new Rejected(new SpaceDataNotErased(space.Id));
-        SessionState.RequireRemovable(turn.Basis.Spaces.Count);
+        SessionState.RequireRemovable(turn.Basis.Spaces.Count - ManagedSpacePart.StayingBeside(turn.Basis, space.Id));
         var index = turn.Basis.Spaces.ToList().IndexOf(space);
         var remaining = turn.Basis.SpaceDeletions.Where(deletion => deletion != pending).Select(deletion => deletion.SpaceId).ToHashSet();
         var spaces = new SpaceGroups([.. turn.Basis.Spaces.Where(candidate => candidate.Id != space.Id)], remaining).Regrouped();
@@ -48,6 +48,7 @@ public sealed record FinishDeletingSpace(Guid WorkspaceId, Guid WindowId, Guid S
     internal override void Commit(CrestApp app, ChangeFeed changes) {
         var workspace = app.Device.Workspace(WorkspaceId);
         var deletion = workspace.Current.PendingDeletion(SpaceId);
+        bool managed = app.Device.IsManaged(SpaceId);
         if (deletion is not null && deletion.Erasing.Any(profile => !app.DataDeletions.Erased(profile)))
             throw new Rejected(new SpaceDataNotErased(SpaceId));
         workspace.Handle(this, app.Clock.Now, app.Ids, app.Pages, app.VaultCleanup(workspace, SpaceId));
@@ -56,7 +57,7 @@ public sealed record FinishDeletingSpace(Guid WorkspaceId, Guid WindowId, Guid S
         app.Device.ForgetLinks(SpaceId, changes);
         app.Device.ForgetAgents(SpaceId, changes);
         app.Device.ForgetDownloads(SpaceId, changes);
-        app.Device.ForgetBlockingSites(SpaceId, changes);
+        app.Device.ForgetBlockingSites(SpaceId, changes, includingKept: managed);
         if (deletion is not null) app.Device.ForgetSiteZoom(deletion.Erasing);
     }
 

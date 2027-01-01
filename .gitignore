@@ -80,5 +80,10 @@ __pycache__/
 # The fork CI pipeline's npm tooling
 /node_modules/
 
-# Sliccy Browser files Fork/Sliccy/brand.py writes for each build
+# Sliccy Browser files Fork/Sliccy/brand.py writes for each build, and the
+# project Fork/Sliccy/build-ios.sh generates for the build with Intune
 /Fork/Sliccy/.generated/
+/Fork/Sliccy/.vendor/
+/SliccyIntune.xcodeproj/
+# The Entra client ID a build with Intune takes, which never enters the repository
+/Fork/Sliccy/Intune/client-id

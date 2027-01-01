@@ -129,6 +129,10 @@ internal sealed class CommandNeed {
 
     internal static readonly CommandNeed Site = AtPlace(place => place.CommandPage is { ShowsSite: true }, _ => new NoSiteShown());
 
+    /// A Space whose pages may show elsewhere, as the managed account's may not.
+    internal static readonly CommandNeed PagesMayLeaveSpace = AtPlace(place => place.ShownSpace is not { IsManaged: true },
+        place => new ManagedSpaceKeepsApart(place.ShownSpace!.Id));
+
     internal static readonly CommandNeed ShownPage = AtPlace(place => place.ShownPage is not null, _ => new NoPageShown());
 
     internal static readonly CommandNeed BlockingLevel = AtPlace(place => place.App.Device.ContentBlockingLevel.BlocksContent,

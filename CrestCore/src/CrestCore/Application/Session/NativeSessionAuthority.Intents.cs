@@ -135,6 +135,7 @@ public sealed partial class NativeSessionAuthority {
         var cleared = next.ClearingEmptiedFolders(basis);
         if (validatesWhole) Validate(cleared);
         else Validate(basis, cleared);
+        if (ManagedSpacePart.Flaw(basis, cleared) is { } managed) throw new Rejected(managed);
         ValidateBorrowedSession(cleared);
         return cleared;
     }

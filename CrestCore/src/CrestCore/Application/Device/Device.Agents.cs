@@ -144,10 +144,10 @@ internal sealed partial class Device {
         ReviseAgents(changes, preferences => preferences.Allowing(spaceId, preferences.SpaceIds.Contains(primaryId)));
 
     /// Whether agents may be allowed to reach `spaceId`: a Space of the
-    /// person's own session that is not being deleted. Called without the
-    /// device lock, since it reads the session.
+    /// person's own session that is not being deleted and that no organization
+    /// manages. Called without the device lock, since it reads the session.
     internal bool OffersToAgents(Guid spaceId) =>
-        Persistent() is (_, var authority) && authority.Current.Space(spaceId) is not null && !authority.IsDeleting(spaceId);
+        Persistent() is (_, var authority) && authority.Current.Space(spaceId) is { IsManaged: false } && !authority.IsDeleting(spaceId);
 
     /// Whether an agent may use `tab`: one that shows a web page or none yet,
     /// never Crest's own view, a browser or extension page, or a file.
@@ -225,21 +225,23 @@ internal sealed partial class Device {
     /// The Spaces of the person's own session automations may show, in the
     /// session's order, with whether each is locked, which a shortcut may
     /// show but opens nothing in until the person unlocks it. A Space being
-    /// deleted is never one. Called without the device lock.
+    /// deleted is never one, and neither is the managed account's. Called
+    /// without the device lock.
     internal AutomationSpaceList AutomationSpaces() {
         if (!platform.OffersAutomations) throw new Rejected(new AutomationsUnavailable());
         if (Persistent() is not (_, var authority)) return new([]);
-        return new([.. authority.Current.Spaces.Where(space => !authority.IsDeleting(space.Id))
+        return new([.. authority.Current.Spaces.Where(space => !space.IsManaged && !authority.IsDeleting(space.Id))
             .Select(space => new AutomationSpace(space.Id, space.Settings.Name, authority.IsLocked(space)))]);
     }
 
     /// The Spaces automations reach: every unlocked Space of the person's
-    /// own session that is not being deleted, a Sub-Space without the pinned
-    /// tabs its group shares. None while the session is not open.
+    /// own session that is not being deleted and that no organization manages,
+    /// a Sub-Space without the pinned tabs its group shares. None while the
+    /// session is not open.
     private IReadOnlyList<SpaceState> ReachedAutomationSpaces() {
         if (Persistent() is not (_, var authority)) return [];
         return [.. authority.Current.Spaces
-            .Where(space => !authority.IsDeleting(space.Id) && !authority.IsLocked(space))
+            .Where(space => !space.IsManaged && !authority.IsDeleting(space.Id) && !authority.IsLocked(space))
             .Select(space => space.PinOwnerId is null ? space : space with { Tabs = [.. space.Tabs.Where(tab => !tab.IsPinned)] })];
     }
 
@@ -280,7 +282,7 @@ internal sealed partial class Device {
         if (!preferences.IsOn || Persistent() is not (_, var authority)) return null;
         var session = authority.Current;
         return [.. session.Spaces
-            .Where(space => preferences.SpaceIds.Contains(session.RecordsOwner(space).Id) && !authority.IsDeleting(space.Id))
+            .Where(space => !space.IsManaged && preferences.SpaceIds.Contains(session.RecordsOwner(space).Id) && !authority.IsDeleting(space.Id))
             .Select(space => (space.PinOwnerId is null ? space : space with { Tabs = [.. space.Tabs.Where(tab => !tab.IsPinned)] },
                 authority.IsLocked(space)))];
     }

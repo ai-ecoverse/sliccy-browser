@@ -25,7 +25,7 @@ public sealed record BeginDeletingSpaceGroup(Guid WorkspaceId, Guid WindowId, Gu
         IReadOnlyList<SpaceState> subSpaces = space.PrimaryId is null && basis.GroupOf(space.Id) is { } group
             ? group.SubSpaces : [];
         List<SpaceState> leaving = [.. subSpaces, space];
-        SessionState.RequireRemovable(basis.StayingSpaces.Count - leaving.Count + 1);
+        SessionState.RequireRemovable(basis.StayingSpaces.Count - leaving.Count + 1 - ManagedSpacePart.StayingBeside(basis, [.. leaving.Select(member => member.Id)]));
         var leavingIds = leaving.Select(member => member.Id).ToHashSet();
         var added = new List<SpaceDeletionState>(leaving.Count);
         for (int index = 0; index < leaving.Count; index++) {

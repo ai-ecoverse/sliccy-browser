@@ -61,7 +61,8 @@
             let seed = space.seed
             let replacement = SpaceState.Seed(
                 id: seed.id, ownProfileID: profileID, settings: seed.settings, folders: seed.folders, tabs: seed.tabs,
-                splitGroups: seed.splitGroups, archivedTabs: seed.archivedTabs, history: seed.history)
+                splitGroups: seed.splitGroups, archivedTabs: seed.archivedTabs, history: seed.history,
+                isManaged: seed.isManaged)
             // A Space is never the last one while it goes.
             let placeholder = UUID()
             if spaceModels.count == 1 {

@@ -18,6 +18,12 @@
 # entitlements before it uploads it.
 # CONFIGURATION=Debug builds a device build whose pages Web Inspector can
 # attach to (default: Release). The build products are deleted afterwards.
+#
+# With an Entra client ID, from SLICCY_INTUNE_CLIENT_ID or
+# Fork/Sliccy/Intune/client-id, the iPhone and iPad build links Microsoft
+# Intune: it generates SliccyIntune.xcodeproj from Fork/Sliccy/Intune/project.yml
+# and builds that instead of Crest.xcodeproj. The Vision Pro app never does,
+# since the SDK has no visionOS build.
 set -euo pipefail
 
 repository_root="${0:A:h:h:h}"
@@ -29,7 +35,21 @@ usage="usage: $0 device <udid> | testflight [visionos]"
 # Crest.xcodeproj is generated rather than tracked; `mise run bootstrap` writes it.
 [[ -f Crest.xcodeproj/project.pbxproj ]] \
   || { print -u2 "Run \`mise run bootstrap\` first: it generates Crest.xcodeproj."; exit 1; }
-python3 Fork/Sliccy/brand.py ${SLICCY_WEB_BROWSER:+--web-browser}
+intune_client_id="${SLICCY_INTUNE_CLIENT_ID:-$(cat Fork/Sliccy/Intune/client-id 2>/dev/null || true)}"
+if [[ "$command" == testflight && "${2:-ios}" == visionos ]]; then intune_client_id=""; fi
+if [[ "$command" == device && -n "$intune_client_id" ]] \
+  && xcrun devicectl device info details --device "${2:?$usage}" | grep -qi 'platform: visionOS'; then
+  intune_client_id=""
+fi
+branding=(${SLICCY_WEB_BROWSER:+--web-browser})
+project=Crest.xcodeproj
+if [[ -n "$intune_client_id" ]]; then
+  branding+=(--intune-client-id "$intune_client_id")
+  Fork/Sliccy/Intune/fetch-sdk.sh
+  xcodegen generate --spec Fork/Sliccy/Intune/project.yml --project . --project-root .
+  project=SliccyIntune.xcodeproj
+fi
+python3 Fork/Sliccy/brand.py "${branding[@]}"
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/sliccy-build.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
@@ -37,7 +57,7 @@ configuration="${CONFIGURATION:-Release}"
 build_number="${BUILD_NUMBER:-$(date -u +%y%m%d%H%M)}"
 # The xcodebuild on PATH may be a wrapper that adds its own derived data path.
 xcodebuild=/usr/bin/xcodebuild
-common=(-project Crest.xcodeproj -scheme CrestMobile
+common=(-project "$project" -scheme CrestMobile
   -xcconfig Fork/Sliccy/Sliccy.xcconfig
   CURRENT_PROJECT_VERSION="$build_number")
 

@@ -119,6 +119,7 @@ internal static partial class StoredSessionCodec {
         public const string LinkTabPosition = "linkTabPosition";
         public const string Location = "location";
         public const string MadeByTidy = "madeByTidy";
+        public const string Managed = "managed";
         public const string MembershipModifiedAt = "membershipModifiedAt";
         public const string Name = "name";
         public const string NativeContent = "nativeContent";

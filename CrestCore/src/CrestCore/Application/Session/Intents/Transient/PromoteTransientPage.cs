@@ -13,7 +13,8 @@ namespace CrestCore.Contracts;
 /// lives in that Space; the core says which in `TransientPagePromoted`. Either
 /// way the tab wears the icon the page already found from the start. Refused
 /// when the page was already kept or archived, when its own Space no longer
-/// keeps its profile, and when either Space is locked or being deleted.
+/// keeps its profile, when either Space is locked or being deleted, and when
+/// the page would come into the managed account's Space or leave it.
 public sealed record PromoteTransientPage(Guid WorkspaceId, Guid WindowId, Guid PageId, Guid SpaceId, TabPlacement Placement,
     bool Shows) : SessionIntent(WorkspaceId) {
     #region Actions - Session
@@ -28,6 +29,7 @@ public sealed record PromoteTransientPage(Guid WorkspaceId, Guid WindowId, Guid 
         var source = workspace.Editable(turn.Basis, page.SpaceId);
         if (source.ProfileId != page.ProfileId) throw new Rejected(new PageProfileMismatch(page.Id, source.Id));
         var destination = workspace.Editable(turn.Basis, SpaceId);
+        if (source.IsManaged != destination.IsManaged) throw new Rejected(new ManagedSpaceKeepsApart(source.IsManaged ? source.Id : destination.Id));
         var edited = BrowserTabCollection.Restore(destination);
         var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId));
         var tab = BrowserTab.Restore(workspace.NewTab(turn.Ids.Next(), new TabContent(page.Address, View: null, page.Title),

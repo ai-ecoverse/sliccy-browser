@@ -221,19 +221,20 @@ final class MobileBrowserWindowSceneModel {
     }
 
     /// Opens a link another app handed this window where the core routes it,
-    /// which is never a locked Space. The window's notice says so when a
-    /// locked Space sent the link elsewhere or kept it from opening at all;
-    /// no Space is unlocked for it. The link never brings the keyboard up,
-    /// nor leaves it up over what it opens.
+    /// which is never a locked Space, or in `requiredSpaceID` when the
+    /// device's management says where it opens. The window's notice says so
+    /// when a locked Space sent the link elsewhere or kept it from opening at
+    /// all; no Space is unlocked for it. The link never brings the keyboard
+    /// up, nor leaves it up over what it opens.
     @discardableResult
-    func routeExternalURL(_ url: URL) async -> Bool {
+    func routeExternalURL(_ url: URL, inSpace requiredSpaceID: UUID? = nil) async -> Bool {
         guard ExternalWebLink.accepts(url),
             let placement = try? browser.core.query(
                 RouteExternalLink(windowIDs: [browser.windowID], url: url.absoluteString))
         else { return false }
         openingKeyboard.linkArrives()
         defer { openingKeyboard.linkOpened() }
-        guard let spaceID = placement.spaceID else {
+        guard let spaceID = requiredSpaceID ?? placement.spaceID else {
             if browser.spaceModels.contains(where: { spaceAccess.isLocked($0) }) {
                 pages.notices.show(Self.linkRefusedByLockedSpaces)
             }
@@ -242,7 +243,7 @@ final class MobileBrowserWindowSceneModel {
         guard let space = browser.spaceModel(spaceID), await spaceAccess.unlock(space) else { return false }
         let assignment = BrowserSpaceRuntimeAssignment(space: space)
         guard browser.spaceModel(matching: assignment) != nil else { return false }
-        if placement.opensQuickWindow {
+        if placement.opensQuickWindow, requiredSpaceID == nil {
             transientBrowsing.presentQuickWindow(BrowserQuickWindowRequest(url: url, spaceAssignment: assignment))
         } else {
             guard browser.openLink(url, matching: assignment) != nil else { return false }
@@ -250,7 +251,7 @@ final class MobileBrowserWindowSceneModel {
             navigation.selectTab()
         }
         navigation.showOutsideLink()
-        if placement.substitutesForLockedSpace {
+        if placement.substitutesForLockedSpace, requiredSpaceID == nil {
             pages.notices.show(Self.linkOpenedBesideLockedSpace)
         }
         return true

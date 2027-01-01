@@ -131,8 +131,9 @@ internal sealed class TabReopening {
     #region Actions - Loading
 
     /// Loads the next tabs once earlier ones finished, and keeps what the next
-    /// launch loads again. Does nothing before the persistent session opens,
-    /// or once Crest is ending.
+    /// launch loads again: never a tab of the managed account's Space, whose
+    /// pages wait until its account passes the checks of its window. Does
+    /// nothing before the persistent session opens, or once Crest is ending.
     internal void Continue(CoreTurn turn) {
         if (device.KeepsLoadedTabs || device.PersistentWorkspace is not { } workspaceId
             || device.Attached(workspaceId) is not { } workspace) return;
@@ -146,7 +147,8 @@ internal sealed class TabReopening {
             device.FinishReopeningPages();
         }
         device.KeepLoadedTabs([.. pages.All
-            .Where(page => page.WorkspaceId == workspaceId && page.Phase.HoldsEnginePage && page.TabId is not null)
+            .Where(page => page.WorkspaceId == workspaceId && page.Phase.HoldsEnginePage && page.TabId is not null
+                && workspace.Current.Space(page.SpaceId) is not { IsManaged: true })
             .Select(page => new LoadedTab(page.WindowId, page.SpaceId, page.TabId!.Value))
             .Concat(waiting).Concat(loading.Keys).DistinctBy(tab => (tab.WindowId, tab.TabId))
             .OrderBy(tab => tab.TabId).ThenBy(tab => tab.WindowId)]);

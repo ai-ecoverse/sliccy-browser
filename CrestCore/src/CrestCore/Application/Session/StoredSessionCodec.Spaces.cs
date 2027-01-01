@@ -45,7 +45,8 @@ internal static partial class StoredSessionCodec {
             [.. Items(value[Key.SplitGroups]).Select(DecodeSplitGroup)],
             [.. Items(value[Key.ArchivedTabs]).Select(DecodeArchivedTab)],
             [.. Items(value[Key.History]).Select(DecodeHistoryEntry)],
-            DecodeMembership(value));
+            DecodeMembership(value),
+            Flag(value[Key.Managed]) ?? false);
     }
 
     /// A Space's membership, or null for a Space that never joined a group:
@@ -83,6 +84,7 @@ internal static partial class StoredSessionCodec {
             if (membership.SharedProfileId is { } profile) value[Key.SharedProfileId] = BareIdentity(profile);
             Put(value, Key.MembershipModifiedAt, membership.ModifiedAt);
         }
+        if (space.IsManaged) value[Key.Managed] = true;
         return value;
     }
 

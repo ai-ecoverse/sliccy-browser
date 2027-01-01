@@ -24,6 +24,9 @@ final class SpaceModel: ObservedModel, Identifiable {
     let archive: ArchiveModel
     /// The profile the Space was made with, which never changes.
     let ownProfileID: UUID
+    /// Whether the Space holds an organization's data for the account the
+    /// device's management enrolled, which it is made with and keeps.
+    let isManaged: Bool
     /// The profile the Space browses with: its own, or the session it shares
     /// as a Sub-Space.
     private(set) var profileID: UUID {
@@ -67,6 +70,7 @@ final class SpaceModel: ObservedModel, Identifiable {
         SpaceState(
             id: id, ownProfileID: ownProfileID, settings: settings.value, folders: folders.values, tabs: tabs.values,
             splitGroups: splitGroups, archivedTabs: archive.entries, history: history.entries, membership: membership,
+            isManaged: isManaged,
             profileID: profileID, pinOwnerID: pinOwnerID, sidebar: sidebar.outline(folders: folders.models),
             sharedPins: nil, isLocked: isLocked, isDeleting: isDeleting)
     }
@@ -97,6 +101,7 @@ final class SpaceModel: ObservedModel, Identifiable {
     init(_ value: SpaceState) {
         id = value.id
         ownProfileID = value.ownProfileID
+        isManaged = value.isManaged
         profileIDStorage = value.profileID
         membershipStorage = value.membership
         pinOwnerIDStorage = value.pinOwnerID

@@ -44,13 +44,15 @@ public sealed partial class NativeSessionAuthority {
         }
     }
 
-    /// The session an export writes, as accepted now. Throws `Rejected` with
+    /// The session an export writes, as accepted now, without the managed
+    /// account's Space, which leaves the device in no file. Throws `Rejected` with
     /// `SpaceLocked` while this process holds no grant to show one of its
     /// Spaces, whose tabs and history the file would carry.
     internal SessionState Exported() {
         lock (Gate) {
-            if (session.Spaces.FirstOrDefault(IsLockedUnderGate) is { } locked) throw new Rejected(new SpaceLocked(locked.Id));
-            return session;
+            var exported = ManagedSpacePart.Rest(session);
+            if (exported.Spaces.FirstOrDefault(IsLockedUnderGate) is { } locked) throw new Rejected(new SpaceLocked(locked.Id));
+            return exported;
         }
     }
 

@@ -462,3 +462,84 @@ identity, which signs its package.
   symbol takes where its own color can't be told from what it lies on, the
   ground of a tab card, and the tiles of Settings' pages.
 - The feedback link, which points at Crest's community.
+
+## Microsoft Intune
+
+A build of the iPhone and iPad app with an Entra client ID links the Intune App
+SDK and MSAL, so an organization that manages its people's apps with Intune can
+manage Sliccy Browser too. The client ID comes from `SLICCY_INTUNE_CLIENT_ID` or
+from `Fork/Sliccy/Intune/client-id`, which git ignores; without one the build is
+the one above, with no Intune at all. The Mac app never links it, and neither
+does the Vision Pro app, since the SDK has no visionOS build.
+
+```sh
+SLICCY_INTUNE_CLIENT_ID=… Fork/Sliccy/build-ios.sh device <udid>
+```
+
+`build-ios.sh` then fetches the SDK release `Intune/fetch-sdk.sh` pins into
+`Fork/Sliccy/.vendor`, generates `SliccyIntune.xcodeproj` from
+`Intune/project.yml` (Crest's project with the SDK, MSAL and `Intune/Sources`
+compiled under `SLICCY_INTUNE`), and builds that. `brand.py --intune-client-id`
+adds what the SDK reads: `IntuneMAMSettings` with multi-identity, the MSAL
+redirect `msauth.ai.sliccy.browser://auth`, the `-intunemam` twin of each URL
+scheme, the schemes the SDK queries, a scene configuration, and the
+`com.microsoft.intune.mam` and `com.microsoft.adalcache` keychain groups.
+
+The Entra app registration needs the iOS redirect URI above for the bundle
+identifier `ai.sliccy.browser` and the delegated permission
+`DeviceManagementManagedApps.ReadWrite` of Microsoft Mobile Application
+Management. An organization consents to the app and adds `ai.sliccy.browser`
+to an app protection policy before its accounts count as managed.
+
+### The Work Space
+
+Settings offers **Sign In with Work Account**. Once Intune enrolls the account
+and its organization targets it with policy, the device gets a Work Space; an
+account the organization doesn't manage gets none, and is removed again.
+
+**Where it is kept.** Everything of it lies in `ManagedSpace`, a folder beside
+the core's library: a library of its own in the same format, with its recovery
+copies (`ManagedSpaceStore`), its tabs' state, its session cookies and its
+downloads, which the Files app never shows. Intune protects that folder and the
+Space's website data, which WebKit keeps in a store of its own, for the account.
+The app leaves both out of backups; Intune does that too, but only when the
+policy says so. The shared library names the Space only by the identities of its
+windows and tabs. A second folder, `ManagedSpaceRecord`, holds what has to stay
+readable when the first one isn't, and is out of backups too: `record.json`, with
+the random identities of the Space, its profile and a wipe under way, and
+`account.json`, a salted digest of the account's object ID, which only tells
+whether another account signed in. Neither holds a name, an address or a tenant.
+A wipe needs the first alone, and nothing of the account: Intune says when to
+wipe. Pictures of the Space's tabs and its site icons aren't kept, and it saves
+no passwords, which iCloud Keychain would sync.
+
+**When it opens.** The core never looks for the folder by itself. The app asks,
+before its first window, and only for the account Intune says is managed. When
+the files can't be read, as while the device is locked or Intune refuses it, the
+app opens without the Work Space, says so, changes nothing in the folder, and
+asks again after an unlock, a sign-in or when it comes back to the front. A build
+without Intune neither opens nor deletes it.
+
+**Saving.** A save that changes both writes the shared library first and the
+Work Space's after it, each whole or not at all. A crash between the two leaves
+the Work Space one save behind. That's safe, since no tab or folder ever moves
+between them.
+
+**What reaches it.** It never syncs, joins no group, and no tab, folder or page
+moves into it or out of it. Exports, shortcuts, the Focus filter, agents, the
+DevTools port, tab sharing and Send to Mac leave it out, and a page in it gets
+none of what SLICC's page gets: no port, no fetch from any site, no folders and
+no vault. Another Space's search doesn't find its tabs. Its tabs don't load by
+themselves after a launch. Each window that shows it runs under the account's
+policy, which decides about copying, sharing and saving; every other Space and
+private browsing run unmanaged. Links from the organization's managed apps open
+in it.
+
+**Wiping it.** Removing the account, a wipe from the organization, or its word
+that it no longer manages the account deletes the Work Space, whether or not its
+files can be read. `ManagedSpaceRecord` says so first, then the folder goes, then
+the website data, cookies and keys, then what the shared library holds of it. A
+wipe that was interrupted finishes at the next launch, before anything of the
+Space opens. An account Intune merely can't vouch for right now deletes nothing.
+
+The share extension doesn't link the SDK.
